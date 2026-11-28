@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.39.0](https://github.com/mdopp/laib/compare/v2.38.1...v2.39.0) (2026-11-28)
+
+
+### Features
+
+* **inbox:** the Operator puts a choice on one card (ADR 0036) ([#1280](https://github.com/mdopp/laib/issues/1280)) ([5df60e7](https://github.com/mdopp/laib/commit/5df60e7d088acddf20d393fec8f2a0eb39fabdcb))
+* **updates:** a routine new image applies itself (ADR 0037) ([#1294](https://github.com/mdopp/laib/issues/1294)) ([8dc9d40](https://github.com/mdopp/laib/commit/8dc9d407268e5e92dd19353d4a9d2b1042e6a3df))
+
 ## [2.38.1](https://github.com/mdopp/laib/compare/v2.38.0...v2.38.1) (2026-11-28)
 
 
