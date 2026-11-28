@@ -28,6 +28,13 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
+# 23,336: ADR 0037 §7's compact card on top of main's 23,229 (rebased 2026-11-28), owner approved
+# 2026-11-28 („1+2 ja jetzt“): the kernel at 23,228 on main, 23,335 with it, the cap one above.
+# 22,997: the owner's ADR 0037 §7 (2026-11-28, „viel Text, Reihenfolge unklar, viel Scrollen, obwohl
+# man meist eh nur freigibt. Das ist gefährlich“ … „Der Rest klingt gut!“): the Inbox's card compact
+# (headline, one line, weight, rückgängig, the rest under Details), hoch first and the cards that wait
+# on one another together as steps, a hoch card's Freigeben only in its details and named for what it
+# does (the card's approve), and „Alle freigeben“ leaves it. On #1280's 22,889, 22,996 with it: raised by what came in, no more.
 # 23,229: ADR 0037 on top of main's 23,017 (rebased 2026-11-28), owner approved 2026-11-28 („1+2 ja
 # jetzt“): the kernel at 23,016 on main, 23,228 with it (6 of them the Inbox's upHere, split out of
 # placed so its complexity stays under the ratchet), the cap one above.
@@ -113,7 +120,7 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # operator 3,303: ADR 0036: a choice card sent back with „nachdenken“ gets three times the steps on the same model (3 lines), the
 # card's proposals count as the ones a session filed (2 lines); 3,299 before, 3,302 with it, the cap one
 # above; owner approved 2026-11-28 („1+2 ja jetzt“)
-budget kernel 23229 cmd internal
+budget kernel 23336 cmd internal
 budget operator 3303 operator
 # the skills' scripts (#839): the deterministic steps that left the Operator's Go, Python run by
 # its runner, their own line so they are counted and not hidden in the Operator's; laibskill.py,
