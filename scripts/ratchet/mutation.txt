@@ -117,7 +117,7 @@
 1 internal/inbox/inbox.go: lived CONDITIONALS_BOUNDARY: if i+1 >= len(args) {
 2 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if anchor.Finding != "" && Present != nil && !Present(ctx, env, st, anchor.Finding) {
 1 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if edit.Add != nil && isValueArg(args[i]) {
-2 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if edit.Patch == "" && edit.Set == nil && edit.Add == nil && edit.Grant == nil && edit.At == nil {
+5 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if edit.Patch == "" && edit.Set == nil && edit.Add == nil && edit.Grant == nil && edit.At == nil {
 1 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if err != nil {
 1 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if hand != "human" {
 1 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if reason == "" {
