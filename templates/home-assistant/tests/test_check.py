@@ -352,6 +352,9 @@ class Voice(unittest.TestCase):
                         ("de", "Spiele Einslive"): hit("LaibRadio"), ("de", "Spiele Musik von Queen"): hit("LaibMusik"),
                         ("de", "Schalte Sofalicht ein"): hit("HassTurnOn"),
                         ("de", "Stelle die Lautstärke auf 20 Prozent"): hit("LaibLautstaerke"), ("de", "Spiele den Podcast Lage der Nation"): hit("LaibPodcast")}
+        H["intents"].update({("de", "Wohnzimmer aus"): hit("HassTurnOff"), ("de", "Licht Wohnzimmer an"): hit("HassTurnOn"), ("de", "Alles aus"): hit("HassTurnOff")})
+        H["areas"] = [{"area_id": "wohnzimmer", "name": "Wohnzimmer"}, {"area_id": "kuche", "name": "Küche"}]
+        H["answers"] = {"Aus": (True, "Meinst du Bambi oder Sofalicht?"), "Schalte die Quarkleuchte aus": (False, "Nicht verstanden.")}
         H["registry"] = [{"entity_id": "light.sofa", "platform": "hue", "disabled_by": None, "options": {"conversation": {"should_expose": True}}},{"entity_id": "select.voice_kueche_pipeline", "platform": "esphome", "translation_key": "pipeline", "disabled_by": None},
                          {"entity_id": "select.voice_kueche_wake_word", "platform": "esphome", "translation_key": "wake_word", "disabled_by": None}]
         H["states"] = {"light.sofa": {"state": "off", "attributes": {"friendly_name": "Sofalicht"}}, "select.voice_kueche_pipeline": {"state": "Homes", "attributes": {"options": ["preferred", "Homes"], "friendly_name": "Küche Assistent"}},
@@ -461,6 +464,33 @@ class Voice(unittest.TestCase):
         self.assertEqual(self.voice(r), ["Sprache: „Stelle die Lautstärke auf 20 Prozent“ nimmt HassSetVolume, nicht LaibLautstaerke",
                                          "Sprache: „Spiele den Podcast Lage der Nation“ wird nicht erkannt"], r)
         self.assertEqual(fake.HA["calls"], [], "the check switched something")
+
+    # Ablauf L-81
+    def test_rooms_and_short_answers_are_measured_and_nothing_switches(self):
+        """Owner 2026-11-29 (Sprache: kurz, Räume): „Wohnzimmer aus“ by the room's name, recognized and never executed; „Aus“
+        by HA's own agent and a device nobody has by the pipeline's agent (Frage), as text, answered in at most eight
+        words, Frage's never as a question that would keep the satellite listening for Frage alone. No pipeline run:
+        Homes counts those as the family's."""
+        r = self.check()
+        self.assertIn("Kurz: 5 von 5", r["detail"], r)
+        self.assertEqual(self.voice(r), [], r)
+        self.assertEqual(fake.HA["processed"], [("conversation.home_assistant", "Aus"), ("conversation.frage", "Schalte die Quarkleuchte aus")])
+        self.assertEqual(fake.HA["calls"], [], "the check switched something")
+        fake.HA["answers"]["Schalte die Quarkleuchte aus"] = (False, "„Quarkleuchte“ habe ich nicht gefunden: welches Gerät meinst du?")
+        fake.HA["answers"]["Aus"] = (None, "Entschuldigung, das habe ich nicht verstanden")
+        fake.HA["intents"].pop(("de", "Wohnzimmer aus"))
+        r = self.check()
+        self.assertIn("Kurz: 2 von 5", r["detail"], r)
+        self.assertEqual(self.voice(r), ["Sprache: „Wohnzimmer aus“ wird nicht erkannt",
+                                         "Sprache: „Aus“ bekommt keine Antwort: „Entschuldigung, das habe ich nicht verstanden“",
+                                         "Sprache: „Schalte die Quarkleuchte aus“ bekommt 9 Wörter, höchstens 8: „„Quarkleuchte“ habe ich nicht gefunden: welches Gerät meinst du?“"], r)
+        fake.HA["answers"]["Schalte die Quarkleuchte aus"] = (False, "Welches Gerät?")
+        r = self.check()
+        self.assertIn("Frage fragt zurück", " | ".join(self.voice(r)), r)
+        self.assertIn("Absichten: 5 von 5 erkannt", r["detail"], "the rest of the line stands")
+        fake.HA["areas"] = []
+        r = self.check()
+        self.assertIn("Räume nicht geprüft: kein Bereich", r["detail"], r)
 
     def test_without_an_exposed_switch_the_switch_is_said_unmeasured(self):
         fake.HA["registry"][0]["options"] = {}

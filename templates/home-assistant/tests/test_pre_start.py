@@ -98,6 +98,39 @@ class PreStart(unittest.TestCase):
         self.assertEqual(before, {p: p.read_bytes() for p in self.c.rglob("*") if p.is_file()}, "a second run changed files")
 
     # Ablauf L-47
+    # Ablauf L-81
+    def test_the_short_light_sentences(self):
+        """Owner 2026-11-29: „Wie schaffen wir es, dass wir einfach ‚Wohnzimmer aus‘ sagen?“ Home Assistant's German needs
+        „Licht“ for a room. Laib's file adds the room alone, „alles aus“, and a bare „aus“ or „an“, which asks back with at
+        most three of the lights that are on (or off in the satellite's room) by HassGetState: Home Assistant's own intents
+        switch, nothing of Laib's does; the answers are short."""
+        p = self.run_hook()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        text = (self.c / "custom_sentences/de/laib_licht.yaml").read_text()
+        self.assertTrue(text.startswith("# rendered by laib pre-start"))
+        self.assertTrue((self.c / ".laib-sentences-changed").exists(), "post-deploy reloads the sentences")
+        doc = json.loads(text.split("\n", 1)[1])
+        it = doc["intents"]
+        self.assertEqual(sorted(it), ["HassGetState", "HassNevermind", "HassToggle", "HassTurnOff", "HassTurnOn"], "Home Assistant's own intents only")
+        self.assertFalse(list(self.c.glob("packages/laib_licht*")), "no intent_script: nothing of Laib's switches")
+        room_off = it["HassTurnOff"]["data"][0]
+        self.assertEqual((room_off["slots"], room_off["response"]), ({"domain": "light"}, "lights_area"))
+        self.assertIn("{area}", room_off["sentences"][0])
+        self.assertIn("alles", it["HassTurnOff"]["data"][1]["sentences"][0])
+        aus, an = it["HassGetState"]["data"]
+        self.assertEqual((aus["slots"], an["slots"]), ({"domain": "light", "state": "on"}, {"domain": "light", "state": "off"}))
+        self.assertEqual(an["requires_context"], {"area": {"slot": True}}, "„an“ asks about the satellite's room")
+        self.assertNotIn("stopp", it["HassNevermind"]["data"][0]["sentences"][0], "„Stopp“ stays Home Assistant's: it pauses the room's music")
+        said = doc["responses"]["intents"]["HassGetState"]
+        self.assertIn("Meinst du {{ n[:-1] | join(', ') }} oder {{ n[-1] }}?", said["laib_welche_aus"])
+        self.assertIn("n | length > 3", said["laib_welche_aus"], "never more than three names")
+        for t in said.values():
+            for plain in re.split(r"{%.*?%}", t):
+                self.assertLessEqual(len(re.sub(r"{{.*?}}", "X", plain).split()), 8, plain)
+        (self.c / ".laib-sentences-changed").unlink()
+        self.run_hook()
+        self.assertFalse((self.c / ".laib-sentences-changed").exists(), "a second run changes nothing")
+
     def test_the_tone_for_a_wake_nobody_meant_is_short_quiet_and_falling(self):
         import array, wave
         p = self.run_hook()

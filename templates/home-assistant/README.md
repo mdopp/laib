@@ -230,6 +230,59 @@ Not measured, all of it only the box and a person at the speaker can say:
 - that Whisper writes the new sentences better with the two verbs in its
   prompt.
 
+## Short: a room by its name, and a bare „aus“ (owner 2026-11-29)
+
+On the box, 2026-11-29 13:33, one wake and two follow-ups: Whisper wrote
+„Schalte Wohnzimmer nicht aus.“, „Schalte Esszimmerlicht aus. Ach, das ist
+auch nur Blut, oh Gott.“ and „Stopp!“. None matched a local intent (Home
+Assistant's German needs „Licht“ beside a room, and there is no
+„Esszimmerlicht“), so Frage answered each, repeating what it heard and
+ending with „welches Gerät meinst du?“. A question mark keeps the satellite
+listening, and Home Assistant then hands the next sentence to that agent
+alone (`continue_conversation_agent`, its own intents are skipped): the
+right command, said then, could not switch, and „Stopp!“ went to the web
+search. The owner: „Das Ding redet ohne Ende … Ein Ton, der sagt ‚ne, nicht
+verstanden‘, hätte gereicht. Oder kurz und bündig ‚Meinst du X oder Y?‘“
+
+pre-start writes `custom_sentences/de/laib_licht.yaml`, a file Laib owns
+whole, for Home Assistant's own intents (no intent_script: nothing of
+Laib's switches):
+
+- **A room by its name** (`HassTurnOff`/`HassTurnOn`, domain light, HA's
+  `{area}` list): „Wohnzimmer aus“, „Schalte Wohnzimmer aus“, „Licht
+  Wohnzimmer aus“, „Wohnzimmer Licht an“, „Licht im Wohnzimmer an“. Every
+  light in that area; a room is an area in Home Assistant, so a room that
+  is not one (an Esszimmer inside the Wohnzimmer) is first made one there.
+- **„Alles aus“**, „Schalte alles aus“: every light (`light_all`).
+- **„Aus“ alone**, „Mach aus“, „Schalte es aus“: `HassGetState` for the
+  lights that are on, answered „Meinst du Bambi oder Sofalicht?“ (at most
+  three names; four or more: „5 Lichter sind an. Sag: alles aus.“; none:
+  „Es ist kein Licht an.“). **„An“ alone** asks the same about the lights
+  that are off in the satellite's room. HassGetState reads only what is
+  exposed to Assist and switches nothing.
+- **A light's name alone** toggles it (`HassToggle`, „Erledigt.“): that is
+  the answer to the question above, which Home Assistant's own intents hear,
+  since they asked it; the lights it named are on after „aus“, off after
+  „an“.
+- **„Nein“, „Danke“, „Schon gut“** end the conversation silently
+  (`HassNevermind`). „Stopp“ stays Home Assistant's: it pauses what plays
+  in the satellite's room.
+
+What still misses goes to Frage, which now never repeats the sentence and
+never ends with a question mark: a near name in at most three
+(„Meinst du „Esszimmertischlicht“ oder „Esszimmerwandlicht“.“), else on a
+satellite only the tone `falsch.wav`, typed „Nicht verstanden.“ (frage
+`device.go`). The check measures it (`Kurz: N von 5` on the status line):
+the first room's „<Raum> aus“, „Licht <Raum> an“ and „Alles aus“ recognized,
+never executed; „Aus“ by Home Assistant's own agent and „Schalte die
+Quarkleuchte aus“ by the pipeline's agent (Frage), as text through
+`conversation/process` (HassGetState and Frage: nothing switches), each
+answered in at most eight words, Frage's without asking back. Not a
+pipeline run: Homes counts those as the family's (#266). Not measured: the
+tone on the device, how Whisper writes a room, the pipeline's choice
+between the two agents, and the acknowledgement beep Home Assistant plays
+instead of words when every light it switched is in the satellite's room.
+
 ## The names as Whisper writes them (#760)
 
 „Schalte Sofa-Licht aus“ was heard right and missed HA's own intents: the

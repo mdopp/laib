@@ -42,13 +42,15 @@ func (c Config) addressed(ctx context.Context, q string) bool {
 	return err != nil || !strings.HasPrefix(strings.ToLower(said), "nein")
 }
 
-// overheard, once HA ended the run without speech: „ohne“ to stimme-wakes (nothing of
-// the text), then the tone through HA's assist_satellite.announce on that device.
-func (c Config) overheard(device string) {
+// tone, once HA ended the run without speech: the tone through HA's assist_satellite.announce
+// on that device; for a wake nobody meant (overheard) first „ohne“ to stimme-wakes (nothing of the text).
+func (c Config) tone(device string, overheard bool) {
 	time.Sleep(c.ToneAfter)
-	if conn, err := net.DialTimeout("tcp", c.WakesAddr, 2*time.Second); err == nil {
-		conn.Write([]byte("ohne\n"))
-		conn.Close()
+	if overheard {
+		if conn, err := net.DialTimeout("tcp", c.WakesAddr, 2*time.Second); err == nil {
+			conn.Write([]byte("ohne\n"))
+			conn.Close()
+		}
 	}
 	body, _ := json.Marshal(map[string]any{"device_id": device, "media_id": c.Tone, "preannounce": false})
 	req, _ := http.NewRequest(http.MethodPost, strings.TrimRight(c.HAURL, "/")+"/api/services/assist_satellite/announce", bytes.NewReader(body))

@@ -36,7 +36,7 @@ def fresh(onboarded=None):
     HA.update(users={}, creds={}, tokens={}, names={}, codes={}, flows={}, logins=[], onboarding=set(), core={}, core_updates=0, n=0,
               entries=[], subentries={}, not_loaded=0, states={}, calls=[], ma_url="", ma_reauth=False,
               registry=[], pipelines=[], pipeline_updates=[], engines={"stt": [], "tts": []}, wyoming_up={}, reloads=[], storage=None,
-              restarts=0, preferred=None, wake_words={}, intents={}, deleted=[], late={}, progress={}, unpack=None,
+              restarts=0, preferred=None, wake_words={}, intents={}, areas=[], answers={}, deleted=[], late={}, progress={}, unpack=None,
               http={"use_x_forwarded_for": True, "trusted_proxies": ["127.0.0.1/32", "::1/128"], "ip_ban_enabled": True,
                     "login_attempts_threshold": -1, "server_port": 8123, "cors_allowed_origins": ["https://cast.home-assistant.io"],
                     "created_at": "2026-08-06T18:47:33+00:00", "error": None, "error_message": None},
@@ -465,6 +465,14 @@ class FakeHA(BaseHTTPRequestHandler):
             return ok({"wake_words": [{"id": w, "name": w, "phrase": None} for w in HA["wake_words"][m["entity_id"]]]})
         if t == "conversation/agent/homeassistant/debug":   # conversation/http.py: recognized, never executed
             return ok({"results": [HA["intents"].get(((m.get("language") or "").split("-")[0], s)) for s in m["sentences"]]})
+        if t == "config/area_registry/list":
+            return ok(HA["areas"])
+        if t == "conversation/process":   # conversation/http.py: the agent answers; any user may ask
+            HA.setdefault("processed", []).append((m.get("agent_id"), m.get("text")))
+            local, speech = HA["answers"].get(m.get("text"), (None, ""))
+            again = speech.endswith("?")   # chat_log.continue_conversation
+            return ok({"response": {"response_type": "error" if local is None else "query_answer", "speech": {"plain": {"speech": speech}}},
+                       "conversation_id": "c1", "continue_conversation": again})
         if t == "config/auth_provider/homeassistant/change_password":   # the login's owner, with the current one
             name = username(uid)
             if not name or HA["creds"][name][0] != m["current_password"]:

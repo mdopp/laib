@@ -105,3 +105,28 @@ media-search intents out of the local path and hands them to the agent
 (assist_pipeline `_async_local_fallback_intent_filter`), so „Spiel …“ would
 leave Music Assistant for Frage. And a model behind the lease that switches
 by guessing a name is what §1 ruled out.
+
+## Amendment 2026-11-29: short answers, rooms by name
+
+Owner, 2026-11-29: „Das Ding redet ohne Ende … Ein Ton, der sagt ‚ne, nicht
+verstanden‘, hätte gereicht. Oder kurz und bündig ‚Meinst du X oder Y?‘ …
+wie schaffen wir es, dass wir einfach ‚Wohnzimmer aus‘ sagen?“ On the box
+that day, a missed command reached Frage, which repeated it and asked
+„welches Gerät meinst du?“; the question mark kept the satellite listening
+and HA handed the next sentence to Frage alone (assist_pipeline
+`continue_conversation_agent`), so the corrected command could not switch
+and „Stopp!“ was searched.
+
+1. **Laib's light sentences** (templates/home-assistant
+   `custom_sentences/de/laib_licht.yaml`) map to HA's own intents only, §1
+   holds: a room by its name, „alles aus“, a bare „aus“/„an“ that asks
+   back by HassGetState with at most three names, a bare light name that
+   toggles it (the answer to that question, heard by HA's own intents),
+   „nein“/„danke“ that end the conversation.
+2. **Frage answers a miss in at most eight words and never with a question
+   mark**: a near name, else the tone on a satellite („Nicht verstanden.“
+   typed); a word or two that is no question is not searched; a search is
+   summarised in one or two short sentences.
+3. The check measures both (`Kurz: N von 5`), the switching sentences
+   recognized only, the answers through `conversation/process` with
+   sentences that switch nothing.

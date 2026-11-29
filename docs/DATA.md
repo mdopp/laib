@@ -749,7 +749,9 @@ No `private:` (templates/home-assistant/laib.yml).
   stimme-wakes one word, „ohne“, on 10302 (no key: it can only raise a
   count). The overheard text is not logged, not searched and not
   kept: it lives only in the request, as before, and in HA's own
-  pipeline debug runs, as for every sentence.
+  pipeline debug runs, as for every sentence. The same tone answers a
+  command Frage cannot place (owner 2026-11-29), without the „ohne“:
+  no new key, nothing of the sentence kept.
 - **Printers** (owner 2026-11-14): `home-assistant-drucker` adds an ipp
   entry for every printer druck lists, with `HA_NAMES_TOKEN` (the user
   `laib-namen`, already an administrator for the aliases; config flows are
