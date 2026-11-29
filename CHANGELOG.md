@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.41.1](https://github.com/mdopp/laib/compare/v2.41.0...v2.41.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **proposal:** an orphaned proposal branch no longer blocks every propose ([#1309](https://github.com/mdopp/laib/issues/1309)) ([a4f765b](https://github.com/mdopp/laib/commit/a4f765b50e4a137b2178670d7a33516611e1bd3c)), closes [#1308](https://github.com/mdopp/laib/issues/1308)
+
 ## [2.41.0](https://github.com/mdopp/laib/compare/v2.40.1...v2.41.0) (2026-11-29)
 
 
