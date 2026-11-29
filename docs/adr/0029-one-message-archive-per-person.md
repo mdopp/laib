@@ -337,7 +337,8 @@ suggests, for the person's own phone contacts, a group, „Kennengelernt
    or Signal database lies decrypted in the vault's work folder anyway,
    the import also reads who added whom to a group and which contact
    cards were sent. It keeps them only in the vault, as reasons for
-   „Kennengelernt über“, and the database is removed as before.
+   „Kennengelernt über“ (`nachrichten/ereignisse.json`; archiv
+   apps/archiv/ereignisse.go), and the database is removed as before.
 4. **Why this is no new key.** The archive signs the lines with the
    per-person `ARCHIV_HOMES_SECRET` that Homes already holds for
    `/intern/uebernahme`. The line uses its own prefix
