@@ -346,3 +346,65 @@ suggests, for the person's own phone contacts, a group, „Kennengelernt
    the other. Homes reaches nothing new in the vault, and the archive
    reaches nothing new in Homes. `MODEL_*` is the key the archive already
    holds.
+
+## Amendment 2026-11-29: Publiziert und live
+
+The owner decided on 2026-11-29 („Wenn wir zwei bauen, sollte es auch ohne
+eins gehen. Hole alles, was darf, aus dem Archiv. Das Archiv sollte alles
+publizieren, was unkritisch ist, und Homes erlaubt, Funktionen zu
+übernehmen.“; the plan's decisions 1, 2, 4, 5 and 6: „Dem Rest schon
+einmal: ja“) that the archive keeps only what must be sealed and Homes
+takes over the rest (homes
+[ADR 0005](https://github.com/mdopp/homes/blob/main/docs/adr/0005-archiv-publiziert-homes-uebernimmt.md);
+docs/DATA.md flows 20, 27, 32, 34 and 35).
+
+1. **Three classes, by what an item is made from.** *Kritisch*: message
+   content, who writes to whom how often, chat groups and their titles,
+   mail, raw imports, the vault's keys and the archive's private copies;
+   it stays in the vault (§3). *Unkritisch*: counts and dates, and every
+   fact the person states herself (relations, the family tree, persons
+   she adds, „verstorben“), which lives in her own address books, readable
+   by the admin as before (decision 9). *Vorschläge aus Nachrichten*:
+   what the archive computes from kritisch input.
+2. **Homes may store counts.** The archive publishes a report of counts
+   and dates (`GET /homes/v2`, `bericht`, signed with the per-person
+   `ARCHIV_HOMES_SECRET` under its own prefix `archiv-bericht-1.`), and
+   Homes keeps the last signed one so it shows while the vault is closed.
+   No name, no excerpt, no title is in it. The tasks of homes ADR 0003 are
+   counts from now on: this supersedes the 2026-11-15 knowledge that their
+   text names people (docs/DATA.md flow 27), and the Fürs Telefonbuch
+   amendment's „Homes shows only a count“ becomes „Homes **stores** only a
+   count“.
+3. **Suggestions are live only.** A suggestion computed from sealed data
+   („Sandra und Thomas Partner?“, a group, „Kennengelernt über“, a Zusatz,
+   a birthday, a town, an employer) reaches Homes only while the person's
+   vault is open, only for that person's own Homes session, only under a
+   program she grants at the opening („Vorschläge in Homes zeigen“), with
+   its reason as a source class („aus euren Nachrichten“), never an
+   excerpt, title, count or third name. Homes never stores it; it keeps
+   only an opaque id of a refused one. Her tap in Homes makes it a stated
+   fact, Homes writes it, and Homes posts the decision back, signed
+   (`archiv-entscheid-1.`, two minutes, each nonce once). This is the
+   2026-11-10 amendment's „only through Homes' confirmation page“, now with
+   the suggestion shown on Homes' page instead of the archive's.
+4. **Stated facts leave the vault once.** The person's earlier answers,
+   her hand-made persons and „verstorben“ marks go to Homes once, at one
+   tap in her open archive, over `/intern/uebernahme` (target `familie`);
+   Homes writes them into her books (`<person>/privat-familie`, an address
+   book under `[homes-privat]` and `[archiv-lesen]` as they are, and her
+   phone). The archive keeps them read-only for a month, then deletes
+   them. From then on it reads them from the books like any card.
+5. **What does not change.** The model flows (2026-11-11, 2026-11-29 §2),
+   the keys, the routes into the vault.
+6. **„Steht nahe“ and „Lange nichts gehört“ live, like the suggestions**
+   (the owner, decision 3 = b). They say who writes to whom how often, so
+   they are computed only in the vault and reach Homes only under point
+   3: only for that person's own session, only while her vault is open,
+   never stored (no name, no ranking, no count of them outside the vault).
+7. **One archive card in Homes** (the owner's design): while the vault is
+   closed it says what the archive offers, each „nur wenn das Archiv offen
+   ist“, with the published counts, and what works without it; one button
+   „Archiv öffnen“ leads to the archive's opening page (passkey first) and
+   back to Homes, where the live parts then appear; while open it shows
+   them and when the session ends. Homes never opens or closes the vault
+   itself.
