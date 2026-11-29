@@ -28,6 +28,9 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
+# 23,376: laib#1308 (Vorschläge blockiert, 2026-11-29), owner: „Das muss von innen passieren“: a
+# propose cut off after its branch blocked every later one; claim drops the orphan, a failure rolls back,
+# a client's timeout cancels no git step. The kernel at 23,335 on main, 23,374 with it.
 # 23,336: ADR 0037 §7's compact card on top of main's 23,229 (rebased 2026-11-28), owner approved
 # 2026-11-28 („1+2 ja jetzt“): the kernel at 23,228 on main, 23,335 with it, the cap one above.
 # 22,997: the owner's ADR 0037 §7 (2026-11-28, „viel Text, Reihenfolge unklar, viel Scrollen, obwohl
@@ -120,7 +123,7 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # operator 3,303: ADR 0036: a choice card sent back with „nachdenken“ gets three times the steps on the same model (3 lines), the
 # card's proposals count as the ones a session filed (2 lines); 3,299 before, 3,302 with it, the cap one
 # above; owner approved 2026-11-28 („1+2 ja jetzt“)
-budget kernel 23336 cmd internal
+budget kernel 23376 cmd internal
 budget operator 3303 operator
 # the skills' scripts (#839): the deterministic steps that left the Operator's Go, Python run by
 # its runner, their own line so they are counted and not hidden in the Operator's; laibskill.py,
