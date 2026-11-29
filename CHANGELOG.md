@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.40.0](https://github.com/mdopp/laib/compare/v2.39.0...v2.40.0) (2026-11-29)
+
+
+### Features
+
+* **inbox:** the card is compact, hoch first, steps together (ADR 0037 §7) ([#1295](https://github.com/mdopp/laib/issues/1295)) ([dd66472](https://github.com/mdopp/laib/commit/dd664722478db5f1b2da99030f4efee9413ab8aa))
+
 ## [2.39.0](https://github.com/mdopp/laib/compare/v2.38.1...v2.39.0) (2026-11-28)
 
 
