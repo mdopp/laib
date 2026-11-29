@@ -270,8 +270,8 @@ systemctl --user stop homes-boot.service
 curl -fsS -H @"$WORK/um.auth" "$UM/summary?days=1" | python3 -c '
 import sys, json
 s = json.load(sys.stdin)
-haus = {e["event"]: e["count"] for a in s["apps"] if a["app"] == "haus" for e in a["events"]}
-assert haus.get("seite.start") == 2 and haus.get("von.widget.device") == 2, s
+homes = {e["event"]: e["count"] for a in s["apps"] if a["app"] == "homes" for e in a["events"]}  # its own name since homes#401
+assert homes.get("seite.start") == 2 and homes.get("von.widget.device") == 2, s
 assert "anna" not in json.dumps(s).lower(), "who looked must never reach usage-metrics"'
 # ADR 0027 (#624, part 2): laib-haushalt in its own container, for real —
 # the image boot.yml built from this commit (HAUSHALT_IMAGE, pinned into
