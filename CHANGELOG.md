@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.41.0](https://github.com/mdopp/laib/compare/v2.40.1...v2.41.0) (2026-11-29)
+
+
+### Features
+
+* **template:** short voice answers, rooms by name, a bare „aus“ asks back ([#1304](https://github.com/mdopp/laib/issues/1304)) ([2880b95](https://github.com/mdopp/laib/commit/2880b95b56ee746f4caa27b2e8597028b96cf6e5))
+
 ## [2.40.1](https://github.com/mdopp/laib/compare/v2.40.0...v2.40.1) (2026-11-29)
 
 
