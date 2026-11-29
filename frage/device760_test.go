@@ -19,7 +19,7 @@ func TestADeviceCommandIsAnsweredHonestlyWithoutASearch(t *testing.T) {
 	defer s.Close()
 	srv := httptest.NewServer(Handler(Config{SearxURL: s.URL, ModelURL: "http://127.0.0.1:1/v1"}))
 	defer srv.Close()
-	system := "Antworte kurz, auf Deutsch, zum Vorlesen.\nGeräte: Sofalicht; Deckenlampe; Kaffeemaschine; Rollo Küche\nCurrent time is 18:42:24."
+	system := "Antworte kurz, auf Deutsch, zum Vorlesen.\nGeräte: Sofalicht; Deckenlampe; Kaffeemaschine; Rollo Küche; Esszimmertischlicht; Esszimmerwandlicht; Wohnzimmerwandlicht\nCurrent time is 18:42:24."
 	ask := func(sys, q string) string {
 		t.Helper()
 		msgs := []map[string]string{{"role": "user", "content": q}}
@@ -38,20 +38,29 @@ func TestADeviceCommandIsAnsweredHonestlyWithoutASearch(t *testing.T) {
 		return one.Message.Content
 	}
 	for q, want := range map[string]string{
-		"Schalte Sofa-Licht aus.":         "Meinst du „Sofalicht“?",
-		"Schalte Sofa Licht an":           "Meinst du „Sofalicht“?",
-		"Mach das Sofa-Dicht aus":         "Meinst du „Sofalicht“?", // Whisper's first try
-		"Mach die Deckenlampen an":        "Meinst du „Deckenlampe“?",
-		"Stell das Rollo in der Küche zu": "Meinst du „Rollo Küche“?",
-		"Schalte den Toaster ein":         "„Toaster“ habe ich nicht gefunden: welches Gerät meinst du?",
-		"Licht aus":                       "„Licht“ habe ich nicht gefunden: welches Gerät meinst du?",
-		"Schalte aus":                     "Welches Gerät meinst du?",
+		"Schalte Sofa-Licht aus.":         "Meinst du „Sofalicht“.",
+		"Schalte Sofa Licht an":           "Meinst du „Sofalicht“.",
+		"Mach das Sofa-Dicht aus":         "Meinst du „Sofalicht“.", // Whisper's first try
+		"Mach die Deckenlampen an":        "Meinst du „Deckenlampe“.",
+		"Stell das Rollo in der Küche zu": "Meinst du „Rollo Küche“.",
+		"Schalte den Toaster ein":         notUnderstood,
+		"Licht aus":                       notUnderstood,
+		"Schalte aus":                     notUnderstood,
+		"aus":                             notUnderstood,
+		// owner 2026-11-29, as Whisper wrote it: the first sentence is the command, the rest is not repeated
+		"Schalte Esszimmerlicht aus.  Ach, das ist auch nur Blut, oh Gott.": "Meinst du „Esszimmertischlicht“ oder „Esszimmerwandlicht“.",
+		"Schalte Wohnzimmer nicht aus.":                                     notUnderstood,
 	} {
-		if got := ask(system, q); !strings.Contains(got, want) {
+		got := ask(system, q)
+		if got != want {
 			t.Errorf("%q: %q, want %q", q, got, want)
 		}
+		// owner 2026-11-29: short, and never a question mark — HA would hand the next sentence to Frage alone
+		if n := len(strings.Fields(got)); n > 8 || strings.HasSuffix(got, "?") {
+			t.Errorf("%q: %q has %d words or ends with a question mark", q, got, n)
+		}
 	}
-	if got := ask("", "Schalte Sofa-Licht aus"); !strings.Contains(got, "„Sofa-Licht“ habe ich nicht gefunden: welches Gerät meinst du?") {
+	if got := ask("", "Schalte Sofa-Licht aus"); got != notUnderstood {
 		t.Errorf("without the names (the owner's own prompt): %q", got)
 	}
 	if searched {

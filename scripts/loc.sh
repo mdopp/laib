@@ -153,7 +153,10 @@ budget stick 1980 stick         # the laptop's install-stick builder, 1,468
 # frage 540: the owner's request of 2026-11-14 („kein langes Blabla, sondern einfach einen Ton“): a wake
 # nobody meant is judged, answered with a tone and counted (frage/gate.go); frage at 413 before, about
 # 95 lines asked, the request counts as the owner's yes.
-budget frage 540 frage          # "was ist …", 261
+# frage 600: owner 2026-11-29 (Sprache: kurz, Räume) — the raise to be OK'd in the PR: a missed command is
+# answered in at most eight words, never as a question HA hands back to Frage alone, else with the tone
+# (frage/device.go); frage at 508 before, 572 after.
+budget frage 600 frage          # "was ist …", 261
 # automat 693: owner approved 2026-11-26, homes ADR 0004 §3 and laib#1284: the tag registry over HA's
 # WebSocket, the phone's triggers, the Werkstatt's listener whose codes go to the person; 443 → 692
 budget automat 693 automat      # the Bote's HA automations, 421

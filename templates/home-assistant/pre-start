@@ -353,6 +353,37 @@ if changed:
           + f", Musik von …, Podcast …, Lautstärke; stumm beim Zuhören für {len(sats)} Sprachgerät(e)")
 
 
+# 7. the short light sentences (owner 2026-11-29): a room by its name, „alles aus“, a bare „aus“ or „an“, and „Stopp“.
+# Home Assistant's own intents do the switching, its {area} list names the rooms; only the sentences are Laib's.
+TU, AUS, AN = "[(schalt|schalte|mach|mache) ]", "(aus|ab|ausschalten|ausmachen|abschalten)", "(an|ein|anschalten|anmachen|einschalten)"
+RAUM = "[[das |die ](Licht|Lichter|Lampen) ][(im|in der|in dem) ]{area}[ (Licht|Lichter|Lampen)]"
+# „aus“ alone: which lights are on, at most three by name, as a question; „an“ alone: which are off in the room
+# of the satellite that heard it. HassGetState reads only what is exposed to Assist and switches nothing. The
+# satellite keeps listening after a question, and its answer goes to Home Assistant's own intents only
+# (assist_pipeline: continue_conversation_agent), so the light's name alone is the answer: it toggles that light,
+# which after „aus“ is on and after „an“ is off.
+WELCHE = ("{% set n = query.matched | map(attribute='name') | sort | list %}{% if not n %}NICHTS"
+          "{% elif n | length > 3 %}{{ n | length }} Lichter sind MEHR."
+          "{% elif n | length == 1 %}Meinst du {{ n[0] }}?{% else %}Meinst du {{ n[:-1] | join(', ') }} oder {{ n[-1] }}?{% endif %}")
+light = {"language": "de", "intents": {
+    "HassTurnOff": {"data": [{"sentences": [TU + RAUM + " " + AUS], "slots": {"domain": "light"}, "response": "lights_area"},
+                             {"sentences": [TU + "(alles|alle Lichter|überall [das ]Licht) " + AUS], "slots": {"domain": "light"}, "response": "light_all"}]},
+    "HassTurnOn": {"data": [{"sentences": [TU + RAUM + " " + AN], "slots": {"domain": "light"}, "response": "lights_area"}]},
+    "HassToggle": {"data": [{"sentences": ["[(das|die|den|der) ]{name}"], "slots": {"domain": "light"}, "response": "laib_erledigt"}]},
+    "HassGetState": {"data": [{"sentences": [TU + "[(es|das) ]" + AUS], "slots": {"domain": "light", "state": "on"}, "response": "laib_welche_aus"},
+                              {"sentences": [TU + "[(es|das) ]" + AN], "slots": {"domain": "light", "state": "off"}, "response": "laib_welche_an",
+                               "requires_context": {"area": {"slot": True}}}]},
+    # a „nein“ or „danke“ after a question ends the conversation, silently, instead of reaching Frage as a search;
+    # „Stopp“ stays Home Assistant's own: it pauses what plays in the satellite's room
+    "HassNevermind": {"data": [{"sentences": ["(nein|danke|ruhe|schluss|schon gut|lass gut sein)"]}]}},
+    "responses": {"intents": {"HassToggle": {"laib_erledigt": "Erledigt."}, "HassGetState": {"laib_welche_aus": WELCHE.replace("NICHTS", "Es ist kein Licht an.").replace("MEHR", "an. Sag: alles aus"),
+                                               "laib_welche_an": WELCHE.replace("NICHTS", "Hier ist alles an.").replace("MEHR", "aus. Sag: Licht an")}}}}
+if write("custom_sentences/de/laib_licht.yaml", "# rendered by laib pre-start (templates/home-assistant, owner 2026-11-29); do not edit by hand\n"
+         + json.dumps(light, ensure_ascii=False, indent=2) + "\n"):
+    write(".laib-sentences-changed", "")
+    print("custom_sentences/de/laib_licht.yaml: Raum an/aus, alles aus, „aus“ und „an“ allein fragen nach")
+
+
 def tone(rate=16000):
     """„düü-doow“, 0.4 s, quiet: D5, then A4 falling to G4; a soft start and end, so it does not click"""
     pcm = bytearray()

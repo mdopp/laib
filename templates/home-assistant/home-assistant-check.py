@@ -304,6 +304,50 @@ def five(ws, lang: str, reg: list, states: dict) -> tuple:
     return f"Absichten: {len(ok)} von {counted} erkannt" + missing, out
 
 
+# owner 2026-11-29 (Sprache: kurz, Räume): a room by its name, recognized and never executed ({area} is the box's
+# first room); and two sentences through the conversation API as text, which switch nothing — „Aus“ asks which
+# lights are on (HassGetState, Laib's sentence, HA's own agent), a device nobody has goes to the pipeline's agent
+# (Frage) — each answered in at most eight words, Frage's never as a question that keeps the satellite listening
+# for Frage alone. conversation/process, not a pipeline run: Homes counts the pipeline's runs as the family's.
+# What it does not measure: the tone on the satellite, Whisper, the pipeline's choice between the two agents.
+RAEUME = [("{area} aus", "HassTurnOff"), ("Licht {area} an", "HassTurnOn"), ("Alles aus", "HassTurnOff")]
+KURZ = [("Aus", "conversation.home_assistant"), ("Schalte die Quarkleuchte aus", None)]   # None: the pipeline's agent
+WORTE = 8
+
+
+def kurz(ws, lang: str, agent: str) -> tuple:
+    """(detail, findings)"""
+    if not lang.startswith("de"):
+        return "", []
+    area = next((a.get("name") for a in ws("config/area_registry/list") or [] if a.get("name")), "")
+    probes = [(s.format(area=area), i) for s, i in RAEUME if area or "{area}" not in s]
+    got = (ws("conversation/agent/homeassistant/debug", sentences=[s for s, _ in probes], language=lang) or {}).get("results") or []
+    out, ok = [], 0
+    for (sentence, want), hit in zip(probes, got + [None] * len(probes)):
+        took = ((hit or {}).get("intent") or {}).get("name") if (hit or {}).get("match") else None
+        ok += took == want
+        if took != want:
+            out.append({"severity": "gelb", "detail": f"Sprache: „{sentence}“ " + (f"nimmt {took}, nicht {want}" if took else "wird nicht erkannt"),
+                        "fix": "laib apply home-assistant: pre-start schreibt custom_sentences/de/laib_licht.yaml"})
+    for sentence, by in KURZ:
+        r = ws("conversation/process", text=sentence, language=lang, agent_id=by or agent) or {}
+        res = r.get("response") or {}
+        said = ((res.get("speech") or {}).get("plain") or {}).get("speech") or ""
+        if res.get("response_type") == "error" or not (said or by is None):
+            out.append({"severity": "gelb", "detail": f"Sprache: „{sentence}“ bekommt keine Antwort: „{said}“", "fix": "laib apply home-assistant"})
+        elif len(said.split()) > WORTE:
+            out.append({"severity": "gelb", "detail": f"Sprache: „{sentence}“ bekommt {len(said.split())} Wörter, höchstens {WORTE}: „{said}“",
+                        "fix": "laib apply home-assistant; laib apply frage"})
+        elif by is None and r.get("continue_conversation"):
+            out.append({"severity": "gelb", "detail": f"Sprache: „{sentence}“: Frage fragt zurück, der nächste Satz ginge nur an Frage: „{said}“",
+                        "fix": "laib apply frage"})
+        else:
+            ok += 1
+    total = len(probes) + len(KURZ)
+    print(f"Kurz: {ok} von {total} (Räume, Rückfrage, höchstens {WORTE} Wörter)", flush=True)
+    return f"Kurz: {ok} von {total}" + ("" if area else " · Räume nicht geprüft: kein Bereich"), out
+
+
 def voice(base: str, token: str, name: str, wake_id: str, phrase: str) -> tuple:
     """#634: the assistant's Assist pipeline (ADR 0030), measured, never switched: there and preferred,
     HA's local intents recognize PROBE in its language (conversation/agent/homeassistant/debug
@@ -359,6 +403,11 @@ def voice(base: str, token: str, name: str, wake_id: str, phrase: str) -> tuple:
                 wait = f" · Weckwort {have or 'nur am Gerät'}, bis {wake_id} da ist"
             reg = ws("config/entity_registry/list") or []
             said5, found5 = five(ws, lang, reg, states)
+            try:
+                said_k, found_k = kurz(ws, lang, ours.get("conversation_engine") or "conversation.home_assistant")
+            except (RuntimeError, OSError, ValueError) as err:   # the rest of the line stands; this part says it was not measured
+                said_k, found_k = "Kurz nicht messbar", [{"severity": "gelb", "detail": f"Sprache: kurze Antworten nicht messbar ({err})", "fix": APPLY}]
+            said5, found5 = " · ".join(x for x in (said5, said_k) if x), found5 + found_k
         finally:
             ws.close()
     except Exception as err:  # an unreachable or refusing HA is a finding, never a failed unit

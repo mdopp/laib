@@ -95,7 +95,7 @@ func (c Config) Summarise(ctx context.Context, q string, hits []Hit) (string, er
 	for i, h := range hits {
 		fmt.Fprintf(&b, "[%d] %s — %s\n%s\n\n", i+1, h.Title, h.URL, strings.TrimSpace(h.Content))
 	}
-	system := "Du beantwortest eine Frage aus dem Haushalt in zwei bis vier Sätzen, auf Deutsch, zum Vorlesen geeignet: keine Listen, keine Links, keine Fußnoten. Nutze nur die Treffer unten. Wenn sie die Frage nicht beantworten, sag das in einem Satz."
+	system := "Du beantwortest eine Frage aus dem Haushalt in einem oder zwei kurzen Sätzen, auf Deutsch, zum Vorlesen geeignet: keine Listen, keine Links, keine Fußnoten, keine Rückfrage. Nutze nur die Treffer unten. Wenn sie die Frage nicht beantworten, sag das in einem Satz."
 	// thinking included: a loop never holds a llama slot past 4096 (#489)
 	return c.chat(ctx, system, "Frage: "+q+"\n\nTreffer:\n"+b.String(), 0.2, 4096)
 }
@@ -271,13 +271,27 @@ func Handler(c Config) http.Handler {
 // spoken is Ask's answer, or a sentence about the failure: never silence on a speaker,
 // unless nobody spoke to it (gate.go: no words, a tone). A device command HA's intents
 // missed is answered without a search (#760).
+//
+// Owner 2026-11-29 („Ein Ton, der sagt ‚ne, nicht verstanden‘, hätte gereicht“): a command it cannot
+// place, or a word or two that is no question, is no search; on a satellite it is the tone alone, typed
+// it is „Nicht verstanden.“
 func (c Config) spoken(ctx context.Context, q, system string) string {
-	if text, ok := device(q, system); ok {
+	sat, _ := promptLine(system, "Satellit")
+	text, ok := device(q, system)
+	if !ok && len(words(q)) <= 2 && !question(q) {
+		text, ok = notUnderstood, true
+	}
+	if ok && text == notUnderstood && sat != "" {
+		fmt.Println("frage: nicht verstanden: keine Antwort, ein Ton")
+		go c.tone(sat, false)
+		return ""
+	}
+	if ok {
 		return text
 	}
-	if sat, _ := promptLine(system, "Satellit"); sat != "" && !c.addressed(ctx, q) {
+	if sat != "" && !c.addressed(ctx, q) {
 		fmt.Println("frage: nicht angesprochen: keine Antwort, ein Ton") // never the text: it was the household's talk
-		go c.overheard(sat)
+		go c.tone(sat, true)
 		return ""
 	}
 	a, err := c.Ask(ctx, q)

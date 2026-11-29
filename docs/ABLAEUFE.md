@@ -410,6 +410,13 @@ Dann sagt er nichts, sondern spielt nur einen kurzen, leisen Ton „düü-doow�
 Und eine echte Frage, Bitte oder ein Befehl bekommt die Antwort wie bisher, auch wenn die Prüfung gerade nicht antwortet.
 Und auf der Box-Seite zählt dieses Aufwachen als „ohne Befehl“; was gesagt wurde, wird nirgends gespeichert.
 
+### L-81 Licht per Sprache: ein Raum mit seinem Namen, eine Rückfrage in wenigen Worten
+Wenn jemand „Wohnzimmer aus“, „Licht Wohnzimmer an“ oder „Alles aus“ sagt,
+Dann schaltet Home Assistant alle Lichter dieses Raums oder alle Lichter, ohne Rückfrage.
+Und sagt jemand nur „aus“, fragt der Lautsprecher „Meinst du Bambi oder Sofalicht?“ mit höchstens drei Lichtern, die gerade an sind; der Name allein schaltet es dann.
+Und versteht er einen Befehl nicht, spielt er nur den kurzen Ton; getippt steht dort „Nicht verstanden.“ Keine Antwort hat mehr als acht Wörter, und er wiederholt nie, was er gehört hat.
+Und die Prüfung von Home Assistant misst das jede Stunde, ohne etwas zu schalten.
+
 ### L-63 Der Owner richtet Automationen in der Werkstatt mit Sprache ein
 Wenn der Owner in der Werkstatt sagt „Wenn ich mein Telefon nach 23 Uhr auf den Stand lege, soll das Bürolicht ausgehen“,
 Dann zeigt ihm der Agent die Automation in Worten, und der Owner bekommt einen vierstelligen Code auf Signal; geändert wird Home Assistant erst, wenn er den Code in der Werkstatt nennt. Der Agent sieht den Code nie.
