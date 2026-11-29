@@ -16,6 +16,10 @@ upstream: [https://github.com/syncthing/syncthing, https://docs.syncthing.net/, 
 # Syncthing keeps what another device deleted or overwrote for 30 days
 # (haus#174, file-share-versioning): in each folder's .stversions. A delete
 # on the box itself (Samba, File Browser) is not kept by it.
+# File Browser shows each person their own folders (personen/<login>, and
+# photos/<login>, Immich's) and the household's, nobody another's; the admins
+# all (owner 2026-11-29, filebrowser-start.sh). Samba still shows everyone the
+# whole tree.
 hostNetwork: true
 after: [auth]
 routes:
@@ -48,6 +52,7 @@ data:
   - path: ${DATA_DIR}/file-share/data   # the share itself (the units mount it); backed up folder by folder below
     backup: false
   - path: ${DATA_DIR}/file-share/data/notes
+  - path: ${DATA_DIR}/file-share/data/personen          # each person's own folder, in File Browser theirs alone (owner 2026-11-29)
   - path: ${DATA_DIR}/file-share/data/documents
   - path: ${DATA_DIR}/file-share/data/photos            # immich reads them (#36)
   - path: ${DATA_DIR}/file-share/data/paperless-consume # paperless's inbox: transient

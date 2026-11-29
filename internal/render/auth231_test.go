@@ -79,9 +79,11 @@ func TestNoAuthRoutesFrontNoHeaderTrust(t *testing.T) {
 	}
 	// files sits behind Authelia and takes the user from it, as in
 	// ServiceBay: one family login, no second password; one LLDAP account is
-	// File Browser's admin from the start, as ServiceBay's post-deploy did
+	// File Browser's admin from the start, as ServiceBay's post-deploy did;
+	// the unit's start script sets both (owner 2026-11-29: and who sees what)
 	for unit, wants := range map[string][]string{
-		"file-share/file-share-filebrowser.container": {"--auth.method=proxy", "--auth.header=Remote-User", "users update ${FILEBROWSER_ADMIN_USER} --perm.admin"},
+		"file-share/file-share-filebrowser.container": {"Exec=-g -- /bin/sh /laib/filebrowser-start.sh", "Environment=FILEBROWSER_ADMIN_USER=${FILEBROWSER_ADMIN_USER}"},
+		"file-share/filebrowser-start.sh":             {"--auth.method=proxy", "--auth.header=Remote-User", `users update "$FILEBROWSER_ADMIN_USER" --perm.admin`},
 	} {
 		b, _ := os.ReadFile("../../templates/" + unit)
 		for _, want := range wants {

@@ -365,6 +365,12 @@ Wenn ein Admin in Homes jemanden einlädt,
 Dann bekommt Homes den Einladungslink zurück, auch ohne Mail.
 Und einen Admin einladen darf nur ein Mensch.
 
+### L-80 Im Netzlaufwerk im Browser sieht jede Person nur ihren Ordner und die gemeinsamen
+Wenn eine Person aus der Familie das Netzlaufwerk im Browser (files) öffnet, auch zum ersten Mal,
+Dann sieht sie die gemeinsamen Ordner des Hauses, ihren eigenen Ordner unter personen und ihre Fotos unter photos, aber keinen Ordner einer anderen Person.
+Und die Admins sehen alles; wird eine Person neu in die Familie aufgenommen, ist ihr Ordner nach wenigen Minuten da.
+Und hält diese Regel für ein Konto nicht, meldet laib diag es, ohne den Namen.
+
 ### L-44 Jeder Tipp antwortet sofort
 Wenn jemand auf der Box-Seite einen Knopf tippt,
 Dann endet es sichtbar, wo es begann: fertig, rot mit Grund und nächstem Schritt, oder wartend mit Grenze.

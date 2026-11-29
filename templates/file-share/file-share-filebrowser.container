@@ -13,12 +13,20 @@ Environment=FB_ADDRESS=127.0.0.1
 Environment=FB_DATABASE=/database/filebrowser.db
 # Proxy auth behind Authelia (#231): the user is Caddy's Remote-User, which only
 # forward_auth sets (Caddy strips the client's own); a family member's account is
-# made on the first visit. Set on every start, so an older database (no login
-# before #231) is switched too; when it cannot be set, File Browser does not start.
-# FILEBROWSER_ADMIN_USER (an LLDAP account) is File Browser's admin, as ServiceBay's
-# post-deploy made it; its random password is locked, the login stays Authelia's.
-Entrypoint=/bin/sh
-Exec=-c 'if [ -f /database/filebrowser.db ]; then filebrowser config set --auth.method=proxy --auth.header=Remote-User; else filebrowser config init --auth.method=proxy --auth.header=Remote-User; fi >/dev/null && { filebrowser users update ${FILEBROWSER_ADMIN_USER} --perm.admin >/dev/null 2>&1 || tr -dc A-Za-z0-9 </dev/urandom | head -c 32 | xargs -I{} filebrowser users add ${FILEBROWSER_ADMIN_USER} {} --perm.admin --lockPassword >/dev/null || echo "File Browser: no admin ${FILEBROWSER_ADMIN_USER}" >&2; } && exec tini -- /init.sh'
+# made on the first visit, or before it from the member list. filebrowser-start.sh
+# sets the proxy login, File Browser's admin (FILEBROWSER_ADMIN_USER, an LLDAP
+# account, as ServiceBay's post-deploy made it) and who sees what (owner
+# 2026-11-29): each person their own folder (personen/<login>, photos/<login>)
+# and the household's, nobody another's; the admins all. Then it runs the image's
+# /init.sh, and stops it when the member list changes, for systemd to start again.
+Environment=FILEBROWSER_ADMIN_USER=${FILEBROWSER_ADMIN_USER}
+Entrypoint=/bin/tini
+Exec=-g -- /bin/sh /laib/filebrowser-start.sh
+Volume=./filebrowser-start.sh:/laib/filebrowser-start.sh:ro
+# the member list (samba-members.py's), read only; the passwords FIFO beside it is never opened
+Volume=${DATA_DIR}/file-share/samba-accounts:/samba-accounts:ro
+# what the start found, for file-share-check.py (#785)
+Volume=${DATA_DIR}/file-share/check:/laib-check
 # the shared file-share tree: never relabelled (:z walks it on every start and
 # fails on an entry core does not own, #230); labelling off for this container
 SecurityLabelDisable=true

@@ -13,6 +13,11 @@
   once the row has a time. The finding's words name nobody: the admins read
   the count, as in the line.
 
+And who sees what in File Browser (owner 2026-11-29): filebrowser-start.sh
+writes, at each start of File Browser, "<who> admin|eigen|offen" per account
+into the status folder; an "offen" (its rule did not hold, it may see another
+person's folder) is a finding, its words name nobody either. Not in the line.
+
 A part that cannot be measured says "nicht gemessen" and why; the others stay.
 Only reads.
 
@@ -81,6 +86,18 @@ def accounts():
     return f"Netzlaufwerk: {have} von {len(rows)} Person{'en' if len(rows) != 1 else ''} mit Passwort", asks
 
 
+def filebrowser():
+    """a finding when an account of File Browser's (or its global rule) is not held to its own folders"""
+    with open(os.path.join(os.path.dirname(STATUS), "filebrowser")) as f:
+        open_ = sum(1 for l in f if l.split()[-1:] == ["offen"])
+    if not open_:
+        return []
+    return [{"severity": "gelb", "topic": "filebrowser.ordner",
+             "detail": f"Netzlaufwerk im Browser: {open_} Regel{'n' if open_ > 1 else ''} für eigene Ordner nicht gesetzt, "
+                       "ein Konto sieht vielleicht fremde Ordner",
+             "fix": "laib logs file-share; ein Neustart (laib restart file-share) setzt die Regeln erneut"}]
+
+
 def main():
     parts, findings = [], []
 
@@ -107,6 +124,12 @@ def main():
         pass   # samba-accounts.sh writes it once members exist: nothing to say yet
     except OSError as e:
         miss("Netzlaufwerk", e, "laib logs file-share")
+    try:
+        findings += filebrowser()
+    except FileNotFoundError:
+        pass   # File Browser has not started with filebrowser-start.sh yet
+    except OSError as e:
+        miss("Browser-Konten", e, "laib logs file-share")
     status(" · ".join(parts), findings)
 
 

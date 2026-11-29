@@ -4,7 +4,8 @@
 # unlabelled (the share is never relabelled, #230): the share for its free
 # space, Syncthing's config for its API key (read there, sent only in the
 # request header), samba-accounts for who has a password (its status file,
-# never the FIFO). It writes the status file laib.yml declares. laib starts it
+# never the FIFO), and in its own folder what File Browser's start found
+# (filebrowser-start.sh). It writes the status file laib.yml declares. laib starts it
 # when someone looks and the file is older than its stale; the timer every 15
 # minutes.
 [Unit]
