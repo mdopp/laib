@@ -83,7 +83,7 @@ image's signature itself before it runs one.
 | paperless | per person, OIDC auto-register | only the household's (no owner: what Dokumente's sorting or the person gave the household); a new document is its person's or Dokumente's first (gap 6) | superuser and `dokumente`: all | approval |
 | radicale | per person, LDAP | household books shared; a person's own books no | `homes` service account writes into every person's `privat-*`/`handy-kontakte` | approval |
 | reitti | per person, OIDC auto-register | no | Reitti admin role given to nobody; root: all | approval |
-| file-share | per person (Samba, File Browser) | yes: one shared tree | root: all | approval |
+| file-share | per person (Samba, File Browser) | Samba: yes, one shared tree; File Browser: the household's folders, not another's `personen/<login>` or `photos/<login>` | File Browser's admins: all; root: all | approval |
 | vaultwarden | per person, SSO | no (vaults are encrypted per person) | admin page: accounts, not contents | approval |
 | archiv | one instance per person | no | root: nothing while the vault is closed (with listed exceptions), everything while open | sealed |
 | homes | per person, forward-auth | by design for the household parts; Paperless as its read-only user `homes` sees it; see flows | root: all of `${DATA_DIR}/homes` | none |
@@ -114,7 +114,10 @@ image's signature itself before it runs one.
   The file share's `photos/` folder is mounted read-only into Immich
   (`PHOTOS_RO`, templates/immich/immich.container); which Immich user
   sees it depends on the external library an admin creates in Immich (no
-  template code creates one): Box-Aufgabe Box-Aufgabe #27. The Immich admin manages users
+  template code creates one). On the box (2026-11-29): three external
+  libraries, `admin`, `mdopp` and `Shared` (importPaths
+  /mnt/photos/admin, /mnt/photos/mdopp, /mnt/photos/shared), all owned
+  by the one Immich user, which is the admin account. The Immich admin manages users
   but does not see their photos in the app; root reads
   `${DATA_DIR}/immich/upload` directly.
 - **Keys held to it:**
@@ -288,18 +291,36 @@ writes `KALENDER_ABOS`.
 - **Accounts:** Samba has one account per family or admins member
   (`samba-members.py`, from LLDAP), its password set by the person in
   Homes; a shared fallback account (`SAMBA_PASSWORD`) is on devices.
-  File Browser takes the user from Authelia's `Remote-User` and makes
-  the account at the first visit; `FILEBROWSER_ADMIN_USER` is its admin
-  (templates/file-share/file-share-filebrowser.container). Syncthing's
-  GUI is for `admins` only.
-- **Separation: none inside the share.** The Samba share `data` is one
-  tree, `read only=no; force user=root` for every member
-  (file-share-samba.container); File Browser is given no per-user scope
-  by the template, so every account sees the whole tree (upstream's
-  default scope; a family member's scope on the box: Box-Aufgabe
-  Box-Aufgabe #26). Notes, documents, photos,
-  music and the Paperless inbox all live there. Only the `werkstatt`
-  share is limited, to `@admins`.
+  File Browser takes the user from Authelia's `Remote-User`; each
+  member (samba-members.py's list) gets the account at File Browser's
+  start, anyone else at the first visit; `FILEBROWSER_ADMIN_USER` is its
+  admin (templates/file-share/filebrowser-start.sh). Syncthing's GUI is
+  for `admins` only.
+- **Separation: in File Browser, not in Samba.** The Samba share `data`
+  is one tree, `read only=no; force user=root` for every member
+  (file-share-samba.container): Notes, documents, photos, music and the
+  Paperless inbox all live there, and every member reaches all of it.
+  Only the `werkstatt` share is limited, to `@admins`. File Browser
+  (owner 2026-11-29: „neue Konten sehen nur ihren Ordner plus den
+  gemeinsamen“) keeps every account's scope at `/` and hides the
+  private part with its rules (filebrowser-start.sh, at each start):
+  globally deny `^/(personen|photos)/`, allow `^/photos/shared`; per
+  person allow `^/(personen|photos)/<login>(/|$)`, so a person sees the
+  household's folders, `photos/shared`, their own `personen/<login>`
+  and their Immich folder `photos/<login>`, nobody else's. File
+  Browser's admin and the LLDAP `admins` keep the whole tree (allow
+  `^/(personen|photos)/`). An account made at its first visit, before
+  any rule of its own, is held by the global deny; a member's account
+  and folder are made before they come, and File Browser starts again
+  when the member list changes. A per-person scope cannot carry the
+  shared folder: File Browser refuses a symlink out of the scope, and
+  following them (`followExternalSymlinks`) would follow any link a
+  member writes through Samba, into the container's `/database` too.
+  On the box (2026-11-29), before this: two accounts, `admin` and
+  `mdopp`, both with scope `/` and no rules, and upstream's default
+  scope `.` (the whole tree) for a new one. `file-share-check.py`
+  reports an account whose rule did not hold (`filebrowser.ordner`,
+  no name).
 - **Shares out:** a File Browser share link works from anywhere
   (`publicPaths`), with its own password and expiry, made by whoever
   shares.
@@ -759,8 +780,11 @@ No `private:` (templates/home-assistant/laib.yml).
   household's calendars (copied by `kalender`). Who switched what goes
   into HA's logbook under the consumer's user, never a person's
   (post-deploy, #591). Location of the family's phones in HA through the
-  companion app is per person's choice in that app; which persons'
-  locations other users see: Box-Aufgabe Box-Aufgabe #25.
+  companion app is per person's choice in that app. On the box
+  (2026-11-29): one HA person (the owner) with one companion-app
+  tracker. HA has no per-entity read permission, so every HA user can
+  read it, including the service users (Bote, Homes, Stimme, Frage,
+  Music Assistant).
 
 ### media
 
@@ -784,8 +808,8 @@ an administrator (podcast subscriptions); `ABS_MA_TOKEN` is
 No `private:`. The family signs in through Home Assistant; MA reads HA's
 users with an administrator token (`MUSIC_ASSISTANT_HA_TOKEN`). Plays
 what Jellyfin and ABS hold; keeps no per-person data the template
-declares beyond its own `data/`; whether MA keeps a history per user:
-Box-Aufgabe Box-Aufgabe #25.
+declares beyond its own `data/`. MA keeps a play history per user
+(`playlog.userid`, unique per item and user; checked 2026-11-29).
 
 ### usage-metrics
 
@@ -837,7 +861,7 @@ design and not listed again.
 | 10 | The household's calendars are copied into Home Assistant's own account | household → HA's users | templates/kalender, `[kalender-ha]` |
 | 11 | Notes, and links saved from the app („merken“), are one household folder | the person → the family | homes internal/napi/merken.go; the share's `notes` |
 | 12 | Music and podcast wishes are shared lists naming who wished | the person → the family | homes internal/einkauf/musik.go, internal/podcasts/ |
-| 13 | The file share is one tree for every member; a File Browser share link reaches anyone with it | the person → the family; → outside by a link | templates/file-share |
+| 13 | The file share is one tree for every member in Samba; in File Browser each person sees the household's folders and their own, not another's `personen/<login>` or `photos/<login>` (owner 2026-11-29); a File Browser share link reaches anyone with it | the person → the family; → outside by a link | templates/file-share |
 | 14 | A shared Immich album or link, through immich-public-proxy | the person → outside, by their choice | templates/immich-public-proxy |
 | 15 | „Kontakt prüfen lassen“: the outside contact sees the card a person keeps of them, on a single-use link (14 days). „Kontaktdaten eintragen lassen“ (homes#397, owner 2026-11-28): the same page empty, for someone with no card yet (single use, 7 days); the answer of either kind reaches the household book only through the link owner's review (homes#399: candidates by phone, e-mail or a similar name, „Damit zusammenführen“ or „Ins Adressbuch übernehmen“), and the owner is told by `laib tell` | the person's card → that contact; an outside person → the link owner → the household book | homes internal/kontaktantwort/ |
 | 16 | Cameras and house controls reach every paired phone; who switched is noted | the house → every phone | homes internal/napi/home.go |
@@ -887,12 +911,14 @@ listed again.
    (homes internal/pages/scannen.go `saysScanFuer`). In Paperless an
    owned document is seen by its owner, the users it is shared with and
    superusers. Whether the OIDC `admins` group's members are superusers:
-   Box-Aufgabe Box-Aufgabe #24; the
+   Box-Aufgabe #37; the
    break-glass admin and `dokumente` see them either way.
-4. **The file share has no per-person space.** Samba's `data` and File
-   Browser show every member the whole tree; a person's files there are
-   the family's. This is ADR 0017's household share, stated here so it is
-   not mistaken for separation.
+4. **The file share has no per-person space in Samba.** Samba's `data`
+   shows every member the whole tree; a person's files there are the
+   family's. This is ADR 0017's household share, stated here so it is
+   not mistaken for separation. File Browser hides another person's
+   `personen/<login>` and `photos/<login>` (owner 2026-11-29, file-share
+   section); through Samba they stay open to every member.
 5. **The archive's stated limits** (ADR 0029 and its 2026-11-01
    amendment): root reads an open vault, and the IMAP password sits
    outside the vault (the Signal passphrase and the WhatsApp key moved
@@ -935,7 +961,7 @@ green. This is state, not design: it changes as people log in.
 
 | Service | What the status line said |
 |---|---|
-| immich | 1 Konto — one Immich user exists; every other family member gets their own at their first login. Whether that one user is also the admin account (Immich links an OIDC login to an existing user by e-mail): Box-Aufgabe Box-Aufgabe #27 |
+| immich | 1 Konto — one Immich user exists; every other family member gets their own at their first login. The one user is the admin account |
 | vaultwarden | 1 Konto, 0 mit zweitem Faktor |
 | media | 3 Konten der Familie |
 | radicale | 2 Kalender, 2 Listen, 2 Adressbücher |
@@ -958,15 +984,7 @@ the admins; the answer comes back into this document and the number goes.
   whether the workflow „Für den Haushalt“ (Document Updated) fires on
   Dokumente's API change on the box's Paperless version, so a document
   tagged Haushalt by Dokumente has no owner afterwards:
-  Box-Aufgabe #24
-- Immich: whether its one user is the admin account, and which user owns
-  the file share's `photos/` as an external library:
-  Box-Aufgabe #27
-- File Browser: a family member's scope:
-  Box-Aufgabe #26
-- Home Assistant and Music Assistant: which persons' phone locations
-  other HA users see, and whether MA keeps a history per user:
-  Box-Aufgabe #25
+  Box-Aufgabe #37
 
 Who is in LLDAP's `admins` (they get „Wem gehört dieser Scan?“, gap 6) is
 state, not design: Homes → Box → Personen, or LLDAP. Whether Reitti can
