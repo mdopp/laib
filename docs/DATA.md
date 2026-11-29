@@ -385,8 +385,8 @@ writes `KALENDER_ABOS`.
   file belongs to one area — Nachrichten, Kontakte, Beziehungen, Fotos,
   Notizen (apps/archiv/tresor/bereiche.go). The unlock starts a session
   (12 h at most) in which the person grants each of the archive's
-  programs (Importe, Nachrichten, Umfeld und Stammbaum, Datenpfleger;
-  apps/archiv/programme.go) its areas, read and write separately; a
+  programs (Importe, Nachrichten, Umfeld und Stammbaum, Datenpfleger,
+  Fürs Telefonbuch; apps/archiv/programme.go) its areas, read and write separately; a
   program reaches the vault only with a key for that grant, at most
   15 minutes long, voided at once by the lock or the session's end. Every
   access, allowed or refused, is one line in the vault's protocol
@@ -425,7 +425,10 @@ writes `KALENDER_ABOS`.
   are questions only, never written.
   The person's categories of group chats (Familie, Arbeit, …) stay in the
   vault (`umfeld/gruppen.json`) and never reach an address book
-  (apps/archiv/gruppen.go).
+  (apps/archiv/gruppen.go). The model's suggestion of a category gets a
+  group's title and its member count only, no message and no member's
+  name (owner 2026-11-29, „nur Gruppennamen und Mitgliederzahl“;
+  apps/archiv/gruppenmodell.go; flow 33).
   A Facebook or LinkedIn export the person shares to the Homes app
   („Ins Archiv“, owner 2026-11-11) reaches the inbox only as its friends
   list or `Connections.csv`, age-encrypted on the phone to the person's
@@ -436,6 +439,43 @@ writes `KALENDER_ABOS`.
   (archiv apps/archiv/sozial.go, archiv#36, homes#341,
   homes-android#272). Mail cannot bring them: both platforms mail only a
   link that needs their login.
+- **Fürs Telefonbuch (owner 2026-11-29):** while the vault is
+  open, the program „Fürs Telefonbuch“ (reads Kontakte, Nachrichten and
+  Beziehungen, writes its decisions in Beziehungen:
+  `umfeld/telefonbuch.json`, `umfeld/gruppennamen.json`; offered once at
+  the opening and deselectable there like every program) suggests for the
+  person's own phone contacts a group (the name of a WhatsApp or Signal
+  group of up to 80 members they share, cleaned), „Kennengelernt über“ (a
+  card named „… via <Name>“; who sent the person that contact's card; who
+  added them to a group) and a Zusatz to tell two of one first name apart
+  („Thomas (Kita)“). Nothing leaves before the person taps Übernehmen (or
+  „Alle Gruppen übernehmen“) in their own open archive (owner 2026-11-10:
+  the tap is their consent). Then the archive posts server to server to
+  Homes' own port on the box (`ARCHIV_HOMES_INTERN` +
+  `/intern/telefonbuch`, never through a browser or Caddy), signed with
+  that person's archive secret (`archiv-telefonbuch-1.`, valid two
+  minutes, each nonce once), one line per contact: the card's UID, its
+  name, `gruppe`, `ueber` or `zusatz`, before and after. No message,
+  number, member list, group id or reason leaves the vault. Homes takes
+  only UIDs of that person's own `handy-kontakte` and keeps each line as
+  a decided correction for that person's phones; the phone writes it
+  and Homes' mirror brings it back to Radicale. Rückgängig sends the
+  reverse line, and the phone undoes it (owner 2026-11-29). Homes'
+  „Deine Aufgaben“ shows only a count, „Fürs Telefonbuch: N Vorschläge im
+  Archiv“, with no name (flow 27's channel) (apps/archiv/telefonbuch.go,
+  telefonbuch_seite.go; homes internal/uebernahme/telefonbuch.go; flow 32).
+- **Group titles to the box's model (owner 2026-11-29):** only while the
+  vault is open, the title of each group chat the person shares with at
+  least two of their own contacts goes, with its member count and
+  nothing else (no message, no member's name or number), to the
+  household model through laib-lease's proxy (`MODEL_URL`, `MODEL_KEY`,
+  `MODEL_LEASE`), at most twenty a request, none while a lease holds
+  the card. The model returns a cleaned name for the phone book, and for
+  Umfeld's groups a category; that call gets the same two values only.
+  The answer is kept per group in the vault (`umfeld/gruppennamen.json`,
+  `umfeld/gruppen.json`), so no title is sent twice. Without the model the
+  archive strips emojis and years itself (apps/archiv/gruppennamen.go,
+  gruppenmodell.go; flow 33).
 - **Message excerpts to the box's model (archiv#27, owner 2026-11-11;
   ADR 0029 amendment 2026-11-11):** only while the vault is open, a
   message with a relation word whose sender and recipients the phone
@@ -519,7 +559,8 @@ writes `KALENDER_ABOS`.
   there to the messenger's own file; the media are then plaintext on
   their way through Homes to the phone — the counts above; the archive also signs
   with it the answers it posts to Homes' `/intern/uebernahme`, which Homes
-  checks with the same secret); on `/p/<person>/`, only where the person
+  checks with the same secret, and the phone-book lines it posts to
+  Homes' `/intern/telefonbuch` (flow 32)); on `/p/<person>/`, only where the person
   set `AGENT_PATH` (off by default, templates/archiv/values.example.yml),
   a bearer that is a program's key from the open vault, with Nachrichten
   granted for what the request does; msgvault's own key never leaves the
@@ -544,7 +585,10 @@ no person's data.
   person's login (internal/devices/devices.go), and every person-scoped
   `/napi/` route takes the person from the token, never from the request
   (internal/napi/kontakte.go, sicherung.go, standort.go,
-  korrekturen.go). The app stores the token in Android's encrypted
+  korrekturen.go). A phone correction can also come from the person's own
+  archive (`/intern/telefonbuch`, internal/uebernahme/telefonbuch.go,
+  flow 32): Homes takes it only for a card of the person the packet is
+  signed for, and only for that person's devices. The app stores the token in Android's encrypted
   preferences (homes-android data/TokenStore.kt).
 - **The owner, in Homes, is whoever owns the Immich key:** the login
   whose `Remote-Email` is the Immich account of `HOMES_IMMICH_KEY`
@@ -880,6 +924,8 @@ design and not listed again.
 | 29 | HA's entities and their states (a person's `person.*` home or away among them), its automations as YAML and its tags' names, through the Bote's Automat, to the Werkstatt's hands claude and pi (`laib_automat`, homes ADR 0004 §3); an automation that triggers on a person's `tag_scanned` or `homes_laden` names that person's login. Reading answers at once; a change waits for the Automat's code, which goes to the owner (`notify.person`) on their chat channel — a short line with the automation's name and id — and which the owner says in the conversation; the agent never sees it. The Automat's HA user is an administrator, so the Werkstatt reads what an HA admin sees of the house; the Werkstatt holds neither HA's token nor the Automat's | the house, each person's presence in HA → the Werkstatt (claude, pi) | laib haushalt/automat.go; automat/automat.go; templates/bote §5 |
 | 30 | **Not built (owner 2026-11-27, laib#1287): no scan button per person in Home Assistant.** HA has no permission per entity and an MQTT press carries no user, so a button „Scannen – <Name>“ would let any HA user file papers into another person's Paperless and send that person the closing message with the titles. HA gets only „Scannen – Haushalt“: whoever presses starts a household stack, as Homes' „Für den Haushalt“; the state names no one. A box that ran the first build loses its person buttons on the bridge's next connect | whoever presses in HA → the household's stack (no crossing between persons) | templates/scan/scan-mqtt.py `gewollt`, `auftrag` |
 | 31 | Kontakt austauschen (homes#398, owner 2026-11-28): a person releases chosen fields of their own card (name, mobile, phone, e-mail, address, birthday, company) and the guest Wi-Fi (name and password) to whoever holds the link (a 256-bit token handed over by touching phones or a QR code, no login), for 30 minutes from the start or until they end it; before anything is released the page shows only their first name. Held in Homes' memory only, never on disk or in a log, wiped when the session ends, gone on a restart. An admin may add the form of flow 15's „Kontaktdaten eintragen lassen“, whose answer goes to that admin's review | the person's chosen card fields and the guest Wi-Fi → whoever holds the link, 30 min | homes internal/teilen, internal/napi/teilen.go, internal/pages/teilen.go |
+| 32 | Fürs Telefonbuch: a group, „Kennengelernt über <Name>“ or a Zusatz the person took in their archive for one of their own phone contacts, at their one tap there (owner 2026-11-29; the tap in their own open archive is their consent, as in flow 20). The suggestions come from their messages (shared groups of up to 80 members, a card someone sent, who added whom), but only the card's UID, its name, the kind and before/after leave the vault. The archive posts server to server to Homes' own port (`/intern/telefonbuch`, not through Caddy), signed with that person's archive secret, valid two minutes, each nonce once. Homes keeps it as a decided correction for that person's phones only; Rückgängig sends the reverse, and the phone undoes it. Never a household card. In Homes only a count, „Fürs Telefonbuch: N Vorschläge im Archiv“ | the person's archive → Homes (service) → the person's own phone and its mirror in Radicale | archiv apps/archiv/telefonbuch.go, telefonbuch_seite.go; homes internal/uebernahme/telefonbuch.go, internal/kontaktantwort |
+| 33 | The titles of a person's group chats, each with its member count (nothing else), go to the household model, which cleans them into a phone-book group name and suggests Umfeld's category for them. Only while that person's vault is open; never to a cloud model; the answer stays in the vault, and nothing is logged. Owner, 2026-11-29: „nur Gruppennamen und Mitgliederzahl“, also for the categories, which got the five newest messages before | the person's archive → the box's model process (shared by the household; root can read its memory while it answers) | archiv apps/archiv/gruppennamen.go, gruppenmodell.go; templates/archiv/archiv.container |
 
 Not crossings, checked: location goes to the person's own Reitti with
 their own token (homes internal/napi/standort.go); phone backups go to

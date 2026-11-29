@@ -313,3 +313,35 @@ bewerten. Dazu Hinweise die wir schon für die Personen haben.“
 4. **The person decides.** A reading is a suggestion on the pair's
    question. Nothing is written without the person's tap, as in the
    2026-11-10 amendment.
+
+## Amendment 2026-11-29: Fürs Telefonbuch
+
+The owner approved on 2026-11-29 („Passt alles“) that the archive
+suggests, for the person's own phone contacts, a group, „Kennengelernt
+über“ and a Zusatz, and sends what the person takes to Homes
+(docs/DATA.md flows 32 and 33).
+
+1. **What leaves the vault.** Only at the person's tap in their own open
+   archive, one line per contact goes to Homes' own port
+   (`/intern/telefonbuch`): the card's UID, its name, the kind and
+   before/after. Homes keeps it as a correction for that person's phones;
+   their phone writes it. Rückgängig sends the reverse line, and the phone
+   undoes it. Homes shows only a count of open suggestions.
+2. **Group titles to the box's model.** A group chat's title and its
+   member count, nothing else, go to the household model to clean the
+   title into a group name, under the 2026-11-11 amendment's rules (the
+   lease first, the box's model only, nothing logged, the answer in the
+   vault). Umfeld's category suggestion for a group gets the same two
+   values from now on; it no longer sends the group's newest messages.
+3. **Reading more of a backup while it is decrypted.** While a WhatsApp
+   or Signal database lies decrypted in the vault's work folder anyway,
+   the import also reads who added whom to a group and which contact
+   cards were sent. It keeps them only in the vault, as reasons for
+   „Kennengelernt über“, and the database is removed as before.
+4. **Why this is no new key.** The archive signs the lines with the
+   per-person `ARCHIV_HOMES_SECRET` that Homes already holds for
+   `/intern/uebernahme`. The line uses its own prefix
+   (`archiv-telefonbuch-1.`), so a packet for one route is never valid on
+   the other. Homes reaches nothing new in the vault, and the archive
+   reaches nothing new in Homes. `MODEL_*` is the key the archive already
+   holds.
