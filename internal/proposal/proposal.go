@@ -18,7 +18,7 @@ import (
 	"time"
 
 	"github.com/mdopp/laib/atomicfile"
-
+	"github.com/mdopp/laib/internal/journal"
 	"github.com/mdopp/laib/internal/sysd"
 )
 
@@ -294,6 +294,8 @@ func CommitPath(ctx context.Context, repo, path, why, actor string) error {
 // a clean tree. The inbox entry lists the files the branch changes. The
 // judge reads the dirty tree against a detached checkout of HEAD first.
 func Create(ctx context.Context, repo, inbox, actor, reason string, judge Judge) (*Proposal, error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Minute) // a client gone cancels no git step half-way (#1308)
+	defer cancel()
 	if err := EnsureRepo(ctx, repo); err != nil {
 		return nil, err
 	}
@@ -307,7 +309,7 @@ func Create(ctx context.Context, repo, inbox, actor, reason string, judge Judge)
 	if strings.TrimSpace(status) == "" {
 		return nil, errors.New("nothing to propose: the state repo has no uncommitted change")
 	}
-	id, err := NextID(inbox)
+	id, err := claim(ctx, repo, inbox)
 	if err != nil {
 		return nil, err
 	}
@@ -340,14 +342,21 @@ func Create(ctx context.Context, repo, inbox, actor, reason string, judge Judge)
 	if _, err := git(ctx, repo, "checkout", "-q", "-b", p.Branch); err != nil {
 		return nil, err
 	}
-	if _, err := git(ctx, repo, "add", "-A"); err != nil {
+	fail := func(err error) (*Proposal, error) { // back on main with the edits uncommitted, no branch (#1308)
+		git(ctx, repo, "checkout", "-q", p.Branch)
+		git(ctx, repo, "symbolic-ref", "HEAD", "refs/heads/main")
+		git(ctx, repo, "reset", "-q")
+		git(ctx, repo, "branch", "-q", "-D", p.Branch)
 		return nil, err
+	}
+	if _, err := git(ctx, repo, "add", "-A"); err != nil {
+		return fail(err)
 	}
 	if _, err := git(ctx, repo, "commit", "-q", "-m", "proposal: "+reason, "--author", actor+" <"+actor+"@laib>"); err != nil {
-		return nil, err
+		return fail(err)
 	}
 	if _, err := git(ctx, repo, "checkout", "-q", "main"); err != nil {
-		return nil, err
+		return fail(err)
 	}
 	// the same change is already open (a timer proposing again, #50): reuse
 	// it, drop this branch — the inbox holds one proposal per change
@@ -360,7 +369,10 @@ func Create(ctx context.Context, repo, inbox, actor, reason string, judge Judge)
 			}
 		}
 	}
-	return p, Save(inbox, p)
+	if err := Save(inbox, p); err != nil {
+		return fail(err)
+	}
+	return p, nil
 }
 
 // Diff returns the proposal's diff against main. values.yml carries secret
@@ -529,6 +541,27 @@ func NextID(inbox string) (int, error) {
 		return 1, nil
 	}
 	return all[0].ID + 1, nil
+}
+
+// claim is the next number free in the inbox and the repo (#1308): a branch without its inbox entry
+// is an orphan (a propose cut off before its entry) and goes; one with an entry, or still checked out
+// by a propose at work, is skipped.
+func claim(ctx context.Context, repo, inbox string) (int, error) {
+	id, err := NextID(inbox)
+	for ; err == nil; id++ {
+		branch := fmt.Sprintf("proposal/%d", id)
+		if _, e := git(ctx, repo, "rev-parse", "-q", "--verify", "refs/heads/"+branch); e != nil {
+			return id, nil
+		} else if _, e := Get(inbox, id); e == nil {
+			continue
+		}
+		git(ctx, repo, "worktree", "prune")
+		if _, e := git(ctx, repo, "branch", "-q", "-D", branch); e == nil {
+			journal.Append(filepath.Join(filepath.Dir(inbox), "journal"), journal.Entry{Actor: "laib", Verb: "propose", Result: "info", Detail: "verwaister Vorschlagszweig " + branch + " entfernt"})
+			return id, nil
+		}
+	}
+	return 0, err
 }
 
 // Save writes one inbox entry. A new one starts laib-notify at once (#968),

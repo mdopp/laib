@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -105,10 +106,12 @@ type AddService struct {
 // (#637). The main checkout is never touched, so a bad patch leaves nothing
 // behind. The judge is injected so this package stays free of render and review.
 func CreateFromEdit(ctx context.Context, repo, inbox, actor, reason string, e Edit, judge Judge) (*Proposal, error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Minute) // a client gone cancels no git step half-way (#1308)
+	defer cancel()
 	if err := CommitDirty(ctx, repo, actor); err != nil {
 		return nil, err
 	}
-	id, err := NextID(inbox)
+	id, err := claim(ctx, repo, inbox)
 	if err != nil {
 		return nil, err
 	}
@@ -158,8 +161,11 @@ func CreateFromEdit(ctx context.Context, repo, inbox, actor, reason string, e Ed
 	}
 	p.ID, p.Actor, p.Reason, p.Branch, p.Tier, p.Status, p.Created = id, actor, reason, branch, "apply", "open", now()
 	p.Intent = intentOf(repo, e)
-	git(ctx, repo, "worktree", "remove", "--force", wt)
-	return p, Save(inbox, p)
+	if err := Save(inbox, p); err != nil {
+		return fail(err) // no inbox entry, no branch (#1308)
+	}
+	git(ctx, repo, "worktree", "remove", "--force", wt) // after the entry: a branch still checked out is no orphan
+	return p, nil
 }
 
 // prepare applies the edit in the worktree wt, checks that the result
