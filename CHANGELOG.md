@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.40.1](https://github.com/mdopp/laib/compare/v2.40.0...v2.40.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **template:** file-share's File Browser shows each person their own folder and the household's ([#1301](https://github.com/mdopp/laib/issues/1301)) ([3e2338d](https://github.com/mdopp/laib/commit/3e2338d80bdb2e98b992260537475d5e23fa69ed))
+
 ## [2.40.0](https://github.com/mdopp/laib/compare/v2.39.0...v2.40.0) (2026-11-29)
 
 
