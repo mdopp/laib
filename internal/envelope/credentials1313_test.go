@@ -32,6 +32,7 @@ func TestReachesNamesCredentials(t *testing.T) {
 		{"look", "grep -i x /data/log", false},
 		{"look", "ls -R /data", false},
 		{"look", "-r", false},
+		{"look", "grep x -", false},
 		{"look", "find /data -name *.yml", false},
 		{"look", "find /data -execdir cat {} +", true},
 		{"look", "find /data -ok cat {} ;", true},

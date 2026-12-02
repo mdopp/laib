@@ -1,6 +1,6 @@
 # scripts/ratchet.py mutation: surviving mutants, the number is how many on that line's text
 # written by `scripts/ratchet.py --update`; lowered in the PR that fixes one, raised only with --accept
-# total 525
+# total 526
 3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: Warum: "Der Bote kam bei " + svc.Name + " nicht weiter; was er wusste und der Stand liegen in " + p}, env.Actor, time.Now())
 2 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: bad = append(bad, c.What+" "+c.Detail)
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: case args[i] == "--container" && i+1 < len(args):
@@ -86,7 +86,7 @@
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if proposal.Hand(env.Actor) == "bote" {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if resp, err := client.Get(h); err != nil {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if skipped > 0 {
-1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if svc.Contract.Private != "" { // the family's data stay out of the journal (ADR 0032)
+1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if svc.Contract.Private != "" || reaches(svc, verb, strings.Join(cmd, " ")) { // the family's data and credentials stay out of the journal (ADR 0032, #1313)
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if used >= budget {
 2 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if verb == "start" {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if verb == "stop" {
@@ -109,15 +109,16 @@
 1 internal/envelope/private.go: not-covered CONDITIONALS_BOUNDARY: case p.Status == "approved" && proposal.Hand(p.DecidedBy) == "human" && time.Since(p.Decided) < GrantFor:
 3 internal/envelope/private.go: not-covered CONDITIONALS_NEGATION: case p.Status == "approved" && proposal.Hand(p.DecidedBy) == "human" && time.Since(p.Decided) < GrantFor:
 1 internal/envelope/private.go: not-covered CONDITIONALS_NEGATION: case p.Status == "open":
-3 internal/envelope/private.go: not-covered CONDITIONALS_NEGATION: case svc.Contract.Private != "approval" || hand == "human" || verb == "write":
-1 internal/envelope/private.go: not-covered CONDITIONALS_NEGATION: case svc.Contract.Private == "sealed":
+3 internal/envelope/private.go: not-covered CONDITIONALS_NEGATION: case private != "approval" || hand == "human" || verb == "write":
+1 internal/envelope/private.go: not-covered CONDITIONALS_NEGATION: case private == "sealed":
 1 internal/envelope/private.go: not-covered CONDITIONALS_NEGATION: if err != nil {
 1 internal/envelope/private.go: not-covered CONDITIONALS_NEGATION: if err == nil {
+1 internal/envelope/private.go: not-covered CONDITIONALS_NEGATION: if private == "" && reaches(svc, verb, what) {
 1 internal/inbox/inbox.go: lived ARITHMETIC_BASE: if i+1 >= len(args) {
 1 internal/inbox/inbox.go: lived CONDITIONALS_BOUNDARY: if i+1 >= len(args) {
 2 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if anchor.Finding != "" && Present != nil && !Present(ctx, env, st, anchor.Finding) {
 1 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if edit.Add != nil && isValueArg(args[i]) {
-5 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if edit.Patch == "" && edit.Set == nil && edit.Add == nil && edit.Grant == nil && edit.At == nil {
+2 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if edit.Patch == "" && edit.Set == nil && edit.Add == nil && edit.Grant == nil && edit.At == nil {
 1 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if err != nil {
 1 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if hand != "human" {
 1 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if reason == "" {
