@@ -785,10 +785,10 @@ book), `BOTE_NOTIFY_TOKEN`, `SCAN_MQTT_PASSWORD` (below).
   state with page and sheet numbers — never the status file's sentence (a
   finished stack's names documents) nor who started a stack, and no
   login. The key is a broker login of its own, `scan`, minted by
-  mosquitto's post-deploy into `SCAN_MQTT_PASSWORD`; Mosquitto has no ACL
-  (#1286), so this login, like Home Assistant's and the devices'
-  `MQTT_USER`, could read and publish every topic on the broker (the
-  devices' too). A press is not in Laib's journal; the scan service's log
+  mosquitto's post-deploy into `SCAN_MQTT_PASSWORD`. Mosquitto's ACL
+  (#1286, see mosquitto) lets `scan` read and send only its own topics,
+  `homeassistant/+/laib-scan/#` and `laib/scan/#`: not the door lock's,
+  not the sensors', not `$SYS`. A press is not in Laib's journal; the scan service's log
   says `auftrag start von home-assistant`.
 
 ### druck
@@ -865,6 +865,30 @@ No `private:` (templates/home-assistant/laib.yml).
   tracker. HA has no per-entity read permission, so every HA user can
   read it, including the service users (Bote, Homes, Stimme, Frage,
   Music Assistant).
+
+### mosquitto
+
+No `private:` (templates/mosquitto/laib.yml), no person's account: the
+broker carries the house's device messages (the door lock, the sensors,
+the scanner's button), which every HA user sees anyway. Two logins, both
+in the password file post-deploy writes as hashes: `MQTT_USER`
+(`MQTT_PASSWORD`, held by Home Assistant, the house's devices and
+mosquitto-check) and `scan` (`SCAN_MQTT_PASSWORD`, held by the scan
+service's bridge `scan-mqtt`). Port 1883 is open to the LAN for the
+devices; no anonymous login.
+
+- **Who reaches what over MQTT** (#1286): an ACL per login, rendered by
+  both hooks from `templates/mosquitto/logins.json`. `MQTT_USER` reads
+  and sends every topic, and reads `$SYS` (mosquitto-check's count of
+  connected clients); `scan` reads and sends only
+  `homeassistant/+/laib-scan/#` (its discovery) and `laib/scan/#` (its
+  command, state and availability). Deny by default: a login without an
+  entry in `logins.json`, also one put into the password file by hand,
+  gets no topic, and the hooks name it in their output. A template whose
+  client gets a login of its own adds it there with its topics.
+- **What remains:** every device shares `MQTT_USER`, so a device that is
+  taken over can read and send every device's topics, including the door
+  lock's. Separating the devices needs a login per device; not planned.
 
 ### media
 

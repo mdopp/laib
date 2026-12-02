@@ -1,0 +1,11 @@
+# rendered by laib (templates/mosquitto acl.py, #1286) from logins.json: deny by default
+
+# Home Assistant, the house's devices (door lock, sensors) and mosquitto-check
+user homeassistant
+topic read $SYS/#
+topic readwrite #
+
+# scan-mqtt (templates/scan): the scanner's discovery under homeassistant/<component>/laib-scan/ and its own laib/scan/ (command, state, availability)
+user scan
+topic readwrite homeassistant/+/laib-scan/#
+topic readwrite laib/scan/#

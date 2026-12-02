@@ -357,7 +357,7 @@ Je Vorlage: `archiv` 4, `bote` 5, `frage` 1, `homes` 13, `kalender` 1, `scan` 7.
 | ein Archiv-Programm hat einen Fehler | nur seine Bereiche, nur solange die Person den Tresor offen hat; Nachrichten bleiben für den Stammbaum unerreichbar |
 | eine Registry oder ein Changelog ist manipuliert | der Updater liefert höchstens falsche Angaben; der Kern fragt nie selbst im Netz und prüft Prüfsumme und Signatur vor dem Vorschlag und noch einmal vor dem Einspielen selbst (#1233) |
 | laib-haushalt wird übernommen | es schlägt vor wie bisher; einen Kern-Teil erreicht es nur mit dem Auftrag eines echten Aufrufs, also höchstens, was dieser Aufrufer in diesem Aufruf durfte (ein Admin-Konto nur, wenn ein Mensch es anlegt); eine Kalender-Adresse sieht es, während sie abonniert wird (#1234); mit dem Schlüssel des Automaten kann es Automationen in Home Assistant anlegen, ändern und schalten (den Code bekommt es vom Automaten, bevor es ihn dem Besitzer schickt), aber nicht mit Home Assistants eigenem Schlüssel (homes ADR 0004 §3) |
-| der Scanner in Home Assistant (scan-mqtt) wird übernommen | er meldet sich bei Mosquitto mit seiner eigenen Anmeldung `scan` an (Mosquitto erzeugt das Passwort, homes ADR 0004 §6); weil Mosquitto keine Regeln je Anmeldung hat, kann er jedes Thema lesen und senden, auch das der Geräte (Lücke, |
+| der Scanner in Home Assistant (scan-mqtt) wird übernommen | er meldet sich bei Mosquitto mit seiner eigenen Anmeldung `scan` an (Mosquitto erzeugt das Passwort, homes ADR 0004 §6); Mosquittos Regeln je Anmeldung (#1286) lassen ihn nur seine eigenen Themen lesen und senden, nicht die des Türschlosses oder der Sensoren; er kann Scan-Aufträge schreiben (Home Assistant bekommt nur den Knopf für den Haushalt, keinen je Person: laib#1287), aber nichts aus Paperless lesen; Home Assistants Schlüssel hat er nicht |
 | ein Agent irrt sich | er kann nur vorschlagen oder im Budget anwenden; jede Änderung hat einen Snapshot und läuft zurück, wenn sie rot wird |
 | jemand stiehlt die Box | Tresore bleiben verschlüsselt; die übrigen Daten liegen unverschlüsselt auf der Platte (Lücke, |
 
@@ -385,11 +385,6 @@ Je Vorlage: `archiv` 4, `bote` 5, `frage` 1, `homes` 13, `kalender` 1, `scan` 7.
 **WhatsApp-Medien bei Wiederherstellung** · **Lücke** ([#1250](https://github.com/mdopp/laib/issues/1250))
 
 - laufen aus dem offenen Tresor im Klartext durch Homes aufs neue Handy
-
-**Mosquitto ohne Regeln je Anmeldung** · **Lücke** ([#1286](https://github.com/mdopp/laib/issues/1286))
-
-- jede Anmeldung (Home Assistant und die Geräte, der Scanner `scan`) darf jedes Thema lesen und senden
-- geplant: eine ACL, `scan` nur homeassistant/+/laib-scan/# und laib/scan/#
 
 **Agenten mit Daueraufträgen** · offen ([#1237](https://github.com/mdopp/laib/issues/1237))
 

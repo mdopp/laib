@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 # pre-start (#221): mosquitto.conf before the broker's first start, and a
 # password file it can open (without one it refuses to start). post-deploy
-# writes the user's hash into it (#432). Rewritten on every apply.
+# writes the user's hash into it (#432). Rewritten on every apply. The
+# acl_file (#1286) from logins.json: each login only its topics, deny by
+# default; written before mosquitto.conf names it, so the broker never
+# starts with a conf whose acl_file is missing.
 set -euo pipefail
 C="$LAIB_DATA_DIR/mosquitto/config"; mkdir -p "$C" "$LAIB_DATA_DIR/mosquitto/data"
+python3 "$(dirname "$0")/acl.py" "$C/acl" "$C/passwd"
+chown 1883:1883 "$C/acl"   # the broker's user opens it, and its group, as the password file (#524)
 cat > "$C/mosquitto.conf" <<CFG
 # rendered by laib pre-start (templates/mosquitto)
 listener 1883
 allow_anonymous false
 password_file /mosquitto/config/passwd
+acl_file /mosquitto/config/acl
 persistence true
 persistence_location /mosquitto/data/
 log_dest stdout

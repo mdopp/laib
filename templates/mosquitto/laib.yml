@@ -7,6 +7,7 @@ upstream: [https://github.com/eclipse/mosquitto, https://mosquitto.org/documenta
 # MQTT broker for devices and Home Assistant. mosquitto.conf from pre-start,
 # the password file from post-deploy, hashed in the broker (#221): MQTT_USER
 # for Home Assistant and the devices, `scan` for the scan service's bridge.
+# Each login only its topics (#1286): the acl_file, from logins.json.
 # 1883 is open to the LAN on purpose: devices on Wi-Fi publish into it.
 routes: []
 secrets:
