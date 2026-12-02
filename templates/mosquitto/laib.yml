@@ -16,6 +16,8 @@ secrets:
   - name: SCAN_MQTT_PASSWORD        # minted by post-deploy (homes ADR 0004 §6): the broker login `scan`, the scan service's bridge to Home Assistant's MQTT discovery; handed back, so scan applies again with it
     external: true
     optional: true
+credentials:                       # logins, keys, sessions, tokens (#1313): an agent reads them only after an Einblick (ADR 0032)
+  - ${DATA_DIR}/mosquitto/config/passwd   # the MQTT accounts' hashes
 data:
   - path: ${DATA_DIR}/mosquitto/config
   - path: ${DATA_DIR}/mosquitto/data

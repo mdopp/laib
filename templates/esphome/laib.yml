@@ -16,6 +16,8 @@ routes:
     auth: one_factor
     group: admins
 secrets: []
+credentials:                       # logins, keys, sessions, tokens (#1313): an agent reads them only after an Einblick (ADR 0032)
+  - ${DATA_DIR}/esphome/config/secrets.yaml   # Wi-Fi and the devices' API keys
 data:
   - path: ${DATA_DIR}/esphome/config
   - path: ${DATA_DIR}/esphome/check     # esphome-check's status file (#785): made again by its timer

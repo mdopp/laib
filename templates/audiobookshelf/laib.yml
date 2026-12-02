@@ -36,6 +36,8 @@ secrets:
 oidc:
   clientId: audiobookshelf           # post-deploy writes the secret into ABS's settings on every apply (#255)
   redirectUris: ["https://hoerbuecher.${DOMAIN}/auth/openid/callback", "https://hoerbuecher.${DOMAIN}/auth/openid/mobile-redirect"]
+credentials:                       # logins, keys, sessions, tokens (#1313): an agent reads them only after an Einblick (ADR 0032)
+  - ${DATA_DIR}/audiobookshelf/config/absdatabase.sqlite*   # its users and their tokens
 data:
   - path: ${DATA_DIR}/audiobookshelf/config
   - path: ${DATA_DIR}/audiobookshelf/metadata

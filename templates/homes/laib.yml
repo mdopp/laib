@@ -147,6 +147,10 @@ secrets:
     owner: {label: "Discogs: Consumer Secret", warum: "Gehört zum Consumer Key: erst mit beiden gibt es Discogs auf der Musik-Wunschliste.", hilfe: "Steht bei derselben Discogs-App direkt unter dem Consumer Key.", link: "https://www.discogs.com/settings/developers"}   # set by the owner on the box page, „Schlüssel hinterlegen“ (#696)
     external: true
     optional: true
+credentials:                       # logins, keys, sessions, tokens (#1313): an agent reads them only after an Einblick (ADR 0032)
+  - ${DATA_DIR}/homes/devices.json*     # the paired phones (hashed tokens)
+  - ${DATA_DIR}/homes/discogs-konten.json*   # each person's Discogs OAuth token
+  - ${DATA_DIR}/homes/reitti-konten.json*    # each person's Reitti API token
 data:
   - path: ${DATA_DIR}/homes        # devices.json: the paired phones (hashed tokens)
   - path: ${DATA_DIR}/homes-qmd    # the memory library's index and embed model (#195); beside ${DATA_DIR}/homes, not in it:

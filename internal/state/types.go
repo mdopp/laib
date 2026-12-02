@@ -296,6 +296,10 @@ type Contract struct {
 	// containers or files, for no hand; approval: an agent looks only for an
 	// hour after a human approved an Einblick, and the journal keeps no output.
 	Private Privacy `yaml:"private"`
+	// Credentials: the files among its data that hold logins, keys, sessions
+	// or tokens (#1313), host paths or globs; an agent's read, look or exec
+	// that names one needs an Einblick as approval data does (ADR 0032).
+	Credentials []string `yaml:"credentials"`
 	// Person and PortOffset make such a service that person's instance;
 	// laib add --person writes them, a template never: its units are named
 	// after the service, its secrets end in _<PERSON>, its host ports are

@@ -48,6 +48,8 @@ secrets:
     owner: {label: "Jellyfin: Passwort für Home Assistant", warum: "Damit zeigt und steuert Home Assistant, was in Jellyfin läuft.", hilfe: "Ein Passwort, das du dir ausdenkst: die Box legt damit in Jellyfin das Konto „homeassistant“ an. Dasselbe Passwort trägst du in Home Assistant bei der Jellyfin-Integration ein."}   # set by the owner on the box page, „Schlüssel hinterlegen“ (#696)
     external: true
     optional: true
+credentials:                       # logins, keys, sessions, tokens (#1313): an agent reads them only after an Einblick (ADR 0032)
+  - ${DATA_DIR}/media/jellyfin-config/data/jellyfin.db*   # Jellyfin's users, API keys, devices' tokens
 data:
   - path: ${DATA_DIR}/media/jellyfin-config
   - path: ${DATA_DIR}/media/jellyfin-cache

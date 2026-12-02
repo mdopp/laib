@@ -294,6 +294,11 @@ Wenn ein Agent in einen Dienst mit privaten Daten schauen will,
 Dann lehnt Laib ab und legt eine Einblick-Karte in die Inbox.
 Und nach der Freigabe darf er eine Stunde lang schauen; das Journal hält nur die Größe der Ausgabe fest.
 
+### L-82 Zugangsdaten brauchen einen Einblick, auch in einem offenen Dienst
+Wenn ein Agent eine Datei mit Anmeldungen, Schlüsseln, Sitzungen oder Tokens lesen will (Authelias Datenbank, LLDAPs Nutzer, die Geräte von Homes),
+Dann lehnt Laib ab und legt eine Einblick-Karte in die Inbox, wie bei privaten Daten.
+Und die übrigen Dateien des Dienstes liest er wie bisher, Geheimnisse darin geschwärzt, auch kurze Schlüssel in JSON.
+
 ## Status und Befunde
 
 ### L-34 Die Status-Seite zeigt Probleme zuerst

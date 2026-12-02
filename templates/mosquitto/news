@@ -1,6 +1,7 @@
 # What each change of this template brings the household, newest first: one
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
+Passwörter, Schlüssel und Anmeldungen dieses Dienstes sieht ein Agent jetzt nur noch, nachdem du es im Eingang erlaubt hast.
 Der Scanner bekommt eine eigene Anmeldung, damit er sich in Home Assistant zeigt; Türschloss und Sensoren merken davon nichts
 Auf der Box-Seite steht bei Mosquitto, wie viele Geräte gerade verbunden sind
 Das Passwort, mit dem sich Türschloss und Sensoren anmelden, wird nicht mehr von allein erneuert, und nach einer Erneuerung lässt sich das alte zurückholen

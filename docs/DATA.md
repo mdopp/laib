@@ -53,7 +53,13 @@ repeated per service:
   sealed`, into `private: approval` only for an hour after a human's
   Einblick in the Inbox, freely into a service without `private:`. The
   journal keeps only the size of a private service's output
-  (internal/envelope/private.go). That is a guard against reading along,
+  (internal/envelope/private.go). A service that is not private names
+  its logins, keys, sessions and tokens under `credentials:` (Authelia's
+  database, LLDAP's users, the session store, Homes' devices and OAuth
+  tokens, HA's `.storage/auth*`, Z-Wave and Matter keys, the Bote's
+  conversations and Signal identity, TLS keys, the Werkstatt's logins …);
+  reading one needs the same Einblick (ADR 0032 amendment, #1313).
+  Everything else an agent reads is redacted (#1305). That is a guard against reading along,
   not against an admin who means to.
 - **Backups** hold the same files (restic over the declared `data:`
   paths, docs/BACKUP.md); whoever holds the backup key reads what root

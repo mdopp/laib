@@ -78,6 +78,15 @@ oidc:                                # the family's login through Authelia (auth
   clientId: homeassistant            # ServiceBay's client id: on a migrated box the linked users stay linked
   redirectUris: ["https://home.${DOMAIN}/auth/oidc/callback"]
   tokenEndpointAuthMethod: client_secret_post   # auth_oidc posts its secret in the form body
+credentials:                       # logins, keys, sessions, tokens (#1313): an agent reads them only after an Einblick (ADR 0032)
+  - ${DATA_DIR}/home-assistant/homeassistant/.storage/auth   # HA's users, refresh tokens, long-lived tokens
+  - ${DATA_DIR}/home-assistant/homeassistant/.storage/auth_provider.*   # its login hashes, the OIDC links
+  - ${DATA_DIR}/home-assistant/homeassistant/.storage/application_credentials   # OAuth client secrets
+  - ${DATA_DIR}/home-assistant/homeassistant/secrets.yaml
+  - ${DATA_DIR}/home-assistant/homeassistant/.cloud
+  - ${DATA_DIR}/home-assistant/zwave-js/settings.json*   # the Z-Wave network's S0/S2 keys (#664)
+  - ${DATA_DIR}/home-assistant/zwave-js/users.json*
+  - ${DATA_DIR}/home-assistant/matter/chip.json*        # the Matter fabric's operational keys
 data:
   - path: ${DATA_DIR}/home-assistant/homeassistant
     quiesce: true                 # a database: stopped while it is snapshotted (#40)

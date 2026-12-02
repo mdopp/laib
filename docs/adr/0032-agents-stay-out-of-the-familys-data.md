@@ -58,3 +58,21 @@ agents learn a service's state. A service without `private:` is unchanged.
 - Root on the box still reads everything that is open; this keeps agents
   from reading along by the way, it does not stop an admin who means to
   (the plan's „Was unmöglich bleibt“).
+
+## Amendment 2026-12-02: credentials in services that are not private (#1313)
+
+On 2026-11-30 the claude hand read Authelia's `db.sqlite3`, LLDAP's
+`users.db` and Homes' `devices.json` without an Einblick, while Immich's
+photos needed one. A template now names the files among its data that
+hold logins, keys, sessions or tokens under `credentials:` (host paths or
+globs). An agent's `read`, `look` or `exec` that names one — by its name,
+as a container sees it under another folder; a recursive grep, find's
+`-exec` and a glob in exec's shell count too — is treated as reaching
+`private: approval` data: refused, one Einblick card for that hand and
+service, an hour after a human's approval, the journal keeps only the
+size. The rest of the service reads as before, through the redactor. A
+command that reaches the file without naming it (a `cd` first) is not
+seen; `exec` is budgeted and journaled. `templates/credentials1313_test.go`
+fails on a data path named like an auth store that names no credential.
+The owner approved this fix on 2026-12-02.
+

@@ -61,6 +61,15 @@ channels:                            # where the Bote talks and bote-notify deli
   matrix: MATRIX_HOMESERVER
   telegram: TELEGRAM_ALLOWED_USERS
   discord: DISCORD_ALLOWED_USERS
+credentials:                       # logins, keys, sessions, tokens (#1313): an agent reads them only after an Einblick (ADR 0032)
+  - ${DATA_DIR}/bote/hermes/.env          # the platform and model credentials
+  - ${DATA_DIR}/bote/hermes/auth.json*
+  - ${DATA_DIR}/bote/hermes/state.db*     # the conversations
+  - ${DATA_DIR}/bote/hermes/sessions
+  - ${DATA_DIR}/bote/hermes/memories
+  - ${DATA_DIR}/bote/signal/data/accounts.json*   # signal-cli's linked device: its accounts
+  - ${DATA_DIR}/bote/signal/data/*.d       # and each account's identity keys
+  - ${DATA_DIR}/bote/notify/.env
 data:
   - path: ${DATA_DIR}/bote/hermes    # config.yaml, .env, memory, sessions
   - path: ${DATA_DIR}/bote/signal    # signal-cli's linked device
