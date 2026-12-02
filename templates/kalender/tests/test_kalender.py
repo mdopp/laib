@@ -236,13 +236,12 @@ class Mirror(unittest.TestCase):
         self.run_it(abo, self.google, ha="")
         self.assertEqual(asked(apath), 2, "after a month the abo is fetched again")
 
-    def test_a_subscription_stored_for_haus_is_mirrored_into_homes(self):
-        # laib#1021, ADR 0031: the household's account was haus; the box's Müllabfuhr was stored for it.
-        # It lands in homes/ now, and Home Assistant's copy keeps its path haus-…, HA's entity hangs on it
+    def test_the_households_abo_keeps_its_home_assistant_path(self):
+        # laib#1021, ADR 0031: the household's account was haus; laib rewrote its stored Müllabfuhr to homes.
+        # It lands in homes/, and Home Assistant's copy keeps its path haus-…, HA's entity hangs on it
         apath = "/abfuhrkalender.ics"
         self.src.cals[apath] = ics(("m1@osb", "Restmüll"))
-        old = {"person": "haus", "name": "muellabfuhr", "kind": "abo", "title": "Müllabfuhr", "url": self.src.url + apath}
-        self.run_it(old)
+        self.run_it({"person": "homes", "name": "muellabfuhr", "kind": "abo", "title": "Müllabfuhr", "url": self.src.url + apath})
         self.assertIn("Restmüll", "".join(self.r.items("/homes/abo-muellabfuhr/").values()))
         self.assertIn("Restmüll", "".join(self.r.items("/homeassistant/haus-abo-muellabfuhr/").values()))
         self.assertFalse([c for c in self.r.cols if c.startswith(("/haus/", "/homeassistant/homes-"))], self.r.cols)
