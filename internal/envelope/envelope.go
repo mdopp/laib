@@ -548,7 +548,7 @@ func runIn(ctx context.Context, env *cli.Env, svc *state.Service, verb, containe
 	sec, _ := secrets.Load(env.Paths.Secrets, env.Paths.Key)
 	out = journal.Scrub(out, sec) // a cat of a file shows what laib read would (#1054)
 	shown := cli.Tail(out, 1500)
-	if svc.Contract.Private != "" { // the family's data stay out of the journal (ADR 0032)
+	if svc.Contract.Private != "" || reaches(svc, verb, strings.Join(cmd, " ")) { // the family's data and credentials stay out of the journal (ADR 0032, #1313)
 		shown = outputSize(out)
 	}
 	entry := journal.Entry{Actor: env.Actor, Verb: verb, Service: svc.Name, Reason: strings.Join(cmd, " "), Result: "info", Detail: shown, MS: time.Since(start).Milliseconds()}

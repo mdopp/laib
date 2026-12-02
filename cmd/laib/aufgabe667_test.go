@@ -67,7 +67,7 @@ func TestBoxAufgabenOverMCP(t *testing.T) {
 		t.Errorf("required %v", schema["required"])
 	}
 
-	got, out, code := callAufgabe(t, env, "ops", map[string]any{"action": "add", "titel": "Wächter von außen", "warum": "fällt die Box aus, erfährt es niemand", "erinnern": "2026-12-01", "fertig_wenn": "watchdog"})
+	got, out, code := callAufgabe(t, env, "ops", map[string]any{"action": "add", "titel": "Wächter von außen", "warum": "fällt die Box aus, erfährt es niemand", "erinnern": time.Now().AddDate(0, 0, 7).Format("2006-01-02"), "fertig_wenn": "watchdog"})
 	if code != cli.ExitOK || got.Aufgabe.ID != 1 || got.Aufgabe.Von != "ops" || got.Aufgabe.FertigWenn != "watchdog" || !strings.Contains(got.Message, "#1") {
 		t.Fatalf("ops add: exit %d: %s", code, out)
 	}

@@ -28,6 +28,12 @@ secrets:
   - name: WERKSTATT_PI_GIT_TOKEN
     owner: {label: "Werkstatt: GitHub-Zugang für pi", warum: "Pi bekommt einen eigenen, engeren Zugang als die Werkstatt.", hilfe: "Ein zweites Fine-grained Token wie das der Werkstatt, nur für die Repos, an denen pi arbeitet; nie dasselbe Token.", link: "https://github.com/settings/personal-access-tokens/new"}   # set by the owner on the box page, „Schlüssel hinterlegen“ (#696)
     external: true               # pi's own PAT, limited to AUTOLOOP_REPOS: Contents rw (branch push, claim ref), Issues r, Pull requests rw — never the dev token (#44)
+credentials:                       # logins, keys, sessions, tokens (#1313): an agent reads them only after an Einblick (ADR 0032)
+  - ${DATA_DIR}/werkstatt/home/.claude/.credentials.json   # Claude Code's login
+  - ${DATA_DIR}/werkstatt/home/.config/gh/hosts.yml        # gh's token
+  - ${DATA_DIR}/werkstatt/home/.git-credentials
+  - ${DATA_DIR}/werkstatt/home/.ssh
+  - ${DATA_DIR}/werkstatt/ssh-host-keys/ssh_host_*_key
 data:
   - path: ${DATA_DIR}/werkstatt/workspace
   - path: ${DATA_DIR}/werkstatt/home           # dev's home (#241): Claude Code's sessions and its own login, dotfiles, history

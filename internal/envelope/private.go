@@ -9,6 +9,8 @@ package envelope
 import (
 	"context"
 	"fmt"
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,11 +26,14 @@ const GrantFor = time.Hour
 
 // gate decides whether verb may reach into svc: ExitOK, or the refusal.
 func gate(ctx context.Context, env *cli.Env, st *state.State, svc *state.Service, verb, what string) int {
-	hand := proposal.Hand(env.Actor)
+	hand, private := proposal.Hand(env.Actor), svc.Contract.Private
+	if private == "" && reaches(svc, verb, what) {
+		private = "approval" // its logins, keys, sessions, tokens (#1313)
+	}
 	switch {
-	case svc.Contract.Private == "sealed":
+	case private == "sealed":
 		return cli.Refused(env, proposal.Named(svc.Name)+" ist versiegelt: dort sieht niemand hinein, kein Agent und kein Mensch über Laib (ADR 0032). Den Zustand zeigen laib status und laib logs")
-	case svc.Contract.Private != "approval" || hand == "human" || verb == "write":
+	case private != "approval" || hand == "human" || verb == "write":
 		return cli.ExitOK
 	}
 	all, _ := proposal.List(cli.InboxDir(env), false)
@@ -60,6 +65,35 @@ func gate(ctx context.Context, env *cli.Env, st *state.State, svc *state.Service
 		return env.Fail(err)
 	}
 	return cli.Refused(env, fmt.Sprintf("%s ist privat: das wartet auf Freigabe #%d im Eingang; danach eine Stunde lang", svc.Name, p.ID))
+}
+
+// reaches says whether what names one of svc's credentials (#1313) by
+// name, as a container sees it under another folder than the host: a
+// folder's name anywhere in a path, a file's also alone. A recursive grep, rg,
+// find's -exec and, in exec's shell, a glob reach files unnamed and count
+// too; a command that gets there by cd alone is not seen (exec is
+// budgeted and journaled).
+func reaches(svc *state.Service, verb, what string) bool {
+	if len(svc.Contract.Credentials) == 0 {
+		return false
+	}
+	toks := strings.FieldsFunc(what, func(r rune) bool { return strings.ContainsRune(" \t\n\"'=;|&<>()`,", r) })
+	grep := slices.ContainsFunc(toks, func(t string) bool { return strings.HasSuffix(filepath.Base(t), "grep") })
+	for _, t := range toks {
+		short := len(t) > 1 && t[0] == '-' && t[1] != '-'
+		if t == "rg" || strings.HasPrefix(t, "-exec") || strings.HasPrefix(t, "-ok") || verb == "exec" && strings.ContainsAny(t, "*?[") || grep && (t == "--recursive" || short && strings.ContainsAny(t, "rR")) {
+			return true
+		}
+		for _, c := range svc.Contract.Credentials {
+			base := filepath.Base(c)
+			for _, el := range strings.Split(t, "/") {
+				if hit, _ := filepath.Match(base, el); hit && (strings.Contains(t, "/") || strings.ContainsAny(base, "._")) {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // outputSize is what the journal keeps of a private service's output.

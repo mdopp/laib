@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 
 	"github.com/mdopp/laib/atomicfile"
 
@@ -35,6 +36,10 @@ var (
 	// the value of a key named …password, …passwd or …hash, of any shape and
 	// length (#1054); a placeholder (${…}, {{…}}) stays
 	secretKey = regexp.MustCompile(`(?i)((?:^|[^A-Za-z0-9_])[A-Za-z0-9_]*(?:password|passwd|hash)["']?[ \t]*[:=][ \t]*["']?)[^\s"'$&,{}][^\s"'&,}]*`)
+	// a JSON member named like a credential, at any depth and of any
+	// length (#1305: Z-Wave's 32-character S0/S2 keys came through): its
+	// string or number becomes the string [geschwärzt], so JSON stays JSON
+	jsonSecret = regexp.MustCompile(`(?i)("[A-Za-z0-9_.-]*(?:password|passwd|passphrase|secret|token|api_?key|private_?key|network_?key|encryption_?key|s[02]_[a-z0-9_]*key|psk|credential|webhook_id|hash)[A-Za-z0-9_.-]*"[ \t\r\n]*:[ \t\r\n]*)("(?:[^"\\\n]|\\.)+"|-?[0-9][0-9.eE+-]*)`)
 )
 
 // Redacted stands where Scrub took something out.
@@ -49,7 +54,21 @@ func Scrub(s string, known map[string]string) string {
 	if s == "" {
 		return s
 	}
-	s = render.Redact(render.Output{"s": s}, known)["s"]
+	long := map[string]string{}
+	for name, v := range known {
+		if len(v) >= 12 {
+			long[name] = v
+		} else if v != "" { // a short value (a word) only where it stands alone, not inside an id (#1305)
+			s = regexp.MustCompile(`(^|[^A-Za-z0-9_-])`+regexp.QuoteMeta(v)+`($|[^A-Za-z0-9_-])`).ReplaceAllString(s, "${1}"+strings.ReplaceAll(render.Placeholder(name), "$", "$$")+"${2}")
+		}
+	}
+	s = render.Redact(render.Output{"s": s}, long)["s"]
+	s = jsonSecret.ReplaceAllStringFunc(s, func(m string) string {
+		if sub := jsonSecret.FindStringSubmatch(m); !strings.HasPrefix(sub[2], `"${`) {
+			return sub[1] + `"` + Redacted + `"`
+		}
+		return m
+	})
 	s = pemBlock.ReplaceAllString(s, Redacted)
 	s = pemEnd.ReplaceAllString(s, " "+Redacted)
 	s = pemBegin.ReplaceAllString(s, Redacted+" ")
@@ -57,7 +76,13 @@ func Scrub(s string, known map[string]string) string {
 	s = bearer.ReplaceAllString(s, "${1}"+Redacted)
 	s = keyValue.ReplaceAllString(s, "${1}"+Redacted)
 	s = hashShape.ReplaceAllString(s, Redacted)
-	return secretKey.ReplaceAllString(s, "${1}"+Redacted)
+	return secretKey.ReplaceAllStringFunc(s, func(m string) string {
+		key := secretKey.FindStringSubmatch(m)[1]
+		if v := m[len(key):]; v == "true" || v == "false" || v == "null" { // JSON stays JSON (#1305)
+			return m
+		}
+		return key + Redacted
+	})
 }
 
 // KnownNow is Known's values, or nil before the binary set it.

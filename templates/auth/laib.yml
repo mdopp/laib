@@ -54,6 +54,15 @@ secrets:
     external: true
     optional: true                    # no mail server: resets land in a file, and diag says so
 after: []
+credentials:                       # logins, keys, sessions, tokens (#1313): an agent reads them only after an Einblick (ADR 0032)
+  - ${DATA_DIR}/auth/lldap/users.db*        # LLDAP's user directory and password hashes
+  - ${DATA_DIR}/auth/lldap/server_key*      # LLDAP's key that signs its sessions
+  - ${DATA_DIR}/auth/lldap/private_key*
+  - ${DATA_DIR}/auth/authelia-data/db.sqlite3*   # Authelia: second factors, devices, consents, reset tokens
+  - ${DATA_DIR}/auth/authelia-data/notification.txt   # the file notifier: reset links and one-time codes
+  - ${DATA_DIR}/auth/authelia-config/oidc.pem    # the OIDC signing key
+  - ${DATA_DIR}/auth/sessions/dump.rdb       # the logged-in sessions (Valkey)
+  - ${DATA_DIR}/auth/sessions/appendonly*
 data:
   - path: ${DATA_DIR}/auth/lldap
   - path: ${DATA_DIR}/auth/authelia-config

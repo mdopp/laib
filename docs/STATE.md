@@ -339,6 +339,8 @@ requires:                        # a set value needs these set too (#184)
 channels: {signal: SIGNAL_ACCOUNT}   # people platforms this service delivers on, each while its value is set
 perPerson: false                 # true: installed once per person (#986), below
 private: approval                # the family's data (ADR 0032): sealed = no look/read/exec/write for anyone; approval = an agent only for an hour after a human's Einblick; the journal keeps no output
+credentials:                     # files among data: that hold logins, keys, sessions or tokens (ADR 0032 amendment, #1313): host paths or globs; an agent's read, look or exec naming one needs an Einblick as approval data does, the journal keeps no output
+  - ${DATA_DIR}/auth/lldap/users.db*       # e.g.; a guard test fails on a data path named like an auth store without one
 instances:                       # every person's instance of a per-person template, in one container (laib#1016), below
   - {template: archiv, unit: homes.container, url: HOMES_ARCHIV_INTERN, secret: ARCHIV_HOMES_SECRET, env: HOMES_ARCHIV_SECRET}
   - {template: reitti, unit: homes.container, url: HOMES_REITTI_URL, value: REITTI_URL}   # one plain service, a typed REITTI_URL wins (laib#1037)
@@ -591,7 +593,14 @@ scrubbed as they are written, whatever the verb — the box's secret values
 become `${secret:NAME}` (as in `laib logs`), PEM blocks (also one a tail
 cut in half), token shapes (`laib_…`, `sb_…`, an age identity, a bearer, a
 JWT) and the value after a key, password, secret or token name become
-`[geschwärzt]` (`internal/journal/scrub.go`). `laib serve` scrubbed the
+`[geschwärzt]` (`internal/journal/scrub.go`). A JSON member named like a
+credential (`*password*`, `*secret*`, `*token*`, `api_key`, `private_key`,
+`network_key`, Z-Wave's `s0_*`/`s2_*`/`lr_s2_*` keys, `psk`, `webhook_id`,
+`*hash*`; any case, any depth) loses its string or number whatever its
+length, as the string `"[geschwärzt]"`, so a JSON file stays JSON (#1305);
+`true`, `false` and `null` stay. A secret value under 12 characters (a
+word the owner typed) is replaced only where it stands alone, not inside
+an id. `laib read`, `look` and `exec` answer through the same scrub. `laib serve` scrubbed the
 lines written before that once at start, leaving `.scrubbed-1012` in the
 journal directory and one `serve` line with the count.
 

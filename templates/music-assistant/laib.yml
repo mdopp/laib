@@ -36,6 +36,8 @@ secrets:
   - name: HA_MUSIC_ASSISTANT_TOKEN   # minted here (an administrator's long-lived MA token), for Home Assistant's integration and its check
     external: true
     optional: true
+credentials:                       # logins, keys, sessions, tokens (#1313): an agent reads them only after an Einblick (ADR 0032)
+  - ${DATA_DIR}/music-assistant/data/settings.json*   # the providers' tokens
 data:
   - path: ${DATA_DIR}/music-assistant/data
   - path: ${DATA_DIR}/file-share/data/radio      # the house's stations (*.m3u, *.strm): post-deploy reads them (#646); the share backs them up
