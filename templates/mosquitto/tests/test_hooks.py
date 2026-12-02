@@ -74,6 +74,8 @@ class Box:
             raise AssertionError("mosquitto would not start: /mosquitto/config/mosquitto.conf is missing")
         if "password_file /mosquitto/config/passwd" in conf.read_text() and not (self.cfg / "passwd").exists():
             raise AssertionError("mosquitto would not start: its password_file is missing")
+        if "acl_file /mosquitto/config/acl" in conf.read_text() and not (self.cfg / "acl").exists():
+            raise AssertionError("mosquitto would not start: its acl_file is missing")
         self.load()
 
     def load(self):

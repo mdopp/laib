@@ -1,0 +1,19 @@
+{
+  "#": [
+    "Who may read and send which topics on the broker (#1286): mosquitto's acl_file, rendered from this by acl.py on every apply.",
+    "Every login the broker knows is listed here with its topics. A login without an entry is refused every topic (deny by default), also a hash someone put into passwd by hand.",
+    "${MQTT_USER} is the value MQTT_USER. Topics as mosquitto's ACL: + one level, # the rest; # does not reach $SYS, so $SYS is named.",
+    "A template whose client logs in as a login of its own adds it here, with what it reads and sends and who holds it."
+  ],
+  "logins": {
+    "${MQTT_USER}": {
+      "wer": "Home Assistant, the house's devices (door lock, sensors) and mosquitto-check",
+      "readwrite": ["#"],
+      "read": ["$SYS/#"]
+    },
+    "scan": {
+      "wer": "scan-mqtt (templates/scan): the scanner's discovery under homeassistant/<component>/laib-scan/ and its own laib/scan/ (command, state, availability)",
+      "readwrite": ["homeassistant/+/laib-scan/#", "laib/scan/#"]
+    }
+  }
+}

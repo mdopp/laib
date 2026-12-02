@@ -57,5 +57,10 @@ chmod 600 "$C/passwd"
 # the broker's own user opens it (eclipse-mosquitto 2.1 drops to 1883, #248), and its group
 # (#524, pre-start)
 chown 1883:1883 "$C/passwd"
+# the acl_file again (#1286), so an apply that ran no pre-start still follows
+# logins.json, and a login added to passwd by hand is named; the SIGHUP
+# reloads it with the password file
+python3 "$(dirname "$0")/acl.py" "$C/acl" "$C/passwd"
+chown 1883:1883 "$C/acl"
 echo "laib-exec: systemd-mosquitto kill -HUP 1"
 echo "mosquitto passwd holds the hashes for $MQTT_USER and scan; the broker reloads it"
