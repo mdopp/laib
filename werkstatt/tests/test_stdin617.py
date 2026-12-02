@@ -1,8 +1,10 @@
 """#617: the Werkstatt's `laib` forwards its stdin, when it is not a TTY,
 for every verb whose MCP schema has a `stdin` parameter (calendar
 subscribe's address, write's content), read off tools/list, and keeps
---patch for propose. A verb without that parameter gets no stdin."""
-import json, os, subprocess, tempfile, threading, unittest
+--patch for propose. A verb without that parameter gets no stdin. #1291:
+never with an input flag (--yaml), and an open stdin nobody writes to
+counts as empty after a short wait, never a hang."""
+import json, os, subprocess, tempfile, threading, time, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -10,6 +12,7 @@ HERE = Path(__file__).resolve().parent.parent          # werkstatt/
 TOOLS = [
     {"name": "laib_calendar", "description": "c", "inputSchema": {"type": "object", "properties": {"args": {"type": "string"}, "stdin": {"type": "string"}}}},
     {"name": "laib_write", "description": "w", "inputSchema": {"type": "object", "properties": {"args": {"type": "string"}, "stdin": {"type": "string"}}}},
+    {"name": "laib_automat", "description": "a", "inputSchema": {"type": "object", "properties": {"args": {"type": "string"}, "stdin": {"type": "string"}}}},
     {"name": "laib_propose", "description": "p", "inputSchema": {"type": "object", "properties": {"args": {"type": "string"}, "patch": {"type": "string"}}}},
     {"name": "laib_status", "description": "s", "inputSchema": {"type": "object", "properties": {"args": {"type": "string"}}}},
 ]
@@ -53,6 +56,38 @@ class Stdin(unittest.TestCase):
         p = subprocess.run(["python3", str(HERE / "laibctl.py"), *args], input=stdin, env=env, capture_output=True, text=True, timeout=30)
         self.assertEqual(p.returncode, code, p.stdout + p.stderr)
         return p if code else self.fake.calls[-1]
+
+    def laib_open_stdin(self, *args):
+        """stdin left open with nobody writing, as a tool runner leaves it (#1291)"""
+        env = {k: v for k, v in os.environ.items() if not k.startswith("LAIB_")}
+        env.update(LAIB_MCP_URL=self.fake.url, LAIB_TOKEN_FILE=self.tok.name, LAIB_RUN_DIR=tempfile.mkdtemp(), LAIB_STDIN_WAIT="0.5")
+        p = subprocess.Popen(["python3", str(HERE / "laibctl.py"), *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, text=True)
+        self.addCleanup(p.stdin.close)
+        start = time.monotonic()
+        try:
+            p.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            self.fail(f"laib {' '.join(args)} hung on an open stdin")
+        self.assertEqual(p.returncode, 0, p.stderr.read())
+        return time.monotonic() - start, self.fake.calls[-1]
+
+    def test_yaml_given_as_a_flag_never_waits_for_stdin(self):
+        # #1291: `automat schreiben --yaml` hung for ten minutes on an open stdin
+        took, (name, args) = self.laib_open_stdin("automat", "schreiben", "--yaml", "alias: x")
+        self.assertEqual(name, "laib_automat")
+        self.assertNotIn("stdin", args)
+        self.assertLess(took, 5)
+        self.assertNotIn("stdin", self.laib("automat", "schreiben", "--yaml=alias: x", stdin="alias: y")[1])
+
+    def test_an_open_silent_stdin_counts_as_empty(self):
+        # #1291: a verb that takes stdin waits only STDIN_WAIT, then goes without
+        took, (_, args) = self.laib_open_stdin("calendar", "subscribe", "homes", "muell", "abo")
+        self.assertNotIn("stdin", args)
+        self.assertLess(took, 5)
+
+    def test_automat_yaml_on_stdin_still_goes(self):
+        self.assertEqual(self.laib("automat", "schreiben", stdin="alias: x\n")[1]["stdin"], "alias: x\n")
 
     def test_calendar_subscribe_gets_the_address(self):
         name, args = self.laib("calendar", "subscribe", "homes", "muell", "abo", "Müllabfuhr", stdin="https://example.invalid/m.ics")

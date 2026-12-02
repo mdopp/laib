@@ -2,6 +2,7 @@ package apply
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"slices"
 	"sort"
@@ -51,6 +52,7 @@ func Converge(ctx context.Context, env *cli.Env, args []string) int {
 	if err != nil {
 		return env.Fail(err)
 	}
+	hausAbos1021(env, sec) // a calendar subscription stored for haus is homes's, once, before the render (#1021; goes once the box's journal shows it)
 	p, err := plan.Compute(ctx, st, sec, env.Paths, "")
 	if err != nil {
 		return env.Fail(err)
@@ -127,4 +129,13 @@ func Converge(ctx context.Context, env *cli.Env, args []string) int {
 		}
 	}
 	return ApplyPlan(ctx, env, st, p, sec, reason, "converge", true)
+}
+
+func hausAbos1021(env *cli.Env, sec map[string]string) {
+	if b, _ := base64.RawURLEncoding.DecodeString(sec["KALENDER_ABOS"]); strings.Contains(string(b), `"person":"haus"`) {
+		sec["KALENDER_ABOS"] = base64.RawURLEncoding.EncodeToString([]byte(strings.ReplaceAll(string(b), `"person":"haus"`, `"person":"homes"`)))
+		if err := secrets.Save(env.Paths.Secrets, env.Paths.Key, sec); err == nil {
+			journal.Append(env.Paths.Journal, journal.Entry{Actor: env.Actor, Verb: "calendar", Service: "kalender", Result: "info", Detail: "Abos von haus auf homes umgeschrieben (#1021)"})
+		}
+	}
 }

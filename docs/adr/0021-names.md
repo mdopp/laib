@@ -97,10 +97,8 @@ which kind of name goes where.
 |---|---|---|
 | ServiceBay | the predecessor, migrated once (2026-10-19, ADR 0010) | its data dir is deleted, 30 days after migration day |
 | `${PERSONA}`, `${PERSONA_DISPLAY}`, `${PERSONA_PHRASE}`, `${PERSONA_WAKEWORD}`, `${PERSONA_VOICE}`, `${PERSONA_LANGUAGES}`, `${PERSONA_REV}` | `state.LegacyBuiltins`: a box's units from before ADR 0030 load and render as 0.x rendered them for the builtin Joshua, so the update to 1.x changes nothing for them (#1024); `render/persona/` stays on disk | no service on the box names one: each builtin template that did was updated once on the box after 1.0; then the map goes, with `newsSince`'s `${PERSONA_DISPLAY}` |
-| `haus_device_` | the device-token prefix of phones paired with the Haus app; Homes accepts it (ADR 0031) | every phone runs the Homes app (#1021 step 9) |
-| `X-Archiv-Haus`, `ARCHIV_HAUS_SECRET` | archiv reads them beside `X-Archiv-Homes` and `ARCHIV_HOMES_SECRET` (ADR 0031) | the box moved (#1021 step 7) |
 | `X-HAUS-*`, Haus PRODIDs | iCal properties and PRODIDs in entries Radicale already stores: data, kept on purpose (ADR 0031) | never in code; the stored entries keep them |
-| person `haus` | a calendar subscription stored for it is read as `homes` (`laib calendar`, kalender.py, ADR 0031): the subscriptions are a secret the box keeps, written again only when one changes | kept: stored data, until no stored subscription names `haus` |
+| person `haus` | `KALENDER_ABOS` stored the box's Müllabfuhr for it; converge rewrites such a subscription to `homes` once, before it renders (`apply.hausAbos1021`, #1021; install-box.sh converges right after an update) | the box's journal shows „Abos von haus auf homes umgeschrieben“: then the function goes |
 | `homeassistant/haus-<collection>` | Home Assistant's copies of the household's calendars keep their path: HA's calendar entities are bound to it (ADR 0031) | kept: stored data |
 
 ### Retired names
@@ -124,7 +122,10 @@ and `/napi/servicebay` — nothing of the Solaris app is carried; the new app
 has its own names. Ended (2026-10-13): `solaris-wakeword-trainer` and Balthasar. #128 built
 the trainer in this repo (`laib-wakeword-trainer`), and Stimme trains the
 house persona's phrase. Ended (2026-11-02, ADR 0030): that trainer, Joshua
-and the personas; Stimme wakes on the pretrained „Hey Mycroft“.
+and the personas; Stimme wakes on the pretrained „Hey Mycroft“. Ended
+(2026-12-02, #1021): `haus_device_` (homes#401), archiv's `X-Archiv-Haus`
+and `ARCHIV_HAUS_SECRET`, and reading a calendar subscription of person
+`haus` as `homes`.
 
 ## Consequences
 

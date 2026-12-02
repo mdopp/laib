@@ -71,9 +71,6 @@ func cmdCalendarKern(ctx context.Context, env *cliEnv, args []string) int {
 	if err != nil {
 		return env.Fail(err)
 	}
-	if pos[0] == "haus" {
-		pos[0] = "homes"
-	}
 	switch act {
 	case "list":
 	case "subscribe":
@@ -109,20 +106,12 @@ func cmdCalendarKern(ctx context.Context, env *cliEnv, args []string) int {
 	return cli.Emit(env, map[string]any{"abos": abos, "kalender": st.Services["kalender"] != nil})
 }
 
-// abosOf reads KALENDER_ABOS. The household's calendar account was haus until
-// ADR 0031 (#1021): a subscription stored for it is the account homes's, and
-// the next write stores it so; goes at #1021 step 9.
 func abosOf(sec map[string]string) ([]Abo, error) {
 	var abos []Abo
 	if raw := sec[abosSecret]; raw != "" {
 		b, _ := base64.RawURLEncoding.DecodeString(raw)
 		if err := json.Unmarshal(b, &abos); err != nil {
 			return nil, fmt.Errorf("%s ist nicht lesbar: %v", abosSecret, err)
-		}
-	}
-	for i := range abos {
-		if abos[i].Person == "haus" {
-			abos[i].Person = "homes"
 		}
 	}
 	return abos, nil

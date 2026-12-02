@@ -31,7 +31,7 @@ and each family calendar of the household's account (homes/haushalt, homes/famil
 is copied into homeassistant/<person>-<collection>, read only for HA. The
 household's account was `haus` until ADR 0031 (#1021): its copies keep the
 name haus-<collection> there, because Home Assistant's calendar entities are
-bound to the copy's path; a subscription stored for person `haus` is homes's.
+bound to the copy's path.
 
 Each run writes laib-status.json (laib diag): yellow when a calendar has not
 been mirrored for STALE_HOURS (2) or Google answers 404 (the address was
@@ -252,9 +252,6 @@ def load_abos(raw):
     abos = json.loads(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)))
     if not isinstance(abos, list) or not all(isinstance(a, dict) and a.get("url") and a.get("person") and a.get("name") for a in abos):
         raise ValueError("keine Liste von Abos")
-    for a in abos:   # stored before ADR 0031 (#1021): the household's account is homes; goes at #1021 step 9
-        if a["person"] == "haus":
-            a["person"] = HOUSEHOLD
     return abos
 
 
