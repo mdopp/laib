@@ -313,6 +313,35 @@ type Contract struct {
 	// Soak: the days a third-party image's new digest waits before it may
 	// apply itself (ADR 0037); 0 = three.
 	Soak int `yaml:"soak"`
+	// Measure (field bug 2026-12-03, ADR 0037 §9): what the service measures
+	// of itself before and after an apply restarts it; a part that worked
+	// before and not after makes the apply red, and a red approval goes back.
+	Measure *Measure `yaml:"measure"`
+	// Updates (ADR 0037 §9): how far a new Image of the value named here
+	// may apply itself, and the value that installs its extensions.
+	Updates ImageRule `yaml:"updates"`
+}
+
+// Measure is a oneshot of the template (Unit, without [Install]) that
+// writes File under ${DATA_DIR}: {"at", "version", "teile": {"<part>":
+// {"name", "gesamt", "kaputt", "fehlgeschlagen", "fehler", "beispiel",
+// "version", "quelle", "update"}}} — a part is one integration, its
+// entities (gesamt) and how many do not answer (kaputt); an extension of
+// the service's own (a custom integration) names its GitHub repository
+// (quelle) and the update entity that installs it (update).
+type Measure struct {
+	Unit string `yaml:"unit"`
+	File string `yaml:"file"`
+}
+
+// ImageRule: Image names the value (HA_IMAGE); Auto "patch" lets only a
+// patch step of it apply itself — the same first two numbers, the last above
+// zero (Home Assistant's 2026.12.1, never its monthly 2026.12.0); Extensions
+// names the value that installs the extensions, "<update>=<version>,…".
+type ImageRule struct {
+	Image      string `yaml:"image"`
+	Auto       string `yaml:"auto"`
+	Extensions string `yaml:"extensions"`
 }
 
 // Privacy is Contract.Private: "", sealed or approval (ADR 0032); a laib.yml

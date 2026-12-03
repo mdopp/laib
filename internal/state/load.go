@@ -166,7 +166,18 @@ func loadService(dir string) (*Service, error) {
 			}
 		}
 	}
-	return svc, nil
+	return svc, svc.checkMeasure()
+}
+
+// checkMeasure: measure: and updates: as ADR 0037 §9 reads them.
+func (svc *Service) checkMeasure() error {
+	if m := svc.Contract.Measure; m != nil && (!strings.HasPrefix(m.File, "${DATA_DIR}/") || strings.Contains(m.File, "..") || !slices.Contains(svc.Oneshots(), m.Unit)) {
+		return fmt.Errorf("services/%s/laib.yml: measure wants a .service of the template without [Install] and a file under ${DATA_DIR}/", svc.Name)
+	}
+	if u := svc.Contract.Updates; u.Auto != "" && u.Auto != "patch" || (u.Auto != "" || u.Extensions != "") && u.Image == "" {
+		return fmt.Errorf("services/%s/laib.yml: updates.auto is patch or nothing, and names its value in updates.image", svc.Name)
+	}
+	return nil
 }
 
 var needsRe = regexp.MustCompile(`(?m)^\s*(Pod|Requires|BindsTo)\s*=(.*)$`)

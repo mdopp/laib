@@ -28,6 +28,9 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
+# 23,920: field bug 2026-12-03 (Home-Assistant-Update brach Meross/Garagentor), owner approved 2026-12-03 „Beides OK“:
+# ADR 0037 §9, a service measured before and after an apply, a step back red and taken back, the image
+# remembered, the patch rule and the release date of the soak. The kernel at 23,437 on main, 23,919 with it.
 # 23,438: security 2026-12-02 (laib#1313, #1305), owner approved: an agent's read, look and exec of a
 # template's credentials (logins, keys, sessions, tokens) need an Einblick; the redactor takes a JSON member
 # named like a credential at any length and keeps JSON valid. The kernel at 23,374 on main, 23,437 with it.
@@ -126,7 +129,7 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # operator 3,303: ADR 0036: a choice card sent back with „nachdenken“ gets three times the steps on the same model (3 lines), the
 # card's proposals count as the ones a session filed (2 lines); 3,299 before, 3,302 with it, the cap one
 # above; owner approved 2026-11-28 („1+2 ja jetzt“)
-budget kernel 23438 cmd internal
+budget kernel 23920 cmd internal
 budget operator 3303 operator
 # the skills' scripts (#839): the deterministic steps that left the Operator's Go, Python run by
 # its runner, their own line so they are counted and not hidden in the Operator's; laibskill.py,

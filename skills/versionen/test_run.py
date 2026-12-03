@@ -24,7 +24,7 @@ PAST, LATER = "2026-11-27T04:00:00Z", "2026-11-30T04:00:00Z"
 class Fake:
     def __init__(self, replies, answer="NORMAL\nBehebt einen Fehler im Login. Neue Kalenderansicht.", ask_error=False):
         self.replies, self.calls, self.asks = replies, [], []
-        self.answer, self.ask_error, self.now = answer, ask_error, NOW
+        self.answer, self.ask_error, self.now, self.state = answer, ask_error, NOW, {}
 
     def call(self, tool, **args):
         self.calls.append((tool, args))
@@ -100,11 +100,14 @@ class Versionen(unittest.TestCase):
         self.assertEqual(s.asks, [])  # a soaking image costs the model nothing
 
     def test_a_security_fix_skips_the_soak(self):
-        # Ablauf L-72
-        s = session([up("immich", IMMICH["image"], ready=LATER, notes="Security: fixes CVE-2026-1234 in the login.")])
+        # Ablauf L-72; ADR 0037 §9: a moving tag says nothing of its digest, it waits (L-87)
+        s = session([up("immich", IMMICH["image"], ready=LATER, current="v2.5.0", notes="Security: fixes CVE-2026-1234 in the login.")])
         run.run(s)
         (p,) = s.proposals()
         self.assertEqual(p["routine"], "sicherheit")
+        s = session([up("immich", IMMICH["image"], ready=LATER, notes="Security: fixes CVE-2026-1234 in the login.")])
+        self.assertIn("immich wartet bis", run.run(s)["note"])
+        self.assertEqual(s.proposals(), [])
 
     def test_issues_that_pile_up_hold_it_with_their_links(self):
         # Ablauf L-72
@@ -115,6 +118,57 @@ class Versionen(unittest.TestCase):
         self.assertEqual(card["sources"], links)
         self.assertEqual(card["notes"], ["immich/IMAGE=Aufpassen: Seit dem Erscheinen 4 Meldungen auf GitHub zu dieser Version. "])
         self.assertEqual(s.asks, [])
+
+    def test_laibs_hold_is_a_card_after_the_soak_never_a_routine(self):
+        # Ablauf L-84: Home Assistant's monthly release (updates.auto: patch), whatever the model says
+        hold = "Home Assistant 2026.12.0 ist eine neue Version, keine Fehlerbehebung von 2026.11.3: nur auf deinen Tipp (updates.auto: patch)"
+        s = session([up("home-assistant", "ghcr.io/home-assistant/home-assistant", ready=LATER, notes="Fixes.", hold=hold)])
+        self.assertIn("home-assistant wartet bis 30.11. 05:00, dann als Karte.", run.run(s)["note"])
+        s = session([up("home-assistant", "ghcr.io/home-assistant/home-assistant", notes="Fixes.", hold=hold)])
+        run.run(s)
+        (card,) = s.proposals()
+        self.assertNotIn("routine", card)
+        self.assertEqual(card["notes"], [f"home-assistant/IMAGE=Aufpassen: {hold}. Behebt einen Fehler im Login. Neue Kalenderansicht."])
+
+    def test_an_extension_with_reports_holds_it_and_its_fix_comes_with_the_image(self):
+        # Ablauf L-85 (field bug 2026-12-03: meross_lan and Home Assistant 2026.12)
+        meross = {"domain": "meross_lan", "name": "Meross LAN", "version": "6.0.2", "repo": "krahabb/meross_lan", "update": "update.meross_lan_update",
+                  "issues": 2, "links": ["https://github.com/krahabb/meross_lan/issues/760"]}
+        ha = dict(current="stable", oldVersion="2026.11.3", newVersion="2026.12.0", notes="Fixes.", title="Home Assistant", installKey="HA_INSTALL",
+                  install="update.senec_update=2026.11.4,update.meross_lan_update=v6.0.2")
+        s = session([up("home-assistant", "ghcr.io/home-assistant/home-assistant", extensions=[meross], **ha)])
+        run.run(s)
+        (card,) = s.proposals()
+        self.assertEqual(card["notes"][0], "home-assistant/IMAGE=Aufpassen: Eigene Erweiterung Meross LAN (meross_lan): 2 Meldungen zu 2026.12.0, noch keine Version, die es behebt. ")
+        self.assertEqual(card["sources"], meross["links"])
+        fixed = dict(meross, fix="v6.0.3", fixUrl="https://github.com/krahabb/meross_lan/releases/tag/v6.0.3", fixNote="- fixed a critical compatibility issue with HA core 2026.12 (#760)")
+        s = session([up("home-assistant", "ghcr.io/home-assistant/home-assistant", extensions=[fixed], **ha)])
+        run.run(s)
+        (card,) = s.proposals()
+        self.assertEqual(card["reason"], "Meross LAN (meross_lan) braucht für Home Assistant 2026.12 die Version v6.0.3 — Vorschlag: meross_lan auf v6.0.3 und Home Assistant auf 2026.12.0 zusammen")
+        self.assertEqual(card["sets"], ["home-assistant/IMAGE=ghcr.io/home-assistant/home-assistant:stable@sha256:home-assistant",
+                                        "home-assistant/HA_INSTALL=update.senec_update=2026.11.4,update.meross_lan_update=v6.0.3"])
+        self.assertEqual(card["notes"], ["home-assistant/HA_INSTALL=Meross LAN (meross_lan) v6.0.3: fixed a critical compatibility issue with HA core 2026.12 (#760)"])
+        self.assertEqual(card["sources"][0], fixed["fixUrl"])
+        self.assertNotIn("routine", card)
+
+    def test_a_step_back_is_never_routine_and_its_fix_is_looked_for_every_night(self):
+        # Ablauf L-86: laib measured the step back and went back; until a fix is known it says so once
+        meross = {"domain": "meross_lan", "name": "Meross LAN", "version": "6.0.2", "repo": "krahabb/meross_lan", "update": "update.meross_lan_update"}
+        ha = dict(current="stable", newVersion="2026.12.0", notes="Fixes.", title="Home Assistant", installKey="HA_INSTALL", install="update.meross_lan_update=v6.0.2",
+                  broke="Meross LAN (meross_lan) 3 von 3 Entitäten nicht erreichbar", brokeParts=["meross_lan"], ready="")
+        s = session([up("home-assistant", "ghcr.io/home-assistant/home-assistant", extensions=[meross], **ha)])
+        r = run.run(s)
+        self.assertEqual(s.proposals(), [])
+        self.assertIn("noch kein Fix bekannt für Meross LAN (meross_lan) — ich schaue täglich nach", r["note"])
+        s2 = session([up("home-assistant", "ghcr.io/home-assistant/home-assistant", extensions=[meross], **ha)])
+        s2.state = r["state"]
+        self.assertNotIn("noch kein Fix", run.run(s2)["note"])  # said once
+        s3 = session([up("home-assistant", "ghcr.io/home-assistant/home-assistant", extensions=[dict(meross, fix="v6.0.3", fixUrl="u")], **ha)])
+        run.run(s3)
+        (card,) = s3.proposals()
+        self.assertIn("braucht für Home Assistant 2026.12 die Version v6.0.3", card["reason"])
+        self.assertEqual(s3.asks, [])
 
     def test_switched_off_everything_is_one_card(self):
         # Ablauf L-73: no ready, updates.auto aus

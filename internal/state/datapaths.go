@@ -32,3 +32,11 @@ func StatusPath(st *State, svc *Service) string {
 	}
 	return strings.ReplaceAll(svc.Contract.Status.File, "${DATA_DIR}", st.Box.DataDir)
 }
+
+// MeasurePath is the service's measurement file on the box, "" without one (ADR 0037 §9).
+func MeasurePath(st *State, svc *Service) string {
+	if svc.Contract.Measure == nil {
+		return ""
+	}
+	return strings.ReplaceAll(svc.Contract.Measure.File, "${DATA_DIR}", st.Box.DataDir)
+}

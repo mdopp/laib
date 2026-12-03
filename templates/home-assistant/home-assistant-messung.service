@@ -1,0 +1,15 @@
+# laib's measurement of Home Assistant before and after an apply (ADR 0037 §9, field bug
+# 2026-12-03): laib starts it, and waits for it, before it restarts Home Assistant and again
+# after; an integration that worked and does not now makes the apply red. The script runs
+# inside the running Home Assistant container; the token reaches podman through the
+# environment, never on argv.
+[Unit]
+Description=Home Assistant: measure the integrations for laib, before and after an apply
+After=home-assistant.service
+
+[Service]
+Type=oneshot
+Environment=HA_TOKEN=${HA_TOKEN}
+StandardInput=file:%h/.config/containers/systemd/home-assistant/home-assistant-messung.py
+ExecStart=/usr/bin/podman exec -i -e HA_TOKEN systemd-home-assistant python3 -
+TimeoutStartSec=60

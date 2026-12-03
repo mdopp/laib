@@ -18,28 +18,48 @@ type Pinned struct {
 	Value   string            `json:"value"`
 	Have    string            `json:"have,omitempty"`
 	Labels  map[string]string `json:"labels,omitempty"`
+	// Extensions: the service's own (custom integrations), from its last
+	// measurement, for the value its template names (ADR 0037 §9)
+	Extensions []Extension `json:"extensions,omitempty"`
+}
+
+// Extension is one of them, and what its repository says of the new
+// version (registry.Extension in the kernel).
+type Extension struct {
+	Domain  string   `json:"domain"`
+	Name    string   `json:"name,omitempty"`
+	Version string   `json:"version,omitempty"`
+	Repo    string   `json:"repo,omitempty"`
+	Update  string   `json:"update,omitempty"`
+	Issues  int      `json:"issues,omitempty"`
+	Links   []string `json:"links,omitempty"`
+	Fix     string   `json:"fix,omitempty"`
+	FixURL  string   `json:"fixUrl,omitempty"`
+	FixNote string   `json:"fixNote,omitempty"`
 }
 
 // Row is one line of laib updates (registry.ImageUpdate in the kernel; the
 // two meet over HTTP, never by import).
 type Row struct {
-	Service     string   `json:"service"`
-	Key         string   `json:"key"`
-	Image       string   `json:"image"`
-	Current     string   `json:"current"`
-	Patch       string   `json:"patch,omitempty"`
-	Minor       string   `json:"minor,omitempty"`
-	Error       string   `json:"error,omitempty"`
-	Digest      string   `json:"digest,omitempty"`
-	Pin         string   `json:"pin,omitempty"`
-	PatchDigest string   `json:"patchDigest,omitempty"`
-	OldVersion  string   `json:"oldVersion,omitempty"`
-	NewVersion  string   `json:"newVersion,omitempty"`
-	Source      string   `json:"source,omitempty"`
-	Notes       string   `json:"notes,omitempty"`
-	Unsigned    string   `json:"unsigned,omitempty"`
-	Issues      int      `json:"issues,omitempty"`     // ADR 0037: the upstream's issues since the release naming the new version
-	IssueLinks  []string `json:"issueLinks,omitempty"` // up to three of them, for the card's sources
+	Service     string      `json:"service"`
+	Key         string      `json:"key"`
+	Image       string      `json:"image"`
+	Current     string      `json:"current"`
+	Patch       string      `json:"patch,omitempty"`
+	Minor       string      `json:"minor,omitempty"`
+	Error       string      `json:"error,omitempty"`
+	Digest      string      `json:"digest,omitempty"`
+	Pin         string      `json:"pin,omitempty"`
+	PatchDigest string      `json:"patchDigest,omitempty"`
+	OldVersion  string      `json:"oldVersion,omitempty"`
+	NewVersion  string      `json:"newVersion,omitempty"`
+	Source      string      `json:"source,omitempty"`
+	Notes       string      `json:"notes,omitempty"`
+	Unsigned    string      `json:"unsigned,omitempty"`
+	Issues      int         `json:"issues,omitempty"`     // ADR 0037: the upstream's issues since the release naming the new version
+	IssueLinks  []string    `json:"issueLinks,omitempty"` // up to three of them, for the card's sources
+	Released    string      `json:"released,omitempty"`   // ADR 0037 §9: the new version's release on GitHub
+	Extensions  []Extension `json:"extensions,omitempty"` // ADR 0037 §9: the service's own, checked against it
 }
 
 var semverTag = regexp.MustCompile(`^(v?)(\d+)\.(\d+)(?:\.(\d+))?$`)

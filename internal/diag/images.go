@@ -23,6 +23,9 @@ type Behind struct {
 	Want  string    `json:"want"`
 	Since time.Time `json:"since"`
 	Seen  time.Time `json:"seen"` // since when Want is the channel's newest (ADR 0037: a soak counts from here)
+	// Released: the upstream's release of Want's version, when laib updates
+	// --notes found it; a soak counts from it when it is later (ADR 0037 §9)
+	Released time.Time `json:"released,omitzero"`
 }
 
 func readBehind(home string) map[string]Behind {
@@ -49,10 +52,31 @@ func SeeBehind(home string, now time.Time, want map[string]string) {
 	os.WriteFile(filepath.Join(home, "updates.json"), b, 0o644)
 }
 
+// SeeReleased records the upstream's release of a key's newest digest, as
+// --notes read it; another digest than the one behind is left alone.
+func SeeReleased(home string, released map[string][2]string) {
+	all, changed := readBehind(home), false
+	for k, r := range released {
+		t, err := time.Parse(time.RFC3339, r[1])
+		if b, ok := all[k]; ok && err == nil && b.Want == r[0] && !b.Released.Equal(t) {
+			b.Released, changed = t, true
+			all[k] = b
+		}
+	}
+	if changed {
+		b, _ := json.Marshal(all)
+		os.WriteFile(filepath.Join(home, "updates.json"), b, 0o644)
+	}
+}
+
 // Seen (ADR 0037): the newest digest laib updates found for a service's
-// value key, and since when it is the newest; "" when none is behind.
+// value key, and since when: since laib first saw that very digest, or its
+// upstream's release when that is later (§9); "" when none is behind.
 func Seen(home, service, key string) (string, time.Time) {
 	b := readBehind(home)[service+" "+key]
+	if b.Released.After(b.Seen) {
+		return b.Want, b.Released
+	}
 	return b.Want, b.Seen
 }
 

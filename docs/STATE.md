@@ -324,6 +324,14 @@ status:                                # what the service says about itself beyo
   check: paperless-check.service        # optional: a oneshot that refreshes it
   stale: 5m                             # older than this, a look starts the check (default 5m)
   busy: {field: zustand, values: [scannt], grace: 30m}   # optional (#908): mid-work by its own word; see below
+measure:                               # optional (ADR 0037 §9, field bug 2026-12-03): what still works, before and after an apply
+  unit: paperless-messung.service       # a oneshot of the template, without [Install]; laib starts it and waits
+  file: ${DATA_DIR}/paperless/laib-messung.json   # {"at", "version", "teile": {"<part>": {gesamt, kaputt, fehlgeschlagen, fehler, beispiel, version, quelle, update}}}
+updates:                               # optional (ADR 0037 §9): how a new image of one value may come
+  image: IMAGE                          # the value the two below are about
+  auto: patch                           # only a patch step (2026.12.1) applies itself; 2026.12.0 is a card
+  extensions: INSTALL                   # the value that installs the service's extensions, "<update>=<version>,…"
+soak: 3                                # days a third party's new digest waits before it may apply itself (ADR 0037)
 ports:
   - { port: 8000, lan: false }          # nftables drop on physical interfaces
   - { port: 8025, lan: false, when: [MAIL_HOST] }   # only while MAIL_HOST is set (#190)
@@ -396,6 +404,32 @@ of the service.
 `channels` maps a `people` platform to the value that switches it on (the
 Bote: `signal`, `matrix`, `telegram`). A service that declares channels
 needs at least one of them set.
+
+### Measured before and after an apply (ADR 0037 §9)
+
+A green health check says a service runs, not that what it did before still
+works: on 2026-12-03 Home Assistant 2026.12.0 answered 200 while the custom
+integration meross_lan had crashed and the garage door was gone. A template
+with `measure:` names a oneshot that writes, per part (Home Assistant: per
+integration), how many entities it has and how many do not answer, whether
+it could be set up, its error lines and, for an extension of its own, its
+version, its GitHub repository and the update entity that installs it.
+`laib apply` runs it before it restarts the service and again after (for up
+to five minutes, until the parts are back): a part that answered before and
+answers no more, or no more by half, or that cannot be set up any more, is a
+red check `Messung`. An approval that goes red goes back as every red one
+does (#609), the card says „zurückgenommen, weil <Teil> danach nicht mehr
+funktionierte“, the journal holds a line `messung` (vorher, nachher, the
+step back) that the morning report repeats, and the image that brought it
+is kept in `rueckschritte.json` in laib's home: it never applies itself
+again, and `laib updates` shows it with `broke` for the night's `versionen`,
+which looks for the fix (ADR 0037 §9). A part the service could not measure
+(it did not answer) is no step back.
+
+`updates:` names one image value: `auto: patch` lets only a patch step of it
+apply itself (Home Assistant's monthly release is always a card), and
+`extensions:` the value that installs the service's own extensions — the
+card that brings an extension's fix together with the new image sets both.
 
 ### A template per person
 

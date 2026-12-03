@@ -90,6 +90,15 @@ class Aside(unittest.TestCase):
 
 
 class ClosedWishes(unittest.TestCase):
+    def test_the_measurements_of_the_night(self):
+        # Ablauf L-83: what laib measured around an apply, a step back first in its words
+        journal = [{"verb": "messung", "service": "home-assistant", "result": "red",
+                    "detail": "vorher 2026.11.3: 41 Teile, 812 von 830 antworten; nachher 2026.12.0: 41 Teile, 809 von 830 antworten; Rückschritt: Meross LAN (meross_lan) 3 von 3 Entitäten nicht erreichbar (vorher 0)"},
+                   {"verb": "messung", "service": "home-assistant", "result": "green", "detail": "vorher 2026.12.0: 41 Teile, 809 von 830 antworten; nachher 2026.11.3: 41 Teile, 812 von 830 antworten"}]
+        self.assertEqual(run.messung_lines(journal), "Gemessen: home-assistant hatte einen Rückschritt, Laib hat zurückgenommen: Meross LAN (meross_lan) 3 von 3 Entitäten nicht erreichbar (vorher 0). "
+                         "Gemessen: home-assistant läuft wie vorher (2026.11.3: 41 Teile, 812 von 830 antworten).")
+        self.assertEqual(run.messung_lines("kaputt"), "")
+
     def test_the_wishes_closed_today_once_with_why(self):  # #978
         journal = [{"verb": "wish", "reason": "Wunsch: Homes erreicht HA nicht", "detail": "verworfen: würde heute nicht gemeldet: nur während geplanter Neustarts"},
                    {"verb": "wish", "reason": "Wunsch: llama-lease", "detail": "erledigt: seit Update von llama um 09:22 kein Fehler mehr"},

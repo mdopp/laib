@@ -10,10 +10,10 @@ import (
 // model with a short summary of its changelog. modell: kurz waits for no
 // one — while the graphics card is elsewhere the script runs anyway, its ask
 // answers why, and the image waits for the next night in one line; with the
-// household model free, a normal one (here a security fix, so no soak) goes
+// household model free, a normal one (here a security fix of a version tag, so no soak) goes
 // to laib as a routine, its summary on the proposal.
 func TestVersionenFilesTheCardAlsoWhileTheModelIsBusy(t *testing.T) {
-	updates := `[{"service":"adguard","key":"IMAGE","image":"docker.io/adguard/adguardhome","current":"latest","digest":"sha256:a2","ready":"2099-01-01T00:00:00Z",` +
+	updates := `[{"service":"adguard","key":"IMAGE","image":"docker.io/adguard/adguardhome","current":"v0.107.56","digest":"sha256:a2","ready":"2099-01-01T00:00:00Z",` +
 		`"oldVersion":"v0.107.55","newVersion":"v0.107.56","notes":"## v0.107.56\nSecurity: CVE-2026-1"}]`
 	for _, c := range []struct{ lease, outcome, want string }{
 		{werkstatt, "idle", ""},
@@ -39,7 +39,7 @@ func TestVersionenFilesTheCardAlsoWhileTheModelIsBusy(t *testing.T) {
 			}
 			continue
 		}
-		if !strings.Contains(proposed, `adguard/IMAGE=docker.io/adguard/adguardhome:latest@sha256:a2`) || !strings.Contains(proposed, c.want) || !strings.Contains(proposed, `"routine":"sicherheit"`) {
+		if !strings.Contains(proposed, `adguard/IMAGE=docker.io/adguard/adguardhome:v0.107.56@sha256:a2`) || !strings.Contains(proposed, c.want) || !strings.Contains(proposed, `"routine":"sicherheit"`) {
 			t.Fatalf("lease %s: want the digest, the routine and %q: %s", c.lease, c.want, proposed)
 		}
 	}

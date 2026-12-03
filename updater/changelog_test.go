@@ -77,17 +77,17 @@ func TestIssuesCountsTheReportsSinceTheRelease(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	gh, ctx := GitHub{API: srv.URL}, context.Background()
-	n, links := gh.Issues(ctx, "immich-app/immich", "2.5.0")
-	if n != 5 || len(links) != 3 || links[0] != "https://github.com/immich-app/immich/issues/1" {
+	n, links, released := gh.Issues(ctx, "immich-app/immich", "2.5.0")
+	if n != 5 || len(links) != 3 || links[0] != "https://github.com/immich-app/immich/issues/1" || released != "2026-11-25T18:00:00Z" {
 		t.Fatalf("issues: %d %v", n, links)
 	}
 	if len(queries) != 1 || queries[0] != `repo:immich-app/immich is:issue "2.5.0" created:>=2026-11-25` {
 		t.Fatalf("the search: %q", queries)
 	}
-	if n, _ := gh.Issues(ctx, "immich-app/immich", ""); n != 0 || len(queries) != 1 {
+	if n, _, _ := gh.Issues(ctx, "immich-app/immich", ""); n != 0 || len(queries) != 1 {
 		t.Fatal("no version asked the search")
 	}
-	if n, _ := gh.Issues(ctx, "immich-app/immich", "9.9.9"); n != 0 || len(queries) != 1 {
+	if n, _, _ := gh.Issues(ctx, "immich-app/immich", "9.9.9"); n != 0 || len(queries) != 1 {
 		t.Fatal("no release asked the search")
 	}
 }
