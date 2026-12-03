@@ -28,7 +28,7 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
-# 23,937: owner 2026-12-03 (Telefon misst für die Werkstatt) — the raise to be OK'd in the PR: the verb
+# 23,937: owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“: the verb
 # messen in the table, its MCP schema and card words, the door's longer wait for it, HOMES_MESSEN_* in
 # laib-haushalt's unit (homes ADR 0006). The kernel at 23,919 on main, 23,936 with it.
 # 23,920: field bug 2026-12-03 (Home-Assistant-Update brach Meross/Garagentor), owner approved 2026-12-03 „Beides OK“:
@@ -200,7 +200,7 @@ budget notify 660 notify        # laib-notify: the watchdog ping and the owner's
 # haushalt 1,869: owner approved 2026-11-26, homes ADR 0004 §3 („Go. Passt alles“) and laib#1284: laib
 # automat, the Werkstatt's way to Home Assistant's automations through the Bote's Automat, its code sent
 # to the owner through bote-notify; 1,724 → 1,868, the cap raised by the lines that came in, no more
-# haushalt 2,087: owner 2026-12-03 (Telefon misst für die Werkstatt) — the raise to be OK'd in the PR: laib
+# haushalt 2,087: owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“: laib
 # messen (homes ADR 0006), its arguments and rules, the request to Homes' /intern/messen, the wait for the
 # phone and the outcome in one sentence; 1,868 → 2,086, the cap raised by the lines that came in, no more
 budget haushalt 2087 haushalt    # laib-haushalt: scan and net geraete, 480; tell (#676); zuhause, person signal (#677); wish (#797); a module's wish and its stand (#1038); module aus (#1036); calendar, person invite and pending, aufgabe (#1234); automat (homes ADR 0004 §3); messen (homes ADR 0006)
