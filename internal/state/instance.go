@@ -32,6 +32,9 @@ func (svc *Service) instance() {
 	if c.Status != nil {
 		c.Status.File = r.Replace(c.Status.File)
 	}
+	if c.Measure != nil {
+		c.Measure.File = r.Replace(c.Measure.File)
+	}
 	for i := range c.Secrets {
 		c.Secrets[i].Account = r.Replace(c.Secrets[i].Account)
 	}
@@ -60,6 +63,9 @@ func (svc *Service) instance() {
 	svc.Units = units
 	if c.Status != nil {
 		c.Status.Check = rename(c.Status.Check)
+	}
+	if c.Measure != nil {
+		c.Measure.Unit = rename(c.Measure.Unit)
 	}
 	suffix, own := PersonSuffix(c.Person), map[string]bool{}
 	for i := range c.Secrets {

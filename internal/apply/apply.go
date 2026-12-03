@@ -44,7 +44,8 @@ type Result struct {
 	Restarted  []string          `json:"restarted"`
 	Checks     []Check           `json:"checks"`
 	Green      bool              `json:"green"`
-	NewSecrets map[string]string `json:"-"` // emitted by post-deploy hooks; the caller stores them
+	Gemessen   []Gemessen        `json:"gemessen,omitempty"` // ADR 0037 §9: before and after, per measured service
+	NewSecrets map[string]string `json:"-"`                  // emitted by post-deploy hooks; the caller stores them
 }
 
 // Run applies a computed plan. The snapshot is a Git commit of the state repo
@@ -261,6 +262,7 @@ func Run(ctx context.Context, st *state.State, p *plan.Plan, paths boxfs.Paths, 
 		}
 	}
 	restartOrder = st.Order(restartOrder)
+	vorher := measureBefore(ctx, st, restartOrder) // ADR 0037 §9: what worked before the restart
 	for _, name := range restartOrder {
 		say(ctx, false, "startet %s", name)
 		for _, unit := range PodRestartSet(st.Services[name].UnitNames()) {
@@ -315,6 +317,7 @@ func Run(ctx context.Context, st *state.State, p *plan.Plan, paths boxfs.Paths, 
 			res.Checks = append(res.Checks, c)
 		}
 	}
+	broke := measureAll(ctx, st, paths, targets, vorher, redByService, changedImages(p, previousImages), &res)
 	var red []string
 	for _, c := range res.Checks {
 		if !c.OK && !slices.Contains(red, c.Service) {
@@ -322,7 +325,7 @@ func Run(ctx context.Context, st *state.State, p *plan.Plan, paths boxfs.Paths, 
 		}
 	}
 	if res.Green = len(red) == 0; !res.Green {
-		say(ctx, true, "%s danach nicht richtig lief", strings.Join(red, ", "))
+		say(ctx, true, "%s", cmp.Or(broke, strings.Join(red, ", ")+" danach nicht richtig lief"))
 	}
 	ClearPending(paths) // activated and verified
 	return res, nil

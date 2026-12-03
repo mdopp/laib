@@ -17,6 +17,9 @@ on main's gate (§8).
   gut!“; on the Inbox: „viel Text, Reihenfolge unklar, viel Scrollen,
   obwohl man meist eh nur freigibt. Das ist gefährlich“; on main: „Auf
   Main nur wer grüne Prüfung hat“.
+- **Amended:** 2026-12-03, §9 (field bug: Home Assistant 2026.12.0 broke
+  meross_lan; the owner: „messen und im Fehlerfall hinterher selbständig den
+  Fix finden und vorschlagen / ausführen“).
 - **Amends:** ADR 0034 (decision 5, „every newer digest waits for a tap“,
   and 6, „one card per night“). Its pins, signatures, the kernel's checks
   before a run (ADR 0035 amendment) and the untrusted changelog (7) stay.
@@ -133,6 +136,82 @@ everything runs as today. The owner creates the token and the ruleset
 (the steps are in the pull request); nothing changes repository settings
 from here.
 
+## 9. Measured after it ran, back on a step back, the fix looked for (amendment, 2026-12-03)
+
+**Field bug 2026-12-03.** Proposal #696 „Neue Versionen: adguard,
+home-assistant“ brought Home Assistant 2026.11.3 → 2026.12.0 (the `stable`
+tag, released 2026-12-02 18:57 UTC, first seen by laib 2026-12-03 04:30). It
+did *not* apply itself: the soak held it (until 06.12.), and the updater's
+count of eleven issues made versionen file it at once as a card for a
+person, „Aufpassen: Seit dem Erscheinen 11 Meldungen …“, risk „mittel“. The
+owner approved it at 06:12, nine seconds after another card. Home Assistant
+came up, its health answered 200, the apply was green — and the custom
+integration meross_lan (6.0.2) had crashed on the removed
+`homeassistant.helpers.entity.UNDEFINED`: the garage door was gone. Its
+repository had the issue (#760) since the beta on 2026-11-25 and the fix
+(v6.0.3) since 2026-12-02 23:47. Nothing in Laib knew the box had custom
+integrations. The owner rolled back (#697) and switched the updates off
+(#698); then: „Verhindern ist das eine, wichtiger: messen und im Fehlerfall
+hinterher selbständig den Fix finden und vorschlagen / ausführen.“
+
+1. **Measure.** A template may declare `measure:` (a oneshot and its file,
+   `docs/STATE.md`). `laib apply` measures a service before it restarts it
+   and again after, until its parts are back or five minutes are over. A
+   part that answered before and answers no more (or no more by half), or
+   that cannot be set up any more, is a step back: a red check
+   `Messung`. Home Assistant measures per integration — its entities, the
+   unavailable ones, a config entry that failed, its ERROR lines in this
+   start's log with one exception line — and for each custom integration
+   its version, its GitHub repository and its HACS update entity. Every
+   measurement is a journal line `messung`; the morning report repeats it.
+   Not measurable (the service does not answer) is no step back; the units
+   and health speak for that. Other services keep their health and status
+   file until they declare a measurement.
+2. **Act.** Red is red: the approval goes back as every red run does
+   (#609, #1209), whoever approved it — a person or laib's routine. It is
+   allowed without asking because it restores what ran before, and the
+   data from the snapshot when the owner chooses (#853). The card says
+   „zurückgenommen, weil Meross LAN danach nicht mehr funktionierte“; the
+   image is kept in `rueckschritte.json` and never applies itself again
+   (`inbox.routineWhy`, `laib updates`' `broke`).
+3. **Find the fix.** Every night versionen sees the image again, now with
+   `broke` and the parts it broke. laib hands the updater the service's
+   extensions from the last measurement; the updater asks each one's
+   repository for issues naming the new version's first two numbers (the
+   betas included, 90 days) and for a release after the installed one that
+   names the version or one of those issues. Found: one card „Meross LAN
+   (meross_lan) braucht für Home Assistant 2026.12 die Version v6.0.3 —
+   Vorschlag: meross_lan auf v6.0.3 und Home Assistant auf 2026.12.0
+   zusammen“, setting the image and the template's `updates.extensions`
+   value (Home Assistant's `HA_INSTALL`, which post-deploy installs through
+   HACS before it restarts Home Assistant once), the release and the issues
+   as its sources. Not found: the note says „noch kein Fix bekannt — ich
+   schaue täglich nach“ once, and the next nights look again. This is the
+   updater reading GitHub without a key (ADR 0035), not the model with the
+   web search: a fix is a release that says so, and a script finds it the
+   same way every night. The model still writes the card's summary.
+4. **Try it.** The card is a person's (it changes an extension, never a
+   routine); approved, it runs the same loop: measured before and after,
+   kept when green, back when not.
+5. **Before, too.** The same check runs before an image is proposed: an
+   extension with reports on the new version and no fix holds it after its
+   soak („Eigene Erweiterung …: 2 Meldungen zu 2026.12.0, noch keine
+   Version, die es behebt“); with a fix the card is the joint one at once.
+   A template's `updates: {image, auto: patch}` lets only a patch step of
+   that value apply itself — Home Assistant's monthly YYYY.MM.0 is always a
+   card, after its soak; the kernel holds it too (`inbox.PatchOnly`, by the
+   image's version labels; unknown is no). The soak counts from the later
+   of laib's first sight of that very digest and the upstream's release;
+   a third party's moving tag (`stable`, `latest`) waits it even as a
+   security fix. A manifest's declared Home Assistant minimum is not
+   checked: meross_lan's says none, its `hacs.json` says 2024.5 — neither
+   would have said anything about 2026.12.
+
+What it does not measure: an entity that answers with a wrong value, an
+automation that no longer fires, a device that is offline at the moment
+of both measurements. A part that comes back within the five minutes is
+green.
+
 ## Consequences
 
 - Most nights end without a card: the owner reads one line per update the
@@ -150,5 +229,9 @@ from here.
   cap 23,229, the owner's yes for
   the feature); laib-updater by the issue count; the skills `versionen` and
   `morgenbericht` by the judgment and the morning lines.
-- `docs/ABLAEUFE.md` L-70 to L-76; ADR 0034's „The owner's choice: (c)“
+- §9 grew the kernel by the measurement, the remembered step back, the
+  patch rule and the release date (cap raised in the same PR, owner's yes
+  asked there), laib-updater by the extension check, versionen by the joint
+  card, the Home Assistant template by its measure unit.
+- `docs/ABLAEUFE.md` L-70 to L-76, §9 L-83 to L-87; ADR 0034's „The owner's choice: (c)“
   holds for what is not routine.

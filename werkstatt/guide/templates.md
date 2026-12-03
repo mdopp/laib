@@ -80,6 +80,12 @@ after: [auth]                  # started and verified after these services
 - **New images** apply themselves when the box's model calls them normal
   (ADR 0037): a third party's after three days; an upstream known to break
   things in its first days gets `soak: <days>` in `laib.yml`.
+- **Measured before and after an apply** (ADR 0037 §9): a template whose
+  service can say what still works (Home Assistant: its integrations)
+  declares `measure: {unit, file}`; a part that worked and does not after
+  an apply makes it red, and an approved update goes back. `updates:
+  {image, auto: patch, extensions}` keeps a monthly release a card and
+  names the value that installs the service's extensions (`docs/STATE.md`).
 - **One per person** (`perPerson: true`, #986): installed with `laib add
   <template> --person <p>`, one instance each, all behind one name that
   hands each signed-in person their own. Name every unit file

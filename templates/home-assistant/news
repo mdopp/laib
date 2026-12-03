@@ -1,6 +1,7 @@
 # What each change of this template brings the household, newest first: one
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
+Nach jedem Update prüft Laib, ob alle Geräte in Home Assistant noch antworten; geht etwas nicht mehr, wie das Garagentor, nimmt es das Update selbst zurück und sucht die passende Version der Erweiterung
 Passwörter, Schlüssel und Anmeldungen dieses Dienstes sieht ein Agent jetzt nur noch, nachdem du es im Eingang erlaubt hast.
 Scheitert die Installation einer Erweiterung, bleibt die bisherige Version erhalten, statt dass sie verschwindet
 „Spiele in der neuesten Folge …“ und „Spiele die Folge von …“ werden jetzt auch als Podcast verstanden

@@ -159,6 +159,16 @@ def routine_lines(inbox, now):
     return " ".join(out)
 
 
+def messung_lines(journal):
+    """ADR 0037 §9: what laib measured around last night's applies — a step back (it went back), or as before."""
+    out = []
+    for e in journal if isinstance(journal, list) else []:
+        if field(e, "verb") == "messung":
+            d = field(e, "detail")
+            out.append(f"Gemessen: {field(e, 'service')} " + (f"hatte einen Rückschritt, Laib hat zurückgenommen: {d.partition('Rückschritt: ')[2]}." if field(e, "result") == "red" else f"läuft wie vorher ({d.rpartition('nachher ')[2]})."))
+    return " ".join(out)
+
+
 def hm(s, tz):
     """A journal time as the box's clock, or "?"."""
     d = when(s)
@@ -197,5 +207,5 @@ def run(s):
     status = s.call("laib_status").json() or {}
     journal = s.call("laib_journal", since="24h").json()
     lines.insert(0, routine_lines(s.call("laib_inbox", all=True, limit="40").json(), when(s.now)))
-    human = " ".join(x for x in lines + [aside(journal), wishes_line(journal)] if x)
+    human = " ".join(x for x in lines + [messung_lines(journal), aside(journal), wishes_line(journal)] if x)
     return laibskill.done(human=human, fallback=(fallback(status, journal, when(s.now)) + " " + human).strip(), state={"month": month})

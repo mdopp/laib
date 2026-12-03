@@ -68,6 +68,37 @@ type ImageUpdate struct {
 	IssueLinks []string `json:"issueLinks,omitempty"`
 
 	PatchDigest string `json:"patchDigest,omitempty"` // Patch's digest: its proposal keeps the value pinned (#1130)
+
+	// ADR 0037 §9 (field bug 2026-12-03): the upstream's release of the new
+	// version (the soak counts from it when later than first seen); why it
+	// never applies itself (Hold: the template's updates.auto: patch); the
+	// step back it brought when it ran (Broke, its parts BrokeParts); the
+	// service's own extensions checked against the new version, and the
+	// value that installs them as it stands (InstallKey, Install)
+	Title      string      `json:"title,omitempty"`
+	Released   string      `json:"released,omitempty"`
+	Hold       string      `json:"hold,omitempty"`
+	Broke      string      `json:"broke,omitempty"`
+	BrokeParts []string    `json:"brokeParts,omitempty"`
+	Extensions []Extension `json:"extensions,omitempty"`
+	InstallKey string      `json:"installKey,omitempty"`
+	Install    string      `json:"install,omitempty"`
+}
+
+// Extension is one of a service's own extensions (a custom integration),
+// from its last measurement, and with --notes what the updater found of it
+// for the new version: issues naming it, and a release that fixes it.
+type Extension struct {
+	Domain  string   `json:"domain"`
+	Name    string   `json:"name,omitempty"`
+	Version string   `json:"version,omitempty"`
+	Repo    string   `json:"repo,omitempty"`
+	Update  string   `json:"update,omitempty"`
+	Issues  int      `json:"issues,omitempty"`
+	Links   []string `json:"links,omitempty"`
+	Fix     string   `json:"fix,omitempty"`
+	FixURL  string   `json:"fixUrl,omitempty"`
+	FixNote string   `json:"fixNote,omitempty"`
 }
 
 // Pinned is one image value as the kernel hands it to laib-updater
@@ -80,6 +111,8 @@ type Pinned struct {
 	Value   string            `json:"value"`
 	Have    string            `json:"have,omitempty"`
 	Labels  map[string]string `json:"labels,omitempty"`
+	// Extensions: the service's own, for its updates.image (ADR 0037 §9)
+	Extensions []Extension `json:"extensions,omitempty"`
 }
 
 // Call is one question to laib-updater (updater.Call): "updates" [--notes]
@@ -116,6 +149,9 @@ func ImageUpdates(ctx context.Context, env *cli.Env, st *state.State, notes bool
 					out, _ := sysd.Run(ctx, "podman", "image", "inspect", "--format", "{{json .Labels}}", v)
 					json.Unmarshal([]byte(out), &p.Labels)
 				}
+			}
+			if svc := st.Services[name]; key == svc.Contract.Updates.Image {
+				p.Extensions = extensions(st, svc)
 			}
 			c.Images = append(c.Images, p)
 		}
@@ -235,6 +271,13 @@ func Updates(ctx context.Context, env *cli.Env, args []string) int {
 		}
 	}
 	diag.SeeBehind(env.Paths.Home, time.Now(), behind)
+	released := map[string][2]string{}
+	for _, u := range ups {
+		if u.Released != "" && u.Digest != "" {
+			released[u.Service+" "+u.Key] = [2]string{u.Digest, u.Released}
+		}
+	}
+	diag.SeeReleased(env.Paths.Home, released)
 	ready(env.Paths.Home, st, ups)
 	if env.JSON {
 		if ups == nil {
@@ -262,11 +305,28 @@ func Updates(ctx context.Context, env *cli.Env, args []string) int {
 	return code
 }
 
-// ready fills Ready (ADR 0037): from when laib first saw a new digest, a
-// third party's after its soak; none while updates.auto is aus.
+// ready fills Ready (ADR 0037): from when laib first saw a new digest, or
+// its upstream's release when later (§9), a third party's after its soak;
+// none while updates.auto is aus, for an image that brought a step back,
+// or a step the template's updates.auto: patch does not let pass.
 func ready(home string, st *state.State, ups []ImageUpdate) {
+	broken := apply.Broken(home)
 	for i, u := range ups {
-		if _, since := diag.Seen(home, u.Service, u.Key); u.Digest != "" && st.Box.Updates.Auto != "aus" {
+		if u.Digest == "" {
+			continue
+		}
+		if k, ok := broken[u.Image+":"+u.Current+"@"+u.Digest]; ok {
+			ups[i].Broke, ups[i].BrokeParts = k.Why, k.Teile
+			continue
+		}
+		if svc := st.Services[u.Service]; svc != nil {
+			ups[i].Title = svc.Contract.Title
+			if r := svc.Contract.Updates; r.Image == u.Key && r.Extensions != "" {
+				ups[i].InstallKey, ups[i].Install = r.Extensions, svc.Values[r.Extensions].Literal
+			}
+		}
+		ups[i].Hold = inbox.PatchOnly(st, u.Service, u.Key, u.OldVersion, u.NewVersion) // a card after its soak, never by itself
+		if _, since := diag.Seen(home, u.Service, u.Key); st.Box.Updates.Auto != "aus" {
 			if !strings.HasPrefix(u.Image, "ghcr.io/mdopp/") {
 				since = since.Add(inbox.Soak(st, u.Service))
 			}
@@ -275,12 +335,31 @@ func ready(home string, st *state.State, ups []ImageUpdate) {
 	}
 }
 
+// extensions: the service's own extensions from its last measurement.
+func extensions(st *state.State, svc *state.Service) []Extension {
+	m, err := apply.ReadMessung(st, svc)
+	if err != nil {
+		return nil
+	}
+	var out []Extension
+	for _, k := range slices.Sorted(maps.Keys(m.Teile)) {
+		if t := m.Teile[k]; t.Quelle != "" {
+			out = append(out, Extension{Domain: k, Name: t.Name, Version: t.Version, Repo: t.Quelle, Update: t.Update})
+		}
+	}
+	return out
+}
+
 // readyWord: whether a new digest applies itself (ADR 0037), in words.
 func readyWord(u ImageUpdate) string {
 	t, err := time.Parse(time.RFC3339, u.Ready)
 	switch {
 	case u.Digest == "":
 		return ""
+	case u.Broke != "":
+		return " (nie von selbst: brachte einen Rückschritt — " + u.Broke + ")"
+	case u.Hold != "":
+		return " (als Karte: " + u.Hold + ")"
 	case err != nil:
 		return " (als Karte: updates.auto ist aus)"
 	case time.Now().Before(t):

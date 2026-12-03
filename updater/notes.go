@@ -61,7 +61,13 @@ func describe(ctx context.Context, env *Env, u *Row, p Pinned) {
 	const rev = "org.opencontainers.image.revision"
 	u.Notes = env.GitHub.Changelog(ctx, repo, u.OldVersion, u.NewVersion, old[rev], labels[rev])
 	if !Own(u.Image) { // the soak's public signal (ADR 0037): our own images have their CI instead
-		u.Issues, u.IssueLinks = env.GitHub.Issues(ctx, repo, u.NewVersion)
+		u.Issues, u.IssueLinks, u.Released = env.GitHub.Issues(ctx, repo, u.NewVersion)
+	}
+	for _, e := range p.Extensions { // ADR 0037 §9: the service's own extensions against the new version
+		if ghRepo.MatchString(e.Repo) && u.NewVersion != "" {
+			e.Issues, e.Links, e.Fix, e.FixURL, e.FixNote = env.GitHub.Extension(ctx, e.Repo, e.Version, u.NewVersion, time.Now())
+		}
+		u.Extensions = append(u.Extensions, e)
 	}
 }
 

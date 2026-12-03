@@ -253,6 +253,29 @@ Wenn der Owner `laib updates` aufruft,
 Dann steht bei jedem neuen Image, ob es sich einspielt oder bis wann es wartet,
 Und darunter, was sich in sieben Tagen eingespielt hat und wie es ausging, und was für ihn angehalten ist, mit dem Grund.
 
+### L-83 Nach dem Einrichten misst Laib, ob noch alles geht, und nimmt einen Rückschritt selbst zurück
+Wenn Laib ein Update oder eine Änderung an Home Assistant einspielt,
+Dann misst es vorher und danach jede Integration: wie viele Geräte und Werte antworten, ob sie sich einrichten ließ, ihre Fehler.
+Und antwortet etwas, das vorher ging, nicht mehr, nimmt Laib die Änderung selbst zurück, die Karte sagt „zurückgenommen, weil Meross LAN danach nicht mehr funktionierte“, und der Morgenbericht nennt die Messung.
+
+### L-84 Eine neue Monatsversion von Home Assistant kommt immer als Karte
+Wenn Home Assistant eine neue Monatsversion hat (2026.12.0),
+Dann spielt sie sich nie selbst ein, sondern kommt nach der Wartezeit als Karte; nur eine Fehlerbehebung (2026.12.1) darf sich selbst einspielen.
+
+### L-85 Eine eigene Erweiterung mit Meldungen zur neuen Version hält das Update an; ihr Fix kommt mit
+Wenn für eine eigene Erweiterung (Meross LAN) Meldungen zur neuen Version von Home Assistant auf GitHub stehen,
+Dann wartet das Update mit diesem Grund und den Links auf den Owner,
+Und gibt es schon eine Version der Erweiterung, die es behebt, kommt eine Karte, die beides zusammen einspielt.
+
+### L-86 Nach einem Rückschritt sucht Laib jede Nacht den Fix
+Wenn ein Update zurückgenommen wurde, weil etwas nicht mehr ging,
+Dann spielt sich dieses Image nie mehr selbst ein, und Laib schaut jede Nacht, ob es eine passende Version der Erweiterung gibt,
+Und findet es eine, kommt die Karte „Meross LAN braucht für Home Assistant 2026.12 die Version v6.0.3 — Vorschlag: … zusammen“ mit den Quellen; sonst sagt die Notiz einmal „noch kein Fix bekannt — ich schaue täglich nach“.
+
+### L-87 Ein wandernder Tag wartet immer seine drei Tage
+Wenn ein fremdes Image unter einem wandernden Tag (stable, latest) neu ist,
+Dann wartet es drei Tage ab dem späteren von Erscheinen und erstem Sehen, auch wenn die Notizen eine Sicherheitslücke nennen.
+
 ### L-57 Der Kern liest keine Antworten aus dem Internet; ein Update wird vor dem Einspielen selbst geprüft
 Wenn nachts nach neuen Versionen gesucht wird,
 Dann fragt ein eigener Helfer ohne Schlüssel die Register und Änderungsnotizen, nicht der Kern, und die Karte „Neue Versionen“ sieht aus wie immer.

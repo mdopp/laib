@@ -1,11 +1,15 @@
 package inbox
 
 import (
+	"cmp"
 	"context"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/mdopp/laib/internal/apply"
 	"github.com/mdopp/laib/internal/cli"
 	"github.com/mdopp/laib/internal/proposal"
 	"github.com/mdopp/laib/internal/review"
@@ -50,14 +54,21 @@ func routineWhy(st *state.State, p *proposal.Proposal, home string, now time.Tim
 			return "ändert mehr als Images: " + f
 		}
 	}
+	broken := apply.Broken(home)
 	for _, c := range p.Changes {
 		_, digest, _ := strings.Cut(c.New, "@")
 		if !imageChange(c) || c.Pin {
 			return "ändert mehr als Images: " + c.Service + " " + c.Key
 		}
+		if k, ok := broken[c.New]; ok { // ADR 0037 §9: it ran once and broke something
+			return c.Service + ": brachte einen Rückschritt (" + k.Why + ")"
+		}
+		if why := PatchOnly(st, c.Service, c.Key, c.OldVersion, c.NewVersion); why != "" {
+			return why
+		}
 		if want, since := Seen(home, c.Service, c.Key); want != digest {
 			return c.Service + ": nicht der neueste Stand, den laib updates gefunden hat"
-		} else if until := since.Add(Soak(st, c.Service)); !strings.HasPrefix(c.New, "ghcr.io/mdopp/") && p.Routine != "sicherheit" && now.Before(until) {
+		} else if until := since.Add(Soak(st, c.Service)); !strings.HasPrefix(c.New, "ghcr.io/mdopp/") && (p.Routine != "sicherheit" || Floating(c.New)) && now.Before(until) {
 			return c.Service + " wartet noch bis " + until.Local().Format("02.01. 15:04")
 		}
 	}
@@ -89,4 +100,37 @@ func how(p *proposal.Proposal) string {
 		return "als Routine (" + p.Routine + ", ADR 0037)"
 	}
 	return "per autonomy"
+}
+
+var versionTag = regexp.MustCompile(`^v?\d+(\.\d+)+$`)
+
+// Floating: an image value whose tag moves (stable, latest), not a
+// version. A third party's moving tag waits its soak even for a security
+// fix: the tag says nothing of what the digest is (ADR 0037 §9).
+func Floating(image string) bool {
+	ref, _, _ := strings.Cut(image, "@")
+	i := strings.LastIndex(ref, ":")
+	return i < strings.LastIndex(ref, "/") || i < 0 || !versionTag.MatchString(ref[i+1:])
+}
+
+// PatchOnly is "" when a new image of the value may apply itself by the
+// template's rule (ADR 0037 §9, field bug 2026-12-03): with updates.auto:
+// patch only a step that keeps all numbers but the last, the last above
+// zero — Home Assistant's 2026.12.1, never its monthly 2026.12.0. The
+// versions are the image's labels as the updater read them: unknown is no.
+func PatchOnly(st *state.State, service, key, old, new string) string {
+	svc := st.Services[service]
+	if svc == nil || svc.Contract.Updates.Auto != "patch" || svc.Contract.Updates.Image != key {
+		return ""
+	}
+	title := cmp.Or(svc.Contract.Title, service)
+	o, n := strings.Split(strings.TrimPrefix(old, "v"), "."), strings.Split(strings.TrimPrefix(new, "v"), ".")
+	if old == "" || new == "" {
+		return title + ": ohne Versionsnummern nur auf deinen Tipp (updates.auto: patch)"
+	}
+	last, err := strconv.Atoi(n[len(n)-1])
+	if len(o) != len(n) || len(n) < 3 || !slices.Equal(o[:len(o)-1], n[:len(n)-1]) || err != nil || last == 0 || o[len(o)-1] == n[len(n)-1] {
+		return title + " " + new + " ist eine neue Version, keine Fehlerbehebung von " + old + ": nur auf deinen Tipp (updates.auto: patch)"
+	}
+	return ""
 }

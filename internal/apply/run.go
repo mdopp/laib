@@ -268,6 +268,7 @@ func ApplyPlan(ctx context.Context, env *cli.Env, st *state.State, p *plan.Plan,
 		}
 	}
 	cli.Record(env, st, entry)
+	recordGemessen(env, st, reason, res.Gemessen) // ADR 0037 §9: for the journal and the morning report
 	green = res.Green
 	if env.JSON {
 		cli.Emit(env, res)
@@ -295,4 +296,15 @@ func ApplyPlan(ctx context.Context, env *cli.Env, st *state.State, p *plan.Plan,
 		return cli.ExitRed
 	}
 	return cli.ExitOK
+}
+
+// recordGemessen journals each service's measurement around an apply.
+func recordGemessen(env *cli.Env, st *state.State, reason string, gs []Gemessen) {
+	for _, g := range gs {
+		m := journal.Entry{Actor: env.Actor, Verb: "messung", Service: g.Service, Reason: reason, Result: "green", Detail: "vorher " + g.Vorher + "; nachher " + g.Nachher}
+		if len(g.Rueckschritte) > 0 {
+			m.Result, m.Detail = "red", m.Detail+"; Rückschritt: "+strings.Join(g.Rueckschritte, "; ")
+		}
+		cli.Record(env, st, m)
+	}
 }

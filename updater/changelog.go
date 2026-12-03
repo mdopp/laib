@@ -64,8 +64,9 @@ func (g GitHub) Changelog(ctx context.Context, repo, oldV, newV, oldRev, newRev 
 
 // Issues (ADR 0037): how many issues of repo were opened since version's
 // release and name it — the soak's signal that others have problems with
-// it — and up to three links; nothing found, or no release, is 0.
-func (g GitHub) Issues(ctx context.Context, repo, version string) (int, []string) {
+// it — up to three links, and the release's time (RFC 3339, §9: the soak
+// counts from it when later); nothing found, or no release, is 0.
+func (g GitHub) Issues(ctx context.Context, repo, version string) (int, []string, string) {
 	var rel struct {
 		Published string `json:"published_at"`
 	}
@@ -75,7 +76,7 @@ func (g GitHub) Issues(ctx context.Context, repo, version string) (int, []string
 		}
 	}
 	if len(rel.Published) < 10 {
-		return 0, nil
+		return 0, nil, ""
 	}
 	var found struct {
 		Total int `json:"total_count"`
@@ -89,7 +90,7 @@ func (g GitHub) Issues(ctx context.Context, repo, version string) (int, []string
 	for _, it := range found.Items[:min(3, len(found.Items))] {
 		links = append(links, it.URL)
 	}
-	return found.Total, links
+	return found.Total, links, rel.Published
 }
 
 var (

@@ -91,10 +91,15 @@ func TestRoutineWhy(t *testing.T) {
 	if why := routineWhy(st, routineProposal(third), "", now); !strings.Contains(why, "immich wartet noch bis") {
 		t.Fatalf("within the soak: %q", why)
 	}
-	sec := routineProposal(third)
+	sec := routineProposal("ghcr.io/immich-app/immich-server:v2.5.0")
 	sec.Routine = "sicherheit"
 	if why := routineWhy(st, sec, "", now); why != "" {
 		t.Fatalf("a security fix skips the soak: %q", why)
+	}
+	sec = routineProposal(third) // ADR 0037 §9: a moving tag says nothing of its digest, it waits its soak
+	sec.Routine = "sicherheit"
+	if why := routineWhy(st, sec, "", now); !strings.Contains(why, "wartet noch bis") {
+		t.Fatalf("a moving tag skipped the soak as a security fix: %q", why)
 	}
 	seenAt(t, d2, now) // our own: no soak, its CI and signature instead
 	if why := routineWhy(st, routineProposal("ghcr.io/mdopp/homes:latest"), "", now); why != "" {
