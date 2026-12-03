@@ -36,7 +36,7 @@ func TestRoutineWhyHoldsAMonthlyReleaseAndAStepBack(t *testing.T) {
 
 func TestFloatingAndPatchOnly(t *testing.T) {
 	for img, want := range map[string]bool{"ghcr.io/home-assistant/home-assistant:stable@sha256:1": true, "docker.io/x/y:latest": true, "localhost:5000/x/y": true,
-		"ghcr.io/x/y:v2.5.0@sha256:1": false, "docker.io/x/y:2026.11.3": false} {
+		"ghcr.io/x/y:v2.5.0@sha256:1": false, "docker.io/x/y:2026.11.3": false, "ubuntu:22.04": false, "ubuntu": true} {
 		if Floating(img) != want {
 			t.Errorf("Floating(%s) != %v", img, want)
 		}
