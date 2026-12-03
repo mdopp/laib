@@ -28,7 +28,7 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
-# 23,920: field bug 2026-12-03 (Home-Assistant-Update brach Meross/Garagentor) — the raise to be OK'd in the PR:
+# 23,920: field bug 2026-12-03 (Home-Assistant-Update brach Meross/Garagentor), owner approved 2026-12-03 „Beides OK“:
 # ADR 0037 §9, a service measured before and after an apply, a step back red and taken back, the image
 # remembered, the patch rule and the release date of the soak. The kernel at 23,437 on main, 23,919 with it.
 # 23,438: security 2026-12-02 (laib#1313, #1305), owner approved: an agent's read, look and exec of a
