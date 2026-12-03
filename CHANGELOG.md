@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.42.0](https://github.com/mdopp/laib/compare/v2.41.1...v2.42.0) (2026-12-03)
+
+
+### Features
+
+* **apply:** measure before and after, a step back goes back, its fix is looked for (ADR 0037 §9) ([#1319](https://github.com/mdopp/laib/issues/1319)) ([4823620](https://github.com/mdopp/laib/commit/4823620b28c257d4ada13004e011cb0c698a244d))
+
+
+### Bug Fixes
+
+* **envelope:** credentials need an Einblick, the redactor keeps JSON ([#1313](https://github.com/mdopp/laib/issues/1313), [#1305](https://github.com/mdopp/laib/issues/1305)) ([#1315](https://github.com/mdopp/laib/issues/1315)) ([10fbc40](https://github.com/mdopp/laib/commit/10fbc40214dcb9442c8f680955d3e3afe7da7ecb))
+* **template:** mosquitto, an ACL per login, the scan bridge only its topics ([#1286](https://github.com/mdopp/laib/issues/1286)) ([#1318](https://github.com/mdopp/laib/issues/1318)) ([e724834](https://github.com/mdopp/laib/commit/e7248347cfe609a64e63e8df6e56c2503161b995))
+* **werkstatt:** laib reads no stdin with --yaml and never hangs on an open one; the last Haus calendar fallback becomes a one-time rewrite ([#1316](https://github.com/mdopp/laib/issues/1316)) ([a12b671](https://github.com/mdopp/laib/commit/a12b67134a0a6e074a1786af802a3eacc5006a1e))
+
 ## [2.41.1](https://github.com/mdopp/laib/compare/v2.41.0...v2.41.1) (2026-11-29)
 
 
