@@ -111,6 +111,7 @@ secrets:
     mint: homes
   - name: HOMES_PROXY_SECRET       # generated; without it no page request counts (haus#1)
   - name: HOMES_HAUSHALT_TOKEN     # generated; the Bote's bearer for the Haushalt MCP (haus#11, #170)
+  - name: HOMES_MESSEN_TOKEN       # generated; laib-haushalt's bearer for Homes' /intern/messen (laib messen, homes ADR 0006): it files a measurement for a person's phone and reads the result; rendered into laib-haushalt only
   - name: HOMES_RADICALE_PASSWORD  # the Radicale account `homes`, the household's, owner of its calendar: seeded by the auth template (#418); without it no calendar tools
     external: true
     optional: true

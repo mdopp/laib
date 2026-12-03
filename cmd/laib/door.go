@@ -140,6 +140,9 @@ func doorPost(ctx context.Context, env *cliEnv, prog string, call any) (doorRepl
 	if prog == "updater" {
 		listen, key, wait = render.UpdaterListen, render.UpdaterKey, 10*time.Minute
 	}
+	if c, ok := call.(doorCall); ok && c.Argv[0] == "messen" { // up to 10 minutes for the person's yes, one for the result (homes ADR 0006)
+		wait = 12 * time.Minute
+	}
 	url := cmp.Or(os.Getenv("LAIB_"+strings.ToUpper(prog)+"_URL"), "http://"+listen)
 	body, _ := json.Marshal(call)
 	ctx, cancel := context.WithTimeout(ctx, wait)

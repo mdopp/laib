@@ -6,7 +6,9 @@
 // BOTE_NOTIFY_URL with BOTE_NOTIFY_TOKEN, both rendered only with a Bote (#676);
 // laib automat the Bote's Automat at BOTE_AUTOMAT_URL with BOTE_AUTOMAT_TOKEN (homes ADR 0004 §3);
 // laib wish files its issue with GITHUB_INTAKE_TOKEN, rendered only with box.yml
-// intake (#797), at GITHUB_API_URL (default api.github.com).
+// intake (#797), at GITHUB_API_URL (default api.github.com); laib messen reaches
+// Homes' /intern/messen at HOMES_MESSEN_URL with HOMES_MESSEN_TOKEN, both rendered
+// only with Homes (homes ADR 0006).
 package main
 
 import (
@@ -33,7 +35,8 @@ func main() {
 	log.Printf("laib-haushalt: %s, laib at %s", addr, laib.URL)
 	srv := &http.Server{Addr: addr, Handler: haushalt.Handler(key, laib, haushalt.Bote{URL: os.Getenv("BOTE_NOTIFY_URL"), Token: os.Getenv("BOTE_NOTIFY_TOKEN"),
 		Automat: os.Getenv("BOTE_AUTOMAT_URL"), AutomatToken: os.Getenv("BOTE_AUTOMAT_TOKEN")},
-		haushalt.GitHub{API: os.Getenv("GITHUB_API_URL"), Token: os.Getenv("GITHUB_INTAKE_TOKEN")}), ReadHeaderTimeout: 5 * time.Second}
+		haushalt.GitHub{API: os.Getenv("GITHUB_API_URL"), Token: os.Getenv("GITHUB_INTAKE_TOKEN")},
+		haushalt.Homes{URL: os.Getenv("HOMES_MESSEN_URL"), Token: os.Getenv("HOMES_MESSEN_TOKEN")}), ReadHeaderTimeout: 5 * time.Second}
 	// a planned stop is no failure (#956): stop accepting, give what runs 5 s, exit 0
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

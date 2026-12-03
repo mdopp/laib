@@ -121,3 +121,14 @@ could in that call. A human still invites an admin; the account's rule
 is checked in the kernel part, by the Auftrag's caller. The invite's
 Signal number is proposed by laib-haushalt as the haushalt hand, as
 `laib person signal` is since #677.
+
+## Note (homes ADR 0006): messen
+
+`messen` (2026-12-03) is a door verb of tier `read` from the start:
+laib-haushalt files the measurement with Homes' `/intern/messen` with a
+bearer of Homes' (`HOMES_MESSEN_TOKEN`, rendered into laib-haushalt's
+unit only, like the Bote's for `tell`), waits for the phone, and answers.
+It needs no kernel part and no Auftrag; the kernel only waits longer for
+it at the door (up to 10 minutes for the person's yes, one for the
+result). laib-haushalt refuses every hand but `claude` and `human` itself
+(ADR 0022 amendment 2026-12-03).
