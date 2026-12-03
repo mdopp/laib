@@ -109,8 +109,8 @@ var versionTag = regexp.MustCompile(`^v?\d+(\.\d+)+$`)
 // fix: the tag says nothing of what the digest is (ADR 0037 §9).
 func Floating(image string) bool {
 	ref, _, _ := strings.Cut(image, "@")
-	i := strings.LastIndex(ref, ":")
-	return i < strings.LastIndex(ref, "/") || i < 0 || !versionTag.MatchString(ref[i+1:])
+	_, tag, ok := strings.Cut(ref[strings.LastIndex(ref, "/")+1:], ":") // a registry's port is no tag
+	return !ok || !versionTag.MatchString(tag)
 }
 
 // PatchOnly is "" when a new image of the value may apply itself by the
