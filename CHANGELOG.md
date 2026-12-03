@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.43.0](https://github.com/mdopp/laib/compare/v2.42.0...v2.43.0) (2026-12-03)
+
+
+### Features
+
+* **haushalt:** laib messen — the phone measures for the Werkstatt, after its person's yes ([#1322](https://github.com/mdopp/laib/issues/1322)) ([841e081](https://github.com/mdopp/laib/commit/841e081ad03b4444f42c18f089d576729633cd2f))
+
 ## [2.42.0](https://github.com/mdopp/laib/compare/v2.41.1...v2.42.0) (2026-12-03)
 
 
