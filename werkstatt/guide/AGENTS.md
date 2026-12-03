@@ -57,6 +57,15 @@ No podman: images are built by the repo's CI and published to ghcr.
   what): `laib net`, and answer with the flowchart of `laib net --mermaid`.
   It is computed from the rendered config; never reconstruct it from
   templates (#439).
+- **What a phone sees** (a printer that works from the box but not from
+  the phone, a name the phone resolves differently, the phone's Wi-Fi,
+  DNS or VPN, a site from mobile data): `laib messen <person> <art>
+  [<ziel>]` — `ping`, `tcp --port N [--tls]`, `dns`, `mdns` (`x.local` or
+  `_ipp._tcp`), `http [--kopf]`, `ipp ipp://…`, `netinfo`; one target per
+  call, 30 per 10 minutes (homes ADR 0006). The person must say yes on
+  her phone with the Homes app running: say in one German sentence what
+  you ask her phone to check, then run it. `abgelehnt` and `abgelaufen`
+  are answers, not results; never guess around them.
 - **Whose data lives where and who can reach it** (accounts per person,
   what the admin sees, every key one service holds to another, every
   flow from one person's data to others): the laib repo's

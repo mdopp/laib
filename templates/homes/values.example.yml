@@ -18,6 +18,7 @@ RADICALE_USER: homes                                   # the account Homes write
 RADICALE_PASSWORD: !secret HOMES_RADICALE_PASSWORD
 RADICALE_CALENDAR: ""                                  # the calendar written to; empty: "Haushalt" (created if missing)
 HAUSHALT_TOKEN: !secret HOMES_HAUSHALT_TOKEN
+MESSEN_TOKEN: !secret HOMES_MESSEN_TOKEN              # laib messen: laib-haushalt files a measurement for a phone (homes ADR 0006)
 RADICALE_ADDRESSBOOK: ""                               # the address book written to; empty: "Haushalt"
 RADICALE_PUBLIC_URL: https://caldav.${DOMAIN}           # Radicale as phones reach it (haus#66): its web page and the CalDAV addresses to copy
 PAPERLESS_URL: http://host.containers.internal:8000    # document search for the Haushalt (haus#11)

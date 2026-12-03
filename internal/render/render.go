@@ -1174,7 +1174,8 @@ func ScanFolder(st *state.State) (svc, status, orders string) {
 // same path (the door names it), shared with the scan container. With a
 // Bote, bote-notify's address and bearer for laib tell and the Automat's
 // for laib automat (homes ADR 0004 §3); with box.yml
-// intake, the GitHub token for laib wish (#797).
+// intake, the GitHub token for laib wish (#797); with Homes, its
+// /intern/messen and bearer for laib messen (homes ADR 0006).
 func haushaltUnit(st *state.State, secrets map[string]string) (string, map[string]string) {
 	var mounts []string
 	if _, _, orders := ScanFolder(st); orders != "" {
@@ -1191,6 +1192,11 @@ func haushaltUnit(st *state.State, secrets map[string]string) (string, map[strin
 	}
 	if st.Box.Intake.Repo != "" { // laib wish (#797)
 		sec = append(sec, IntakeToken, secretValue(secrets, IntakeToken))
+	}
+	if slices.ContainsFunc(st.ServiceNames(), func(n string) bool { return slices.Contains(st.Services[n].Contract.Provides, "homes") }) {
+		// laib messen (homes ADR 0006): Homes' /intern/messen on its host port, the bearer only laib-haushalt holds
+		env = append(env, "HOMES_MESSEN_URL", "http://127.0.0.1:8650")
+		sec = append(sec, "HOMES_MESSEN_TOKEN", secretValue(secrets, "HOMES_MESSEN_TOKEN"))
 	}
 	return ownUnit(st, "laib-haushalt", "# Rendered by laib: the household verbs behind the verb door (ADR 0026), in its container (ADR 0027).\n[Unit]\nDescription=Laib haushalt\nAfter=laib.service\n",
 		mounts, env, sec, "Restart=always\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n")

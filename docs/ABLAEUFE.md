@@ -472,3 +472,12 @@ Wenn im Heimnetz oder am USB der Box ein Drucker ist,
 Dann findet jedes Handy und jeder Rechner zu Hause ihn im eigenen Druckmenü und druckt ohne Hersteller-App, auch Android.
 Und ein Drucker, der das schon selbst kann, erscheint nicht doppelt; einer, der es nicht kann, heißt „… (über die Box)“.
 Und von außerhalb des Heimnetzes ist der Druckserver nicht erreichbar, und seine Verwaltung ist nur auf der Box selbst.
+
+## Werkstatt
+
+### L-88 Das Telefon misst für die Werkstatt, nach dem Ja der Person
+Wenn die Werkstatt wissen muss, was ein Telefon sieht (`laib messen michael ipp ipp://drucker.local/ipp/print`),
+Dann fragt das Telefon dieser Person: „Die Werkstatt möchte vom Telefon aus prüfen: Wie geht es dem Drucker …? · Erlauben / Ablehnen“.
+Und erst nach Erlauben misst es, genau ein Ziel – im Heimnetz, die Box oder im Internet –, zeigt der Person „Gemessen: …“ und gibt der Werkstatt das Ergebnis.
+Und lehnt die Person ab oder antwortet niemand in der Zeit, sagt Laib genau das; gemessen wird nichts.
+Und fragen dürfen nur die Werkstatt und Menschen an Laibs Shell, höchstens 30 Messungen in 10 Minuten je Telefon; das Tagebuch hält Anfrage und Ergebnis fest, nie den Inhalt einer Seite.

@@ -4,7 +4,8 @@ Applies when you are about to add a feature to the Android app, a path to
 Haus's `/napi`, a notification of any kind ("Waschmaschine fertig", an
 approval, a reminder), or a compatibility shim for the Solaris app.
 
-- **Status:** Accepted, 2026-10-14
+- **Status:** Accepted, 2026-10-14. Amended 2026-12-03: the phone measures
+  for the Werkstatt, after its person's yes (below; homes ADR 0006).
 - **Deciders:** the owner (mdopp):
   - "Muss die Solaris app das überhaupt noch machen? … Sondiere das Mal!"
   - "Alles neu! Keine rückwärts Kompatibilität!"
@@ -146,3 +147,39 @@ its stdio MCP server, both of which use Hermes' own per-platform senders.
   - the message arrives on the person's channel.
 
   Until then the delivery path is proven in tests only.
+
+## Amendment 2026-12-03 — the phone measures for the Werkstatt
+
+The owner, 2026-12-03: „Baue es, aber nicht nur auf die Box, sondern auch
+das Internet.“ A printer hunt failed for hours that day because the
+Werkstatt saw the LAN only from the box, never from the phone that could
+not print. The app gets one diagnostic, and only this one
+(homes ADR 0006):
+
+1. **`laib messen <person-oder-geraet> <art> [<ziel>]`**, a door verb of
+   tier `read` that laib-haushalt serves (ADR 0026), asks one phone for
+   one measurement from a fixed list: `ping`, `tcp` (with `--tls` the
+   certificate), `dns`, `mdns`, `http` (GET or `--kopf` HEAD), `ipp`
+   (Get-Printer-Attributes), `netinfo`. Targets are the LAN, the box's
+   own names and the Internet; one target and one port per measurement,
+   at most 30 per 10 minutes per phone, no request body, no credentials,
+   a redirect only to http(s), a body back only from the LAN.
+2. **Only `claude` and `human` ask.** laib-haushalt refuses every other
+   hand by name, although the tier is `read`: what a person's phone sees
+   is hers, not the box's.
+3. **The person decides on her phone, every time:** „Die Werkstatt
+   möchte vom Telefon aus prüfen: … · Erlauben / Ablehnen“, with „Für
+   10 Minuten alle Messungen erlauben“ kept on the phone only. The result
+   is shown to her too. Nothing is measured without that yes, and an app
+   that does not run (screen off: no stream, §2) hears nothing; the
+   request expires and Laib says so.
+4. **It changes this ADR's shape by one notification and nothing else:**
+   the consent question and its result are the app's fourth
+   notification (channel `messung`); no service, job, alarm, poll or
+   wakelock is added, and the request arrives on the live stream that
+   already runs while the screen is on. „No diagnostics“ above stays the
+   rule for everything else.
+
+What leaves the phone is the result only (`docs/DATA.md` flow 36).
+Homes keeps it in `messungen.json` for the admins' Box page; Laib's
+journal keeps the request and its one-line outcome, never a body.
