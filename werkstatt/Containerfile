@@ -40,6 +40,24 @@ ARG GO_SHA256=ecbadb99091a3f46e31f5f934b068b1864eafa7995211b39eaddf76996045fe5
 RUN curl -fsSL -o /tmp/go.tgz "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" \
     && echo "${GO_SHA256}  /tmp/go.tgz" | sha256sum -c - && tar -xzf /tmp/go.tgz -C /usr/local && rm /tmp/go.tgz \
     && ln -s /usr/local/go/bin/go /usr/local/go/bin/gofmt /usr/local/bin/ && go version
+# a headless browser that starts (#1334): Playwright's Chromium headless shell
+# and the libraries and fonts Playwright names for it on this Debian, both
+# pinned with Playwright (browser/package-lock.json), for `laib-app look` and
+# `laib-app mermaid` (Mermaid's own browser bundle, pinned by hash: mermaid-cli
+# would bring a second browser driver and ~470 MB of node_modules). A repo's
+# own Playwright (homes' e2e) downloads its browser into ~/.cache and finds
+# the libraries here.
+COPY browser/package.json browser/package-lock.json /opt/werkstatt/browser/
+ARG MERMAID_VERSION=12.4.1
+ARG MERMAID_SHA256=451500a73f3f24f6c973ba489dd12cdefa393511d14c3425037b5ba022a34dd6
+RUN cd /opt/werkstatt/browser && export NPM_CONFIG_CACHE=/tmp/npm-cache \
+    && npm ci --no-audit --no-fund \
+    && PLAYWRIGHT_BROWSERS_PATH=/opt/werkstatt/browser/ms-playwright node_modules/.bin/playwright install --with-deps --only-shell chromium \
+    && curl -fsSL -o /tmp/mermaid.tgz "https://registry.npmjs.org/mermaid/-/mermaid-${MERMAID_VERSION}.tgz" \
+    && echo "${MERMAID_SHA256}  /tmp/mermaid.tgz" | sha256sum -c - \
+    && tar -xzf /tmp/mermaid.tgz -C /tmp package/dist/mermaid.min.js && mv /tmp/package/dist/mermaid.min.js . \
+    && rm -rf /tmp/mermaid.tgz /tmp/package /tmp/npm-cache /var/lib/apt/lists/* \
+    && chmod -R a+rX /opt/werkstatt/browser
 # the latest release's kernel binary: `laib template lint` runs here, on the Werkstatt's own files (#262).
 # The workflow names the newest release that has its assets (#1061): on a
 # release commit "latest" is already the new release while its binary is
@@ -62,6 +80,7 @@ COPY guide/AGENTS.md /etc/claude-code/CLAUDE.md
 COPY skills.sh /usr/local/bin/werkstatt-skills
 COPY scaffold /opt/werkstatt/scaffold
 COPY laibapp.py /usr/local/bin/laib-app
+COPY browser/browser.mjs /opt/werkstatt/browser/browser.mjs
 # one Claude Code Remote Control session per checkout (#383), in the tmux session `claude`
 COPY sessions.sh /usr/local/bin/werkstatt-sessions
 # after a release on the box, its closed issues' box probes (#867)

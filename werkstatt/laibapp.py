@@ -12,6 +12,13 @@ runs commands instead of re-deriving them from prose.
       or for an auth: none route (`laib net`) the app's own at its
       loginProbe. Exit 0 done, 8 a check failed (the output says what to
       do), 9 could not measure
+  laib-app look <url> [--phone | --fold | --size WxH] [--full] [--out FILE]
+      the page in the Werkstatt's headless Chromium (#1334): a PNG screenshot,
+      the HTTP status, the title, console errors, failed requests. Exit 0
+      looked and clean, 8 a console error, a script error or a non-2xx
+      answer, 9 could not look. The box's own names go through its Caddy.
+  laib-app mermaid <in.mmd> <out.svg>
+      a Mermaid diagram as SVG, in the same Chromium
 
 The guide is /opt/werkstatt/guide/apps.md.
 """
@@ -24,6 +31,8 @@ DEFAULT_REPO = os.environ.get("LAIB_APP_REPO") or "/workspace/laib-apps"
 DOH = os.environ.get("LAIB_APP_DOH") or "https://cloudflare-dns.com/dns-query"
 LAIB = os.environ.get("LAIB_APP_LAIB") or "laib"   # the box's routes: `laib net` (#774)
 BOX = os.environ.get("LAIB_APP_BOX") or "host.containers.internal"   # Caddy, on the box's host network
+BROWSER = Path(os.environ.get("LAIB_APP_BROWSER") or "/opt/werkstatt/browser")   # browser.mjs, Playwright, its Chromium
+VIEWPORTS = {"phone": (412, 915), "fold": (884, 1104), "wide": (1280, 800)}   # a phone, the same phone unfolded, a desktop
 NAME_RE = re.compile(r"^[a-z][a-z0-9]{1,29}$")
 DONE, FAILED, UNMEASURED = 0, 8, 9
 
@@ -315,6 +324,97 @@ def cmd_check(a) -> int:
     return worst
 
 
+# ── look, mermaid ────────────────────────────────────────────────────────
+
+def browser(mode: str, args: dict, timeout: float) -> dict:
+    """one run of browser.mjs: its JSON line, or {"ok": False, "error": why}"""
+    env = dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=str(BROWSER / "ms-playwright"))   # the image's, not a repo's ~/.cache
+    try:
+        p = subprocess.run(["node", str(BROWSER / "browser.mjs"), mode, json.dumps(args)], capture_output=True, text=True,
+                           timeout=timeout, env=env)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "error": f"the browser did not answer: {e}"}
+    line = (p.stdout.strip().splitlines() or [""])[-1]
+    try:
+        return json.loads(line)
+    except ValueError:
+        return {"ok": False, "error": f"the browser did not start (exit {p.returncode}): {(p.stderr or p.stdout).strip()[-400:]}"}
+
+
+def box_names() -> list[str]:
+    """the box's route names (`laib net`), or none when it cannot say"""
+    try:
+        p = subprocess.run([LAIB, "net"], capture_output=True, text=True, timeout=60)
+        return [n["name"] for n in json.loads(p.stdout).get("names") or [] if n.get("name")] if p.returncode == 0 else []
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return []
+
+
+def resolver_rules(host: str, box: str, names: list[str]) -> str:
+    """Chromium's --host-resolver-rules sending the box's names to its Caddy:
+    inside the Werkstatt the box's LAN address does not answer, the host does
+    (as for `laib-app check`). Only when the page is one of the box's routes,
+    then all of them: its login redirects to auth.<domain>."""
+    if host not in names:
+        return ""
+    try:
+        ip = socket.gethostbyname(box_addr(box)[0])
+    except OSError:
+        return ""
+    return ", ".join(f"MAP {n} {ip}" for n in names)
+
+
+def verdict(got: dict) -> tuple[int, list[str]]:
+    """(exit code, summary lines) of one look"""
+    if not got.get("ok"):
+        return UNMEASURED, [f"??   could not look at {got.get('url', 'the page')}: {got.get('error', '?')}",
+                            "page not looked at: say so, do not call it done"]
+    status, errors = got.get("status", 0), (got.get("pageErrors") or []) + (got.get("console") or [])
+    lines = [f"{'ok  ' if 200 <= status < 300 else 'FAIL'} status {status} {got.get('finalUrl') or got.get('url')}",
+             f"     title {got.get('title')!r}",
+             f"{'ok  ' if not errors else 'FAIL'} console errors {len(errors)}"]
+    lines += [f"       {e[:300]}" for e in errors[:10]]
+    failed = got.get("failed") or []
+    lines.append(f"     failed requests {len(failed)}")
+    lines += [f"       {f[:300]}" for f in failed[:10]]
+    if (got.get("finalUrl") or "").startswith(("https://auth.", "http://auth.")):
+        lines.append("     the page sent to the login (auth.<domain>): what is seen is Authelia, not the app")
+    lines.append(f"     screenshot {got.get('screenshot')}")
+    bad = not 200 <= status < 300 or errors
+    lines.append("page has errors" if bad else "page looked at: open the screenshot before you call it done")
+    return (FAILED if bad else DONE), lines
+
+
+def cmd_look(a) -> int:
+    size = a.size or "x".join(map(str, VIEWPORTS["phone" if a.phone else "fold" if a.fold else "wide"]))
+    if not (m := re.fullmatch(r"(\d{2,5})x(\d{2,5})", size)):
+        return die(f"--size {size}: expected WIDTHxHEIGHT, e.g. 412x915")
+    url = a.url if "://" in a.url else "https://" + a.url
+    host = urllib.parse.urlparse(url).hostname or ""
+    out = a.out or f"look-{re.sub(r'[^a-z0-9]+', '-', host.lower()).strip('-') or 'page'}-{size}.png"
+    rules = "" if a.direct else resolver_rules(host, a.box, box_names())
+    args = {"url": url, "width": int(m.group(1)), "height": int(m.group(2)), "mobile": a.phone or a.fold,
+            "out": os.path.abspath(out), "full": a.full, "timeout": int(a.timeout * 1000), "resolve": rules}
+    got = browser("look", args, a.timeout + 60)
+    got.setdefault("url", url)
+    code, lines = verdict(got)
+    print(f"look {url} at {size}" + (" through the box's Caddy" if rules else ""))
+    print("\n".join(lines))
+    return code
+
+
+def cmd_mermaid(a) -> int:
+    try:
+        src = Path(a.src).read_text()
+    except OSError as e:
+        return die(f"{a.src}: {e}")
+    got = browser("mermaid", {"src": src, "out": os.path.abspath(a.out)}, 120)
+    if not got.get("ok"):
+        return die(f"{a.src} not drawn: {got.get('error')}")
+    print(f"{a.out}: {got.get('bytes')} bytes of SVG")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="laib-app", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -336,8 +436,22 @@ def main(argv: list[str]) -> int:
     c.add_argument("--target", help="the name the house's public IP has (default: the last two labels)")
     c.add_argument("--open", action="store_true", help="a route with auth: none, when the box cannot say (default: `laib net`)")
     c.add_argument("--login-probe", default="", help="auth: none: a path the app refuses without a session (default: the route's loginProbe)")
+    lk = sub.add_parser("look")
+    lk.add_argument("url")
+    vp = lk.add_mutually_exclusive_group()
+    vp.add_argument("--phone", action="store_true", help="a phone, 412x915 (default: a desktop, 1280x800)")
+    vp.add_argument("--fold", action="store_true", help="the phone unfolded, 884x1104")
+    vp.add_argument("--size", help="WIDTHxHEIGHT")
+    lk.add_argument("--full", action="store_true", help="the whole page, not only the first screen")
+    lk.add_argument("--out", help="the PNG (default: look-<host>-<size>.png here)")
+    lk.add_argument("--timeout", type=float, default=30, help="seconds for the page to load")
+    lk.add_argument("--box", default=BOX, help="where the box's Caddy answers (default: the box)")
+    lk.add_argument("--direct", action="store_true", help="the box's names as DNS answers them, not through its Caddy")
+    mm = sub.add_parser("mermaid")
+    mm.add_argument("src")
+    mm.add_argument("out")
     a = ap.parse_args(argv)
-    return {"new": cmd_new, "register": cmd_register, "check": cmd_check}[a.cmd](a)
+    return {"new": cmd_new, "register": cmd_register, "check": cmd_check, "look": cmd_look, "mermaid": cmd_mermaid}[a.cmd](a)
 
 
 if __name__ == "__main__":

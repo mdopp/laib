@@ -395,7 +395,7 @@ class TheGuide(unittest.TestCase):
     def test_every_command_it_names_exists(self):
         verbs = set(re.findall(r'\{Name: "([a-z-]+)", Tier: "(?:read|propose|apply|destroy)"', (ROOT / "cmd/laib/main.go").read_text()))
         self.assertIn("propose", verbs)
-        subs = {"new", "register", "check"}
+        subs = {"new", "register", "check", "look", "mermaid"}
         text = "\n".join(p.read_text() for p in (HERE / "guide").glob("*.md"))
         text += (HERE / "scaffold/repo/AGENTS.md").read_text()
         for verb in re.findall(r"`laib ([a-z-]+)", text):
@@ -404,7 +404,7 @@ class TheGuide(unittest.TestCase):
             self.assertIn(sub, subs, f"the guide names `laib-app {sub}`")
         for path in set(re.findall(r"/opt/werkstatt/([a-z/.-]+[a-z])", text)):
             top = path.split("/")[0]
-            self.assertIn(top, {"guide", "scaffold", "extensions", "laib"}, path)
+            self.assertIn(top, {"guide", "scaffold", "extensions", "laib", "browser"}, path)
             if top == "guide":
                 self.assertTrue((HERE / path).exists(), path)
 
