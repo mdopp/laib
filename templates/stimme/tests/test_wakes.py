@@ -27,7 +27,7 @@ class Judge(unittest.TestCase):
         d = Path(tempfile.mkdtemp())
         self.micro, self.clock = d / "micro", Clock()
         self.micro.mkdir()
-        self.w = wakes.Wakes(self.micro, "Hey Mycroft", clock=self.clock)
+        self.w = wakes.Wakes(self.micro, "Okay Nabu", clock=self.clock)
 
     def heard(self, text, later=120):
         self.clock.t += later
@@ -42,10 +42,15 @@ class Judge(unittest.TestCase):
         self.assertEqual(self.today(), {"geweckt": 2, "ohne": 2})
 
     def test_a_command_or_the_name_is_addressed_and_kept_nowhere(self):
-        for text in ("Schalte das Sofalicht aus.", "Mach Bambi an", "Wie wird das Wetter morgen?", "Mycroft, wie spät ist es?",
-                     "Hey Mycroft, stell einen Timer", "Turn off the lights"):
+        for text in ("Schalte das Sofalicht aus.", "Mach Bambi an", "Wie wird das Wetter morgen?", "Nabu, wie spät ist es?",
+                     "Okay, Nabu, stell einen Timer", "OK Nabu, mach das Licht an", "Turn off the lights"):
             self.assertEqual(self.heard(text), "befehl", text)
-        self.assertEqual(self.today(), {"geweckt": 6, "ohne": 0})
+        self.assertEqual(self.today(), {"geweckt": 7, "ohne": 0})
+
+    def test_the_old_word_is_no_longer_the_name(self):
+        # ADR 0030, amended 2026-12-04: the name is „Nabu“ now; „Mycroft“ alone addresses nobody
+        self.assertEqual(wakes.names("Okay Nabu"), {"nabu"})
+        self.assertEqual(self.heard("Mycroft"), "ohne")
 
     def test_nothing_heard_is_a_wake_without_a_command(self):
         self.assertEqual(self.heard(""), "ohne")
@@ -105,7 +110,7 @@ class Forward(unittest.TestCase):
 
     def test_a_transcription_passes_and_is_judged(self):
         d = Path(tempfile.mkdtemp())
-        w = wakes.Wakes(d / "micro", "Hey Mycroft")
+        w = wakes.Wakes(d / "micro", "Okay Nabu")
         (d / "micro").mkdir()
 
         def ev(kind, data=None, payload=b""):
@@ -147,7 +152,7 @@ class Forward(unittest.TestCase):
     def test_frages_signal_is_one_line_and_nothing_else(self):
         d = Path(tempfile.mkdtemp())
         (d / "micro").mkdir()
-        w = wakes.Wakes(d / "micro", "Hey Mycroft")
+        w = wakes.Wakes(d / "micro", "Okay Nabu")
         w.heard("Was macht der denn da?")
 
         async def run():
@@ -175,7 +180,7 @@ class Forward(unittest.TestCase):
         u = (T / "stimme-wakes.container").read_text()
         self.assertIn("Environment=WAKES_LISTEN=127.0.0.1:10301", u)
         self.assertIn("Environment=WHISPER=127.0.0.1:10300", u)
-        self.assertIn('Environment="WAKE_PHRASE=Hey Mycroft"', u)
+        self.assertIn('Environment="WAKE_PHRASE=Okay Nabu"', u)
         self.assertNotIn("/recordings", u, "no audio is kept")
         self.assertIn("{port: 10301, lan: false}", (T / "laib.yml").read_text())
         self.assertIn("Environment=SIGNAL_LISTEN=0.0.0.0:10302", u, "Frage's pod reaches it at host.containers.internal")

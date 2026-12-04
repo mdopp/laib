@@ -4,7 +4,7 @@ The Voice PE woke twice in ten minutes on its first day, and Whisper heard „Au
 Wiedersehen.“: room talk, nobody had called. To judge whether the wake word wakes too
 often, the owner needs numbers.
 
-The device wakes on itself (microWakeWord, „Hey Mycroft“ from its firmware) and streams
+The device wakes on itself (microWakeWord, „Okay Nabu“ from its firmware) and streams
 what follows to Home Assistant, which hands it to Whisper over Wyoming. This sits in that
 path: Home Assistant's Whisper entry points at it (WAKES_LISTEN, 127.0.0.1:10301,
 home-assistant's post-deploy prefers it when it answers), and every byte goes on to Whisper
@@ -56,7 +56,7 @@ def words(text: str) -> list:
 
 
 def names(phrase: str) -> set:
-    """the wake word's name as Whisper may write it: „Hey Mycroft“ -> mycroft"""
+    """the wake word's name as Whisper may write it: „Okay Nabu“ -> nabu"""
     out = {w for w in words(phrase) if w not in GREETINGS}
     return out | {w.replace("sh", "sch") for w in out}
 

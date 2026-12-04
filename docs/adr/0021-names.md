@@ -82,7 +82,7 @@ which kind of name goes where.
 | memory library | one search over the household's notes, by words and by meaning (ADR 0017 §3, haus#13) | qmd, container `homes-qmd` in the homes pod (#195) |
 | Vermittler | serves the memory library: qmd's `/query` on qmd's SDK, plus each hit's cosine (`vec`), until qmd returns it itself | `qmd/vermittler.mjs`, container `homes-qmd` (#198) |
 | ha | Home Assistant as a Bote tool: lights, switches, players | Bote tool `ha` |
-| Stimme | the voice set Home Assistant Assist speaks: wake word („Hey Mycroft“), Whisper, Piper | `templates/stimme` (ADR 0015, ADR 0030) |
+| Stimme | the voice set Home Assistant Assist speaks: wake word („Okay Nabu“), Whisper, Piper | `templates/stimme` (ADR 0015, ADR 0030) |
 | Frage | "was ist …": search plus summary | `frage/`, `templates/frage` |
 | Kraftwerk | the GPU box | — |
 | NUC | the trial box | — |

@@ -60,13 +60,15 @@ by HA's translation key `pipeline`; a second slot only when it was on a
 pipeline that goes). The name comes from `LAIB_ASSISTANT`; the check's unit
 carries it (`${ASSISTANT}`), so a new name applies this hook again.
 
-- **Wake word.** `hey_mycroft` („Hey Mycroft“, ADR 0030), built into
-  Stimme's openWakeWord (`wake_word/info`; an id `hey_mycroft_v0.1` counts as
-  the same); while openWakeWord does not offer it, the one the preferred
-  pipeline had, if offered; else none, never a wake word nobody can say. The
-  Voice PE carries „Hey Mycroft“ in its firmware: where a satellite's
-  „Aktivierungswort“ select offers it, post-deploy selects it; a device
-  without it keeps its own, or `VOICE_WAKE_FALLBACK`.
+- **Wake word.** `okay_nabu` („Okay Nabu“, ADR 0030, amended 2026-12-04),
+  built into Stimme's openWakeWord (`wake_word/info`; an id `okay_nabu_v0.1`
+  counts as the same); while openWakeWord does not offer it, the one the
+  preferred pipeline had, if offered; else none, never a wake word nobody can
+  say. The Voice PE carries „Okay Nabu“ in its firmware (its default): a
+  satellite still on the retired „Hey Mycroft“ is moved to it, once, where its
+  „Aktivierungswort“ select offers it; another word on a device is a person's
+  choice and stays (stimme-names selects „Okay Nabu“ once on a device that
+  first offers it); a device without it keeps its own, or `VOICE_WAKE_FALLBACK`.
 - **End of speech.** `VOICE_VAD` (default `default`; `aggressive` cut sentences at a breath) is every satellite's
   „Sprechpausen-Erkennung“: how much silence ends a sentence — `default`
   0.7 s, `relaxed` 1.25 s, `aggressive` 0.25 s (HA's assist_pipeline/vad.py).
@@ -80,10 +82,10 @@ carries it (`${ASSISTANT}`), so a new name applies this hook again.
 The check measures it without switching anything: the pipeline is there and
 preferred; HA's local intents recognize „Wie spät ist es“ in its language
 (`conversation/agent/homeassistant/debug`: recognized, never executed); the
-wake word is hey_mycroft or the status says which one wakes until then;
-each satellite is on the pipeline. One line in the status, e.g. „Sprache:
+wake word is okay_nabu or the status says which one wakes until then;
+each satellite is on the pipeline and none still on the retired „Hey Mycroft“. One line in the status, e.g. „Sprache:
 lokale Befehle aktiv (HassGetCurrentTime in 40 ms) · Weckwort nur am Gerät,
-bis hey_mycroft da ist“. It does not measure the microphone, the end of
+bis okay_nabu da ist“. It does not measure the microphone, the end of
 speech or Whisper: a spoken test on the device does.
 
 ## The household's printers (owner 2026-11-14)

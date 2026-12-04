@@ -326,7 +326,7 @@ class Check(unittest.TestCase):
 class Voice(unittest.TestCase):
     """#634: the voice, measured: the assistant's pipeline (ADR 0030) is there and preferred, HA's local intents
     recognize a harmless sentence in its language (conversation/agent/homeassistant/debug: recognized,
-    never executed, so nothing switches), the wake word is hey_mycroft or the status says why not,
+    never executed, so nothing switches), the wake word is okay_nabu or the status says why not,
     the satellites are on the pipeline. Against the fake Home Assistant of test_post_deploy, as the
     check's own non-admin user."""
 
@@ -344,9 +344,9 @@ class Voice(unittest.TestCase):
         H["pipelines"] = [{"id": "p-ha", "name": "Home Assistant", "language": "en", "conversation_engine": "conversation.home_assistant",
                            "prefer_local_intents": False, "wake_word_entity": None, "wake_word_id": None},
                           {"id": "p-j", "name": "Homes", "language": "de", "conversation_engine": "conversation.frage", "prefer_local_intents": True,
-                           "wake_word_entity": "wake_word.openwakeword", "wake_word_id": "okay_nabu"}]
+                           "wake_word_entity": "wake_word.openwakeword", "wake_word_id": "hey_jarvis"}]
         H["preferred"] = "p-j"
-        H["wake_words"] = {"wake_word.openwakeword": ["okay_nabu"]}
+        H["wake_words"] = {"wake_word.openwakeword": ["hey_jarvis"]}
         hit = lambda name: {"intent": {"name": name}, "match": True, "source": "builtin"}
         H["intents"] = {("de", "Wie spät ist es"): hit("HassGetCurrentTime"), ("de", "Stelle einen Timer auf 5 Minuten"): hit("HassStartTimer"),
                         ("de", "Spiele Einslive"): hit("LaibRadio"), ("de", "Spiele Musik von Queen"): hit("LaibMusik"),
@@ -358,13 +358,13 @@ class Voice(unittest.TestCase):
         H["registry"] = [{"entity_id": "light.sofa", "platform": "hue", "disabled_by": None, "options": {"conversation": {"should_expose": True}}},{"entity_id": "select.voice_kueche_pipeline", "platform": "esphome", "translation_key": "pipeline", "disabled_by": None},
                          {"entity_id": "select.voice_kueche_wake_word", "platform": "esphome", "translation_key": "wake_word", "disabled_by": None}]
         H["states"] = {"light.sofa": {"state": "off", "attributes": {"friendly_name": "Sofalicht"}}, "select.voice_kueche_pipeline": {"state": "Homes", "attributes": {"options": ["preferred", "Homes"], "friendly_name": "Küche Assistent"}},
-                       "select.voice_kueche_wake_word": {"state": "Okay Nabu", "attributes": {"options": ["no_wake_word", "Okay Nabu"]}}}
+                       "select.voice_kueche_wake_word": {"state": "Hey Jarvis", "attributes": {"options": ["no_wake_word", "Hey Jarvis"]}}}
 
     def check(self, **env):
         d = tempfile.mkdtemp()
         out = os.path.join(d, ".laib-status.json")
         e = dict(os.environ, HA_TOKEN=self.token, HA_URL=f"http://127.0.0.1:{self.srv.server_port}", LAIB_STATUS_FILE=out, ZWAVE_URL="",
-                 MA_TOKEN="", VOICE_NAME="Homes", VOICE_WAKEWORD="hey_mycroft", VOICE_PHRASE="Hey Mycroft")
+                 MA_TOKEN="", VOICE_NAME="Homes", VOICE_WAKEWORD="okay_nabu", VOICE_PHRASE="Okay Nabu")
         e.update(env)
         p = subprocess.run([sys.executable, "-"], stdin=open(SCRIPT), capture_output=True, text=True, env=e)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
@@ -381,30 +381,42 @@ class Voice(unittest.TestCase):
 
     def test_until_the_wake_word_exists_the_status_says_which_one_wakes(self):
         r = self.check()
-        self.assertIn("Weckwort okay_nabu, bis hey_mycroft da ist", r["detail"], r)
+        self.assertIn("Weckwort hey_jarvis, bis okay_nabu da ist", r["detail"], r)
         self.assertFalse([f for f in r["findings"] if f["severity"] != "info" and "Weckwort" in f["detail"]], r)
 
     def test_a_wake_word_on_the_device_is_never_said_to_be_missing(self):
-        """#785, #759: the Voice PE offers „Hey Mycroft“ itself; the box's openWakeWord still lacks
-        hey_mycroft, but the device's select offers the phrase: the line says where the word is."""
+        """#785, #759: the Voice PE offers „Okay Nabu“ itself; the box's openWakeWord still lacks
+        okay_nabu, but the device's select offers the phrase: the line says where the word is."""
         sel = fake.HA["states"]["select.voice_kueche_wake_word"]
-        sel["attributes"]["options"].append("Hey Mycroft")
-        sel["state"] = "Hey Mycroft"
-        for have in ("okay_nabu", None):
+        sel["attributes"]["options"].append("Okay Nabu")
+        sel["state"] = "Okay Nabu"
+        for have in ("hey_jarvis", None):
             fake.HA["pipelines"][1].update(wake_word_id=have)
             r = self.check()
-            self.assertIn("Weckwort „Hey Mycroft“ am Gerät", r["detail"], r)
-            self.assertNotIn("bis hey_mycroft da ist", r["detail"], r)
+            self.assertIn("Weckwort „Okay Nabu“ am Gerät", r["detail"], r)
+            self.assertNotIn("bis okay_nabu da ist", r["detail"], r)
             self.assertEqual(self.voice(r), [], r)
 
+    def test_a_satellite_still_on_the_retired_word_is_yellow_a_chosen_one_is_not(self):
+        # ADR 0030, amended 2026-12-04: post-deploy moves a device off „Hey Mycroft“; until it has, the check says so.
+        # A word a person chose (Hey Jarvis) while the device offers „Okay Nabu“ is hers: no finding
+        sel = fake.HA["states"]["select.voice_kueche_wake_word"]
+        sel["attributes"]["options"] += ["Okay Nabu", "Hey Mycroft"]
+        sel["state"] = "Hey Mycroft"
+        f = [f for f in self.check()["findings"] if f["detail"].startswith("Satellit")]
+        self.assertTrue(f and f[0]["severity"] == "gelb" and "Hey Mycroft" in f[0]["detail"] and "laib apply home-assistant" in f[0]["fix"], f)
+        sel["state"] = "Hey Jarvis"
+        r = self.check()
+        self.assertEqual(self.voice(r), [], r)
+
     def test_the_wake_word_offered_but_unused_is_a_finding_with_the_apply(self):
-        fake.HA["wake_words"]["wake_word.openwakeword"].append("hey_mycroft")
+        fake.HA["wake_words"]["wake_word.openwakeword"].append("okay_nabu")
         r = self.check()
         f = [f for f in r["findings"] if "Weckwort" in f["detail"]]
         self.assertTrue(f and f[0]["severity"] == "gelb" and "laib apply home-assistant" in f[0]["fix"], r)
-        fake.HA["pipelines"][1].update(wake_word_id="hey_mycroft")
+        fake.HA["pipelines"][1].update(wake_word_id="okay_nabu")
         r = self.check()
-        self.assertIn("Weckwort hey_mycroft", r["detail"])
+        self.assertIn("Weckwort okay_nabu", r["detail"])
         self.assertEqual(self.voice(r), [], r)
 
     def test_a_dead_wake_word_is_yellow(self):
@@ -505,15 +517,15 @@ class Voice(unittest.TestCase):
         unit = (SCRIPT.parent / "home-assistant-check.service").read_text()
         for v in ("VOICE_NAME", "VOICE_WAKEWORD", "VOICE_PHRASE"):
             self.assertIn("-e " + v, unit)
-        self.assertIn('"VOICE_PHRASE=Hey Mycroft"', unit, "a phrase with a space, quoted (#627)")
+        self.assertIn('"VOICE_PHRASE=Okay Nabu"', unit, "a phrase with a space, quoted (#627)")
         self.assertIn("Environment=VOICE_NAME=${ASSISTANT}", unit)
 
     def test_openwakewords_versioned_id_is_the_same_word(self):
-        """wyoming-openwakeword may name its built-in model hey_mycroft_v0.1"""
-        fake.HA["wake_words"]["wake_word.openwakeword"].append("hey_mycroft_v0.1")
-        fake.HA["pipelines"][1].update(wake_word_id="hey_mycroft_v0.1")
+        """wyoming-openwakeword may name its built-in model okay_nabu_v0.1"""
+        fake.HA["wake_words"]["wake_word.openwakeword"].append("okay_nabu_v0.1")
+        fake.HA["pipelines"][1].update(wake_word_id="okay_nabu_v0.1")
         r = self.check()
-        self.assertIn("Weckwort hey_mycroft", r["detail"], r)
+        self.assertIn("Weckwort okay_nabu", r["detail"], r)
         self.assertEqual(self.voice(r), [], r)
 
 

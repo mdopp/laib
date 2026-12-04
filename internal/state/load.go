@@ -578,7 +578,7 @@ func builtin(v string) bool {
 // chatPersonas): a box's services from before 1.0 still name them, and
 // their template updates arrive only once 1.x runs (#1024). Rendered as
 // before, they change nothing on the update; the owner's template update
-// moves each service to ${ASSISTANT} and „Hey Mycroft“. Legacy name (ADR
+// moves each service to ${ASSISTANT} and the wake word of ADR 0030. Legacy name (ADR
 // 0021 §8), ends once no service on the box names one.
 var LegacyBuiltins = map[string]string{"PERSONA": "joshua", "PERSONA_DISPLAY": "Joshua", "PERSONA_PHRASE": "Hey Joshua",
 	"PERSONA_WAKEWORD": "hey_joshua", "PERSONA_VOICE": "de_DE-thorsten-high", "PERSONA_LANGUAGES": "de,en", "PERSONA_REV": "e3a0b0524430"}

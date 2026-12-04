@@ -19,12 +19,12 @@ func TestLintRefusesAnUnquotedEnvironmentValueWithASpace(t *testing.T) {
 		"a values entry": "Environment=SCANNER=${SCANNER}\n",
 		"a literal":      "Environment=GREETING=guten Tag\n",
 	} {
-		dir := writeTemplate(t, root, "t", c, map[string]string{"t.container": "[Container]\nImage=img\n" + unit, "values.example.yml": "SCANNER: airscan:e0:Canon TS5300 series\nPHRASE: Hey Mycroft\n"})
+		dir := writeTemplate(t, root, "t", c, map[string]string{"t.container": "[Container]\nImage=img\n" + unit, "values.example.yml": "SCANNER: airscan:e0:Canon TS5300 series\nPHRASE: Okay Nabu\n"})
 		if registry.LintTemplate(&cliEnv{}, dir) == cli.ExitOK {
 			t.Errorf("%s unquoted passed lint", why)
 		}
 	}
-	dir := writeTemplate(t, root, "t", c, map[string]string{"t.container": "[Container]\nImage=img\nEnvironment=\"WAKE_PHRASE=${PHRASE}\"\nEnvironment=\"SCANNER=${SCANNER}\"\nEnvironment=TZ=${TZ}\n", "values.example.yml": "SCANNER: airscan:e0:Canon TS5300 series\nPHRASE: Hey Mycroft\n"})
+	dir := writeTemplate(t, root, "t", c, map[string]string{"t.container": "[Container]\nImage=img\nEnvironment=\"WAKE_PHRASE=${PHRASE}\"\nEnvironment=\"SCANNER=${SCANNER}\"\nEnvironment=TZ=${TZ}\n", "values.example.yml": "SCANNER: airscan:e0:Canon TS5300 series\nPHRASE: Okay Nabu\n"})
 	if registry.LintTemplate(&cliEnv{}, dir) != cli.ExitOK {
 		t.Fatal("quoted values with spaces, and an unquoted one without, are fine")
 	}

@@ -45,15 +45,18 @@ host and hands in as `LAIB_SENDER`. The verbs are filled after the device
 names: a full budget cuts them and the rooms, never a device. No Home
 Assistant or no stations on the share: no „Spiele“, the switching words stay.
 
-**The wake word** is „Hey Mycroft“ (ADR 0030), a pretrained model: the HA
+**The wake word** is „Okay Nabu“ (ADR 0030, amended 2026-12-04: „Hey Mycroft“
+woke the Voice PE four times in three days, all false alarms), a pretrained model: the HA
 Voice PE carries it in its firmware (microWakeWord) and offers it in its
 „Aktivierungswort“ select, openWakeWord here carries it built in for streaming
 satellites. Nothing is trained or flashed. `stimme-names` (every 15 minutes,
 with `STIMME_HA_TOKEN`) reads the satellites' wake-word selects: a device that
-offers „Hey Mycroft“ for the first time gets it selected, once (a later choice
-by hand stays; home-assistant's post-deploy selects it on its next run too), and
-the status says „auf dem Gerät“. A device that does not offer it is named in a
-gelb finding with what to do (ESPHome: `micro_wake_word` with `hey_mycroft`).
+offers „Okay Nabu“ for the first time gets it selected, once (a later choice
+by hand stays, also through a change of the phrase), and the status says „auf
+dem Gerät“. A device still on the retired „Hey Mycroft“ moves to „Okay Nabu“,
+logged, and stays there (home-assistant's post-deploy moves it on its next run
+too). A device that does not offer it is named in a
+gelb finding with what to do (ESPHome: `micro_wake_word` with `okay_nabu`).
 No satellite, or one Home Assistant does not reach, is no measurement.
 
 **The wakes** (#825). On its first day the Voice PE woke twice in ten minutes on

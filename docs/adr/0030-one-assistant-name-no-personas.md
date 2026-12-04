@@ -58,8 +58,10 @@ One persona was ever used, Joshua. What it cost:
 2. **No personas.** No packages, no `chatPersonas`, no style per person, no
    gimmicks, no per-persona icon or colours. The SOUL's style is fixed in
    the Bote's post-deploy next to the rules it always had.
-3. **The wake word is „Hey Mycroft“**, the pretrained `hey_mycroft` that
-   openWakeWord ships and the Voice PE's firmware offers out of the box.
+3. **The wake word is „Okay Nabu“** (amended 2026-12-04, see below; it was
+   „Hey Mycroft“, `hey_mycroft`, until then), the pretrained model the Voice
+   PE's firmware runs by default (microWakeWord `okay_nabu`) and openWakeWord
+   ships (`okay_nabu` in wyoming-openwakeword 2.x; `ok_nabu` before 2.0).
    Laib selects it on the satellites (stimme-names, home-assistant's
    post-deploy) and names it in the pipeline; it trains and flashes nothing.
    The trainer, its image and workflow, the retrain and flash units, the
@@ -81,7 +83,7 @@ One persona was ever used, Joshua. What it cost:
   retrain paths are deleted; the directory's cap drops from 990 to 530.
 - The family hears and reads one name everywhere; changing it is one line in
   box.yml.
-- A satellite whose firmware does not offer „Hey Mycroft“ (not a Voice PE)
+- A satellite whose firmware does not offer „Okay Nabu“ (not a Voice PE)
   shows up yellow in Stimme's status with what to do; Laib no longer builds
   firmware for a wake word.
 - A box.yml `persona:` or `chatPersonas:` key from before is ignored (box.yml
@@ -96,8 +98,32 @@ One persona was ever used, Joshua. What it cost:
   renders them as 0.x did, Joshua's values, so its self-update changes
   nothing for them, and the plan leaves `render/persona/` on disk (#1024,
   ADR 0021 §8, until every builtin template was updated once on the box).
-  The move to `${ASSISTANT}` and „Hey Mycroft“ is each template update the
+  The move to `${ASSISTANT}` and the wake word is each template update the
   owner approves.
 - News lines from before that name `${PERSONA_DISPLAY}` count as their
   `${ASSISTANT}` form when a template update compares them (ADR 0021 §8,
   until every builtin template was updated once on the box).
+
+## Amendment 2026-12-04: „Okay Nabu“ instead of „Hey Mycroft“
+
+The owner (mdopp, 2026-12-04, in chat): the wake word changes from „Hey
+Mycroft“ to „Okay Nabu“, everywhere, now, firmly, not as a trial. Measured
+first: the only satellite, the Voice PE „Home Assistant Voice 0907c9“, was
+already on its least sensitive setting („Slightly sensitive“,
+`select.home_assistant_voice_0907c9_wake_word_sensitivity`) and woke four
+times in three days, every time without a command (stimme-wakes: „ohne“ on
+01.12., 03.12. 13:33, 04.12. 08:03 and 14:34 local). The owner on all four:
+„Alles Fehlalarme“.
+
+- „Okay Nabu“ is the Voice PE firmware's default microWakeWord model
+  (`okay_nabu`) and openWakeWord's built-in `okay_nabu`: still nothing is
+  trained or flashed; the rest of decision 3 stands.
+- „Hey Mycroft“ is retired. A satellite still on it is moved to „Okay
+  Nabu“, once, logged: by stimme-names (every 15 minutes) and by
+  home-assistant's post-deploy (its next run); the pipeline's server wake
+  word moves to `okay_nabu` where openWakeWord offers it. Any other word a
+  person chose on a device stays, also through this change; only the
+  retired word is moved, so choosing „Hey Mycroft“ by hand again is moved
+  back.
+- home-assistant's check names a satellite still on the retired word gelb,
+  with `laib apply home-assistant`; another chosen word is no finding.

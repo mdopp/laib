@@ -90,7 +90,7 @@ the Android widgets (which get the same JSON from `/napi`).
 | **Medien** (`/medien`) | Läuft gerade (Jellyfin, Radio), Weiterschauen, Radio-Presets | everyone |
 | **Notizen & Dokumente** (`/notizen`) | Suche, Zuletzt, Paperless-Eingang (Anzahl), Diktat | per person |
 | **Kalender** (`/kalender`) | Heute, Erinnerungen, Timer | per person |
-| **Box** (`/box`) | *Laib*: readiness line · *Inbox*: proposals read-only with their card, and a link to Laib's inbox (Haus decides nothing, haus#1) · *Morgenbericht* · *Was läuft*: services grouped by purpose · *Operator*: was ich gerade tue · *Werkstatt*: offene Tickets · *Stimme*: whether the speakers hear „Hey Mycroft“ (ADR 0030) | admins |
+| **Box** (`/box`) | *Laib*: readiness line · *Inbox*: proposals read-only with their card, and a link to Laib's inbox (Haus decides nothing, haus#1) · *Morgenbericht* · *Was läuft*: services grouped by purpose · *Operator*: was ich gerade tue · *Werkstatt*: offene Tickets · *Stimme*: whether the speakers hear „Okay Nabu“ (ADR 0030) | admins |
 
 **Sprechen** is not a page: a microphone/text field on every page that
 talks to the Bote. The reply comes back as transient cards into the current page ("Bürolicht ist
