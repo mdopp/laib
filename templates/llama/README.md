@@ -118,6 +118,37 @@ foundry-chronicle. All address `127.0.0.1:<PORT>` from host services and
   (`lease/laib-status.json`, gelb in `laib status` and diag). A container
   the providing service does not have is still refused at start.
 
+## The presets
+
+| Preset | Weights | Window | Note |
+|---|---|---|---|
+| `qwen3.6-35b-a3b` | `Qwen3.6-35B-A3B-UD-IQ3_XXS.gguf` (13.2 GB) + MTP drafter | household | the household model |
+| `gemma-4-e4b` | `gemma-4-E4B-it-Q4_0.gguf` (4.6 GB) + drafter + mmproj | `shared` | reads images |
+| `gemma-4-12b` | `gemma-4-12B-it-Q4_0.gguf` (7.2 GB) + drafter + mmproj | `shared` | reads images |
+| `qwen3.8-27b` | `Qwen3.8-27B-UD-IQ3_XXS.gguf` + MTP drafter | `full` | the Werkstatt's coding model |
+| `qwen4-35b-a3b` | `UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-0000{1,2}-of-00002.gguf` (11.9 + 11.5 GB) | `full` | **test only**, to measure against the household model |
+
+`qwen4-35b-a3b` (Qwen 4 35B-A3B, Apache 2.0) is on the box to be compared,
+not to replace the household model: a holder takes the `full` window for
+it (`POST /api/model-lease {"model":"qwen4-35b-a3b",…}`), measures
+(`measure.py --model qwen4-35b-a3b` while the lease stands, then the same
+against `qwen3.6-35b-a3b` in the household window) and gives the card
+back. It needs llama.cpp with ggml-org/llama.cpp#33626 (`qwen4`, in
+b12969 and later; the template's default `IMAGE` is b12973). A box whose
+own `IMAGE` is older fails to load this preset only; moving the box's
+`IMAGE` is a proposal (ADR 0034), checked by loading every preset. Its file is split:
+`file` names the first shard in its repo folder, post-deploy fetches every
+shard into the same folder under `models/`, and llama-server loads the
+rest from beside the first. The second shard is only the per-layer n-gram
+table (unsloth's `engram/README.md`); llama.cpp keeps it on the CPU
+(an input tensor, memory-mapped), so it costs RAM pages, not VRAM. The MTP
+head is in the weights (`"mtp": true`: `spec-type = draft-mtp` with no
+drafter file). `nCpuMoe 4` keeps the experts of 4 of its 41 layers in RAM
+(~0.9 GB) as headroom on the 16 GB card next to the 32k q8_0 cache: an
+estimate from the file's tensor sizes, not a measurement — the llama log's
+`CUDA0` and `CPU_Mapped` buffers are the answer, and a lower `nCpuMoe` is
+faster if it fits.
+
 ## Images (#697)
 
 Presets that read images: `gemma-4-12b`, `gemma-4-e4b`.
@@ -169,6 +200,7 @@ unset key keeps llama.cpp's default):
 | `flashAttn` | `flash-attn` | `true`/`false`/`"auto"`; a quantized V cache (`cacheV`) needs it on |
 | `ngl` | `n-gpu-layers` | layers on the GPU; unset lets llama.cpp fit them to free memory |
 | `nCpuMoe` | `n-cpu-moe` | MoE expert layers kept on the CPU; `0` asks for all on the GPU |
+| `mtp` | `spec-type = draft-mtp` | `true`: the MTP head inside the weights drafts, no `draft` file |
 | `parallel` | `parallel` | slots; `ctx` is shared among them |
 
 The household preset ships `batch 4096, ubatch 2048, flashAttn true`.
