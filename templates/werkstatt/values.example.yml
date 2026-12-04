@@ -10,3 +10,5 @@ PI_GIT_TOKEN: !secret WERKSTATT_PI_GIT_TOKEN
 PERMISSION_MODE: default                # default | bypass (#898): bypass runs the Claude sessions without asking, the owner's risk
 AUTOLOOP_ENABLED: "false"
 AUTOLOOP_REPOS: mdopp/laib               # templates are built in; a registry repo is #24's decision
+CLAUDELANE_ENABLED: "false"              # ADR 0038: Claude Code works the Auftragsbrett's claude cards
+CLAUDELANE_MAX_RUN_S: "7200"             # the longest run of one card; its claim lasts 10 minutes longer

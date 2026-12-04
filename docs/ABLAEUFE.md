@@ -487,3 +487,10 @@ Wenn die Werkstatt eine kleine Seite baut (ein Spiel, eine Einladung, Rezepte) u
 Dann ist sie unter `https://apps.<domain>/<name>/` erreichbar – der Name `apps` steht in box.yml `sites.host` – ohne neuen Strato-Eintrag; den einen für `apps` legt der Owner einmal an.
 Und jede Seite hat ihre eigene Regel: eine Familienseite schickt erst zur Anmeldung, eine Admin-Seite lässt die Familie nicht hinein, eine öffentliche öffnet ohne Anmeldung, und ein gefälschter Anmeldename im Aufruf ändert daran nichts.
 Und eine Seite ohne Server (nur HTML und Skript) läuft ohne Container: die Box liefert ihre Dateien aus, und eine geänderte Seite kommt als gewöhnliche Vorlagen-Aktualisierung in die Inbox.
+
+### L-92 Ein Auftrag für Claude wird in der Werkstatt abgearbeitet, und der Owner kann mit der Karte weiterreden
+Wenn eine Karte auf dem Auftragsbrett Claude zugeteilt ist,
+Dann nimmt die Werkstatt sie, eine nach der anderen, und Claude Code arbeitet in ihrem Arbeitsordner, mit dem ganzen Inhalt der Karte.
+Und am Ende steht auf der Karte genau eins: „fertig“ mit einem Satz, eine Frage (mit Antworten zum Antippen, wenn es eine Wahl ist) oder „gescheitert“ mit Grund und nächstem Schritt – auch wenn Claude zu lange braucht oder nicht antwortet.
+Und antwortet der Owner auf der Karte, arbeitet Claude in derselben Unterhaltung weiter und bekommt nur die neue Nachricht.
+Und eine Karte, deren Ordner nicht dem Brett gehört, lehnt die Werkstatt ab, bevor Claude etwas tut.

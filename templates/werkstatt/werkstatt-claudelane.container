@@ -1,0 +1,32 @@
+[Unit]
+Description=Werkstatt Claude lane — Claude Code works the Auftragsbrett's cards assigned to claude (ADR 0038)
+After=werkstatt.service
+
+[Container]
+Image=${IMAGE}
+Environment=WERKSTATT_ROLE=claudelane
+Environment=CLAUDELANE_ENABLED=${CLAUDELANE_ENABLED}
+Environment=CLAUDELANE_MAX_RUN_S=${CLAUDELANE_MAX_RUN_S}
+Environment=HERMES_KANBAN_HOME=/auftragsbrett
+Environment=CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_TOKEN}
+# the werkstatt hand: each card's Claude session gets its own claude token with it (#380)
+Environment=LAIB_WERKSTATT_TOKEN=${WERKSTATT_TOKEN}
+Environment=LAIB_MCP_URL=http://host.containers.internal:5900/mcp
+Environment=WERKSTATT_GIT_TOKEN=${GIT_TOKEN}
+# the owner's permission mode (#898): bypass runs every command, default only edits
+Environment=WERKSTATT_PERMISSION_MODE=${PERMISSION_MODE}
+# its own home: the cards' Claude sessions (resumed per card) and ~/.claude.json,
+# never the dev container's (one ~/.claude.json, one writer)
+Volume=${DATA_DIR}/werkstatt/claudelane:/home/dev:z
+Volume=${DATA_DIR}/werkstatt/cache:/home/dev/.cache:z
+# the board (ADR 0038): the cards, their workspaces and attachments
+Volume=${DATA_DIR}/auftragsbrett:/auftragsbrett:z
+# this container's tokens, not a shared volume (#44)
+Tmpfs=/run/laib
+AutoUpdate=registry
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

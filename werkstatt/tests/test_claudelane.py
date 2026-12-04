@@ -1,0 +1,434 @@
+"""The Claude lane (ADR 0038 §3): werkstatt/claudelane.py against a fake `hermes` and a fake `claude`.
+
+The fake hermes keeps the board in SQLite with the columns the runner reads
+and the one it writes (task_runs.metadata), and fences like Hermes v0.22.2:
+`complete` on a live claim needs the run's id in HERMES_KANBAN_TASK /
+HERMES_KANBAN_RUN_ID, `unblock` refuses inside a worker, and a second block
+of the same kind after an unblock goes to triage.
+"""
+
+import importlib.util
+import json
+import os
+import re
+import sqlite3
+import tempfile
+import unittest
+import unittest.mock
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent
+ROOT = HERE.parent
+TPL = ROOT / "templates" / "werkstatt"
+spec = importlib.util.spec_from_file_location("claudelane", HERE / "claudelane.py")
+lane = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(lane)
+
+FAKE_HERMES = r'''#!/usr/bin/env python3
+import json, os, sqlite3, sys, time
+from pathlib import Path
+home = Path(os.environ["HERMES_KANBAN_HOME"])
+a = sys.argv[1:]
+assert a[0] == "kanban" and a[1] == "--board", a
+board, cmd, rest = a[2], a[3], a[4:]
+root = home / "kanban" / "boards" / board
+con = sqlite3.connect(root / "kanban.db")
+con.row_factory = sqlite3.Row
+with open(os.environ.get("FAKE_LOG") or home / "hermes.log", "a") as f:
+    f.write(json.dumps({"argv": a[3:], "task": os.environ.get("HERMES_KANBAN_TASK"), "run": os.environ.get("HERMES_KANBAN_RUN_ID"),
+                        "author": os.environ.get("HERMES_PROFILE_NAME")}) + "\n")
+now = int(time.time())
+def opt(name, default=None):
+    return rest[rest.index(name) + 1] if name in rest else default
+def words():
+    out, skip = [], False
+    for i, w in enumerate(rest[1:]):
+        if skip: skip = False; continue
+        if w.startswith("--"): skip = True; continue
+        out.append(w)
+    return " ".join(out)
+def task(tid):
+    return dict(con.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone())
+def event(tid, kind, payload):
+    con.execute("INSERT INTO task_events (task_id, kind, payload, created_at) VALUES (?,?,?,?)", (tid, kind, json.dumps(payload), now))
+def comment(tid, author, body):
+    con.execute("INSERT INTO task_comments (task_id, author, body, created_at) VALUES (?,?,?,?)", (tid, author, body, now))
+def end_run(tid, outcome, summary=None, metadata=None):
+    con.execute("UPDATE task_runs SET status=?, outcome=?, summary=?, metadata=?, ended_at=? WHERE task_id=? AND ended_at IS NULL",
+                (outcome, outcome, summary, json.dumps(metadata) if metadata else None, now, tid))
+def fenced(tid):
+    t = task(tid)
+    if t["status"] != "running":
+        return False
+    run = con.execute("SELECT id FROM task_runs WHERE task_id=? AND ended_at IS NULL", (tid,)).fetchone()
+    return os.environ.get("HERMES_KANBAN_TASK") == tid and os.environ.get("HERMES_KANBAN_RUN_ID") == str(run["id"])
+with con:
+    if cmd == "list":
+        rows = con.execute("SELECT * FROM tasks WHERE assignee=? AND status=? ORDER BY id", (opt("--assignee"), opt("--status")))
+        print(json.dumps([dict(r) for r in rows]))
+    elif cmd == "show":
+        tid = rest[0]
+        runs = [dict(r) for r in con.execute("SELECT * FROM task_runs WHERE task_id=? ORDER BY id", (tid,))]
+        for r in runs:
+            r["metadata"] = json.loads(r["metadata"]) if r["metadata"] else None
+        ev = [dict(e) for e in con.execute("SELECT * FROM task_events WHERE task_id=? ORDER BY id", (tid,))]
+        for e in ev:
+            e["payload"] = json.loads(e["payload"]) if e["payload"] else None
+        print(json.dumps({"task": task(tid), "runs": runs, "events": ev,
+                          "comments": [dict(c) for c in con.execute("SELECT author, body, created_at FROM task_comments WHERE task_id=? ORDER BY id", (tid,))]}))
+    elif cmd == "claim":
+        tid = rest[0]
+        if task(tid)["status"] != "ready":
+            print(f"cannot claim {tid}", file=sys.stderr); sys.exit(1)
+        t = task(tid)
+        ws = t["workspace_path"] or str(root / "workspaces" / tid)
+        Path(ws).mkdir(parents=True, exist_ok=True)
+        con.execute("UPDATE tasks SET status='running', claim_ttl=? WHERE id=?", (int(opt("--ttl")), tid))
+        con.execute("INSERT INTO task_runs (task_id, status, started_at) VALUES (?, 'running', ?)", (tid, now))
+        print(f"Claimed {tid}\nWorkspace: {ws}")
+    elif cmd == "context":
+        t = task(rest[0])
+        print(f"# {t['title']}\n\n{t['body']}\n")
+    elif cmd == "heartbeat":
+        sys.exit(0 if task(rest[0])["status"] == "running" else 1)
+    elif cmd == "complete":
+        tid = rest[0]
+        if not fenced(tid):
+            print("live claim", file=sys.stderr); sys.exit(1)
+        if "GOALGATE" in (task(tid)["body"] or ""):
+            print("goal gate: no evidence", file=sys.stderr); sys.exit(1)
+        con.execute("UPDATE tasks SET status='done', result=?, block_kind=NULL WHERE id=?", (opt("--result"), tid))
+        end_run(tid, "completed", opt("--summary"), json.loads(opt("--metadata")))
+    elif cmd == "block":
+        tid, kind, reason = rest[0], opt("--kind"), words()
+        t = task(tid)
+        if t["status"] == "running" and not fenced(tid):
+            sys.exit(1)
+        status = "triage" if (t["unblocked"] and t["block_kind"] == kind) else "blocked"
+        comment(tid, os.environ.get("HERMES_PROFILE_NAME") or "user", "BLOCKED: " + reason)
+        con.execute("UPDATE tasks SET status=?, block_kind=?, unblocked=0 WHERE id=?", (status, kind, tid))
+        end_run(tid, "blocked", reason)
+        event(tid, "blocked", {"kind": kind, "reason": reason})
+    elif cmd == "comment":
+        comment(rest[0], opt("--author"), words())
+    elif cmd == "unblock":
+        if os.environ.get("HERMES_KANBAN_TASK"):
+            sys.exit(1)
+        if task(rest[0])["status"] != "blocked":
+            sys.exit(1)
+        con.execute("UPDATE tasks SET status='ready', unblocked=1 WHERE id=?", (rest[0],))
+    elif cmd == "reclaim":
+        con.execute("UPDATE tasks SET status='ready' WHERE id=?", (rest[0],))
+        end_run(rest[0], "reclaimed")
+    else:
+        sys.exit(2)
+'''
+
+# answers.json next to it: one answer per call, in order
+FAKE_CLAUDE = r'''#!/usr/bin/env python3
+import json, os, sys, time
+from pathlib import Path
+here = Path(__file__).parent
+prompt = sys.stdin.read()
+answers = json.loads((here / "answers.json").read_text())
+mode = answers.pop(0) if answers else {"ergebnis": "fertig", "text": "Fertig."}
+(here / "answers.json").write_text(json.dumps(answers))
+with open(here / "claude.log", "a") as f:
+    f.write(json.dumps({"argv": sys.argv[1:], "cwd": os.getcwd(), "prompt": prompt, "env": sorted(os.environ)}) + "\n")
+argv = sys.argv[1:]
+sid = argv[argv.index("--resume") + 1] if "--resume" in argv else argv[argv.index("--session-id") + 1]
+if mode.get("missing") and "--resume" in argv:
+    print("No conversation found with session ID", file=sys.stderr); sys.exit(1)
+if mode.get("sleep"):
+    time.sleep(mode["sleep"])
+if mode.get("exit"):
+    sys.exit(mode["exit"])
+print(json.dumps({"type": "system", "subtype": "init", "session_id": sid}))
+if mode.get("compact"):
+    print(json.dumps({"type": "system", "subtype": "compact_boundary", "session_id": sid, "timestamp": "2026-12-04T10:00:00Z"}))
+out = {k: v for k, v in mode.items() if k in ("ergebnis", "text", "wahl")}
+print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "session_id": sid, "result": json.dumps(out),
+                  "structured_output": out, "permission_denials": mode.get("denied", []),
+                  "usage": {"input_tokens": 9, "output_tokens": 50, "iterations": [
+                      {"input_tokens": 5, "cache_read_input_tokens": 1000, "cache_creation_input_tokens": 200, "output_tokens": 20},
+                      {"input_tokens": 4, "cache_read_input_tokens": 30000, "cache_creation_input_tokens": 500, "output_tokens": 30}]},
+                  "modelUsage": {"claude-opus": {"contextWindow": 200000}, "claude-haiku": {"contextWindow": 100000}}}))
+'''
+
+
+class Board(unittest.TestCase):
+    def setUp(self):
+        quiet = unittest.mock.patch.object(lane, "jlog", lambda *a, **k: None)
+        quiet.start()
+        self.addCleanup(quiet.stop)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.home = self.dir / "auftragsbrett"
+        self.root = self.home / "kanban" / "boards" / "haus"
+        self.root.mkdir(parents=True)
+        bin_ = self.dir / "bin"
+        bin_.mkdir()
+        for name, body in (("hermes", FAKE_HERMES), ("claude", FAKE_CLAUDE)):
+            (bin_ / name).write_text(body)
+            (bin_ / name).chmod(0o755)
+        self.answers = bin_ / "answers.json"
+        self.answers.write_text("[]")
+        self.claude_log = bin_ / "claude.log"
+        self.db = self.root / "kanban.db"
+        con = sqlite3.connect(self.db)
+        con.executescript("""
+            CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, body TEXT, assignee TEXT, status TEXT,
+                workspace_kind TEXT DEFAULT 'scratch', workspace_path TEXT, block_kind TEXT, unblocked INTEGER DEFAULT 0,
+                result TEXT, claim_ttl INTEGER);
+            CREATE TABLE task_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT, status TEXT, outcome TEXT,
+                summary TEXT, metadata TEXT, started_at INTEGER, ended_at INTEGER);
+            CREATE TABLE task_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT, author TEXT, body TEXT, created_at INTEGER);
+            CREATE TABLE task_events (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT, kind TEXT, payload TEXT, created_at INTEGER);
+        """)
+        con.close()
+        user_home = self.dir / "home"
+        user_home.mkdir()
+        self.cfg = lane.config_from_env({
+            "HERMES_KANBAN_HOME": str(self.home), "CLAUDELANE_HERMES": str(bin_ / "hermes"),
+            "CLAUDELANE_CLAUDE": str(bin_ / "claude"), "CLAUDELANE_ENABLED": "true", "HOME": str(user_home),
+            "CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat-test", "WERKSTATT_GIT_TOKEN": "github_pat_test",
+            "CLAUDELANE_HEARTBEAT_S": "1"})
+        self.log = self.home / "hermes.log"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def card(self, tid="t_1", body="Baue ein Weltraumspiel.", status="ready", assignee="claude", **cols):
+        con = sqlite3.connect(self.db)
+        with con:
+            con.execute("INSERT INTO tasks (id, title, body, assignee, status, workspace_kind, workspace_path) VALUES (?,?,?,?,?,?,?)",
+                        (tid, "Weltraumspiel", body, assignee, status, cols.get("kind", "scratch"), cols.get("path")))
+        con.close()
+
+    def say(self, *answers):
+        self.answers.write_text(json.dumps(list(answers)))
+
+    def comment(self, tid, author, body):
+        con = sqlite3.connect(self.db)
+        with con:
+            con.execute("INSERT INTO task_comments (task_id, author, body, created_at) VALUES (?,?,?,strftime('%s','now'))", (tid, author, body))
+        con.close()
+
+    def row(self, sql, *args):
+        con = sqlite3.connect(self.db)
+        con.row_factory = sqlite3.Row
+        try:
+            return [dict(r) for r in con.execute(sql, args)]
+        finally:
+            con.close()
+
+    def status(self, tid="t_1"):
+        return self.row("SELECT status FROM tasks WHERE id=?", tid)[0]["status"]
+
+    def runs(self, tid="t_1"):
+        runs = self.row("SELECT * FROM task_runs WHERE task_id=? ORDER BY id", tid)
+        for r in runs:
+            r["metadata"] = json.loads(r["metadata"]) if r["metadata"] else None
+        return runs
+
+    def calls(self):
+        return [json.loads(l) for l in self.log.read_text().splitlines()] if self.log.exists() else []
+
+    def claude_calls(self):
+        return [json.loads(l) for l in self.claude_log.read_text().splitlines()] if self.claude_log.exists() else []
+
+
+class Lane(Board):
+    def test_a_ready_card_is_claimed_worked_in_its_workspace_and_completed(self):
+        # Ablauf L-92
+        self.card()
+        self.say({"ergebnis": "fertig", "text": "Das Spiel liegt unter apps.example.org/weltraum/."})
+        self.assertEqual(lane.tick(self.cfg), "fertig")
+        self.assertEqual(self.status(), "done")
+        claim = [c for c in self.calls() if c["argv"][0] == "claim"][0]
+        self.assertEqual(claim["argv"][-2:], ["--ttl", str(7200 + 600)], "the claim outlives the longest run")
+        complete = [c for c in self.calls() if c["argv"][0] == "complete"][0]
+        self.assertEqual((complete["task"], complete["run"]), ("t_1", str(self.runs()[0]["id"])), "complete proves the run")
+        self.assertEqual(complete["argv"][complete["argv"].index("--result") + 1], "Das Spiel liegt unter apps.example.org/weltraum/.")
+        (call,) = self.claude_calls()
+        self.assertEqual(os.path.realpath(call["cwd"]), os.path.realpath(self.root / "workspaces" / "t_1"))
+        self.assertIn("Baue ein Weltraumspiel.", call["prompt"], "the prompt is hermes kanban context")
+        self.assertIn("/opt/werkstatt/guide/", call["prompt"])
+        self.assertIn("--session-id", call["argv"])
+        self.assertIn("--json-schema", call["argv"])
+        meta = self.runs()[0]["metadata"]
+        self.assertEqual(meta["sitzung"], call["argv"][call["argv"].index("--session-id") + 1])
+        self.assertEqual(meta["ergebnis"], "fertig")
+        # the window at the last model call: 4 + 30000 + 500 + 30; the largest model window
+        self.assertEqual(meta["kontext"], {"benutzt": 30534, "fenster": 200000, "verdichtet_um": None})
+
+    def test_a_question_blocks_with_its_choices_and_the_answer_resumes_the_same_session(self):
+        # Ablauf L-92: chatting with the card
+        self.card()
+        self.say({"ergebnis": "frage", "text": "Soll das Spiel öffentlich sein?", "wahl": ["Ja", "Nur die Familie"]},
+                 {"ergebnis": "frage", "text": "Welche Farbe soll das Raumschiff haben?"},
+                 {"ergebnis": "fertig", "text": "Fertig, rot und nur für die Familie."})
+        self.assertEqual(lane.tick(self.cfg), "frage")
+        self.assertEqual(self.status(), "blocked")
+        first = self.runs()[0]["metadata"]
+        self.assertEqual((first["ergebnis"], first["wahl"]), ("frage", ["Ja", "Nur die Familie"]))
+        self.assertIn("kontext", first)
+        block = [c for c in self.calls() if c["argv"][0] == "block"][0]
+        self.assertIn("needs_input", block["argv"])
+        self.assertEqual(block["author"], "claude")
+        self.assertIsNone(lane.tick(self.cfg), "nothing to do while the card waits")
+        self.comment("t_1", "du", "Nur die Familie")
+        self.assertEqual(lane.tick(self.cfg), "frage")
+        second = self.claude_calls()[1]
+        self.assertEqual(second["argv"][second["argv"].index("--resume") + 1], first["sitzung"], "the card keeps its session")
+        self.assertIn("du: Nur die Familie", second["prompt"])
+        self.assertNotIn("Baue ein Weltraumspiel.", second["prompt"], "a resumed session gets only the new messages")
+        self.assertEqual(self.status(), "blocked", "a second question is a conversation, not triage")
+        self.comment("t_1", "du", "Rot")
+        self.assertEqual(lane.tick(self.cfg), "fertig")
+        self.assertEqual(self.status(), "done")
+        self.assertEqual({r["metadata"]["sitzung"] for r in self.runs()}, {first["sitzung"]})
+
+    def test_a_card_the_owner_did_not_answer_stays_blocked(self):
+        self.card(status="blocked")
+        self.comment("t_1", "claude", "BLOCKED: Frage")
+        self.assertEqual(lane.wake(self.cfg), [])
+        self.assertEqual(self.status(), "blocked")
+
+    def test_a_failure_is_a_comment_and_a_block(self):
+        self.card()
+        self.say({"ergebnis": "gescheitert", "text": "Der Build ist rot. Nächster Schritt: die Tests ansehen."})
+        self.assertEqual(lane.tick(self.cfg), "gescheitert")
+        self.assertEqual(self.status(), "blocked")
+        bodies = [c["body"] for c in self.row("SELECT * FROM task_comments WHERE task_id='t_1' ORDER BY id")]
+        self.assertEqual(bodies[0], "Der Build ist rot. Nächster Schritt: die Tests ansehen.")
+        self.assertTrue(bodies[1].startswith("BLOCKED: Gescheitert"))
+        self.assertEqual(self.runs()[0]["metadata"]["ergebnis"], "gescheitert")
+
+    def test_a_run_past_its_limit_is_stopped_and_said(self):
+        self.cfg.update(max_run_s=2, heartbeat_s=1)
+        self.card()
+        self.say({"sleep": 30})
+        self.assertEqual(lane.tick(self.cfg), "gescheitert")
+        comment = self.row("SELECT body FROM task_comments WHERE task_id='t_1' ORDER BY id")[0]["body"]
+        self.assertIn("angehalten", comment)
+        self.assertIn("Nächster Schritt", comment)
+        self.assertTrue([c for c in self.calls() if c["argv"][0] == "heartbeat" and c["run"]], "the run beats while it works")
+
+    def test_no_answer_from_claude_is_a_plain_german_failure(self):
+        self.card()
+        self.say({"exit": 1})
+        self.assertEqual(lane.tick(self.cfg), "gescheitert")
+        comment = self.row("SELECT body FROM task_comments WHERE task_id='t_1' ORDER BY id")[0]["body"]
+        self.assertIn("keine Antwort", comment)
+        self.assertNotRegex(comment, r"Traceback|Error:|exit code")
+
+    def test_a_completion_the_board_refuses_becomes_a_failure(self):
+        self.card(body="Abnahme: GOALGATE")
+        self.say({"ergebnis": "fertig", "text": "Fertig."})
+        self.assertEqual(lane.tick(self.cfg), "gescheitert")
+        self.assertEqual(self.status(), "blocked")
+        self.assertIn("nimmt den Abschluss aber nicht an", self.row("SELECT body FROM task_comments ORDER BY id")[0]["body"])
+
+    def test_compaction_is_reported(self):
+        self.card()
+        self.say({"ergebnis": "fertig", "text": "Fertig.", "compact": True})
+        lane.tick(self.cfg)
+        self.assertEqual(self.runs()[0]["metadata"]["kontext"]["verdichtet_um"], "2026-12-04T10:00:00Z")
+
+    def test_a_lost_session_starts_again_with_the_whole_card(self):
+        self.card()
+        self.say({"ergebnis": "frage", "text": "Welche Farbe?"}, {"missing": True}, {"ergebnis": "fertig", "text": "Fertig."})
+        lane.tick(self.cfg)
+        self.comment("t_1", "du", "Rot")
+        self.assertEqual(lane.tick(self.cfg), "fertig")
+        third = self.claude_calls()[2]
+        self.assertIn("--session-id", third["argv"])
+        self.assertIn("Baue ein Weltraumspiel.", third["prompt"])
+
+    def test_refused_tools_are_named_on_a_question(self):
+        self.card()
+        self.say({"ergebnis": "frage", "text": "Darf ich bauen?", "denied": [{"tool_name": "Bash"}]})
+        lane.tick(self.cfg)
+        self.assertIn("Bash", self.row("SELECT body FROM task_comments ORDER BY id")[0]["body"])
+
+    def test_only_claude_cards_are_worked(self):
+        self.card(assignee="qwen")
+        self.assertIsNone(lane.tick(self.cfg))
+        self.assertEqual(self.claude_calls(), [])
+
+
+class NotOnFamilyData(Board):
+    def test_a_card_with_a_folder_outside_the_board_is_refused_before_the_claim(self):
+        # ADR 0032: the runner never runs Claude in a folder the board does not own
+        for tid, kind, path in (("t_1", "dir", "/mnt/data/immich"), ("t_2", "dir", str(self.root / "workspaces" / ".." / "..")),
+                                ("t_3", "worktree", None), ("t_4", "dir", "relative/path")):
+            self.card(tid, kind=kind, path=path)
+            self.assertEqual(lane.work(self.cfg, self.row("SELECT * FROM tasks WHERE id=?", tid)[0]), "abgelehnt", tid)
+            self.assertEqual(self.status(tid), "blocked")
+        self.assertFalse([c for c in self.calls() if c["argv"][0] == "claim"])
+        self.assertEqual(self.claude_calls(), [])
+        self.assertIn("Arbeitsordnern des Auftragsbretts", self.row("SELECT body FROM task_comments ORDER BY id")[0]["body"])
+
+    def test_a_folder_inside_the_board_is_worked(self):
+        inner = self.root / "workspaces" / "spiel"
+        self.card(kind="dir", path=str(inner))
+        self.say({"ergebnis": "fertig", "text": "Fertig."})
+        self.assertEqual(lane.tick(self.cfg), "fertig")
+
+    def test_claude_gets_a_clean_environment(self):
+        self.card()
+        self.say({"ergebnis": "fertig", "text": "Fertig."})
+        os.environ["WERKSTATT_SSH_PASSWORD"] = "geheim"
+        try:
+            lane.tick(self.cfg)
+        finally:
+            del os.environ["WERKSTATT_SSH_PASSWORD"]
+        env = self.claude_calls()[0]["env"]
+        self.assertNotIn("WERKSTATT_SSH_PASSWORD", env)
+        self.assertNotIn("HERMES_KANBAN_HOME", env, "Claude does not write the board; the runner ends the run")
+        self.assertIn("CLAUDE_CODE_OAUTH_TOKEN", env)
+        self.assertIn("GH_TOKEN", env)
+        for c in self.claude_calls() + self.calls():
+            self.assertNotIn("sk-ant-oat-test", json.dumps(c["argv"]), "a token on argv shows in ps")
+            self.assertNotIn("github_pat_test", json.dumps(c["argv"]))
+
+
+class Restart(Board):
+    def test_a_running_claude_card_at_start_is_given_back(self):
+        self.card(status="running")
+        self.card("t_2", status="running", assignee="qwen")
+        self.assertEqual(lane.release_orphans(self.cfg), ["t_1"])
+        self.assertEqual((self.status("t_1"), self.status("t_2")), ("ready", "running"))
+
+    def test_switched_off_by_default(self):
+        self.assertFalse(lane.config_from_env({})["enabled"])
+        self.assertEqual(lane.config_from_env({})["db"], "/auftragsbrett/kanban/boards/haus/kanban.db")
+
+
+class Unit(unittest.TestCase):
+    def test_the_lane_is_its_own_container_with_its_own_home(self):
+        unit = (TPL / "werkstatt-claudelane.container").read_text()
+        self.assertIn("Environment=WERKSTATT_ROLE=claudelane", unit)
+        self.assertIn("Environment=HERMES_KANBAN_HOME=/auftragsbrett", unit)
+        self.assertRegex(unit, r"(?m)^Tmpfs=/run/laib", "its tokens in its own tmpfs (#44)")
+        vols = dict(l.split("=", 1)[1].rsplit(":", 1)[0].split(":", 1) for l in unit.splitlines() if l.startswith("Volume="))
+        self.assertEqual(vols.get("${DATA_DIR}/werkstatt/claudelane"), "/home/dev", "one ~/.claude.json, one writer")
+        self.assertEqual(vols.get("${DATA_DIR}/auftragsbrett"), "/auftragsbrett")
+        self.assertNotIn("${DATA_DIR}/werkstatt/home", vols)
+        contract = (TPL / "laib.yml").read_text()
+        for src in vols:
+            self.assertRegex(contract, r"(?m)^  - path: " + re.escape(src) + r"\b", f"{src} is mounted but not declared")
+        values = (TPL / "values.example.yml").read_text()
+        for var in set(re.findall(r"\$\{([A-Z_]+)\}", unit)) - {"DATA_DIR"}:
+            self.assertRegex(values, rf"(?m)^{var}:", f"{var} has no value")
+
+    def test_the_image_starts_the_runner_in_its_role(self):
+        entry = (HERE / "entrypoint.sh").read_text()
+        self.assertIn('"claudelane" ]; then', entry)
+        self.assertIn("/opt/werkstatt/claudelane.py", entry)
+        self.assertIn("COPY claudelane.py /opt/werkstatt/claudelane.py", (HERE / "Containerfile").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

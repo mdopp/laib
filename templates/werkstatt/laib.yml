@@ -37,6 +37,8 @@ credentials:                       # logins, keys, sessions, tokens (#1313): an 
 data:
   - path: ${DATA_DIR}/werkstatt/workspace
   - path: ${DATA_DIR}/werkstatt/home           # dev's home (#241): Claude Code's sessions and its own login, dotfiles, history
+  - path: ${DATA_DIR}/werkstatt/claudelane     # the Claude lane's home (ADR 0038): each card's Claude session, resumed when the owner answers
+  - path: ${DATA_DIR}/auftragsbrett            # the Auftragsbrett (ADR 0038): Hermes Kanban's kanban.db, the cards' workspaces and attachments
   - path: ${DATA_DIR}/werkstatt/ssh-host-keys  # sshd's host keys: the app keeps trusting the box after a restore
   - path: ${DATA_DIR}/werkstatt/cache          # ~/.cache: npm, go, pip — rebuilt on demand
     backup: false
