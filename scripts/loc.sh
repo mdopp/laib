@@ -31,7 +31,7 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # 24,307: owner 2026-12-04 („Sollte das wake Word … nicht einfach eine Option … sein?“), ADR 0030's second
 # amendment: box.yml wakeword (okay_nabu, hey_jarvis, hey_mycroft) validated with the assistant's name, the
 # builtins WAKEWORD and WAKEWORD_PHRASE, the hooks' LAIB_WAKEWORD(_PHRASE). The kernel at 24,293 on main, 24,306
-# with it, the cap one above. AWAITING the owner's yes (PR not merged until then).
+# with it, the cap one above. Owner approved the raise 2026-12-04 („Du kannst … auch die Grenze erhöhen“).
 # 24,294: owner decision 2026-12-04, owner approved the raise 2026-12-04 („Ja das hat OK“) (#1330, #1333, one prompt → one page): the small pages under one
 # name, box.yml sites.host, a path each with its own Caddy handle and Authelia rule, BASE_PATH for an
 # app on a path, kind: site (files Caddy serves, no unit), its lint, its registry folder and laib net's
