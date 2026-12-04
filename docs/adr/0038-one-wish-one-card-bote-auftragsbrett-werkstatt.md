@@ -3,7 +3,7 @@
 Applies when you turn a wish of the owner into work for an agent: a page or
 small app built and published from one sentence (epic #1341), a task the
 owner gives on Signal or in Homes, a question a worker has to ask back, a
-worker lane (Qwen on the box, Claude Code), Homes' Box → Aufträge, or the
+worker lane (Qwen on the box, Claude Code), the Homes app's Aufträge, or the
 host the household's small pages live under.
 
 - **Status:** Proposed 2026-12-04, Accepted 2026-12-04 by the owner's
@@ -12,7 +12,10 @@ host the household's small pages live under.
   anpassen müssen, damit solche Anforderungen einfach umzusetzen sind“
   (#1341), option „a“ for the Claude lane, one host with paths („kein
   DNS-Umzug“), the host `apps.<domain>`, and on Homes' part: „bauen wir
-  gerade einen mächtigen Client?“ — Homes stays thin (§4).
+  gerade einen mächtigen Client?“ — Homes stays thin (§4); the interface is
+  the Homes app, not a web page: „ich habe meinen Rechner schon ewig nicht
+  mehr angemacht (für Homes) und die Webseite nutze ich nur noch um die
+  Inbox frei zu geben.“
 - **Builds on:** ADR 0014 (three programs), 0016 (the Bote, Hermes as
   stock), 0032 (agents stay out of the family's data), 0036 (the choice
   card), 0037 (updates apply themselves). **Amends:** `docs/KONZEPT.md`'s
@@ -55,7 +58,7 @@ CLI's commands are the same in v0.23.6.
 | **Auftragsbrett** | Hermes Kanban, stock, in the Werkstatt | holds every task as a card: its context, acceptance criteria, state, comments (the thread), attachments, runs and events | decides anything on the box |
 | **Werkstatt** | the hands | runs the workers: repos, tools, the browser (#1334), Mermaid to SVG | applies a change to the box itself (Werkstatt rule 1) |
 | **Laib** | the only one that changes the box | Inbox, apply, measure, rollback, as today | — |
-| **Homes → Box → Aufträge** | the owner's view (web and app, admins only) | lists cards and the existing Box-Aufgaben, opens one, shows its thread, sends a message, an image or a sketch | holds state or logic of its own (§4) |
+| **Aufträge in the Homes app** | the owner's view (a native screen in mdopp/homes-android, admins only; Homes' server passes it through `/napi`) | lists cards and the existing Box-Aufgaben, opens one, shows its thread, sends a message, an image or a sketch | holds state or logic of its own; decides (§4) |
 
 The owner's words on Signal: only short nudges with a link, „Signal's
 single history gets messy“. The conversation about a card happens on the
@@ -95,24 +98,37 @@ plugin or its config), not a sentence in the SOUL.
   the owner's text, a worker gets no Einblick through a card), and takes
   orders only from cards (§2).
 
-### 4. Homes is a thin view
+### 4. The Homes app is the interface, and it is thin
 
-Owner, 2026-12-04: „bauen wir gerade einen mächtigen Client?“ No. Homes'
-Box → Aufträge is a **view**:
+Owner, 2026-12-04, measured by his own use: „ich habe meinen Rechner schon
+ewig nicht mehr angemacht (für Homes) und die Webseite nutze ich nur noch
+um die Inbox frei zu geben.“ The interface is a native **„Aufträge“
+screen in the Homes app** (mdopp/homes-android), admins only:
 
-- the list of cards and Box-Aufgaben, a card's thread, sending a message,
-  an image or a sketch (finger or S Pen, sent as an image), links to the
-  Inbox;
+- the list of cards and Box-Aufgaben; tap into one; its thread as a chat;
+  send a message, an image, or a sketch drawn with finger or S Pen (sent
+  as an image);
+- „Teilen → an einen Auftrag“ from Android's share sheet: a screenshot, a
+  link or a text goes to a new or an existing card;
 - SVG and images shown as the board holds them: Mermaid is rendered to SVG
-  in the Werkstatt, Homes loads nothing from elsewhere;
-- on a Fold: folded one pane, unfolded the list and the card side by side.
+  in the Werkstatt, the app loads nothing from elsewhere;
+- Fold-aware: folded one pane, unfolded the list and the card side by
+  side;
+- links to Laib's Inbox for every decision.
 
-Homes keeps **no state and no logic** of a card: no status machine, no
-routing, no retry, no worker choice, no summary of its own. The board and
-the workers hold all state and all intelligence; what Homes shows is what
-the board says, and what Homes sends is the owner's message, as he typed
-or drew it. A rule Homes would need to decide something belongs on the
-board or in a worker.
+Homes' server adds only thin `/napi` routes that pass cards and messages
+through to the board (one Laib MCP call each, see the shape below). **No
+web page for now**; a web view may come later if it is needed.
+
+Owner, 2026-12-04: „bauen wir gerade einen mächtigen Client?“ No. The app
+and Homes keep **no state and no logic** of a card: no status machine, no
+routing, no retry, no worker choice, no summary of their own. The board
+and the workers hold all state and all intelligence; what the app shows is
+what the board says, and what it sends is the owner's message, as he
+typed, shared or drew it. A rule the app would need to decide something
+belongs on the board or in a worker. **Decisions stay in Laib's Inbox:**
+`/napi` gets no approve or deny (haus#1); a card that waits for one links
+to the Inbox card.
 
 ### 5. The household's pages live under one host with paths
 
@@ -125,7 +141,7 @@ rule (#1330).
 
 1. **Durchstich:** the board in the Werkstatt, a card filed from Signal,
    a worker's question back to Signal as a nudge with a link, the Homes
-   Aufträge list; #1330 (the `apps.` host), #1333 (the `site` kind),
+   app's Aufträge list (and the `/napi` routes behind it); #1330 (the `apps.` host), #1333 (the `site` kind),
    #1334 (the browser and the look skill).
 2. **Ein Tipp:** #1331 (private images with a read token), #1332 (one
    card: approve merges and installs), #1335 (`laib-app check` measures
@@ -168,11 +184,11 @@ registrable from a plugin for the gateway's dispatcher, so the „plugin
 lane“ of `kanban-worker-lanes.md` would mean patching Hermes; the pull
 runner needs no change to Hermes (ADR 0016 §2).
 
-**Homes reads and writes the board through Laib**, one MCP tool,
+**Homes' `/napi` reads and writes the board through Laib**, one MCP tool,
 `laib_auftrag` (`list`, `show`, `comment`, `attach`, `answer` = comment
 and unblock), a door verb on ADR 0026's pattern: a helper with the board
 folder mounted, running `hermes kanban … --json`, for the hands `homes`
-(the owner's view) and `claude`. Homes keeps its rule „every Laib call is
+(passing through for the app) and `claude`. Homes keeps its rule „every Laib call is
 one MCP tool call“, holds no new token, and shows Box-Aufgaben and cards
 from the same client. Hermes' dashboard REST was weighed and is not the
 interface (see Consequences).
