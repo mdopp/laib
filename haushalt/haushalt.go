@@ -41,6 +41,7 @@ type Call struct {
 	Auftrag string       `json:"auftrag,omitempty"` // the way to the verb's kernel part, as the caller (#1234)
 	Stdin   string       `json:"stdin,omitempty"`   // laib calendar subscribe's address, one line (#1234)
 	Person  string       `json:"person,omitempty"`  // box.yml notify.person: whom laib automat sends its code to (laib#1284)
+	LaibURL string       `json:"laib,omitempty"`    // https://<laib's host>, laib auftrag's links to the Inbox (ADR 0038)
 	Scan    *ScanService `json:"scan,omitempty"`
 	Zuhause *Zuhause     `json:"zuhause,omitempty"` // box.yml zuhause, for laib zuhause (#677)
 	Intake  *Intake      `json:"intake,omitempty"`  // box.yml intake, for laib wish (#797)
@@ -81,7 +82,7 @@ type Env struct {
 	Journal io.Writer
 }
 
-// Run is one verb: scan …, net geraete …, tell …, zuhause …, person_* …, calendar …, aufgabe …, wish …, module …, automat … or messen ….
+// Run is one verb: scan …, net geraete …, tell …, zuhause …, person_* …, calendar …, aufgabe …, wish …, module …, automat …, messen … or auftrag ….
 func Run(ctx context.Context, env *Env, args []string) int {
 	switch {
 	case len(args) > 0 && args[0] == "scan":
@@ -110,8 +111,10 @@ func Run(ctx context.Context, env *Env, args []string) int {
 		return cmdAutomat(ctx, env, args[1:])
 	case len(args) > 0 && args[0] == "messen":
 		return cmdMessen(ctx, env, args[1:])
+	case len(args) > 0 && args[0] == "auftrag":
+		return cmdAuftrag(ctx, env, args[1:])
 	}
-	return env.fail(errors.New("usage: scan … | net geraete … | tell … | zuhause … | person_signal|person_invite|person_pending … | calendar … | aufgabe … | wish … | module … | automat … | messen … (the kernel serves them as laib scan, laib net geraete, laib tell, laib zuhause, laib person …, laib calendar, laib aufgabe, laib wish, laib module, laib automat, laib messen)"))
+	return env.fail(errors.New("usage: scan … | net geraete … | tell … | zuhause … | person_signal|person_invite|person_pending … | calendar … | aufgabe … | wish … | module … | automat … | messen … | auftrag … (the kernel serves them as laib scan, laib net geraete, laib tell, laib zuhause, laib person …, laib calendar, laib aufgabe, laib wish, laib module, laib automat, laib messen, laib auftrag)"))
 }
 
 // Handler serves the door: POST /call with the door's key, GET /health.
@@ -126,8 +129,8 @@ func Handler(key string, laib Laib, bote Bote, gh GitHub, homes Homes) http.Hand
 			http.Error(w, "unauthorized: only laib's verb door calls laib-haushalt", http.StatusUnauthorized)
 			return
 		}
-		var c Call
-		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&c); err != nil {
+		var c Call // up to 40 MiB: laib auftrag haenge-an's 25 MB, base64 (ADR 0038)
+		if err := json.NewDecoder(io.LimitReader(r.Body, 40<<20)).Decode(&c); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}

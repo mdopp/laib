@@ -28,6 +28,11 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
+# 24,421: ADR 0038 stage 1 piece B (laib_auftrag, 2026-12-04), owner approved 2026-12-04 (all caps lifted
+# for the ADR 0038 build, cleanup afterwards): the verb auftrag and its kernel part in the table, their MCP
+# schema and card words, the door's stdin and Laib's address for it, and auftrag_kern: hermes kanban in a
+# helper container of the Bote's pinned image with the board mounted (only Hermes reads its schema, and only
+# the kernel runs podman). The kernel at 24,306 on main, 24,420 with it.
 # 24,307: owner 2026-12-04 („Sollte das wake Word … nicht einfach eine Option … sein?“), ADR 0030's second
 # amendment: box.yml wakeword (okay_nabu, hey_jarvis, hey_mycroft) validated with the assistant's name, the
 # builtins WAKEWORD and WAKEWORD_PHRASE, the hooks' LAIB_WAKEWORD(_PHRASE). The kernel at 24,293 on main, 24,306
@@ -140,7 +145,7 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # operator 3,303: ADR 0036: a choice card sent back with „nachdenken“ gets three times the steps on the same model (3 lines), the
 # card's proposals count as the ones a session filed (2 lines); 3,299 before, 3,302 with it, the cap one
 # above; owner approved 2026-11-28 („1+2 ja jetzt“)
-budget kernel 24307 cmd internal
+budget kernel 24421 cmd internal
 budget operator 3303 operator
 # the skills' scripts (#839): the deterministic steps that left the Operator's Go, Python run by
 # its runner, their own line so they are counted and not hidden in the Operator's; laibskill.py,
@@ -211,7 +216,11 @@ budget notify 660 notify        # laib-notify: the watchdog ping and the owner's
 # haushalt 2,087: owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“: laib
 # messen (homes ADR 0006), its arguments and rules, the request to Homes' /intern/messen, the wait for the
 # phone and the outcome in one sentence; 1,868 → 2,086, the cap raised by the lines that came in, no more
-budget haushalt 2087 haushalt    # laib-haushalt: scan and net geraete, 480; tell (#676); zuhause, person signal (#677); wish (#797); a module's wish and its stand (#1038); module aus (#1036); calendar, person invite and pending, aufgabe (#1234); automat (homes ADR 0004 §3); messen (homes ADR 0006)
+# haushalt 2,533: ADR 0038 stage 1 piece B (laib_auftrag, 2026-12-04), owner approved 2026-12-04 (all caps lifted for the ADR 0038 build, cleanup afterwards):
+# laib auftrag — its eight actions, the board's answers mapped to the contract's German fields (state,
+# lane, thread, choices, context gauge, files), today's Box-Aufgaben and open proposals beside the
+# cards, a run's ergebnis (frage | gescheitert, laib#1349), every refusal one sentence; 2,086 → 2,532, the cap raised by the lines that came in, no more
+budget haushalt 2533 haushalt    # laib-haushalt: scan and net geraete, 480; tell (#676); zuhause, person signal (#677); wish (#797); a module's wish and its stand (#1038); module aus (#1036); calendar, person invite and pending, aufgabe (#1234); automat (homes ADR 0004 §3); messen (homes ADR 0006); auftrag (ADR 0038)
 # lease 1,300: set by the owner, mdopp, 2026-10-26, on #677 ("a+b"): the lease leaves the kernel
 # as its own program (the llama template's policy proxy and GPU lease, ADR 0011, 0027), reversing
 # 2026-10-17's "lease stays" (ADR 0005); 1,076 lines in the kernel, 1,154 with its own MCP client

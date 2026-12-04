@@ -72,7 +72,7 @@ Aus `internal/state` (die `policy.yml`, die `laib init` schreibt, und die Hände
 |---|---|---|---|---|---|
 | `bote` | propose | alle bis zur Stufe | — | — | policy.yml |
 | `claude` | apply | alle bis zur Stufe | — | 8h | policy.yml |
-| `homes` | apply | `status`, `inbox`, `journal`, `restart`, `person_invite`, `person_pending`, `person_signal`, `calendar`, `zuhause`, `scan`, `note`, `tell`, `aufgabe`, `wish`, `module`, `auslastung`, `befunde` | `zuhause`, `people.*.signal` | — | policy.yml |
+| `homes` | apply | `status`, `inbox`, `journal`, `restart`, `person_invite`, `person_pending`, `person_signal`, `calendar`, `zuhause`, `scan`, `note`, `tell`, `aufgabe`, `wish`, `module`, `auslastung`, `befunde`, `auftrag` | `zuhause`, `people.*.signal` | — | policy.yml |
 | `human` | destroy | alle bis zur Stufe | — | — | policy.yml |
 | `laib` | propose | `backup`, `diag` | — | — | policy.yml |
 | `notify` | propose | `diag`, `updates`, `inbox`, `note` | — | — | policy.yml |
@@ -399,3 +399,4 @@ Je Vorlage: `archiv` 4, `bote` 6, `frage` 1, `homes` 13, `kalender` 1, `scan` 7.
 |---|---|
 | `bindung bote bote-hermes.container fremder Ordner `${DATA_DIR}/auftragsbrett`` | das Auftragsbrett (ADR 0038): ein Ordner, den Bote und Werkstatt gemeinsam beschreiben (Hermes' Kanban-Datenbank), ohne Port und ohne Schlüssel; keine Familiendaten darin (DATA.md Zeile 37, oben unter daten) |
 | `secret bote BOTE_LDAP_PASSWORD` | ein Lesekonto in LLDAP wie die von vaultwarden und jellyfin: der Bote liest nur, wer in der Gruppe admins ist, damit nur Admins Aufträge anlegen; kein Schreibrecht, keine Passwörter |
+| `hand homes` | Homes bekommt das Verb auftrag (ADR 0038): es liest und schreibt das Auftragsbrett, das nur Texte des Owners und der Arbeiter hält, nichts der Familie; es ändert die Box nicht und entscheidet nichts (keine Freigabe, keine Ablehnung), Homes ruft es nur für einen Admin; der Kern-Teil läuft im Hilfscontainer ohne Netz mit nur dem Brett eingehängt. |

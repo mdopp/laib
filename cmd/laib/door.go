@@ -47,6 +47,7 @@ type doorCall struct {
 	Auftrag string      `json:"auftrag,omitempty"` // the kernel part's way back, as the caller (mcp.Auftrag, #1234)
 	Stdin   string      `json:"stdin,omitempty"`   // laib calendar subscribe's address, its one line (#495); laib automat schreiben's YAML
 	Person  string      `json:"person,omitempty"`  // box.yml notify.person, a login: whom laib automat sends its code to (laib#1284)
+	LaibURL string      `json:"laib,omitempty"`    // laib auftrag's links to the Inbox (ADR 0038)
 	Scan    *doorScan   `json:"scan,omitempty"`
 	Zuhause any         `json:"zuhause,omitempty"` // box.yml zuhause, for laib zuhause only (#677)
 	Intake  *doorIntake `json:"intake,omitempty"`  // box.yml intake, for laib wish only (#797)
@@ -99,6 +100,11 @@ func door(ctx context.Context, env *cliEnv, prog, tier string, argv []string) in
 	case "automat": // the code goes to the owner (laib#1284); schreiben's YAML on stdin (homes ADR 0004 §3)
 		if len(argv) > 1 && argv[1] == "schreiben" && !slices.Contains(argv, "--yaml") && (!env.MCP || env.In != nil) {
 			call.Stdin, _ = bufio.NewReader(env.Stdin()).ReadString(0) // to the end
+		}
+	case "auftrag": // haenge-an's bytes, base64 (ADR 0038)
+		call.LaibURL = "https://" + st.Box.Laib.Host + "." + st.Box.Domain
+		if slices.Contains(argv, "haenge-an") && (!env.MCP || env.In != nil) {
+			call.Stdin, _ = bufio.NewReader(env.Stdin()).ReadString(0)
 		}
 	case "wish":
 		call.Intake = &doorIntake{Repo: st.Box.Intake.Repo, Label: inbox.WishLabel(st), Domain: st.Box.Domain}

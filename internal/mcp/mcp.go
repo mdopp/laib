@@ -245,7 +245,7 @@ func Call(ctx context.Context, env *cli.Env, st *state.State, hand, name string,
 		action = append(SplitArgs(s), "")[0]
 	}
 	switch {
-	case v.Door:
+	case v.Door, v.Behind == "auftrag": // the board is not the box's state (ADR 0038)
 	case v.Tier == "read" && verbName != "skill" && verbName != "template" && verbName != "session",
 		slices.Contains(readActions[verbName], action):
 		Mu.RLock()

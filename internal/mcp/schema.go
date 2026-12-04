@@ -128,6 +128,15 @@ var mcpParams = map[string][]mcpParam{
 		{name: "person", typ: "string", flag: "--person", desc: "wem die Abschlussmeldung gilt (box.yml people); leer: notify.person"},
 		{name: "fuer", typ: "string", flag: "--fuer", enum: []string{"person", "haushalt"}, desc: "start: wem der Stapel gehört; person: nur der Person in person, die anderen in der Familie sehen ihn nicht; leer: dem Haushalt"},
 		{name: "stapel", typ: "string", flag: "--stapel", desc: "redo: der Stapel, JJJJ-MM-TTThh-mm-ss"}},
+	"auftrag": {{name: "action", typ: "string", enum: []string{"liste", "zeige", "anhang", "neu", "schreibe", "antworte", "haenge-an", "arbeiter"}, required: true,
+		desc: "liste: die Aufträge, die Box-Aufgaben von heute und die offenen Freigaben; zeige: ein Auftrag mit seinem Verlauf; anhang: eine Datei des Auftrags (base64); neu: ein Auftrag für Qwen 4; schreibe, antworte: eine Zeile von dir, eine Rückfrage geht damit weiter; haenge-an: eine Datei (base64 in stdin); arbeiter: wer daran arbeitet"},
+		{name: "id", typ: "string", flag: "--id", desc: "der Auftrag, seine id aus liste"},
+		{name: "anhang", typ: "string", flag: "--anhang", desc: "anhang: die Nummer der Datei aus zeige"},
+		{name: "titel", typ: "string", flag: "--titel", desc: "neu: was zu tun ist, eine Zeile"},
+		{name: "text", typ: "string", flag: "--text", desc: "neu: der Wunsch ausführlich; schreibe: deine Zeile"},
+		{name: "wahl", typ: "string", flag: "--wahl", desc: "antworte: die gewählte Antwort, wie sie der Arbeiter angeboten hat"},
+		{name: "name", typ: "string", flag: "--name", desc: "haenge-an: der Dateiname"}, {name: "typ", typ: "string", flag: "--typ", desc: "haenge-an: der MIME-Typ, z. B. image/png"},
+		{name: "auf", typ: "string", flag: "--auf", enum: []string{"qwen", "claude"}, desc: "arbeiter: qwen (Qwen 4 auf der Box, belegt die Grafikkarte) oder claude (Claude Code, verlässt das Haus)"}},
 	"aufgabe": {{name: "action", typ: "string", enum: []string{"list", "zeigen", "add", "erledigt", "zurueckstellen"}, required: true,
 		desc: "list: die offenen Box-Aufgaben; zeigen: eine; add: eine neue (ops, claude, Homes); erledigt, zurueckstellen: abhaken oder die Erinnerung verschieben (Menschen, claude, Homes)"},
 		{name: "id", typ: "string", desc: "zeigen, erledigt, zurueckstellen: die Nummer der Aufgabe"},
@@ -179,7 +188,7 @@ func mcpSchema(st *state.State, verb string) map[string]any {
 	if verb == "write" {
 		props["stdin"] = map[string]any{"type": "string", "description": "der Inhalt der Datei"}
 	}
-	if desc, ok := map[string]string{"calendar": "subscribe: die Kalender-Adresse (https:// oder webcal://); sie kommt in keiner Antwort vor", "automat": "schreiben: das YAML, statt yaml"}[verb]; ok {
+	if desc, ok := map[string]string{"calendar": "subscribe: die Kalender-Adresse (https:// oder webcal://); sie kommt in keiner Antwort vor", "automat": "schreiben: das YAML, statt yaml", "auftrag": "haenge-an: die Datei, base64, höchstens 25 MB"}[verb]; ok {
 		props["stdin"] = map[string]any{"type": "string", "description": desc}
 	}
 	return map[string]any{"type": "object", "properties": props, "required": required}

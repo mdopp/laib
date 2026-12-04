@@ -259,3 +259,5 @@ aenderungen:
     grund: "das Auftragsbrett (ADR 0038): ein Ordner, den Bote und Werkstatt gemeinsam beschreiben (Hermes' Kanban-Datenbank), ohne Port und ohne Schlüssel; keine Familiendaten darin (DATA.md Zeile 37, oben unter daten)"
   - fakt: "secret bote BOTE_LDAP_PASSWORD"
     grund: "ein Lesekonto in LLDAP wie die von vaultwarden und jellyfin: der Bote liest nur, wer in der Gruppe admins ist, damit nur Admins Aufträge anlegen; kein Schreibrecht, keine Passwörter"
+  - fakt: hand homes
+    grund: "Homes bekommt das Verb auftrag (ADR 0038): es liest und schreibt das Auftragsbrett, das nur Texte des Owners und der Arbeiter hält, nichts der Familie; es ändert die Box nicht und entscheidet nichts (keine Freigabe, keine Ablehnung), Homes ruft es nur für einen Admin; der Kern-Teil läuft im Hilfscontainer ohne Netz mit nur dem Brett eingehängt."

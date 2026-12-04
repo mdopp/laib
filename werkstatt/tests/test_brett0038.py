@@ -145,7 +145,7 @@ class Lease(unittest.TestCase):
         self.assertEqual(http.calls[-1], ("DELETE", {"holder": "werkstatt"}))
 
     def test_a_card_someone_else_holds_is_a_sentence_and_no_lease(self):
-        # Ablauf L-90
+        # Ablauf L-93
         http = FakeLease((200, {"state": "ready", "holder": "stimme"}), (409, {"holder": "stimme", "expires_at": 1796400000}))
         lease = arbeiter.Lease("http://p", "k", http=http)
         ok, why = lease.take("qwen4-35b-a3b")

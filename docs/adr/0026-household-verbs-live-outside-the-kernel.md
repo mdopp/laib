@@ -132,3 +132,18 @@ It needs no kernel part and no Auftrag; the kernel only waits longer for
 it at the door (up to 10 minutes for the person's yes, one for the
 result). laib-haushalt refuses every hand but `claude` and `human` itself
 (ADR 0022 amendment 2026-12-03).
+
+## Note (ADR 0038): auftrag
+
+`auftrag` (2026-12-04) is a door verb of tier `propose`: the Auftragsbrett,
+Hermes Kanban's board in `${DATA_DIR}/auftragsbrett`, for Homes' app (the
+`homes` hand, which calls it only for an admin), the Werkstatt (`claude`)
+and humans; laib-haushalt refuses every other hand. laib-haushalt checks
+and words the verb (`liste`, `zeige`, `anhang`, `neu`, `schreibe`,
+`antworte`, `haenge-an`, `arbeiter`) and adds today's Box-Aufgaben and the
+open proposals as links to Laib, never a decision. The board's schema is
+Hermes', so its kernel part `auftrag_kern` runs `hermes kanban --board
+haus` in a helper container of the Bote's pinned `HERMES_IMAGE` per call —
+the board mounted, `--network none`, removed after — and only the
+commands the verb uses, or reads one file of the board (an attachment).
+The board is not the box's state: neither part takes laib's lock.

@@ -501,10 +501,18 @@ Und am Ende steht auf der Karte genau eins: „fertig“ mit einem Satz, eine Fr
 Und antwortet der Owner auf der Karte, arbeitet Claude in derselben Unterhaltung weiter und bekommt nur die neue Nachricht.
 Und eine Karte, deren Ordner nicht dem Brett gehört, lehnt die Werkstatt ab, bevor Claude etwas tut.
 
-### L-90 „Auftrag: …“ auf Signal wird eine Karte auf dem Auftragsbrett der Werkstatt
+### L-93 „Auftrag: …“ auf Signal wird eine Karte auf dem Auftragsbrett der Werkstatt
 Wenn ein Admin der Box dem Boten im direkten Chat auf Signal schreibt „Auftrag: Bau ein Weltraumspiel“,
 Dann legt der Bote ohne das Sprachmodell eine Karte auf dem Auftragsbrett an und antwortet in einer Zeile: „Auftrag t_… angelegt: „Bau ein Weltraumspiel“ …“ mit dem Link in die Homes-App.
 Und ein Arbeiter der Werkstatt nimmt die Karte auf Qwen 4; ist die Grafikkarte belegt, arbeitet er auf dem Hausmodell und sagt das auf der Karte.
 Und fragt der Arbeiter etwas oder ist er fertig, schreibt der Bote genau eine Zeile in diesen Chat, mit dem Link zur Karte; die Unterhaltung selbst steht in der Homes-App.
 Und endet ein Lauf ohne Abschluss oder Frage, steht auf der Karte, was passiert ist und was als Nächstes zu tun ist.
 Und wer kein Admin ist, in einer Gruppe oder nicht auf Signal schreibt, bekommt einen freundlichen Satz und keine Karte.
+
+### L-91 Der Owner sieht und beantwortet seine Aufträge in der Homes-App
+Wenn ein Admin in der Homes-App die Aufträge öffnet,
+Dann sieht er jede Karte des Auftragsbretts mit ihrem Stand (bereit, läuft, Rückfrage, Prüfung, fertig, blockiert), wer daran arbeitet (Qwen 4 oder Claude), dazu die Box-Aufgaben von heute und die offenen Freigaben – diese beiden als Link zu Laib, wo sie entschieden werden; die App gibt nichts frei.
+Und öffnet er eine Karte, sieht er ihren Verlauf – seinen Wunsch, die Zeilen und Dateien der Arbeiter, eine Rückfrage mit ihren Antworten zum Antippen – und wie voll ihr Kontext ist.
+Und eine Zeile, eine Antwort oder eine Datei von ihm landet auf der Karte; eine Karte, die gefragt hat, geht damit weiter.
+Und hängt er die Karte zu Claude oder zurück zu Qwen 4 um, sagt die Antwort, was das heißt: Qwen belegt die Grafikkarte, Claude verlässt das Haus.
+Und geht etwas nicht, sagt ein deutscher Satz, was zu tun ist; die rohe Antwort des Bretts steht im Tagebuch.
