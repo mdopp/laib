@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.45.0](https://github.com/mdopp/laib/compare/v2.44.0...v2.45.0) (2026-12-04)
+
+
+### Features
+
+* **render:** the small pages under one name (sites.host), a path each, and sites without a container ([#1344](https://github.com/mdopp/laib/issues/1344)) ([eae1863](https://github.com/mdopp/laib/commit/eae18638da67c08950154b2568af19869c4e3efc))
+* **template:** the wake word is „Okay Nabu“, Hey Mycroft retired (ADR 0030 amendment) ([#1329](https://github.com/mdopp/laib/issues/1329)) ([d9d684c](https://github.com/mdopp/laib/commit/d9d684c26f61af0c38fa95547d295ea68fb737ef))
+* **werkstatt:** a headless browser that starts, laib-app look and mermaid ([#1334](https://github.com/mdopp/laib/issues/1334)) ([#1343](https://github.com/mdopp/laib/issues/1343)) ([7e182ed](https://github.com/mdopp/laib/commit/7e182ed5cc6a3273e93b8fb69629b76b73ed7e32))
+
 ## [2.44.0](https://github.com/mdopp/laib/compare/v2.43.1...v2.44.0) (2026-12-04)
 
 
