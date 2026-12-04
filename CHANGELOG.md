@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.46.0](https://github.com/mdopp/laib/compare/v2.45.0...v2.46.0) (2026-12-04)
+
+
+### Features
+
+* **werkstatt:** the Claude lane works the Auftragsbrett's claude cards (ADR 0038) ([#1349](https://github.com/mdopp/laib/issues/1349)) ([1929476](https://github.com/mdopp/laib/commit/1929476a80892e7653c66a567ab1813ab478c837))
+
 ## [2.45.0](https://github.com/mdopp/laib/compare/v2.44.0...v2.45.0) (2026-12-04)
 
 
