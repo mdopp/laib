@@ -114,7 +114,21 @@ screen in the Homes app** (mdopp/homes-android), admins only:
   in the Werkstatt, the app loads nothing from elsewhere;
 - Fold-aware: folded one pane, unfolded the list and the card side by
   side;
-- links to Laib's Inbox for every decision.
+- links to Laib's Inbox for every decision;
+- **who works on it**, per card: Qwen 4 on the box or Claude Code. The
+  switch is a board operation (the card is reassigned to the other lane);
+  the app only sends it, and the card says the effect: Qwen 4 takes the
+  GPU window (the voice answers slower meanwhile), Claude leaves the
+  house and uses the subscription;
+- **how full the card's context is**: tokens used against the worker's
+  window, and when Hermes compressed it, as a gauge; the board or the
+  worker reports the numbers, the app only draws them;
+- **dictation**: a microphone button that records and transcribes with
+  the box's own Whisper, so the voice stays in the house (Android's
+  keyboard dictation works anyway);
+- **attachments**: photos, screenshots, files (PDF and others) and links,
+  by a button and by Android's share sheet; they land on the card, where
+  the worker reads them.
 
 Homes' server adds only thin `/napi` routes that pass cards and messages
 through to the board (one Laib MCP call each, see the shape below). **No
@@ -184,6 +198,28 @@ registrable from a plugin for the gateway's dispatcher, so the „plugin
 lane“ of `kanban-worker-lanes.md` would mean patching Hermes; the pull
 runner needs no change to Hermes (ADR 0016 §2).
 
+**What Hermes Kanban already gives the app's per-card parts** (read in
+v0.22.2's code, not tried on the box):
+
+- *Reassign:* `hermes kanban assign <id> <profile>` and `reassign <id>
+  <profile> --reclaim` (a running card is released first), and `set-model`
+  for a model override on the next dispatch. The lane switch is one of
+  these, through `laib_auftrag`.
+- *Context accounting:* the board keeps none. `task_runs` has `summary`
+  and `metadata`, no token columns; `tasks.session_id` is the session that
+  *created* the card, not the worker's. Hermes' sessions count tokens and
+  its compressor marks compressions (`agent/context_compressor*.py`), and
+  v0.23.6 speaks of „the card's session“, but a run → session link was not
+  found in v0.22.2. So the gauge needs a report: the worker writes
+  `tokens`, `window`, `compressed_at` into its run's metadata (heartbeat or
+  terminating call), and the Claude runner reads them from `claude -p
+  --output-format json`. Unverified until stage 3.
+- *Attachments:* `hermes kanban attach <id> <file>` (also the
+  `kanban_*` tools and the dashboard), stored under the board's
+  `attachments/<task id>/`, 25 MB per file, read by the worker by absolute
+  path. A link is a comment. „In the card's workspace“ means there; a
+  worker that needs it in the repo copies it.
+
 **Homes' `/napi` reads and writes the board through Laib**, one MCP tool,
 `laib_auftrag` (`list`, `show`, `comment`, `attach`, `answer` = comment
 and unblock), a door verb on ADR 0026's pattern: a helper with the board
@@ -231,5 +267,11 @@ interface (see Consequences).
   workers execute through the assigned profile's gateway owner“); the
   Bote's pin moves only by ADR 0037's way, and the board's shape is
   re-checked when it does.
+- Where the app's dictation reaches Whisper: Stimme's Whisper speaks
+  Wyoming, not HTTP; Homes needs a small path to it (its own Wyoming
+  client, or Home Assistant's STT) — to be chosen when the screen is
+  built.
+- How a worker reports its context fill (above), and whether v0.23.6
+  links a run to its session so the board could report it itself.
 - The two trial tasks pi must be measured against are named in the stage-3
   ticket.
