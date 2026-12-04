@@ -13,14 +13,14 @@ written down.
 |---|---|---|---|
 | **Laib** | the control plane: state repo, plan/apply/converge, proxy, SSO, DNS, model role, backup, journal, inbox, `/mcp` | `mdopp/laib` | one binary, user service |
 | **Operator** | the box's admin agent: watches, inspects, corrects inside the envelope, escalates, writes the morning report (ADR 0013) | `mdopp/laib` `operator/` | template `operator` |
-| **Bote** | the agent you talk to: Signal (later Matrix, Telegram), the Sprechen field in Homes; house and questions for everyone, the box for the admin's number only; one memory shared by everyone who talks to it, not kept apart per person (#884); approves nothing (ADR 0016, #778, #863) | Hermes, stock, configured by a template | template `bote` |
+| **Bote** | the agent you talk to: Signal (later Matrix, Telegram), the Sprechen field in Homes; house and questions for everyone, the box for the admin's number only; one memory shared by everyone who talks to it, not kept apart per person (#884); approves nothing (ADR 0016, #778, #863); files the owner's wishes as cards on the Auftragsbrett and nudges him with a link, no conversation about a card on Signal (ADR 0038) | Hermes, stock, configured by a template | template `bote` |
 | **Homes** | the surface: pages and cards, companion API for the phone, push, favorites, energy, the memory library (ADR 0014) | `mdopp/homes` | template `homes` |
 | **Homes-Android** | the phone: TWA of Homes plus native widgets and the quick-settings tile | `mdopp/homes-android` | app |
 | **Home Assistant** | the house brain: devices, automations, Assist (intents, timers, media via Music Assistant) | upstream | template `home-assistant` |
 | **Stimme** | the Wyoming set Assist speaks: wake word, Whisper, the Martin voice (ADR 0015); the wake word is the pretrained „Hey Mycroft“ (ADR 0030) | household registry | templates |
 | **Frage** | search + summary for "was ist …": Assist's conversation agent and a Bote tool | household registry (~300 lines) | template `frage` |
 | **llama** | the model role: router, policy proxy, lease, embeddings (ADR 0011) | `mdopp/laib` template | template `llama` |
-| **Werkstatt** | where things get built: pi, Claude Code, autoloop, tickets, transcripts | `mdopp/laib` `werkstatt/` | template `werkstatt` |
+| **Werkstatt** | where things get built: the Auftragsbrett (Hermes Kanban, one card per wish, ADR 0038) and its workers (Qwen 4 on the box first, Claude Code as escalation lane), pi until a worker passes its trial, autoloop, tickets, transcripts | `mdopp/laib` `werkstatt/` | template `werkstatt` |
 | **Household registry** | every template the family uses, one Git repo with `laib template lint` in CI | `mdopp/laib-templates` | files |
 
 Retired: ServiceBay (one migration), Solaris as an agent (its memory lives
@@ -49,7 +49,7 @@ surface, the web chat as a primary surface.
 | resident | family through Homes | read | see status cards | change the box |
 | bote | the Bote | read + propose | read box state and journal; propose; everything in the house via HA; Frage; escalate, which lands with the owner as a Box-Aufgabe (#863) | approve; file a ticket in a repo |
 | ops | the Operator | apply | all of class 1 and 2 (ADR 0013) inside the envelope | remove, reboot, public routes, secrets, tokens |
-| pi | the Werkstatt's local coder | propose | propose template updates and values | apply |
+| pi | the Werkstatt's local coder, retired once a board worker passes the same trial (ADR 0038) | propose | propose template updates and values | apply |
 | claude | Claude in the Werkstatt | apply, TTL | everything ops may, plus writing templates and migrations | class 3 |
 | human | you, in the Inbox or on the host shell | destroy | everything | — |
 
@@ -111,7 +111,8 @@ claude) may approve a proposal that is not human-class and not its own
 - **Claude:** through the Werkstatt as `claude`; receives the Operator's escalations
   with `laib context`; answers come back as PRs, journal lines and, via
   the Bote, on Signal.
-- **pi:** Werkstatt tickets labelled `pi:ready`; proposes, never applies;
+- **Auftragsbrett workers (ADR 0038):** cards on the board in the Werkstatt; Qwen 4 on the box first, Claude Code for what it cannot finish; they end every card with done, a reason or a question, and a change to the box ends in a Laib proposal.
+- **pi:** (until a board worker passes its trial, ADR 0038) Werkstatt tickets labelled `pi:ready`; proposes, never applies;
   a ticket it cannot finish gets `needs-claude`. Inside the Werkstatt,
   `laib` is a shell command (laibctl over the MCP, token from a 0600 file)
   for pi, Claude Code and a human alike.

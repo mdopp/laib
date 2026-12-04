@@ -1,0 +1,219 @@
+# ADR 0038 — One wish, one card: the Bote, the Auftragsbrett, the Werkstatt
+
+Applies when you turn a wish of the owner into work for an agent: a page or
+small app built and published from one sentence (epic #1341), a task the
+owner gives on Signal or in Homes, a question a worker has to ask back, a
+worker lane (Qwen on the box, Claude Code), Homes' Box → Aufträge, or the
+host the household's small pages live under.
+
+- **Status:** Proposed 2026-12-04, Accepted 2026-12-04 by the owner's
+  decisions of that day.
+- **Deciders:** the owner (mdopp), 2026-12-04: „Schlage vor, was wir
+  anpassen müssen, damit solche Anforderungen einfach umzusetzen sind“
+  (#1341), option „a“ for the Claude lane, one host with paths („kein
+  DNS-Umzug“), the host `apps.<domain>`, and on Homes' part: „bauen wir
+  gerade einen mächtigen Client?“ — Homes stays thin (§4).
+- **Builds on:** ADR 0014 (three programs), 0016 (the Bote, Hermes as
+  stock), 0032 (agents stay out of the family's data), 0036 (the choice
+  card), 0037 (updates apply themselves). **Amends:** `docs/KONZEPT.md`'s
+  rows for the Bote, the Werkstatt and pi.
+
+## Context
+
+The owner has two wishes that turn out to be one system:
+
+1. **One prompt, one page.** „Erstelle ein Weltraumspiel und veröffentliche
+   es auf der Box“ should end in a page that runs, measured, after one tap
+   (epic #1341, tickets #1330–#1340). Today it takes a Strato record, a
+   GitHub merge, a package made public and an Inbox approval.
+2. **A chat that makes tasks.** The owner says what he wants; it becomes a
+   task that is worked off with its own context; he can talk with each task
+   while it runs and afterwards.
+
+What exists: the Bote (Hermes, stock, ADR 0016) on Signal; the Werkstatt
+with pi and Claude Code, the autoloop and GitHub tickets; Laib's Inbox and
+Box-Aufgaben; Homes' Box page. What is missing is a place where a task
+lives with its context, state and history, which several workers can take
+and which the owner can see and answer. Signal is not that place: it has
+one history per chat, and several tasks talking at once make it a mess.
+
+Hermes ships that place: Kanban (`hermes kanban`, the `kanban_*` tools, a
+dispatcher in the gateway, notify subscriptions per chat, goal-mode
+workers judged against the card's acceptance criteria). Measured on
+2026-12-04 against the upstream repo: it is in the tag the Bote runs,
+v0.22.2 (`hermes_cli/kanban*.py`, `tools/kanban_tools.py`,
+`gateway/kanban_watchers_*.py`, docs `kanban*.md`, `goals.md`), and the
+CLI's commands are the same in v0.23.6.
+
+## Decision
+
+### 1. Roles
+
+| Who | Is | Does | Never |
+|---|---|---|---|
+| **Bote** | the mouth | takes a wish on Signal and files it as a card; sends short nudges with a link („Auftrag #12 fragt: … · <link>“, „Auftrag #12 fertig · <link>“) | holds a conversation about a card on Signal; works a card |
+| **Auftragsbrett** | Hermes Kanban, stock, in the Werkstatt | holds every task as a card: its context, acceptance criteria, state, comments (the thread), attachments, runs and events | decides anything on the box |
+| **Werkstatt** | the hands | runs the workers: repos, tools, the browser (#1334), Mermaid to SVG | applies a change to the box itself (Werkstatt rule 1) |
+| **Laib** | the only one that changes the box | Inbox, apply, measure, rollback, as today | — |
+| **Homes → Box → Aufträge** | the owner's view (web and app, admins only) | lists cards and the existing Box-Aufgaben, opens one, shows its thread, sends a message, an image or a sketch | holds state or logic of its own (§4) |
+
+The owner's words on Signal: only short nudges with a link, „Signal's
+single history gets messy“. The conversation about a card happens on the
+card, in Homes.
+
+### 2. One card per wish
+
+A wish becomes one card with: the owner's sentence, the context the worker
+needs (repo, files, links, what was tried), acceptance criteria that can be
+measured (for a page: `laib-app check` exits 0, the look skill's screenshot
+on a phone viewport, no console error), its state, and its history. A card
+that ends in a change to the box ends in a Laib proposal; the card links
+to the Inbox card and waits for it, and Laib's result comes back to the
+card (#1332: one wish, one card, approve merges and installs).
+
+**Build orders only from the owner's number.** The Bote files a card only
+for a message from the owner's verified Signal number (`ADMIN_NUMBER`); for
+anyone else it answers that it cannot. The check is code (the Bote's
+plugin or its config), not a sentence in the SOUL.
+
+### 3. Workers
+
+- **Qwen 4 on the box first.** Trial 2026-12-04: pi with Qwen 4 nearly
+  finished a seven-file change (two tests red at the end); Qwen 3.6 gave up
+  or answered wrong. A Hermes profile lane on the box's model is the
+  default assignee.
+- **Claude Code is the escalation lane**, through a lane of its own on the
+  board (owner's option „a“, over Hermes calling the Claude API: strongest
+  for code, and the existing subscription pays for it). A card moves to it
+  when the Qwen lane blocks or gives up, or when the owner assigns it.
+- **pi is retired** once a Hermes worker on the box passes the same two
+  trial tasks of 2026-12-04 at least as well. Until then pi and the
+  autoloop stay as they are.
+- **Every worker** works until the acceptance criteria are green (goal
+  mode), always ends with a sentence — done, failed with the reason, or a
+  question — never touches the family's data (ADR 0032: the board holds
+  the owner's text, a worker gets no Einblick through a card), and takes
+  orders only from cards (§2).
+
+### 4. Homes is a thin view
+
+Owner, 2026-12-04: „bauen wir gerade einen mächtigen Client?“ No. Homes'
+Box → Aufträge is a **view**:
+
+- the list of cards and Box-Aufgaben, a card's thread, sending a message,
+  an image or a sketch (finger or S Pen, sent as an image), links to the
+  Inbox;
+- SVG and images shown as the board holds them: Mermaid is rendered to SVG
+  in the Werkstatt, Homes loads nothing from elsewhere;
+- on a Fold: folded one pane, unfolded the list and the card side by side.
+
+Homes keeps **no state and no logic** of a card: no status machine, no
+routing, no retry, no worker choice, no summary of its own. The board and
+the workers hold all state and all intelligence; what Homes shows is what
+the board says, and what Homes sends is the owner's message, as he typed
+or drew it. A rule Homes would need to decide something belongs on the
+board or in a worker.
+
+### 5. The household's pages live under one host with paths
+
+Owner: one host, paths under it, no DNS move. The host is a box.yml value
+and is **`apps.<domain>`** (owner, 2026-12-04): `apps.dopp.cloud/<name>/`.
+One Strato record, once; each page or app is a path with its own login
+rule (#1330).
+
+### 6. Stages
+
+1. **Durchstich:** the board in the Werkstatt, a card filed from Signal,
+   a worker's question back to Signal as a nudge with a link, the Homes
+   Aufträge list; #1330 (the `apps.` host), #1333 (the `site` kind),
+   #1334 (the browser and the look skill).
+2. **Ein Tipp:** #1331 (private images with a read token), #1332 (one
+   card: approve merges and installs), #1335 (`laib-app check` measures
+   the page), #1336 (preview at home first, public as a second card).
+3. **Verlässliche Arbeiter:** full context on every card, the check loop
+   (goal mode against the criteria), a skill „which question → which
+   command“, the hand-off from Qwen to Claude, Qwen 4's vision part for
+   screenshots and sketches.
+4. **Betrieb:** #1337 (visits counted), #1338 (public writes limited),
+   #1339 (own groups), #1340 (the scaffold's look and states).
+
+## Shapes this ADR proposes (to be measured in stage 1)
+
+These follow from the decision; none is built or measured on the box yet.
+
+**The board and the two containers.** The board is a folder on the box,
+`${DATA_DIR}/werkstatt/brett`, mounted into the Werkstatt and into
+`bote-hermes` at the same path, `HERMES_KANBAN_HOME` set in both. Hermes
+supports this as its multi-gateway posture: one gateway owns the
+dispatcher (the Werkstatt's, `kanban.dispatch_in_gateway: true`; workers
+must run where the tools are), every other sets it `false` (the Bote's)
+and only delivers the notifications for the subscriptions of its own
+profile — so a card filed from Signal is subscribed to the owner's chat
+and its `blocked`/`done` reaches him through the Bote. What crosses a
+container boundary is one SQLite file (WAL) and its attachments folder,
+on the same host and filesystem; no port, no token. Both run the same
+Hermes tag (the schema migrates). The Werkstatt installs Hermes from the
+same tag as the Bote's image (PyPI's `hermes-agent` stops at 0.19.0).
+
+**The Claude lane** uses the stock path for an assignee that is not a
+Hermes profile: the dispatcher leaves such a card in `ready`
+(`skipped_nonspawnable`, „a control-plane lane that pulls via
+`claim_task`“). A small runner in the Werkstatt (a script, the autoloop's
+size) polls `hermes kanban list --assignee claude --status ready --json`,
+`claim`s one with a TTL as long as its maximum run, runs `claude -p` in
+the claimed workspace with `hermes kanban context <id>` as the prompt,
+and ends the run with `hermes kanban complete`, `block` (a question) or
+`comment` + `block` (failed, with the reason). Hermes' `spawn_fn` is not
+registrable from a plugin for the gateway's dispatcher, so the „plugin
+lane“ of `kanban-worker-lanes.md` would mean patching Hermes; the pull
+runner needs no change to Hermes (ADR 0016 §2).
+
+**Homes reads and writes the board through Laib**, one MCP tool,
+`laib_auftrag` (`list`, `show`, `comment`, `attach`, `answer` = comment
+and unblock), a door verb on ADR 0026's pattern: a helper with the board
+folder mounted, running `hermes kanban … --json`, for the hands `homes`
+(the owner's view) and `claude`. Homes keeps its rule „every Laib call is
+one MCP tool call“, holds no new token, and shows Box-Aufgaben and cards
+from the same client. Hermes' dashboard REST was weighed and is not the
+interface (see Consequences).
+
+## Consequences
+
+- The Bote gains one mount and one config value, no fork, no glue beyond
+  the owner-number check (ADR 0016 §2's threshold holds).
+- A card's text, from the owner, goes to the box's model, and on
+  escalation to Claude, a cloud model; nothing of the family's is on a
+  card (`docs/DATA.md` flow 37).
+- Hermes' own dashboard (`hermes dashboard`, Kanban tab) is the
+  Werkstatt's power view for whoever works at the board, not the owner's
+  interface: its plugin routes are unauthenticated by design (it binds to
+  loopback), a non-loopback bind needs its own login beside Authelia, it
+  can delete, reassign and terminate, its chat is a terminal over a
+  WebSocket, its look is not the household's and its words are English.
+  It may be reached through an SSH tunnel to the Werkstatt; it is not
+  routed.
+- pi's ticket loop (`pi:ready`, `needs-claude`) is replaced by cards once
+  §3's trial is passed; until then both run, and a GitHub ticket stays the
+  place for work on the repos themselves.
+
+### Not decided
+
+- Whether two Hermes homes sharing one board deliver notifications to the
+  right gateway only (both run the profile `default`; the notifier claims
+  an event atomically, and a Werkstatt gateway without a Signal adapter
+  must not claim the Bote's). To measure first in stage 1; if it fails,
+  the Werkstatt's gateway runs under another profile name, or the nudges
+  go through bote-notify (`POST /mitteilung`, ADR 0016 #441) and the Bote
+  only files cards.
+- The file owners: Hermes' image runs as uid 10000, the Werkstatt's user
+  is 1000; the shared folder needs one writer group or `HERMES_UID`.
+- Whether a gateway with no messaging platform runs in the Werkstatt as
+  the dispatch owner (the standalone `hermes kanban daemon` is deprecated).
+- Whether `hermes kanban heartbeat` extends a CLI claim's TTL, which the
+  Claude runner relies on for runs longer than its claim.
+- v0.23.6 runs workers inside the assigned profile's gateway („canonical
+  workers execute through the assigned profile's gateway owner“); the
+  Bote's pin moves only by ADR 0037's way, and the board's shape is
+  re-checked when it does.
+- The two trial tasks pi must be measured against are named in the stage-3
+  ticket.
