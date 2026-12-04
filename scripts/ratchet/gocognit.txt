@@ -2,10 +2,10 @@
 # written by `scripts/ratchet.py --update`; lowered in the PR that fixes one, raised only with --accept
 # total 50
 54 automat/automat.go: automat.Server
-64 cmd/laib/operator.go: main.cmdOperator
+62 cmd/laib/operator.go: main.cmdOperator
 38 cmd/laib/pause.go: main.cmdPause
 53 cmd/laib/secret.go: main.cmdSecret
-42 cmd/laib/token.go: main.cmdToken
+38 cmd/laib/token.go: main.cmdToken
 32 disk/disk.go: disk.Cmd
 32 disk/hardware.go: disk.smartFindings
 149 internal/apply/apply.go: apply.Run
@@ -31,7 +31,7 @@
 63 internal/registry/lint.go: registry.LintTemplate
 46 internal/registry/lint.go: registry.lintHostWrites
 36 internal/registry/lint.go: registry.lintMounts
-37 internal/registry/template.go: registry.TemplateCmd
+36 internal/registry/template.go: registry.TemplateCmd
 32 internal/render/net.go: render.Net
 33 internal/render/render.go: render.Render
 51 internal/render/render.go: render.caddyfile

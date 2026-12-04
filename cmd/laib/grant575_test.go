@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"io"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -96,5 +99,66 @@ func TestAnOldBoxGetsTheNewDefaultVerbsAsOneProposal(t *testing.T) {
 	}
 	if code := inbox.Propose(ctx, env, []string{"--grant", "kiosk", "inbox", "der Kiosk zeigt den Eingang"}); code != cli.ExitOK {
 		t.Fatalf("CLI --grant: exit %d", code)
+	}
+}
+
+// #1365: a box from before has bote, pi and resident without a verb list —
+// every read and propose verb. The default sync gives each the defaults'
+// list as one proposal a human decides, said as „nur noch“; approved, the
+// hand reaches only that.
+// Ablauf L-96
+func TestAnOldBoxsUnlistedHandsAreNarrowedByOneProposal(t *testing.T) {
+	env, _ := testBox(t)
+	ctx := context.Background()
+	pol := filepath.Join(env.Paths.State, "policy.yml")
+	old := state.DefaultPolicy
+	for _, hand := range []string{"resident", "pi", "bote"} {
+		i := strings.Index(old, "\n  "+hand+": {")
+		j := i + 1 + strings.Index(old[i+1:], "\n")
+		ceiling := "propose"
+		if hand == "resident" {
+			ceiling = "read"
+		}
+		old = old[:i] + "\n  " + hand + ": {ceiling: " + ceiling + "}" + old[j:]
+	}
+	os.WriteFile(pol, []byte(old), 0o644)
+	if err := proposal.CommitDirty(ctx, env.Paths.State, "human:test"); err != nil {
+		t.Fatal(err)
+	}
+	st, err := cli.LoadState(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(mcp.Tools(st, "bote"), func(tl map[string]any) bool { return tl["name"] == "laib_look" }) {
+		t.Fatal("the old bote hand does not reach look: the box is not the old one")
+	}
+	env.Actor = "laib"
+	p, err := inbox.ProposeDefaults(ctx, env, st)
+	if err != nil || p == nil || p.Class != "human" {
+		t.Fatalf("%v %+v", err, p)
+	}
+	for _, want := range []string{"bote nur noch (status, diag, inbox, journal, note, escalate, propose, wish, aufgabe, person_signal, scan)", "pi nur noch (status,", "resident nur noch (status)"} {
+		if !strings.Contains(p.Reason, want) {
+			t.Errorf("the reason %q does not say %q", p.Reason, want)
+		}
+	}
+	if diff := proposal.Diff(ctx, env.Paths.State, p); strings.Count(diff, "\n+  ") != 3 || strings.Count(diff, "\n-  ") != 3 {
+		t.Fatalf("not exactly the three hands' lines:\n%s", diff)
+	}
+	human := &cliEnv{Actor: "human:test", Paths: env.Paths, Out: io.Discard, ErrOut: io.Discard}
+	if code := inbox.Approve(ctx, human, []string{strconv.Itoa(p.ID)}); code != cli.ExitOK {
+		t.Fatalf("approve: exit %d", code)
+	}
+	st, _ = cli.LoadState(env)
+	for hand, pin := range map[string][]string{"bote": pinnedHands["bote"].Verbs, "pi": pinnedHands["pi"].Verbs, "resident": {"status"}} {
+		if got := st.Policy.Hands[hand].Verbs; !slices.Equal(got, pin) {
+			t.Errorf("%s after the approval: %v, want %v", hand, got, pin)
+		}
+	}
+	if out, code := mcp.Call(ctx, env, st, "bote", "laib_look", map[string]any{"args": "whoami -- id"}); code != cli.ExitRefused {
+		t.Errorf("the narrowed bote looked: exit %d %s", code, out)
+	}
+	if again, _ := inbox.ProposeDefaults(ctx, env, st); again != nil {
+		t.Errorf("asked again after the approval: #%d %s", again.ID, again.Reason)
 	}
 }

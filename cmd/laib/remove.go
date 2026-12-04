@@ -11,7 +11,6 @@ import (
 	"github.com/mdopp/laib/internal/apply"
 	"github.com/mdopp/laib/internal/cli"
 	"github.com/mdopp/laib/internal/envelope"
-	"github.com/mdopp/laib/internal/proposal"
 	"github.com/mdopp/laib/internal/state"
 	"github.com/mdopp/laib/internal/sysd"
 )
@@ -23,9 +22,6 @@ import (
 func cmdRemove(ctx context.Context, env *cliEnv, args []string) int {
 	if len(args) != 1 {
 		return env.Fail(errors.New("usage: laib remove <service>"))
-	}
-	if proposal.Hand(env.Actor) != "human" {
-		return cli.Refused(env, "only a human removes a service")
 	}
 	name := args[0]
 	st, svc, err := envelope.LoadSvc(env, name)

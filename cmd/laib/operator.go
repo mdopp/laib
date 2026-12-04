@@ -11,7 +11,6 @@ import (
 	"github.com/mdopp/laib/internal/diag"
 	"github.com/mdopp/laib/internal/journal"
 	"github.com/mdopp/laib/internal/policy"
-	"github.com/mdopp/laib/internal/proposal"
 	"github.com/mdopp/laib/internal/render"
 	"github.com/mdopp/laib/internal/secrets"
 	"github.com/mdopp/laib/internal/state"
@@ -39,9 +38,6 @@ func cmdOperator(ctx context.Context, env *cliEnv, args []string) int {
 		fmt.Fprintf(env.W(), "operator: enabled=%v model=%s url=%s\n", on, st.Box.Operator.Model, st.ModelURL())
 		return cli.ExitOK
 	case "enable", "disable":
-		if proposal.Hand(env.Actor) != "human" {
-			return cli.Refused(env, "only a human enables or disables the operator")
-		}
 		// the diagnostician (#860, ADR 0019): at ceiling propose it looks and proposes, nothing more
 		if !policy.Allowed(st.Policy, "ops", "propose") {
 			return env.Fail(errors.New("policy.yml: the ops hand needs ceiling propose or apply for the operator"))

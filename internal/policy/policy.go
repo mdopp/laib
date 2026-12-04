@@ -182,17 +182,18 @@ func list(h *state.Hand, paths bool) *[]string {
 }
 
 // Missing names, per built-in hand, the verbs (or with paths the path
-// grants) state.DefaultPolicy gives it that cur lacks (#575, #598). It only
-// ever adds: a hand without a verb list may already use every verb and
-// propose every path (a list would narrow it), a hand the owner removed
-// stays removed, a hand the owner added is no built-in.
+// grants) state.DefaultPolicy gives it that cur lacks (#575, #598). A hand
+// with a verb list only gains; one without a list that the defaults give
+// one gets all of it, which narrows it (#1365); a hand without a list in
+// the defaults either stays as it is, a hand the owner removed stays
+// removed, a hand the owner added is no built-in.
 func Missing(cur state.Policy, paths bool) map[string][]string {
 	var def state.Policy
 	yaml.Unmarshal([]byte(state.DefaultPolicy), &def)
 	out := map[string][]string{}
 	for name, h := range def.Hands {
 		have, ok := cur.Hands[name]
-		if !ok || len(have.Verbs) == 0 {
+		if !ok || len(have.Verbs) == 0 && len(h.Verbs) == 0 {
 			continue
 		}
 		for _, v := range *list(&h, paths) {
@@ -206,8 +207,9 @@ func Missing(cur state.Policy, paths bool) map[string][]string {
 
 // Grant adds verbs (or with paths path grants) to one hand's one-line list in
 // policy.yml's text: a line edit, every comment and every other line stays.
-// A missing paths list is added to the hand's line; a hand not on one line,
-// one without a verb list, or an edit that would change anything else is refused.
+// A missing list is added to the hand's line — a verb list narrows a hand
+// that had none (#1365; laib propose --grant refuses that before); a hand
+// not on one line, or an edit that would change anything else, is refused.
 func Grant(text []byte, hand string, paths bool, items ...string) ([]byte, error) {
 	key := map[bool]string{false: "verbs", true: "paths"}[paths]
 	locs := regexp.MustCompile(`(?m)^[ \t]+`+regexp.QuoteMeta(hand)+`:[ \t]*\{[^}\n]*\}`).FindAllIndex(text, -1)
@@ -217,10 +219,8 @@ func Grant(text []byte, hand string, paths bool, items ...string) ([]byte, error
 	line, add := string(text[locs[0][0]:locs[0][1]]), strings.Join(items, ", ")
 	if m := regexp.MustCompile(`\b` + key + `:[ \t]*\[[^\]\n]*`).FindStringIndex(line); m != nil {
 		line = line[:m[1]] + ", " + add + line[m[1]:]
-	} else if paths {
-		line = line[:len(line)-1] + ", paths: [" + add + "]}"
 	} else {
-		return nil, fmt.Errorf("policy.yml: hand %q has no verb list to add to", hand)
+		line = line[:len(line)-1] + ", " + key + ": [" + add + "]}"
 	}
 	out := slices.Concat(text[:locs[0][0]], []byte(line), text[locs[0][1]:])
 	var before, after state.Policy

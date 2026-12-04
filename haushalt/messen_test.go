@@ -121,17 +121,6 @@ func TestMessenSaysANoAndNoAnswer(t *testing.T) {
 	}
 }
 
-// §4: only claude and humans ask; every other hand is refused before Homes hears anything.
-func TestMessenOnlyForTheWerkstattAndHumans(t *testing.T) {
-	for _, actor := range []string{"homes", "homes:anna", "bote:signal", "ops", "pi", "resident", "haushalt"} {
-		f := &fakeHomes{status: "gemessen"}
-		env, _, errb, _ := messenEnv(t, actor, f)
-		if code := Run(context.Background(), env, []string{"messen", "anna", "netinfo"}); code != exitRefused || !strings.Contains(errb.String(), "nur die Werkstatt") || len(f.posted) != 0 {
-			t.Errorf("%s: exit %d %s, Homes asked %d times", actor, code, errb, len(f.posted))
-		}
-	}
-}
-
 // §2, §3: a kind off the list, a list, range or wildcard, a missing or a
 // stray target, a bad port or time never reach Homes; Homes' own refusal
 // (a rule, nobody, the 31st) is passed on in its words.

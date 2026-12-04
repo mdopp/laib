@@ -9,7 +9,6 @@ import (
 
 	"github.com/mdopp/laib/internal/cli"
 	"github.com/mdopp/laib/internal/journal"
-	"github.com/mdopp/laib/internal/proposal"
 	"github.com/mdopp/laib/internal/sysd"
 )
 
@@ -31,9 +30,6 @@ func binDir() string {
 func cmdSelf(ctx context.Context, env *cliEnv, args []string) int {
 	if len(args) < 1 || args[0] != "rollback" {
 		return env.Fail(errors.New("usage: laib self rollback"))
-	}
-	if proposal.Hand(env.Actor) != "human" {
-		return cli.Refused(env, "self rollback is the human's verb")
 	}
 	dir := binDir()
 	bins := []string{"laib"}

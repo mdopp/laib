@@ -8,7 +8,6 @@ import (
 
 	"github.com/mdopp/laib/internal/cli"
 	"github.com/mdopp/laib/internal/journal"
-	"github.com/mdopp/laib/internal/proposal"
 	"github.com/mdopp/laib/internal/token"
 )
 
@@ -44,9 +43,6 @@ func cmdToken(_ context.Context, env *cliEnv, args []string) int {
 		if len(args) != 2 {
 			return env.Fail(errors.New("usage: laib token revoke <id>"))
 		}
-		if proposal.Hand(env.Actor) != "human" {
-			return cli.Refused(env, "only a human revokes tokens")
-		}
 		if err := store.Revoke(args[1]); err != nil {
 			return env.Fail(err)
 		}
@@ -56,9 +52,6 @@ func cmdToken(_ context.Context, env *cliEnv, args []string) int {
 	case "mint":
 		if len(args) < 2 {
 			return env.Fail(errors.New("usage: laib token mint <hand>"))
-		}
-		if proposal.Hand(env.Actor) != "human" {
-			return cli.Refused(env, "only a human mints tokens")
 		}
 		hand := args[1]
 		h, ok := st.Policy.Hands[hand]

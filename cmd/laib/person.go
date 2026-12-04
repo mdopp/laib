@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/mdopp/laib/internal/apply"
@@ -22,6 +23,11 @@ import (
 // pending (#1234); these are their kernel parts, the account and the read
 // that need LLDAP's admin password, which the door never hands over.
 const personTool = "person.py"
+
+// inviteArgs: the six words, joined by NUL, checked before the tool with LLDAP's
+// admin password (#1364): the tool's login pattern, names without control
+// characters (NUL is one), an email without blanks, none read as an option.
+var inviteArgs = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,31}\x00[^-\p{C}][^\p{C}]{0,63}\x00([^-\p{C}][^\p{C}]{0,63})?\x00[^-@\s\p{Z}\p{C}][^@\s\p{Z}\p{C}]{0,63}@[^@\s\p{Z}\p{C}]{1,190}\.[^@\s\p{Z}\p{C}]{1,63}\x00(family|admins|-)\x00[01]$`)
 
 // runPerson runs the tool and decodes its last output line; a refusal is
 // the tool's German sentence.
@@ -59,8 +65,8 @@ func runPerson(ctx context.Context, env *cliEnv, v any, args ...string) error {
 // answer as it gave it. Admins are invited by a human only, whoever asks
 // laib-haushalt: the caller is the Auftrag's.
 func cmdPersonInviteKern(ctx context.Context, env *cliEnv, args []string) int {
-	if len(args) != 6 || args[0] == "" || args[1] == "" || args[3] == "" || args[5] != "0" && args[5] != "1" {
-		return env.Fail(errors.New("usage: laib person_invite_kern <user> <first> <last> <email> <family|admins|-> <0|1>"))
+	if len(args) != 6 || !inviteArgs.MatchString(strings.Join(args, "\x00")) {
+		return cli.Refused(env, "Login, Name oder E-Mail lassen sich so nicht einladen: Login aus a-z, 0-9, . _ - (höchstens 32), Namen ohne Steuerzeichen (höchstens 64), eine E-Mail ohne Leerzeichen")
 	}
 	if args[4] == "admins" && !policy.IsHuman(proposal.Hand(env.Actor)) {
 		return cli.Refused(env, "Admins lädt nur ein Mensch an der Konsole ein (laib person invite "+args[0]+" … --group admins): ein Admin-Zugang ist mehr als ein neuer Bewohner")

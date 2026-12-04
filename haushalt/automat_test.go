@@ -121,11 +121,6 @@ func TestAutomatSendsTheCodeToTheOwnerNeverToTheAgent(t *testing.T) {
 	if _, errs, code, _ := runAutomat("claude", "", y, bote, "schreiben"); code != exitRefused || !strings.Contains(errs, "notify.person") || len(*calls) != n {
 		t.Fatalf("without an owner to send to, nothing reaches the Automat: %q %d", errs, code)
 	}
-	for _, actor := range []string{"bote", "ops", "homes", "haushalt"} {
-		if _, errs, code, _ := runAutomat(actor, "mdopp", "", bote, "automationen"); code != exitRefused || !strings.Contains(errs, "Werkstatt") {
-			t.Errorf("%s may not use laib automat: %q %d", actor, errs, code)
-		}
-	}
 	if _, errs, code, _ := runAutomat("human:mdopp", "mdopp", "", Bote{}, "automationen"); code != exitRefused || !strings.Contains(errs, "kein Automat") {
 		t.Errorf("without a Bote's Automat: %q %d", errs, code)
 	}

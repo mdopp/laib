@@ -60,7 +60,7 @@ Durchgezogene Pfeile sind die einzigen erlaubten Wege. Kein Programm der Schicht
 | Familienmitglied | Konto in LLDAP, Anmeldung über Authelia, zweiter Faktor von außen | Homes, die eigenen Bausteine-Konten, eigene Daten | läuft |
 | Admin (Besitzer) | wie oben, Gruppe admins, Box-Seite nur im Heimnetz, zweiter Faktor | freigeben, Schlüssel eintragen, Einblicke erteilen; nicht: fremde Archive lesen | läuft |
 | Gast | Einladungslink mit geheimem Wort oder geteiltes Album | genau die eine App oder das eine Album | läuft |
-| Hand (Agent oder Programm) | eigenes Token mit Ablauf, Stufe in policy.yml (Tabelle „Hände und Stufen“) | bis zu ihrer Stufe: lesen, vorschlagen, im Rahmen anwenden; nie sich selbst freigeben | läuft |
+| Hand (Agent oder Programm) | eigenes Token mit Ablauf, Stufe in policy.yml (Tabelle „Hände und Stufen“) | bis zu ihrer Stufe, und wo policy.yml eine Verbliste nennt (Bote, pi, Homes, …), nur deren Verben: lesen, vorschlagen, im Rahmen anwenden; nie sich selbst freigeben | läuft |
 | Dienst (Baustein) | eigenes Dienstkonto beim anderen Dienst, Schlüssel nur in secrets.age (Tabelle „Geheimnisse“) | nur was er fachlich braucht (z. B. Homes liest Paperless nur lesend) | läuft |
 | Programm in einer Tresor-Sitzung | kurzlebiger Schlüssel, den die Person beim Öffnen pro Programm erteilt | nur seine Bereiche (z. B. Stammbaum: Beziehungen lesen und schreiben), endet beim Sperren | geplant ([archiv#68](https://github.com/mdopp/archiv/issues/68)) |
 
@@ -70,15 +70,15 @@ Aus `internal/state` (die `policy.yml`, die `laib init` schreibt, und die Hände
 
 | Hand | Stufe bis | Verben | Pfade | Ablauf | Quelle |
 |---|---|---|---|---|---|
-| `bote` | propose | alle bis zur Stufe | — | — | policy.yml |
+| `bote` | propose | `status`, `diag`, `inbox`, `journal`, `note`, `escalate`, `propose`, `wish`, `aufgabe`, `person_signal`, `scan` | — | — | policy.yml |
 | `claude` | apply | alle bis zur Stufe | — | 8h | policy.yml |
 | `homes` | apply | `status`, `inbox`, `journal`, `restart`, `person_invite`, `person_pending`, `person_signal`, `calendar`, `zuhause`, `scan`, `note`, `tell`, `aufgabe`, `wish`, `module`, `auslastung`, `befunde` | `zuhause`, `people.*.signal` | — | policy.yml |
 | `human` | destroy | alle bis zur Stufe | — | — | policy.yml |
 | `laib` | propose | `backup`, `diag` | — | — | policy.yml |
 | `notify` | propose | `diag`, `updates`, `inbox`, `note` | — | — | policy.yml |
 | `ops` | apply | alle bis zur Stufe | — | — | policy.yml |
-| `pi` | propose | alle bis zur Stufe | — | — | policy.yml |
-| `resident` | read | alle bis zur Stufe | — | — | policy.yml |
+| `pi` | propose | `status`, `diag`, `auslastung`, `befunde`, `plan`, `inspect`, `read`, `look`, `logs`, `journal`, `context`, `state`, `planned`, `backups`, `net`, `inbox`, `template`, `version`, `updates`, `propose`, `note`, `escalate`, `wish`, `automat` | — | — | policy.yml |
+| `resident` | read | `status` | — | — | policy.yml |
 | `werkstatt` | read | `session` | — | — | policy.yml |
 | `haushalt` | propose | `propose`, `aufgabe`, `inbox` | `zuhause`, `people.*.signal`, `services/homes/values.yml:MODULE_AUS` | — | fest im Code |
 | `lease` | apply | `status`, `pause`, `resume`, `note` | — | — | fest im Code |
@@ -356,6 +356,7 @@ Je Vorlage: `archiv` 4, `bote` 6, `frage` 1, `homes` 13, `kalender` 1, `scan` 7.
 | Fall | Was die Grenzen bewirken |
 |---|---|
 | ein Baustein hat eine Sicherheitslücke | er sieht nur seine eigenen Daten und Ordner; kein Host, keine fremden Schlüssel, kein Tresor |
+| eine fremde Nachricht lenkt den Boten | seine Hand reicht nur ihre Liste (Status, Befunde, Inbox, Journal, Notiz, Eskalation, Vorschlag, Wunsch, Box-Aufgabe, Signal-Nummer, Scan); kein Blick in Dienste, keine Logs, keine Sicherung, kein Holen der Register; freigeben nie (#1365). Auf einer Box von vorher wird die Hand erst mit der Freigabe des Vorschlags „nur noch (…)“ so eng |
 | Homes wird übernommen | der Angreifer hat Homes' Dienstkonten (meist lesend) und Homes' Hand (vorschlagen, nicht freigeben); keine Tresore, kein Host (nach |
 | ein Archiv-Programm hat einen Fehler | nur seine Bereiche, nur solange die Person den Tresor offen hat; Nachrichten bleiben für den Stammbaum unerreichbar |
 | eine Registry oder ein Changelog ist manipuliert | der Updater liefert höchstens falsche Angaben; der Kern fragt nie selbst im Netz und prüft Prüfsumme und Signatur vor dem Vorschlag und noch einmal vor dem Einspielen selbst (#1233) |

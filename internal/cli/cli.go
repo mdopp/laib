@@ -186,7 +186,11 @@ type Verb struct {
 	// write laib-haushalt may not do itself; it runs only on that verb's
 	// Auftrag, as its caller, and is no tool and no shell verb
 	Behind string
+	Hands  []string // the only hands it is for, over MCP and at the shell (#1366); none: all its tier reaches
 }
+
+// For says whether the verb is for hand.
+func (v Verb) For(hand string) bool { return len(v.Hands) == 0 || slices.Contains(v.Hands, hand) }
 
 // Guard is every verb's front door (#590): --help or -h shows the usage and
 // runs nothing; a verb with Flags refuses one it does not take before it

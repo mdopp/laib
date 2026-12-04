@@ -92,12 +92,12 @@ func TestStateShowsTheRepoAsOnMainWithSecretsRedacted(t *testing.T) {
 		t.Errorf("json: %s", out.String())
 	}
 
-	// the default hands reach it by their ceiling, without a policy edit
+	// the default hands reach it by their ceiling or their verbs, without a policy edit
 	st, err := cli.LoadState(env)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, hand := range []string{"claude", "pi", "ops", "bote"} {
+	for _, hand := range []string{"claude", "pi", "ops"} {
 		var names []string
 		for _, tl := range mcp.Tools(st, hand) {
 			names = append(names, tl["name"].(string))

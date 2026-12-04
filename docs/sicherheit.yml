@@ -103,7 +103,7 @@ identitaeten:
     stand: {status: läuft}
   - wer: Hand (Agent oder Programm)
     wie: eigenes Token mit Ablauf, Stufe in policy.yml (Tabelle „Hände und Stufen“)
-    darf: "bis zu ihrer Stufe: lesen, vorschlagen, im Rahmen anwenden; nie sich selbst freigeben"
+    darf: "bis zu ihrer Stufe, und wo policy.yml eine Verbliste nennt (Bote, pi, Homes, …), nur deren Verben: lesen, vorschlagen, im Rahmen anwenden; nie sich selbst freigeben"
     stand: {status: läuft}
   - wer: Dienst (Baustein)
     wie: eigenes Dienstkonto beim anderen Dienst, Schlüssel nur in secrets.age (Tabelle „Geheimnisse“)
@@ -208,6 +208,8 @@ schichtregeln:
 wasPassiert:
   - fall: ein Baustein hat eine Sicherheitslücke
     folge: er sieht nur seine eigenen Daten und Ordner; kein Host, keine fremden Schlüssel, kein Tresor
+  - fall: eine fremde Nachricht lenkt den Boten
+    folge: "seine Hand reicht nur ihre Liste (Status, Befunde, Inbox, Journal, Notiz, Eskalation, Vorschlag, Wunsch, Box-Aufgabe, Signal-Nummer, Scan); kein Blick in Dienste, keine Logs, keine Sicherung, kein Holen der Register; freigeben nie (#1365). Auf einer Box von vorher wird die Hand erst mit der Freigabe des Vorschlags „nur noch (…)“ so eng"
   - fall: Homes wird übernommen
     folge: der Angreifer hat Homes' Dienstkonten (meist lesend) und Homes' Hand (vorschlagen, nicht freigeben); keine Tresore, kein Host (nach #1245)
   - fall: ein Archiv-Programm hat einen Fehler
