@@ -85,7 +85,10 @@ if [ "${WERKSTATT_ROLE:-ssh}" = "autoloop" ]; then
 fi
 if [ "${WERKSTATT_ROLE:-ssh}" = "claudelane" ]; then
   # ADR 0038: Claude Code works the Auftragsbrett's claude cards, one at a time
-  exec su dev -c "python3 /opt/werkstatt/claudelane.py"
+  # the board is shared with Hermes' uid 10000 through the group brett (ADR 0038, werkstatt-brett):
+  # what this lane writes there (comments, workspaces, the -wal) stays the group's
+  werkstatt-brett teilen >/dev/null || echo "werkstatt: the Auftragsbrett's folder is not all the group's" >&2
+  exec su dev -c "umask 002; exec python3 /opt/werkstatt/claudelane.py"
 fi
 # pi in the browser (#384, werkstatt-pi-web), on pi.<domain> behind Authelia.
 # Its values go to a 0600 file in this tmpfs, never on argv or into the
@@ -99,6 +102,20 @@ if [ -n "${WERKSTATT_DOMAIN:-}" ] && [ -n "${LAIB_PI_TOKEN:-}" ]; then
     su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin bash -lc werkstatt-pi-web" \
       || echo "werkstatt: WARNING: pi-web-ui ended, starting it again in 5s" >&2
     sleep 5
+  done) &
+fi
+# The Auftragsbrett (ADR 0038, werkstatt-brett): the board folder shared with the Bote's Hermes
+# (uid 10000) made the group 10000's again (dev is a member), then this container's Hermes gateway,
+# which owns the board's dispatcher and starts the lane qwen's workers. Its values go to a 0600 file
+# in this tmpfs, never on argv; the gateway runs as dev with umask 002, kept running like pi-web.
+if [ -d /auftragsbrett ]; then
+  werkstatt-brett teilen >/dev/null || echo "werkstatt: WARNING: the Auftragsbrett's folder is not shared with the Bote (werkstatt-brett teilen)" >&2
+  printf 'MODEL_URL=%s\nMODEL_KEY=%s\nMODEL_LEASE=%s\nBRETT_PRESET=%s\n' "${MODEL_URL:-}" "${MODEL_KEY:-}" "${MODEL_LEASE:-}" "${BRETT_PRESET:-}" > /run/laib/brett.env
+  chmod 600 /run/laib/brett.env && chown dev:dev /run/laib/brett.env
+  (while true; do
+    su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin bash -lc 'umask 002; exec werkstatt-brett gateway'" \
+      || echo "werkstatt: WARNING: the Auftragsbrett's gateway ended, starting it again in 10s" >&2
+    sleep 10
   done) &
 fi
 # Claude Code's Remote Control sessions, one per checkout with a CLAUDE.md

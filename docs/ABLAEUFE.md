@@ -494,3 +494,11 @@ Dann nimmt die Werkstatt sie, eine nach der anderen, und Claude Code arbeitet in
 Und am Ende steht auf der Karte genau eins: „fertig“ mit einem Satz, eine Frage (mit Antworten zum Antippen, wenn es eine Wahl ist) oder „gescheitert“ mit Grund und nächstem Schritt – auch wenn Claude zu lange braucht oder nicht antwortet.
 Und antwortet der Owner auf der Karte, arbeitet Claude in derselben Unterhaltung weiter und bekommt nur die neue Nachricht.
 Und eine Karte, deren Ordner nicht dem Brett gehört, lehnt die Werkstatt ab, bevor Claude etwas tut.
+
+### L-90 „Auftrag: …“ auf Signal wird eine Karte auf dem Auftragsbrett der Werkstatt
+Wenn ein Admin der Box dem Boten im direkten Chat auf Signal schreibt „Auftrag: Bau ein Weltraumspiel“,
+Dann legt der Bote ohne das Sprachmodell eine Karte auf dem Auftragsbrett an und antwortet in einer Zeile: „Auftrag t_… angelegt: „Bau ein Weltraumspiel“ …“ mit dem Link in die Homes-App.
+Und ein Arbeiter der Werkstatt nimmt die Karte auf Qwen 4; ist die Grafikkarte belegt, arbeitet er auf dem Hausmodell und sagt das auf der Karte.
+Und fragt der Arbeiter etwas oder ist er fertig, schreibt der Bote genau eine Zeile in diesen Chat, mit dem Link zur Karte; die Unterhaltung selbst steht in der Homes-App.
+Und endet ein Lauf ohne Abschluss oder Frage, steht auf der Karte, was passiert ist und was als Nächstes zu tun ist.
+Und wer kein Admin ist, in einer Gruppe oder nicht auf Signal schreibt, bekommt einen freundlichen Satz und keine Karte.

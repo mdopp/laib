@@ -159,6 +159,10 @@ daten:
     liegen: restic jede Nacht auf der Datenplatte, mit Probe
     wer: Kern; Kopie außer Haus nur anhängend (ADR 0033)
     stand: {status: Lücke, notiz: Kopie außer Haus fehlt, issues: ["1128", "438"]}
+  - daten: Aufträge an die Werkstatt (Auftragsbrett, ADR 0038)
+    liegen: "ein Ordner, den Bote und Werkstatt teilen (${DATA_DIR}/auftragsbrett, eine Gruppe für beide), gesichert"
+    wer: "die Admins (nur sie legen Karten an, der Bote prüft es im Code, nicht im Prompt); die Arbeiter der Werkstatt, ohne Familiendaten und ohne Einblick; bei Claude verlässt die Karte das Haus. Der Bote schickt nur Kennung, Titel und Link zurück"
+    stand: {status: läuft}
 
 schichtregeln:
   - titel: Schicht 0 · Laib
@@ -250,4 +254,8 @@ offen:
 
 # The trace of PRs whose facts changed with no effect on the concept: fakt is
 # the name the gate prints, grund why nothing here changes.
-aenderungen: []
+aenderungen:
+  - fakt: "bindung bote bote-hermes.container fremder Ordner `${DATA_DIR}/auftragsbrett`"
+    grund: "das Auftragsbrett (ADR 0038): ein Ordner, den Bote und Werkstatt gemeinsam beschreiben (Hermes' Kanban-Datenbank), ohne Port und ohne Schlüssel; keine Familiendaten darin (DATA.md Zeile 37, oben unter daten)"
+  - fakt: "secret bote BOTE_LDAP_PASSWORD"
+    grund: "ein Lesekonto in LLDAP wie die von vaultwarden und jellyfin: der Bote liest nur, wer in der Gruppe admins ist, damit nur Admins Aufträge anlegen; kein Schreibrecht, keine Passwörter"

@@ -15,6 +15,14 @@ Environment=HA_TOKEN=${HA_TOKEN}
 # loopback with notify's bearer; the plugin is there only while Paperless answers (post-deploy)
 Environment=NOTIFY_TOKEN=${NOTIFY_TOKEN}
 Environment=ABLAGE_URL=http://127.0.0.1:8645/ablage
+# The Auftragsbrett (ADR 0038): the Werkstatt's board folder, at the same path as there. This gateway does
+# not dispatch (the Werkstatt's does); laib-auftrag files the admins' cards on the board haus and its
+# notifier delivers their nudges, one line with the card's link (pre-start's locales)
+Volume=${DATA_DIR}/auftragsbrett:/auftragsbrett:z
+Environment=HERMES_KANBAN_HOME=/auftragsbrett
+Environment=HERMES_KANBAN_BOARD=haus
+Environment=HERMES_KANBAN_DISPATCH_IN_GATEWAY=false
+Environment=AUFTRAG_LINK=https://www.${DOMAIN}/auftraege
 Exec=gateway run
 AutoUpdate=registry
 

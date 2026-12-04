@@ -15,6 +15,12 @@ Environment=LAIB_WERKSTATT_TOKEN=${WERKSTATT_TOKEN}
 Environment=LAIB_MCP_URL=http://host.containers.internal:5900/mcp
 Environment=MODEL_URL=${MODEL_URL}
 Environment=MODEL_KEY=${MODEL_KEY}
+# the Auftragsbrett (ADR 0038): this container's Hermes gateway owns the board's dispatcher; its
+# workers (the lane qwen) take the GPU lease as the holder werkstatt for BRETT_PRESET
+Environment=MODEL_LEASE=${MODEL_LEASE}
+Environment=BRETT_PRESET=${BRETT_PRESET}
+Environment=HERMES_KANBAN_HOME=/auftragsbrett
+Environment=HERMES_KANBAN_BOARD=haus
 # the web pi (#384): its hand and the name it answers to
 Environment=LAIB_PI_TOKEN=${LAIB_PI_TOKEN}
 Environment=WERKSTATT_DOMAIN=${DOMAIN}
@@ -27,6 +33,8 @@ Volume=${DATA_DIR}/werkstatt/workspace:/workspace:z
 Volume=${DATA_DIR}/werkstatt/home:/home/dev:z
 Volume=${DATA_DIR}/werkstatt/cache:/home/dev/.cache:z
 Volume=${DATA_DIR}/werkstatt/ssh-host-keys:/etc/ssh/keys:z
+# the Auftragsbrett, shared with the Bote's Hermes (group 10000, werkstatt-brett teilen)
+Volume=${DATA_DIR}/auftragsbrett:/auftragsbrett:z
 # the entrypoint's status line for laib status werkstatt (#898)
 Volume=${DATA_DIR}/werkstatt/status:/var/lib/werkstatt-status:z
 # this container's tokens, not the shared volume (#44)

@@ -6,6 +6,11 @@
 set -euo pipefail
 H="$LAIB_DATA_DIR/bote/hermes"
 mkdir -p "$H"
+# The Auftragsbrett (ADR 0038) is the Werkstatt's folder, mounted here too: it must exist for the mount
+# when the Werkstatt is not installed or not yet started (then laib-auftrag says the board is missing).
+# Its group is Hermes' (10000), shared with the Werkstatt's dev (werkstatt/brett.py, `teilen`)
+mkdir -p "$LAIB_DATA_DIR/auftragsbrett"
+if [ "$(id -u)" = 0 ]; then chgrp 10000 "$LAIB_DATA_DIR/auftragsbrett" && chmod 2775 "$LAIB_DATA_DIR/auftragsbrett"; fi
 # signal-cli's data belongs to the image's user, uid 1000 (#469): laib makes the folder as
 # core, which is root in here and in the pod, and the daemon could not read its accounts
 if [ -n "${SIGNAL_ACCOUNT:-}" ] && [ "$(id -u)" = 0 ]; then
@@ -80,6 +85,11 @@ FEHLER="$(for k in rate_limited auth_failed connection_interrupted unreachable c
   echo "    $k: \"$BESETZT\""; done
 for k in generic_failed generic_failed_with_hint stopped_before_finishing no_response previous_turn_cleanup interrupted_before_start; do
   echo "    $k: \"$SCHIEF\""; done)"
+# The Auftragsbrett's nudges (ADR 0038): a card filed from Signal tells its chat when it asks something
+# or ends, through Hermes' kanban notifier and these lines: ONE line and the card's link, no thread, no
+# emoji; the conversation is in the Homes app. {head} is the card's id (the head line is overridden to it).
+# The link opens the Homes app through www's redirect (ADR 0038 §4); without a domain, the app's own scheme.
+if [ -n "${LAIB_DOMAIN:-}" ]; then AUFTRAG="https://www.$LAIB_DOMAIN/auftraege/"; else AUFTRAG="homes://auftrag/"; fi
 mkdir -p "$H/locales"
 for lang in en de; do cat > "$H/locales/$lang.yaml" <<YAML
 # rendered by laib pre-start; do not edit by hand (#586, #596)
@@ -94,6 +104,18 @@ gateway:
     online: "$WIEDER"
   errors:
 $FEHLER
+  kanban:
+    ping:
+      head: "{task_id}"
+      completed: "Auftrag {head} ist fertig: {title} · $AUFTRAG{head}"
+      review_requested: "Auftrag {head} wartet auf deine Prüfung: {title} · $AUFTRAG{head}"
+      blocked: "Auftrag {head} wartet auf dich · $AUFTRAG{head}"
+      triage: "Auftrag {head} wartet auf dich · $AUFTRAG{head}"
+      gave_up: "Auftrag {head} kommt nicht weiter · $AUFTRAG{task_id}"
+      crashed: "Auftrag {head}: die Arbeit brach ab, sie wird noch einmal versucht · $AUFTRAG{head}"
+      timed_out: "Auftrag {head} hat zu lange gedauert, er wird noch einmal versucht · $AUFTRAG{head}"
+      status: "Auftrag {head} hat einen neuen Stand · $AUFTRAG{head}"
+      changes_requested: "Auftrag {task_id}: Änderungen verlangt · $AUFTRAG{task_id}"
   unauthorized:
     owner_notice: "Laib hat eine Nachricht von {who} auf {platform} verworfen: der Absender steht bei keiner Person in box.yml people. Wer ist das? Gehört er zum Haushalt, antworte mir hier, etwa „{who} ist $BEISPIEL“.$OHNE Ich schlage seine Nummer dann vor, du gibst den Vorschlag in der Inbox frei, und danach darf er dem Boten schreiben; die verworfene Nachricht schickt er noch einmal. Auf anderen Wegen als Signal trag seine Kennung selbst in box.yml people ein."
 YAML
