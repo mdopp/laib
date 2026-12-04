@@ -1,0 +1,30 @@
+[Unit]
+Description=Bote: brett — the Auftragsbrett's door for Homes, Hermes' own Kanban API on the board haus only (ADR 0038 §4)
+
+[Container]
+# the stock Hermes image (ADR 0016: no fork): brett_tuer.py serves nine of its Kanban routes, called
+# with the board pinned, the author „du“ and a lane qwen or claude; not Hermes' dashboard, nothing else
+Image=${HERMES_IMAGE}
+Pod=bote.pod
+Entrypoint=/opt/hermes/.venv/bin/python
+Exec=/app/brett_tuer.py
+# Hermes' uid and group: the board folder's writer group 10000 (werkstatt-brett teilen); the door
+# sets umask 002, so a file it stores stays the Werkstatt's to read and write
+User=10000:10000
+Environment=BRETT_LISTEN=0.0.0.0:8647
+Environment=BRETT_KEY=${BRETT_KEY}
+Environment=HERMES_KANBAN_HOME=/auftragsbrett
+Environment=HERMES_KANBAN_BOARD=haus
+Environment=HERMES_KANBAN_DISPATCH_IN_GATEWAY=false
+# Hermes reads its config for a card's diagnostics: an empty home of its own, never the Bote's
+Environment=HERMES_HOME=/tmp/hermes
+Environment=HOME=/tmp
+Volume=./brett_tuer.py:/app/brett_tuer.py:ro,z
+Volume=${DATA_DIR}/auftragsbrett:/auftragsbrett:z
+AutoUpdate=registry
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

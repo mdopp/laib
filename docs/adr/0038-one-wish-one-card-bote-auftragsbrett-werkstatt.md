@@ -7,7 +7,12 @@ worker lane (Qwen on the box, Claude Code), the Homes app's Aufträge, or the
 host the household's small pages live under.
 
 - **Status:** Proposed 2026-12-04, Accepted 2026-12-04 by the owner's
-  decisions of that day.
+  decisions of that day. Amended 2026-12-04 (the door, §4 and „Homes reads
+  and writes the board“): Homes reaches the board through Hermes' own
+  Kanban API behind a door in the bote pod, not through Laib; laib#1350
+  (`laib_auftrag`) was closed unmerged. The owner: „Baue die Verbindung
+  um … lass uns das durch Tests absichern. Laib muss sicher und stabil
+  sein.“
 - **Deciders:** the owner (mdopp), 2026-12-04: „Schlage vor, was wir
   anpassen müssen, damit solche Anforderungen einfach umzusetzen sind“
   (#1341), option „a“ for the Claude lane, one host with paths („kein
@@ -137,7 +142,7 @@ screen in the Homes app** (mdopp/homes-android), admins only:
   the worker reads them.
 
 Homes' server adds only thin `/napi` routes that pass cards and messages
-through to the board (one Laib MCP call each, see the shape below). **No
+through to the board (one call of the board's door each, see the shape below). **No
 web page for now**; a web view may come later if it is needed.
 
 Owner, 2026-12-04: „bauen wir gerade einen mächtigen Client?“ No. The app
@@ -210,7 +215,8 @@ v0.22.2's code, not tried on the box):
 - *Reassign:* `hermes kanban assign <id> <profile>` and `reassign <id>
   <profile> --reclaim` (a running card is released first), and `set-model`
   for a model override on the next dispatch. The lane switch is one of
-  these, through `laib_auftrag`.
+  these, through the door below (`reassign`, a running card released
+  first).
 - *Context accounting:* the board keeps none. `task_runs` has `summary`
   and `metadata`, no token columns; `tasks.session_id` is the session that
   *created* the card, not the worker's. Hermes' sessions count tokens and
@@ -226,14 +232,34 @@ v0.22.2's code, not tried on the box):
   path. A link is a comment. „In the card's workspace“ means there; a
   worker that needs it in the repo copies it.
 
-**Homes' `/napi` reads and writes the board through Laib**, one MCP tool,
-`laib_auftrag` (`list`, `show`, `comment`, `attach`, `answer` = comment
-and unblock), a door verb on ADR 0026's pattern: a helper with the board
-folder mounted, running `hermes kanban … --json`, for the hands `homes`
-(passing through for the app) and `claude`. Homes keeps its rule „every Laib call is
-one MCP tool call“, holds no new token, and shows Box-Aufgaben and cards
-from the same client. Hermes' dashboard REST was weighed and is not the
-interface (see Consequences).
+**Homes' `/napi` reads and writes the board through Hermes' own Kanban
+API, not through Laib** (amended 2026-12-04; the owner: „Laib muss sicher
+und stabil sein“). Every verb in Laib is risk on the box's most privileged
+process, and the board is not the box's state: Laib has no part in it.
+The door is `bote-brett`, a container of the Bote's pod on the Bote's
+Hermes image (`templates/bote/brett_tuer.py`): it calls the handlers of
+Hermes' Kanban plugin (`plugins/kanban/dashboard/plugin_api.py`, the code
+the dashboard, the CLI and the gateway share) at Hermes' own paths
+(`/api/plugins/kanban/…`) and answers Hermes' own JSON. It is not Hermes'
+dashboard: the dashboard is the whole agent (config, files, a chat
+terminal, sessions, MCP, OAuth), and on any bind but loopback it swaps its
+session token for a cookie login, which a server cannot hold. Only nine
+routes exist — the board, a card, a new card (`qwen` or `claude`), a
+blocked card back to `ready`, a comment, the files (list, upload,
+download), the other lane (`reassign`, reclaimed first) — always on the
+board `haus` (another is 403), with the author and uploader „du“ and no
+other field (no workspace, skills or model: 422). No delete, no dispatch,
+no terminate, no boards, no WebSocket; the door does not dispatch (the
+Werkstatt's gateway does). Port 8647 is published beyond loopback for the
+homes pod as 8642 is, `lan: false`; the bearer `BOTE_BRETT_KEY` is the
+Bote's secret, generated on add and lent to Homes only
+(`HOMES_BRETT_URL`, `HOMES_BRETT_KEY`). Homes checks that the person is an
+admin, maps the board's words to the app's contract (`stand`, `verlauf`,
+`wahl`, `kontext`) in its connector `internal/brett`, and adds the
+Box-Aufgaben and open proposals it already reads from Laib with its
+`homes` hand, as links to Laib, read-only. Tested against Hermes itself in
+CI: every other route of Hermes' Kanban API answers 404, another board
+403; a card's round trip.
 
 ## Consequences
 
@@ -244,12 +270,18 @@ interface (see Consequences).
   card (`docs/DATA.md` flow 37).
 - Hermes' own dashboard (`hermes dashboard`, Kanban tab) is the
   Werkstatt's power view for whoever works at the board, not the owner's
-  interface: its plugin routes are unauthenticated by design (it binds to
-  loopback), a non-loopback bind needs its own login beside Authelia, it
-  can delete, reassign and terminate, its chat is a terminal over a
-  WebSocket, its look is not the household's and its words are English.
-  It may be reached through an SSH tunnel to the Werkstatt; it is not
-  routed.
+  interface: on loopback its routes take only its session token (read
+  in v0.22.2's `web_server.py`, 2026-12-04; earlier this said
+  „unauthenticated“), a non-loopback bind needs its own login beside
+  Authelia, it can delete, reassign and terminate, its chat is a terminal
+  over a WebSocket, its look is not the household's and its words are
+  English. It may be reached through an SSH tunnel to the Werkstatt; it
+  is not routed. Homes' door (§4, bote-brett) runs nine of its Kanban
+  handlers without the dashboard around them.
+- Laib gains nothing for the board (owner 2026-12-04): no verb, no grant
+  for the hand `homes`, no line in the kernel or laib-haushalt;
+  templates/homes/tests/test_brett.py fails if a verb `auftrag` comes
+  back.
 - pi's ticket loop (`pi:ready`, `needs-claude`) is replaced by cards once
   §3's trial is passed; until then both run, and a GitHub ticket stays the
   place for work on the repos themselves.

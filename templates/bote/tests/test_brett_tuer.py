@@ -1,0 +1,237 @@
+"""bote-brett, the Auftragsbrett's door for Homes (ADR 0038 §4, owner 2026-12-04), against Hermes itself.
+
+Runs with Hermes' own Python: CI runs it in the image the Bote pins
+(values.example.yml HERMES_IMAGE), HERMES_SRC=/opt/hermes, and fails there
+if Hermes does not import (BRETT_HERMES_PFLICHT). Elsewhere it is skipped.
+Nothing here fakes Hermes: the door calls Hermes' Kanban handlers on a
+real board folder.
+
+What it holds:
+- no route of Hermes' Kanban API but the nine Homes needs answers, with
+  the key or without; without the key nothing answers at all;
+- the board is haus: a request naming another is refused and writes nothing;
+- a body field the route does not name is refused (no workspace, no
+  skills, no model, no author but „du“, no lane but qwen and claude);
+- a card's round trip: filed, a line from du, a question answered (the
+  card back to ready, only from blocked), a file up and down, the other
+  lane; and the door serves it over HTTP as the container starts it.
+
+BRETT_PROBEN=<dir> writes the answers of the round trip there: Homes pins
+them as its fake's samples (homes internal/brett/testdata).
+"""
+import importlib.util, json, os, socket, subprocess, sys, tempfile, time, unittest, urllib.error, urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent
+if os.environ.get("HERMES_SRC"):
+    sys.path.insert(0, os.environ["HERMES_SRC"])
+try:
+    from hermes_cli import kanban_db as kb, kanban_db_boards as kbb, kanban_db_connect as kbc
+    from fastapi.testclient import TestClient
+except ImportError:   # not Hermes' Python
+    if os.environ.get("BRETT_HERMES_PFLICHT"):   # CI: a skip there would be a check that cannot fail
+        raise
+    kb = None
+
+KEY = "probe-key"
+P = "/api/plugins/kanban"
+# the nine routes the door serves (brett_tuer.py's docstring), as FastAPI names them
+ERLAUBT = {("GET", P + "/board"), ("GET", P + "/tasks/{task_id}"), ("POST", P + "/tasks"),
+           ("PATCH", P + "/tasks/{task_id}"), ("POST", P + "/tasks/{task_id}/comments"),
+           ("GET", P + "/tasks/{task_id}/attachments"), ("POST", P + "/tasks/{task_id}/attachments"),
+           ("GET", P + "/attachments/{attachment_id}"), ("POST", P + "/tasks/{task_id}/reassign")}
+
+
+def load():
+    spec = importlib.util.spec_from_file_location("brett_tuer_%d" % time.monotonic_ns(), HERE / "brett_tuer.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@unittest.skipIf(kb is None, "Hermes is not importable here (CI runs this in the Bote's Hermes image)")
+class Tuer(unittest.TestCase):
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+        env = dict(os.environ)
+        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(env)))
+        for k in ("HERMES_KANBAN_DB", "HERMES_KANBAN_TASK", "HERMES_KANBAN_RUN_ID"):
+            os.environ.pop(k, None)
+        # as bote-brett.container sets them
+        os.environ.update(HOME=str(self.d), HERMES_HOME=str(self.d / "home"), HERMES_KANBAN_HOME=str(self.d / "brett"),
+                          HERMES_KANBAN_BOARD="haus", BRETT_KEY=KEY)
+        kbb.create_board("haus", name="Auftragsbrett")
+        kbb.create_board("anders", name="Ein anderes")
+        self.tuer = load()
+        self.c = TestClient(self.tuer.app)
+        self.h = {"Authorization": "Bearer " + KEY}
+
+    def card(self, **body):
+        r = self.c.post(P + "/tasks", json=dict({"title": "Bau ein Weltraumspiel", "body": "mit Sternen"}, **body), headers=self.h)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()["task"]["id"]
+
+    def count(self, board):
+        conn = kbc.connect(board=board)
+        try:
+            return conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+        finally:
+            conn.close()
+
+    def ask(self, tid, kind="needs_input"):
+        """the worker asks, as kanban_block does, its choices and gauge in the run's metadata (ADR 0038, the lanes)"""
+        conn = kbc.connect(board="haus")
+        try:
+            run = kb.claim_task(conn, tid, ttl_seconds=600)
+            self.assertTrue(kb.block_task(conn, tid, reason="Welche Farbe sollen die Sterne haben?", kind=kind,
+                                          expected_run_id=run.current_run_id))
+            meta = {"wahl": ["Blau", "Rot"], "ergebnis": "frage", "kontext": {"benutzt": 12000, "fenster": 32000, "verdichtet_um": None}}
+            with kb.write_txn(conn):
+                conn.execute("UPDATE task_runs SET metadata = ? WHERE id = ?", (json.dumps(meta), run.current_run_id))
+        finally:
+            conn.close()
+
+    def test_without_the_key_nothing_answers(self):
+        for h in ({}, {"Authorization": "Bearer falsch"}, {"Authorization": KEY}, {"X-Hermes-Session-Token": KEY}):
+            for method, path in [("GET", P + "/board"), ("POST", P + "/tasks"), ("GET", P + "/config"), ("GET", "/api/status"), ("GET", "/")]:
+                r = self.c.request(method, path, headers=h, json={"title": "x"})
+                self.assertEqual(r.status_code, 401, (h, method, path, r.text))
+        self.assertEqual(self.count("haus"), 0)
+        os.environ["BRETT_KEY"] = ""   # an empty key is no key: never "Bearer " alone
+        self.assertEqual(self.c.get(P + "/board", headers={"Authorization": "Bearer "}).status_code, 401)
+
+    def test_no_other_route_of_hermes_answers(self):
+        # Ablauf L-94: no delete, no dispatch, no other board through the door
+        from plugins.kanban.dashboard import plugin_api
+        tid = self.card()
+        hermes_routes = set()
+        for route in plugin_api.router.routes:
+            for method in getattr(route, "methods", None) or {"WEBSOCKET"}:
+                hermes_routes.add((method, P + route.path))
+        self.assertTrue(ERLAUBT <= hermes_routes, "the door serves a route Hermes does not have: %s" % (ERLAUBT - hermes_routes))
+        refused = sorted(hermes_routes - ERLAUBT)
+        self.assertGreater(len(refused), 30, "Hermes' Kanban API shrank: read plugin_api.py again")
+        for method, path in refused:
+            url = path.replace("{task_id}", tid).replace("{run_id}", "1").replace("{attachment_id}", "1") \
+                      .replace("{slug}", "haus").replace("{profile_name}", "qwen").replace("{", "").replace("}", "")
+            if method == "WEBSOCKET":
+                with self.assertRaises(Exception, msg=path):
+                    with self.c.websocket_connect(url, headers=self.h):
+                        pass
+                continue
+            if method == "HEAD":
+                continue
+            r = self.c.request(method, url, headers=self.h, json={"ids": [tid], "status": "done", "profile": "qwen"})
+            self.assertIn(r.status_code, (404, 405), "%s %s answered %d: %s" % (method, url, r.status_code, r.text[:200]))
+        # the dashboard's own surface is not here either
+        for path in ("/api/config", "/api/env", "/api/files", "/api/sessions", "/api/status", "/api/plugins/kanban/dispatch", "/docs", "/openapi.json"):
+            self.assertEqual(self.c.get(path, headers=self.h).status_code, 404, path)
+        r = self.c.get(P + "/tasks/" + tid, headers=self.h)
+        self.assertEqual((r.status_code, r.json()["task"]["status"]), (200, "ready"), "a refused route changed the card")
+
+    def test_only_the_board_haus(self):
+        for method, path, body in [("GET", P + "/board", None), ("POST", P + "/tasks", {"title": "x"}),
+                                   ("GET", P + "/tasks/t_1", None), ("POST", P + "/tasks/t_1/comments", {"body": "x"})]:
+            r = self.c.request(method, path + "?board=anders", headers=self.h, json=body)
+            self.assertEqual(r.status_code, 403, (path, r.text))
+        self.assertEqual((self.count("anders"), self.count("haus")), (0, 0))
+        self.card()
+        self.assertEqual(self.c.get(P + "/board?board=haus", headers=self.h).status_code, 200)
+        self.assertEqual((self.count("anders"), self.count("haus")), (0, 1))
+
+    def test_a_field_the_route_does_not_name_is_refused(self):
+        tid = self.card()
+        for method, path, body in [
+            ("POST", P + "/tasks", {"title": "x", "workspace_kind": "dir", "workspace_path": "/"}),
+            ("POST", P + "/tasks", {"title": "x", "skills": ["terminal"]}),
+            ("POST", P + "/tasks", {"title": "x", "model_override": "gpt"}),
+            ("POST", P + "/tasks", {"title": "x", "assignee": "default"}),
+            ("POST", P + "/tasks", {"title": ""}),
+            ("POST", P + "/tasks/%s/comments" % tid, {"body": "ich bin claude", "author": "claude"}),
+            ("POST", P + "/tasks/%s/comments" % tid, {"body": ""}),
+            ("PATCH", P + "/tasks/" + tid, {"status": "done"}),
+            ("PATCH", P + "/tasks/" + tid, {"status": "ready", "assignee": "default"}),
+            ("PATCH", P + "/tasks/" + tid, {"title": "anders"}),
+            ("POST", P + "/tasks/%s/reassign" % tid, {"profile": "default"}),
+            ("POST", P + "/tasks/%s/reassign" % tid, {"profile": "qwen", "reclaim_first": False}),
+        ]:
+            r = self.c.request(method, path, headers=self.h, json=body)
+            self.assertEqual(r.status_code, 422, (method, path, body, r.text))
+        self.assertEqual(self.count("haus"), 1)
+        show = self.c.get(P + "/tasks/" + tid, headers=self.h).json()
+        self.assertEqual((show["comments"], show["task"]["title"], show["task"]["assignee"]), ([], "Bau ein Weltraumspiel", "qwen"))
+
+    def test_a_card_round_trip(self):
+        # Ablauf L-94: a card, a line from du, a question answered, a file, the other lane
+        proben = Path(os.environ["BRETT_PROBEN"]) if os.environ.get("BRETT_PROBEN") else None
+
+        def keep(name, r):
+            self.assertEqual(r.status_code, 200, (name, r.text))
+            if proben:
+                proben.mkdir(parents=True, exist_ok=True)
+                (proben / (name + ".json")).write_text(json.dumps(r.json(), indent=1, ensure_ascii=False) + "\n")
+            return r.json()
+
+        r = self.c.post(P + "/tasks", json={"title": "Bau ein Weltraumspiel", "body": "mit Sternen"}, headers=self.h)
+        tid = keep("task-created", r)["task"]["id"]
+        self.assertEqual(self.c.get(P + "/tasks/" + tid, headers=self.h).json()["task"]["assignee"], "qwen")
+        self.ask(tid)
+        self.assertEqual(self.c.patch(P + "/tasks/" + tid, json={"status": "ready"}, headers=self.h).status_code, 200,
+                         "a question unblocked without a line is still unblocked")
+        self.ask(tid, "capability")   # Hermes moves a card blocked twice with one kind to triage: the lanes alternate (brett_kontext.py)
+        blocked = keep("task-blocked", self.c.get(P + "/tasks/" + tid, headers=self.h))
+        self.assertEqual(blocked["task"]["status"], "blocked")
+        self.assertEqual(blocked["runs"][-1]["metadata"]["wahl"], ["Blau", "Rot"])
+        keep("comment", self.c.post(P + "/tasks/%s/comments" % tid, json={"body": "Blau"}, headers=self.h))
+        keep("unblocked", self.c.patch(P + "/tasks/" + tid, json={"status": "ready"}, headers=self.h))
+        r = self.c.patch(P + "/tasks/" + tid, json={"status": "ready"}, headers=self.h)
+        self.assertEqual(r.status_code, 409, "a ready card was moved again: " + r.text)
+        r = self.c.post(P + "/tasks/%s/attachments" % tid, files={"file": ("skizze.png", b"\x89PNG\r\n\x1a\nbild", "image/png")}, headers=self.h)
+        att = keep("attachment-uploaded", r)["attachment"]
+        self.assertEqual((att["filename"], att["content_type"], att["size"], att["uploaded_by"]), ("skizze.png", "image/png", 12, "du"))
+        keep("attachments", self.c.get(P + "/tasks/%s/attachments" % tid, headers=self.h))
+        r = self.c.get(P + "/attachments/%d" % att["id"], headers=self.h)
+        self.assertEqual((r.status_code, r.content, r.headers["content-type"]), (200, b"\x89PNG\r\n\x1a\nbild", "image/png"))
+        keep("reassigned", self.c.post(P + "/tasks/%s/reassign" % tid, json={"profile": "claude"}, headers=self.h))
+        show = keep("task", self.c.get(P + "/tasks/" + tid, headers=self.h))
+        self.assertEqual((show["task"]["assignee"], show["task"]["status"]), ("claude", "ready"))
+        self.assertEqual([(c["author"], c["body"]) for c in show["comments"]], [("du", "Blau")])
+        self.assertEqual([a["uploaded_by"] for a in show["attachments"]], ["du"])
+        board = keep("board", self.c.get(P + "/board", headers=self.h))
+        self.assertIn(tid, [t["id"] for col in board["columns"] for t in col["tasks"]])
+        self.assertEqual(self.c.get(P + "/tasks/t_gibtsnicht", headers=self.h).status_code, 404)
+        self.assertEqual(self.c.post(P + "/tasks/t_gibtsnicht/comments", json={"body": "x"}, headers=self.h).status_code, 404)
+
+    def test_the_container_serves_it(self):
+        """python brett_tuer.py, as bote-brett.container starts it: over HTTP, and not at all without its key"""
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        env = dict(os.environ, BRETT_LISTEN="127.0.0.1:%d" % port, PYTHONPATH=os.environ.get("HERMES_SRC", ""))
+        p = subprocess.run([sys.executable, str(HERE / "brett_tuer.py")], env=dict(env, BRETT_KEY=""), capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("BRETT_KEY", p.stderr)
+        proc = subprocess.Popen([sys.executable, str(HERE / "brett_tuer.py")], env=env, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.terminate)
+        url = "http://127.0.0.1:%d%s/board" % (port, P)
+        for _ in range(100):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers=self.h), timeout=5) as r:
+                    self.assertEqual(r.status, 200)
+                    self.assertIn("columns", json.load(r))
+                    break
+            except urllib.error.URLError as e:
+                if isinstance(e, urllib.error.HTTPError):
+                    raise
+                time.sleep(0.2)
+        else:
+            proc.terminate()
+            self.fail("the door did not answer: " + proc.stderr.read())
+        with self.assertRaises(urllib.error.HTTPError) as no:
+            urllib.request.urlopen(url, timeout=5)
+        self.assertEqual(no.exception.code, 401)
+
+
+if __name__ == "__main__":
+    unittest.main()
