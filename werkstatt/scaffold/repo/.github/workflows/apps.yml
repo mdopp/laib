@@ -72,7 +72,7 @@ jobs:
           curl -fsSL -o SHA256SUMS https://github.com/mdopp/laib/releases/latest/download/SHA256SUMS
           grep ' laib-linux-amd64$' SHA256SUMS | sed 's/laib-linux-amd64$/laib/' | sha256sum -c -
           chmod +x laib
-          for t in templates/*/; do ./laib template lint "$t" || exit 1; done
+          for t in templates/*/ sites/*/; do [ -d "$t" ] || continue; ./laib template lint "$t" || exit 1; done
   pins:
     # actions by commit, base images by digest; Dependabot moves them (laib ADR 0034, laib#1165)
     runs-on: ubuntu-24.04

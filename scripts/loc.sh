@@ -28,6 +28,10 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
+# 24,294: owner decision 2026-12-04 (#1330, #1333, one prompt → one page): the small pages under one
+# name, box.yml sites.host, a path each with its own Caddy handle and Authelia rule, BASE_PATH for an
+# app on a path, kind: site (files Caddy serves, no unit), its lint, its registry folder and laib net's
+# paths. The kernel at 23,936 on main, 24,293 with it.
 # 23,937: owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“: the verb
 # messen in the table, its MCP schema and card words, the door's longer wait for it, HOMES_MESSEN_* in
 # laib-haushalt's unit (homes ADR 0006). The kernel at 23,919 on main, 23,936 with it.
@@ -132,7 +136,7 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # operator 3,303: ADR 0036: a choice card sent back with „nachdenken“ gets three times the steps on the same model (3 lines), the
 # card's proposals count as the ones a session filed (2 lines); 3,299 before, 3,302 with it, the cap one
 # above; owner approved 2026-11-28 („1+2 ja jetzt“)
-budget kernel 23937 cmd internal
+budget kernel 24294 cmd internal
 budget operator 3303 operator
 # the skills' scripts (#839): the deterministic steps that left the Operator's Go, Python run by
 # its runner, their own line so they are counted and not hidden in the Operator's; laibskill.py,

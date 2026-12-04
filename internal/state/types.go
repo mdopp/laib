@@ -2,6 +2,7 @@
 package state
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"regexp"
@@ -56,7 +57,19 @@ type Box struct {
 	// §3), preferred first: "signal:+49…", "telegram:<chat id>". A message
 	// for a person goes out on these through the Bote, never to a free target.
 	People map[string][]string `yaml:"people"`
+	// Sites is the one name the household's small pages share (#1330):
+	// a route with path: is <sites.host>.<domain>/<path>/, one Strato
+	// record for all of them.
+	Sites Sites `yaml:"sites"`
 }
+
+// Sites: the host every path route lives under (#1330).
+type Sites struct {
+	Host string `yaml:"host"` // default "apps" → apps.<domain>
+}
+
+// SitesHost is box.yml sites.host, default apps (owner, 2026-12-04).
+func (b Box) SitesHost() string { return cmp.Or(b.Sites.Host, "apps") }
 
 // Intake: the ticket queue for wishes and escalations (#56).
 type Intake struct {
@@ -265,19 +278,22 @@ type Contract struct {
 	Title        string      `yaml:"title"`        // the plain German name the Box page shows big (#785): Jellyfin, Netzlaufwerk
 	Beschreibung string      `yaml:"beschreibung"` // one short line of what it is: Filme, Serien, Musik
 	Template     TemplateRef `yaml:"template"`
-	Routes       []Route     `yaml:"routes"`
-	Secrets      []Secret    `yaml:"secrets"`
-	OIDC         *OIDC       `yaml:"oidc"`
-	Data         []DataPath  `yaml:"data"`
-	Health       Health      `yaml:"health"`
-	Status       *StatusFile `yaml:"status"`
-	Ports        []Port      `yaml:"ports"`
-	GPU          bool        `yaml:"gpu"`
-	HostNetwork  bool        `yaml:"hostNetwork"`
-	After        []string    `yaml:"after"`    // services restarted and verified before this one (#12)
-	Needs        []string    `yaml:"needs"`    // box facilities a container needs: "mcp" = laib.listen 0.0.0.0 (ADR 0012 §4, #46)
-	Provides     []string    `yaml:"provides"` // purposes this service serves: photos, media, dns … (one per purpose by default)
-	Uses         []string    `yaml:"uses"`     // services it talks to without after: (a box without them still loads it); their planned stops explain its errors (laib planned, #978)
+	// Kind: "" a service of units; "site" files Caddy serves under a path
+	// of box.yml sites.host, no unit, no image (#1333).
+	Kind        string      `yaml:"kind"`
+	Routes      []Route     `yaml:"routes"`
+	Secrets     []Secret    `yaml:"secrets"`
+	OIDC        *OIDC       `yaml:"oidc"`
+	Data        []DataPath  `yaml:"data"`
+	Health      Health      `yaml:"health"`
+	Status      *StatusFile `yaml:"status"`
+	Ports       []Port      `yaml:"ports"`
+	GPU         bool        `yaml:"gpu"`
+	HostNetwork bool        `yaml:"hostNetwork"`
+	After       []string    `yaml:"after"`    // services restarted and verified before this one (#12)
+	Needs       []string    `yaml:"needs"`    // box facilities a container needs: "mcp" = laib.listen 0.0.0.0 (ADR 0012 §4, #46)
+	Provides    []string    `yaml:"provides"` // purposes this service serves: photos, media, dns … (one per purpose by default)
+	Uses        []string    `yaml:"uses"`     // services it talks to without after: (a box without them still loads it); their planned stops explain its errors (laib planned, #978)
 	// When: a unit file exists only while one of the named values is set (#184).
 	When map[string][]string `yaml:"when"`
 	// Requires: a value that is set needs these set too (#184); a literal is
@@ -381,7 +397,11 @@ type TemplateRef struct {
 
 // Route is one published hostname.
 type Route struct {
-	Host     string   `yaml:"host"`
+	Host string `yaml:"host"`
+	// Path: the route is <sites.host>.<domain>/<path>/ instead of a host of
+	// its own (#1330); Load sets Host to box.yml sites.host. An app there
+	// gets ${BASE_PATH}, a site (kind: site) has no port.
+	Path     string   `yaml:"path"`
 	Port     int      `yaml:"port"`
 	Exposure string   `yaml:"exposure"` // internal | public
 	Auth     string   `yaml:"auth"`     // none | one_factor | two_factor
@@ -590,6 +610,7 @@ type Service struct {
 	Units    map[string]string // file name -> template content with ${VAR}
 	Assets   map[string]string // file name -> content copied as is (presets.json …)
 	Hooks    map[string]string // pre-start, post-deploy -> content; laib runs them, render hashes them (#496)
+	Site     map[string]string // kind: site: the files Caddy serves, name -> content (#1333)
 }
 
 // BaseDir (services/<name>/.template) holds each template file as the last

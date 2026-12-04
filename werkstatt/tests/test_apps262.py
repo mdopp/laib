@@ -55,6 +55,54 @@ class Scaffold(unittest.TestCase):
             for want in ("exposure: internal", "auth: one_factor", "group: family", "proxySecret: HALLO_PROXY_SECRET", "lan: false"):
                 self.assertIn(want, contract)
             self.assertIn("!secret HALLO_PROXY_SECRET", (repo / "templates/hallo/values.example.yml").read_text())
+            self.assertNotIn("BASE_PATH", (repo / "templates/hallo/hallo.container").read_text(), "a name of its own needs no BASE_PATH")
+
+    # Ablauf L-89 (#1333): a page is files under the sites host, linted, no container
+    def test_a_new_site_is_files_and_a_template_that_lints(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d) / "laib-apps"
+            p = laib_app("new", "einladung", "--site", "--exposure", "public", "--auth", "none", "--repo", str(repo), "--owner", "mdopp")
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+            site = repo / "sites/einladung"
+            self.assertEqual(sorted(f.name for f in site.iterdir()), ["index.html", "laib.yml", "news"])
+            self.assertFalse((repo / "apps/einladung").exists() or (repo / "templates/einladung").exists(), "a site has no app and no image")
+            contract = site.joinpath("laib.yml").read_text()
+            for want in ("kind: site", "- path: einladung", "exposure: public", "auth: none", "registry: laib-apps"):
+                self.assertIn(want, contract)
+            self.assertNotIn("port:", contract)
+            page = site.joinpath("index.html").read_text()
+            self.assertNotRegex(page, r"__[A-Z][A-Za-z]*__")
+            self.assertNotRegex(page, r"<(script|link)[^>]+(src|href)=\"?(https?:)?//", "nothing from elsewhere: no CDN")
+            self.assertNotRegex(page, r":\s*#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(", "the look is gestaltung's tokens, no colour of its own")
+            self.assertIn("var(--bg)", page)
+            self.assertIn("laib#1340", page)
+            self.assertIn('name="viewport"', page)
+            self.assertIn("läuft …", page, "a touch answers at once")
+            self.assertIn("sites/*/", (repo / ".github/workflows/apps.yml").read_text(), "CI lints the sites too")
+            if shutil.which("go"):
+                lint = subprocess.run([kernel(), "template", "lint", str(site)], capture_output=True, text=True, timeout=60)
+                self.assertEqual(lint.returncode, 0, lint.stdout + lint.stderr)
+                self.assertIn("1 site files", lint.stdout)
+            self.assertNotEqual(laib_app("new", "spiel", "--site", "--port", "18000", "--repo", str(repo)).returncode, 0, "a site has no port")
+            self.assertNotEqual(laib_app("new", "einladung", "--site", "--repo", str(repo)).returncode, 0, "it exists")
+
+    # #1330: an app on the sites host's path builds its links from BASE_PATH
+    def test_an_app_on_a_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d) / "laib-apps"
+            p = laib_app("new", "spiel", "--path", "--repo", str(repo), "--owner", "mdopp")
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+            contract = (repo / "templates/spiel/laib.yml").read_text()
+            self.assertIn("  - path: spiel\n", contract)
+            self.assertNotIn("host:", contract)
+            self.assertIn("Environment=BASE_PATH=${BASE_PATH}", (repo / "templates/spiel/spiel.container").read_text())
+            self.assertIn('os.Getenv("BASE_PATH")', (repo / "apps/spiel/main.go").read_text())
+            if shutil.which("go"):
+                t = subprocess.run(["go", "test", "-run", "BasePath", "-v", "./..."], cwd=repo / "apps/spiel", capture_output=True, text=True, timeout=300)
+                self.assertEqual(t.returncode, 0, t.stdout + t.stderr)
+                self.assertIn("TestLinksStartWithTheBasePath", t.stdout)
+                lint = subprocess.run([kernel(), "template", "lint", str(repo / "templates/spiel")], capture_output=True, text=True, timeout=60)
+                self.assertEqual(lint.returncode, 0, lint.stdout + lint.stderr)
 
     def test_the_ci_publishes_only_after_the_tests(self):
         import yaml
@@ -329,6 +377,58 @@ class Check(unittest.TestCase):
         code, out = self.check("--box", "127.0.0.1:9")
         self.assertEqual(code, 9, out)
         self.assertIn("do not call it done", out)
+
+    # Ablauf L-89 (#1330): a path of the sites host. DNS and the certificate
+    # are the shared name's, the login the path's: the family's page sends
+    # to Authelia, the guests' answers without one; a forged Remote-User goes along
+    SITES = {"hallo.boot.test": [{"type": 5, "data": "boot.test."}, {"type": 1, "data": "203.0.113.7"}]}
+
+    def path_net(self, *routes):
+        fake = Path(tempfile.mkdtemp(), "laib")
+        fake.write_text(f"#!/bin/sh\n[ \"$1\" = net ] || exit 3\ncat <<'EOF'\n{json.dumps({'names': list(routes), 'ports': []})}\nEOF\n")
+        fake.chmod(0o755)
+        self.la.LAIB = str(fake)
+
+    def check_path(self, path, *extra):
+        import io, contextlib
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = self.la.main(["check", "hallo.boot.test/" + path, "--cafile", str(Path(self.tmp, "ca.crt")), *extra])
+        return code, out.getvalue()
+
+    def test_a_family_path_is_done_when_it_sends_to_the_login(self):
+        self.doh({**self.HOUSE, **self.SITES})
+        self.path_net({"name": "hallo.boot.test/rezepte/", "forwardAuth": True, "policy": "one_factor", "site": True})
+        box = self.https(200, paths={"/rezepte/": 302}, location="https://auth.boot.test/?rd=x")
+        code, out = self.check_path("rezepte", "--box", box)
+        self.assertEqual(code, 0, out)
+        self.assertIn("route done: https://hallo.boot.test/rezepte/", out)
+        self.assertIn("https://hallo.boot.test/rezepte/ sends to auth.boot.test", out)
+        # the same path answering without a login is not done
+        self.assertEqual(self.check_path("rezepte", "--box", self.https(200))[0], 8)
+
+    def test_a_public_page_is_done_when_it_answers_without_a_login(self):
+        self.doh({**self.HOUSE, **self.SITES})
+        self.path_net({"name": "hallo.boot.test/einladung/", "forwardAuth": False, "policy": "bypass", "site": True})
+        code, out = self.check_path("einladung/", "--box", self.https(404, paths={"/einladung/": 200}))
+        self.assertEqual(code, 0, out)
+        self.assertIn("a page for everyone", out)
+        code, out = self.check_path("einladung", "--box", self.https(404))
+        self.assertEqual(code, 8, out)
+        self.assertIn("not served", out)
+
+    def test_a_path_the_box_does_not_route_is_not_measured(self):
+        self.doh({**self.HOUSE, **self.SITES})
+        self.path_net({"name": "hallo.boot.test/rezepte/", "forwardAuth": True, "policy": "one_factor"})
+        code, out = self.check_path("anderes", "--box", self.https(404))
+        self.assertEqual(code, 8, out)   # 404 without a login: not behind Authelia, and the box's routes say why
+        self.assertIn("not among the box's routes", out)
+
+    def test_the_sites_host_without_its_record_names_the_strato_entry(self):
+        self.doh(self.HOUSE)
+        code, out = self.check_path("rezepte", "--box", self.https(302, "https://auth.boot.test/"))
+        self.assertEqual(code, 8, out)
+        self.assertIn("Subdomain „hallo“ anlegen", out)
 
     def test_a_trial_box_also_needs_the_kraftwerk_proxy_host(self):
         line = self.la.strato_line("hallo.nuc.dopp.cloud", "dopp.cloud")

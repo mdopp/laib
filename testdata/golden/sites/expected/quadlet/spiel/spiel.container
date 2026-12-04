@@ -1,0 +1,15 @@
+[Unit]
+Description=spiel, an app on a path
+
+[Container]
+Image=ghcr.io/example/spiel:latest
+PublishPort=127.0.0.1:18123:8080
+Environment=BASE_PATH=/spiel
+Secret=laib.spiel.spiel.PROXY_SECRET,type=env,target=PROXY_SECRET
+AutoUpdate=registry
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

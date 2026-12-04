@@ -26,6 +26,7 @@ type NetName struct {
 	Upstream    string   `json:"upstream"` // "<service> 127.0.0.1:<port>", or "→ <name>" for a redirect
 	Bypass      []string `json:"bypass,omitempty"`
 	LoginProbe  string   `json:"loginProbe,omitempty"` // auth: none: where the app's own login refuses (#774)
+	Site        bool     `json:"site,omitempty"`       // a page of files Caddy serves, no app behind it (#1333)
 }
 
 type NetPort struct {
@@ -92,7 +93,7 @@ func Net(st *state.State) NetMap {
 	}
 	// Laib's own port: loopback, or for the pods too while nftables keeps the LAN out
 	n.Ports = append(n.Ports, NetPort{Service: "laib", Port: st.Box.Laib.Port, Reach: map[bool]string{true: "nur Box und Pods", false: "nur Box"}[slices.Contains(dropped, st.Box.Laib.Port)]})
-	done := map[string]bool{}
+	done := map[string]bool{st.Box.SitesHost(): true} // the paths below (#1330)
 	for _, name := range st.ServiceNames() {
 		c := st.Services[name].Contract
 		for _, r := range c.Routes {
@@ -124,6 +125,7 @@ func Net(st *state.State) NetMap {
 			n.HostNetwork = append(n.HostNetwork, name)
 		}
 	}
+	n.Names = append(n.Names, pathNames(st, rules)...)
 	for _, name := range st.ServiceNames() {
 		seen := map[int]bool{}
 		for _, file := range slices.Sorted(maps.Keys(st.Services[name].Units)) {

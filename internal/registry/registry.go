@@ -83,7 +83,8 @@ func Available(env *cli.Env) map[string][]string {
 		}
 	}
 	regs, _ := filepath.Glob(filepath.Join(registriesDir(env), "*", "templates", "*", "laib.yml"))
-	for _, p := range regs {
+	sites, _ := filepath.Glob(filepath.Join(registriesDir(env), "*", "sites", "*", "laib.yml")) // a site is its own folder (#1333)
+	for _, p := range append(regs, sites...) {
 		parts := strings.Split(filepath.ToSlash(p), "/")
 		name, reg := parts[len(parts)-2], parts[len(parts)-4]
 		out[name] = append(out[name], reg)

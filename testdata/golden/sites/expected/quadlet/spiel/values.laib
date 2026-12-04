@@ -1,0 +1,3 @@
+# Rendered by laib: the values of spiel (#364); a secret by its name only.
+IMAGE=ghcr.io/example/spiel:latest
+PROXY_SECRET=!secret SPIEL_PROXY_SECRET

@@ -1,0 +1,18 @@
+# A page of the household (laib-app new --site; guide: /opt/werkstatt/guide/apps.md).
+# A site is files: Caddy serves this folder's .html, .css, .js, .svg, .png …
+# under https://<sites.host>.<domain>/__NAME__/ (box.yml sites.host, apps by
+# default): no container, no image, no Strato record of its own (laib#1330,
+# laib#1333). A page that must store something (a highscore, a list) is an
+# app: laib-app new __NAME__ --path.
+name: __NAME__
+kind: site
+template: {registry: __REGISTRY__, name: __NAME__, version: 1}
+provides: [__NAME__]
+routes:
+  # internal = the home network only; public is the owner's decision.
+  # auth: none = anyone with the link, no login: for guests (an invitation);
+  # it is marked on the Inbox card. Otherwise Authelia asks for the group.
+  - path: __NAME__
+    exposure: __EXPOSURE__
+    auth: __AUTH__
+    group: __GROUP__

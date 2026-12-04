@@ -473,7 +473,6 @@
 1 internal/proposal/content.go: lived CONDITIONALS_BOUNDARY: if len(have) > 0 && have[len(have)-1] != '\n' && len(add) > 0 {
 1 internal/proposal/content.go: lived CONDITIONALS_NEGATION: if err != nil {
 1 internal/proposal/content.go: lived CONDITIONALS_NEGATION: if err := setValue(filepath.Join(dst, "values.yml"), k, v); err != nil {
-7 internal/proposal/content.go: lived CONDITIONALS_NEGATION: if ext := filepath.Ext(e.Name()); ext == ".container" || ext == ".pod" || ext == ".volume" || ext == ".network" || ext == ".kube" || ext == ".service" || ext == ".timer" || e.Name() == "post-deploy" {
 1 internal/proposal/content.go: lived CONDITIONALS_NEGATION: if len(e.Grant) > 0 {
 2 internal/proposal/content.go: not-covered CONDITIONALS_BOUNDARY: case len(e.Set) > 0 || len(e.At) > 0:
 1 internal/proposal/content.go: not-covered CONDITIONALS_BOUNDARY: case len(v.Added) > 0:

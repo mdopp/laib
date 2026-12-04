@@ -5,7 +5,7 @@ Description=__NAME__ (a Werkstatt app)
 Image=${IMAGE}
 PublishPort=127.0.0.1:__PORT__:8080
 Environment=PROXY_SECRET=${PROXY_SECRET}
-AutoUpdate=registry
+__BASEPATH__AutoUpdate=registry
 
 [Service]
 Restart=always

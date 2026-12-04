@@ -99,6 +99,7 @@ Was die Box selbst anwendet (`autonomy:`, `auto`) und was ein Mensch freigibt (`
 |---|---|---|
 | Von außen | nur über Caddy, nur freigegebene Namen (eine Karte je öffentlicher Adresse), TLS; Familien-Apps hinter Authelia mit zweitem Faktor, Gast-Apps mit eigener Sperre (Einladungswort, Prüfung „antwortet 403 ohne“); an einer Familien-Adresse ohne Anmeldung nur, was keine Familiendaten trägt, die App-Schnittstelle mit Gerätetoken (/napi/) und eine einzelne Datei, Homes' assetlinks.json (Paketname und öffentliches Zertifikat der App, damit ein Tag die App öffnet; homes ADR 0004 §5) | läuft |
 | Im Heimnetz | Dienste hinter Caddy; direkte Ports nur, wo ein Gerät sie braucht (Tabelle „Direkte Ports“), sonst von nftables auf den Host begrenzt | läuft |
+| Seiten unter einem Namen | die kleinen Seiten des Haushalts teilen einen Namen (box.yml sites.host, apps.<domain>), jede unter ihrem Pfad mit eigener Regel: Caddy prüft je Pfad Heimnetz und Authelia, Authelias Regel gilt nur für diesen Pfad (resources), alles andere auf dem Namen ist gesperrt; ein vom Aufrufer gesetztes Remote-User streicht Caddy vorher. Eine Seite ohne Server (kind: site) sind Dateien, die Caddy nur lesend ausliefert: kein Container, kein Geheimnis, keine Daten. Ein öffentlicher Pfad ist wie jede öffentliche Adresse eine Karte; er macht den Namen nicht zum Gast-Namen, damit die Familienpfade zu Hause im Heimnetz bleiben (#1330, #1333) | läuft |
 | Laibs Tür (MCP) | nur vom Host und den eigenen Containern, nie aus dem WLAN; jedes Verb prüft Hand und Stufe; jede Antwort ohne Geheimnisse | läuft |
 | Box-Seite | nur im Heimnetz, Admins, zweiter Faktor; hier allein werden Freigaben und Schlüssel angenommen | läuft |
 | Host | nur Laibs eigene Host-Programme; Laibs Helfer sind Container ohne age-Schlüssel und State-Repo; Schicht 2 ohne Host-Zugriff (Liste „Schicht 2 am Betriebssystem“) | geplant: teils ([#1245](https://github.com/mdopp/laib/issues/1245)) |
@@ -248,7 +249,7 @@ Nur die Namen, aus `secrets:` jeder `laib.yml`; die Werte liegen nur in `secrets
 
 **Schicht 2 · eigene und fremde Apps**
 
-- eigenes Repo, eigene Adresse, eigene Programmquelle (eine Karte)
+- eigenes Repo, eigene Adresse oder ein Pfad unter dem Namen der Seiten, eigene Programmquelle (eine Karte)
 - eigene Anmeldung oder Authelia; öffentlich nur per Karte
 - als Plugin in Homes nur über den Vertrag: Name, Symbol, Link, Karte, Aufgaben
 - keine Familiendaten ohne Dienstkonto beim Baustein

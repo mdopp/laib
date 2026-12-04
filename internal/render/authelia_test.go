@@ -51,6 +51,17 @@ func TestAutheliaPolicyOnTheRealBinary(t *testing.T) {
 		}
 		st.Services[svc.Name] = svc
 	}
+	// three pages on the one sites host (#1330): the family's, the admins', everyone's
+	sites := st.Box.SitesHost()
+	for _, r := range []state.Route{
+		{Path: "rezepte", Exposure: "internal", Auth: "one_factor", Group: "family"},
+		{Path: "werkzeug", Port: 18124, Exposure: "internal", Auth: "two_factor", Group: "admins"},
+		{Path: "einladung", Exposure: "public", Auth: "none"},
+	} {
+		r.Host = sites
+		kind := map[bool]string{true: "site"}[r.Port == 0]
+		st.Services[r.Path] = &state.Service{Name: r.Path, Contract: state.Contract{Name: r.Path, Kind: kind, Routes: []state.Route{r}}}
+	}
 
 	dir := t.TempDir()
 	render := filepath.Join(dir, "render", "authelia")
@@ -113,7 +124,7 @@ func TestAutheliaPolicyOnTheRealBinary(t *testing.T) {
 	check("nowhere", "/", "admins", "deny") // a host no service routes
 	n, outside := 0, 0
 	for _, name := range st.ServiceNames() {
-		for _, r := range st.Services[name].Contract.Routes {
+		for _, r := range st.Services[name].Contract.HostRoutes() {
 			n++
 			for _, p := range r.Bypass {
 				if strings.HasSuffix(p, "/") {
@@ -145,6 +156,16 @@ func TestAutheliaPolicyOnTheRealBinary(t *testing.T) {
 			}
 		}
 	}
+	// the paths of the sites host (#1330): each its own rule, nothing else on the name
+	check(sites, "/rezepte/", "family", "one_factor")
+	check(sites, "/rezepte", "family", "one_factor")
+	check(sites, "/rezepte/?x=1", "lldap_strict_readonly", "deny")
+	check(sites, "/rezeptex/", "family", "deny") // a longer name is not the path
+	check(sites, "/werkzeug/a", "admins", "two_factor")
+	check(sites, "/werkzeug/a", "family", "deny")
+	check(sites, "/einladung/", "", "bypass")
+	check(sites, "/", "admins", "deny")
+	check(sites, "/anderes/", "admins", "deny")
 	if outside == 0 {
 		t.Fatal("no built-in route asks more from outside: Homes's www should (laib#1131)")
 	}

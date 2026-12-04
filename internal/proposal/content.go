@@ -481,7 +481,7 @@ func updateService(wt string, u *UpdateService) ([]string, error) {
 			continue
 		}
 		// a unit the template dropped goes, a host unit too: the lease moved into a container (ADR 0027)
-		if ext := filepath.Ext(e.Name()); ext == ".container" || ext == ".pod" || ext == ".volume" || ext == ".network" || ext == ".kube" || ext == ".service" || ext == ".timer" || e.Name() == "post-deploy" {
+		if dropped(e.Name()) {
 			os.Remove(filepath.Join(dst, e.Name()))
 		}
 	}
@@ -716,4 +716,14 @@ func wireBox(wt, name string) error {
 // isHook: the template hooks apply runs (ADR 0004 amendment, #36). Both
 // phases are executable in the state repo — only post-deploy was, and a
 // pre-start copied 0644 was skipped in silence (PR #70's first VM run).
+// dropped: a file an update removes when the template no longer ships it:
+// a unit, the post-deploy hook, a site's file (#1333).
+func dropped(name string) bool {
+	switch filepath.Ext(name) {
+	case ".container", ".pod", ".volume", ".network", ".kube", ".service", ".timer":
+		return true
+	}
+	return name == "post-deploy" || state.SiteFile(name)
+}
+
 func isHook(name string) bool { return name == "pre-start" || name == "post-deploy" }

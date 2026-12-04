@@ -18,7 +18,9 @@ complete example is `templates/whoami`, a real app with OIDC is
    `${VAR}`. Builtins you never declare: `${DOMAIN}`, `${DATA_DIR}`,
    `${TZ}`, `${SERVICE}`, `${LAN_IP}`, `${MODEL_URL}`, `${MODEL_KEY}`,
    `${MODEL_LEASE}`, `${PERSON}` (a per-person template's person),
-   `${ASSISTANT}` (the name the family talks to, box.yml `assistant`).
+   `${ASSISTANT}` (the name the family talks to, box.yml `assistant`),
+   `${BASE_PATH}` (`/<name>` for an app on a path of the pages' name,
+   empty elsewhere).
 3. Write one German sentence for the household at the top of `news`
    (below the `#` comment), what this change brings them, in their words:
    „${ASSISTANT} lernt die Namen deiner Geräte“, never a key, unit or file;
@@ -37,7 +39,7 @@ name: <name>
 template: {registry: apps, name: <name>, version: 1}
 provides: [<purpose>]          # photos, documents …: a second service for one purpose is a HINWEIS
 routes:
-  - host: <name>               # <name>.<domain>
+  - host: <name>               # <name>.<domain>; or path: <name> → apps.<domain>/<name>/ (box.yml sites.host, laib#1330)
     port: 8000                 # the host port Caddy proxies to (published on 127.0.0.1)
     exposure: internal         # internal | public — public is always the owner's decision
     auth: one_factor           # none | one_factor | two_factor
@@ -57,6 +59,10 @@ ports:
 after: [auth]                  # started and verified after these services
 ```
 
+- **A page without a server** is a site, not a template with units:
+  `sites/<name>/` with `kind: site`, a `path:` route without a port and its
+  files (`laib-app new <name> --site`, `apps.md`). STATE.md "Pages under
+  one name".
 - **Secrets** are `!secret NAME` in `values.yml`, never a literal; they
   reach the container as podman secrets, off every argv: an
   `Environment=KEY=${VALUE}` line, or `Secret=${VALUE},type=mount,target=<file>`

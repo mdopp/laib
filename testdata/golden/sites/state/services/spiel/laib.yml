@@ -1,0 +1,16 @@
+# an app on a path (#1330): its links start with ${BASE_PATH}
+name: spiel
+template: {registry: laib-apps, name: spiel, version: 1}
+routes:
+  - path: spiel
+    port: 18123
+    exposure: internal
+    auth: two_factor
+    group: admins
+    proxySecret: SPIEL_PROXY_SECRET
+secrets:
+  - name: SPIEL_PROXY_SECRET
+health:
+  http: http://127.0.0.1:18123/healthz
+ports:
+  - {port: 18123, lan: false}

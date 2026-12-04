@@ -1,0 +1,2 @@
+IMAGE: ghcr.io/example/spiel:latest
+PROXY_SECRET: !secret SPIEL_PROXY_SECRET

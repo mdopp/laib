@@ -2,16 +2,21 @@
 """`laib-app`: the mechanics of a small Werkstatt app (#262), so an agent
 runs commands instead of re-deriving them from prose.
 
-  laib-app new <name> [--repo DIR] [--owner O] [--port N] [--group family|admins] [--exposure internal|public]
+  laib-app new <name> --site [--repo DIR] [--group family|admins] [--exposure internal|public] [--auth one_factor|none]
+      a page (sites/<name>/: index.html, its template): files Caddy serves
+      under <sites.host>.<domain>/<name>/, no container (#1333)
+  laib-app new <name> [--path] [--repo DIR] [--owner O] [--port N] [--group family|admins] [--exposure internal|public]
       an app (Go, tests, Containerfile) and its Laib template in the app
-      registry repo; the repo itself (CI, README, AGENTS.md) on first use
+      registry repo; the repo itself (CI, README, AGENTS.md) on first use.
+      --path: under <sites.host>.<domain>/<name>/ instead of <name>.<domain> (#1330)
   laib-app register <git-url> ["<grund>"]
       propose the repo as the box's template registry (box.yml registries), once
-  laib-app check <name>.<domain> [--cafile F] [--open] [--login-probe PATH]
+  laib-app check <name>.<domain> | <sites.host>.<domain>/<name> [--cafile F] [--open] [--login-probe PATH]
       is the route done: public DNS, the certificate, the login — Authelia's,
       or for an auth: none route (`laib net`) the app's own at its
-      loginProbe. Exit 0 done, 8 a check failed (the output says what to
-      do), 9 could not measure
+      loginProbe; a public page (a site, auth: none) has none by design.
+      Exit 0 done, 8 a check failed (the output says what to do), 9 could
+      not measure
   laib-app look <url> [--phone | --fold | --size WxH] [--full] [--out FILE]
       the page in the Werkstatt's headless Chromium (#1334): a PNG screenshot,
       the HTTP status, the title, console errors, failed requests. Exit 0
@@ -75,8 +80,10 @@ def cmd_new(a) -> int:
     name = a.name
     if not NAME_RE.match(name):
         return die(f"{name!r}: one lowercase word, letters and digits, 2-30 long (ADR 0021: a service is one noun)")
+    if a.site and (a.port or a.path):
+        return die("a site has no port and is always on a path: Caddy serves its files; an app with a server is laib-app new <name> --path")
     repo = Path(a.repo)
-    if (repo / "apps" / name).exists() or (repo / "templates" / name).exists():
+    if (repo / "apps" / name).exists() or (repo / "templates" / name).exists() or (repo / "sites" / name).exists():
         return die(f"{name} exists in {repo}; change it there instead of scaffolding again")
     fresh = not (repo / ".git").exists()
     if fresh:
@@ -90,16 +97,38 @@ def cmd_new(a) -> int:
         "__MODULE__": f"github.com/{owner}/{repo.name}/apps/{name}",
         "__SECRET__": name.upper() + "_PROXY_SECRET", "__AUTH__": "one_factor",
         "__GROUP__": a.group, "__EXPOSURE__": a.exposure,
+        "__ROUTE__": f"path: {name}" if a.path else f"host: {name}",
+        "__WHERE__": (f"<sites.host>.<domain>/{name}/ (box.yml sites.host): no Strato record of its own; the app gets BASE_PATH=/{name}"
+                      if a.path else f"{name}.<domain>: one Strato CNAME (ADR 0007), the owner creates it."),
+        "__URL__": f"<sites.host>.<domain>/{name}/" if a.path else f"{name}.<domain>",
+        # only on a path: a kernel from before laib#1330 does not know the builtin
+        "__BASEPATH__": (f"# /{name} on the path of box.yml sites.host: the app builds its links from it (laib#1330)\n"
+                         "Environment=BASE_PATH=${BASE_PATH}\n") if a.path else "",
     }
+    if a.site:
+        subs["__AUTH__"] = a.auth
     written = []
     if fresh or not (repo / ".github" / "workflows" / "apps.yml").exists():
         written += fill(SCAFFOLD / "repo", repo, subs)
-    written += fill(SCAFFOLD / "go", repo, subs)
+    written += fill(SCAFFOLD / ("site" if a.site else "go"), repo, subs)
     # a placeholder starts with a capital (__NAME__, __Name__); __file__ in a script is Python's
     left = [str(p) for p in written if re.search(r"__[A-Z][A-Za-z]*__", p.read_text())]
     if left:
         return die("placeholders left in " + ", ".join(left))
-    print(f"{name}: app in apps/{name}, template in templates/{name} (port {port}, route {name}.<domain>, "
+    if a.site:
+        login = "no login: anyone with the link" if a.auth == "none" else f"login through Authelia for group {a.group}"
+        print(f"{name}: a page in sites/{name} (index.html, laib.yml, news): https://<sites.host>.<domain>/{name}/, {a.exposure}, {login}")
+        ci = (repo / ".github" / "workflows" / "apps.yml")
+        note = "" if "sites/*/" in (ci.read_text() if ci.exists() else "sites/*/") else (
+            "\n  note: .github/workflows/apps.yml lints only templates/*/: add sites/*/ to its lint loop (the scaffold's apps.yml has it)")
+        print(f"""next:
+  open sites/{name}/index.html in a browser here; a page that must store something is an app (laib-app new {name} --path)
+  cd {repo} && laib template lint sites/{name}
+  git add -A && git commit -m "feat({name}): …" && push, open a PR; the owner merges (no image, nothing to publish)
+  then: laib template sync && laib propose --add {name} "<grund>"
+  done when: laib-app check <sites.host>.<domain>/{name}   (the guide: /opt/werkstatt/guide/apps.md){note}""")
+        return 0
+    print(f"{name}: app in apps/{name}, template in templates/{name} (port {port}, route {subs['__URL__']}, "
           f"{a.exposure}, login through Authelia for group {a.group})")
     print(f"""next:
   cd {repo}/apps/{name} && go test ./...
@@ -269,49 +298,59 @@ def box_route(fqdn: str) -> tuple[dict | None, str]:
     return next((n for n in names if n.get("name") == fqdn), None), f"{fqdn} is not among the box's routes (`laib net`)"
 
 
-def check_login(fqdn: str, box: str, ctx: ssl.SSLContext, open_route: bool, probe: str = "", why: str = "") -> tuple[int, str]:
+def check_login(fqdn: str, box: str, ctx: ssl.SSLContext, open_route: bool, probe: str = "", why: str = "", base: str = "/", site: bool = False) -> tuple[int, str]:
+    """the login at base: / for a name of its own, /<path>/ on the sites host (#1330)"""
     domain = fqdn.split(".", 1)[1]
+    url = f"https://{fqdn}{base}"
     try:
-        status, loc, body = fetch(fqdn, box, ctx, "/")
+        status, loc, body = fetch(fqdn, box, ctx, base)
     except (OSError, ssl.SSLError, http.client.HTTPException) as e:
-        return UNMEASURED, f"https://{fqdn}/ did not answer through {box}: {e}"
+        return UNMEASURED, f"{url} did not answer through {box}: {e}"
     if open_route:   # auth: none: nothing is in front of the app, its own login is what counts
         if status >= 500:
-            return FAILED, f"https://{fqdn}/ answers {status}: the app is down (`laib status`, `laib logs`)"
+            return FAILED, f"{url} answers {status}: the app is down (`laib status`, `laib logs`)"
+        if site:   # a page of files, open by design (#1333): it must answer, and not send to a login
+            if status == 200:
+                return DONE, f"auth: none, a page for everyone: {url} answers 200 without a login (a forged Remote-User sent along)"
+            return FAILED, f"{url} answers {status} {loc}: the page is not served (`laib net`, `laib logs caddy --since 15m`)"
         if not probe:
-            return UNMEASURED, (f"https://{fqdn}/ answers {status} without Authelia (auth: none), the app's own login is not measured: "
+            return UNMEASURED, (f"{url} answers {status} without Authelia (auth: none), the app's own login is not measured: "
                                 "the route declares no loginProbe (a path the app refuses without a session); --login-probe PATH")
-        path = "/" + probe.lstrip("/")
+        path = base.rstrip("/") + "/" + probe.lstrip("/")
         try:
             got, loc, body = fetch(fqdn, box, ctx, path)
         except (OSError, ssl.SSLError, http.client.HTTPException) as e:
             return UNMEASURED, f"https://{fqdn}{path} did not answer through {box}: {e}"
         if got in (401, 403):
-            return DONE, f"auth: none, the app logs in itself: https://{fqdn}/ answers {status}, {path} without a session {got}"
+            return DONE, f"auth: none, the app logs in itself: {url} answers {status}, {path} without a session {got}"
         return FAILED, (f"https://{fqdn}{path} answers {got} {loc} without a session: the app's own login does not hold, and with "
                         f"auth: none nothing else is in front of it ({body[:80]!r})")
     if status in (301, 302, 303, 307) and urllib.parse.urlparse(loc).hostname == "auth." + domain:
-        return DONE, f"without a login https://{fqdn}/ sends to {urllib.parse.urlparse(loc).hostname} (Authelia)"
+        return DONE, f"without a login {url} sends to {urllib.parse.urlparse(loc).hostname} (Authelia)"
     if status == 401:
-        return DONE, f"without a login https://{fqdn}/ answers 401 (Authelia)"
+        return DONE, f"without a login {url} answers 401 (Authelia)"
     if status == 403 and not loc:
-        return FAILED, f"https://{fqdn}/ answers 403: an internal route seen from outside the home network, or the group is wrong"
+        return FAILED, f"{url} answers 403: an internal route seen from outside the home network, or the group is wrong"
     note = f"; the box's routes could not be read ({why}): an auth: none route takes --open --login-probe PATH" if why else ""
-    return FAILED, f"https://{fqdn}/ answers {status} {loc} without a login: the route is not behind Authelia ({body[:80]!r}){note}"
+    return FAILED, f"{url} answers {status} {loc} without a login: the route is not behind Authelia ({body[:80]!r}){note}"
 
 
 def cmd_check(a) -> int:
-    fqdn = a.fqdn.strip().rstrip(".").lower()
+    # <sites.host>.<domain>/<name>: dns and certificate of the shared name, the login of the path (#1330)
+    fqdn, _, path = a.fqdn.strip().lower().partition("/")
+    fqdn, path = fqdn.rstrip("."), path.strip("/")
+    base, shown = (f"/{path}/", f"{fqdn}/{path}") if path else ("/", fqdn)
     if fqdn.count(".") < 2 and not a.target:
-        return die(f"{fqdn}: expected <name>.<domain>")
+        return die(f"{fqdn}: expected <name>.<domain> or <sites.host>.<domain>/<name>")
     target = a.target or ".".join(fqdn.split(".")[-2:])
     ctx = tls_context(a.cafile)
     results = [("dns", check_dns(fqdn, target)), ("cert", check_cert(fqdn, a.box, ctx))]
     if results[1][1][0] == DONE:
-        route, why = (None, "") if a.open else box_route(fqdn)
+        route, why = (None, "") if a.open else box_route(fqdn + base if path else fqdn)
         open_route = a.open or (route is not None and not route.get("forwardAuth"))
         probe = a.login_probe or (route or {}).get("loginProbe", "")
-        results.append(("login", check_login(fqdn, a.box, ctx, open_route, probe, "" if route else why)))
+        site = bool((route or {}).get("site"))
+        results.append(("login", check_login(fqdn, a.box, ctx, open_route, probe, "" if route else why, base, site)))
     else:
         results.append(("login", (UNMEASURED, "not asked: without a valid certificate no browser gets that far")))
     codes = set()
@@ -320,7 +359,7 @@ def cmd_check(a) -> int:
         codes.add(code)
     # a failed check says what to do, so it wins over one that could not be measured
     worst = FAILED if FAILED in codes else UNMEASURED if UNMEASURED in codes else DONE
-    print({DONE: f"route done: https://{fqdn}/", FAILED: "route not done", UNMEASURED: "route not measured: say so, do not call it done"}[worst])
+    print({DONE: f"route done: https://{shown}/", FAILED: "route not done", UNMEASURED: "route not measured: say so, do not call it done"}[worst])
     return worst
 
 
@@ -425,6 +464,9 @@ def main(argv: list[str]) -> int:
     n.add_argument("--port", type=int)
     n.add_argument("--group", default="family", choices=["family", "admins"])
     n.add_argument("--exposure", default="internal", choices=["internal", "public"])
+    n.add_argument("--site", action="store_true", help="a page of plain files Caddy serves under the sites host (#1333)")
+    n.add_argument("--path", action="store_true", help="the app under <sites.host>.<domain>/<name>/ instead of its own name (#1330)")
+    n.add_argument("--auth", default="one_factor", choices=["one_factor", "none"], help="--site: none = anyone with the link (the owner decides)")
     r = sub.add_parser("register")
     r.add_argument("url")
     r.add_argument("reason", nargs="?")

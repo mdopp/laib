@@ -504,22 +504,38 @@ func authRank(a string) int {
 	return 1
 }
 
+// label names a route in a sentence: its host, or sites.host and its path (#1330).
+func label(rt state.Route) string {
+	if rt.Path != "" {
+		return rt.Host + "/" + rt.Path + "/"
+	}
+	return rt.Host
+}
+
+// address is a route's full name: host.<domain>, or with the path (#1330).
+func address(rt state.Route, domain string) string {
+	if rt.Path != "" {
+		return rt.Host + "." + domain + "/" + rt.Path + "/"
+	}
+	return rt.Host + "." + domain
+}
+
 // contract judges a service's laib.yml against its previous one.
 func (r *Result) contract(svc string, b, a state.Contract, existed bool, mints map[string]bool) {
 	say := func(format string, x ...any) { r.Human = append(r.Human, fmt.Sprintf(format, x...)) }
 	// routes by host
 	broutes := map[string]state.Route{}
 	for _, rt := range b.Routes {
-		broutes[rt.Host] = rt
+		broutes[label(rt)] = rt
 	}
 	seen := map[string]bool{}
 	for _, rt := range a.Routes {
-		seen[rt.Host] = true
-		old, had := broutes[rt.Host]
+		seen[label(rt)] = true
+		old, had := broutes[label(rt)]
 		r.Human = append(r.Human, publicChange(old, rt)...)
 		if !had {
 			if existed {
-				say("veröffentlicht eine neue Adresse für %s: %s", svc, rt.Host)
+				say("veröffentlicht eine neue Adresse für %s: %s", svc, label(rt))
 			}
 			where := "nur im Heimnetz erreichbar"
 			if rt.Exposure == "public" {
@@ -529,39 +545,39 @@ func (r *Result) contract(svc string, b, a state.Contract, existed bool, mints m
 			if rt.Auth == "none" {
 				login = ", mit eigener Anmeldung"
 			}
-			r.Facts = append(r.Facts, fmt.Sprintf("%s ist unter %s.%s %s%s", svc, rt.Host, r.domain, where, login))
+			r.Facts = append(r.Facts, fmt.Sprintf("%s ist unter %s %s%s", svc, address(rt, r.domain), where, login))
 			if rt.Exposure == "public" {
-				say("macht %s aus dem Internet erreichbar (%s)", svc, rt.Host)
+				say("macht %s aus dem Internet erreichbar (%s)", svc, label(rt))
 			}
 			if rt.Auth == "none" {
-				say("%s ist ohne Anmeldung erreichbar (%s)", svc, rt.Host)
+				say("%s ist ohne Anmeldung erreichbar (%s)", svc, label(rt))
 			}
 			if len(rt.Bypass) > 0 {
-				say("%s hat Pfade ohne Anmeldung: %s", rt.Host, strings.Join(rt.Bypass, ", "))
+				say("%s hat Pfade ohne Anmeldung: %s", label(rt), strings.Join(rt.Bypass, ", "))
 			}
 			if rt.Caddy != "" {
-				say("%s bringt eigene Caddy-Konfiguration mit", rt.Host)
+				say("%s bringt eigene Caddy-Konfiguration mit", label(rt))
 			}
 			continue
 		}
 		if old.Exposure != "public" && rt.Exposure == "public" {
-			say("macht %s aus dem Internet erreichbar (%s)", svc, rt.Host)
+			say("macht %s aus dem Internet erreichbar (%s)", svc, label(rt))
 		}
 		if authRank(rt.Auth) < authRank(old.Auth) {
-			say("schwächt die Anmeldung für %s (%s → %s)", rt.Host, old.Auth, rt.Auth)
+			say("schwächt die Anmeldung für %s (%s → %s)", label(rt), old.Auth, rt.Auth)
 		}
 		r.Human = append(r.Human, outsideChange(old, rt)...)
 		if old.Group != rt.Group {
-			say("ändert, wer sich bei %s anmelden darf (%q → %q)", rt.Host, old.Group, rt.Group)
+			say("ändert, wer sich bei %s anmelden darf (%q → %q)", label(rt), old.Group, rt.Group)
 		}
 		if strings.Join(rt.Bypass, ",") != strings.Join(old.Bypass, ",") && len(rt.Bypass) > 0 {
-			say("%s bekommt Pfade ohne Anmeldung: %s", rt.Host, strings.Join(rt.Bypass, ", "))
+			say("%s bekommt Pfade ohne Anmeldung: %s", label(rt), strings.Join(rt.Bypass, ", "))
 		}
 		if old.Caddy != rt.Caddy {
-			say("ändert die Caddy-Konfiguration von %s von Hand", rt.Host)
+			say("ändert die Caddy-Konfiguration von %s von Hand", label(rt))
 		}
 		if old.Port != rt.Port {
-			say("ändert, wohin %s verbindet (Port %d → %d)", rt.Host, old.Port, rt.Port)
+			say("ändert, wohin %s verbindet (Port %d → %d)", label(rt), old.Port, rt.Port)
 		}
 	}
 	for host := range broutes {

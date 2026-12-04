@@ -1,0 +1,8 @@
+# a site for guests (#1333): anyone, from the internet too, no login
+name: einladung
+kind: site
+template: {registry: laib-apps, name: einladung, version: 1}
+routes:
+  - path: einladung
+    exposure: public
+    auth: none
