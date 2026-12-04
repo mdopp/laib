@@ -559,9 +559,9 @@ func runIn(ctx context.Context, env *cli.Env, svc *state.Service, verb, containe
 	return out, entry, err
 }
 
-// lookCommands are read-only programs `laib look` may run: looking is
-// unbounded (ADR 0013), changing is budgeted.
-var lookCommands = map[string]bool{"cat": true, "ls": true, "head": true, "tail": true, "grep": true, "ps": true, "df": true, "du": true, "env": true, "id": true, "stat": true, "find": true, "wc": true, "sort": true, "uniq": true, "date": true, "uptime": true, "hostname": true, "echo": true, "test": true, "readlink": true, "file": true, "ss": true, "ip": true, "nproc": true, "free": true, "true": true, "printenv": true, "md5sum": true, "sha256sum": true}
+// lookCommands: read-only, none runs a program or writes by a flag (GHSA-82vj-mcw4-8c8m);
+// looking is unbounded (ADR 0013), changing is budgeted.
+var lookCommands = map[string]bool{"cat": true, "ls": true, "head": true, "tail": true, "grep": true, "ps": true, "df": true, "du": true, "id": true, "stat": true, "wc": true, "date": true, "uptime": true, "echo": true, "test": true, "readlink": true, "nproc": true, "free": true, "true": true, "printenv": true, "md5sum": true, "sha256sum": true}
 
 // Look runs a read-only command in one of the service's containers:
 // no budget, no snapshot, journaled.
