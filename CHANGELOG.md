@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.43.1](https://github.com/mdopp/laib/compare/v2.43.0...v2.43.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **druck:** plain IPP on the LAN, no TLS in the announcement (field bug 2026-12-04) ([#1324](https://github.com/mdopp/laib/issues/1324)) ([a6a7405](https://github.com/mdopp/laib/commit/a6a7405c5907b1e5dabce6dd0d4020892b087347))
+
 ## [2.43.0](https://github.com/mdopp/laib/compare/v2.42.0...v2.43.0) (2026-12-03)
 
 
