@@ -28,7 +28,7 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
-# 24,294: owner decision 2026-12-04 (#1330, #1333, one prompt → one page): the small pages under one
+# 24,294: owner decision 2026-12-04, owner approved the raise 2026-12-04 („Ja das hat OK“) (#1330, #1333, one prompt → one page): the small pages under one
 # name, box.yml sites.host, a path each with its own Caddy handle and Authelia rule, BASE_PATH for an
 # app on a path, kind: site (files Caddy serves, no unit), its lint, its registry folder and laib net's
 # paths. The kernel at 23,936 on main, 24,293 with it.

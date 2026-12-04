@@ -77,7 +77,8 @@ card (#1332: one wish, one card, approve merges and installs).
 **Build orders only from the owner's number.** The Bote files a card only
 for a message from the owner's verified Signal number (`ADMIN_NUMBER`); for
 anyone else it answers that it cannot. The check is code (the Bote's
-plugin or its config), not a sentence in the SOUL.
+plugin or its config), not a sentence in the SOUL (owner confirmed
+2026-12-04: „Beides ja“).
 
 ### 3. Workers
 
@@ -124,7 +125,8 @@ screen in the Homes app** (mdopp/homes-android), admins only:
   window, and when Hermes compressed it, as a gauge; the board or the
   worker reports the numbers, the app only draws them;
 - **dictation**: a microphone button that records and transcribes with
-  the box's own Whisper, so the voice stays in the house (Android's
+  the box's own Whisper, so the voice stays in the house; the recording
+  is not kept, only the text (owner confirmed 2026-12-04) (Android's
   keyboard dictation works anyway);
 - **attachments**: photos, screenshots, files (PDF and others) and links,
   by a button and by Android's share sheet; they land on the card, where
