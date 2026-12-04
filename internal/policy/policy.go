@@ -193,7 +193,7 @@ func Missing(cur state.Policy, paths bool) map[string][]string {
 	out := map[string][]string{}
 	for name, h := range def.Hands {
 		have, ok := cur.Hands[name]
-		if !ok || len(have.Verbs) == 0 && len(h.Verbs) == 0 {
+		if !ok {
 			continue
 		}
 		for _, v := range *list(&h, paths) {
