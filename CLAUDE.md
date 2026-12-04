@@ -127,6 +127,7 @@ runs in CI in seconds, or it is a guideline and says so. No rule here
 | A security-relevant change of the facts carries its judgment in `docs/sicherheit.yml` or an acknowledgement; principles only with the label `besitzer-entscheidung` | `scripts/c4.sh --gate` in `ci.yml` (PRs) |
 | An open point of the security concept names an open issue | `scripts/c4.sh --issues`, daily in `architektur.yml`; it opens an issue, it gates nothing |
 | Every scenario of `docs/ABLAEUFE.md` is named by a test (`// Ablauf L-12`), no test names an unknown id, the baseline only shrinks | `scripts/ablaeufe.py` |
+| Laib stays minimal (owner 2026-12-04, #1368): every verb pinned with the box change it serves, the relays only shrink; every built-in hand's reach, every program the kernel starts, every connection it opens, laib-haushalt's verbs, services and secrets pinned; a caller's words stay out of shells, other containers and other paths. Whether a change belongs is the skill `does-this-belong-in-laib` | `cmd/laib/minimal1368_test.go`, `haushalt/minimal1368_test.go` |
 | Every touch answers at once (#588): every POST route ends done, red with a next step, or waiting with a limit | `cmd/laib/taps854_test.go` |
 | No raw or technical text in front of people (#855) | `cmd/laib/plain855_test.go`, `notify/plain855_test.go`, `frage/plain855_test.go` |
 
