@@ -74,10 +74,15 @@ that ends in a change to the box ends in a Laib proposal; the card links
 to the Inbox card and waits for it, and Laib's result comes back to the
 card (#1332: one wish, one card, approve merges and installs).
 
-**Build orders only from the owner's number.** The Bote files a card only
-for a message from the owner's verified Signal number (`ADMIN_NUMBER`); for
-anyone else it answers that it cannot. The check is code (the Bote's
-plugin or its config), not a sentence in the SOUL.
+**Build orders only from the box's admins.** The Bote files a card only
+for a message from a verified Signal number of a person in the `admins`
+group (box.yml `people:` gives the numbers, LLDAP the group); for anyone
+else it answers that it cannot. Not a fixed number: the owner, 2026-12-04,
+„Admins. Das muss auch sein, allein wenn mal jemand anders die Software wo
+anders installiert“ — the same rule as the Inbox (admins with a second
+factor decide). Today the only admin is the owner. The check is code (the
+Bote's plugin or its config), not a sentence in the SOUL (owner confirmed
+2026-12-04).
 
 ### 3. Workers
 
@@ -124,7 +129,8 @@ screen in the Homes app** (mdopp/homes-android), admins only:
   window, and when Hermes compressed it, as a gauge; the board or the
   worker reports the numbers, the app only draws them;
 - **dictation**: a microphone button that records and transcribes with
-  the box's own Whisper, so the voice stays in the house (Android's
+  the box's own Whisper, so the voice stays in the house; the recording
+  is not kept, only the text (owner confirmed 2026-12-04) (Android's
   keyboard dictation works anyway);
 - **attachments**: photos, screenshots, files (PDF and others) and links,
   by a button and by Android's share sheet; they land on the card, where
@@ -232,7 +238,7 @@ interface (see Consequences).
 ## Consequences
 
 - The Bote gains one mount and one config value, no fork, no glue beyond
-  the owner-number check (ADR 0016 §2's threshold holds).
+  the admins check (ADR 0016 §2's threshold holds).
 - A card's text, from the owner, goes to the box's model, and on
   escalation to Claude, a cloud model; nothing of the family's is on a
   card (`docs/DATA.md` flow 37).
