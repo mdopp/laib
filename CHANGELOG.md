@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.44.0](https://github.com/mdopp/laib/compare/v2.43.1...v2.44.0) (2026-12-04)
+
+
+### Features
+
+* **template:** llama gets a lease-only Qwen 4 35B-A3B test preset ([#1327](https://github.com/mdopp/laib/issues/1327)) ([609cd39](https://github.com/mdopp/laib/commit/609cd390e499693946ba7872a4d531658d3eae6d))
+
 ## [2.43.1](https://github.com/mdopp/laib/compare/v2.43.0...v2.43.1) (2026-12-04)
 
 
