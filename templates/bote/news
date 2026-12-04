@@ -28,3 +28,4 @@ Die Messung für die Box-Seite läuft jetzt wirklich, statt beim Start zu scheit
 Auf der Box-Seite steht beim Boten, ob Signal verbunden ist und wie viele Gespräche er in der letzten Woche geführt hat
 Vorschläge gibst du nur noch in der Inbox frei, nicht mehr im Chat: der Bote schickt dir zu jedem eine kurze Zeile mit dem Link
 Die Zugänge für Telegram, Discord, Matrix und ein Cloud-Modell hinterlegst du auf der Box-Seite, mit einer Anleitung, woher du sie bekommst
+Schreibst du als Admin dem Boten „Auftrag: …“, legt er eine Karte für die Werkstatt an und meldet sich mit einer Zeile, wenn sie fragt oder fertig ist

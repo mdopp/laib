@@ -428,6 +428,32 @@ CI runs the plugin under the pinned Hermes' own gateway hooks
 download (Hermes' adapter) and Paperless consuming the file, which only the
 box shows.
 
+## „Auftrag: …“: a card on the Auftragsbrett (ADR 0038)
+
+A direct Signal message that starts with „Auftrag:“ becomes a card on the
+Werkstatt's Kanban board, by code and not by the model: the plugin
+`laib-auftrag` (`auftrag_plugin.py`) in `post_gateway_admission` files it
+with Hermes' own `kanban_db` into the shared folder (`/auftragsbrett`,
+`HERMES_KANBAN_HOME`, board `haus`), first line the title, assignee `qwen`,
+and subscribes the chat (`notify`). Only an admin may: post-deploy writes
+`auftrag-admins.json` (0600) from LLDAP's group `admins`, read with the
+read-only account `bote` (`BOTE_LDAP_PASSWORD`, seeded by templates/auth),
+and box.yml `people`'s Signal ids; anyone else, a group or another channel
+gets one German sentence and no card. A new admin files after the next
+`laib apply bote`.
+
+This gateway does not dispatch (`kanban.dispatch_in_gateway: false`,
+`HERMES_KANBAN_DISPATCH_IN_GATEWAY=false`): the Werkstatt's does, where the
+tools are. It only delivers the nudges of its own subscriptions: pre-start's
+locales overlay makes each of Hermes' kanban pings one line, „Auftrag t_…
+wartet auf dich · https://www.<domain>/auftraege/t_…“ (without a domain
+`homes://auftrag/…`). Hermes also uploads a finished card's attached files
+to the chat (stock, not switched off). CI runs the plugin, the board, the
+notifier's claim and the lines under the pinned Hermes
+(`werkstatt/tests/test_brett_hermes0038.py`). Not verified there: Signal
+delivering the line, and the uid 10000 writing the Werkstatt's database on
+the box (the group is measured on the runner, not under the box's subuids).
+
 ## Who switched: the person in Laib's journal (#591)
 
 Home Assistant's logbook names the token's user, „Bote“, never who wrote.

@@ -249,6 +249,49 @@ The owner's steps:
 `scripts/werkstatt-app.sh` (job `werkstatt-e2e/app`) walks the path in this
 image on a box on the runner.
 
+**The Auftragsbrett (ADR 0038).** The Werkstatt runs stock Hermes
+(v0.22.2, the Bote's tag: the board's schema migrates with it, a test
+holds the two equal), installed from the git tag into `/opt/hermes`.
+`werkstatt-brett` (`werkstatt/brett.py`) is its side of the board:
+
+- **The folder.** `${DATA_DIR}/auftragsbrett` (data, backed up) is
+  `/auftragsbrett` here and in bote-hermes, `HERMES_KANBAN_HOME`, board
+  `haus` (Hermes keeps it in `kanban/boards/haus/`). Hermes runs as uid
+  10000, dev is 1000: both are in group 10000 (`brett` in this image,
+  Hermes' own in its), every directory is setgid and group-writable, and
+  the entrypoint runs `werkstatt-brett teilen` as root at every start
+  (chgrp, g+rw, g+s), the gateway again after it made the board. SQLite
+  makes a new database 0644 whatever the umask; its `-wal` and `-shm` take
+  the database's mode, so once the database is the group's the Bote writes
+  it too (measured with v0.22.2 under umask 022).
+- **The dispatcher** is this container's Hermes gateway (`hermes gateway
+  run` as dev, no messaging platform, `HERMES_HOME=~/.hermes`,
+  `kanban.dispatch_in_gateway: true`), restarted by the entrypoint if it
+  ends. A gateway without an adapter claims none of the Bote's nudges.
+- **The lane `qwen`** is a Hermes profile on the model proxy: terminal,
+  file, todo and skills; the guide's skills; a SOUL with the guide's
+  AGENTS.md and the rule that every run ends with `kanban_complete` (one
+  German sentence), `kanban_block` (a question, choices as
+  `metadata.wahl`) or comment + block (what failed, the next step). It
+  never changes the box and never touches family data.
+- **`werkstatt-brett-arbeiter`** is Hermes' `HERMES_BIN` for workers: it
+  takes the GPU lease (`MODEL_LEASE`) for `BRETT_PRESET` (qwen4-35b-a3b) as
+  the holder `werkstatt`, renews and returns it; a busy card, pi's window
+  on another model, or a model still loading after 10 minutes means the
+  household model this run and one comment on the card saying so. A worker
+  that ends without complete or block leaves the card blocked with what
+  happened and the next step.
+- **The context gauge.** The plugin `laib-kontext` (`brett_kontext.py`)
+  writes `kontext: {benutzt, fenster, verdichtet_um}` into the run's
+  metadata after every model call (`post_api_request`: the last prompt's
+  tokens against the window; a new session id is a compression), and the
+  arbeiter writes the last value again after the run, since Hermes'
+  complete and block replace the run's metadata.
+
+Unverified until it runs on the box: the image build (CI builds it),
+Qwen 4 under the lease, a worker's real run to complete or block on the
+box's model, and the backup of a live SQLite board.
+
 Migration from `claude-dev` (migration day, 2026-10-19; the mover is in
 git history, ADR 0010) copied the checkouts into `werkstatt/workspace` and,
 from claude-dev's home (its `/workspace`), into `werkstatt/home` (#498):

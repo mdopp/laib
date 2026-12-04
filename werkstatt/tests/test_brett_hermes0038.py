@@ -1,0 +1,187 @@
+"""ADR 0038 against Hermes itself: the board, the Bote's card, the nudge, the end of a run.
+
+Runs with Hermes' own Python, where hermes_cli imports: CI runs it in the
+image the Bote pins (templates/bote values.example.yml HERMES_IMAGE, the
+tag the Werkstatt installs), HERMES_SRC=/opt/hermes. Elsewhere it is
+skipped. Nothing here is a fake of Hermes: werkstatt-brett makes the board
+with Hermes' CLI, laib-auftrag files into it with kanban_db, Hermes'
+notifier claims the events, and its formatter renders them with the
+locales overlay pre-start writes.
+
+What it shows (the ADR's open points, read in the code, now run):
+- the board folder works for two writers: the database is the group's
+  after werkstatt-brett, and the -wal and -shm a writer with umask 022 (the
+  Bote) makes take the database's group-writable mode;
+- a gateway without a messaging adapter (the Werkstatt's, which owns the
+  dispatcher) claims no nudge, the Bote's gateway claims the card's;
+- the nudge is one line with the card's link;
+- a run the worker left open is blocked with its reason, and the context
+  gauge survives Hermes replacing the run's metadata on complete and block.
+"""
+import asyncio, importlib.util, json, os, shutil, stat, subprocess, sys, tempfile, types, unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent
+REPO = HERE.parent
+if os.environ.get("HERMES_SRC"):
+    sys.path.insert(0, os.environ["HERMES_SRC"])
+try:
+    from hermes_cli import kanban_db as kb, kanban_db_connect as kbc, kanban_db_notify as kbn
+except ImportError:   # not Hermes' Python
+    if os.environ.get("BRETT_HERMES_PFLICHT"):   # CI: a skip there would be a check that cannot fail
+        raise
+    kb = None
+
+
+def load(name, file):
+    spec = importlib.util.spec_from_file_location(name, file)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+ADMIN = "+4917000000001"
+
+
+@unittest.skipIf(kb is None, "Hermes is not importable here (CI runs this in the Bote's Hermes image)")
+class Brett(unittest.TestCase):
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+        self.env = dict(os.environ)
+        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(self.env)))
+        self.addCleanup(os.umask, os.umask(0o002))
+        os.environ.update(HOME=str(self.d), HERMES_KANBAN_HOME=str(self.d / "brett"), HERMES_KANBAN_BOARD="haus",
+                          HERMES_HOME=str(self.d / "werkstatt"))
+        for k in ("HERMES_KANBAN_DB", "HERMES_KANBAN_TASK", "HERMES_KANBAN_RUN_ID"):
+            os.environ.pop(k, None)
+        shim = self.d / "hermes"
+        shim.write_text("#!/bin/sh\nexec %s -m hermes_cli.main \"$@\"\n" % sys.executable)
+        shim.chmod(0o755)
+        if os.environ.get("HERMES_SRC"):
+            os.environ["PYTHONPATH"] = os.environ["HERMES_SRC"]
+        self.brett = load("brett", HERE / "brett.py")
+        self.brett.BRETT, self.brett.GID, self.brett.HERMES = self.d / "brett", os.getgid(), str(shim)
+        self.brett.GUIDE, self.brett.KONTEXT = HERE / "guide", HERE / "brett_kontext.py"
+        self.brett.einrichten(dict(os.environ, MODEL_URL="http://127.0.0.1:1/v1"))
+        self.db = self.d / "brett" / "kanban" / "boards" / "haus" / "kanban.db"
+
+    def bote(self):
+        """the Bote's home as pre-start and post-deploy leave it, and its plugin"""
+        data = self.d / "bote-data"
+        if not shutil.which("python3"):   # Hermes' image has python only; pre-start's snippets are stdlib
+            (self.d / "bin").mkdir(exist_ok=True)
+            os.symlink(sys.executable, self.d / "bin" / "python3")
+            os.environ["PATH"] = "%s:%s" % (self.d / "bin", os.environ.get("PATH", ""))
+        env = dict(os.environ, LAIB_DATA_DIR=str(data), SIGNAL_ACCOUNT="+4900000001", MATRIX_HOMESERVER="", TELEGRAM_ALLOWED_USERS="",
+                   DISCORD_ALLOWED_USERS="", LAIB_SECRET_BOTE_LAIB_TOKEN="x", LAIB_DOMAIN="example.org")
+        p = subprocess.run(["bash", str(REPO / "templates/bote/pre-start")], env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        home = data / "bote" / "hermes"
+        (home / "personen.json").write_text(json.dumps({"signal:" + ADMIN: "michael"}))
+        (home / "auftrag-admins.json").write_text(json.dumps({"admins": ["signal:" + ADMIN]}))
+        os.environ.update(HERMES_HOME=str(home), AUFTRAG_LINK="https://www.example.org/auftraege")
+        return load("auftrag_plugin", REPO / "templates/bote/auftrag_plugin.py")
+
+    def file_card(self):
+        plugin = self.bote()
+        source = {"platform": "signal", "user_id": ADMIN, "chat_id": ADMIN, "chat_type": "dm"}
+        os.umask(0o022)   # the Bote's gateway: not this repo's umask
+        res = asyncio.run(plugin.on_admitted(text="Auftrag: Bau ein Weltraumspiel\nmit Sternen", source=source))
+        tid = res["reply"].split()[1]
+        self.assertTrue(tid.startswith("t_"), res)
+        return tid
+
+    def test_two_writers_one_board_and_the_nudge_reaches_only_the_bote(self):
+        self.assertTrue(self.db.stat().st_mode & stat.S_IWGRP, "werkstatt-brett left the database to its writer alone")
+        tid = self.file_card()
+        conn = kbc.connect(board="haus")   # a reader holding the WAL open, as the gateways do
+        try:
+            task = kb.get_task(conn, tid)
+            self.assertEqual((task.assignee, task.status), ("qwen", "ready"))
+            for side in ("-wal", "-shm"):
+                mode = os.stat(str(self.db) + side).st_mode
+                self.assertTrue(mode & stat.S_IWGRP, "%s made under umask 022 is not the group's: %o" % (side, mode))
+            [sub] = kbn.list_notify_subs(conn, tid)
+            self.assertEqual((sub["platform"], sub["delivery_mode"], sub["notifier_profile"]), ("signal", "notify", "default"))
+            # the worker asks: claim, then block with a question, as kanban_block does
+            run = kb.claim_task(conn, tid, ttl_seconds=600)
+            self.assertTrue(kb.block_task(conn, tid, reason="Welche Farbe?\nRot oder Blau?", kind="needs_input", expected_run_id=run.current_run_id))
+        finally:
+            conn.close()
+
+        from gateway.config import Platform
+        from gateway.kanban_watchers_notifier import _KanbanNotification, _notifier_collect
+
+        def runner(adapters, owns_lock):
+            r = types.SimpleNamespace(adapters=adapters, _profile_adapters={}, config=None)
+            r._owns_kanban_dispatcher_lock = lambda: owns_lock
+            r._authorization_adapter = lambda platform, profile: adapters.get(platform)
+            return r
+
+        werkstatt = runner({}, True)   # owns the dispatcher, no messaging adapter
+        self.assertEqual(_notifier_collect(werkstatt, kb, notifier_profile="default", gc_due=False, gc_retention_days=7), [],
+                         "the Werkstatt's gateway claimed the Bote's nudge: it would never reach Signal")
+        bote = runner({Platform("signal"): object()}, False)
+        [d] = _notifier_collect(bote, kb, notifier_profile="default", gc_due=False, gc_retention_days=7)
+        lines = [m for m in (_KanbanNotification(bote, d, platform_cls=Platform, sub_fail_counts={}).format_event(ev) for ev in d["events"]) if m]
+        self.assertEqual(lines, ["Auftrag %s wartet auf dich · https://www.example.org/auftraege/%s" % (tid, tid)])
+
+    def test_a_conversation_on_the_card_does_not_end_in_triage(self):
+        """two questions, each answered, then a failed run: blocked every time, never Hermes' triage"""
+        tid = self.file_card()
+        arbeiter = load("brett_arbeiter", HERE / "brett_arbeiter.py")
+        kontext = load("brett_kontext", HERE / "brett_kontext.py")
+        connect = lambda: kbc.connect(board="haus")
+        for step in ("frage", "frage", "offen", "offen"):
+            conn = connect()
+            try:
+                run = kb.claim_task(conn, tid, ttl_seconds=600).current_run_id
+                if step == "frage":   # what laib-kontext's pre_tool_call makes of the model's kanban_block
+                    kind = kontext.art(kontext.gespeichert(str(self.db), tid), "needs_input")
+                    self.assertTrue(kb.block_task(conn, tid, reason="Welche Farbe?", kind=kind, expected_run_id=run))
+            finally:
+                conn.close()
+            if step == "offen":
+                self.assertTrue(arbeiter.finish(kb, connect, tid, str(run), 1, None))
+            conn = connect()
+            try:
+                self.assertEqual(kb.get_task(conn, tid).status, "blocked", step)
+                self.assertTrue(kb.unblock_task(conn, tid))
+            finally:
+                conn.close()
+
+    def test_a_run_left_open_is_blocked_and_the_gauge_survives_the_end(self):
+        # Ablauf L-90
+        tid = self.file_card()
+        done = self.file_card()
+        arbeiter = load("brett_arbeiter", HERE / "brett_arbeiter.py")
+        kontext = load("brett_kontext", HERE / "brett_kontext.py")
+        gauge = {"benutzt": 24000, "fenster": 65536, "verdichtet_um": None}
+        conn = kbc.connect(board="haus")
+        try:
+            open_run = kb.claim_task(conn, tid, ttl_seconds=600).current_run_id
+            done_run = kb.claim_task(conn, done, ttl_seconds=600).current_run_id
+            self.assertTrue(kontext.schreiben(str(self.db), open_run, gauge), "the run has no metadata column any more")
+            self.assertTrue(kb.complete_task(conn, done, summary="Das Spiel läuft.", metadata={"wahl": ["ok"]}, expected_run_id=done_run))
+        finally:
+            conn.close()
+        connect = lambda: kbc.connect(board="haus")
+        self.assertTrue(arbeiter.finish(kb, connect, tid, str(open_run), 0, gauge))
+        self.assertFalse(arbeiter.finish(kb, connect, done, str(done_run), 0, gauge), "a finished card was blocked")
+        conn = kbc.connect(board="haus")
+        try:
+            self.assertEqual(kb.get_task(conn, tid).status, "blocked")
+            [c] = [c for c in kb.list_comments(conn, tid) if c.author == "werkstatt"]
+            self.assertIn("Nächster Schritt", c.body)
+            self.assertEqual(kb.get_task(conn, done).status, "done")
+            for t, extra in ((tid, {}), (done, {"wahl": ["ok"]})):
+                meta = kb.latest_run(conn, t).metadata or {}
+                self.assertEqual(meta.get("kontext"), gauge, t)
+                for k, v in extra.items():
+                    self.assertEqual(meta.get(k), v, "the worker's own metadata was lost")
+        finally:
+            conn.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,6 +1,7 @@
 # Werkstatt v0: the one dev image (docs/DESIGN.md, issue #8).
 # Repos, Claude Code, pi, gh, git, tmux, sshd, podlet, `laib` as a shell
-# command (laibctl) and the autoloop with the pi-first / needs-claude router.
+# command (laibctl), the autoloop with the pi-first / needs-claude router,
+# and Hermes with the Auftragsbrett's dispatcher (ADR 0038).
 # The toolbox a small app needs (#262): what the guide prescribes is here,
 # a tool that does not download fails the build instead of going missing.
 FROM docker.io/library/node:22-bookworm-slim@sha256:5ec23b7c622b00547753bc6ffd78085dd868a68aeb41c8e0a1418f033e13d96d
@@ -67,6 +68,32 @@ RUN mkdir -p /opt/werkstatt/laib && cd /opt/werkstatt/laib \
     && curl -fsSL -o laib "${LAIB_DOWNLOAD}/laib-linux-amd64" \
     && curl -fsSL "${LAIB_DOWNLOAD}/SHA256SUMS" | grep ' laib-linux-amd64$' | sed 's/laib-linux-amd64$/laib/' | sha256sum -c - \
     && chmod +x laib && ./laib version
+# Hermes for the Auftragsbrett (ADR 0038): the same version as the Bote's image (templates/bote
+# HERMES_IMAGE, a test holds them together), from its git tag, checked against its commit: PyPI's
+# hermes-agent stops at 0.19. Its lock file wants Python 3.14, which uv brings (pinned by uv's own
+# checksums); the dependencies are the lock's, the source stays a checkout on the path (as in Hermes'
+# image: --no-install-project). The tests, the docs site and the git history are not needed to run.
+# dev joins the group 10000, Hermes' own, so both write the shared board (werkstatt-brett).
+ARG UV_VERSION=0.13.13
+ARG UV_SHA256=f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9
+ARG HERMES_VERSION=v0.22.2
+ARG HERMES_COMMIT=d923a5eb487a17c0a68801bba9ef0f56c81040a8
+ARG HERMES_PYTHON=3.14.10
+RUN curl -fsSL -o /tmp/uv.tgz "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz" \
+    && echo "${UV_SHA256}  /tmp/uv.tgz" | sha256sum -c - && tar -xzf /tmp/uv.tgz -C /usr/local/bin --strip-components=1 && rm /tmp/uv.tgz \
+    && git clone -q --depth 1 --branch "${HERMES_VERSION}" https://github.com/NousResearch/hermes-agent /opt/hermes/src \
+    && test "$(git -C /opt/hermes/src rev-parse HEAD)" = "${HERMES_COMMIT}" \
+    && rm -rf /opt/hermes/src/.git /opt/hermes/src/website /opt/hermes/src/tests /opt/hermes/src/tests-js \
+    && cd /opt/hermes/src && UV_PYTHON_INSTALL_DIR=/opt/hermes/python UV_CACHE_DIR=/tmp/uv-cache \
+       uv sync --frozen --no-install-project --no-dev --python "${HERMES_PYTHON}" \
+    && rm -rf /tmp/uv-cache \
+    && echo /opt/hermes/src > "$(/opt/hermes/src/.venv/bin/python -c 'import site; print(site.getsitepackages()[0])')/hermes-src.pth" \
+    && printf '#!/bin/sh\nexec /opt/hermes/src/.venv/bin/python -m hermes_cli.main "$@"\n' > /usr/local/bin/hermes && chmod 755 /usr/local/bin/hermes \
+    && chmod -R a+rX /opt/hermes && cd / && HERMES_HOME=/tmp/hh hermes kanban --help >/dev/null && rm -rf /tmp/hh \
+    && groupadd -g 10000 brett && usermod -aG brett dev
+COPY brett.py /usr/local/bin/werkstatt-brett
+COPY brett_arbeiter.py /usr/local/bin/werkstatt-brett-arbeiter
+COPY brett_kontext.py /opt/werkstatt/brett_kontext.py
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY laibctl.py /usr/local/bin/laib
 COPY autoloop.py /opt/werkstatt/autoloop.py
@@ -91,7 +118,7 @@ COPY docprobe.py /usr/local/bin/werkstatt-docprobe
 COPY tmux.conf /etc/tmux.conf
 # pi in the browser (#384): pi-web-ui with the Werkstatt's provider, guide and hand
 COPY piweb.sh /usr/local/bin/werkstatt-pi-web
-RUN chmod +x /usr/local/bin/werkstatt-skills /usr/local/bin/entrypoint.sh /usr/local/bin/laib /usr/local/bin/pi /usr/local/bin/laib-app /usr/local/bin/werkstatt-sessions /usr/local/bin/werkstatt-boxcheck /usr/local/bin/werkstatt-docprobe /usr/local/bin/werkstatt-pi-web
+RUN chmod +x /usr/local/bin/werkstatt-brett /usr/local/bin/werkstatt-brett-arbeiter /usr/local/bin/werkstatt-skills /usr/local/bin/entrypoint.sh /usr/local/bin/laib /usr/local/bin/pi /usr/local/bin/laib-app /usr/local/bin/werkstatt-sessions /usr/local/bin/werkstatt-boxcheck /usr/local/bin/werkstatt-docprobe /usr/local/bin/werkstatt-pi-web
 EXPOSE 22
 VOLUME /workspace
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

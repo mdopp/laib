@@ -256,17 +256,20 @@ interface (see Consequences).
 
 ### Not decided
 
-- Whether two Hermes homes sharing one board deliver notifications to the
-  right gateway only (both run the profile `default`; the notifier claims
-  an event atomically, and a Werkstatt gateway without a Signal adapter
-  must not claim the Bote's). To measure first in stage 1; if it fails,
-  the Werkstatt's gateway runs under another profile name, or the nudges
-  go through bote-notify (`POST /mitteilung`, ADR 0016 #441) and the Bote
-  only files cards.
-- The file owners: Hermes' image runs as uid 10000, the Werkstatt's user
-  is 1000; the shared folder needs one writer group or `HERMES_UID`.
-- Whether a gateway with no messaging platform runs in the Werkstatt as
-  the dispatch owner (the standalone `hermes kanban daemon` is deprecated).
+- ~~Whether two Hermes homes sharing one board deliver notifications to the
+  right gateway only~~ — run against v0.22.2 (2026-12-04,
+  `werkstatt/tests/test_brett_hermes0038.py`): the notifier skips its whole
+  tick in a gateway with no messaging adapter, so the Werkstatt's claims
+  nothing and the Bote's claims the card's event; on the box unverified.
+- ~~The file owners~~ — one writer group, gid 10000 (Hermes' own; `brett`
+  in the Werkstatt image, dev a member), setgid directories, umask 002 in
+  the Werkstatt, `werkstatt-brett teilen` at every start. SQLite's `-wal`
+  and `-shm` take the database's mode (measured). The board's folder is
+  `${DATA_DIR}/auftragsbrett`, not `werkstatt/brett` as above; Hermes keeps
+  board `haus` in `kanban/boards/haus/`.
+- ~~Whether a gateway with no messaging platform runs in the Werkstatt as
+  the dispatch owner~~ — it does (v0.22.2, run locally: „No messaging
+  platforms enabled“, the dispatcher spawns the worker through `HERMES_BIN`).
 - ~~Whether `hermes kanban heartbeat` extends a CLI claim's TTL~~ — read
   in v0.22.2's code (2026-12-04): it does not (`heartbeat_worker` stamps
   `last_heartbeat_at` only; `heartbeat_claim` matches the claiming CLI
