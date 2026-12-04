@@ -762,7 +762,7 @@ No `private:` (templates/bote/laib.yml).
   agent, and the journal names each confirmed change and its hand.
 - **The Auftragsbrett** (ADR 0038, decided, not built): the Bote will
   file the owner's wishes as cards on the Werkstatt's Kanban board, from
-  the owner's number only, through a board folder both mount; what a card
+  an admin's number only (the `admins` group), through a board folder both mount; what a card
   holds and where it goes is row 37 below.
 - **Crossings:** „ablegen“ files a sent document into Paperless as its
   sender's (`Bote/von-<login>/`, Dokumente hands it to them; a stranger's
