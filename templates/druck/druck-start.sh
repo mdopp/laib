@@ -21,7 +21,7 @@ if [ "${1:-}" = gesund ]; then
   exit 0
 fi
 
-mkdir -p "$D/cups/ppd" "$D/cups/ssl" /run/dbus /run/cups /run/avahi-daemon /var/spool/cups/tmp /var/cache/cups
+mkdir -p "$D/cups/ppd" "$D/cups/ssl" /etc/avahi/services /run/dbus /run/cups /run/avahi-daemon /var/spool/cups/tmp /var/cache/cups
 # cupsd checks these owners and modes at its start; the spool is a tmpfs (druck.container)
 chown root:lp "$D/cups" "$D/cups/ppd" /var/spool/cups /var/spool/cups/tmp && chmod 0755 "$D/cups" "$D/cups/ppd"
 chmod 0710 /var/spool/cups && chmod 1770 /var/spool/cups/tmp && chmod 0700 "$D/cups/ssl"
@@ -35,6 +35,9 @@ for f in snmp.conf raw.types raw.convs; do [ -e /etc/cups/$f ] && [ ! -e "$D/cup
 # it (.99 and .100), which avahi takes for another host claiming the name. With no address record
 # there is no unique host record to conflict. The other stacks keep 5353 too
 # (disallow-other-stacks=no: SO_REUSEPORT, as Samba's avahi and Home Assistant's zeroconf share it).
+# The shared queues are announced by the search as avahi service files (laib-<queue>.service,
+# druck-finden.py announce), not by CUPS: see cupsd.conf below.
+rm -f /etc/avahi/services/*.service
 dev=$(awk '$2 == "00000000" { print $1; exit }' /proc/net/route)
 cat > /etc/avahi/avahi-daemon.conf <<EOF
 [server]
@@ -71,17 +74,23 @@ EOF
 # interfaces; nftables keeps 631 off nothing, the router keeps it off the internet). Every
 # administration only from inside this container as root: no web interface, /admin to
 # localhost, every printer and server operation for @SYSTEM, which no remote client can be.
-# Nothing kept after a job: no history, no files, no page log.
+# Nothing kept after a job: no files, no page log, its entry for 30 minutes; the access log
+# (the journal) has each job's submission, so a job that reached CUPS can be seen.
+# Plain IPP on the LAN, no TLS (field bug 2026-12-04): CUPS 2.4 announces a shared queue as
+# _ipps with TXT TLS=1.2 and an https adminurl whenever it is built with TLS, whatever this file
+# says; Android took that path, did not trust CUPS' self-signed certificate and jobs never
+# arrived. So CUPS announces nothing (Browsing No) and druck-finden.py announces each shared
+# queue as _ipp only; DefaultEncryption Never: no location asks a client for TLS.
 cat > "$D/cups/cupsd.conf" <<'EOF'
 LogLevel warn
 MaxLogSize 0
 PageLogFormat
-AccessLogLevel config
+AccessLogLevel actions
 Listen /run/cups/cups.sock
 Port 631
 ServerAlias *
-Browsing Yes
-BrowseLocalProtocols dnssd
+Browsing No
+DefaultEncryption Never
 DefaultShared No
 WebInterface No
 DefaultAuthType Basic
