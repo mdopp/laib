@@ -186,6 +186,11 @@ laib-app check <name>.<domain>
   `loginProbe`, a path the app refuses without a session, must answer 401
   or 403. Without a `loginProbe` that is exit 9, not measured.
 
+Then look at it as a person will: `laib-app look https://<name>.<domain>/
+--phone` (and `--fold`); behind the login that is Authelia's page, the app
+itself you looked at locally before the PR (skill
+`a-page-is-not-done-until-you-looked`).
+
 Only now tell the owner it is done: „<Name> läuft unter https://<name>.<domain>,
 anmelden mit dem Familien-Login.“
 

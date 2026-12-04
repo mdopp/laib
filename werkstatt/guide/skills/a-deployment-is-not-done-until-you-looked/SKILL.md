@@ -33,22 +33,15 @@ podman inspect <container> --format '{{.RestartCount}}'
 ```
 
 **3. The page works in a browser, not just in `curl`.** A 200 says bytes were
-served. It does not say the app started. Load it with the browser this container
-has and read the console:
+served. It does not say the app started. Load it with the browser this
+Werkstatt has and read the console (the skill `a-page-is-not-done-until-you-looked`):
 
 ```sh
-NODE_PATH=/usr/local/lib/node_modules node -e '
-const {chromium} = require("playwright");
-chromium.launch({args:["--no-sandbox"]}).then(async b => {
-  const p = await b.newPage(); const errs = [];
-  p.on("pageerror", e => errs.push(String(e).split("\n")[0]));
-  p.on("console", m => m.type() === "error" && errs.push(m.text()));
-  const r = await p.goto(process.argv[1], {waitUntil: "networkidle"});
-  console.log(r.status(), JSON.stringify(await p.title()), "errors:", errs.length);
-  errs.slice(0,3).forEach(e => console.log("  !", e));
-  await b.close();
-})' "http://host.containers.internal:<port>/"
+laib-app look https://<sub>.<domain>/ --phone --out phone.png
 ```
+
+(The box's names go to its Caddy from here, not along the public path: 4 still
+stands.)
 
 A page that returns 200 and throws `SyntaxError` in the bundle is a broken
 deployment that every HTTP-level test calls green. That exact case happened here.

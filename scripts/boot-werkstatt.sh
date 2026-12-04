@@ -86,6 +86,19 @@ sessions() {   # $1: when
   echo "sessions ok after $1: $w"
 }
 sessions "the first pass"
+# #1334: the headless browser starts as dev, in the image as it runs: a clean
+# page is 0 with its screenshot, a page with a console error 8, a diagram SVG
+podman image inspect "$IMG:1" --format 'werkstatt image size: {{.Size}} bytes' || true
+podman exec -u dev systemd-werkstatt bash -lc 'set -e; d=$(mktemp -d); cd "$d"
+  echo "<title>ok</title><p>Hallo</p>" > ok.html; echo "<title>bad</title><script>console.error(\"boom 1334\")</script>" > bad.html
+  (python3 -m http.server 18334 --bind 127.0.0.1 >/dev/null 2>&1 &); sleep 1
+  laib-app look http://127.0.0.1:18334/ok.html --phone --out ok.png; test -s ok.png
+  laib-app look http://127.0.0.1:18334/ok.html --fold --out fold.png; test -s fold.png
+  set +e; laib-app look http://127.0.0.1:18334/bad.html --out bad.png; rc=$?; set -e
+  [ "$rc" = 8 ] || { echo "a page with a console error: exit $rc, want 8"; exit 1; }
+  printf "flowchart LR\n  A[Werkstatt] --> B[Box]\n" > d.mmd; laib-app mermaid d.mmd d.svg; grep -q "<svg" d.svg && grep -q Werkstatt d.svg' \
+  || fail "laib-app look / mermaid in the image (#1334)"
+echo "the headless browser looks and draws as dev (#1334)"
 # #498: nobody is at the window, so the pass answered Claude Code's first-run questions
 podman exec -u dev systemd-werkstatt jq -e '.hasCompletedOnboarding == true and .projects["/workspace/laib"].hasTrustDialogAccepted == true' /home/dev/.claude.json >/dev/null \
   || fail "~/.claude.json does not skip the onboarding and trust /workspace/laib: the session waits in its dialog (#498)"

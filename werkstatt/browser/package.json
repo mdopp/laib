@@ -1,0 +1,8 @@
+{
+  "name": "werkstatt-browser",
+  "private": true,
+  "description": "The Werkstatt's headless browser (#1334): Playwright for `laib-app look`, its Chromium headless shell shared with mermaid-cli",
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}
