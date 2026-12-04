@@ -83,6 +83,10 @@ if [ "${WERKSTATT_ROLE:-ssh}" = "autoloop" ]; then
   # the second container of the pod: pi works tickets, same /workspace
   exec su dev -c "python3 /opt/werkstatt/autoloop.py"
 fi
+if [ "${WERKSTATT_ROLE:-ssh}" = "claudelane" ]; then
+  # ADR 0038: Claude Code works the Auftragsbrett's claude cards, one at a time
+  exec su dev -c "python3 /opt/werkstatt/claudelane.py"
+fi
 # pi in the browser (#384, werkstatt-pi-web), on pi.<domain> behind Authelia.
 # Its values go to a 0600 file in this tmpfs, never on argv or into the
 # home: the domain, the model, and the pi hand (also for `laib` in pi's

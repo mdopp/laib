@@ -32,6 +32,32 @@ autoloop's and a person's over SSH (#261; npm's own binary is
 id once; the autoloop pins `laib-llama/<preset>` and a test checks both
 agree and lists the lease's real catalogue through the extension.
 
+**The Claude lane (ADR 0038 §3).** A third container of the same image
+(`werkstatt-claudelane`, off until `CLAUDELANE_ENABLED: "true"`) works the
+Auftragsbrett's cards assigned to `claude`, one at a time
+(`werkstatt/claudelane.py`). Hermes' dispatcher leaves such a card `ready`
+(no profile of that name); the lane polls `hermes kanban list --assignee
+claude --status ready --json`, claims the card with a TTL of its longest
+run (`CLAUDELANE_MAX_RUN_S`) plus ten minutes, and runs `claude -p` in the
+card's workspace with `hermes kanban context` as the prompt. Hermes
+v0.22.2's `heartbeat` does not extend a CLI claim (it only stamps the
+card), so the TTL is the whole run; a heartbeat every five minutes shows
+the card alive. The run ends with `complete` (one German sentence), `block`
+(a question, its choices in the run's `metadata.wahl`) or `comment` +
+`block` (failed: reason and next step), and writes `kontext` (tokens in
+the window, the window, the last compaction) and the Claude session
+(`sitzung`) into the run's metadata. A comment from „du" on a blocked
+claude card puts it back to `ready`, and the next run resumes that
+session with only the new messages: the card keeps its conversation. A
+card whose workspace is outside the board's workspaces is refused before
+the claim (ADR 0032). The lane has its own home
+(`${DATA_DIR}/werkstatt/claudelane`: the cards' sessions, its
+`~/.claude.json`), the Claude token, the werkstatt hand and the dev
+GitHub token; Claude's run gets a clean environment with none of the
+others, and `PERMISSION_MODE` decides whether it may run commands
+without asking (`bypass`) or only edit (`default`, what it was refused is
+said on the card).
+
 **The guide and its skills (#394).** What ServiceBay's agent kit carried
 (an hourly git checkout in its data dir, mounted into claude-dev and
 pi-web) is the Werkstatt's own now: `werkstatt/guide/` with `AGENTS.md`

@@ -267,8 +267,11 @@ interface (see Consequences).
   is 1000; the shared folder needs one writer group or `HERMES_UID`.
 - Whether a gateway with no messaging platform runs in the Werkstatt as
   the dispatch owner (the standalone `hermes kanban daemon` is deprecated).
-- Whether `hermes kanban heartbeat` extends a CLI claim's TTL, which the
-  Claude runner relies on for runs longer than its claim.
+- ~~Whether `hermes kanban heartbeat` extends a CLI claim's TTL~~ — read
+  in v0.22.2's code (2026-12-04): it does not (`heartbeat_worker` stamps
+  `last_heartbeat_at` only; `heartbeat_claim` matches the claiming CLI
+  process's `host:pid`, which no command exposes). The Claude lane claims
+  for its longest run plus ten minutes (`werkstatt/claudelane.py`).
 - v0.23.6 runs workers inside the assigned profile's gateway („canonical
   workers execute through the assigned profile's gateway owner“); the
   Bote's pin moves only by ADR 0037's way, and the board's shape is

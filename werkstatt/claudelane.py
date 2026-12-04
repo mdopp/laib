@@ -1,0 +1,533 @@
+#!/usr/bin/env python3
+"""`werkstatt-claudelane` — Claude Code works the Auftragsbrett's cards assigned to `claude` (laib ADR 0038 §3).
+
+The board is stock Hermes Kanban. `claude` is no Hermes profile, so the
+dispatcher leaves such a card `ready` (skipped_nonspawnable) and this loop
+pulls it, one card at a time, with the board's own CLI:
+
+  list --assignee claude --status ready --json → claim --ttl → context →
+  `claude -p` in the card's workspace → complete | block | comment + block
+
+What carries the design:
+
+  THE LIMITS LIVE HERE, NOT IN THE PROMPT (as the autoloop's). The longest run
+    is a subprocess timeout; the folder a card may work in is checked before
+    the claim and again on the path the claim resolved; Claude never touches
+    the board itself, the runner ends every run.
+
+  THE CLAIM IS AS LONG AS THE RUN. Measured in Hermes v0.22.2's code
+    (hermes_cli/kanban_db_dispatch.py heartbeat_worker): `hermes kanban
+    heartbeat` only stamps `last_heartbeat_at` and an event, it does NOT move
+    `claim_expires`; the extending `heartbeat_claim` matches the claimer's
+    `host:pid`, which is the short-lived CLI process, and no command exposes
+    it. So the claim's TTL is the longest run plus a margin, and the
+    heartbeat is a liveness sign on the card only. A claim from the CLI has no
+    `worker_pid`, so the dispatcher's crash sweep leaves it alone; only the
+    TTL ends it, back to `ready`.
+
+  THE CARD KEEPS ITS CONVERSATION. Each run records its Claude session in
+    the run's metadata (`sitzung`). When the card comes back to `ready` — the
+    owner answered a question in the Homes app (`laib_auftrag schreibe`, a
+    comment from „du“ that unblocks it), or this loop saw such a comment on a
+    blocked card and unblocked it — the next run resumes that session with
+    `--resume` and gets only the new messages: chatting with the card.
+
+  ONE ANSWER PER RUN, IN GERMAN. Claude ends with a structured answer
+    (`--json-schema`): fertig (one sentence), frage (a question, optional
+    choices → `metadata.wahl`) or gescheitert (reason and next step). Every
+    other ending (a timeout, no answer, an error) becomes comment + block
+    with a plain German reason. Every run writes `kontext` (tokens used,
+    the window, when Claude Code compacted) into the run's metadata.
+
+  BLOCK CARRIES NO METADATA IN THE CLI. `hermes kanban block` has no
+    `--metadata`; the runner writes the blocked run's metadata row itself
+    (task_runs.metadata, the column `complete --metadata` fills).
+
+  HERMES' LOOP BREAKER SEES A CHAT AS A LOOP. Two blocks of the same kind
+    after an unblock route a card to `triage` (BLOCK_RECURRENCE_LIMIT 2,
+    kanban_db.py _route_block), and nothing but an LLM sweep leaves triage.
+    A question answered and a new question is a conversation, not a loop, so
+    the runner alternates the kind (needs_input, then untyped) and marks what
+    a block means in `metadata.ergebnis` (frage | gescheitert).
+
+Never on family data (ADR 0032): the Werkstatt mounts none, and a card whose
+workspace is outside the board's workspaces is refused before it is claimed.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import signal
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+from pathlib import Path
+
+LANE = "claude"
+PROFILE_ENV = "HERMES_PROFILE_NAME"  # the board's author of the runner's comments and blocks
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "ergebnis": {"type": "string", "enum": ["fertig", "frage", "gescheitert"]},
+        "text": {"type": "string", "minLength": 1},
+        "wahl": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
+    },
+    "required": ["ergebnis", "text"],
+    "additionalProperties": False,
+}
+PROTOCOL = """\
+---
+You are the Claude lane of the household's Auftragsbrett (laib ADR 0038). The
+card above is your order; the folder you run in is the card's workspace.
+- The Werkstatt's guide is /opt/werkstatt/guide/ (apps.md: a small app or page
+  under its own name; templates.md: a Laib template; skills/). Its rules hold:
+  you propose, Laib changes the box (laib propose, then the owner decides).
+- The card's attachments: {attachments}
+- Never read or touch the family's data (laib ADR 0032): a card is no Einblick.
+- Done means the card's acceptance criteria are met and measured.
+- End with the structured answer, its text in German for the owner:
+  ergebnis "fertig": one sentence, what is done and where to see it;
+  ergebnis "frage": one question; when it is a choice, the choices in "wahl"
+  (two to four short answers);
+  ergebnis "gescheitert": the reason and the next step, two sentences.
+"""
+RESUME = """\
+New messages on the card since your last answer:
+
+{messages}
+
+Carry on with the card. End with the structured answer as before.
+"""
+
+
+def jlog(level: str, message: str, **args: object) -> None:
+    sys.stdout.write(json.dumps({"level": level, "tag": "claudelane", "message": message, "args": args}) + "\n")
+    sys.stdout.flush()
+
+
+def config_from_env(environ=os.environ) -> dict:
+    home = environ.get("HERMES_KANBAN_HOME") or "/auftragsbrett"
+    board = environ.get("CLAUDELANE_BOARD") or "haus"
+    root = Path(home) / "kanban" if board == "default" else Path(home) / "kanban" / "boards" / board
+    # the same pins Hermes honours (kanban_db.py _board_path)
+    db = environ.get("HERMES_KANBAN_DB") or str(Path(home) / "kanban.db" if board == "default" else root / "kanban.db")
+    workspaces = environ.get("HERMES_KANBAN_WORKSPACES_ROOT") or str(root / "workspaces")
+    attachments = environ.get("HERMES_KANBAN_ATTACHMENTS_ROOT") or str(root / "attachments")
+    max_run = int(environ.get("CLAUDELANE_MAX_RUN_S") or 7200)
+    return {
+        "enabled": (environ.get("CLAUDELANE_ENABLED") or "false").strip().lower() in ("1", "true", "yes", "on"),
+        "hermes": environ.get("CLAUDELANE_HERMES") or "hermes",
+        "claude": environ.get("CLAUDELANE_CLAUDE") or "claude",
+        "home": home,
+        "board": board,
+        "db": db,
+        "workspaces": workspaces,
+        "attachments": attachments,
+        "max_run_s": max_run,
+        "ttl_s": max_run + 600,  # the claim outlives the run: the runner ends it, never the TTL
+        "heartbeat_s": int(environ.get("CLAUDELANE_HEARTBEAT_S") or 300),
+        "interval_s": int(environ.get("CLAUDELANE_INTERVAL_S") or 60),
+        "owner": environ.get("CLAUDELANE_OWNER_AUTHOR") or "du",
+        "bypass": (environ.get("WERKSTATT_PERMISSION_MODE") or "default") == "bypass",
+        "user_home": environ.get("HOME") or "/home/dev",
+        "oauth": environ.get("CLAUDE_CODE_OAUTH_TOKEN") or "",
+        "git_token": environ.get("WERKSTATT_GIT_TOKEN") or "",
+    }
+
+
+# ── the board, through its CLI ───────────────────────────────────────────────
+
+
+def hermes(cfg: dict, *args: str, card: str = "", run: int | None = None) -> tuple[int, str, str]:
+    """One `hermes kanban` call. With card and run the call proves it owns the
+    run (HERMES_KANBAN_TASK / _RUN_ID, the worker protocol), which `complete`
+    needs on a live claim."""
+    env = {"PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "HOME": cfg["user_home"],
+           "LANG": "C.UTF-8", "HERMES_KANBAN_HOME": cfg["home"], PROFILE_ENV: LANE}
+    for pin in ("HERMES_KANBAN_DB", "HERMES_KANBAN_WORKSPACES_ROOT", "HERMES_KANBAN_ATTACHMENTS_ROOT"):
+        if os.environ.get(pin):
+            env[pin] = os.environ[pin]
+    if card and run is not None:
+        env.update(HERMES_KANBAN_TASK=card, HERMES_KANBAN_RUN_ID=str(run))
+    try:
+        p = subprocess.run([cfg["hermes"], "kanban", "--board", cfg["board"], *args],
+                           env=env, capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 127, "", str(e)
+    return p.returncode, p.stdout, p.stderr
+
+
+def hermes_json(cfg: dict, *args: str):
+    rc, out, err = hermes(cfg, *args, "--json")
+    if rc != 0:
+        raise RuntimeError(f"hermes kanban {args[0]}: {err.strip()[:300]}")
+    return json.loads(out or "null")
+
+
+def cards(cfg: dict, status: str) -> list[dict]:
+    return hermes_json(cfg, "list", "--assignee", LANE, "--status", status) or []
+
+
+def inside(path: str, roots: list[str]) -> bool:
+    real = os.path.realpath(path)
+    for root in roots:
+        r = os.path.realpath(root)
+        if real == r or real.startswith(r.rstrip("/") + "/"):
+            return True
+    return False
+
+
+def workspace_allowed(cfg: dict, task: dict) -> bool:
+    """A scratch card without a path lands in the board's workspaces; any
+    other card names a path, and it must be in there too (ADR 0032)."""
+    kind, path = task.get("workspace_kind") or "scratch", task.get("workspace_path")
+    if kind == "scratch" and not path:
+        return True
+    return bool(path) and os.path.isabs(path) and inside(path, [cfg["workspaces"]])
+
+
+def current_run(show: dict) -> int | None:
+    open_ = [r for r in show.get("runs") or [] if not r.get("ended_at")]
+    return int(open_[-1]["id"]) if open_ else None
+
+
+def last_session(show: dict) -> tuple[str, int]:
+    """The Claude session of the card's last run that recorded one, and when it ended."""
+    for r in reversed(show.get("runs") or []):
+        meta = r.get("metadata") or {}
+        if r.get("ended_at") and meta.get("sitzung"):
+            return str(meta["sitzung"]), int(r["ended_at"])
+    return "", 0
+
+
+def last_block(show: dict) -> tuple[str | None, int]:
+    """The kind and time of the card's last block event."""
+    for e in reversed(show.get("events") or []):
+        if e.get("kind") in ("blocked", "block_loop_detected"):
+            return (e.get("payload") or {}).get("kind"), int(e.get("created_at") or 0)
+    return None, 0
+
+
+def block_kind(show: dict, wanted: str) -> str | None:
+    """Two blocks of one kind after an unblock send Hermes' card to triage; a
+    conversation alternates (see the module's docstring)."""
+    prev, _ = last_block(show)
+    return None if prev == wanted else wanted
+
+
+def set_run_metadata(cfg: dict, card: str, run: int, meta: dict) -> bool:
+    """The blocked run's metadata, which `hermes kanban block` cannot write."""
+    try:
+        con = sqlite3.connect(cfg["db"], timeout=30)
+        try:
+            with con:
+                cur = con.execute("UPDATE task_runs SET metadata = ? WHERE id = ? AND task_id = ?",
+                                  (json.dumps(meta, ensure_ascii=False), run, card))
+            return cur.rowcount == 1
+        finally:
+            con.close()
+    except sqlite3.Error as e:
+        jlog("warn", "the run's metadata was not written", card=card, run=run, error=str(e)[:200])
+        return False
+
+
+# ── Claude Code ──────────────────────────────────────────────────────────────
+
+
+def claude_env(cfg: dict, card: str) -> dict:
+    """A clean environment: none of the container's other secrets reach the run."""
+    env = {"HOME": cfg["user_home"], "USER": "dev", "LOGNAME": "dev", "SHELL": "/bin/bash", "LANG": "C.UTF-8",
+           "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "LAIB_SESSION": f"auftrag-{card}"[:60]}
+    # the token only while the home has no claude.ai login of its own (#498), as the dev container's profile.d
+    if cfg["oauth"] and not (Path(cfg["user_home"]) / ".claude" / ".credentials.json").is_file():
+        env["CLAUDE_CODE_OAUTH_TOKEN"] = cfg["oauth"]
+    if cfg["git_token"]:
+        env["GH_TOKEN"] = cfg["git_token"]  # gh for issues and pull requests; git has the credential store
+    return env
+
+
+def claude_argv(cfg: dict, session: str, resume: bool, attachments: str | None) -> list[str]:
+    argv = [cfg["claude"], "-p", "--output-format", "stream-json", "--verbose",
+            "--json-schema", json.dumps(SCHEMA)]
+    argv += ["--resume", session] if resume else ["--session-id", session]
+    # PERMISSION_MODE (#898) is the owner's: bypass runs every command; default
+    # lets Claude edit in the workspace, and what it was refused is said on the card
+    argv += ["--dangerously-skip-permissions"] if cfg["bypass"] else ["--permission-mode", "acceptEdits"]
+    if attachments:
+        argv += ["--add-dir", attachments]
+    return argv
+
+
+def read_stream(path: str) -> tuple[dict | None, str | None, str]:
+    """The result line, the time of the last compaction, the session id."""
+    result, compacted, session = None, None, ""
+    try:
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        lines = []
+    for line in lines:
+        try:
+            msg = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(msg, dict):
+            continue
+        session = msg.get("session_id") or session
+        if msg.get("type") == "system" and msg.get("subtype") == "compact_boundary":
+            compacted = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            stamp = msg.get("timestamp")
+            if isinstance(stamp, str) and stamp:
+                compacted = stamp
+        if msg.get("type") == "result":
+            result = msg
+    return result, compacted, session
+
+
+def kontext(result: dict | None, compacted: str | None) -> dict:
+    """Tokens in the window at the run's last model call, the window, the compaction."""
+    usage = (result or {}).get("usage") or {}
+    last = (usage.get("iterations") or [usage])[-1] or {}
+    used = sum(int(last.get(k) or 0) for k in
+               ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens"))
+    windows = [int(m.get("contextWindow") or 0) for m in ((result or {}).get("modelUsage") or {}).values()]
+    return {"benutzt": used, "fenster": max(windows, default=0) or None, "verdichtet_um": compacted}
+
+
+def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, session: str, resume: bool,
+               attachments: str | None, budget: float) -> tuple[dict | None, str | None, str, bool, int]:
+    """Claude Code in the card's workspace, the heartbeat beside it, killed when the budget is spent."""
+    with tempfile.TemporaryDirectory(prefix="claudelane-") as tmp:
+        out = os.path.join(tmp, "stream.jsonl")
+        with open(out, "w", encoding="utf-8") as sink:
+            try:
+                p = subprocess.Popen(claude_argv(cfg, session, resume, attachments), cwd=workspace,
+                                     env=claude_env(cfg, card), stdin=subprocess.PIPE, stdout=sink,
+                                     stderr=subprocess.DEVNULL, text=True, start_new_session=True)
+            except OSError as e:
+                jlog("error", "claude did not start", card=card, error=str(e)[:200])
+                return None, None, session, False, 127
+            try:
+                p.stdin.write(prompt)
+                p.stdin.close()
+            except OSError:
+                pass
+            start, timed_out = time.monotonic(), False
+            while True:
+                left = budget - (time.monotonic() - start)
+                if left <= 0:
+                    timed_out = True
+                    stop(p)
+                    break
+                try:
+                    p.wait(timeout=min(cfg["heartbeat_s"], left))
+                    break
+                except subprocess.TimeoutExpired:
+                    hermes(cfg, "heartbeat", card, "--note", "Claude arbeitet", card=card, run=run)
+        result, compacted, seen = read_stream(out)
+    return result, compacted, seen or session, timed_out, p.returncode if p.returncode is not None else -1
+
+
+def stop(p: subprocess.Popen) -> None:
+    for sig, wait in ((signal.SIGTERM, 20), (signal.SIGKILL, 10)):
+        try:
+            os.killpg(p.pid, sig)
+        except OSError:
+            pass
+        try:
+            p.wait(timeout=wait)
+            return
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def answer(cfg: dict, result: dict | None, timed_out: bool, rc: int) -> tuple[str, str, list[str]]:
+    """(ergebnis, German text, choices) from how the run ended."""
+    minutes = cfg["max_run_s"] // 60
+    if timed_out:
+        return ("gescheitert", f"Claude hat länger als {minutes} Minuten gebraucht und wurde angehalten. "
+                "Nächster Schritt: auf der Karte schreiben, ob Claude weitermachen soll, oder den Auftrag kleiner fassen.", [])
+    if result is None:
+        return ("gescheitert", "Claude Code hat keine Antwort geliefert. Nächster Schritt: in der Werkstatt "
+                "„claude“ einmal von Hand starten und die Anmeldung prüfen, dann auf der Karte schreiben.", [])
+    if result.get("is_error") or result.get("subtype") != "success":
+        return ("gescheitert", "Claude Code hat mit einem Fehler aufgehört (Anmeldung, Kontingent oder Abbruch). "
+                "Nächster Schritt: auf der Karte schreiben, dann versucht Claude es in derselben Sitzung noch einmal.", [])
+    out = result.get("structured_output")
+    if not isinstance(out, dict):
+        try:
+            out = json.loads(result.get("result") or "")
+        except ValueError:
+            out = None
+    if not isinstance(out, dict) or out.get("ergebnis") not in ("fertig", "frage", "gescheitert") \
+            or not str(out.get("text") or "").strip():
+        return ("gescheitert", "Claude hat aufgehört, ohne zu sagen, ob es fertig ist. "
+                "Nächster Schritt: auf der Karte nachfragen, was der Stand ist.", [])
+    text = str(out["text"]).strip()
+    wahl = [str(w).strip() for w in out.get("wahl") or [] if str(w).strip()][:4]
+    denied = sorted({d.get("tool_name", "") for d in result.get("permission_denials") or [] if d.get("tool_name")})
+    if denied and out["ergebnis"] != "fertig":
+        text += (f" (Ohne Rückfrage durfte Claude nicht: {', '.join(denied)}; die Werkstatt steht auf "
+                 "PERMISSION_MODE default.)")
+    return out["ergebnis"], text, wahl if out["ergebnis"] == "frage" else []
+
+
+# ── one card ─────────────────────────────────────────────────────────────────
+
+
+def refuse(cfg: dict, card: str, run: int | None, show: dict, path: str) -> None:
+    where = f"diese Karte zeigt auf „{path}“" if path and path != "None" else "diese Karte nennt keinen davon"
+    text = (f"Claude arbeitet nur in den Arbeitsordnern des Auftragsbretts; {where}. "
+            "Nächster Schritt: die Karte ohne eigenen Ordner neu anlegen.")
+    hermes(cfg, "comment", card, "--author", LANE, text, card=card, run=run)
+    kind = block_kind(show, "capability")
+    hermes(cfg, "block", card, *(["--kind", kind] if kind else []), "Abgelehnt: Ordner außerhalb des Bretts",
+           card=card, run=run)
+    jlog("warn", "card refused: workspace outside the board", card=card, path=path)
+
+
+def prompt_for(cfg: dict, card: str, show: dict, resume: bool, since: int, attachments: str | None) -> str:
+    if resume:
+        new = [c for c in show.get("comments") or []
+               if int(c.get("created_at") or 0) >= since and c.get("author") != LANE]
+        messages = "\n\n".join(f"{c.get('author')}: {c.get('body')}" for c in new) or \
+            "(none; the card was put back to you without a message)"
+        return RESUME.format(messages=messages)
+    rc, ctx, err = hermes(cfg, "context", card)
+    if rc != 0:
+        raise RuntimeError(f"hermes kanban context: {err.strip()[:300]}")
+    return ctx.rstrip() + "\n\n" + PROTOCOL.format(attachments=attachments or "(none)")
+
+
+def finish(cfg: dict, card: str, run: int, show: dict, ergebnis: str, text: str, wahl: list[str], meta: dict) -> str:
+    meta = dict(meta, ergebnis=ergebnis, **({"wahl": wahl} if wahl else {}))
+    if ergebnis == "fertig":
+        rc, _, err = hermes(cfg, "complete", card, "--result", text, "--summary", text,
+                            "--metadata", json.dumps(meta, ensure_ascii=False), card=card, run=run)
+        if rc == 0:
+            return "fertig"
+        jlog("warn", "the board refused the completion", card=card, error=err.strip()[:300])
+        ergebnis, meta["ergebnis"] = "gescheitert", "gescheitert"
+        text = (f"Claude meldet: {text} Das Brett nimmt den Abschluss aber nicht an (die Abnahmekriterien "
+                "sind nicht belegt). Nächster Schritt: auf der Karte schreiben, was noch fehlt, oder die Kriterien anpassen.")
+    if ergebnis == "frage":
+        kind = block_kind(show, "needs_input")
+        rc, _, err = hermes(cfg, "block", card, *(["--kind", kind] if kind else []), text, card=card, run=run)
+    else:
+        hermes(cfg, "comment", card, "--author", LANE, text, card=card, run=run)
+        kind = block_kind(show, "capability")
+        rc, _, err = hermes(cfg, "block", card, *(["--kind", kind] if kind else []),
+                            "Gescheitert; der Grund steht im Kommentar davor.", card=card, run=run)
+    if rc != 0:
+        jlog("error", "the board refused the block", card=card, error=err.strip()[:300])
+        return "offen"
+    set_run_metadata(cfg, card, run, meta)
+    return ergebnis
+
+
+def work(cfg: dict, task: dict) -> str:
+    card = str(task["id"])
+    show = hermes_json(cfg, "show", card)
+    if not workspace_allowed(cfg, task):
+        refuse(cfg, card, None, show, str(task.get("workspace_path")))
+        return "abgelehnt"
+    session, since = last_session(show)
+    rc, out, err = hermes(cfg, "claim", card, "--ttl", str(cfg["ttl_s"]))
+    if rc != 0:
+        jlog("info", "card taken by someone else", card=card, error=err.strip()[:200])
+        return "vergeben"
+    m = re.search(r"(?m)^Workspace:\s*(.+)$", out)
+    workspace = m.group(1).strip() if m else ""
+    show = hermes_json(cfg, "show", card)
+    run = current_run(show)
+    if run is None:
+        jlog("error", "claimed, but the card has no open run", card=card)
+        return "offen"
+    if not workspace or not inside(workspace, [cfg["workspaces"]]):
+        refuse(cfg, card, run, show, workspace)
+        return "abgelehnt"
+    att = os.path.join(cfg["attachments"], card)
+    attachments = att if os.path.isdir(att) else None
+    resume = bool(session)
+    session = session or str(uuid.uuid4())
+    prompt = prompt_for(cfg, card, show, resume, since, attachments)
+    start = time.monotonic()
+    result, compacted, session, timed_out, rc = run_claude(cfg, card, run, workspace, prompt, session, resume,
+                                                           attachments, cfg["max_run_s"])
+    if resume and not timed_out and (result is None or result.get("subtype") != "success"):
+        # the session did not resume (gone with a restored home, or it broke):
+        # the card's whole context in a new one, in what is left of the run
+        jlog("warn", "the card's session did not resume; starting a new one", card=card, rc=rc)
+        session = str(uuid.uuid4())
+        prompt = prompt_for(cfg, card, show, False, 0, attachments)
+        result, compacted, session, timed_out, rc = run_claude(cfg, card, run, workspace, prompt, session, False,
+                                                               attachments, cfg["max_run_s"] - (time.monotonic() - start))
+    ergebnis, text, wahl = answer(cfg, result, timed_out, rc)
+    meta = {"kontext": kontext(result, compacted), "sitzung": session, "arbeiter": LANE}
+    done = finish(cfg, card, run, show, ergebnis, text, wahl, meta)
+    jlog("info", "card worked", card=card, ergebnis=done, rc=rc, sitzung=session)
+    return done
+
+
+def wake(cfg: dict) -> list[str]:
+    """A blocked claude card the owner wrote on since it blocked goes back to ready."""
+    woken = []
+    for task in cards(cfg, "blocked"):
+        card = str(task["id"])
+        show = hermes_json(cfg, "show", card)
+        _, blocked_at = last_block(show)
+        if any(c.get("author") == cfg["owner"] and int(c.get("created_at") or 0) >= blocked_at
+               for c in show.get("comments") or []):
+            rc, _, err = hermes(cfg, "unblock", card)
+            if rc == 0:
+                woken.append(card)
+            else:
+                jlog("warn", "unblock refused", card=card, error=err.strip()[:200])
+    return woken
+
+
+def release_orphans(cfg: dict) -> list[str]:
+    """At start: a running claude card is a run this loop lost (only it runs them)."""
+    freed = []
+    for task in cards(cfg, "running"):
+        card = str(task["id"])
+        if hermes(cfg, "reclaim", card, "--reason", "Der Claude-Läufer wurde neu gestartet")[0] == 0:
+            freed.append(card)
+    return freed
+
+
+def tick(cfg: dict) -> str | None:
+    """Wake answered cards, then work at most one ready card."""
+    wake(cfg)
+    for task in cards(cfg, "ready"):
+        done = work(cfg, task)
+        if done != "vergeben":
+            return done
+    return None
+
+
+def main() -> int:
+    cfg = config_from_env()
+    started = False
+    while True:
+        if not cfg["enabled"]:
+            jlog("info", "switched off; set CLAUDELANE_ENABLED=true to let Claude work the board's claude cards")
+            time.sleep(max(cfg["interval_s"], 60))
+            continue
+        try:
+            if not started:
+                jlog("info", "started", board=cfg["board"], released=release_orphans(cfg))
+                started = True
+            worked = tick(cfg)
+        except Exception as e:  # noqa: BLE001 — a bad card must not end the loop
+            jlog("error", "pass failed", error=str(e)[:400])
+            worked = None
+        time.sleep(5 if worked else max(cfg["interval_s"], 10))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
