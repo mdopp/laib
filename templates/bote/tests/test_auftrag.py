@@ -70,7 +70,7 @@ class Plugin(unittest.TestCase):
         return asyncio.run(auftrag.on_admitted(session_key="k", platform=platform, source=source, message_id=None, text=text))
 
     def test_an_admins_wish_is_a_card_and_the_chat_is_subscribed(self):
-        # Ablauf L-90
+        # Ablauf L-93
         res = self.send("Auftrag: Bau ein Weltraumspiel\nmit Sternen und Highscore")
         self.assertEqual(res["action"], "handled", "the model saw the order")
         self.assertEqual(len(self.board.tasks), 1)
@@ -86,7 +86,7 @@ class Plugin(unittest.TestCase):
         self.assertEqual(self.board.closed, 1)
 
     def test_only_an_admin_on_signal_in_a_direct_chat_may_file(self):
-        # Ablauf L-90
+        # Ablauf L-93
         for kw, words in (({"user": OTHER}, "nur von den Admins"), ({"platform": "telegram"}, "nur auf Signal"),
                           ({"chat_type": "group"}, "nicht in einer Gruppe")):
             with self.subTest(**kw):
@@ -210,7 +210,7 @@ class Nudges(unittest.TestCase):
         return dict(re.findall(r'(?m)^      (\w+): "(.*)"$', block.split("\n  unauthorized:", 1)[0]))
 
     def test_every_ping_is_one_line_with_the_cards_link(self):
-        # Ablauf L-90
+        # Ablauf L-93
         pings = self.pings("example.org")
         self.assertEqual(pings["head"], "{task_id}")
         for kind in ("completed", "review_requested", "blocked", "triage", "gave_up", "crashed", "timed_out", "status", "changes_requested"):

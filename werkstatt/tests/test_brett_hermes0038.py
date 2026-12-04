@@ -151,7 +151,7 @@ class Brett(unittest.TestCase):
                 conn.close()
 
     def test_a_run_left_open_is_blocked_and_the_gauge_survives_the_end(self):
-        # Ablauf L-90
+        # Ablauf L-93
         tid = self.file_card()
         done = self.file_card()
         arbeiter = load("brett_arbeiter", HERE / "brett_arbeiter.py")
