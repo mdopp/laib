@@ -98,7 +98,7 @@ image's signature itself before it runs one.
 | home-assistant | per person, OIDC | yes: one house | admins group are HA admins | none |
 | media, audiobookshelf, music-assistant | per person (LDAP / OIDC / via HA) | no, per-person progress | admin keys read every person's progress | none |
 | usage-metrics | none | counts, no who; unanswered sentences 30 days | root: all | none |
-| druck | none | a job's name and owner only to that owner (`JobPrivateValues`); nothing kept after printing | root: a waiting job in memory | none |
+| druck | none | a job's name and owner only to that owner (`JobPrivateValues`); nothing kept after printing but its log line | root: a waiting job in memory, the journal's job lines | none |
 | kalender | none of its own (service account) | mirrors into the person's own read-only books | root: the subscription addresses | none |
 | abstimmung (registry mdopp/abstimmung) | none: invited guests from outside, one cookie id per browser | only the names of who took part, after voting; never another's choice | root: the votes file | none |
 
@@ -806,6 +806,10 @@ sends it on. After printing only the job's entry stays for 30 minutes
 (`PreserveJobHistory 1800`: its name, its sender, its state; Android's print
 service asks for it once the job is done and calls the printer „offline“ when
 the job is gone), never its content (`PreserveJobFiles No`), no page log;
+the access log (`AccessLogLevel actions`, the journal) has each job's
+submission with the sending device's address and the user name it sent, for
+as long as the box keeps its journal; `auftraege.json` keeps only a hash
+and a time per job, for 24 hours, to count them;
 the spool is a tmpfs, so a job waiting for a printer that is off lives only in
 memory, at most two hours (`JobRetryLimit` 120 × 60 s), and is gone on a
 restart. While a job waits, its name and its sender's name are shown only to

@@ -58,8 +58,9 @@ driverless queue.
    unshared. Every other printer is shared as „<Name> (über die Box)“: a USB
    printer has no other way into the home network, and one like the Epson
    gains PDF. The WF-3540 is the second kind.
-4. **The box's own shared queues** are announced too, and never found again
-   as printers: a name with „(über die Box)“ is skipped.
+4. **The box's own shared queues** are announced too, by the search (see
+   below), and never found again as printers: a name with „(über die Box)“
+   is skipped.
 5. **Gone:** a queue whose printer was not seen for `DRUCK_VERGESSEN_TAGE`
    days (30) is removed. Until then it stays, and a job waits for the
    printer (`printer-error-policy retry-job`, retried every minute, two hours
@@ -99,6 +100,32 @@ the container runs its own `avahi-daemon` with:
 
 `libnss-mdns` lets the backends resolve `.local` names.
 
+## Announcing the shared queues: plain IPP, no TLS (field bug 2026-12-04)
+
+CUPS announces nothing (`Browsing No`). CUPS 2.4, built with TLS as
+Debian's is, announces every shared queue as `_ipps._tcp` as well as
+`_ipp._tcp`, with TXT `TLS=1.2` and an `https` adminurl, and no setting in
+`cupsd.conf` or `cups-files.conf` turns that off: `scheduler/dirsvc.c` adds
+both under `#ifdef HAVE_TLS`, and the adminurl is https whenever a listener
+is not `HTTP_ENCRYPTION_NEVER`, which `Port`/`Listen` cannot set.
+`CreateSelfSignedCerts no` would only make the TLS handshake fail instead.
+Measured from the owner's Android phone on 2026-12-04: TLS to
+`:631` worked, the phone did not trust CUPS' self-signed certificate, an
+`ipps://` Get-Printer-Attributes failed on trust, plain `ipp://` answered
+in 14 ms; Android's default print service took the TLS path and every job
+stayed at „Auf Senden wird gewartet“ without reaching CUPS.
+
+So the search announces each shared queue itself, every round, as an avahi
+static service `/etc/avahi/services/laib-<queue>.service`: `_ipp._tcp` only
+(subtypes `_universal`, `_print`, `_cups`), port 631, named „<Name> (über die
+Box) @ <box>“ as CUPS named it, with the TXT CUPS would build from the
+queue's own attributes (Get-Printer-Attributes to `localhost:631`: `ty`,
+`pdl`, `URF`, `UUID`, `Color`, `Duplex`, `printer-type` …) without `TLS`
+and with an `http` adminurl. A queue whose printer is away keeps its
+announcement until the queue is forgotten; an unshared queue has none.
+`DefaultEncryption Never`: no location asks a client for TLS. A client that
+asks for TLS on its own still gets CUPS' certificate; nothing announces it.
+
 ## Ports and administration
 
 | Port | | |
@@ -121,7 +148,11 @@ then goes. Android's print service asks for the finished job's state; when
 the job was forgotten at once (`No`, the first setting) it showed every
 printed page as „Druckerfehler … Offline“ (2026-11-15). The spool is a tmpfs: a job waiting for a printer that is
 off lives in memory, at most two hours, and is gone on a restart. No page log
-(`PageLogFormat` empty); the access log has configuration changes only.
+(`PageLogFormat` empty). The access log (`AccessLogLevel actions`, to the
+journal: `laib logs druck`) has each job's submission and cancellation, with
+the sending device's address and the name it sent; until 2026-12-04 it had
+configuration changes only, which hid every `Print-Job` and made a job that
+never arrived look like one that was never logged.
 docs/DATA.md has the flow.
 
 ## Health and status
@@ -136,7 +167,11 @@ says „Noch kein Drucker im Heimnetz oder am USB der Box gefunden.“
 
 `${DATA_DIR}/druck/laib-status.json` (in the container `/data/laib-status.json`): `detail` („2 Drucker eingerichtet,
 über die Box angeboten: Epson WF-3540.“), `warteschlangen` (the number of
-queues; `null` when the search did not run through), `geteilt`, and a finding
+queues; `null` when the search did not run through), `geteilt`,
+`auftraege_24h` (the jobs that reached CUPS in the last 24 hours, also at the
+end of `detail`; each job counted once by a hash of its `lpstat -W all -o`
+line in `auftraege.json`, no name kept; `null` when lpstat did not answer),
+a finding per shared queue the search could not announce, and a finding
 per printer without a driver or a queue that could not be made.
 
 ## A printer at the box's USB

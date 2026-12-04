@@ -37,6 +37,8 @@ the start) ends the run with exit 3, once per set of devices: Restart= brings th
 back with the node, as the scan service does (#801).
 """
 import datetime
+import hashlib
+import http.client
 import json
 import os
 import re
@@ -51,6 +53,10 @@ RUNDE = int(os.environ.get("DRUCK_RUNDE", "120"))
 VERGESSEN_TAGE = int(os.environ.get("DRUCK_VERGESSEN_TAGE") or "30")
 TYPES = ("_ipp._tcp", "_ipps._tcp", "_pdl-datastream._tcp", "_printer._tcp")   # preferred first
 VENDOR = ("escpr", "hpcups", "hplip", "gutenprint")                            # a vendor driver's rank
+SERVICES = os.environ.get("DRUCK_AVAHI_SERVICES", "/etc/avahi/services")
+PDL = ("application/pdf", "application/postscript", "image/jpeg", "image/png", "image/pwg-raster", "image/urf")
+TYPE_BITS = ((0x8, "Color"), (0x10, "Duplex"), (0x20, "Staple"), (0x40, "Copies"), (0x80, "Collate"),
+             (0x100, "Punch"), (0x400, "Bind"), (0x800, "Sort"), (0x4000000, "Scan"))   # CUPS' printer-type bits
 MAKERS = {"EPSON": "Epson", "HEWLETT-PACKARD": "HP", "HP": "HP", "BROTHER": "Brother", "CANON": "Canon",
           "KYOCERA": "Kyocera", "SAMSUNG": "Samsung", "XEROX": "Xerox", "LEXMARK": "Lexmark", "RICOH": "Ricoh"}
 
@@ -265,6 +271,140 @@ def detail(printers):
     return s + (", über die Box angeboten: " + ", ".join(shared) if shared else ", alle drucken schon selbst für jedes Gerät") + "."
 
 
+# --- the announcement ----------------------------------------------------------------------
+# CUPS 2.4 built with TLS announces every shared queue as _ipps too, with TXT TLS=1.2 and an https
+# adminurl, and no setting turns that off (scheduler/dirsvc.c, #ifdef HAVE_TLS). Android's print
+# service took the TLS path, did not trust CUPS' self-signed certificate and every job hung at
+# „Auf Senden wird gewartet“ (measured 2026-12-04). So CUPS announces nothing (Browsing No) and
+# this search announces each shared queue as avahi static service: _ipp only, CUPS' own TXT
+# keys from the queue's attributes, without TLS, adminurl http.
+
+def ipp_request(queue):
+    """a Get-Printer-Attributes request for one of our queues"""
+    def attr(tag, name, value):
+        n, v = name.encode(), value.encode()
+        return bytes([tag]) + len(n).to_bytes(2, "big") + n + len(v).to_bytes(2, "big") + v
+    body = b"\x02\x00\x00\x0b\x00\x00\x00\x01\x01" + attr(0x47, "attributes-charset", "utf-8")
+    body += attr(0x48, "attributes-natural-language", "en") + attr(0x45, "printer-uri", "ipp://localhost/printers/" + queue)
+    want = ("printer-make-and-model", "printer-location", "printer-uuid", "printer-type", "document-format-supported",
+            "urf-supported")
+    for i, a in enumerate(want):
+        body += attr(0x44, "" if i else "requested-attributes", a)
+    return body + b"\x03"
+
+
+def parse_ipp(data):
+    """an IPP response -> {name: [values]}: integers and enums as int, text as str"""
+    if len(data) < 8 or int.from_bytes(data[2:4], "big") >= 0x400:
+        raise RuntimeError(f"IPP-Status {data[2:4].hex() if len(data) >= 4 else '?'}")
+    out, i, name = {}, 8, None
+    while i < len(data) and data[i] != 0x03:
+        tag, i = data[i], i + 1
+        if tag < 0x10:   # the next group
+            continue
+        n = int.from_bytes(data[i:i + 2], "big")
+        name = data[i + 2:i + 2 + n].decode() if n else name   # no name: one more value of the last
+        i += 2 + n
+        vl = int.from_bytes(data[i:i + 2], "big")
+        v, i = data[i + 2:i + 2 + vl], i + 2 + vl
+        out.setdefault(name, []).append(int.from_bytes(v, "big") if tag in (0x21, 0x23) else
+                                        v.decode("utf-8", "replace") if 0x40 <= tag <= 0x4f else v)
+    return out
+
+
+def queue_attrs(queue):
+    c = http.client.HTTPConnection("localhost", 631, timeout=10)
+    try:
+        c.request("POST", "/printers/" + queue, ipp_request(queue), {"Content-Type": "application/ipp"})
+        return parse_ipp(c.getresponse().read())
+    finally:
+        c.close()
+
+
+def txt_record(queue, a, product, host):
+    """the TXT CUPS would announce (dirsvc.c dnssdBuildTxtRecord), without TLS, adminurl http"""
+    one = lambda k: (a.get(k) or [""])[0]
+    ptype = one("printer-type") or 0
+    txt = [("txtvers", "1"), ("qtotal", "1"), ("rp", "printers/" + queue), ("ty", one("printer-make-and-model") or "Unknown"),
+           ("adminurl", f"http://{host}.local.:631/printers/{queue}")]
+    txt += [("note", one("printer-location"))] if one("printer-location") else []
+    txt += [("priority", "0"), ("product", product or "Unknown"),
+            ("pdl", ",".join(f for f in a.get("document-format-supported", []) if f in PDL) or "application/postscript"),
+            ("air", "none"), ("UUID", one("printer-uuid").removeprefix("urn:uuid:"))]
+    txt += [("URF", ",".join(a["urf-supported"]))] if a.get("urf-supported") else []
+    txt += [("mopria-certified", "1.3")] + [(k, "T") for bit, k in TYPE_BITS if ptype & bit]
+    return txt + [("printer-type", "0x%X" % (ptype | 0x2))]
+
+
+def service_xml(name, txt):
+    e = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    lines = ['<?xml version="1.0" standalone="no"?>', '<!DOCTYPE service-group SYSTEM "avahi-service.dtd">',
+             "<service-group>", f'  <name replace-wildcards="yes">{e(name)} @ %h</name>', "  <service>",
+             "    <type>_ipp._tcp</type>"]
+    lines += [f"    <subtype>{s}._sub._ipp._tcp</subtype>" for s in ("_cups", "_print", "_universal")]
+    lines += ["    <port>631</port>"] + [f"    <txt-record>{e(k)}={e(v)}</txt-record>" for k, v in txt if len(v) < 256]
+    return "\n".join(lines + ["  </service>", "</service-group>", ""])
+
+
+def product(queue):
+    """the PPD's *Product, as CUPS puts it in the TXT"""
+    try:
+        with open(os.path.join(DATA, "cups", "ppd", queue + ".ppd"), errors="replace") as f:
+            m = re.search(r'^\*Product:\s*"(.*)"', f.read(), re.M)
+        return m.group(1) if m else ""
+    except OSError:
+        return ""
+
+
+def announce(queues, attrs=queue_attrs):
+    """one avahi service file per shared queue (bekannt.json's, also while its printer is away),
+    none for any other; avahi reloads them"""
+    with open(os.environ.get("DRUCK_HOSTNAME_FILE", "/proc/sys/kernel/hostname")) as f:
+        host = f.read().strip().split(".")[0]
+    os.makedirs(SERVICES, exist_ok=True)
+    findings, want, changed = [], set(), False
+    for p in queues:
+        if not p.get("shared"):
+            continue
+        path = os.path.join(SERVICES, f"laib-{p['queue']}.service")
+        want.add(path)
+        try:
+            xml = service_xml(p["info"], txt_record(p["queue"], attrs(p["queue"]), product(p["queue"]), host))
+        except (OSError, RuntimeError, http.client.HTTPException) as e:
+            findings.append({"severity": "gelb", "detail": f"{p['info']} wird im Heimnetz nicht angekündigt.",
+                             "einzelheiten": str(e), "fix": "laib logs druck"})
+            continue
+        try:
+            with open(path) as f:
+                same = f.read() == xml
+        except OSError:
+            same = False
+        if not same:
+            with open(path + ".tmp", "w") as f:
+                f.write(xml)
+            os.replace(path + ".tmp", path)
+            changed = True
+    for f in os.listdir(SERVICES):
+        if f.startswith("laib-") and f.endswith(".service") and os.path.join(SERVICES, f) not in want:
+            os.remove(os.path.join(SERVICES, f))
+            changed = True
+    if changed:   # avahi watches the folder too; the reload makes it certain
+        try:
+            subprocess.run(["avahi-daemon", "--reload"], capture_output=True, timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return findings
+
+
+def auftraege(text, seen, now):
+    """lpstat -W all -o: every job counted once (a hash of its line: queue-id, sender, size, time;
+    no name is kept), forgotten after 24 h. CUPS forgets a job after 30 minutes, the round is 2."""
+    for line in text.splitlines():
+        if line.strip():
+            seen.setdefault(hashlib.sha256(" ".join(line.split()).encode()).hexdigest()[:16], now)
+    return {k: t for k, t in seen.items() if now - t < 86400}
+
+
 # --- the box -------------------------------------------------------------------------------
 
 def run(*cmd, timeout=60, none=None):
@@ -388,9 +528,17 @@ def runde():
     own = {v["info"] for v in known.values()}
     printers = queue_names(plan(devices, avahi, models, own), known)
     findings = apply(printers, known, now)
+    findings += announce(known.values())
     write("bekannt.json", known)
+    try:
+        jobs = auftraege(run("lpstat", "-W", "all", "-o"), read_json("auftraege.json", {}), now)
+        write("auftraege.json", jobs)
+        n = len(jobs)
+    except (RuntimeError, subprocess.TimeoutExpired):
+        n = None
     write("ha-drucker.json", ha_list(printers, printer_uuids()))
-    status(detail(printers), findings, warteschlangen=len(known),
+    det = detail(printers) + ("" if n is None else f" {n} Auftr{'ag' if n == 1 else 'äge'} in den letzten 24 Stunden.")
+    status(det, findings, warteschlangen=len(known), auftraege_24h=n,
            geteilt=sorted(v["info"] for v in known.values() if v["shared"]))
 
 
