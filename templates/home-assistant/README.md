@@ -60,15 +60,22 @@ by HA's translation key `pipeline`; a second slot only when it was on a
 pipeline that goes). The name comes from `LAIB_ASSISTANT`; the check's unit
 carries it (`${ASSISTANT}`), so a new name applies this hook again.
 
-- **Wake word.** `okay_nabu` („Okay Nabu“, ADR 0030, amended 2026-12-04),
-  built into Stimme's openWakeWord (`wake_word/info`; an id `okay_nabu_v0.1`
+- **Wake word.** box.yml `wakeword:` (ADR 0030, amended 2026-12-04):
+  `okay_nabu` („Okay Nabu“, the default), `hey_jarvis` or `hey_mycroft`, the
+  models both openWakeWord and the Voice PE's firmware ship; it reaches the hook
+  as `LAIB_WAKEWORD` and `LAIB_WAKEWORD_PHRASE`, the check's unit as
+  `${WAKEWORD}` and `${WAKEWORD_PHRASE}`, so a new word applies this hook again.
+  Built into Stimme's openWakeWord (`wake_word/info`; an id `okay_nabu_v0.1`
   counts as the same); while openWakeWord does not offer it, the one the
   preferred pipeline had, if offered; else none, never a wake word nobody can
-  say. The Voice PE carries „Okay Nabu“ in its firmware (its default): a
-  satellite still on the retired „Hey Mycroft“ is moved to it, once, where its
-  „Aktivierungswort“ select offers it; another word on a device is a person's
-  choice and stays (stimme-names selects „Okay Nabu“ once on a device that
-  first offers it); a device without it keeps its own, or `VOICE_WAKE_FALLBACK`.
+  say. A satellite still on the word Laib chose before is moved to the box's
+  word, once, where its „Aktivierungswort“ select offers it; another word on a
+  device is a person's choice and stays (stimme-names selects the box's word
+  once on a device that first offers it); a device without it keeps its own,
+  or `VOICE_WAKE_FALLBACK`. Which word Laib chose and the one before it are in
+  HA's `.laib-wakeword.json`, written here, read by the check and by
+  stimme-names (without the file: „Hey Mycroft“ until 2026-12-04, then „Okay
+  Nabu“).
 - **End of speech.** `VOICE_VAD` (default `default`; `aggressive` cut sentences at a breath) is every satellite's
   „Sprechpausen-Erkennung“: how much silence ends a sentence — `default`
   0.7 s, `relaxed` 1.25 s, `aggressive` 0.25 s (HA's assist_pipeline/vad.py).
@@ -82,8 +89,8 @@ carries it (`${ASSISTANT}`), so a new name applies this hook again.
 The check measures it without switching anything: the pipeline is there and
 preferred; HA's local intents recognize „Wie spät ist es“ in its language
 (`conversation/agent/homeassistant/debug`: recognized, never executed); the
-wake word is okay_nabu or the status says which one wakes until then;
-each satellite is on the pipeline and none still on the retired „Hey Mycroft“. One line in the status, e.g. „Sprache:
+wake word is box.yml wakeword's or the status says which one wakes until then;
+each satellite is on the pipeline and none still on the word Laib chose before. One line in the status, e.g. „Sprache:
 lokale Befehle aktiv (HassGetCurrentTime in 40 ms) · Weckwort nur am Gerät,
 bis okay_nabu da ist“. It does not measure the microphone, the end of
 speech or Whisper: a spoken test on the device does.

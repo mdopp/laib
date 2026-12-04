@@ -180,7 +180,7 @@ class Forward(unittest.TestCase):
         u = (T / "stimme-wakes.container").read_text()
         self.assertIn("Environment=WAKES_LISTEN=127.0.0.1:10301", u)
         self.assertIn("Environment=WHISPER=127.0.0.1:10300", u)
-        self.assertIn('Environment="WAKE_PHRASE=Okay Nabu"', u)
+        self.assertIn('Environment="WAKE_PHRASE=${WAKEWORD_PHRASE}"', u, "box.yml wakeword, quoted (#627)")
         self.assertNotIn("/recordings", u, "no audio is kept")
         self.assertIn("{port: 10301, lan: false}", (T / "laib.yml").read_text())
         self.assertIn("Environment=SIGNAL_LISTEN=0.0.0.0:10302", u, "Frage's pod reaches it at host.containers.internal")

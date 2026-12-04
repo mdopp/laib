@@ -14,11 +14,12 @@ Environment=HA_TOKEN=${HA_TOKEN}
 Environment=LAIB_SERVICE=${SERVICE}
 # Music Assistant set up, with Jellyfin's titles and players (#526); empty without Music Assistant
 Environment=MA_TOKEN=${MA_TOKEN}
-# the assistant's Assist pipeline (#634, ADR 0030): its name (box.yml assistant), wake word and phrase. A new
-# name changes this unit, so laib applies home-assistant again and post-deploy renames the pipeline
+# the assistant's Assist pipeline (#634, ADR 0030): its name (box.yml assistant), wake word and phrase (box.yml
+# wakeword). A new name or word changes this unit, so laib applies home-assistant again and post-deploy renames
+# the pipeline or moves the wake word
 Environment=VOICE_NAME=${ASSISTANT}
-Environment=VOICE_WAKEWORD=okay_nabu
-Environment="VOICE_PHRASE=Okay Nabu"
+Environment=VOICE_WAKEWORD=${WAKEWORD}
+Environment="VOICE_PHRASE=${WAKEWORD_PHRASE}"
 # the satellites' end of speech post-deploy sets (VOICE_VAD); here so a change applies the hook again
 Environment=VOICE_VAD=${VOICE_VAD}
 Environment="VOICE_WAKE_FALLBACK=${VOICE_WAKE_FALLBACK}"

@@ -59,7 +59,8 @@ One persona was ever used, Joshua. What it cost:
    gimmicks, no per-persona icon or colours. The SOUL's style is fixed in
    the Bote's post-deploy next to the rules it always had.
 3. **The wake word is „Okay Nabu“** (amended 2026-12-04, see below; it was
-   „Hey Mycroft“, `hey_mycroft`, until then), the pretrained model the Voice
+   „Hey Mycroft“, `hey_mycroft`, until then; since the second amendment of
+   that day the default of box.yml `wakeword:`), the pretrained model the Voice
    PE's firmware runs by default (microWakeWord `okay_nabu`) and openWakeWord
    ships (`okay_nabu` in wyoming-openwakeword 2.x; `ok_nabu` before 2.0).
    Laib selects it on the satellites (stimme-names, home-assistant's
@@ -127,3 +128,36 @@ times in three days, every time without a command (stimme-wakes: „ohne“ on
   back.
 - home-assistant's check names a satellite still on the retired word gelb,
   with `laib apply home-assistant`; another chosen word is no finding.
+
+## Amendment 2026-12-04 (2): the wake word is a box setting
+
+The owner (mdopp, 2026-12-04, after the change above): „Sollte das wake Word
+(zumindest die fest eingebauten) nicht einfach eine Option … sein?“ Changing
+the word had taken this ADR's amendment and code in four places of two
+repos (stimme-names and stimme-wakes, home-assistant's post-deploy and
+check, mdopp/laib#1329; Homes' constant, mdopp/homes#440).
+
+- **box.yml `wakeword:`** is the wake word, like `assistant:` the name:
+  `okay_nabu` („Okay Nabu“, the default, today's decision), `hey_jarvis`
+  („Hey Jarvis“) or `hey_mycroft` („Hey Mycroft“) — the models both the
+  Voice PE's firmware (microWakeWord: okay_nabu, hey_jarvis, hey_mycroft)
+  and openWakeWord (built in: those three, alexa, hey_rhasspy) ship.
+  Another value does not load. Still nothing is trained or flashed: a word
+  outside the built-in models stays out of reach on purpose.
+- It reaches units as the builtins `${WAKEWORD}` (the model's id) and
+  `${WAKEWORD_PHRASE}` (as said, as a Voice PE's select offers it), hooks
+  as `LAIB_WAKEWORD` and `LAIB_WAKEWORD_PHRASE`, Homes as `HOMES_WAKEWORD`
+  (the phrase). stimme-names, stimme-wakes, home-assistant's check and its
+  post-deploy read it; no template names a word any more.
+- Changing it is an ordinary box.yml change: the plan shows the services
+  whose units carry it (stimme, home-assistant, homes), one Inbox card.
+- The one-time move generalises: home-assistant's post-deploy keeps the
+  word Laib chose and the one before it in HA's config
+  (`.laib-wakeword.json`, `{"wort", "vorher"}`); a satellite on the word
+  Laib chose before moves to the new one, once, logged (post-deploy, and
+  stimme-names every 15 minutes, which reads the same file); the word
+  before stays „Laib's“ until the next change, so a device that was away
+  moves when it is back. Any other word on a device is a person's and
+  stays. Without the file (a box before this), „Hey Mycroft“ and „Okay
+  Nabu“ count as Laib's, the two it chose so far. home-assistant's check
+  names a satellite still on the word before gelb.

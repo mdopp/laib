@@ -1511,6 +1511,32 @@ class Voice(Stimme):
         self.assertEqual(p.returncode, 0, log)
         self.assertEqual([c for c in HA["calls"] if "wake_word" in str(c)], [], "a second run moved a wake word: " + log)
 
+    def test_box_yml_wakeword_moves_laibs_word_before_and_a_chosen_one_stays(self):
+        # Ablauf L-90. owner 2026-12-04: the wake word is a box setting, not a code change. okay_nabu, then hey_jarvis: the pipeline
+        # wakes on hey_jarvis, a satellite on Laib's „Okay Nabu“ moves, one a person put on „Hey Mycroft“ since stays
+        self.box(offered=("okay_nabu", "hey_jarvis"), device=("Okay Nabu", "Hey Jarvis", "Hey Mycroft"))
+        HA["states"]["select.voice_kueche_wake_word"]["state"] = "Okay Nabu"
+        HA["states"]["select.voice_flur_wake_word"]["state"] = "Hey Mycroft"
+        p, handed, log = self.hook()
+        self.assertEqual(p.returncode, 0, log)
+        memory = Path(self.tmp.name, "home-assistant", "homeassistant", ".laib-wakeword.json")
+        self.assertEqual(json.loads(memory.read_text()), {"wort": "Okay Nabu", "vorher": ["Hey Mycroft"]}, log)
+        self.assertEqual(set(self.selects("wake_word").values()), {"Okay Nabu"}, "without the file: Hey Mycroft was Laib's (#1329)")
+        HA["states"]["select.voice_flur_wake_word"]["state"] = "Hey Mycroft"   # a person chose it again, by hand
+        jarvis = dict(LAIB_WAKEWORD="hey_jarvis", LAIB_WAKEWORD_PHRASE="Hey Jarvis")
+        p, _, log = self.hook(tokens=handed, **jarvis)
+        self.assertEqual(p.returncode, 0, log)
+        self.assertEqual(self.ours()["wake_word_id"], "hey_jarvis", log)
+        self.assertEqual(self.selects("wake_word"), {"select.voice_kueche_wake_word": "Hey Jarvis", "select.voice_flur_wake_word": "Hey Mycroft"}, log)
+        self.assertEqual(json.loads(memory.read_text()), {"wort": "Hey Jarvis", "vorher": ["Okay Nabu"]}, log)
+        HA["states"]["select.voice_flur_wake_word"]["state"] = "Okay Nabu"   # a device away during the change comes back
+        HA["calls"].clear()
+        p, _, log = self.hook(tokens=handed, **jarvis)
+        self.assertEqual(self.selects("wake_word")["select.voice_flur_wake_word"], "Hey Jarvis", log)
+        HA["calls"].clear()
+        p, _, log = self.hook(tokens=handed, **jarvis)
+        self.assertEqual([c for c in HA["calls"] if "wake_word" in str(c)], [], "a further run moved a wake word: " + log)
+
     def test_a_device_without_okay_nabu_wakes_on_the_fallback(self):
         # the owner, 2026-10-24: a device without the house's word listens to the word it has
         self.box(device=("Hey Jarvis", "Alexa"))
@@ -1566,8 +1592,8 @@ class Voice(Stimme):
 
     def test_the_check_unit_carries_the_name_so_a_new_name_applies_this_hook(self):
         unit = (HOOK.parent / "home-assistant-check.service").read_text()
-        for v in ("${ASSISTANT}", "okay_nabu", "Okay Nabu", "${VOICE_VAD}"):
-            self.assertIn(v, unit)
+        for v in ("${ASSISTANT}", "${WAKEWORD}", "${WAKEWORD_PHRASE}", "${VOICE_VAD}"):
+            self.assertIn(v, unit, "a new name or wake word (box.yml) changes the unit, so laib applies this hook again")
         self.assertIn("VOICE_VAD: default", (HOOK.parent / "values.example.yml").read_text())
 
 

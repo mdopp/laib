@@ -409,6 +409,22 @@ class Voice(unittest.TestCase):
         r = self.check()
         self.assertEqual(self.voice(r), [], r)
 
+    def test_on_a_new_box_word_the_one_laib_chose_before_is_yellow_a_chosen_one_is_not(self):
+        # ADR 0030, 2026-12-04: box.yml wakeword hey_jarvis after okay_nabu. Until post-deploy has moved it, a device
+        # on „Okay Nabu“ (Laib's word before, in .laib-wakeword.json) is gelb; one a person put on „Hey Mycroft“ is not
+        config = tempfile.mkdtemp()
+        Path(config, ".laib-wakeword.json").write_text(json.dumps({"wort": "Okay Nabu", "vorher": ["Hey Mycroft"]}))
+        sel = fake.HA["states"]["select.voice_kueche_wake_word"]
+        sel["attributes"]["options"] += ["Okay Nabu", "Hey Mycroft"]
+        sel["state"] = "Okay Nabu"
+        r = self.check(VOICE_WAKEWORD="hey_jarvis", VOICE_PHRASE="Hey Jarvis", HA_CONFIG=config)
+        f = [f for f in r["findings"] if f["detail"].startswith("Satellit")]
+        self.assertTrue(f and "Okay Nabu" in f[0]["detail"] and "„Hey Jarvis“" in f[0]["detail"], r)
+        sel["state"] = "Hey Mycroft"
+        r = self.check(VOICE_WAKEWORD="hey_jarvis", VOICE_PHRASE="Hey Jarvis", HA_CONFIG=config)
+        self.assertEqual([f for f in self.voice(r) if f.startswith("Satellit")], [], r)
+        self.assertIn("Weckwort hey_jarvis", r["detail"], r)
+
     def test_the_wake_word_offered_but_unused_is_a_finding_with_the_apply(self):
         fake.HA["wake_words"]["wake_word.openwakeword"].append("okay_nabu")
         r = self.check()
@@ -517,7 +533,8 @@ class Voice(unittest.TestCase):
         unit = (SCRIPT.parent / "home-assistant-check.service").read_text()
         for v in ("VOICE_NAME", "VOICE_WAKEWORD", "VOICE_PHRASE"):
             self.assertIn("-e " + v, unit)
-        self.assertIn('"VOICE_PHRASE=Okay Nabu"', unit, "a phrase with a space, quoted (#627)")
+        self.assertIn('Environment="VOICE_PHRASE=${WAKEWORD_PHRASE}"', unit, "box.yml wakeword's phrase, quoted (#627)")
+        self.assertIn("Environment=VOICE_WAKEWORD=${WAKEWORD}", unit)
         self.assertIn("Environment=VOICE_NAME=${ASSISTANT}", unit)
 
     def test_openwakewords_versioned_id_is_the_same_word(self):

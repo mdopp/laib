@@ -438,6 +438,12 @@ Dann sagt er nichts, sondern spielt nur einen kurzen, leisen Ton „düü-doow�
 Und eine echte Frage, Bitte oder ein Befehl bekommt die Antwort wie bisher, auch wenn die Prüfung gerade nicht antwortet.
 Und auf der Box-Seite zählt dieses Aufwachen als „ohne Befehl“; was gesagt wurde, wird nirgends gespeichert.
 
+### L-90 Das Aktivierungswort ist eine Einstellung der Box
+Wenn der Owner das Aktivierungswort ändern will („Okay Nabu“, „Hey Jarvis“ oder „Hey Mycroft“, die Wörter, die der Lautsprecher schon kann),
+Dann ist das eine Zeile in den Einstellungen der Box, und es kommt eine Karte, die Stimme, Home Assistant und Homes nennt; nichts wird trainiert oder aufgespielt.
+Und nach der Freigabe hört jeder Lautsprecher, der noch auf dem vorigen Wort von Laib war, einmal auf das neue; ein Wort, das jemand selbst gewählt hat, bleibt.
+Und ein Lautsprecher, der beim Wechsel aus war, wird umgestellt, sobald er wieder da ist; die Seite „Aktivierungswort“ in Homes nennt das neue Wort.
+
 ### L-81 Licht per Sprache: ein Raum mit seinem Namen, eine Rückfrage in wenigen Worten
 Wenn jemand „Wohnzimmer aus“, „Licht Wohnzimmer an“ oder „Alles aus“ sagt,
 Dann schaltet Home Assistant alle Lichter dieses Raums oder alle Lichter, ohne Rückfrage.

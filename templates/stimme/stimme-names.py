@@ -35,13 +35,14 @@ python3 -`), the stdlib only, and prints "names changed" only when the file
 changed: the unit restarts Whisper then, and only then. Home Assistant away
 keeps the last names; a refused token fails the unit.
 
-It also writes Stimme's status (wake): the wake word is „Okay Nabu“ (ADR 0030, amended 2026-12-04),
-a model the Voice PE's firmware and openWakeWord carry from the factory, so nothing is trained or
-flashed. It reads the satellites' wake-word selects (HA's translation key wake_word): a device that
-offers the phrase for the first time gets it selected, once; a later choice by hand stays, also
-when the phrase changes. A device on a word Laib retired (WAKE_RETIRED: the word it selected before)
-moves to the phrase, logged; once it is there nothing moves it again (home-assistant's post-deploy
-does the same on its next run). A device that does not offer it is named, with
+It also writes Stimme's status (wake): the wake word is box.yml wakeword (ADR 0030, amended 2026-12-04;
+„Okay Nabu“ unless the box names another), a model the Voice PE's firmware and openWakeWord carry from
+the factory, so nothing is trained or flashed. It reads the satellites' wake-word selects (HA's
+translation key wake_word): a device that offers the phrase for the first time gets it selected, once;
+a later choice by hand stays, also when the phrase changes. A device on a word Laib chose before
+(retired(): home-assistant's .laib-wakeword.json, handed in as WAKE_LAIB) moves to the phrase, logged;
+once it is there nothing moves it again (home-assistant's post-deploy does the same on its next run).
+A device that does not offer it is named, with
 what to do. No satellite, or one Home Assistant does not reach, is no measurement: the status
 says so and closes no Box-Aufgabe. And it carries the numbers: stimme-wakes counts the wakes
 per day in laib-wakes.json, the detail line says „heute 2× geweckt, 2 ohne Befehl“,
@@ -58,9 +59,9 @@ import sys
 import time
 import urllib.parse
 
-# ADR 0030, amended 2026-12-04: the word Laib selected on the satellites until then; it woke the Voice PE 4× in
-# 3 days, all false alarms. A device still on it moves to the phrase; a word a person chose stays
-WAKE_RETIRED = ("hey mycroft",)
+# ADR 0030, amended 2026-12-04: the words Laib chose on the satellites before home-assistant's post-deploy kept them
+# in .laib-wakeword.json: „Hey Mycroft“ until 2026-12-04 (4 wakes in 3 days, all false alarms), then „Okay Nabu“
+WAKE_BEFORE = ("Hey Mycroft", "Okay Nabu")
 BUDGET = 200   # vocabulary.DEFAULT_PROMPT_MAX_TOKENS: well under Whisper's hard cap of 223
 SPOKEN = {"light", "switch", "fan", "media_player", "climate", "scene", "todo", "cover", "lock", "vacuum"}  # hass_api.PRIORITY_DOMAINS, and what Assist switches
 
@@ -274,8 +275,20 @@ def counted(micro) -> tuple:
     return "heute " + day(tage.get(today) or {}), "\n".join(lines)
 
 
-def wake(connect, micro, phrase: str) -> None:
-    """Stimme's status (micro/laib-status.json): which satellites listen for the phrase?"""
+def retired(laib: str, phrase: str) -> set:
+    """the words Laib chose before the phrase, casefolded: home-assistant's .laib-wakeword.json ({"wort": the word
+    its post-deploy chose last, "vorher": [the one before]}); without it WAKE_BEFORE. A device on one moves"""
+    try:
+        had = json.loads(laib)
+        words = had.get("vorher", []) if had["wort"] == phrase else [had["wort"]]
+    except (ValueError, TypeError, KeyError, AttributeError):
+        words = list(WAKE_BEFORE)
+    return {w.casefold() for w in words if isinstance(w, str)} - {phrase.casefold()}
+
+
+def wake(connect, micro, phrase: str, wake_id: str = "okay_nabu", laib: str = "") -> None:
+    """Stimme's status (micro/laib-status.json): which satellites listen for the phrase (box.yml wakeword)?"""
+    old = retired(laib, phrase)
     try:
         before = json.loads((micro / "laib-status.json").read_text())
     except (OSError, ValueError):
@@ -300,10 +313,10 @@ def wake(connect, micro, phrase: str) -> None:
                     off.append(name)
                 else:
                     on.append((eid, name))
-                    retired = (st.get("state") or "").casefold() in WAKE_RETIRED
-                    if st.get("state") != hit and (eid not in had or retired):   # first offered, or on a retired word: the house's word, once
+                    laibs = (st.get("state") or "").casefold() in old
+                    if st.get("state") != hit and (eid not in had or laibs):   # first offered, or on Laib's word before: the house's word, once
                         ws("call_service", domain="select", service="select_option", service_data={"option": hit}, target={"entity_id": eid})
-                        print(f"wake word: {eid} {st.get('state')} -> {hit}" + (" (the old word is retired, ADR 0030 2026-12-04)" if retired else ""))
+                        print(f"wake word: {eid} {st.get('state')} -> {hit}" + (" (Laib's word before, retired: box.yml wakeword, ADR 0030)" if laibs else ""))
         finally:
             ws.close()
     except (OSError, RuntimeError, ValueError) as err:
@@ -313,7 +326,7 @@ def wake(connect, micro, phrase: str) -> None:
     if off:
         findings.append({"severity": "gelb", "topic": "wakeword",
                          "detail": f"Der Lautsprecher „{', '.join(off)}“ kennt „{phrase}“ nicht",
-                         "fix": f"In ESPHome bei diesem Gerät unter micro_wake_word das Modell okay_nabu eintragen und neu aufspielen, "
+                         "fix": f"In ESPHome bei diesem Gerät unter micro_wake_word das Modell {wake_id} eintragen und neu aufspielen, "
                                 f"oder einen Lautsprecher nehmen, der „{phrase}“ anbietet (wie der Voice PE)"})
     if away or not (on or off):
         findings.append({"severity": "info", "topic": "wakeword", "unmeasured": True, "fix": "Lautsprecher einschalten, in Home Assistant einbinden",
@@ -333,5 +346,5 @@ if __name__ == "__main__":
     base, tok = os.environ.get("HA_URL", "http://127.0.0.1:8123"), os.environ.get("HA_TOKEN", "")
     code = main(os.environ.get("NAMES_FILE", "/config/laib-names.txt"), tok, lambda: WS(base, tok), os.environ.get("LAIB_SENDER", ""))
     if tok and os.environ.get("WAKE_PHRASE") and os.path.isdir("/micro"):
-        wake(lambda: WS(base, tok), pathlib.Path("/micro"), os.environ["WAKE_PHRASE"])
+        wake(lambda: WS(base, tok), pathlib.Path("/micro"), os.environ["WAKE_PHRASE"], os.environ.get("WAKE_ID") or "okay_nabu", os.environ.get("WAKE_LAIB", ""))
     raise SystemExit(code)

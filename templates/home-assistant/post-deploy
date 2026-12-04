@@ -717,10 +717,11 @@ def assist_pipelines(stimme):
 
 
 ASSISTANT = (E.get("LAIB_ASSISTANT") or "").strip()   # the assistant's name, box.yml assistant (ADR 0030): the pipeline's name
-WAKE_ID, WAKE_PHRASE = "okay_nabu", "Okay Nabu"   # ADR 0030 (amended 2026-12-04): pretrained, in openWakeWord 2.x and in the Voice PE's firmware
-# the word Laib selected on the satellites until 2026-12-04 (ADR 0030's amendment: 4 wakes in 3 days, all false
-# alarms): a satellite still on it moves to WAKE_PHRASE; any other word on a device is a person's and stays
-WAKE_RETIRED = ("hey mycroft",)
+# box.yml wakeword (ADR 0030, amended 2026-12-04): a model openWakeWord 2.x and the Voice PE's firmware ship built in
+WAKE_ID, WAKE_PHRASE = (E.get("LAIB_WAKEWORD") or "okay_nabu").strip(), (E.get("LAIB_WAKEWORD_PHRASE") or "Okay Nabu").strip()
+# the words Laib chose on the satellites before it kept them in .laib-wakeword.json: „Hey Mycroft“ until 2026-12-04
+# (ADR 0030's amendment: 4 wakes in 3 days, all false alarms), then „Okay Nabu“
+WAKE_BEFORE = ("Hey Mycroft", "Okay Nabu")
 VAD = E.get("VOICE_VAD", "").strip()
 WAKE_FALLBACK = E.get("VOICE_WAKE_FALLBACK", "").strip()   # the device's word where it does not offer WAKE_PHRASE (owner, 2026-10-24)
 # the Solaris era's, and the one named after the persona Joshua before the name was fixed (ADR 0030)
@@ -730,6 +731,26 @@ OLD_PIPELINES = [n.strip() for n in E.get("VOICE_OLD_PIPELINES", "").split(",") 
 def offers(ids, wid):
     """the engine's id for wid: wyoming-openwakeword names a built-in model okay_nabu or okay_nabu_v0.1"""
     return next((i for i in ids if i == wid or (i or "").startswith(wid + "_v")), None)
+
+
+def wake_retired(phrase):
+    """the words Laib chose on the satellites before the phrase, casefolded: a satellite still on one moves to the
+    phrase; any other word on a device is a person's and stays. HA's .laib-wakeword.json keeps {"wort": the word
+    chosen last, "vorher": [the one before]} (without it WAKE_BEFORE); the check and stimme-names read it the same
+    way. A new phrase is written here: the one before stays retired until the next change, for a device away now"""
+    path = os.path.join(HA_CONFIG, ".laib-wakeword.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            had = json.load(f)
+        words = had.get("vorher", []) if had["wort"] == phrase else [had["wort"]]
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        had, words = {}, list(WAKE_BEFORE)
+    if had.get("wort") != phrase and os.path.isdir(HA_CONFIG):
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
+            json.dump({"wort": phrase, "vorher": [had["wort"]] if had.get("wort") else [w for w in WAKE_BEFORE if w != phrase]}, f, ensure_ascii=False)
+        os.replace(path + ".tmp", path)
+        print(f"home-assistant: wake word {phrase} (box.yml wakeword); a satellite on {' or '.join(w for w in words if w != phrase)} moves")
+    return {w.casefold() for w in words if isinstance(w, str)} - {phrase.casefold()}
 
 
 def pipeline_users(pid):
@@ -756,14 +777,15 @@ def pipeline_users(pid):
 def voice(stimme):
     """#634: one Assist pipeline named after the assistant (box.yml assistant, ADR 0030), Laib's own:
     Frage with HA's local intents first (HA's own agent without Frage), Stimme's Whisper and Piper
-    (tts_voice None is the voice Piper runs with), and „Okay Nabu“ as the server's wake word where
-    Stimme's openWakeWord offers it (built in); else the one the preferred pipeline had, if the engine
+    (tts_voice None is the voice Piper runs with), and box.yml wakeword („Okay Nabu“ by default) as the server's
+    wake word where Stimme's openWakeWord offers it (built in); else the one the preferred pipeline had, if the engine
     offers it, else none — never a wake word nobody can say. It is preferred, every satellite's
-    pipeline select is on it, a satellite still on the retired „Hey Mycroft“ moves to „Okay Nabu“ where the
+    pipeline select is on it, a satellite still on a word Laib chose before (wake_retired) moves to the phrase where the
     device offers it (another word on it is a person's and stays; stimme-names selects the phrase on a device
     once, when it first offers it), its end of speech is VOICE_VAD. The pipelines named in OLD_PIPELINES (the Solaris era's, Joshua's) go
     once nothing uses them; one a select or a file under HA's config names is renamed „… (alt)“ instead."""
     name, lang, wid, phrase = ASSISTANT, "de", WAKE_ID, WAKE_PHRASE
+    retired = wake_retired(phrase)
     if not name:
         print("home-assistant: no assistant's name (LAIB_ASSISTANT): the Assist pipelines stay as they are")
         return
@@ -853,8 +875,8 @@ def voice(stimme):
             elif tk == "wake_word":
                 opts = (st.get("attributes") or {}).get("options", [])
                 hit = next((o for o in opts if o.casefold() == phrase.casefold()), None)
-                if hit and (st.get("state") or "").casefold() in WAKE_RETIRED:
-                    pick(eid, hit, f"the wake word, on the device; {st.get('state')} is retired (ADR 0030, 2026-12-04)")
+                if hit and (st.get("state") or "").casefold() in retired:
+                    pick(eid, hit, f"the wake word, on the device; {st.get('state')} was Laib's before (box.yml wakeword, ADR 0030)")
                 elif hit:
                     pass   # the device offers the house's word: what it is on is the factory's or a person's choice
                 elif WAKE_FALLBACK:   # the first slot only: the second (wake_word_n) stays the owner's
