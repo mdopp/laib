@@ -3,7 +3,7 @@ WHISPER_MODEL: large-v3-turbo                              # CPU box: small-int8
 WHISPER_LANG: de
 PIPER_IMAGE: docker.io/rhasspy/wyoming-piper:latest
 OPENWAKEWORD_IMAGE: docker.io/rhasspy/wyoming-openwakeword:latest
-# the wake word („Okay Nabu“) and the Piper voice (Thorsten) are fixed (ADR 0030)
+# the wake word is box.yml wakeword (${WAKEWORD}, ADR 0030 2026-12-04); the Piper voice (Thorsten) is fixed
 WAKES_IMAGE: docker.io/library/python:3.13-alpine         # stimme-wakes.py, the standard library only (#825)
 VOICE_ENV: /mnt/data/stacks/llama/lease/voice-device.env  # written by laib-lease; a CPU box points at a file with WHISPER_DEVICE=cpu
 HA_TOKEN: !secret STIMME_HA_TOKEN  # minted by home-assistant's post-deploy for HA's non-admin user stimme: the names Whisper hears (stimme-names)

@@ -541,7 +541,8 @@ func proxySecretsDeclared(svc *Service) error {
 // Builtins are the placeholders every unit may use without a values.yml entry.
 var Builtins = []string{"DOMAIN", "DATA_DIR", "TZ", "SERVICE", "LAN_IP", "MODEL_URL", "MODEL_KEY", "MODEL_LEASE",
 	"ZUHAUSE_STREET", "ZUHAUSE_POSTCODE", "ZUHAUSE_CITY", "ZUHAUSE_COUNTRY", "ZUHAUSE_LATITUDE", "ZUHAUSE_LONGITUDE", "ZUHAUSE_ELEVATION", "ZUHAUSE_REV", // box.yml zuhause (#561)
-	"ASSISTANT",     // box.yml assistant: the name the family talks to (ADR 0030)
+	"ASSISTANT",                   // box.yml assistant: the name the family talks to (ADR 0030)
+	"WAKEWORD", "WAKEWORD_PHRASE", // box.yml wakeword: its model id and spoken form (ADR 0030, 2026-12-04)
 	"NOTIFY_PERSON", // box.yml notify.person: whom a service tells by default (#568)
 	"PERSON",        // a person's instance: its person, the Remote-User it serves (#986); empty elsewhere
 	"PEOPLE_REV",    // box.yml people (ADR 0022 §3): a unit that carries it gets render/people/people.json

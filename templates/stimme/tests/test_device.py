@@ -76,6 +76,28 @@ class OnTheDevice(unittest.TestCase):
         self.look(ws)
         self.assertEqual(ws.selected, [], "a choice by hand stays")
 
+    def test_a_new_box_word_moves_laibs_word_before_and_a_chosen_one_stays(self):
+        # owner 2026-12-04: box.yml wakeword hey_jarvis after okay_nabu. A device on „Okay Nabu“ (Laib's word before,
+        # home-assistant's .laib-wakeword.json) moves, before and after post-deploy wrote the new word; one a person
+        # put on „Hey Mycroft“ stays
+        (self.micro / "laib-status.json").write_text(json.dumps({"phrase": "Okay Nabu", "auf": [SELECT]}))
+        for laib in ('{"wort": "Okay Nabu", "vorher": ["Hey Mycroft"]}', '{"wort": "Hey Jarvis", "vorher": ["Okay Nabu"]}'):
+            ws = FakeWS(house(["Okay Nabu", "Hey Jarvis", "Hey Mycroft"], state="Okay Nabu"))
+            with redirect_stdout(io.StringIO()):
+                names.wake(lambda: ws, self.micro, "Hey Jarvis", "hey_jarvis", laib)
+            self.assertEqual(ws.selected, [(SELECT, "Hey Jarvis")], laib)
+            mine = FakeWS(house(["Okay Nabu", "Hey Jarvis", "Hey Mycroft"], state="Hey Mycroft"))
+            with redirect_stdout(io.StringIO()):
+                names.wake(lambda: mine, self.micro, "Hey Jarvis", "hey_jarvis", laib)
+            self.assertEqual(mine.selected, [], "a choice by hand stays: " + laib)
+        s = json.loads((self.micro / "laib-status.json").read_text())
+        self.assertEqual(s["phrase"], "Hey Jarvis")
+        lacks = FakeWS(house(["Okay Nabu", "Hey Mycroft"], state="Okay Nabu"))
+        with redirect_stdout(io.StringIO()):
+            names.wake(lambda: lacks, self.micro, "Hey Jarvis", "hey_jarvis", "")
+        f = json.loads((self.micro / "laib-status.json").read_text())["findings"][0]
+        self.assertIn("hey_jarvis", f["fix"], "the model to put on the device is the box's")
+
     def test_a_device_without_it_is_named_with_what_to_do_and_no_repair(self):
         s = self.look(FakeWS(house(["Hey Jarvis", "Hey Joshua"])))
         self.assertEqual(s["detail"], "Wake-Word „Okay Nabu“ noch auf keinem Gerät")
@@ -119,8 +141,10 @@ class OnTheDevice(unittest.TestCase):
 
     def test_the_units_hand_it_over(self):
         u, w = (T / "stimme-names.service").read_text(), (T / "stimme-whisper.container").read_text()
-        self.assertIn('Environment="WAKE_PHRASE=Okay Nabu"', u, "quoted: systemd splits at the space (#627)")
-        self.assertIn("-e WAKE_PHRASE -e TZ", u, "#825: „heute“ is the box's day")
+        self.assertIn('Environment="WAKE_PHRASE=${WAKEWORD_PHRASE}"', u, "box.yml wakeword; quoted: systemd splits at the space (#627)")
+        self.assertIn("Environment=WAKE_ID=${WAKEWORD}", u)
+        self.assertIn("homeassistant/.laib-wakeword.json", u, "Laib's word before, as home-assistant's post-deploy keeps it")
+        self.assertIn("-e WAKE_PHRASE -e WAKE_ID -e WAKE_LAIB -e TZ", u, "#825: „heute“ is the box's day")
         self.assertIn("Environment=TZ=${TZ}", u)
         self.assertIn("Volume=${DATA_DIR}/stimme/micro:/micro:z", w)
         self.assertNotIn("recordings", w + u, "no household audio is kept")

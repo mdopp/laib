@@ -103,6 +103,7 @@ operator:                         # laib-operator's container (ADR 0013, 0027); 
 peers:                            # the other boxes of the household
   kraftwerk: {lanIp: 192.168.1.20, laib: http://192.168.1.20:5900}
 assistant: Homes                  # the name the family talks to: Bote, Homes, the app, the speakers' pipeline (ADR 0030); Homes when unset, one word
+wakeword: okay_nabu               # what the speakers wake on (ADR 0030, 2026-12-04): okay_nabu, hey_jarvis or hey_mycroft, the models the Voice PE and openWakeWord ship; okay_nabu when unset
 people:                           # the household's people and their chat channels, preferred first (ADR 0022 §3)
   mama: ["signal:+4917012345678", "telegram:123456789"]
   lena: ["matrix:!AbCdEf:example.org"]   # a room: the direct chat with the Bote

@@ -113,6 +113,8 @@ Environment=HOMES_TEASER_HOST=${DOMAIN}
 Environment=HOMES_TEASER_PERSON=${NOTIFY_PERSON}
 # the name the family talks to, on the pages and in the app (box.yml assistant, ADR 0030)
 Environment=HOMES_ASSISTANT=${ASSISTANT}
+# the wake word as the family says it, on the Aktivierungswort page (box.yml wakeword, ADR 0030); quoted (#627)
+Environment="HOMES_WAKEWORD=${WAKEWORD_PHRASE}"
 Volume=${DATA_DIR}/homes:/data:Z
 # the shared file-share tree: never relabelled (:z walks it on every start and
 # fails on an entry core does not own, #230); labelling off for this container

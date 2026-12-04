@@ -53,6 +53,9 @@ type Box struct {
 	// the app and through the speakers (ADR 0030): one name, set here only.
 	// "Homes" when unset.
 	Assistant string `yaml:"assistant"`
+	// Wakeword is the model the speakers wake on (ADR 0030, 2026-12-04):
+	// one of Wakewords, "okay_nabu" when unset. Nothing is trained.
+	Wakeword string `yaml:"wakeword"`
 	// People are the household's people and their chat channels (ADR 0022
 	// §3), preferred first: "signal:+49…", "telegram:<chat id>". A message
 	// for a person goes out on these through the Bote, never to a free target.
@@ -652,13 +655,20 @@ const DefaultAssistant = "Homes"
 // and a sentence as it is (#627: an unquoted space splits the value).
 var assistantName = regexp.MustCompile(`^\p{L}{1,32}$`)
 
-// defaultAssistant fills in the name and refuses one that is not a word.
+// Wakewords are the wake words a box may choose (ADR 0030, 2026-12-04): the
+// models both the Voice PE's firmware (microWakeWord) and openWakeWord ship
+// built in, by id, with the phrase the device's select offers.
+var Wakewords = map[string]string{"okay_nabu": "Okay Nabu", "hey_jarvis": "Hey Jarvis", "hey_mycroft": "Hey Mycroft"}
+
+// defaultAssistant fills in the name and the wake word and refuses a name
+// that is not a word or a wake word no speaker ships.
 func (b *Box) defaultAssistant() []error {
-	if b.Assistant == "" {
-		b.Assistant = DefaultAssistant
-	}
+	b.Assistant, b.Wakeword = cmp.Or(b.Assistant, DefaultAssistant), cmp.Or(b.Wakeword, "okay_nabu")
 	if !assistantName.MatchString(b.Assistant) {
 		return []error{fmt.Errorf("box.yml assistant: %q is not one word of letters (e.g. Homes)", b.Assistant)}
+	}
+	if Wakewords[b.Wakeword] == "" {
+		return []error{fmt.Errorf("box.yml wakeword: %q is not one of okay_nabu, hey_jarvis, hey_mycroft", b.Wakeword)}
 	}
 	return nil
 }

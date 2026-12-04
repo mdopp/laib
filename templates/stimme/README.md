@@ -45,18 +45,22 @@ host and hands in as `LAIB_SENDER`. The verbs are filled after the device
 names: a full budget cuts them and the rooms, never a device. No Home
 Assistant or no stations on the share: no „Spiele“, the switching words stay.
 
-**The wake word** is „Okay Nabu“ (ADR 0030, amended 2026-12-04: „Hey Mycroft“
-woke the Voice PE four times in three days, all false alarms), a pretrained model: the HA
-Voice PE carries it in its firmware (microWakeWord) and offers it in its
-„Aktivierungswort“ select, openWakeWord here carries it built in for streaming
-satellites. Nothing is trained or flashed. `stimme-names` (every 15 minutes,
+**The wake word** is box.yml `wakeword:` (ADR 0030, amended 2026-12-04): one of
+`okay_nabu` („Okay Nabu“, the default: „Hey Mycroft“ woke the Voice PE four times
+in three days, all false alarms), `hey_jarvis` („Hey Jarvis“) or `hey_mycroft`
+(„Hey Mycroft“), the pretrained models both the HA Voice PE's firmware
+(microWakeWord, its „Aktivierungswort“ select) and openWakeWord here (built in, for
+streaming satellites) ship. Nothing is trained or flashed. It reaches the units as
+`${WAKEWORD}` and `${WAKEWORD_PHRASE}`; changing it is a box.yml change, whose plan
+shows Stimme and Home Assistant. `stimme-names` (every 15 minutes,
 with `STIMME_HA_TOKEN`) reads the satellites' wake-word selects: a device that
-offers „Okay Nabu“ for the first time gets it selected, once (a later choice
+offers the phrase for the first time gets it selected, once (a later choice
 by hand stays, also through a change of the phrase), and the status says „auf
-dem Gerät“. A device still on the retired „Hey Mycroft“ moves to „Okay Nabu“,
-logged, and stays there (home-assistant's post-deploy moves it on its next run
-too). A device that does not offer it is named in a
-gelb finding with what to do (ESPHome: `micro_wake_word` with `okay_nabu`).
+dem Gerät“. A device still on the word Laib chose before (home-assistant's
+`.laib-wakeword.json`; without it „Hey Mycroft“ and „Okay Nabu“) moves to the
+box's word, logged, and stays there (home-assistant's post-deploy moves it on
+its next run too). A device that does not offer it is named in a
+gelb finding with what to do (ESPHome: `micro_wake_word` with the model's id).
 No satellite, or one Home Assistant does not reach, is no measurement.
 
 **The wakes** (#825). On its first day the Voice PE woke twice in ten minutes on
