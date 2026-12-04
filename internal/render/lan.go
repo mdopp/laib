@@ -185,7 +185,8 @@ func lanLinks(st *state.State) map[string][]string {
 			}
 		}
 		for _, r := range c.Routes {
-			add(fmt.Sprintf("<a href=\"https://%[1]s/\">%[1]s</a>", html.EscapeString(fqdn(st, r.Host))))
+			u := RouteURL(st, r)
+			add(fmt.Sprintf("<a href=\"%s\">%s</a>", html.EscapeString(u), html.EscapeString(strings.TrimSuffix(strings.TrimPrefix(u, "https://"), "/"))))
 		}
 		for _, r := range c.Routes {
 			if slices.Contains(lan[name], r.Port) {

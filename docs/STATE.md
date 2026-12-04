@@ -106,12 +106,16 @@ assistant: Homes                  # the name the family talks to: Bote, Homes, t
 people:                           # the household's people and their chat channels, preferred first (ADR 0022 §3)
   mama: ["signal:+4917012345678", "telegram:123456789"]
   lena: ["matrix:!AbCdEf:example.org"]   # a room: the direct chat with the Bote
+sites:                            # the household's small pages under one name (#1330): a route with path: is <host>.<domain>/<path>/
+  host: apps                      # one DNS label, default apps; one Strato record for every page; rendered only once a route has a path
 ```
 
 Builtins for units: `${LAIB_PAGE_URL}` is the box page,
 `https://<laib.host>.<domain>/` (never a hard-coded `laib.<domain>`, #381).
 `${PERSON}` is a person's instance's person (#986, "A template per
-person" below), empty elsewhere.
+person" below), empty elsewhere. `${BASE_PATH}` is `/<path>` for an app
+on a path of `sites.host` (#1330, "Pages under one name" below), empty
+elsewhere.
 Builtins for units and hooks: `${MODEL_URL}`, `${MODEL_KEY}`,
 `${MODEL_LEASE}` resolve from the model role when present, else from
 `model`. Units and hooks both read them inside a container, so the
@@ -296,7 +300,7 @@ changing one is class `human` in the review.
 name: paperless
 template: { registry: builtin, name: paperless, version: 3 }
 routes:
-  - host: paperless                 # paperless.<domain>
+  - host: paperless                 # paperless.<domain>; or path: <name> for <sites.host>.<domain>/<name>/ (#1330)
     port: 8000
     exposure: internal              # internal | public
     auth: one_factor                # none | one_factor | two_factor
@@ -704,6 +708,51 @@ asks Authelia's two factors after the LAN check, then LLDAP's own login
 portal (the sso service's first route, `auth.`): it never forward-auths, as
 a portal behind itself is a loop. LLDAP's LDAP port 3890 is no route and
 not behind Caddy (`internal/render/ldap2fa_test.go`).
+
+### Pages under one name: `sites.host` (#1330, #1333)
+
+The household's small pages share one name, box.yml `sites.host`
+(default `apps`, owner 2026-12-04), so a new page needs no Strato record
+of its own: one record for `apps` serves them all. A route says `path:
+<name>` instead of `host:` and is `https://<sites.host>.<domain>/<name>/`;
+the loader sets its `host` to `sites.host` (DNS, the certificate and
+AdGuard see one name). A `host:` route may not use that name, and a path
+is one word, taken once.
+
+Caddy renders the name once, and only while a route has a path: `redir
+/<name> /<name>/`, then a `handle /<name>/*` per path with the route's own
+LAN check and Authelia, in a `route` block so Authelia judges the whole
+path before `uri strip_prefix /<name>` hands the rest to the app or the
+folder; anything else on the name is „Unbekannte Adresse“. Authelia gets
+one rule per path, `resources: ["^/<name>([/?].*)?$"]`, and none for the
+name itself, so `default_policy: deny` holds the rest: a family page, an
+admins' page and a public page live side by side. The client's `Remote-*`
+are stripped as on every site (`internal/render/sites1330_test.go` runs
+it in Caddy with `LAIB_CADDY`). A public path does not make the name a
+guest name: at home it stays the box's address, so the family's paths stay
+in the home network.
+
+A path has no `bypass`, `publicPaths`, `redirectFrom`, `caddy`,
+`outside` or persons' instances: those need a name of their own. An app on
+a path keeps its port and gets `${BASE_PATH}` (`/<name>`): Caddy strips the
+prefix, so the app answers at `/` and writes every link below `BASE_PATH`
+(the scaffold's `link`).
+
+**A site** (`kind: site`, #1333) is files and its paths, nothing that runs:
+no unit, hook, secret, data, port or status, and no port on its route; an
+`index.html` at least. Its folder's `.html .css .js .mjs .json
+.webmanifest .svg .png .jpg .jpeg .webp .gif .ico .txt .woff2` render to
+`render/sites/<service>/`, which the caddy template mounts read-only at
+`/srv/sites`; `laib.yml`, `values.yml` and `news` are never served. No
+health is needed. In a registry a site is one folder, `sites/<name>/`
+(the template and its files together), found next to `templates/`; a
+changed page is an ordinary template update (its `news` on the card, a
+file the page no longer ships removed). A page that stores something is an
+app.
+
+`laib net` lists each path as `<sites.host>.<domain>/<name>/` with its
+rule, `site: true` for a site; `laib-app check <sites.host>.<domain>/<name>`
+measures DNS and the certificate of the name and the path's login.
 
 ### Guest names resolve as outside (field failure 2026-11-28)
 

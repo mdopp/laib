@@ -27,14 +27,14 @@
 98 internal/proposal/card.go: proposal.Card
 35 internal/proposal/content.go: proposal.addService
 45 internal/proposal/content.go: proposal.prepare
-49 internal/proposal/content.go: proposal.updateService
-64 internal/registry/lint.go: registry.LintTemplate
+48 internal/proposal/content.go: proposal.updateService
+63 internal/registry/lint.go: registry.LintTemplate
 46 internal/registry/lint.go: registry.lintHostWrites
 36 internal/registry/lint.go: registry.lintMounts
 37 internal/registry/template.go: registry.TemplateCmd
 32 internal/render/net.go: render.Net
 33 internal/render/render.go: render.Render
-60 internal/render/render.go: render.caddyfile
+51 internal/render/render.go: render.caddyfile
 77 internal/review/review.go: review.(*Result).contract
 46 internal/review/review.go: review.(*Result).units
 67 internal/review/review.go: review.dirs

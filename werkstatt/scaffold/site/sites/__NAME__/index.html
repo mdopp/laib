@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>__Name__</title>
+<!--
+  A page of the household (laib-app new --site). Everything is in this
+  folder: no CDN, no font or script from elsewhere (the box stays
+  self-contained), phone first. Links stay relative (./, not /): the page
+  lives under /__NAME__/ of the sites host.
+
+  The look: only var(--…) tokens of mdopp/gestaltung, never a colour of
+  its own. TODO(laib#1340): the scaffold brings gestaltung.css itself; until
+  then copy it next to this file (gestaltung's scripts/sync.sh <dir> <tag>)
+  and link it: <link rel="stylesheet" href="./gestaltung.css">.
+  Without it the page falls back to the browser's colours.
+
+  Every touch answers at once (laib docs/DESIGN.md, #588): pressed,
+  „läuft …“ on the button, then done or the reason in German and what to
+  do next; never a silent button or a spinner without end.
+-->
+<style>
+  body { margin: 0 auto; max-width: var(--measure, 34rem); padding: 1.5rem 1rem; background: var(--bg); color: var(--ink);
+         font: var(--text-m, 1rem)/var(--leading, 1.5) var(--font, system-ui, sans-serif); }
+  main { background: var(--card); border-radius: var(--radius-m, 12px); padding: .25rem 1.25rem 1rem; }
+  button { min-height: var(--touch, 44px); padding: 0 1.25rem; border-radius: var(--radius-pill, 999px); border: 0;
+           background: var(--accent); color: var(--accent-ink); font: inherit; }
+  button[aria-busy="true"] { opacity: .7; }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>__Name__</h1>
+  <p>Was diese Seite für den Haushalt tut, in einem Satz.</p>
+  <p><button id="los" type="button">Los</button> <span id="stand" class="muted" role="status"></span></p>
+</main>
+<script>
+  // the page's own script, inline: no framework, no build step
+  const los = document.getElementById("los"), stand = document.getElementById("stand");
+  los.addEventListener("click", () => {
+    los.setAttribute("aria-busy", "true");
+    los.disabled = true;
+    los.textContent = "läuft …";
+    stand.textContent = "";
+    // the work goes here; it ends visibly, done or with its reason
+    setTimeout(() => {
+      los.removeAttribute("aria-busy");
+      los.disabled = false;
+      los.textContent = "Los";
+      stand.textContent = "Fertig.";
+    }, 300);
+  });
+</script>
+</body>
+</html>

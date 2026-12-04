@@ -71,6 +71,7 @@ func Load(dir string) (*State, error) {
 	errs = append(errs, st.validatePeople()...)
 	errs = append(errs, st.Box.Zuhause.validate()...)
 	errs = append(errs, st.validate()...)
+	errs = append(errs, st.sites()...) // after validate: it sets the path routes' host (#1330)
 	errs = append(errs, st.reach()...)
 	st.Warnings = slices.Concat(st.purposeWarnings(), st.zuhauseWarnings())
 	if len(errs) > 0 {
@@ -141,6 +142,7 @@ func loadService(dir string) (*Service, error) {
 		}
 		svc.Units[f.Name()] = string(b)
 	}
+	svc.Site, svc.Assets = siteFiles(dir, svc.Contract.Kind, svc.Assets)
 	for _, h := range []string{"pre-start", "post-deploy"} {
 		if b, err := os.ReadFile(filepath.Join(dir, h)); err == nil {
 			svc.Hooks[h] = string(b)
@@ -331,8 +333,8 @@ func (st *State) validate() []error {
 		if c.Name != name {
 			fail("services/%s/laib.yml: name is %q, folder is %q", name, c.Name, name)
 		}
-		if len(svc.Units) == 0 {
-			fail("services/%s: no .container/.pod/.kube/.service file", name)
+		if svc.lacksUnits() {
+			fail("services/%s: no .container/.pod/.kube/.service file (a site says kind: site)", name)
 		}
 		declared := map[string]bool{}
 		for _, s := range c.Secrets {
@@ -368,7 +370,7 @@ func (st *State) validate() []error {
 				fail("services/%s/values.yml: %s references undeclared secret %s", name, k, ref)
 			}
 		}
-		for i, r := range c.Routes {
+		for i, r := range c.HostRoutes() { // a path route: sites (#1330)
 			switch r.Exposure {
 			case "internal", "public":
 			default:
@@ -543,6 +545,7 @@ var Builtins = []string{"DOMAIN", "DATA_DIR", "TZ", "SERVICE", "LAN_IP", "MODEL_
 	"NOTIFY_PERSON", // box.yml notify.person: whom a service tells by default (#568)
 	"PERSON",        // a person's instance: its person, the Remote-User it serves (#986); empty elsewhere
 	"PEOPLE_REV",    // box.yml people (ADR 0022 §3): a unit that carries it gets render/people/people.json
+	"BASE_PATH",     // an app on a path of box.yml sites.host: /<path>, else empty (#1330)
 	"BOTE_SIGNAL",   // the number the household writes to on Signal, a service's channels.signal value (haus#175)
 	"LAIB_PAGE_URL"} // the box page, https://<box.yml laib.host>.<domain>/ (#381, #480)
 

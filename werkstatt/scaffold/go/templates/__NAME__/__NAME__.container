@@ -5,6 +5,8 @@ Description=__NAME__ (a Werkstatt app)
 Image=${IMAGE}
 PublishPort=127.0.0.1:__PORT__:8080
 Environment=PROXY_SECRET=${PROXY_SECRET}
+# /__NAME__ on a path of box.yml sites.host, empty on a name of its own (laib#1330)
+Environment=BASE_PATH=${BASE_PATH}
 AutoUpdate=registry
 
 [Service]

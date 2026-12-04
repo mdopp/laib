@@ -57,8 +57,10 @@ func Target(paths boxfs.Paths, outPath string) string {
 
 // ServiceOf returns the service an output path belongs to, or "".
 func ServiceOf(outPath string) string {
-	if strings.HasPrefix(outPath, "quadlet/") {
-		return strings.SplitN(strings.TrimPrefix(outPath, "quadlet/"), "/", 2)[0]
+	for _, dir := range []string{"quadlet/", "sites/"} { // a site's files are its own (#1333)
+		if rest, ok := strings.CutPrefix(outPath, dir); ok {
+			return strings.SplitN(rest, "/", 2)[0]
+		}
 	}
 	return ""
 }

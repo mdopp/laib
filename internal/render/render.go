@@ -70,7 +70,7 @@ func Render(st *state.State, secrets map[string]string) (Output, error) {
 		for file, content := range svc.Assets {
 			out["quadlet/"+name+"/"+file] = content
 		}
-		out["quadlet/"+name+"/"+ValuesFile] = values(name, svc)
+		maps.Copy(out, own(name, svc)) // its values hash, or a site's files (#1333)
 		if len(svc.Hooks) > 0 {
 			out["quadlet/"+name+"/"+HooksFile] = hooks(name, svc)
 		}
@@ -330,6 +330,8 @@ func variables(st *state.State, svc *state.Service, secrets map[string]string) m
 		"SERVICE":  svc.Name,
 		"PERSON":   svc.Contract.Person, // a person's instance (#986)
 		"LAN_IP":   st.Box.LanIP,
+		// an app on a path of box.yml sites.host builds its links from it (#1330)
+		"BASE_PATH": svc.BasePath(),
 		// the box page, never a hard-coded laib.<domain> (#381)
 		"LAIB_PAGE_URL": "https://" + fqdn(st, st.Box.Laib.Host) + "/",
 	}
@@ -711,21 +713,8 @@ func caddyfile(st *state.State, secrets map[string]string) string {
 		// a name without a route proxies nowhere and says so (#480)
 		fmt.Fprintf(&b, "*.%s {\n%s\timport unknown\n}\n\n", st.Box.Domain, stripRemote)
 	}
-	proxy := func(indent string, svc *state.Service, r state.Route) {
-		if r.ProxySecret != "" {
-			name, base := r.ProxyHeader, svc.Name
-			if svc.Contract.Person != "" {
-				base = svc.Contract.Template.Name // one header name for every instance (#986)
-			}
-			if name == "" {
-				name = "X-" + strings.ToUpper(base[:1]) + base[1:] + "-Proxy"
-			}
-			fmt.Fprintf(&b, "%sreverse_proxy 127.0.0.1:%d {\n%s\theader_up %s %q\n%s}\n", indent, r.Port, indent, name, secretValue(secrets, r.ProxySecret), indent)
-		} else {
-			fmt.Fprintf(&b, "%sreverse_proxy 127.0.0.1:%d\n", indent, r.Port)
-		}
-	}
-	done := map[string]bool{}
+	proxy := func(indent string, svc *state.Service, r state.Route) { proxyTo(&b, indent, svc, r, secrets) }
+	done := map[string]bool{st.Box.SitesHost(): true} // the paths' name is one site of its own (#1330)
 	for _, name := range st.ServiceNames() {
 		svc := st.Services[name]
 		for _, r := range svc.Contract.Routes {
@@ -784,6 +773,7 @@ func caddyfile(st *state.State, secrets map[string]string) string {
 			}
 		}
 	}
+	b.WriteString(sitesSite(st, secrets))
 	return b.String()
 }
 
@@ -799,7 +789,8 @@ type accessRule struct {
 func accessRules(st *state.State) []accessRule {
 	// the Inbox decides what the chat may not (#441): behind the second factor
 	rules := []accessRule{{Domain: fqdn(st, st.Box.Laib.Host), Policy: "two_factor", Subjects: []string{st.Box.Laib.Group}}}
-	done := map[string]bool{}
+	rules = append(rules, pathRules(st)...) // sites.host: a rule per path, nothing else (#1330)
+	done := map[string]bool{st.Box.SitesHost(): true}
 	for _, name := range st.ServiceNames() {
 		for _, r := range st.Services[name].Contract.Routes {
 			if done[r.Host] {
@@ -946,7 +937,8 @@ func GuestNames(st *state.State) []string {
 	}
 	for _, name := range st.ServiceNames() {
 		for _, r := range st.Services[name].Contract.Routes {
-			if n := fqdn(st, r.Host); r.Exposure == "public" && r.Auth == "none" && !(name == st.Box.Roles.SSO && r.Host == portalHost(st)) && !slices.Contains(out, n) {
+			// a path shares its name with the family's paths: at home that name stays the box's (#1330)
+			if n := fqdn(st, r.Host); r.Path == "" && r.Exposure == "public" && r.Auth == "none" && !(name == st.Box.Roles.SSO && r.Host == portalHost(st)) && !slices.Contains(out, n) {
 				out = append(out, n)
 			}
 		}

@@ -130,7 +130,7 @@ func LintTemplate(env *cli.Env, dir string) int {
 		}
 	}
 	// a health declaration (#46): an http probe, or a reason why there is none
-	if h := st.Services[name].Contract.Health; h.HTTP == "" && h.None == "" {
+	if !declaresHealth(st.Services[name].Contract) {
 		fmt.Fprintf(env.Errw(), "%s: laib.yml declares no health (health: {http: …} or health: {none: \"why\"})\n", dir)
 		return cli.ExitUsage
 	}
@@ -157,8 +157,14 @@ func LintTemplate(env *cli.Env, dir string) int {
 		}
 	}
 	lintPins(env, dir, st.Services[name])
-	fmt.Printf("ok: %s (%d unit files, %d routes, %d secrets)\n", tpl, len(st.Services[name].Units), len(st.Services[name].Contract.Routes), len(st.Services[name].Contract.Secrets))
+	fmt.Printf("ok: %s (%d unit files, %d site files, %d routes, %d secrets)\n", tpl, len(st.Services[name].Units), len(st.Services[name].Site), len(st.Services[name].Contract.Routes), len(st.Services[name].Contract.Secrets))
 	return cli.ExitOK
+}
+
+// declaresHealth: an http probe or a reason why there is none; a site
+// runs nothing to probe (#1333).
+func declaresHealth(c state.Contract) bool {
+	return c.Health.HTTP != "" || c.Health.None != "" || c.Kind == "site"
 }
 
 // lintPins warns of an image that floats (ADR 0034): pinned by digest.

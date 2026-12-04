@@ -1,0 +1,9 @@
+# a site (#1333): files Caddy serves under apps.<domain>/rezepte/, for the family at home
+name: rezepte
+kind: site
+template: {registry: laib-apps, name: rezepte, version: 1}
+routes:
+  - path: rezepte
+    exposure: internal
+    auth: one_factor
+    group: family

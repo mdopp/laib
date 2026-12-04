@@ -121,6 +121,9 @@ netz:
   - weg: Im Heimnetz
     schutz: Dienste hinter Caddy; direkte Ports nur, wo ein Gerät sie braucht (Tabelle „Direkte Ports“), sonst von nftables auf den Host begrenzt
     stand: {status: läuft}
+  - weg: Seiten unter einem Namen
+    schutz: "die kleinen Seiten des Haushalts teilen einen Namen (box.yml sites.host, apps.<domain>), jede unter ihrem Pfad mit eigener Regel: Caddy prüft je Pfad Heimnetz und Authelia, Authelias Regel gilt nur für diesen Pfad (resources), alles andere auf dem Namen ist gesperrt; ein vom Aufrufer gesetztes Remote-User streicht Caddy vorher. Eine Seite ohne Server (kind: site) sind Dateien, die Caddy nur lesend ausliefert: kein Container, kein Geheimnis, keine Daten. Ein öffentlicher Pfad ist wie jede öffentliche Adresse eine Karte; er macht den Namen nicht zum Gast-Namen, damit die Familienpfade zu Hause im Heimnetz bleiben (#1330, #1333)"
+    stand: {status: läuft}
   - weg: Laibs Tür (MCP)
     schutz: nur vom Host und den eigenen Containern, nie aus dem WLAN; jedes Verb prüft Hand und Stufe; jede Antwort ohne Geheimnisse
     stand: {status: läuft}
@@ -186,7 +189,7 @@ schichtregeln:
       - Sprachmodell nur lokal, nie ins Internet
   - titel: Schicht 2 · eigene und fremde Apps
     punkte:
-      - eigenes Repo, eigene Adresse, eigene Programmquelle (eine Karte)
+      - eigenes Repo, eigene Adresse oder ein Pfad unter dem Namen der Seiten, eigene Programmquelle (eine Karte)
       - eigene Anmeldung oder Authelia; öffentlich nur per Karte
       - "als Plugin in Homes nur über den Vertrag: Name, Symbol, Link, Karte, Aufgaben"
       - keine Familiendaten ohne Dienstkonto beim Baustein

@@ -191,3 +191,38 @@ each app's login the only wall). Now: fewer doors, each app's login a
 second wall behind the LAN. The cost: the WireGuard app on each phone,
 kept on; without it the family's apps answer only at home, while Homes,
 its app, the file share's links and shared albums work anywhere.
+
+## Amendment 2026-12-04 (#1330, #1333): the small pages share one name, each under its path
+
+One prompt, one page (owner 2026-12-04): a game, an invitation, a recipe
+page should not cost a Strato record, a certificate name and a Go program
+each. Owner decision: **one name, paths under it**, not a DNS move. The
+name is box.yml `sites.host` (default `apps`: `apps.<domain>/<name>/`);
+the owner creates its Strato record once, like any routed name (HTTP-01,
+or the wildcard of the 2026-10-19 amendment).
+
+- A route says `path: <name>` instead of `host:`. Caddy renders the name
+  only while a route has a path; each path is a `handle` with its own LAN
+  check and `forward_auth`, inside a `route` block so Authelia judges the
+  whole path before the prefix is stripped. Authelia's list gets one rule
+  per path (`resources`), none for the name, so the 2026-10-16 amendment's
+  `default_policy: deny` covers the rest: family, admins and everyone on
+  one name. What needs a name of its own (bypass, publicPaths, a person's
+  instances, a route's `caddy:`, `outside:`) is refused on a path.
+- An app on a path gets `${BASE_PATH}` and builds its links from it; an app
+  that wants its own name keeps today's way.
+- **A site** (`kind: site`) is plain files from the registry repo's
+  `sites/<name>/`, rendered to `render/sites/` and served read-only by
+  Caddy's `file_server`: no unit, no image, no update run. A changed page
+  is an ordinary template update card.
+- A public path does not make the shared name a guest name (2026-11-28):
+  at home it stays the box's address, so the family's paths stay in the
+  LAN; a guest's phone at home reaches the public page on the LAN address.
+
+Before: every page its own name (`<name>.<domain>`), its own Strato record
+and CT log entry, and for a page without a server still a container and an
+image. Now: one record once; a page is a folder. The cost: the pages share
+an origin, so one page's script could read another's storage in the
+browser (`localStorage`, cookies without a path); a page that stores
+something is an app, and an app that holds a session of its own keeps a
+name of its own.

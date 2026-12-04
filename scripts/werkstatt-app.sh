@@ -197,9 +197,9 @@ code="$(curlc "${R[@]}" -c "$WORK/jar" -o "$WORK/login.json" -w '%{http_code}\n'
 grep -q '^200$' <<<"$code" || fail "Authelia login: $(cat "$WORK/login.json")"
 body="$(curlc "${R[@]}" -b "$WORK/jar" "https://hallo.$DOMAIN/")"
 echo "logged in as core (family): $body"
-[ "$body" = "Hallo, core!" ] || fail "hallo behind the login answered: $body"
+grep -qF '<h1>Hallo, core!</h1>' <<<"$body" || fail "hallo behind the login answered: $body"
 body="$(curl -fsS -H 'Remote-User: mallory' "http://127.0.0.1:$PORT/")"
-[ "$body" = "Hallo!" ] || fail "hallo trusts Remote-User without the proxy secret: $body"
+grep -qF '<h1>Hallo!</h1>' <<<"$body" || fail "hallo trusts Remote-User without the proxy secret: $body"
 L journal --since 1h | grep -E 'propose|approve' | tail -6 || true
 say "pi in the browser (#384): on the host's loopback, through Caddy only for admins with two factors"
 for _ in $(seq 60); do curl -fsS -H "Host: pi.$DOMAIN" http://127.0.0.1:8791/api/health >/dev/null 2>&1 && break; sleep 2; done

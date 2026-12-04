@@ -481,3 +481,9 @@ Dann fragt das Telefon dieser Person: „Die Werkstatt möchte vom Telefon aus p
 Und erst nach Erlauben misst es, genau ein Ziel – im Heimnetz, die Box oder im Internet –, zeigt der Person „Gemessen: …“ und gibt der Werkstatt das Ergebnis.
 Und lehnt die Person ab oder antwortet niemand in der Zeit, sagt Laib genau das; gemessen wird nichts.
 Und fragen dürfen nur die Werkstatt und Menschen an Laibs Shell, höchstens 30 Messungen in 10 Minuten je Telefon; das Tagebuch hält Anfrage und Ergebnis fest, nie den Inhalt einer Seite.
+
+### L-89 Eine kleine Seite des Haushalts liegt unter der einen Adresse der Seiten, ohne eigenen Strato-Eintrag
+Wenn die Werkstatt eine kleine Seite baut (ein Spiel, eine Einladung, Rezepte) und der Owner sie in der Inbox freigibt,
+Dann ist sie unter `https://apps.<domain>/<name>/` erreichbar – der Name `apps` steht in box.yml `sites.host` – ohne neuen Strato-Eintrag; den einen für `apps` legt der Owner einmal an.
+Und jede Seite hat ihre eigene Regel: eine Familienseite schickt erst zur Anmeldung, eine Admin-Seite lässt die Familie nicht hinein, eine öffentliche öffnet ohne Anmeldung, und ein gefälschter Anmeldename im Aufruf ändert daran nichts.
+Und eine Seite ohne Server (nur HTML und Skript) läuft ohne Container: die Box liefert ihre Dateien aus, und eine geänderte Seite kommt als gewöhnliche Vorlagen-Aktualisierung in die Inbox.

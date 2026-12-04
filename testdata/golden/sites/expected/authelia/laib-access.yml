@@ -1,0 +1,24 @@
+# Rendered by laib: every access rule. Anything unlisted, the bare apex
+# included, is denied.
+access_control:
+  default_policy: deny
+  rules:
+    - domain: laib.example.home
+      policy: two_factor
+      subject: "group:admins"
+    - domain: apps.example.home
+      policy: bypass
+      resources: ["^/einladung([/?].*)?$"]
+    - domain: apps.example.home
+      policy: one_factor
+      resources: ["^/rezepte([/?].*)?$"]
+      subject: ["group:family", "group:admins"]
+    - domain: apps.example.home
+      policy: two_factor
+      resources: ["^/spiel([/?].*)?$"]
+      subject: "group:admins"
+    - domain: auth.example.home
+      policy: bypass
+    - domain: ldap.example.home
+      policy: two_factor
+      subject: "group:admins"
