@@ -35,11 +35,13 @@ python3 -`), the stdlib only, and prints "names changed" only when the file
 changed: the unit restarts Whisper then, and only then. Home Assistant away
 keeps the last names; a refused token fails the unit.
 
-It also writes Stimme's status (wake): the wake word is „Hey Mycroft“, a model the Voice PE's
-firmware and openWakeWord carry from the factory, so nothing is trained or flashed. It reads the
-satellites' wake-word selects (HA's translation key wake_word): a device that offers the phrase
-for the first time gets it selected, once; a later choice by hand stays (home-assistant's
-post-deploy selects it on its next run too). A device that does not offer it is named, with
+It also writes Stimme's status (wake): the wake word is „Okay Nabu“ (ADR 0030, amended 2026-12-04),
+a model the Voice PE's firmware and openWakeWord carry from the factory, so nothing is trained or
+flashed. It reads the satellites' wake-word selects (HA's translation key wake_word): a device that
+offers the phrase for the first time gets it selected, once; a later choice by hand stays, also
+when the phrase changes. A device on a word Laib retired (WAKE_RETIRED: the word it selected before)
+moves to the phrase, logged; once it is there nothing moves it again (home-assistant's post-deploy
+does the same on its next run). A device that does not offer it is named, with
 what to do. No satellite, or one Home Assistant does not reach, is no measurement: the status
 says so and closes no Box-Aufgabe. And it carries the numbers: stimme-wakes counts the wakes
 per day in laib-wakes.json, the detail line says „heute 2× geweckt, 2 ohne Befehl“,
@@ -56,6 +58,9 @@ import sys
 import time
 import urllib.parse
 
+# ADR 0030, amended 2026-12-04: the word Laib selected on the satellites until then; it woke the Voice PE 4× in
+# 3 days, all false alarms. A device still on it moves to the phrase; a word a person chose stays
+WAKE_RETIRED = ("hey mycroft",)
 BUDGET = 200   # vocabulary.DEFAULT_PROMPT_MAX_TOKENS: well under Whisper's hard cap of 223
 SPOKEN = {"light", "switch", "fan", "media_player", "climate", "scene", "todo", "cover", "lock", "vacuum"}  # hass_api.PRIORITY_DOMAINS, and what Assist switches
 
@@ -275,7 +280,7 @@ def wake(connect, micro, phrase: str) -> None:
         before = json.loads((micro / "laib-status.json").read_text())
     except (OSError, ValueError):
         before = {}
-    had = before.get("auf", []) if before.get("phrase") == phrase else []
+    had = before.get("auf", [])   # seen offering the house's word before: what it is on now is a person's choice, also after a new phrase
     try:
         ws = connect()
         try:
@@ -295,9 +300,10 @@ def wake(connect, micro, phrase: str) -> None:
                     off.append(name)
                 else:
                     on.append((eid, name))
-                    if eid not in had and st.get("state") != hit:   # first offered: the house's word, once
+                    retired = (st.get("state") or "").casefold() in WAKE_RETIRED
+                    if st.get("state") != hit and (eid not in had or retired):   # first offered, or on a retired word: the house's word, once
                         ws("call_service", domain="select", service="select_option", service_data={"option": hit}, target={"entity_id": eid})
-                        print(f"wake word: {eid} {st.get('state')} -> {hit}")
+                        print(f"wake word: {eid} {st.get('state')} -> {hit}" + (" (the old word is retired, ADR 0030 2026-12-04)" if retired else ""))
         finally:
             ws.close()
     except (OSError, RuntimeError, ValueError) as err:
@@ -307,7 +313,7 @@ def wake(connect, micro, phrase: str) -> None:
     if off:
         findings.append({"severity": "gelb", "topic": "wakeword",
                          "detail": f"Der Lautsprecher „{', '.join(off)}“ kennt „{phrase}“ nicht",
-                         "fix": f"In ESPHome bei diesem Gerät unter micro_wake_word das Modell hey_mycroft eintragen und neu aufspielen, "
+                         "fix": f"In ESPHome bei diesem Gerät unter micro_wake_word das Modell okay_nabu eintragen und neu aufspielen, "
                                 f"oder einen Lautsprecher nehmen, der „{phrase}“ anbietet (wie der Voice PE)"})
     if away or not (on or off):
         findings.append({"severity": "info", "topic": "wakeword", "unmeasured": True, "fix": "Lautsprecher einschalten, in Home Assistant einbinden",

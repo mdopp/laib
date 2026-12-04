@@ -35,7 +35,7 @@ kontext:
       claude["Claude in der Werkstatt<br/>baut, schlägt vor"]:::ext
       devices["Geräte im Haus<br/>Lautsprecher, Drucker, Sensoren"]:::ext
       owner -->|"Eingang, Schlüssel, Einblicke"| box
-      family -->|"www, App, Signal, Hey Mycroft"| box
+      family -->|"www, App, Signal, Okay Nabu"| box
       guests -->|"fotos, abstimmung, kontakt"| box
       box -->|"Code, Images, Signaturen"| github
       box -->|"ACME"| le

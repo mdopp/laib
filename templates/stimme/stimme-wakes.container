@@ -14,7 +14,7 @@ Environment=WHISPER=127.0.0.1:10300
 # Frage's „ohne“ (a wake it answered with a tone): on every address for the frage pod, never the LAN (laib.yml)
 Environment=SIGNAL_LISTEN=0.0.0.0:10302
 # quoted: systemd splits an unquoted value at a space (#627)
-Environment="WAKE_PHRASE=Hey Mycroft"
+Environment="WAKE_PHRASE=Okay Nabu"
 Volume=./stimme-wakes.py:/app/stimme-wakes.py:ro,z
 # the counts per day, laib-wakes.json, which stimme-names writes into Stimme's status
 Volume=${DATA_DIR}/stimme/micro:/micro:z

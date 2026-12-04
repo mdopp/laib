@@ -5,7 +5,7 @@ After=network-online.target
 [Container]
 Image=${OPENWAKEWORD_IMAGE}
 Network=host
-# serves streaming satellites with its built-in models, hey_mycroft among them (ADR 0030); the
+# serves streaming satellites with its built-in models, okay_nabu among them (ADR 0030; ok_nabu before wyoming-openwakeword 2.0); the
 # Voice PE wakes on the device. No preload: a satellite asks for its model by name.
 Exec=--uri tcp://127.0.0.1:10400
 AutoUpdate=registry

@@ -1362,12 +1362,12 @@ class Stimme(Hook):
 
 class Voice(Stimme):
     """#634: one Assist pipeline named after the assistant (box.yml assistant, ADR 0030): Frage with
-    HA's local intents first, Stimme's Whisper and Piper, hey_mycroft where openWakeWord offers it
+    HA's local intents first, Stimme's Whisper and Piper, okay_nabu where openWakeWord offers it
     and never one the engine does not offer. Preferred, and every satellite's pipeline select on
     it; the Solaris-era pipelines and Joshua's go once nothing uses them, else they are renamed. The
     satellites' end-of-speech setting is VOICE_VAD. A fictitious household: two satellites."""
 
-    def box(self, offered=("okay_nabu", "hey_jarvis"), device=("Okay Nabu", "Hey Jarvis")):
+    def box(self, offered=("hey_jarvis", "alexa"), device=("Hey Jarvis", "Alexa")):
         """the Kraftwerk as it ran on 2026-10-24: „Home Assistant“ (en), „Sol“ and „Solaris“ (de, Frage, the
         wake word solaris), „Solaris“ preferred, a Voice PE on „Solaris“ in both slots"""
         self.kraftwerk()
@@ -1419,7 +1419,7 @@ class Voice(Stimme):
         self.assertEqual(HA["preferred"], j["id"])
         self.assertEqual(set(self.selects("pipeline").values()) | set(self.selects("pipeline_n").values()), {"Homes"}, log)
         self.assertEqual(set(self.selects("vad_sensitivity").values()), {"aggressive"})
-        self.assertEqual(set(self.selects("wake_word").values()), {"no_wake_word"}, "the device has no Hey Mycroft: its wake word stays")
+        self.assertEqual(set(self.selects("wake_word").values()), {"no_wake_word"}, "the device has no Okay Nabu: its wake word stays")
         self.assertEqual(sorted(HA["deleted"]), ["p-sol", "p-solaris"], log)
         self.assertEqual([p["name"] for p in HA["pipelines"]], ["Home Assistant", "Homes"], "the owner's own pipeline went")
         self.assertIn('Assist pipeline "Homes" created', log)
@@ -1460,18 +1460,27 @@ class Voice(Stimme):
         p, _, log = self.hook()
         self.assertEqual(p.returncode, 0, log)
         self.assertEqual((self.ours()["wake_word_entity"], self.ours()["wake_word_id"]), (None, None), log)
-        self.assertIn("hey_mycroft", log)
+        self.assertIn("okay_nabu", log)
         self.assertIn("solaris", log)
 
-    def test_the_current_wake_word_stays_while_openwakeword_lacks_hey_mycroft(self):
-        self.box(offered=("okay_nabu", "solaris"))
+    def test_the_current_wake_word_stays_while_openwakeword_lacks_okay_nabu(self):
+        self.box(offered=("hey_jarvis", "solaris"))
         p, handed, log = self.hook()
         self.assertEqual(p.returncode, 0, log)
         self.assertEqual((self.ours()["wake_word_entity"], self.ours()["wake_word_id"]), ("wake_word.openwakeword", "solaris"), log)
-        HA["wake_words"]["wake_word.openwakeword"].append("hey_mycroft_v0.1")   # built in; wyoming-openwakeword may carry the version
+        HA["wake_words"]["wake_word.openwakeword"].append("okay_nabu_v0.1")   # built in; wyoming-openwakeword may carry the version
         p, _, log = self.hook(tokens=handed)
         self.assertEqual(p.returncode, 0, log)
-        self.assertEqual(self.ours()["wake_word_id"], "hey_mycroft_v0.1", log)
+        self.assertEqual(self.ours()["wake_word_id"], "okay_nabu_v0.1", log)
+
+    def test_the_servers_wake_word_moves_from_hey_mycroft_to_okay_nabu(self):
+        # ADR 0030, amended 2026-12-04: the pipeline Laib set on hey_mycroft wakes on okay_nabu (wyoming-openwakeword 2.x)
+        self.box(offered=("hey_mycroft", "okay_nabu"))
+        for p in HA["pipelines"][1:]:
+            p["wake_word_id"] = "hey_mycroft"
+        p, handed, log = self.hook()
+        self.assertEqual(p.returncode, 0, log)
+        self.assertEqual((self.ours()["wake_word_entity"], self.ours()["wake_word_id"]), ("wake_word.openwakeword", "okay_nabu"), log)
 
     def test_joshuas_pipeline_from_before_goes_and_is_no_longer_preferred(self):
         # ADR 0030: the pipeline was named after the persona; with the name fixed it is one from before
@@ -1487,26 +1496,36 @@ class Voice(Stimme):
         self.assertIn("p-j", HA["deleted"], log)
         self.assertEqual(set(self.selects("pipeline").values()), {"Homes"}, log)
 
-    def test_the_satellite_wakes_on_hey_mycroft_where_the_device_offers_it(self):
+    def test_a_satellite_on_hey_mycroft_moves_to_okay_nabu_once_and_a_chosen_word_stays(self):
+        # ADR 0030, amended 2026-12-04: Laib had selected „Hey Mycroft“; it woke the Voice PE 4× in 3 days, all
+        # false alarms. The device on it moves; one a person set to Hey Jarvis stays; a second run moves nothing
         self.box(device=("Okay Nabu", "Hey Jarvis", "Hey Mycroft"))
-        p, _, log = self.hook()
+        HA["states"]["select.voice_kueche_wake_word"]["state"] = "Hey Mycroft"
+        HA["states"]["select.voice_flur_wake_word"]["state"] = "Hey Jarvis"
+        p, handed, log = self.hook()
         self.assertEqual(p.returncode, 0, log)
-        self.assertEqual(set(self.selects("wake_word").values()), {"Hey Mycroft"}, log)
+        self.assertEqual(self.selects("wake_word"), {"select.voice_kueche_wake_word": "Okay Nabu", "select.voice_flur_wake_word": "Hey Jarvis"}, log)
+        self.assertIn("select.voice_kueche_wake_word Hey Mycroft -> Okay Nabu", log)
+        HA["calls"].clear()
+        p, _, log = self.hook(tokens=handed)
+        self.assertEqual(p.returncode, 0, log)
+        self.assertEqual([c for c in HA["calls"] if "wake_word" in str(c)], [], "a second run moved a wake word: " + log)
 
-    def test_a_device_without_hey_mycroft_wakes_on_the_fallback(self):
+    def test_a_device_without_okay_nabu_wakes_on_the_fallback(self):
         # the owner, 2026-10-24: a device without the house's word listens to the word it has
-        self.box(device=("Okay Nabu", "Hey Jarvis"))
-        p, _, log = self.hook(VOICE_WAKE_FALLBACK="Okay Nabu")
+        self.box(device=("Hey Jarvis", "Alexa"))
+        p, _, log = self.hook(VOICE_WAKE_FALLBACK="Hey Jarvis")
         self.assertEqual(p.returncode, 0, log)
-        self.assertEqual(set(self.selects("wake_word").values()), {"Okay Nabu"}, log)
+        self.assertEqual(set(self.selects("wake_word").values()), {"Hey Jarvis"}, log)
 
-    def test_hey_mycroft_wins_over_the_fallback(self):
+    def test_okay_nabu_wins_over_the_fallback(self):
         self.box(device=("Okay Nabu", "Hey Jarvis", "Hey Mycroft"))
-        p, _, log = self.hook(VOICE_WAKE_FALLBACK="Okay Nabu")
-        self.assertEqual(set(self.selects("wake_word").values()), {"Hey Mycroft"}, log)
+        HA["states"]["select.voice_kueche_wake_word"]["state"] = "Hey Mycroft"
+        p, _, log = self.hook(VOICE_WAKE_FALLBACK="Hey Jarvis")
+        self.assertEqual(HA["states"]["select.voice_kueche_wake_word"]["state"], "Okay Nabu", log)
 
     def test_a_fallback_the_device_lacks_is_not_set(self):
-        self.box(device=("Okay Nabu",))
+        self.box(device=("Alexa",))
         p, _, log = self.hook(VOICE_WAKE_FALLBACK="Hey Jarvis")
         self.assertEqual(p.returncode, 0, log)
         self.assertEqual(set(self.selects("wake_word").values()), {"no_wake_word"}, log)
@@ -1547,7 +1566,7 @@ class Voice(Stimme):
 
     def test_the_check_unit_carries_the_name_so_a_new_name_applies_this_hook(self):
         unit = (HOOK.parent / "home-assistant-check.service").read_text()
-        for v in ("${ASSISTANT}", "hey_mycroft", "Hey Mycroft", "${VOICE_VAD}"):
+        for v in ("${ASSISTANT}", "okay_nabu", "Okay Nabu", "${VOICE_VAD}"):
             self.assertIn(v, unit)
         self.assertIn("VOICE_VAD: default", (HOOK.parent / "values.example.yml").read_text())
 

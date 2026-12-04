@@ -348,12 +348,17 @@ def kurz(ws, lang: str, agent: str) -> tuple:
     return f"Kurz: {ok} von {total}" + ("" if area else " · Räume nicht geprüft: kein Bereich"), out
 
 
+# the word Laib selected on the satellites until 2026-12-04 (ADR 0030's amendment); post-deploy moves a device off it
+WAKE_RETIRED = ("hey mycroft",)
+
+
 def voice(base: str, token: str, name: str, wake_id: str, phrase: str) -> tuple:
     """#634: the assistant's Assist pipeline (ADR 0030), measured, never switched: there and preferred,
     HA's local intents recognize PROBE in its language (conversation/agent/homeassistant/debug
-    recognizes and executes nothing), its wake word is hey_mycroft (wyoming-openwakeword may say
-    hey_mycroft_v0.1) or one the engine offers,
-    the satellites are on it. What it does not measure: the microphone, the end of speech, Whisper.
+    recognizes and executes nothing), its wake word is okay_nabu (wyoming-openwakeword may say
+    okay_nabu_v0.1) or one the engine offers,
+    the satellites are on it, and none is still on a retired word (WAKE_RETIRED, ADR 0030 2026-12-04; another
+    word on a device is a person's choice and no finding). What it does not measure: the microphone, the end of speech, Whisper.
     (detail, findings)"""
     if not token or not name:
         return "", []
@@ -421,8 +426,8 @@ def voice(base: str, token: str, name: str, wake_id: str, phrase: str) -> tuple:
             out.append(("gelb", f"Satellit „{who}“: {st.get('state')}, nicht „{name}“", APPLY))
         if r.get("translation_key") == "wake_word" and phrase and phrase in options:
             on_device = True   # Stimme's word on the device (#785): never say it is missing
-            if st.get("state") != phrase:
-                out.append(("gelb", f"Satellit „{who}“: weckt mit {st.get('state')}, kann „{phrase}“", APPLY))
+            if st.get("state") != phrase and (st.get("state") or "").casefold() in WAKE_RETIRED:   # post-deploy moves it
+                out.append(("gelb", f"Satellit „{who}“: weckt noch mit {st.get('state')}, kann „{phrase}“", APPLY))
     said += f" · Weckwort „{phrase}“ am Gerät" if wait and on_device else wait
     return said + (" · " + said5 if said5 else ""), [{"severity": s, "detail": d, "fix": f} for s, d, f in out] + found5
 

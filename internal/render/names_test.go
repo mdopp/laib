@@ -97,9 +97,9 @@ func TestPodCommentsCountTheirContainers(t *testing.T) {
 	}
 }
 
-// #128, ADR 0030: Stimme wakes on the pretrained „Hey Mycroft“; no Solaris
+// #128, ADR 0030 (amended 2026-12-04): Stimme wakes on the pretrained „Okay Nabu“; no Solaris
 // image, no Balthasar, no Joshua and no trainer of its own any more.
-func TestStimmeWakesOnHeyMycroft(t *testing.T) {
+func TestStimmeWakesOnOkayNabu(t *testing.T) {
 	dir := filepath.Join("..", "..", "templates", "stimme")
 	all := ""
 	files, _ := filepath.Glob(filepath.Join(dir, "*"))
@@ -112,7 +112,7 @@ func TestStimmeWakesOnHeyMycroft(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(all, "hey_mycroft") {
-		t.Error("Stimme does not name the wake word hey_mycroft (ADR 0030)")
+	if !strings.Contains(all, "okay_nabu") {
+		t.Error("Stimme does not name the wake word okay_nabu (ADR 0030)")
 	}
 }
