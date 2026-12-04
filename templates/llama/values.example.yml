@@ -1,4 +1,4 @@
-IMAGE: ghcr.io/ggml-org/llama.cpp:server-cuda-b11723@sha256:ffbb0d908f22ca66c0261dc96b260f4a12429eda88bd561c09fd9fa94caa220a
+IMAGE: ghcr.io/ggml-org/llama.cpp:server-cuda-b12973@sha256:aeea46f3c9140f5d63c15a17a3386499980b60ad993b683a562a48417b037085
 ROUTER_PORT: "11434"
 PORT: "11435"
 LEASE_TOKEN: !secret MODEL_API_KEY

@@ -2,22 +2,37 @@
 """llama post-deploy: fetch every preset's weights idempotently. presets.ini
 is pre-start's: the router reads it when it starts (#512). A download is streamed to a .part
 file and renamed only when complete, so a half file is never mistaken for
-a model. Stalls abort after LLAMA_DOWNLOAD_STALL_SECONDS without progress."""
-import json, os, sys, time, urllib.request
+a model. Stalls abort after LLAMA_DOWNLOAD_STALL_SECONDS without progress.
+A file may sit in a folder of its repo (`UD-IQ2_XXS/…`) and keeps it under
+models/; a split file names its first shard (`…-00001-of-00002.gguf`), and
+every shard is fetched next to it, where llama-server finds them."""
+import json, os, re, sys, time, urllib.request
 
 DATA = os.environ["LAIB_DATA_DIR"]
 MODELS = os.path.join(DATA, "llama", "models")
 LEASE = os.path.join(DATA, "llama", "lease")
 STALL = int(os.environ.get("LLAMA_DOWNLOAD_STALL_SECONDS", "600"))
+HF = os.environ.get("HF_ENDPOINT", "https://huggingface.co").rstrip("/")  # the hub's own variable; the tests point it at a fake
 here = os.path.dirname(os.path.abspath(__file__))
 presets = json.load(open(os.path.join(here, "presets.json")))
 os.makedirs(MODELS, exist_ok=True); os.makedirs(LEASE, exist_ok=True)
 
+def shards(name):
+    """A split GGUF's every shard, from its first; any other file is itself."""
+    m = re.search(r"-00001-of-(\d{5})\.gguf$", name)
+    if not m:
+        return [name]
+    return [f"{name[:m.start()]}-{i:05d}-of-{m.group(1)}.gguf" for i in range(1, int(m.group(1)) + 1)]
+
 def fetch(repo, name):
+    return all([fetch_one(repo, n) for n in shards(name)])
+
+def fetch_one(repo, name):
     dst = os.path.join(MODELS, name)
     if os.path.exists(dst):
         return True
-    url = f"https://huggingface.co/{repo}/resolve/main/{name}?download=true"
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    url = f"{HF}/{repo}/resolve/main/{name}?download=true"
     part = dst + ".part"
     print(f"download {name} from {repo}")
     try:

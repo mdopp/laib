@@ -60,7 +60,7 @@ class Presets(unittest.TestCase):
         presets = json.loads((T / "presets.json").read_text())
         ini = render(presets)
         self.assertNotIn("draft-max", ini.replace("spec-draft-n-max", ""), "llama.cpp refuses --draft-max")
-        drafters = [p for p in presets["presets"] if p.get("draft")]
+        drafters = [p for p in presets["presets"] if p.get("draft") or p.get("mtp")]
         self.assertEqual(len(re.findall(r"(?m)^spec-draft-n-max = \d+$", ini)), len(drafters), ini)
         self.assertIn("spec-draft-n-max = 8", ini, "qwen3.8-27b's draftMax 8 is lost")
 
@@ -138,6 +138,25 @@ class Presets(unittest.TestCase):
         self.assertEqual(sorted(re.findall(r"`([^`]+)`", m.group(1))), want)
 
 
+    def test_qwen4_is_a_test_preset_only_a_lease_reaches(self):
+        """Qwen 4 35B-A3B is on the box to be measured against the household
+        model, not to replace it: it is no household model and in no window
+        that lists its presets, so only `full` (every preset) loads it, for
+        a named holder. Its weights are a split file in a folder of the repo:
+        presets.ini names the first shard where post-deploy put it, and
+        llama-server finds the second next to it. Its MTP head is in the
+        weights: draft-mtp without a drafter file."""
+        shipped = json.loads((T / "presets.json").read_text())
+        p = {x["alias"]: x for x in shipped["presets"]}["qwen4-35b-a3b"]
+        self.assertNotEqual(shipped["household"], "qwen4-35b-a3b")
+        self.assertEqual([m for m, w in shipped["modes"].items() if "qwen4-35b-a3b" in w["presets"] or not w["presets"]], ["full"])
+        self.assertTrue(p["file"].startswith("UD-IQ2_XXS/") and p["file"].endswith("-00001-of-00002.gguf"), p["file"])
+        q = sections(render(shipped))["qwen4-35b-a3b"]
+        self.assertEqual(q["model"], "/models/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf")
+        self.assertEqual((q.get("spec-type"), q.get("model-draft")), ("draft-mtp", None), q)
+        self.assertEqual((q["ctx-size"], q["cache-type-k"], q["cache-type-v"], q["flash-attn"], q["reasoning"]), ("32768", "q8_0", "q8_0", "on", "off"), q)
+
+
 class Measure(unittest.TestCase):
     """#525: measure.py is how the box compares a preset before and after."""
 
@@ -198,6 +217,61 @@ class EmbedWeights(unittest.TestCase):
             Path(d, "llama", "models", "embeddinggemma-300M-Q8_0.gguf").write_text("w")
             r = subprocess.run([sys.executable, str(hook / "post-deploy")], env=env, capture_output=True, text=True, timeout=60)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_post_deploy_fetches_every_shard_into_its_folder(self):
+        """A split GGUF in a folder of its repo (unsloth's Qwen 4): every shard
+        lands under models/<folder>/ beside the first, which presets.ini names;
+        a shard already there is not fetched again, a missing one is, and a
+        failed shard fails the hook."""
+        import http.server, threading
+        seen, missing = [], set()
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                path = self.path.split("?")[0]
+                seen.append(path)
+                b = path.encode()
+                self.send_response(404 if path in missing else 200)
+                self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+
+            def log_message(self, *a):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        first = "Q/M-Q-00001-of-00002.gguf"
+        presets = {"household": "s", "presets": [{"alias": "s", "repo": "o/r", "file": first}, {"alias": "p", "repo": "o/r", "file": "plain.gguf"}]}
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                hook = Path(d, "hook"); hook.mkdir()
+                (hook / "post-deploy").write_text((T / "post-deploy").read_text())
+                (hook / "presets.json").write_text(json.dumps(presets))
+                env = {k: v for k, v in os.environ.items() if k not in ("EMBED_REPO", "EMBED_FILE")}
+                env.update(LAIB_DATA_DIR=d, HF_ENDPOINT=f"http://127.0.0.1:{srv.server_port}", NO_PROXY="127.0.0.1", no_proxy="127.0.0.1")
+                run = lambda: subprocess.run([sys.executable, str(hook / "post-deploy")], env=env, capture_output=True, text=True, timeout=60)
+                models = Path(d, "llama", "models")
+
+                r = run()
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(sorted(seen), ["/o/r/resolve/main/Q/M-Q-00001-of-00002.gguf", "/o/r/resolve/main/Q/M-Q-00002-of-00002.gguf", "/o/r/resolve/main/plain.gguf"])
+                self.assertEqual((models / "Q" / "M-Q-00002-of-00002.gguf").read_text(), "/o/r/resolve/main/Q/M-Q-00002-of-00002.gguf")
+
+                seen.clear()
+                self.assertEqual(run().returncode, 0)
+                self.assertEqual(seen, [], "a shard already on disk is fetched again")
+
+                (models / "Q" / "M-Q-00002-of-00002.gguf").unlink()
+                missing.add("/o/r/resolve/main/Q/M-Q-00002-of-00002.gguf")
+                r = run()
+                self.assertNotEqual(r.returncode, 0, "a failed shard must fail the hook")
+                self.assertEqual(seen, ["/o/r/resolve/main/Q/M-Q-00002-of-00002.gguf"])
+                self.assertFalse((models / "Q" / "M-Q-00002-of-00002.gguf.part").exists())
+
+                seen.clear(); missing.clear()
+                self.assertEqual(run().returncode, 0)
+                self.assertEqual(seen, ["/o/r/resolve/main/Q/M-Q-00002-of-00002.gguf"])
+        finally:
+            srv.shutdown(); srv.server_close()
 
     def test_the_default_embedding_model_reads_german(self):
         v = (T / "values.example.yml").read_text()
