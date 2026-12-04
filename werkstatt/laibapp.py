@@ -101,6 +101,9 @@ def cmd_new(a) -> int:
         "__WHERE__": (f"<sites.host>.<domain>/{name}/ (box.yml sites.host): no Strato record of its own; the app gets BASE_PATH=/{name}"
                       if a.path else f"{name}.<domain>: one Strato CNAME (ADR 0007), the owner creates it."),
         "__URL__": f"<sites.host>.<domain>/{name}/" if a.path else f"{name}.<domain>",
+        # only on a path: a kernel from before laib#1330 does not know the builtin
+        "__BASEPATH__": (f"# /{name} on the path of box.yml sites.host: the app builds its links from it (laib#1330)\n"
+                         "Environment=BASE_PATH=${BASE_PATH}\n") if a.path else "",
     }
     if a.site:
         subs["__AUTH__"] = a.auth

@@ -58,3 +58,14 @@ func TestASiteIsAddedAndUpdatedLikeATemplate(t *testing.T) {
 		t.Error("a file the page no longer ships stays on the box and is still served")
 	}
 }
+
+// dropped: what an update removes when the template no longer ships it, a
+// unit, the post-deploy hook and a site's file; the box's own files stay.
+func TestDroppedFiles(t *testing.T) {
+	for name, want := range map[string]bool{"x.container": true, "x.pod": true, "x.timer": true, "post-deploy": true, "pre-start": false,
+		"index.html": true, "bild.png": true, "values.yml": false, "notes.md": false} {
+		if got := dropped(name); got != want {
+			t.Errorf("dropped(%q) = %v, want %v", name, got, want)
+		}
+	}
+}

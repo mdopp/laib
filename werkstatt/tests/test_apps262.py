@@ -55,6 +55,7 @@ class Scaffold(unittest.TestCase):
             for want in ("exposure: internal", "auth: one_factor", "group: family", "proxySecret: HALLO_PROXY_SECRET", "lan: false"):
                 self.assertIn(want, contract)
             self.assertIn("!secret HALLO_PROXY_SECRET", (repo / "templates/hallo/values.example.yml").read_text())
+            self.assertNotIn("BASE_PATH", (repo / "templates/hallo/hallo.container").read_text(), "a name of its own needs no BASE_PATH")
 
     # Ablauf L-89 (#1333): a page is files under the sites host, linted, no container
     def test_a_new_site_is_files_and_a_template_that_lints(self):
