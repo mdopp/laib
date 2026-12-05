@@ -165,7 +165,11 @@ def einrichten(env=os.environ, run=subprocess.run):
     if (GUIDE / "skills").is_dir():
         shutil.copytree(GUIDE / "skills", skills)
     if not (BRETT / "kanban" / "boards" / BOARD / "board.json").exists():
-        run([HERMES, "kanban", "boards", "create", BOARD, "--name", "Auftragsbrett"], check=True, env=dict(env, HERMES_HOME=str(home)))
+        # the shared folder by name: the entrypoint starts this in a clean login shell (env -i), which
+        # drops the unit's HERMES_KANBAN_HOME, and Hermes then made the board in dev's own home, where
+        # neither the Bote nor the door ever saw it (on the box 2026-12-05)
+        run([HERMES, "kanban", "boards", "create", BOARD, "--name", "Auftragsbrett"], check=True,
+            env=dict(env, HERMES_HOME=str(home), HERMES_KANBAN_HOME=str(BRETT)))
     teilen(BRETT, GID)   # the new database is 0644 (SQLite's own mode): the Bote could not write it
     return home
 
