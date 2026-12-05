@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.49.0](https://github.com/mdopp/laib/compare/v2.48.0...v2.49.0) (2026-12-05)
+
+
+### Features
+
+* **apply:** the box pulls the household's private ghcr images with GHCR_READ_TOKEN ([#1331](https://github.com/mdopp/laib/issues/1331)) ([#1378](https://github.com/mdopp/laib/issues/1378)) ([519c8d2](https://github.com/mdopp/laib/commit/519c8d262811439becba9f552eb593247c3a4927))
+
 ## [2.48.0](https://github.com/mdopp/laib/compare/v2.47.0...v2.48.0) (2026-12-05)
 
 
