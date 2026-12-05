@@ -35,6 +35,8 @@ Volume=${DATA_DIR}/werkstatt/cache:/home/dev/.cache:z
 Volume=${DATA_DIR}/werkstatt/ssh-host-keys:/etc/ssh/keys:z
 # the Auftragsbrett, shared with the Bote's Hermes (group 10000, werkstatt-brett teilen)
 Volume=${DATA_DIR}/auftragsbrett:/auftragsbrett:z
+# the Werkstatt's knowledge (laib#1347): every worker reads it, the owner's yes changes it
+Volume=${DATA_DIR}/werkstatt/wissen:/werkstatt-wissen:z
 # the entrypoint's status line for laib status werkstatt (#898)
 Volume=${DATA_DIR}/werkstatt/status:/var/lib/werkstatt-status:z
 # this container's tokens, not the shared volume (#44)

@@ -2,6 +2,8 @@
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
 Die Werkstatt arbeitet einen Auftrag erst nach „Los“ ab, nach dem besprochenen Plan; „Anhalten“ holt ihn zurück in die Besprechung, und die Grafikkarte ist sofort wieder frei.
+Was die Werkstatt über dich gelernt hat, steht jetzt auf der Karte „Wissen“: du kannst mit ihr darüber reden, und geändert wird nur, was du bestätigst.
+Nach jeder neuen Laib-Version prüft die Werkstatt selbst, ob alles Neue wirklich in Laib gehört und sicher ist, und legt dir nur Befunde vor.
 Ein Auftrag arbeitet mit dem Modell, das du ihm gibst: ist die Grafikkarte gerade belegt, wartet er und sagt auf der Karte, von wem und bis wann, statt heimlich ein schwächeres Modell zu nehmen.
 Passwörter, Schlüssel und Anmeldungen dieses Dienstes sieht ein Agent jetzt nur noch, nachdem du es im Eingang erlaubt hast.
 Die Werkstatt öffnet sich nur noch zu Hause oder unterwegs über das VPN der FRITZ!Box

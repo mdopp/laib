@@ -552,3 +552,14 @@ Und das Hausmodell antwortet gleich, ohne auf die Grafikkarte zu warten: es frag
 Und erst „Los“ (in der App neben dem Eingabefeld, oder „Los“ als Antwort im Chat des Boten) gibt die Karte ihrem Arbeiter; sein Auftrag ist der Brief mit den Anhängen, das Gespräch bleibt zum Nachlesen.
 Und „Anhalten“ auf einer laufenden oder fragenden Karte holt sie in die Besprechung zurück: der Arbeiter hört auf, die Karte ist wieder frei, die Grafikkarte auch, und nichts wird als gescheitert vermerkt.
 Und wer sofort will, hält in der App den Senden-Knopf lange oder schreibt „Auftrag sofort: …“.
+### L-102 Die Karte „Wissen“: was die Werkstatt über den Owner weiß, sieht er und bestätigt jede Änderung
+Wenn der Owner die Aufträge in der Homes-App öffnet,
+Dann steht dort immer die Karte „Wissen“ mit allem, was die Werkstatt über ihn und die Box gelernt hat, und er kann mit ihr reden („Was weißt du über mich?“, „Streich das“).
+Und korrigiert er einen Arbeiter auf einer anderen Karte, schlägt der am Ende eine Zeile vor, die auf der Karte „Wissen“ mit Nummer steht; erst sein „ja 3“ nimmt sie auf, „nein 3“ verwirft sie, und ein Ja eines Arbeiters zählt nicht.
+Und der nächste Arbeiter, auf der Box wie Claude, hat die Zeile in seinem Kontext; Daten einer Person (Adressen, Nummern, Konten) nimmt das Wissen nicht an.
+
+### L-103 Nach jeder Laib-Version prüft die Werkstatt, ob das Neue in Laib gehört
+Wenn eine neue Laib-Version erscheint oder ein Pull Request in Laibs Kern (cmd/laib, haushalt) gemergt ist,
+Dann legt die Werkstatt innerhalb einer Stunde eine Karte „Laib-Prüfung: …“ für Claude an, mit der Änderung als Anhang.
+Und Claude prüft sie nach dem Skill does-this-belong-in-laib: nichts gefunden, schließt die Karte mit einem Satz; sonst ein Issue je Befund, und die Karte wartet mit der Liste auf den Owner.
+Und die Prüfung ändert keinen Code und nicht die Box, und jede Version und jeder Pull Request bekommt höchstens eine Karte.
