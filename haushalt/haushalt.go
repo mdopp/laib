@@ -1,9 +1,8 @@
 // Package haushalt is the program laib-haushalt (ADR 0026, #598): the
 // household verbs that read what the door hands over, leave an order for a
-// service, file a proposal, tell one person something or file a wish —
-// scan, net geraete, tell, zuhause, person signal (#677), wish (#797),
-// module (#1036), automat (homes ADR 0004 §3) and messen (homes ADR 0006), and since #1234 person invite and pending, calendar and
-// aufgabe, whose one write the kernel's part does on the door's Auftrag; an
+// service, file a proposal or file a wish — scan, net geraete, zuhause,
+// person signal (#677), wish (#797), module (#1036), and since #1234 person
+// invite and pending, calendar and aufgabe, whose one write the kernel's part does on the door's Auftrag; an
 // image's changelog is laib-updater's (ADR 0035). It runs in its own
 // container (ADR 0027): the kernel checks hand, tier and verb, then hands
 // each call over HTTP on 127.0.0.1 with the caller's actor, the verb's
@@ -40,7 +39,6 @@ type Call struct {
 	TZ      string       `json:"tz,omitempty"`      // box.yml timezone (#1234)
 	Auftrag string       `json:"auftrag,omitempty"` // the way to the verb's kernel part, as the caller (#1234)
 	Stdin   string       `json:"stdin,omitempty"`   // laib calendar subscribe's address, one line (#1234)
-	Person  string       `json:"person,omitempty"`  // box.yml notify.person: whom laib automat sends its code to (laib#1284)
 	Scan    *ScanService `json:"scan,omitempty"`
 	Zuhause *Zuhause     `json:"zuhause,omitempty"` // box.yml zuhause, for laib zuhause (#677)
 	Intake  *Intake      `json:"intake,omitempty"`  // box.yml intake, for laib wish (#797)
@@ -72,24 +70,20 @@ type Laib interface {
 type Env struct {
 	Call
 	Laib   Laib
-	Bote   Bote   // tell's way to a person (#676)
 	GitHub GitHub // wish's way to the intake (#797)
-	Homes  Homes  // messen's way to the phones (homes ADR 0006)
 	Out    io.Writer
 	Err    io.Writer
 	// Journal gets one line per entry; the kernel writes each as the caller
 	Journal io.Writer
 }
 
-// Run is one verb: scan …, net geraete …, tell …, zuhause …, person_* …, calendar …, aufgabe …, wish …, module …, automat … or messen ….
+// Run is one verb: scan …, net geraete …, zuhause …, person_* …, calendar …, aufgabe …, wish … or module ….
 func Run(ctx context.Context, env *Env, args []string) int {
 	switch {
 	case len(args) > 0 && args[0] == "scan":
 		return Scan(ctx, env, args[1:])
 	case len(args) > 1 && args[0] == "net" && args[1] == "geraete":
 		return NetDevices(env, args[2:])
-	case len(args) > 0 && args[0] == "tell":
-		return Tell(ctx, env, args[1:])
 	case len(args) > 0 && args[0] == "zuhause":
 		return cmdZuhause(ctx, env, args[1:])
 	case len(args) > 0 && args[0] == "person_signal":
@@ -106,16 +100,12 @@ func Run(ctx context.Context, env *Env, args []string) int {
 		return Wish(ctx, env, args[1:])
 	case len(args) > 0 && args[0] == "module":
 		return cmdModule(ctx, env, args[1:])
-	case len(args) > 0 && args[0] == "automat":
-		return cmdAutomat(ctx, env, args[1:])
-	case len(args) > 0 && args[0] == "messen":
-		return cmdMessen(ctx, env, args[1:])
 	}
-	return env.fail(errors.New("usage: scan … | net geraete … | tell … | zuhause … | person_signal|person_invite|person_pending … | calendar … | aufgabe … | wish … | module … | automat … | messen … (the kernel serves them as laib scan, laib net geraete, laib tell, laib zuhause, laib person …, laib calendar, laib aufgabe, laib wish, laib module, laib automat, laib messen)"))
+	return env.fail(errors.New("usage: scan … | net geraete … | zuhause … | person_signal|person_invite|person_pending … | calendar … | aufgabe … | wish … | module … (the kernel serves them as laib scan, laib net geraete, laib zuhause, laib person …, laib calendar, laib aufgabe, laib wish, laib module)"))
 }
 
 // Handler serves the door: POST /call with the door's key, GET /health.
-func Handler(key string, laib Laib, bote Bote, gh GitHub, homes Homes) http.Handler {
+func Handler(key string, laib Laib, gh GitHub) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]string{"haushalt": "bereit"})
@@ -132,7 +122,7 @@ func Handler(key string, laib Laib, bote Bote, gh GitHub, homes Homes) http.Hand
 			return
 		}
 		var out, errb, jr bytes.Buffer
-		code := Run(r.Context(), &Env{Call: c, Laib: laib, Bote: bote, GitHub: gh, Homes: homes, Out: &out, Err: &errb, Journal: &jr}, c.Argv)
+		code := Run(r.Context(), &Env{Call: c, Laib: laib, GitHub: gh, Out: &out, Err: &errb, Journal: &jr}, c.Argv)
 		lines := []json.RawMessage{}
 		for _, l := range bytes.Split(bytes.TrimSpace(jr.Bytes()), []byte("\n")) {
 			if json.Valid(l) {

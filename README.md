@@ -272,7 +272,7 @@ In this repo, each with its own cap in `scripts/loc.sh`. They talk to Laib only 
 | [`directory/`](directory/) | vorlage | The Bote's directory: its tools, levels and help, in the assistant's name (ADR 0030) | 421 / 530 |
 | [`disk/`](disk/) | host | laib-disk: the data RAID, SMART and temperatures for diag, the box's load for laib auslastung | 886 / 1,110 |
 | [`frage/`](frage/) | vorlage | „was ist …“: web search with a summary, OpenAI-compatible and MCP | 508 / 540 |
-| [`haushalt/`](haushalt/) | helfer | laib-haushalt behind the kernel's verb door: scan, devices, tell, zuhause, person signal, wish (ADR 0026) | **1,868 / 1,869, at 95 % or more** |
+| [`haushalt/`](haushalt/) | helfer | laib-haushalt behind the kernel's verb door: scan, devices, zuhause, person signal, wish (ADR 0026) | **1,868 / 1,869, at 95 % or more** |
 | [`lease/`](lease/) | helfer | laib-lease: the model role's policy proxy and the GPU lease (ADR 0011) | 1,238 / 1,430 |
 | [`mcpserver/`](mcpserver/) | blatt | The smallest MCP server, shared by the Bote's tools (frage, automat, directory) | 111 / 220 |
 | [`notify/`](notify/) | helfer | laib-notify: the outside watchdog ping and messages to the owner, the chat first, else mail | **658 / 660, at 95 % or more** |
@@ -385,7 +385,7 @@ mcpserver/           the smallest MCP server, shared by the Bote's tools (frage,
 atomicfile/          the durable write (#148), a leaf the kernel and the programs share; imports nothing of laib
 stick/               the laptop tool laib-stick (Butane, ISO, Ignition, write): its own program and line budget (#309)
 disk/                laib-disk beside laib: the data RAID (`laib disk`), SMART and thermal for diag, the box's load for `laib auslastung` (#1047); its own program and budget (#443)
-haushalt/            laib-haushalt behind the kernel's verb door, a container laib renders (ADR 0027): scan, net geraete, tell, zuhause, person signal, wish and automat, the household verbs (ADR 0026); its own program and budget
+haushalt/            laib-haushalt behind the kernel's verb door, a container laib renders (ADR 0027): scan, net geraete, zuhause, person signal, wish, module, calendar, person invite and aufgabe, the household verbs (ADR 0026); its own program and budget
 lease/               laib-lease, the model role's policy proxy and GPU lease (ADR 0011), the llama template's container (ADR 0027): its own program and budget (#677)
 notify/              laib-notify, a container on a rendered timer (ADR 0027): the outside watchdog ping and the owner's mail, over MCP as the notify hand; its own program and budget (#443)
 skills/              the Operator's built-in skills, a folder each: skill.yml, embedded in laib like the templates, and run.py, run in the Operator's image (ADR 0023, #839)

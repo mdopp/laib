@@ -6,6 +6,7 @@ package mcpserver
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -53,7 +54,7 @@ func (s *Server) Handler() http.HandlerFunc {
 			http.Error(w, "POST only", http.StatusMethodNotAllowed)
 			return
 		}
-		if s.Token != "" && strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ") != s.Token {
+		if got, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); s.Token != "" && (!bearer || subtle.ConstantTimeCompare([]byte(got), []byte(s.Token)) != 1) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}

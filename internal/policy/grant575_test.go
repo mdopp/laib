@@ -40,7 +40,7 @@ func TestMissingAddsToBuiltInVerbListsAndNarrowsTheUnlisted(t *testing.T) {
 		"bote":   {Ceiling: "propose"},                          // no list, the defaults have one: it narrows (#1365)
 	}}
 	got := Missing(cur, false)
-	if strings.Join(got["homes"], ",") != "journal,restart,person_invite,person_pending,person_signal,calendar,zuhause,scan,note,tell,aufgabe,wish,module,auslastung,befunde" || strings.Join(got["notify"], ",") != "updates,inbox,note" ||
+	if strings.Join(got["homes"], ",") != "journal,restart,person_invite,person_pending,person_signal,calendar,zuhause,scan,note,aufgabe,wish,module,auslastung,befunde" || strings.Join(got["notify"], ",") != "updates,inbox,note" ||
 		strings.Join(got["bote"], ",") != "status,diag,inbox,journal,note,escalate,propose,wish,aufgabe,person_signal,scan" || len(got) != 3 {
 		t.Fatalf("%v", got)
 	}

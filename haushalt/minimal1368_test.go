@@ -21,31 +21,25 @@ import (
 // another service's data for a client that could ask it itself belongs in
 // that service (the kernel's pin: cmd/laib/minimal1368_test.go).
 
-// pinnedDoorVerbs are Run's verbs; automat, messen, scan, tell and wish are
-// the relays of 2026-12-04, each with its issue to move out.
-// (#1358 automat, #1359 messen, #1362 scan, #1360 tell, #1361 wish)
-var pinnedDoorVerbs = []string{"aufgabe", "automat", "calendar", "messen", "module", "net", "person_invite", "person_pending", "person_signal", "scan", "tell", "wish", "zuhause"}
+// pinnedDoorVerbs are Run's verbs; scan and wish are what is left of the
+// relays of 2026-12-04, each with its issue to move out (#1362 scan, #1361
+// wish); automat, messen and tell moved out (#1358, #1359, #1360).
+var pinnedDoorVerbs = []string{"aufgabe", "calendar", "module", "net", "person_invite", "person_pending", "person_signal", "scan", "wish", "zuhause"}
 
 // pinnedEnv is what the program is handed: its door's key and listen
 // address, its way back to laib, and the URL and token of each service it
 // reaches — every pair a connection that leaves the box's kernel.
 var pinnedEnv = []string{
-	"BOTE_AUTOMAT_TOKEN", "BOTE_AUTOMAT_URL", // automat, relay
-	"BOTE_NOTIFY_TOKEN", "BOTE_NOTIFY_URL", // tell and automat's code, relay
 	"GITHUB_API_URL", "GITHUB_INTAKE_TOKEN", // wish, relay
 	"HAUSHALT_KEY", "HAUSHALT_LISTEN", // the door
-	"HOMES_MESSEN_TOKEN", "HOMES_MESSEN_URL", // messen, relay
 	"LAIB_MCP_URL", "LAIB_TOKEN", // the way back: proposals and kernel parts
 }
 
 // pinnedNet is where the program opens a connection or listens.
 var pinnedNet = []string{
-	"automat.go http.DefaultClient", "automat.go http.NewRequestWithContext", // the Bote's Automat
 	"cmd/laib-haushalt/main.go http.Server",                            // the door, 127.0.0.1
 	"laib.go http.DefaultClient", "laib.go http.NewRequestWithContext", // laib's MCP
-	"messen.go http.DefaultClient", "messen.go http.NewRequestWithContext", // Homes' /intern/messen
 	"netdevices.go net.Dial",                                           // net geraete --wecken: one UDP knock per LAN address
-	"tell.go http.DefaultClient", "tell.go http.NewRequestWithContext", // bote-notify
 	"wish.go http.DefaultClient", "wish.go http.NewRequestWithContext", // GitHub's API
 }
 

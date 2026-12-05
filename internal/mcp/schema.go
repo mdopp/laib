@@ -101,18 +101,6 @@ var mcpParams = map[string][]mcpParam{
 	"module": {{name: "action", typ: "string", enum: []string{"aus"}, required: true, desc: "aus: welche Module von Homes aus bleiben, obwohl ihr Dienst läuft; ein Vorschlag, den ein Admin in der Inbox freigibt"},
 		{name: "liste", typ: "string", desc: "die Module mit Komma, z. B. podcasts,energie; leer: alle, deren Dienst auf der Box läuft (#1036)"},
 		{name: "grund", typ: "string", flag: "--grund", desc: "ein Satz für die Familie, was sich ändert, z. B. „Podcasts verschwinden aus Homes und der App.“; leer: Laib nennt die Module"}},
-	"messen": {{name: "wer", typ: "string", desc: "wessen Telefon misst: ein Login aus box.yml people (ihr Telefon, das zuerst antwortet) oder die Kennung eines gekoppelten Telefons; die Person sagt dort Ja oder Nein", required: true},
-		{name: "art", typ: "string", enum: []string{"ping", "tcp", "dns", "mdns", "http", "ipp", "netinfo"}, required: true, desc: "ping (ICMP, sonst TCP), tcp (ein Port, mit tls das Zertifikat), dns (der Resolver des Telefons), mdns (ein .local-Name oder eine Dienstart wie _ipp._tcp), http (GET, mit kopf HEAD), ipp (Get-Printer-Attributes), netinfo (das Netz des Telefons)"},
-		{name: "ziel", typ: "string", desc: "genau ein Ziel: Name, Adresse, http(s)://… oder ipp(s)://…; im Heimnetz, die Box oder im Internet; leer nur bei netinfo"},
-		{name: "port", typ: "string", flag: "--port", desc: "tcp: der eine Port; ping: statt 443/80 für den TCP-Ersatz"},
-		{name: "tls", typ: "boolean", flag: "--tls", desc: "tcp: auch den TLS-Handschlag und das Zertifikat"},
-		{name: "kopf", typ: "boolean", flag: "--kopf", desc: "http: HEAD statt GET"},
-		{name: "zeit", typ: "string", flag: "--zeit", desc: "wie lange die Person zum Ja hat, 10s bis 10m (10m)"}},
-	"tell": {{name: "person", typ: "string", desc: "der Benutzername in box.yml people, klein", required: true},
-		{name: "text", typ: "string", desc: "ein kurzer deutscher Satz, höchstens 1000 Zeichen", required: true}},
-	"automat": {{name: "action", typ: "string", enum: []string{"entitaeten", "tags", "automationen", "lesen", "schreiben", "loeschen", "wiederherstellen", "einschalten", "ausschalten", "bestaetigen"}, required: true, desc: "lesen: entitaeten, tags (die NFC-Tags mit Namen), automationen, lesen; ändern, jedes erst mit dem Code, den der Besitzer auf seinen Kanal bekommt: schreiben, loeschen, wiederherstellen, einschalten, ausschalten; bestaetigen: der Code, den er dir im Gespräch nennt"},
-		{name: "id", typ: "string", flag: "--id", desc: "die Automation, ihr Slug aus automationen (flur_licht_aus); schreiben: leer = aus dem alias"}, {name: "yaml", typ: "string", flag: "--yaml", desc: "schreiben: die Automation in HAs YAML (alias, triggers, conditions, actions)"}, {name: "domain", typ: "string", flag: "--domain", desc: "entitaeten: light, switch, person …"},
-		{name: "suche", typ: "string", flag: "--suche", desc: "entitaeten: Teil des Namens oder der id"}, {name: "code", typ: "string", flag: "--code", desc: "bestaetigen: die vier Ziffern, wie der Besitzer sie dir gesagt hat; du kennst sie sonst nicht"}},
 	"calendar": {{name: "action", typ: "string", enum: []string{"subscribe", "every", "unsubscribe", "list"}, required: true}, {name: "person", typ: "string", desc: "wem der Kalender gehört (LLDAP-Benutzer, homes für die Familie: das Haushaltskonto)"},
 		{name: "name", typ: "string", desc: "kurz, klein, a-z 0-9 -"}, {name: "kind", typ: "string", enum: []string{"google", "abo"}, desc: "google: Googles geheime iCal-Adresse; abo: ein öffentlicher Kalender"},
 		{name: "title", typ: "string", desc: "der Name, den die Familie sieht"},
@@ -179,7 +167,7 @@ func mcpSchema(st *state.State, verb string) map[string]any {
 	if verb == "write" {
 		props["stdin"] = map[string]any{"type": "string", "description": "der Inhalt der Datei"}
 	}
-	if desc, ok := map[string]string{"calendar": "subscribe: die Kalender-Adresse (https:// oder webcal://); sie kommt in keiner Antwort vor", "automat": "schreiben: das YAML, statt yaml"}[verb]; ok {
+	if desc, ok := map[string]string{"calendar": "subscribe: die Kalender-Adresse (https:// oder webcal://); sie kommt in keiner Antwort vor"}[verb]; ok {
 		props["stdin"] = map[string]any{"type": "string", "description": desc}
 	}
 	return map[string]any{"type": "object", "properties": props, "required": required}

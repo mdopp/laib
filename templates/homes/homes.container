@@ -70,6 +70,10 @@ Environment=HOMES_LLM_KEY=${MODEL_KEY}
 # without the Bote the key renders empty and Homes shows no field
 Environment=HOMES_BOTE_URL=${BOTE_URL}
 Environment=HOMES_BOTE_KEY=${BOTE_KEY}
+# a message for one person (laib#1360): bote-notify in the bote pod, as this pod reaches it, and its bearer;
+# never Laib. Without the Bote the key renders empty and Homes tells nobody, and says so
+Environment=HOMES_NOTIFY_URL=${NOTIFY_URL}
+Environment=HOMES_NOTIFY_KEY=${NOTIFY_KEY}
 # the app's Aufträge (laib ADR 0038 §4, owner 2026-12-04): the Auftragsbrett's door in the bote pod (bote-brett,
 # Hermes' own Kanban API on the board haus), never Laib; without the Bote the key renders empty and Homes has no Aufträge
 Environment=HOMES_BRETT_URL=${BRETT_URL}

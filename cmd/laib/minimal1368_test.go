@@ -108,9 +108,6 @@ var pinnedVerbs = map[string]verbRow{
 	"zuhause":             {"propose", true, true, "", "box: box.yml zuhause, as a proposal"},
 	"scan":                {"propose", true, true, "", "relay #1362: orders into and the status out of the scan service's folder; einrichten is a proposal"},
 	"module":              {"propose", true, true, "", "box: services/homes/values.yml MODULE_AUS, as a proposal"},
-	"tell":                {"propose", true, true, "", "relay #1360: one message through bote-notify"},
-	"automat":             {"propose", true, true, "", "relay #1358: Home Assistant's automations through the Bote's Automat"},
-	"messen":              {"read", true, true, "", "relay #1359: a phone's measurement through Homes"},
 	"aufgabe":             {"propose", true, true, "", "box: the Box-Aufgaben in the state repo"},
 	"aufgabe_kern":        {"propose", true, false, "aufgabe", "box: aufgaben.yml in the state repo"},
 	"pause":               {"apply", true, false, "", "box: converge leaves a service alone"},
@@ -121,19 +118,24 @@ var pinnedVerbs = map[string]verbRow{
 // held by the kernel in the tool list, mcp.Call and the shell, never by the
 // program behind the door.
 var pinnedVerbHands = map[string]string{
-	"automat":  "claude pi human", // the Werkstatt's and the owner's; the Bote has the Automat itself (homes ADR 0004 §3)
-	"messen":   "claude human",    // a person's phone: the Werkstatt and a human only (homes ADR 0006 §4)
-	"add":      "human",           // the shell's install; agents propose --add
-	"remove":   "human",           // a service out
-	"operator": "human",           // the Operator's unit and its ops token
-	"token":    "human",           // the hands' tokens
-	"self":     "human",           // laib's own binaries back
+	"add":      "human", // the shell's install; agents propose --add
+	"remove":   "human", // a service out
+	"operator": "human", // the Operator's unit and its ops token
+	"token":    "human", // the hands' tokens
+	"self":     "human", // laib's own binaries back
 }
 
 // pinnedRelays are the relays of 2026-12-04, each with its issue; the list
 // only shrinks. A new one belongs in the service it relays, which its
 // client calls itself (as Homes calls Home Assistant, Radicale, Paperless).
-var pinnedRelays = []string{"automat", "messen", "scan", "tell", "wish"}
+// Moved out: automat (#1358, the Werkstatt calls the Bote's Automat), messen
+// (#1359, the Werkstatt calls Homes' /intern/messen), tell (#1360, Homes
+// calls bote-notify) — movedOut keeps them out.
+var pinnedRelays = []string{"scan", "wish"}
+
+// movedOut are the relays that left Laib; none comes back as a verb, under
+// its name or as a program behind the door (laib-haushalt's pin holds that).
+var movedOut = []string{"automat", "messen", "tell"}
 
 func TestEveryVerbIsPinnedWithTheBoxChangeItServes(t *testing.T) {
 	seen := map[string]bool{}
@@ -161,6 +163,11 @@ func TestEveryVerbIsPinnedWithTheBoxChangeItServes(t *testing.T) {
 			t.Errorf("verb %q: its reason %q says neither box: nor observe:", v.Name, pin.why)
 		}
 	}
+	for _, name := range movedOut {
+		if seen[name] {
+			t.Errorf("verb %q moved out of Laib (#1358, #1359, #1360): its client calls the service itself", name)
+		}
+	}
 	for name := range pinnedVerbs {
 		if !seen[name] {
 			t.Errorf("verb %q is gone from the table: take its pin out too (#1368)", name)
@@ -180,9 +187,9 @@ var pinnedHands = map[string]state.Hand{
 	"ops":       {Ceiling: "apply"},
 	"laib":      {Ceiling: "propose", Verbs: []string{"backup", "diag"}},
 	"notify":    {Ceiling: "propose", Verbs: []string{"diag", "updates", "inbox", "note"}},
-	"pi":        {Ceiling: "propose", Verbs: []string{"status", "diag", "auslastung", "befunde", "plan", "inspect", "read", "look", "logs", "journal", "context", "state", "planned", "backups", "net", "inbox", "template", "version", "updates", "propose", "note", "escalate", "wish", "automat"}},
+	"pi":        {Ceiling: "propose", Verbs: []string{"status", "diag", "auslastung", "befunde", "plan", "inspect", "read", "look", "logs", "journal", "context", "state", "planned", "backups", "net", "inbox", "template", "version", "updates", "propose", "note", "escalate", "wish"}},
 	"bote":      {Ceiling: "propose", Verbs: []string{"status", "diag", "inbox", "journal", "note", "escalate", "propose", "wish", "aufgabe", "person_signal", "scan"}},
-	"homes":     {Ceiling: "apply", Verbs: []string{"status", "inbox", "journal", "restart", "person_invite", "person_pending", "person_signal", "calendar", "zuhause", "scan", "note", "tell", "aufgabe", "wish", "module", "auslastung", "befunde"}, Paths: []string{"zuhause", "people.*.signal"}},
+	"homes":     {Ceiling: "apply", Verbs: []string{"status", "inbox", "journal", "restart", "person_invite", "person_pending", "person_signal", "calendar", "zuhause", "scan", "note", "aufgabe", "wish", "module", "auslastung", "befunde"}, Paths: []string{"zuhause", "people.*.signal"}},
 	"claude":    {Ceiling: "apply", TTL: "8h"},
 	"werkstatt": {Ceiling: "read", Verbs: []string{"session"}, Session: "claude"},
 	"human":     {Ceiling: "destroy"},
@@ -247,23 +254,9 @@ func TestEveryHandIsRefusedWhatItMayNotCall(t *testing.T) {
 	}
 	// the hands outside Laib's room reach no change of a service's inside
 	for _, hand := range []string{"homes", "werkstatt", "notify", "laib", "resident"} {
-		for _, verb := range []string{"exec", "write", "apply", "approve", "restore", "rollback", "converge", "propose", "automat", "messen", "calendar_kern", "person_invite_kern"} {
+		for _, verb := range []string{"exec", "write", "apply", "approve", "restore", "rollback", "converge", "propose", "calendar_kern", "person_invite_kern"} {
 			if out, code := mcp.Call(ctx, env, st, hand, "laib_"+verb, map[string]any{"args": "whoami -- id"}); code != cli.ExitRefused {
 				t.Errorf("hand %s calling laib_%s: exit %d (%s), want refused", hand, verb, code, out)
-			}
-		}
-	}
-	// an automation and a person's phone are the Werkstatt's and a human's
-	// (#1366): the kernel refuses every other hand, whatever its ceiling, over
-	// MCP and at the shell, before the door is opened
-	for _, hand := range []string{"bote", "bote:signal", "ops", "homes", "homes:anna", "notify", "laib", "resident", "werkstatt", "haushalt", "claudex"} {
-		for _, args := range [][]string{{"automat", "automationen"}, {"automat", "bestaetigen", "--code", "4711"}, {"messen", "anna", "netinfo"}} {
-			if out, code := mcp.Call(ctx, env, st, proposal.Hand(hand), "laib_"+args[0], map[string]any{"args": strings.Join(args[1:], " ")}); code != cli.ExitRefused || !strings.Contains(out, "nur für") {
-				t.Errorf("hand %s calling laib_%s: exit %d (%s), want refused", hand, args[0], code, out)
-			}
-			t.Setenv("LAIB_ACTOR", hand)
-			if code := runArgs(args); code != cli.ExitRefused {
-				t.Errorf("LAIB_ACTOR=%s laib %v: exit %d, want refused", hand, args, code)
 			}
 		}
 	}

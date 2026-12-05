@@ -28,6 +28,10 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
+# 24,390: laib#1358, #1359, #1360 (owner 2026-12-04: „Laib muss sicher und stabil sein“; „Ja darfst du für
+# die ganze Aktion“): the relays tell, automat and messen left the kernel — their verb rows, MCP schemas,
+# card words, the door's stdin and 12-minute wait, and laib-haushalt's Bote and Homes keys in its unit.
+# On top of #1331 the kernel at 24,426 on main, 24,389 with it; the cap lowered by the same 37, the headroom kept.
 # 24,427: #1331 (one prompt → one page, stage 2), owner approved the raises of the whole action 2026-12-04
 # („Ja darfst du für die ganze Aktion“): GHCR_READ_TOKEN as podman's ghcr.io login (auth.json, 0600, only
 # Laib's own entry), an owner's key of the box with a registry, the refused pull in German. The kernel at
@@ -144,7 +148,7 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # operator 3,303: ADR 0036: a choice card sent back with „nachdenken“ gets three times the steps on the same model (3 lines), the
 # card's proposals count as the ones a session filed (2 lines); 3,299 before, 3,302 with it, the cap one
 # above; owner approved 2026-11-28 („1+2 ja jetzt“)
-budget kernel 24427 cmd internal
+budget kernel 24390 cmd internal
 budget operator 3303 operator
 # the skills' scripts (#839): the deterministic steps that left the Operator's Go, Python run by
 # its runner, their own line so they are counted and not hidden in the Operator's; laibskill.py,
@@ -183,7 +187,7 @@ budget stick 1980 stick         # the laptop's install-stick builder, 1,468
 budget frage 600 frage          # "was ist …", 261
 # automat 693: owner approved 2026-11-26, homes ADR 0004 §3 and laib#1284: the tag registry over HA's
 # WebSocket, the phone's triggers, the Werkstatt's listener whose codes go to the person; 443 → 692
-budget automat 693 automat      # the Bote's HA automations, 421
+budget automat 743 automat      # the Bote's HA automations, 421; 743: laib#1358 (owner 2026-12-04, „Ja darfst du für die ganze Aktion“), the Werkstatt's path sends its own code through bote-notify and drops every draft after three wrong codes, which laib-haushalt did: 692 on main, 742 with it
 budget directory 530 directory  # the Bote's directory (ADR 0030; the persona engine's cap was 990), 421
 budget mcpserver 220 mcpserver  # the Bote's tools' MCP server, 111
 # disk 1,110: the Kern-Diät #1047 (2026-11-14): laib auslastung's values (laib-disk load) moved here
@@ -215,7 +219,7 @@ budget notify 660 notify        # laib-notify: the watchdog ping and the owner's
 # haushalt 2,087: owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“: laib
 # messen (homes ADR 0006), its arguments and rules, the request to Homes' /intern/messen, the wait for the
 # phone and the outcome in one sentence; 1,868 → 2,086, the cap raised by the lines that came in, no more
-budget haushalt 2087 haushalt    # laib-haushalt: scan and net geraete, 480; tell (#676); zuhause, person signal (#677); wish (#797); a module's wish and its stand (#1038); module aus (#1036); calendar, person invite and pending, aufgabe (#1234); automat (homes ADR 0004 §3); messen (homes ADR 0006)
+budget haushalt 1641 haushalt    # laib-haushalt: scan and net geraete, 480; zuhause, person signal (#677); wish (#797); a module's wish and its stand (#1038); module aus (#1036); calendar, person invite and pending, aufgabe (#1234); 1,641: tell, automat and messen moved out (laib#1360, #1358, #1359), 2,081 → 1,635, the cap lowered by the same 446
 # lease 1,300: set by the owner, mdopp, 2026-10-26, on #677 ("a+b"): the lease leaves the kernel
 # as its own program (the llama template's policy proxy and GPU lease, ADR 0011, 0027), reversing
 # 2026-10-17's "lease stays" (ADR 0005); 1,076 lines in the kernel, 1,154 with its own MCP client

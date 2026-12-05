@@ -31,7 +31,7 @@ ripgrep, dig, openssl, vi, nano, tmux, podlet, a headless Chromium
 (`laib-app look <url> --phone`: screenshot and console, `laib-app mermaid
 in.mmd out.svg`; a repo's own Playwright finds its libraries); `laib`
 (Laib's MCP as a command; `laib` alone lists what your token may call),
-`laib-app`, Claude Code and pi (pi talks to the box's own model; while somebody else holds
+`laib-app`, `werkstatt` (`messen`, `automat`: Homes and the Bote's Automat with this container's own keys), Claude Code and pi (pi talks to the box's own model; while somebody else holds
 the GPU, the model proxy answers who and until when).
 No podman: images are built by the repo's CI and published to ghcr.
 
@@ -46,25 +46,28 @@ No podman: images are built by the repo's CI and published to ghcr.
   `CLAUDE.md`, then `docs/DESIGN.md`, `docs/STATE.md`, `docs/adr/`.
 - **What the box runs now:** `laib status`, `laib context`, `laib template list`.
 - **A Home Assistant automation the owner describes** („wenn ich mein
-  Telefon auf den Stand lege …“): `laib automat` (MCP `laib_automat`;
-  homes ADR 0004 §3), the Bote's Automat through Laib; the Werkstatt holds
-  no HA token. Read freely (`entitaeten`, `tags`, `automationen`,
-  `lesen`); a change (`schreiben`, `loeschen`, `wiederherstellen`,
-  `einschalten`, `ausschalten`) is drafted, and its four-digit code goes
-  to the owner on Signal, not to you: say the automation in plain German,
-  ask for the code, and call `bestaetigen` with what the owner types.
-  The phone's triggers are in the tool's description (`tag_scanned`,
-  `homes_laden`).
+  Telefon auf den Stand lege …“): `werkstatt automat` (homes ADR 0004
+  §3, laib#1358), the Bote's Automat asked directly with this container's
+  own key, not through Laib; the Werkstatt holds no HA token. Read freely
+  (`entitaeten [--domain d] [--suche s]`, `tags`, `automationen`, `lesen
+  --id <id>`); a change (`schreiben --yaml …` or YAML on stdin, `loeschen`,
+  `wiederherstellen`, `einschalten`, `ausschalten` with `--id`) is
+  drafted, and its four-digit code goes to the owner on Signal, never to
+  you: say the automation in plain German, ask for the code, and call
+  `werkstatt automat bestaetigen --code <code>` with what the owner types.
+  Three wrong codes in a row drop every draft. The phone's triggers: a
+  touched tag is `tag_scanned {tag_id, person}` (ids from `tags`), the
+  charger is `homes_laden {person, zustand: an|aus, ladeart}`.
 - **How the network looks** (names, who logs in where, ports, what reaches
   what): `laib net`, and answer with the flowchart of `laib net --mermaid`.
   It is computed from the rendered config; never reconstruct it from
   templates (#439).
 - **What a phone sees** (a printer that works from the box but not from
   the phone, a name the phone resolves differently, the phone's Wi-Fi,
-  DNS or VPN, a site from mobile data): `laib messen <person> <art>
-  [<ziel>]` — `ping`, `tcp --port N [--tls]`, `dns`, `mdns` (`x.local` or
+  DNS or VPN, a site from mobile data): `werkstatt messen <person> <art>
+  [<ziel>]` (Homes asked directly with this container's own key, laib#1359) — `ping`, `tcp --port N [--tls]`, `dns`, `mdns` (`x.local` or
   `_ipp._tcp`), `http [--kopf]`, `ipp ipp://…`, `netinfo`; one target per
-  call, 30 per 10 minutes (homes ADR 0006). The person must say yes on
+  call, 30 per 10 minutes per phone (homes ADR 0006). The person must say yes on
   her phone with the Homes app running: say in one German sentence what
   you ask her phone to check, then run it. `abgelehnt` and `abgelaufen`
   are answers, not results; never guess around them.
