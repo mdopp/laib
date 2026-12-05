@@ -1,6 +1,6 @@
 # scripts/ratchet.py gocognit: functions over 30, the number is the score
 # written by `scripts/ratchet.py --update`; lowered in the PR that fixes one, raised only with --accept
-# total 50
+# total 49
 54 automat/automat.go: automat.Server
 62 cmd/laib/operator.go: main.cmdOperator
 38 cmd/laib/pause.go: main.cmdPause
@@ -44,7 +44,6 @@
 38 internal/state/load.go: state.(*Service).applyWhen
 187 internal/state/load.go: state.(*State).validate
 56 internal/state/load.go: state.loadService
-39 lease/lease.go: lease.(*Server).Acquire
 48 notify/notify.go: notify.Sweep
 38 notify/notify.go: notify.veraltet
 48 operator/cmd/laib-operator/main.go: main.main

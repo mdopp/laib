@@ -12,26 +12,39 @@ with fixed arguments, and only these routes exist:
     GET   /api/plugins/kanban/board                     the board's columns
     GET   /api/plugins/kanban/tasks/{id}                a card, its comments, runs, files
     POST  /api/plugins/kanban/tasks                     a new card: title, body, assignee qwen|claude
-    PATCH /api/plugins/kanban/tasks/{id}                {"status": "ready"} on a blocked card only (unblock)
+    PATCH /api/plugins/kanban/tasks/{id}                {"status": "ready"} on a blocked card only (unblock),
+                                                        or {"model_override": m}: the card's model (below)
     POST  /api/plugins/kanban/tasks/{id}/comments       a line, always from „du“
     GET   /api/plugins/kanban/tasks/{id}/attachments    its files
     POST  /api/plugins/kanban/tasks/{id}/attachments    a file, always from „du“
     GET   /api/plugins/kanban/attachments/{id}          a file's bytes
     POST  /api/plugins/kanban/tasks/{id}/reassign       to qwen or claude, a running card released first
 
+The card's model (owner 2026-12-05: any model llama offers, or Claude) is
+Hermes' own per-card `model_override`, which its dispatcher passes to the
+worker as `-m`. The door sets it only to a model in llama's current list
+(GET MODEL_URL/models, the proxy's catalogue, asked at each change) or to
+`claude`, which is the other lane: the override cleared, the card
+reassigned to `claude`; a model of the box puts a card of the claude lane
+back on `qwen`. Anything else is refused with a German sentence (422);
+when llama does not answer, nothing changes (503). A new card still names
+no model: its worker starts on the lane's own and writes it on the card.
+
 Everything else is 404: no delete, no dispatch, no terminate, no boards,
 no config, no profiles, no WebSocket. The board is always `haus`; a
 request naming another is refused (403). A body field the route does not
-name is refused (422): no workspace path, no skills, no model override,
+name is refused (422): no workspace path, no skills, no model but llama's or claude,
 no author but „du“. The bearer is BRETT_KEY (the template's secret
 BOTE_BRETT_KEY, generated on add). The door never dispatches: Hermes'
 dispatcher is the Werkstatt gateway's.
 """
 
 import hmac
+import json
 import os
 import sys
-from typing import Literal, Optional
+import urllib.request
+from typing import Literal, Optional, Union
 
 sys.path.insert(0, os.environ.get("HERMES_SRC", "/opt/hermes"))
 
@@ -81,6 +94,10 @@ class Unblock(Strict):
     status: Literal["ready"]
 
 
+class SetModel(Strict):
+    model_override: str = Field(min_length=1, max_length=100)
+
+
 class Comment(Strict):
     body: str = Field(min_length=1, max_length=20000)
 
@@ -113,14 +130,57 @@ def create(card: NewCard):
     return hermes.create_task(hermes.CreateTaskBody(title=card.title, body=card.body, assignee=card.assignee), board=BOARD)
 
 
-@app.patch(PREFIX + "/tasks/{task_id}")
-def unblock(task_id: str, want: Unblock):
-    # Hermes' PATCH to ready also takes a running card off its worker and reopens a reviewed one;
-    # the door lets it do only what a reply does: a question answered, its card back to work
+def box_models() -> Optional[list]:
+    """The preset ids llama offers now (the proxy's catalogue, laib-lease); None when it does not answer."""
+    url = os.environ.get("MODEL_URL", "").strip().rstrip("/")
+    if not url:
+        return None
+    try:
+        with urllib.request.urlopen(url + "/models", timeout=5) as r:
+            data = json.load(r).get("data") or []
+    except (OSError, ValueError, AttributeError):
+        return None
+    return [str(m["id"]) for m in data if isinstance(m, dict) and m.get("id")]
+
+
+def the_card(task_id: str):
     with hermes._board_conn(BOARD) as (_b, conn):
         t = kanban_db.get_task(conn, task_id)
     if t is None:
         raise HTTPException(status_code=404, detail=f"task {task_id} not found")
+    return t
+
+
+@app.patch(PREFIX + "/tasks/{task_id}")
+def patch(task_id: str, want: Union[Unblock, SetModel]):
+    if isinstance(want, SetModel):
+        return set_model(task_id, want.model_override.strip())
+    return unblock(task_id)
+
+
+def set_model(task_id: str, model: str):
+    """The card's model: one of llama's, or claude (the other lane). Never a model llama does not list."""
+    ids = box_models()
+    if ids is None:
+        raise HTTPException(status_code=503, detail="Die Modelle der Box sind gerade nicht zu sehen: das Sprachmodell "
+                                                    "antwortet nicht. Es bleibt beim bisherigen; versuch es gleich noch einmal.")
+    if model != "claude" and model not in ids:
+        raise HTTPException(status_code=422, detail="Das Modell „%s“ hat die Box nicht. Sie hat: %s – oder Claude."
+                                                    % (model, ", ".join(ids) or "keines"))
+    t = the_card(task_id)
+    lane = "claude" if model == "claude" else "qwen"
+    body = hermes.UpdateTaskBody(clear_model_override=True) if lane == "claude" else hermes.UpdateTaskBody(model_override=model)
+    hermes.update_task(task_id, body, board=BOARD)
+    if t.assignee != lane:
+        hermes.reassign_task_endpoint(
+            task_id, hermes.ReassignBody(profile=lane, reclaim_first=True, reason="umgehängt in Homes"), board=BOARD)
+    return hermes.get_task(task_id, board=BOARD, run_state_type=None, run_state_name=None)
+
+
+def unblock(task_id: str):
+    # Hermes' PATCH to ready also takes a running card off its worker and reopens a reviewed one;
+    # the door lets it do only what a reply does: a question answered, its card back to work
+    t = the_card(task_id)
     if t.status != "blocked":
         raise HTTPException(status_code=409, detail=f"task {task_id} is {t.status}, not blocked")
     return hermes.update_task(task_id, hermes.UpdateTaskBody(status="ready"), board=BOARD)

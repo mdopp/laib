@@ -7,14 +7,20 @@ _worker_argv) instead of hermes itself. Anything without HERMES_KANBAN_TASK
 passes straight to hermes. For a worker it adds the three things stock Hermes
 does not do here:
 
-1. **The GPU.** The lane works on Qwen 4 (BRETT_PRESET, qwen4-35b-a3b),
-   which the household window does not allow: it takes the box's GPU
-   lease (MODEL_LEASE, laib ADR 0011) as the holder `werkstatt`, renews it
-   while the worker runs and gives it back at the end, as the autoloop
-   does. When the card is someone else's (409), or held by the Werkstatt's
-   autoloop for another preset, or not ready within LEASE_WAIT_S, the
-   worker runs on the household preset (the first of the proxy's
-   /v1/models) and the card says so in one German comment.
+1. **The card's model and the GPU.** A card works on its own model: Hermes'
+   per-card `model_override` (set in Homes through the Bote's door, one of
+   llama's presets), else the lane's (BRETT_PRESET, qwen4-35b-a3b), which
+   is then written on the card. A preset outside the household window takes
+   the box's GPU lease (MODEL_LEASE, laib ADR 0011) as the holder
+   `werkstatt`, renewed while the worker runs and given back at the end, as
+   the autoloop does. **No fallback** (owner 2026-12-05: „a card's model is
+   assigned because the card should work with it“): while the lease is
+   someone else's (409), the autoloop's for another preset, or the model is
+   loading, the worker waits, says once on the card who holds the GPU until
+   when, and keeps the run alive (Hermes' heartbeat); a model switched on
+   the card while it waits is taken at once. A model llama does not list
+   any more blocks the card with a question; a model the household window
+   allows runs without a lease.
 2. **The end of a run.** Every run ends with complete, a question (block)
    or comment + block. A worker that exited without one of them leaves its
    card running; this blocks it, with a comment saying what happened and
@@ -31,8 +37,10 @@ import json, os, signal, subprocess, sys, tempfile, threading, time, urllib.erro
 
 HOLDER = "werkstatt"               # the service's name, as the autoloop's (laib's lease contract)
 LEASE_TTL_S = 3600
-LEASE_WAIT_S = 600                 # a model that loads longer: the household preset this run
+WAIT_POLL_S = 60                   # how often a waiting worker asks the lease again
+HEARTBEAT_S = 600                  # Hermes reclaims a run whose heartbeat is older than an hour
 AUTHOR = "werkstatt"
+LANE_PRESET = "qwen4-35b-a3b"      # the lane's model when the card names none (BRETT_PRESET overrides)
 
 
 def http(url, method="GET", key="", body=None, timeout=15):
@@ -52,54 +60,70 @@ def http(url, method="GET", key="", body=None, timeout=15):
         return 0, {}
 
 
-def household(models_url, http=http):
-    """The household preset: the first the proxy lists (lease.go catalogue: the household's first)."""
+def catalogue(models_url, http=http):
+    """llama's presets as its proxy lists them (laib-lease's catalogue): {id: entry}, None when it does not answer."""
     status, body = http(models_url)
-    ids = [str(m.get("id")) for m in (body.get("data") or []) if isinstance(m, dict) and m.get("id")] if status == 200 else []
-    return ids[0] if ids else ""
+    if status != 200:
+        return None
+    return {str(m["id"]): m for m in (body.get("data") or []) if isinstance(m, dict) and m.get("id")}
+
+
+def name_of(entry, preset):
+    """The preset as a person reads it: its short name (Qwen 4), its label, else its id."""
+    entry = entry or {}
+    return entry.get("short") or entry.get("label") or preset
 
 
 def uhr(epoch):
     return time.strftime("%H:%M", time.localtime(epoch)) if isinstance(epoch, (int, float)) else ""
 
 
+def belegt(name, wer, bis):
+    return "Wartet auf die Grafikkarte — %s, belegt von %s%s." % (name, wer or "jemand anderem", " bis " + bis if bis else "")
+
+
 class Lease:
-    """The GPU for one run: take(), then give_back(); renews in between."""
+    """The GPU for one run: try_take() until it is ours, then give_back(); renews in between."""
 
-    def __init__(self, url, key, http=http, sleep=time.sleep):
-        self.url, self.key, self.http, self.sleep = url, key, http, sleep
+    def __init__(self, url, key, http=http):
+        self.url, self.key, self.http = url, key, http
         self.held, self.stop = False, threading.Event()
+        self.posted = ""
 
-    def take(self, preset):
-        """(True, "") when the run has preset; (False, German sentence why not) otherwise."""
+    def try_take(self, preset, name, household=False):
+        """("ok", "") when the run may start on preset; ("warten", sentence) while it must wait;
+        ("nie", sentence) when waiting cannot help."""
+        status, cur = self.http(self.url) if self.url else (0, {})
+        if household:
+            # the household's model answers without a lease, unless someone's window leaves it out
+            if not self.url or (status == 200 and (cur.get("state") == "none" or preset in (cur.get("allowed") or [preset]))):
+                return "ok", ""
+            return "warten", belegt(name, cur.get("holder"), uhr(cur.get("expires_at")))
         if not self.url:
-            return False, "Für die Werkstatt ist kein Zugang zur Grafikkarte eingerichtet"
-        status, cur = self.http(self.url)
-        if status == 200 and cur.get("holder") == HOLDER and cur.get("state") != "none" and cur.get("model") not in ("", preset):
-            # the autoloop (pi) holds the Werkstatt's window for its own preset: a POST would switch its model
-            return False, "Die Grafikkarte hält gerade pi in der Werkstatt (Modell %s)" % cur.get("model")
-        status, body = self.http(self.url, "POST", self.key, {"model": preset, "ttl_s": LEASE_TTL_S, "holder": HOLDER})
-        waited = 0
-        while status == 202 and waited < LEASE_WAIT_S:
-            pause = body.get("retry_after") if isinstance(body.get("retry_after"), (int, float)) else 30
-            self.sleep(pause)
-            waited += pause
-            status, body = self.http(self.url)
-            if status == 200 and body.get("state") == "ready":
-                break
-            status = 202 if status == 200 else status
-        if status == 200 and body.get("state") == "ready":
-            self.held = True
-            renew = int(body.get("renew_after") or 0)
-            if renew > 0:
-                threading.Thread(target=self._renew, args=(preset, renew), daemon=True).start()
-            return True, ""
-        if status == 409:
-            wer, bis = body.get("holder") or "jemand anderes", uhr(body.get("expires_at"))
-            return False, "Die Grafikkarte ist belegt (%s%s)" % (wer, ", bis " + bis if bis else "")
-        if status == 202:
-            return False, "Qwen 4 lädt nach %d Minuten noch immer" % (LEASE_WAIT_S // 60)
-        return False, "Die Grafikkarte antwortet nicht (%s)" % (status or "keine Verbindung")
+            return "nie", "Für die Werkstatt ist kein Zugang zur Grafikkarte eingerichtet: %s läuft nur mit ihr" % name
+        loading = "%s lädt auf der Grafikkarte; die Arbeit beginnt, sobald es bereit ist." % name
+        if self.posted == preset and status == 200 and cur.get("holder") == HOLDER:
+            body = cur   # our window, its weights loading: GET until ready, never POST again
+        else:
+            if not self.posted and status == 200 and cur.get("holder") == HOLDER and cur.get("state") != "none" \
+                    and cur.get("alias") not in ("", preset):
+                # the autoloop (pi) holds the Werkstatt's window for its own preset: a POST would switch its model
+                return "warten", belegt(name, "pi in der Werkstatt (Modell %s)" % cur.get("alias"), uhr(cur.get("expires_at")))
+            status, body = self.http(self.url, "POST", self.key, {"model": preset, "ttl_s": LEASE_TTL_S, "holder": HOLDER})
+            if status == 409:
+                return "warten", belegt(name, body.get("holder"), uhr(body.get("expires_at")))
+            if status == 400:
+                return "nie", "Die Grafikkarte kennt %s nicht" % name
+            if status not in (200, 202):
+                return "warten", "Wartet auf die Grafikkarte — sie antwortet gerade nicht (%s)." % (status or "keine Verbindung")
+            self.posted = preset
+        if body.get("state") != "ready":
+            return "warten", loading
+        self.held = True
+        renew = int(body.get("renew_after") or 0)
+        if renew > 0:
+            threading.Thread(target=self._renew, args=(preset, renew), daemon=True).start()
+        return "ok", ""
 
     def _renew(self, preset, every):
         while not self.stop.wait(every):
@@ -107,17 +131,52 @@ class Lease:
 
     def give_back(self):
         self.stop.set()
-        if self.held:
+        if self.held or self.posted:
             self.http(self.url, "DELETE", self.key, {"holder": HOLDER})
-            self.held = False
+            self.held, self.posted = False, ""
+
+
+def bekommen(lease, karte, models, sleep=time.sleep, clock=time.monotonic):
+    """Waits until the card's model may run and returns it; None when the run must not start (the card
+    moved on, or it was blocked with a question). karte: model() (the card's model, None when the run is
+    no longer this one's), say(text), block(text), beat(). models() is llama's catalogue or None."""
+    said, beat = "", clock()
+    while True:
+        preset = karte.model()
+        if preset is None:
+            return None
+        known = models()
+        if known is not None and preset not in known:
+            karte.block("Das Modell %s hat die Box nicht mehr. Tipp oben auf der Karte auf das Modell und wähl ein anderes, "
+                        "oder gib den Auftrag an Claude; dann antworte hier, und es geht weiter." % preset)
+            return None
+        entry = (known or {}).get(preset) or {}
+        state, sentence = lease.try_take(preset, name_of(entry, preset), bool(entry.get("household")))
+        if state == "ok":
+            return preset
+        if state == "nie":
+            karte.block(sentence + ". Wähl oben auf der Karte ein anderes Modell oder gib den Auftrag an Claude.")
+            return None
+        if sentence != said:
+            karte.say(sentence + " Willst du nicht warten, wähl oben auf der Karte ein anderes Modell.")
+            said = sentence
+        if clock() - beat >= HEARTBEAT_S:
+            karte.beat()
+            beat = clock()
+        sleep(WAIT_POLL_S)
 
 
 def with_model(argv, model):
-    """Hermes' worker argv with `-m model` before the subcommand `chat`."""
+    """Hermes' worker argv with `-m model` before the subcommand `chat`, the dispatcher's own `-m`
+    (the card's model_override) replaced."""
     if not model or "chat" not in argv:
         return list(argv)
     i = argv.index("chat")
-    return list(argv[:i]) + ["-m", model] + list(argv[i:])
+    head = list(argv[:i])
+    if "-m" in head:
+        j = head.index("-m")
+        del head[j:j + 2]
+    return head + ["-m", model] + list(argv[i:])
 
 
 def hermes_argv():
@@ -141,6 +200,58 @@ def ending(code):
             "oder gib sie an Claude (Arbeiter wechseln)." % wie)
 
 
+def block_with(kb, conn, task, text, run_id):
+    """A comment and a block with text; not the card's last kind: a second block of one kind after an
+    unblock is Hermes' loop (triage). True when it blocked."""
+    kb.add_comment(conn, task.id, AUTHOR, text)
+    kind = None if getattr(task, "block_kind", None) == "capability" else "capability"
+    return kb.block_task(conn, task.id, reason=text, kind=kind, expected_run_id=int(run_id) if run_id else None)
+
+
+class Karte:
+    """The card of this run on the board, for bekommen(): its model, a line, a block, a heartbeat."""
+
+    def __init__(self, kb, connect, task_id, run_id, lane_preset, beat_fn=None):
+        self.kb, self.connect, self.id, self.run = kb, connect, task_id, run_id
+        self.lane_preset, self.beat_fn = lane_preset, beat_fn
+
+    def _with(self, fn):
+        conn = self.connect()
+        try:
+            return fn(conn)
+        finally:
+            conn.close()
+
+    def _mine(self, conn):
+        t = self.kb.get_task(conn, self.id)
+        if t is None or t.status != "running" or (self.run and t.current_run_id != int(self.run)) or t.assignee != "qwen":
+            return None
+        return t
+
+    def model(self):
+        """The card's model; the lane's written on a card that names none (the card carries what it works on)."""
+        def read(conn):
+            t = self._mine(conn)
+            if t is None:
+                return None
+            if t.model_override:
+                return t.model_override
+            self.kb.set_model_override(conn, self.id, self.lane_preset)
+            return self.lane_preset
+        return self._with(read)
+
+    def say(self, text):
+        self._with(lambda conn: self.kb.add_comment(conn, self.id, AUTHOR, text))
+
+    def block(self, text):
+        self._with(lambda conn: (lambda t: t is not None and block_with(self.kb, conn, t, text, self.run))(self._mine(conn)))
+
+    def beat(self):
+        if self.beat_fn:
+            self._with(lambda conn: self.beat_fn(conn, self.id, note="wartet auf die Grafikkarte",
+                                                 expected_run_id=int(self.run) if self.run else None))
+
+
 def finish(kb, connect, task_id, run_id, code, kontext):
     """After the worker: a card left running is blocked with its reason, then the gauge goes into
     the ended run (Hermes' block, like complete, replaces the run's metadata). True when it blocked."""
@@ -149,11 +260,7 @@ def finish(kb, connect, task_id, run_id, code, kontext):
         task = kb.get_task(conn, task_id)
         blocked = False
         if task is not None and task.status == "running" and (not run_id or task.current_run_id == int(run_id)):
-            text = ending(code)
-            kb.add_comment(conn, task_id, AUTHOR, text)
-            # not the card's last kind: a second block of one kind after an unblock is Hermes' loop (triage)
-            kind = None if getattr(task, "block_kind", None) == "capability" else "capability"
-            blocked = kb.block_task(conn, task_id, reason=text, kind=kind, expected_run_id=int(run_id) if run_id else None)
+            blocked = block_with(kb, conn, task, ending(code), run_id)
         if kontext and run_id:
             with kb.write_txn(conn):
                 row = conn.execute("SELECT metadata FROM task_runs WHERE id = ?", (int(run_id),)).fetchone()
@@ -191,18 +298,20 @@ def main(argv, env=os.environ):
         os.execv(sys.executable, hermes_argv() + argv)
     from hermes_cli import kanban_db as kb
     from hermes_cli.kanban_db_connect import connect
+    from hermes_cli.kanban_db_dispatch import heartbeat_worker
+    signal.signal(signal.SIGTERM, lambda _s, _f: sys.exit(143))   # stopped while it waits: the lease goes back
     lease = Lease(env.get("MODEL_LEASE", "").strip(), env.get("MODEL_KEY", "").strip())
-    preset = env.get("BRETT_PRESET") or "qwen4-35b-a3b"
-    ok, why = lease.take(preset)
-    model = preset
-    if not ok:
-        model = household((env.get("MODEL_URL") or "").rstrip("/") + "/models") or ""
-        conn = connect()
-        try:
-            kb.add_comment(conn, task_id, AUTHOR, "%s: Qwen 4 arbeitet diesmal nicht daran, sondern das Hausmodell%s. "
-                           "Es ist schwächer; bleibt der Auftrag hängen, gib ihn an Claude." % (why, " (%s)" % model if model else ""))
-        finally:
-            conn.close()
+    run_id = env.get("HERMES_KANBAN_RUN_ID")
+    karte = Karte(kb, connect, task_id, run_id, env.get("BRETT_PRESET") or LANE_PRESET, heartbeat_worker)
+    models_url = (env.get("MODEL_URL") or "").rstrip("/") + "/models"
+    try:
+        model = bekommen(lease, karte, lambda: catalogue(models_url))
+    except BaseException:
+        lease.give_back()
+        raise
+    if model is None:   # the card moved on while it waited, or it asks which model; no worker this run
+        lease.give_back()
+        return 0
     fd, datei = tempfile.mkstemp(prefix="kontext-", suffix=".json")
     os.close(fd)
     code = 1
@@ -216,7 +325,7 @@ def main(argv, env=os.environ):
         except (OSError, ValueError):
             kontext = None
         os.unlink(datei)
-        finish(kb, connect, task_id, env.get("HERMES_KANBAN_RUN_ID"), code, kontext)
+        finish(kb, connect, task_id, run_id, code, kontext)
     return code
 
 

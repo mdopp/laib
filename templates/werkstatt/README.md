@@ -274,13 +274,22 @@ holds the two equal), installed from the git tag into `/opt/hermes`.
   German sentence), `kanban_block` (a question, choices as
   `metadata.wahl`) or comment + block (what failed, the next step). It
   never changes the box and never touches family data.
-- **`werkstatt-brett-arbeiter`** is Hermes' `HERMES_BIN` for workers: it
-  takes the GPU lease (`MODEL_LEASE`) for `BRETT_PRESET` (qwen4-35b-a3b) as
-  the holder `werkstatt`, renews and returns it; a busy card, pi's window
-  on another model, or a model still loading after 10 minutes means the
-  household model this run and one comment on the card saying so. A worker
-  that ends without complete or block leaves the card blocked with what
-  happened and the next step.
+- **`werkstatt-brett-arbeiter`** is Hermes' `HERMES_BIN` for workers. A
+  card works on its own model: Hermes' per-card `model_override`, which the
+  owner picks in the Homes app from llama's catalogue (the Bote's door
+  checks it against llama's list), else `BRETT_PRESET` (qwen4-35b-a3b),
+  then written on the card. It takes the GPU lease (`MODEL_LEASE`) for that
+  preset as the holder `werkstatt`, renews and returns it; the household's
+  preset runs without one. **No fallback** (owner 2026-12-05): while the
+  GPU is someone else's, pi's window on another model, or the model loads,
+  the worker waits, says once on the card „Wartet auf die Grafikkarte —
+  Qwen 4, belegt von … bis …“ and keeps its run alive with Hermes'
+  heartbeat; a model switched on the card meanwhile is taken at once, a
+  model llama no longer lists blocks the card with the question. The
+  lane's id stays `qwen` (the Hermes profile and every card's assignee):
+  it is the box's lane, whatever model a card picks. A worker that ends
+  without complete or block leaves the card blocked with what happened
+  and the next step.
 - **The context gauge.** The plugin `laib-kontext` (`brett_kontext.py`)
   writes `kontext: {benutzt, fenster, verdichtet_um}` into the run's
   metadata after every model call (`post_api_request`: the last prompt's
