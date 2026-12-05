@@ -52,7 +52,7 @@ func TestNoSecretValueInAQuadletUnit(t *testing.T) {
 			}
 		}
 	}
-	if units < 30 || out["quadlet/werkstatt/werkstatt.container"] == "" || out["quadlet/werkstatt/werkstatt-autoloop.container"] == "" {
+	if units < 30 || out["quadlet/werkstatt/werkstatt.container"] == "" || out["quadlet/werkstatt/werkstatt-claudelane.container"] == "" {
 		t.Fatalf("only %d Quadlet files rendered, or the werkstatt units are missing; the walk is broken", units)
 	}
 }

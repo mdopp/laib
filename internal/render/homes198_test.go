@@ -54,7 +54,7 @@ func TestHomesGetsTheVermittlerAndTheHouseModel(t *testing.T) {
 	if v, _ := env(out, "quadlet/frage/frage.container", "MODEL_URL"); v != "http://host.containers.internal:11435/v1" {
 		t.Errorf("frage's MODEL_URL does not reach the model role's proxy from its pod: %q", v)
 	}
-	if v, _ := env(out, "quadlet/werkstatt/werkstatt-autoloop.container", "MODEL_LEASE"); v != "http://host.containers.internal:11435/api/model-lease" {
+	if v, _ := env(out, "quadlet/werkstatt/werkstatt.container", "MODEL_LEASE"); v != "http://host.containers.internal:11435/api/model-lease" {
 		t.Errorf("the Werkstatt's MODEL_LEASE does not reach the lease from its pod: %q", v)
 	}
 
