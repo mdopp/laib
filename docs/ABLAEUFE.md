@@ -461,7 +461,8 @@ Wenn der Owner in der Werkstatt sagt „Wenn ich mein Telefon nach 23 Uhr auf de
 Dann zeigt ihm der Agent die Automation in Worten, und der Owner bekommt einen vierstelligen Code auf Signal; geändert wird Home Assistant erst, wenn er den Code in der Werkstatt nennt. Der Agent sieht den Code nie.
 Und lässt sich der Code nicht schicken, wird nichts vorgemerkt, und der Agent sagt, warum.
 Und Lesen (welche Automationen, welche Tags) braucht keinen Code; Schreiben, Löschen, Wiederherstellen und Schalten immer.
-Und die Werkstatt hat dafür keinen eigenen Schlüssel zu Home Assistant: sie geht über Laib zum Automaten des Boten, und das Journal nennt jede bestätigte Änderung.
+Und die Werkstatt hat dafür keinen Schlüssel zu Home Assistant: sie fragt mit `werkstatt automat` den Automaten des Boten selbst, nicht über Laib; der Automat schickt den Code und schreibt jede bestätigte Änderung in sein Protokoll.
+Und nach drei falschen Codes hintereinander ist alles Vorgemerkte verworfen; der Owner bekommt für einen neuen Anlauf einen neuen Code.
 
 ### L-64 Ein Tag mit der Adresse der Box öffnet die Homes-App
 Wenn jemand mit der Homes-App einen Tag berührt, auf dem `https://www.<domain>/tag/…` steht,
@@ -487,11 +488,11 @@ Und von außerhalb des Heimnetzes ist der Druckserver nicht erreichbar, und sein
 ## Werkstatt
 
 ### L-88 Das Telefon misst für die Werkstatt, nach dem Ja der Person
-Wenn die Werkstatt wissen muss, was ein Telefon sieht (`laib messen michael ipp ipp://drucker.local/ipp/print`),
+Wenn die Werkstatt wissen muss, was ein Telefon sieht (`werkstatt messen michael ipp ipp://drucker.local/ipp/print`),
 Dann fragt das Telefon dieser Person: „Die Werkstatt möchte vom Telefon aus prüfen: Wie geht es dem Drucker …? · Erlauben / Ablehnen“.
 Und erst nach Erlauben misst es, genau ein Ziel – im Heimnetz, die Box oder im Internet –, zeigt der Person „Gemessen: …“ und gibt der Werkstatt das Ergebnis.
-Und lehnt die Person ab oder antwortet niemand in der Zeit, sagt Laib genau das; gemessen wird nichts.
-Und fragen dürfen nur die Werkstatt und Menschen an Laibs Shell, höchstens 30 Messungen in 10 Minuten je Telefon; das Tagebuch hält Anfrage und Ergebnis fest, nie den Inhalt einer Seite.
+Und lehnt die Person ab oder antwortet niemand in der Zeit, sagt die Werkstatt genau das; gemessen wird nichts.
+Und fragen kann nur die Werkstatt, mit ihrem eigenen Schlüssel bei Homes, nicht über Laib; höchstens 30 Messungen in 10 Minuten je Telefon; Homes hält Anfrage und Ergebnis fest (Box → Messungen), nie den Inhalt einer Seite.
 
 ### L-89 Eine kleine Seite des Haushalts liegt unter der einen Adresse der Seiten, ohne eigenen Strato-Eintrag
 Wenn die Werkstatt eine kleine Seite baut (ein Spiel, eine Einladung, Rezepte) und der Owner sie in der Inbox freigibt,

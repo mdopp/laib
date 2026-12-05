@@ -183,3 +183,11 @@ not print. The app gets one diagnostic, and only this one
 What leaves the phone is the result only (`docs/DATA.md` flow 36).
 Homes keeps it in `messungen.json` for the admins' Box page; Laib's
 journal keeps the request and its one-line outcome, never a body.
+
+**Note 2026-12-05** (laib#1359, owner 2026-12-04 „Laib muss sicher und
+stabil sein“): `laib messen` is gone from Laib. The Werkstatt asks Homes'
+`/intern/messen` itself with its own key (`werkstatt messen`, same
+arguments and answers); points 2 to 4 hold unchanged, now enforced by
+Homes and by which container holds the key: the Werkstatt's dev container
+only. Laib's journal no longer keeps the request; Homes' `messungen.json`
+does (ADR 0026, amendment 2026-12-05).

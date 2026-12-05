@@ -72,12 +72,12 @@ Aus `internal/state` (die `policy.yml`, die `laib init` schreibt, und die Hände
 |---|---|---|---|---|---|
 | `bote` | propose | `status`, `diag`, `inbox`, `journal`, `note`, `escalate`, `propose`, `wish`, `aufgabe`, `person_signal`, `scan` | — | — | policy.yml |
 | `claude` | apply | alle bis zur Stufe | — | 8h | policy.yml |
-| `homes` | apply | `status`, `inbox`, `journal`, `restart`, `person_invite`, `person_pending`, `person_signal`, `calendar`, `zuhause`, `scan`, `note`, `tell`, `aufgabe`, `wish`, `module`, `auslastung`, `befunde` | `zuhause`, `people.*.signal` | — | policy.yml |
+| `homes` | apply | `status`, `inbox`, `journal`, `restart`, `person_invite`, `person_pending`, `person_signal`, `calendar`, `zuhause`, `scan`, `note`, `aufgabe`, `wish`, `module`, `auslastung`, `befunde` | `zuhause`, `people.*.signal` | — | policy.yml |
 | `human` | destroy | alle bis zur Stufe | — | — | policy.yml |
 | `laib` | propose | `backup`, `diag` | — | — | policy.yml |
 | `notify` | propose | `diag`, `updates`, `inbox`, `note` | — | — | policy.yml |
 | `ops` | apply | alle bis zur Stufe | — | — | policy.yml |
-| `pi` | propose | `status`, `diag`, `auslastung`, `befunde`, `plan`, `inspect`, `read`, `look`, `logs`, `journal`, `context`, `state`, `planned`, `backups`, `net`, `inbox`, `template`, `version`, `updates`, `propose`, `note`, `escalate`, `wish`, `automat` | — | — | policy.yml |
+| `pi` | propose | `status`, `diag`, `auslastung`, `befunde`, `plan`, `inspect`, `read`, `look`, `logs`, `journal`, `context`, `state`, `planned`, `backups`, `net`, `inbox`, `template`, `version`, `updates`, `propose`, `note`, `escalate`, `wish` | — | — | policy.yml |
 | `resident` | read | `status` | — | — | policy.yml |
 | `werkstatt` | read | `session` | — | — | policy.yml |
 | `haushalt` | propose | `propose`, `aufgabe`, `inbox` | `zuhause`, `people.*.signal`, `services/homes/values.yml:MODULE_AUS` | — | fest im Code |
@@ -199,7 +199,7 @@ Nur die Namen, aus `secrets:` jeder `laib.yml`; die Werte liegen nur in `secrets
 | `file-share` | `SAMBA_PASSWORD` | `FILE_SHARE_LDAP_PASSWORD` |
 | `frage` | `SEARX_SECRET` | `FRAGE_HA_TOKEN` (kann fehlen) |
 | `home-assistant` | `ZWAVE_SESSION_SECRET`, `HA_ADMIN_PASSWORD`, `HA_BOTE_PASSWORD`, `HA_CHECK_PASSWORD`, `HA_HOMES_PASSWORD`, `HA_BOTE_AUTOMAT_PASSWORD`, `HA_MUSIC_ASSISTANT_PASSWORD`, `HA_STIMME_PASSWORD`, `HA_FRAGE_PASSWORD`, `HA_NAMES_PASSWORD` | `BOTE_NOTIFY_TOKEN` (kann fehlen), `HA_TOKEN` (kann fehlen), `HOMES_HA_TOKEN` (kann fehlen), `BOTE_HA_TOKEN` (kann fehlen), `BOTE_AUTOMAT_HA_TOKEN` (kann fehlen), `STIMME_HA_TOKEN` (kann fehlen), `FRAGE_HA_TOKEN` (kann fehlen), `HA_NAMES_TOKEN` (kann fehlen), `MUSIC_ASSISTANT_HA_TOKEN` (kann fehlen), `HA_RETIRED_TOKENS` (kann fehlen), `HA_MUSIC_ASSISTANT_TOKEN` (kann fehlen), `HA_RADICALE_PASSWORD` (kann fehlen) |
-| `homes` | `HOMES_PROXY_SECRET`, `HOMES_HAUSHALT_TOKEN`, `HOMES_MESSEN_TOKEN` | `HOMES_LAIB_TOKEN` (Token der Hand `homes`), `HOMES_RADICALE_PASSWORD` (kann fehlen), `HOMES_PAPERLESS_TOKEN` (kann fehlen), `HOMES_IMMICH_KEY` (trägt der Besitzer ein, kann fehlen), `HOMES_HA_TOKEN` (kann fehlen), `BOTE_API_KEY` (kann fehlen), `BOTE_BRETT_KEY` (kann fehlen), `HOMES_ABS_TOKEN` (kann fehlen), `HOMES_JELLYFIN_TOKEN` (kann fehlen), `HOMES_JELLYFIN_KEY` (kann fehlen), `USAGE_METRICS_TOKEN` (kann fehlen), `HOMES_DISCOGS_KEY` (trägt der Besitzer ein, kann fehlen), `HOMES_DISCOGS_SECRET` (trägt der Besitzer ein, kann fehlen) |
+| `homes` | `HOMES_PROXY_SECRET`, `HOMES_HAUSHALT_TOKEN`, `HOMES_MESSEN_TOKEN` | `HOMES_LAIB_TOKEN` (Token der Hand `homes`), `HOMES_RADICALE_PASSWORD` (kann fehlen), `HOMES_PAPERLESS_TOKEN` (kann fehlen), `HOMES_IMMICH_KEY` (trägt der Besitzer ein, kann fehlen), `HOMES_HA_TOKEN` (kann fehlen), `BOTE_API_KEY` (kann fehlen), `BOTE_NOTIFY_TOKEN` (kann fehlen), `BOTE_BRETT_KEY` (kann fehlen), `HOMES_ABS_TOKEN` (kann fehlen), `HOMES_JELLYFIN_TOKEN` (kann fehlen), `HOMES_JELLYFIN_KEY` (kann fehlen), `USAGE_METRICS_TOKEN` (kann fehlen), `HOMES_DISCOGS_KEY` (trägt der Besitzer ein, kann fehlen), `HOMES_DISCOGS_SECRET` (trägt der Besitzer ein, kann fehlen) |
 | `immich` | `IMMICH_DB_PASSWORD`, `IMMICH_ADMIN_PASSWORD` | `IMMICH_API_KEY` (kann fehlen) |
 | `kalender` | — | `KALENDER_ABOS` (kann fehlen), `KALENDER_RADICALE_PASSWORD` |
 | `llama` | `MODEL_API_KEY` | `LLAMA_LAIB_TOKEN` (Token der Hand `lease`) |
@@ -213,7 +213,7 @@ Nur die Namen, aus `secrets:` jeder `laib.yml`; die Werte liegen nur in `secrets
 | `stimme` | — | `STIMME_HA_TOKEN` (kann fehlen) |
 | `usage-metrics` | `USAGE_METRICS_TOKEN` | — |
 | `vaultwarden` | `VAULTWARDEN_ADMIN_TOKEN` | `VAULTWARDEN_LDAP_PASSWORD` |
-| `werkstatt` | `WERKSTATT_SSH_PASSWORD` | `CLAUDE_CODE_OAUTH_TOKEN` (trägt der Besitzer ein), `LAIB_WERKSTATT_TOKEN` (Token der Hand `werkstatt`), `LAIB_PI_TOKEN`, `WERKSTATT_GIT_TOKEN` (trägt der Besitzer ein), `WERKSTATT_PI_GIT_TOKEN` (trägt der Besitzer ein) |
+| `werkstatt` | `WERKSTATT_SSH_PASSWORD` | `CLAUDE_CODE_OAUTH_TOKEN` (trägt der Besitzer ein), `LAIB_WERKSTATT_TOKEN` (Token der Hand `werkstatt`), `LAIB_PI_TOKEN`, `WERKSTATT_GIT_TOKEN` (trägt der Besitzer ein), `WERKSTATT_PI_GIT_TOKEN` (trägt der Besitzer ein), `HOMES_MESSEN_TOKEN` (kann fehlen), `BOTE_AUTOMAT_TOKEN` (kann fehlen) |
 | `whoami` | `WHOAMI_TOKEN` | — |
 
 ## Pro Schicht: was gilt
@@ -260,7 +260,7 @@ Nur die Namen, aus `secrets:` jeder `laib.yml`; die Werte liegen nur in `secrets
 - schlagen vor, wenden nur im Rahmen ihrer Stufe an
 - private Dienste: Einblick-Karte, eine Stunde, je Dienst
 - Tresor: nie
-- Automationen in Home Assistant (claude, pi): nur über laib automat zum Automaten des Boten, ohne eigenen Schlüssel; jede Änderung erst mit dem Code, den der Besitzer im Gespräch nennt (homes ADR 0004 §3). Der Code geht über den Boten an den Besitzer (notify.person), nie in die Antwort: das Modell sieht ihn nicht und kann sich nicht selbst bestätigen; geht er nicht hinaus, wird nichts vorgemerkt (#1284). Das Journal nennt jede bestätigte Änderung und die Hand
+- Automationen in Home Assistant (Werkstatt): `werkstatt automat` fragt den Automaten des Boten selbst, mit dem eigenen Schlüssel der Werkstatt, nie über Laib und nie mit Home Assistants Schlüssel (homes ADR 0004 §3, laib#1358). Jede Änderung erst mit dem Code, den der Automat selbst über den Boten an den Besitzer schickt (notify.person), nie in die Antwort: das Modell sieht ihn nicht und kann sich nicht selbst bestätigen; geht er nicht hinaus, wird nichts vorgemerkt (#1284); drei falsche Codes hintereinander verwerfen alles Vorgemerkte. Das Protokoll des Automaten nennt jeden Code und jede bestätigte Änderung
 - geplant: Auftrag mit Rahmen statt Einblick plus Budget (#1237)
 
 ### Ausnahmen: Host-Netz und Label aus (#1166)
@@ -361,7 +361,7 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 13, `kalender` 1, `scan` 7.
 | Homes wird übernommen | der Angreifer hat Homes' Dienstkonten (meist lesend) und Homes' Hand (vorschlagen, nicht freigeben); keine Tresore, kein Host (nach |
 | ein Archiv-Programm hat einen Fehler | nur seine Bereiche, nur solange die Person den Tresor offen hat; Nachrichten bleiben für den Stammbaum unerreichbar |
 | eine Registry oder ein Changelog ist manipuliert | der Updater liefert höchstens falsche Angaben; der Kern fragt nie selbst im Netz und prüft Prüfsumme und Signatur vor dem Vorschlag und noch einmal vor dem Einspielen selbst (#1233) |
-| laib-haushalt wird übernommen | es schlägt vor wie bisher; einen Kern-Teil erreicht es nur mit dem Auftrag eines echten Aufrufs, also höchstens, was dieser Aufrufer in diesem Aufruf durfte (ein Admin-Konto nur, wenn ein Mensch es anlegt); eine Kalender-Adresse sieht es, während sie abonniert wird (#1234); mit dem Schlüssel des Automaten kann es Automationen in Home Assistant anlegen, ändern und schalten (den Code bekommt es vom Automaten, bevor es ihn dem Besitzer schickt), aber nicht mit Home Assistants eigenem Schlüssel (homes ADR 0004 §3) |
+| laib-haushalt wird übernommen | es schlägt vor wie bisher; einen Kern-Teil erreicht es nur mit dem Auftrag eines echten Aufrufs, also höchstens, was dieser Aufrufer in diesem Aufruf durfte (ein Admin-Konto nur, wenn ein Mensch es anlegt); eine Kalender-Adresse sieht es, während sie abonniert wird (#1234); Schlüssel des Boten oder von Homes hält es keine mehr: Nachrichten, Automationen und Messungen am Telefon laufen nicht durch Laib (laib#1360, #1358, #1359) |
 | der Scanner in Home Assistant (scan-mqtt) wird übernommen | er meldet sich bei Mosquitto mit seiner eigenen Anmeldung `scan` an (Mosquitto erzeugt das Passwort, homes ADR 0004 §6); Mosquittos Regeln je Anmeldung (#1286) lassen ihn nur seine eigenen Themen lesen und senden, nicht die des Türschlosses oder der Sensoren; er kann Scan-Aufträge schreiben (Home Assistant bekommt nur den Knopf für den Haushalt, keinen je Person: laib#1287), aber nichts aus Paperless lesen; Home Assistants Schlüssel hat er nicht |
 | ein Agent irrt sich | er kann nur vorschlagen oder im Budget anwenden; jede Änderung hat einen Snapshot und läuft zurück, wenn sie rot wird |
 | jemand stiehlt die Box | Tresore bleiben verschlüsselt; die übrigen Daten liegen unverschlüsselt auf der Platte (Lücke, |

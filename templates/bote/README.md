@@ -249,27 +249,31 @@ no app.
    trigger on `homes_laden` with `{person, zustand: an, ladeart:
    kabellos}`. Tags are named in the Homes app, in HA's tag registry.
 
-   The Werkstatt (homes ADR 0004 §3) sets up and changes automations by
-   language through Laib: `laib automat` (`laib_automat` over MCP, for the
-   claude and pi hands) is served by laib-haushalt, which calls the
-   Automat on its second listener, `AUTOMAT_LAIB_LISTEN` (port 8646,
-   published on the host's loopback only), with the bearer
-   `BOTE_AUTOMAT_TOKEN` (generated on add). Hermes keeps 8643 inside the
-   pod without one. The Werkstatt holds no HA token and no Automat token.
-   On this listener every change waits for a code, switching and
-   restoring too, and the code is never in the answer: the Automat hands
-   it to laib-haushalt apart, laib-haushalt sends it to the owner
-   (box.yml `notify.person`) through bote-notify, and the agent only
-   hears „Ich habe dir den Code auf Signal geschickt“. The owner says it
-   in the conversation; if it cannot be sent, the draft is dropped
-   (`automation_verwerfen`). The journal names each confirmed change and
-   its caller (laib#1284).
+   The Werkstatt (homes ADR 0004 §3, laib#1358) sets up and changes
+   automations by language: `werkstatt automat` in its dev container calls
+   the Automat itself, not through Laib, on its second listener,
+   `AUTOMAT_WERKSTATT_LISTEN` (port 8646, published beyond loopback for the
+   Werkstatt's container, `lan: false`), with the bearer
+   `BOTE_AUTOMAT_TOKEN` (generated on add, lent to the Werkstatt only).
+   Hermes keeps 8643 inside the pod without one. The Werkstatt holds no HA
+   token. On this listener every change waits for a code, switching and
+   restoring too, and the code is never in the answer: the Automat sends
+   it to the owner (box.yml `notify.person`, `AUTOMAT_NOTIFY_PERSON`)
+   through bote-notify in the pod (`AUTOMAT_NOTIFY_URL`,
+   `AUTOMAT_NOTIFY_TOKEN`), and the agent only hears „Ich habe dir den
+   Code auf Signal geschickt“. The owner says it in the conversation; if
+   it cannot be sent, nothing is kept and the agent hears why. Three
+   wrong codes in a row drop every draft. The Automat's log (journald of
+   `bote-automat`) names each code sent and each confirmed change
+   (laib#1284).
 
 6. Messages to people (ADR 0022 §3, #177): declare the household in
    box.yml `people` (`mama: ["signal:+49…", "telegram:<chat id>"]`,
    preferred first, only on the Bote's channels; docs/STATE.md). The `bote-notify` container runs this
    template's `notify.py` (stdlib) in the stock Hermes image and serves
-   `POST /mitteilung {"an": "mama", "text": "…"}` on `127.0.0.1:8645` with
+   `POST /mitteilung {"an": "mama", "text": "…"}` on port 8645 (beyond
+   loopback for the homes pod, which tells a person itself, laib#1360;
+   `lan: false`) with
    `Authorization: Bearer <BOTE_NOTIFY_TOKEN>` (generated on add). It looks
    the person up in `render/people/people.json`, refuses an unknown person
    (404, never a free target) and delivers with

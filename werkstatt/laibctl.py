@@ -31,7 +31,7 @@ RUN = os.environ.get("LAIB_RUN_DIR") or "/run/laib"   # this container's own tmp
 TOKEN_FILE = os.environ.get("LAIB_TOKEN_FILE") or RUN + "/token"
 MARGIN = timedelta(minutes=10)
 # input a flag carries: with one of these the command's input is given, so
-# stdin is not read (#1291: `automat schreiben --yaml` hung on an open stdin)
+# stdin is not read (#1291: a --yaml call hung on an open stdin)
 FLAG_INPUT = ("--yaml",)
 # how long an open stdin may stay silent before it counts as empty (#1291):
 # a runner leaves it open with no writer; a pipe or file is ready at once
@@ -112,7 +112,7 @@ def main(argv: list[str]) -> int:
         args["patch"] = piped()
     elif sys.stdin is not None and not sys.stdin.isatty() and not any(a.split("=")[0] in FLAG_INPUT for a in rest):
         # every verb whose schema takes stdin gets ours: calendar
-        # subscribe's address, write's content (#617), automat's YAML without --yaml
+        # subscribe's address, write's content (#617)
         tools = {t["name"]: t for t in rpc("tools/list", {}).get("tools", [])}
         if "stdin" in tools.get("laib_" + verb, {}).get("inputSchema", {}).get("properties", {}):
             if data := piped():

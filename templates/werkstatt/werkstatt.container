@@ -21,6 +21,13 @@ Environment=MODEL_LEASE=${MODEL_LEASE}
 Environment=BRETT_PRESET=${BRETT_PRESET}
 Environment=HERMES_KANBAN_HOME=/auftragsbrett
 Environment=HERMES_KANBAN_BOARD=haus
+# werkstatt messen and werkstatt automat (laib#1359, #1358): Homes' /intern/messen and the Bote's Automat
+# as this container reaches them, each with its own bearer; never through Laib. Empty without Homes or
+# the Bote, and then the command says so. This container's only: not the autoloop's, not the lane's
+Environment=WERKSTATT_MESSEN_URL=${MESSEN_URL}
+Environment=WERKSTATT_MESSEN_TOKEN=${MESSEN_TOKEN}
+Environment=WERKSTATT_AUTOMAT_URL=${AUTOMAT_URL}
+Environment=WERKSTATT_AUTOMAT_TOKEN=${AUTOMAT_TOKEN}
 # the web pi (#384): its hand and the name it answers to
 Environment=LAIB_PI_TOKEN=${LAIB_PI_TOKEN}
 Environment=WERKSTATT_DOMAIN=${DOMAIN}

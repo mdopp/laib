@@ -132,3 +132,29 @@ It needs no kernel part and no Auftrag; the kernel only waits longer for
 it at the door (up to 10 minutes for the person's yes, one for the
 result). laib-haushalt refuses every hand but `claude` and `human` itself
 (ADR 0022 amendment 2026-12-03).
+
+## Amendment 2026-12-05 — tell, automat and messen left laib-haushalt
+
+The owner, 2026-12-04: „Laib muss sicher und stabil sein.“ The audit of
+that day (laib#1368, `cmd/laib/minimal1368_test.go`) found three of
+laib-haushalt's verbs to be relays: they changed nothing on the box and
+passed a service's data through for a client that could ask that service
+itself. With the owner's yes they moved out, the old verbs gone in the
+same release the new paths arrived (no compatibility path):
+
+- **`tell`** (laib#1360): Homes posts to bote-notify itself
+  (`HOMES_NOTIFY_URL`, `HOMES_NOTIFY_KEY` = `BOTE_NOTIFY_TOKEN`); the
+  homes hand has no `tell` any more.
+- **`automat`** (laib#1358, homes ADR 0004 §3): the Werkstatt calls the
+  Bote's Automat on its bearer port (8646) with `BOTE_AUTOMAT_TOKEN`
+  (`werkstatt automat`); the Automat sends a change's code to
+  `notify.person` through bote-notify itself, never into the answer.
+- **`messen`** (laib#1359, homes ADR 0006): the Werkstatt files the
+  measurement at Homes' `/intern/messen` with `HOMES_MESSEN_TOKEN`
+  (`werkstatt messen`); Homes keeps the person's yes and the 30 per 10
+  minutes, and the door's 12-minute wait is gone.
+
+laib-haushalt holds no key of the Bote's or Homes' any more; the note on
+`messen` above is history. Neither the request nor the outcome of a
+measurement or an automation is in Laib's journal now: Homes'
+`messungen.json` and the Automat's own log keep them.

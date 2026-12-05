@@ -96,6 +96,8 @@ COPY brett_arbeiter.py /usr/local/bin/werkstatt-brett-arbeiter
 COPY brett_kontext.py /opt/werkstatt/brett_kontext.py
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY laibctl.py /usr/local/bin/laib
+# werkstatt messen and werkstatt automat (laib#1359, #1358): Homes and the Bote's Automat, each with its own key
+COPY werkstattctl.py /usr/local/bin/werkstatt
 COPY autoloop.py /opt/werkstatt/autoloop.py
 COPY claudelane.py /opt/werkstatt/claudelane.py
 COPY extensions /opt/werkstatt/extensions
@@ -118,7 +120,7 @@ COPY docprobe.py /usr/local/bin/werkstatt-docprobe
 COPY tmux.conf /etc/tmux.conf
 # pi in the browser (#384): pi-web-ui with the Werkstatt's provider, guide and hand
 COPY piweb.sh /usr/local/bin/werkstatt-pi-web
-RUN chmod +x /usr/local/bin/werkstatt-brett /usr/local/bin/werkstatt-brett-arbeiter /usr/local/bin/werkstatt-skills /usr/local/bin/entrypoint.sh /usr/local/bin/laib /usr/local/bin/pi /usr/local/bin/laib-app /usr/local/bin/werkstatt-sessions /usr/local/bin/werkstatt-boxcheck /usr/local/bin/werkstatt-docprobe /usr/local/bin/werkstatt-pi-web
+RUN chmod +x /usr/local/bin/werkstatt-brett /usr/local/bin/werkstatt-brett-arbeiter /usr/local/bin/werkstatt-skills /usr/local/bin/entrypoint.sh /usr/local/bin/laib /usr/local/bin/werkstatt /usr/local/bin/pi /usr/local/bin/laib-app /usr/local/bin/werkstatt-sessions /usr/local/bin/werkstatt-boxcheck /usr/local/bin/werkstatt-docprobe /usr/local/bin/werkstatt-pi-web
 EXPOSE 22
 VOLUME /workspace
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

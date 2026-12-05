@@ -1,8 +1,10 @@
 // Command automat is the Bote's MCP tool for Home Assistant automations
 // (#26): list, read, write, delete, switch — over HA's REST API, served as
-// MCP on loopback inside the bote pod; with AUTOMAT_LAIB_LISTEN also for
-// laib-haushalt, Laib's way for the Werkstatt (homes ADR 0004 §3), behind
-// the bearer AUTOMAT_TOKEN, in Werkstatt mode (automat.Config.Laib).
+// MCP on loopback inside the bote pod; with AUTOMAT_WERKSTATT_LISTEN also
+// for the Werkstatt (homes ADR 0004 §3, laib#1358), behind the bearer
+// AUTOMAT_TOKEN, in Werkstatt mode (automat.Config.Werkstatt): a change's
+// code goes to AUTOMAT_NOTIFY_PERSON through bote-notify at
+// AUTOMAT_NOTIFY_URL with AUTOMAT_NOTIFY_TOKEN.
 package main
 
 import (
@@ -31,20 +33,21 @@ func main() {
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
 	log.Printf("automat: listening on %s, home assistant %s", addr, cfg.HAURL)
 	hs := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
-	if laib := os.Getenv("AUTOMAT_LAIB_LISTEN"); laib != "" {
-		// the Werkstatt's (laib#1284): every change waits for a code that goes to the person, never in
-		// the answer; published on the host's loopback, only with the bearer; its codes are its own
-		lcfg := cfg
-		lcfg.Laib = true
-		bearer := automat.Server(lcfg, Version)
+	if ws := os.Getenv("AUTOMAT_WERKSTATT_LISTEN"); ws != "" {
+		// the Werkstatt's (laib#1284, #1358): every change waits for a code the Automat sends the
+		// person, never in the answer; published for the Werkstatt, only with the bearer; its codes are its own
+		wcfg := cfg
+		wcfg.Werkstatt = true
+		wcfg.Notify = automat.Notify{URL: os.Getenv("AUTOMAT_NOTIFY_URL"), Token: os.Getenv("AUTOMAT_NOTIFY_TOKEN"), Person: os.Getenv("AUTOMAT_NOTIFY_PERSON")}
+		bearer := automat.Server(wcfg, Version)
 		if bearer.Token = os.Getenv("AUTOMAT_TOKEN"); bearer.Token == "" {
-			log.Fatal("automat: AUTOMAT_LAIB_LISTEN needs AUTOMAT_TOKEN")
+			log.Fatal("automat: AUTOMAT_WERKSTATT_LISTEN needs AUTOMAT_TOKEN")
 		}
-		lm := http.NewServeMux()
-		lm.HandleFunc("/mcp", bearer.Handler())
-		log.Printf("automat: for laib on %s, with its bearer", laib)
+		wm := http.NewServeMux()
+		wm.HandleFunc("/mcp", bearer.Handler())
+		log.Printf("automat: for the Werkstatt on %s, with its bearer; codes to %q", ws, wcfg.Notify.Person)
 		go func() {
-			log.Fatal((&http.Server{Addr: laib, Handler: lm, ReadHeaderTimeout: 5 * time.Second}).ListenAndServe())
+			log.Fatal((&http.Server{Addr: ws, Handler: wm, ReadHeaderTimeout: 5 * time.Second}).ListenAndServe())
 		}()
 	}
 	// a planned stop is no failure (#956): stop accepting, give what runs 5 s, exit 0

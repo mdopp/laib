@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -32,12 +33,17 @@ type Config struct {
 	HAURL string // http://host.containers.internal:8123
 	Token string // long-lived access token
 	Data  string // where deleted automations are kept for restore (#48)
-	// Laib: the Werkstatt's listener (homes ADR 0004 §3, laib#1284). Every
-	// change waits for a code, restore and switch too, and a draft answers
-	// JSON {text, code}: laib-haushalt sends the code to the person and
-	// hands the agent only the text, so the model never sees it.
-	Laib bool
+	// Werkstatt: the Werkstatt's listener (homes ADR 0004 §3, laib#1284,
+	// #1358). Every change waits for a code, restore and switch too; the
+	// Automat sends the code to Notify.Person through bote-notify and hands
+	// the agent only the text, so the model never sees it.
+	Werkstatt bool
+	Notify    Notify
 }
+
+// Notify is bote-notify in the pod and whom a Werkstatt code goes to:
+// box.yml notify.person.
+type Notify struct{ URL, Token, Person string }
 
 type client struct {
 	cfg  Config
@@ -45,11 +51,12 @@ type client struct {
 
 	mu      sync.Mutex
 	pending map[string]pendingChange // confirmation code → what will happen
+	wrong   int                      // wrong codes in a row; three drop every draft on the Werkstatt's path
 }
 
 // pendingChange is a change waiting for its code (#48): the model shows
 // it, the person confirms, only then does Home Assistant change. On the
-// Bote's path write and delete wait; on the Werkstatt's (Config.Laib) every
+// Bote's path write and delete wait; on the Werkstatt's (Config.Werkstatt) every
 // change does, restore and switch too (homes ADR 0004 §3).
 type pendingChange struct {
 	Kind    string // write | delete | restore | switch
@@ -301,7 +308,7 @@ func Server(cfg Config, version string) *mcpserver.Server {
 					}
 					cfg["id"] = id
 					y, _ := yaml.Marshal(cfg)
-					return c.draft(pendingChange{Kind: "write", ID: id, Alias: alias, Config: cfg}, fmt.Sprintf("Vorgemerkt, noch nicht geschrieben: %s (%s). Das wird angelegt:\n%s", alias, id, string(y))), nil
+					return c.draft(ctx, pendingChange{Kind: "write", ID: id, Alias: alias, Config: cfg}, fmt.Sprintf("Vorgemerkt, noch nicht geschrieben: %s (%s). Das wird angelegt:\n%s", alias, id, string(y)))
 				}},
 			{Name: "automation_loeschen", Description: "Automation löschen (id). Wird erst mit dem Code ausgeführt, den diese Antwort nennt; die alte Automation bleibt zum Wiederherstellen aufgehoben.",
 				Schema: obj(map[string]any{"id": map[string]any{"type": "string"}}, "id"),
@@ -320,7 +327,7 @@ func Server(cfg Config, version string) *mcpserver.Server {
 					var cfg map[string]any
 					json.Unmarshal(b, &cfg)
 					alias, _ := cfg["alias"].(string)
-					return c.draft(pendingChange{Kind: "delete", ID: id, Alias: alias, Config: cfg}, fmt.Sprintf("Vorgemerkt, noch nicht gelöscht: %s (%s); automation_wiederherstellen %s holt sie danach zurück.", alias, id, id)), nil
+					return c.draft(ctx, pendingChange{Kind: "delete", ID: id, Alias: alias, Config: cfg}, fmt.Sprintf("Vorgemerkt, noch nicht gelöscht: %s (%s); automation_wiederherstellen %s holt sie danach zurück.", alias, id, id))
 				}},
 			{Name: "automation_bestaetigen", Description: "Führt eine vorgemerkte Änderung aus: der vierstellige Code aus der Antwort von automation_schreiben oder automation_loeschen, wie die Person ihn genannt hat. Nie mit einem Code aufrufen, den die Person nicht selbst gesagt hat.",
 				Schema: obj(map[string]any{"code": map[string]any{"type": "string"}}, "code"),
@@ -348,28 +355,68 @@ func Server(cfg Config, version string) *mcpserver.Server {
 }
 
 // draft keeps p for its code. On the Bote's path the answer names the
-// code; on the Werkstatt's it is JSON {text, code} for laib-haushalt, which
-// sends the code to the person and never hands it to the agent.
-func (c *client) draft(p pendingChange, text string) string {
-	code := c.keep(p)
-	if c.cfg.Laib {
-		b, _ := json.Marshal(map[string]string{"text": text, "code": code})
-		return string(b)
+// code; on the Werkstatt's the code goes to the person on their channel
+// through bote-notify, never into the answer (laib#1284); if it cannot go,
+// nothing is kept.
+func (c *client) draft(ctx context.Context, p pendingChange, text string) (string, error) {
+	n := c.cfg.Notify
+	if !c.cfg.Werkstatt {
+		return fmt.Sprintf("%s\nZum Ausführen den Code %s bestätigen (automation_bestaetigen). Gilt zehn Minuten.", text, c.keep(p)), nil
 	}
-	return fmt.Sprintf("%s\nZum Ausführen den Code %s bestätigen (automation_bestaetigen). Gilt zehn Minuten.", text, code)
+	if n.URL == "" || n.Token == "" || n.Person == "" {
+		return "", fmt.Errorf("Nichts vorgemerkt: ich kann dir den Code nicht schicken, in box.yml notify.person steht niemand mit einem Kanal des Boten.")
+	}
+	code := c.keep(p)
+	msg := fmt.Sprintf("Code %s für die Werkstatt: %s Nenn ihn dort, wenn es so sein soll; er gilt zehn Minuten.", code, strings.SplitN(text, "\n", 2)[0])
+	body, _ := json.Marshal(map[string]string{"an": n.Person, "text": msg})
+	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(n.URL, "/")+"/mitteilung", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+n.Token)
+	var r struct{ Kanal string }
+	status := 0
+	resp, err := (&http.Client{Timeout: time.Minute}).Do(req) // bote-notify tries every channel within 50 s
+	if err == nil {
+		status = resp.StatusCode
+		json.NewDecoder(resp.Body).Decode(&r)
+		resp.Body.Close()
+	}
+	if status != http.StatusOK {
+		c.take(code)
+		why := map[int]string{0: "antwortet nicht", 401: "nimmt den Schlüssel nicht an", 404: n.Person + " hat dort keinen Kanal", 429: "zu viele Nachrichten in dieser Minute", 502: "kein Kanal hat angenommen"}[status]
+		return "", fmt.Errorf("Nichts vorgemerkt: der Code ließ sich %s nicht schicken (Bote: %s).", n.Person, cmp.Or(why, fmt.Sprintf("HTTP %d", status)))
+	}
+	log.Printf("automat: code for %s %s sent to %s over %s", p.Kind, p.ID, n.Person, r.Kanal)
+	kanal := cmp.Or(map[string]string{"signal": "Signal", "telegram": "Telegram", "matrix": "Matrix", "discord": "Discord"}[r.Kanal], r.Kanal, "deinem Kanal")
+	return fmt.Sprintf("%s\nIch habe dir den Code auf %s geschickt. Sag ihn mir, dann speichere ich.", text, kanal), nil
 }
 
 // PhoneTriggers is how the Homes app's reports reach HA (homes ADR 0004
 // §1), for the model that writes an automation from a sentence.
 const PhoneTriggers = "Die Homes-App meldet das Telefon als HA-Ereignisse, person ist der Homes-Login: ein berührter NFC-Tag ist tag_scanned {tag_id, person}, Laden ist homes_laden {person, zustand: an|aus, ladeart: kabellos|kabel|usb|\"\"}. „Wenn ich den Tag ‚Bürotür‘ berühre“ ist trigger: tag mit der tag_id aus tags; gilt es nur für eine Person, trigger: event, event_type: tag_scanned, event_data {tag_id, person}. „Wenn mein Telefon auf den Stand kommt“ ist trigger: event, event_type: homes_laden, event_data {person, zustand: an, ladeart: kabellos}; Uhrzeit, Wochentag, wer zu Hause ist, sind HAs eigene conditions."
 
-// confirm runs the change a code holds (#48, homes ADR 0004 §3).
+// confirm runs the change a code holds (#48, homes ADR 0004 §3). On the
+// Werkstatt's path three wrong codes in a row drop every draft: four digits
+// are not guessed one after the other.
 func (c *client) confirm(ctx context.Context, code string) (string, error) {
 	p, ok := c.take(code)
-	if !ok {
+	c.mu.Lock()
+	c.wrong = map[bool]int{true: 0, false: c.wrong + 1}[ok]
+	dropped := c.cfg.Werkstatt && c.wrong >= 3
+	if dropped {
+		c.pending, c.wrong = nil, 0
+	}
+	c.mu.Unlock()
+	switch {
+	case dropped:
+		return "", fmt.Errorf("Drei falsche Codes hintereinander: alle vorgemerkten Änderungen sind verworfen. Merk die Änderung neu vor; der Besitzer bekommt einen neuen Code.")
+	case !ok:
 		return "", fmt.Errorf("kein vorgemerkter Vorgang mit diesem Code (oder älter als zehn Minuten)")
 	}
-	return c.run(ctx, p)
+	out, err := c.run(ctx, p)
+	if c.cfg.Werkstatt {
+		log.Printf("automat: the Werkstatt's %s %s confirmed with the owner's code: %v", p.Kind, p.ID, cmp.Or[any](err, "done"))
+	}
+	return out, err
 }
 
 // run makes the change p in Home Assistant.
@@ -418,10 +465,10 @@ func (c *client) restore(ctx context.Context, id string) (string, error) {
 	}
 	alias, _ := cfg["alias"].(string)
 	p := pendingChange{Kind: "restore", ID: id, Alias: alias, Config: cfg}
-	if !c.cfg.Laib {
+	if !c.cfg.Werkstatt {
 		return c.run(ctx, p)
 	}
-	return c.draft(p, fmt.Sprintf("Vorgemerkt, noch nicht wiederhergestellt: %s (%s).", alias, id)), nil
+	return c.draft(ctx, p, fmt.Sprintf("Vorgemerkt, noch nicht wiederhergestellt: %s (%s).", alias, id))
 }
 
 // switchAutomation switches an automation on or off: at once on the Bote's
@@ -431,10 +478,10 @@ func (c *client) switchAutomation(ctx context.Context, id string, on bool) (stri
 		return "", fmt.Errorf("id %q: nur a-z, 0-9, _", id)
 	}
 	p := pendingChange{Kind: "switch", ID: id, On: on}
-	if !c.cfg.Laib {
+	if !c.cfg.Werkstatt {
 		return c.run(ctx, p)
 	}
-	return c.draft(p, fmt.Sprintf("Vorgemerkt, noch nicht geschaltet: automation.%s %s.", id, map[bool]string{true: "einschalten", false: "ausschalten"}[on])), nil
+	return c.draft(ctx, p, fmt.Sprintf("Vorgemerkt, noch nicht geschaltet: automation.%s %s.", id, map[bool]string{true: "einschalten", false: "ausschalten"}[on]))
 }
 
 // tags is HA's tag registry by name (tag/list): an entry names its id
