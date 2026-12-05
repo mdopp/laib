@@ -505,6 +505,19 @@ Dann lädt die Box jedes Programm der Werkstatt, auch ein privates Paket, ohne d
 Und fehlt der Schlüssel, während ein Programm der Werkstatt läuft, sagt der Status das mit dem Link zum Formular; scheitert das Laden eines privaten Programms, ist die Installation rot und sagt auf Deutsch, dass der Lesezugang fehlt oder abgelaufen ist – mit demselben Link, nie mit der rohen Fehlermeldung.
 Und nimmt der Owner den Schlüssel weg, nimmt Laib seinen Zugang zu GitHub aus der Anmeldung der Box wieder heraus; eine Anmeldung, die nicht von Laib stammt, bleibt.
 
+### L-102 Eine neue Seite ist eine Karte: Freigeben führt sie zusammen und installiert sie
+Wenn die Werkstatt eine neue Seite fertig hat (`laib-app ship <name>`),
+Dann liegt in der Inbox genau eine Karte: was die Seite ist, wer sie benutzen darf, der Link zum Pull Request auf GitHub und was die Werkstatt in der Vorschau gesehen hat; nur ein Mensch kann sie freigeben.
+Und fehlt der Box noch der Schlüssel „GitHub: neue Seiten zusammenführen“, sagt die Karte das mit dem Link zum Formular; ein Freigeben vorher merkt sich die Box und führt es aus, sobald der Schlüssel da ist.
+Und Freigeben führt auf GitHub genau den Stand zusammen, den die Karte zeigt, und installiert danach die Seite; hat sich der Pull Request seither geändert, wird nichts zusammengeführt und die Karte sagt, dass die Werkstatt eine neue anlegt.
+Und Ablehnen schließt den Pull Request mit dem Grund.
+
+### L-103 Eine Seite für alle läuft zuerst zu Hause, öffentlich wird sie mit einer zweiten Karte
+Wenn eine neue Seite aus dem Internet erreichbar sein soll,
+Dann geht sie zuerst nur im Heimnetz und für die Familie in Betrieb (die erste Karte, L-102); eine erste Karte, die sie gleich öffentlich machen will, legt die Werkstatt nicht an.
+Und erst wenn die Werkstatt die Seite zu Hause geprüft hat und sie grün ist, liegt die zweite Karte „aus dem Internet erreichbar machen“ in der Inbox; sie ändert nur, wer die Seite erreicht, sonst nichts.
+Und ist die Prüfung zu Hause rot, wird nichts öffentlich, und die Werkstatt sagt den Grund.
+
 ### L-92 Ein Auftrag für Claude wird in der Werkstatt abgearbeitet, und der Owner kann mit der Karte weiterreden
 Wenn eine Karte auf dem Auftragsbrett Claude zugeteilt ist,
 Dann nimmt die Werkstatt sie, eine nach der anderen, und Claude Code arbeitet in ihrem Arbeitsordner, mit dem ganzen Inhalt der Karte.

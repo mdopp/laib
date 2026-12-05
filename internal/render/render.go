@@ -288,6 +288,12 @@ func OwnerSecrets(st *state.State) []OwnerSecret {
 			Hilfe: "Auf GitHub: Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token (classic), nur das Häkchen „read:packages“, Ablauf nach Wahl. Den Token hier einfügen.",
 			Link:  "https://github.com/settings/tokens/new?scopes=read:packages&description=laib-box-ghcr-read"}}})
 	}
+	if len(st.Box.Registries) > 0 && !made[PRKey] { // the owner's approve merges a new page's pull request (#1332)
+		out = append(out, OwnerSecret{"", state.Secret{Name: PRKey, External: true, Owner: &state.OwnerKey{Label: "GitHub: neue Seiten zusammenführen",
+			Warum: "Damit dein Freigeben einer neuen Seite ihren Pull Request auf GitHub zusammenführt. Ohne ihn wartet die Karte.",
+			Hilfe: "Auf GitHub: Settings → Developer settings → Fine-grained tokens → Generate new token; Repository access: Only select repositories, nur das Repo der Seiten (mdopp/laib-apps); Permissions: Contents „Read and write“ und Pull requests „Read and write“, sonst nichts. Den Token hier einfügen.",
+			Link:  "https://github.com/settings/personal-access-tokens/new"}}})
+	}
 	for _, name := range st.ServiceNames() {
 		for _, d := range st.Services[name].Contract.Secrets {
 			if d.Owner != nil && !made[d.Name] && !slices.ContainsFunc(out, func(o OwnerSecret) bool { return o.Name == d.Name }) {
@@ -301,6 +307,10 @@ func OwnerSecrets(st *state.State) []OwnerSecret {
 // GHCRKey is the owner's read-only token for the household's images on
 // ghcr.io (#1331, apply.RegistryLogin).
 const GHCRKey = "GHCR_READ_TOKEN"
+
+// PRKey is the owner's bot key that merges a new page's pull request on
+// the approve and closes it on a no (#1332, inbox.mergePR).
+const PRKey = "PR_BOT_TOKEN"
 
 // KeyLink is the box page's form for exactly one key (#696): what a
 // finding, or another app's settings, points the owner to.
@@ -1195,6 +1205,9 @@ func haushaltUnit(st *state.State, secrets map[string]string) (string, map[strin
 	}
 	if st.Box.Intake.Repo != "" { // laib wish (#797)
 		sec = append(sec, IntakeToken, secretValue(secrets, IntakeToken))
+	}
+	if len(st.Box.Registries) > 0 && secrets[PRKey] != "" { // a new page's pull request, merged on the owner's approve (#1332)
+		sec = append(sec, PRKey, secretValue(secrets, PRKey))
 	}
 	if slices.ContainsFunc(st.ServiceNames(), func(n string) bool { return slices.Contains(st.Services[n].Contract.Provides, "homes") }) {
 		// laib messen (homes ADR 0006): Homes' /intern/messen on its host port, the bearer only laib-haushalt holds

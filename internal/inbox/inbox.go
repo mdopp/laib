@@ -50,7 +50,8 @@ func Propose(ctx context.Context, env *cli.Env, args []string) int {
 	var edit proposal.Edit
 	var anchor proposal.Anchor
 	var words, waits []string
-	usePatch, word := false, ""
+	args, pr := cutPR(args) // a new page from a pull request (#1332): its head's template, merged on the approve
+	usePatch, word, tplName := false, "", ""
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--patch":
@@ -122,11 +123,11 @@ func Propose(ctx context.Context, env *cli.Env, args []string) int {
 			if i+1 >= len(args) {
 				return env.Fail(errors.New("--add wants a template name"))
 			}
-			tpl, err := TemplateFS(env, args[i+1])
+			tpl, err := addTemplate(env, args[i+1], pr)
 			if err != nil {
 				return env.Fail(err)
 			}
-			edit.Add = &proposal.AddService{Name: args[i+1], Template: tpl, Values: map[string]string{}}
+			edit.Add, tplName = &proposal.AddService{Name: args[i+1], Template: tpl, Values: map[string]string{}}, args[i+1]
 			i++
 		case "--name":
 			if edit.Add == nil || i+1 >= len(args) {
@@ -156,6 +157,11 @@ func Propose(ctx context.Context, env *cli.Env, args []string) int {
 		}
 		edit.Patch = string(b)
 	}
+	head, link, cleanup, err := fromPR(ctx, env, st, pr, tplName, &edit, &waits)
+	if err != nil {
+		return env.Fail(err)
+	}
+	defer cleanup()
 	if err := errors.Join(MayPaths(st, env.Actor, edit.At), checkWaits(st, waits)); err != nil {
 		return cli.Refused(env, err.Error())
 	}
@@ -180,6 +186,7 @@ func Propose(ctx context.Context, env *cli.Env, args []string) int {
 		return env.Fail(err)
 	}
 	p.WartetAuf = waits
+	markPR(p, pr, head, link)
 	if err := Anchor(cli.InboxDir(env), p, anchor); err != nil {
 		return env.Fail(err)
 	}
@@ -459,10 +466,21 @@ func decide(ctx context.Context, env *cli.Env, st *state.State, p *proposal.Prop
 		cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "reject", Reason: p.Reason, Result: "info", Detail: strings.TrimSuffix(fmt.Sprintf("#%d von %s: %s", p.ID, p.Actor, why), ": ")})
 		closeWays(ctx, env, p, false)
 		fmt.Fprintf(env.W(), "Vorschlag #%d abgelehnt.\n", p.ID)
+		if p.PR != "" { // a no closes the page's pull request with the reason (#1332)
+			if err := decidePR(ctx, env, st, p, false, why); err != nil {
+				fmt.Fprintf(env.W(), "Der Pull Request %s bleibt offen: %s\n", p.PR, err)
+			}
+		}
 		return cli.ExitOK
 	}
 	if held, code := hold(env, st, p, env.Actor); held {
 		return code
+	}
+	if p.PR != "" && p.Status == "open" { // the card's head merged first: nothing installs unmerged (#1332)
+		if err := decidePR(ctx, env, st, p, true, ""); err != nil {
+			cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "approve", Reason: p.Reason, Result: "red", Detail: fmt.Sprintf("#%d: %s", p.ID, err)})
+			return cli.Refused(env, err.Error())
+		}
 	}
 	if err := proposal.ApproveChecked(ctx, env.Paths.State, cli.InboxDir(env), p, env.Actor, stateLoads, recomputeFor(env, st, p)); err != nil {
 		if errors.Is(err, proposal.ErrOwnProposal) {

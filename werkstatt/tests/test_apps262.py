@@ -109,7 +109,10 @@ class Scaffold(unittest.TestCase):
         wf = yaml.safe_load((HERE / "scaffold/repo/.github/workflows/apps.yml").read_text())
         image = wf["jobs"]["image"]
         self.assertIn("test", image["needs"])
-        self.assertTrue(image["if"].startswith("github.event_name == 'push'"))
+        # main publishes; a pull request of this repo (never a fork's) builds the image its card names (#1332)
+        self.assertIn("github.event_name == 'push'", image["if"])
+        self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", image["if"])
+        self.assertIn("github.event.pull_request.head.sha", image["steps"][-1]["with"]["tags"])
         self.assertIn("templates", wf["jobs"])
 
     def test_a_new_repo_pins_its_actions_and_base_images(self):
@@ -495,7 +498,7 @@ class TheGuide(unittest.TestCase):
     def test_every_command_it_names_exists(self):
         verbs = set(re.findall(r'\{Name: "([a-z-]+)", Tier: "(?:read|propose|apply|destroy)"', (ROOT / "cmd/laib/main.go").read_text()))
         self.assertIn("propose", verbs)
-        subs = {"new", "register", "check", "look", "mermaid"}
+        subs = {"new", "register", "check", "ship", "look", "mermaid"}
         text = "\n".join(p.read_text() for p in (HERE / "guide").glob("*.md"))
         text += (HERE / "scaffold/repo/AGENTS.md").read_text()
         for verb in re.findall(r"`laib ([a-z-]+)", text):
