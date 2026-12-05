@@ -499,6 +499,12 @@ Dann ist sie unter `https://apps.<domain>/<name>/` erreichbar – der Name `apps
 Und jede Seite hat ihre eigene Regel: eine Familienseite schickt erst zur Anmeldung, eine Admin-Seite lässt die Familie nicht hinein, eine öffentliche öffnet ohne Anmeldung, und ein gefälschter Anmeldename im Aufruf ändert daran nichts.
 Und eine Seite ohne Server (nur HTML und Skript) läuft ohne Container: die Box liefert ihre Dateien aus, und eine geänderte Seite kommt als gewöhnliche Vorlagen-Aktualisierung in die Inbox.
 
+### L-101 Die Box lädt die eigenen Programme aus GitHub, ohne dass ein Paket öffentlich sein muss
+Wenn der Owner einmal den Lesezugang für GitHub als Schlüssel hinterlegt („GitHub: Programme der Werkstatt laden“, nur Leserecht auf Pakete),
+Dann lädt die Box jedes Programm der Werkstatt, auch ein privates Paket, ohne dass der Owner es auf GitHub öffentlich stellt; der Schlüssel steht nur verschlüsselt auf der Box und wird nie angezeigt.
+Und fehlt der Schlüssel, während ein Programm der Werkstatt läuft, sagt der Status das mit dem Link zum Formular; scheitert das Laden eines privaten Programms, ist die Installation rot und sagt auf Deutsch, dass der Lesezugang fehlt oder abgelaufen ist – mit demselben Link, nie mit der rohen Fehlermeldung.
+Und nimmt der Owner den Schlüssel weg, nimmt Laib seinen Zugang zu GitHub aus der Anmeldung der Box wieder heraus; eine Anmeldung, die nicht von Laib stammt, bleibt.
+
 ### L-92 Ein Auftrag für Claude wird in der Werkstatt abgearbeitet, und der Owner kann mit der Karte weiterreden
 Wenn eine Karte auf dem Auftragsbrett Claude zugeteilt ist,
 Dann nimmt die Werkstatt sie, eine nach der anderen, und Claude Code arbeitet in ihrem Arbeitsordner, mit dem ganzen Inhalt der Karte.

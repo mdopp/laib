@@ -282,6 +282,12 @@ func OwnerSecrets(st *state.State) []OwnerSecret {
 		out = append(out, OwnerSecret{"", state.Secret{Name: k, External: true, Owner: &state.OwnerKey{Label: "Sprachmodell: Schlüssel",
 			Warum: "Damit spricht die Box mit dem Sprachmodell einer anderen Box oder eines Anbieters.", Hilfe: "Derselbe Wert wie MODEL_API_KEY auf der Box mit dem Sprachmodell, oder der API-Schlüssel des Anbieters."}}})
 	}
+	if len(st.Box.Registries) > 0 && !made[GHCRKey] { // the household's own images, private on ghcr.io (#1331)
+		out = append(out, OwnerSecret{"", state.Secret{Name: GHCRKey, External: true, Owner: &state.OwnerKey{Label: "GitHub: Programme der Werkstatt laden",
+			Warum: "Damit die Box die Programme aus deinem GitHub laden kann, ohne dass du jedes Paket öffentlich machst. Er darf nur lesen.",
+			Hilfe: "Auf GitHub: Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token (classic), nur das Häkchen „read:packages“, Ablauf nach Wahl. Den Token hier einfügen.",
+			Link:  "https://github.com/settings/tokens/new?scopes=read:packages&description=laib-box-ghcr-read"}}})
+	}
 	for _, name := range st.ServiceNames() {
 		for _, d := range st.Services[name].Contract.Secrets {
 			if d.Owner != nil && !made[d.Name] && !slices.ContainsFunc(out, func(o OwnerSecret) bool { return o.Name == d.Name }) {
@@ -291,6 +297,10 @@ func OwnerSecrets(st *state.State) []OwnerSecret {
 	}
 	return out
 }
+
+// GHCRKey is the owner's read-only token for the household's images on
+// ghcr.io (#1331, apply.RegistryLogin).
+const GHCRKey = "GHCR_READ_TOKEN"
 
 // KeyLink is the box page's form for exactly one key (#696): what a
 // finding, or another app's settings, points the owner to.

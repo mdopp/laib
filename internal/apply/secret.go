@@ -41,6 +41,11 @@ func SetSecret(ctx context.Context, env *cli.Env, st *state.State, name, value, 
 	}
 	journal.Append(env.Paths.Journal, journal.Entry{Actor: env.Actor, Verb: "secret", Result: "info", Detail: why})
 	say(ctx, false, "Schlüssel gespeichert")
+	if name == render.GHCRKey { // no unit uses it: podman's login is what it serves (#1331)
+		if err := RegistryLogin(st, sec); err != nil {
+			return nil, env.Fail(err)
+		}
+	}
 	users := render.SecretUsers(st, name)
 	for _, svc := range users {
 		if c := ApplyHeld(ctx, env, st, svc, why); c != cli.ExitOK {

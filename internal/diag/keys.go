@@ -28,6 +28,8 @@ func MissingKeys(st *state.State, sec map[string]string) []render.OwnerSecret {
 	for _, k := range render.OwnerSecrets(st) {
 		inUse := k.Name == st.Box.DNS.SecretRef && st.Box.DNS.Provider != "" && st.Box.TLS != "internal"
 		for _, svc := range st.Services {
+			// an image of the household's own repo: private on ghcr.io unless made public (#1331)
+			inUse = inUse || k.Name == render.GHCRKey && svc.Contract.Kind != "site" && slices.ContainsFunc(st.Box.Registries, func(r state.Registry) bool { return r.Name == svc.Contract.Template.Registry })
 			for v, needs := range svc.Contract.Requires {
 				inUse = inUse || svc.Set(v) && slices.ContainsFunc(needs, func(w string) bool { return svc.Values[w].Secret == k.Name })
 			}
