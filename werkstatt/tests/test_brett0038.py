@@ -88,7 +88,8 @@ class Einrichten(unittest.TestCase):
     def run_fake(self, argv, check=False, env=None):
         self.calls.append(argv[1:])
         if argv[1:4] == ["kanban", "boards", "create"]:
-            b = brett.BRETT / "kanban" / "boards" / "haus"
+            # Hermes makes the board under HERMES_KANBAN_HOME, else in its own home (dev's, not shared)
+            b = Path((env or {}).get("HERMES_KANBAN_HOME") or Path((env or {})["HERMES_HOME"])) / "kanban" / "boards" / "haus"
             b.mkdir(parents=True)
             (b / "board.json").write_text("{}")
             (b / "kanban.db").write_bytes(b"")
