@@ -1,7 +1,7 @@
 name: werkstatt-e2e
-# This commit's Werkstatt image, run for real on the runner: pi against a fake
-# lease and model proxy (#261), and a small app from the scaffold to its
-# route behind Caddy and Authelia (#262). Only when the Werkstatt changes:
+# This commit's Werkstatt image, run for real on the runner: a small app
+# from the scaffold to its route behind Caddy and Authelia (#262). (The job
+# `model`, pi against a fake lease, went with pi, ADR 0038 §3.) Only when the Werkstatt changes:
 # the image build costs minutes.
 on:
   push:
@@ -11,13 +11,6 @@ on:
     paths: [werkstatt/**, templates/werkstatt/**, templates/caddy/**, templates/auth/**, scripts/werkstatt-*.sh, .github/workflows/werkstatt-e2e.yml]
   workflow_dispatch:
 jobs:
-  model:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: podman --version
-      - run: scripts/werkstatt-model.sh
   app:
     # podman 5 as on Fedora CoreOS: the auth template is a Quadlet .pod, which 24.04's podman 4.9 does not know
     runs-on: ubuntu-26.04

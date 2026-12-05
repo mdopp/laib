@@ -18,10 +18,10 @@ IMG="$REG/laib-werkstatt"
 DATA="$WORK/data"
 REGCONF="$HOME/.config/containers/registries.conf.d/laib-boot-werkstatt.conf"
 cleanup() {
-  systemctl --user stop werkstatt.service werkstatt-autoloop.service sso.service 2>/dev/null || true
+  systemctl --user stop werkstatt.service werkstatt-claudelane.service 2>/dev/null || true
   podman rm -f laib-boot-registry >/dev/null 2>&1 || true
   for s in $(podman secret ls --format '{{.Name}}' 2>/dev/null | grep '^laib\.werkstatt\.' || true); do podman secret rm "$s" >/dev/null || true; done
-  rm -rf "$LAIB_QUADLET/werkstatt" "$LAIB_QUADLET/sso" "$REGCONF"
+  rm -rf "$LAIB_QUADLET/werkstatt" "$REGCONF"
   podman unshare rm -rf "$WORK" 2>/dev/null || rm -rf "$WORK"
   systemctl --user daemon-reload 2>/dev/null || true
 }
@@ -42,22 +42,14 @@ for t in 1 2; do podman push -q "$IMG:$t"; done
 podman rmi "$IMG:2" >/dev/null   # the update is pulled, as on a box
 
 LAIB_ACTOR=human:boot "$BIN" init --domain boot.test --data-dir "$DATA" >/dev/null
-# the Werkstatt's pi.<domain> route wants a login (#384), so a box needs an sso
-# role: here a stub service in that role, no Authelia (werkstatt-e2e/app has the real one)
-mkdir -p "$LAIB_HOME/state/services/sso"
-printf 'name: sso\nprovides: [sso]\nroutes: []\nhealth: {none: "a stub for the role"}\n' > "$LAIB_HOME/state/services/sso/laib.yml"
-printf 'IMAGE: docker.io/library/registry:2\n' > "$LAIB_HOME/state/services/sso/values.yml"
-printf '[Container]\nImage=${IMAGE}\n\n[Install]\nWantedBy=default.target\n' > "$LAIB_HOME/state/services/sso/sso.container"
-git -C "$LAIB_HOME/state" add -A && git -C "$LAIB_HOME/state" -c user.name=boot -c user.email=boot@test commit -qm "an sso stub"
 cat > "$LAIB_HOME/state/box.yml" <<YML
 domain: boot.test
 dataDir: $DATA
-roles: {sso: sso}
 gpu: {present: false}
 laib: {listen: 0.0.0.0}
 YML
 # the external secrets, each a canary the home must never contain
-for s in CLAUDE_CODE_OAUTH_TOKEN LAIB_PI_TOKEN WERKSTATT_GIT_TOKEN WERKSTATT_PI_GIT_TOKEN; do
+for s in CLAUDE_CODE_OAUTH_TOKEN WERKSTATT_GIT_TOKEN; do
   printf 'canary241-%s' "$s" | LAIB_ACTOR=human:boot "$BIN" secret set "$s" >/dev/null
 done
 LAIB_ACTOR=human:boot "$BIN" add werkstatt IMAGE="$IMG:1" "boot test #241" || fail "laib add exit $?"
@@ -138,7 +130,7 @@ login_token() { podman exec -u dev systemd-werkstatt env -i HOME=/home/dev USER=
 podman exec -u dev systemd-werkstatt bash -c 'echo "{\"claudeAiOauth\":{}}" > /home/dev/.claude/.credentials.json'
 [ -z "$(login_token)" ] || fail "CLAUDE_CODE_OAUTH_TOKEN displaces the claude.ai login, Remote Control fails (#498)"
 # the tokens' tmpfs (#44) is really one
-for c in systemd-werkstatt systemd-werkstatt-autoloop; do
+for c in systemd-werkstatt systemd-werkstatt-claudelane; do
   podman exec "$c" grep -q ' /run/laib tmpfs ' /proc/mounts || fail "$c: /run/laib, where the tokens go, is not a tmpfs (#44)"
 done
 echo "werkstatt boot test ok: the home, the session and the host key survived a restart and an image update"

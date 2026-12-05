@@ -2,37 +2,28 @@
 
 The one dev container (docs/DESIGN.md "Werkstatt"). v0 carries what
 ServiceBay's `claude-dev` SSH path carried: a persistent `/workspace` with the
-checkouts, Claude Code, pi, gh, git, tmux and sshd on port 2222 for the
+checkouts, Claude Code, Hermes, gh, git, tmux and sshd on port 2222 for the
 Claude Code mobile app. Every session gets Laib as an MCP server as the
 `claude` hand. With file-share installed, `/workspace` is also the LAN share
 `\\<box>\werkstatt`, for the LLDAP admins only (#666): what they write there
 is dev's, as Samba hands each new file to its folder's owner.
 
-v1 (issue #8): the autoloop runs as a second container of the same image
-(`werkstatt-autoloop`): pi works tickets labelled `pi:ready` in
-`AUTOLOOP_REPOS`, opens a PR, and a ticket it cannot finish gets the label
-`needs-claude` with the protocol attached, so the claude hand picks it up.
-A transient failure (no clone, the preset refused, pi not startable) keeps
-`pi:ready` and is tried again on later passes, three times, then it is
-handed over with "Versuch 3 von 3" (#44). A run takes the GPU lease for
-the coding preset under the holder `werkstatt` (laib ADR 0011, the lease
-contract), renews it and gives it back at the end; while somebody else holds
-the card the ticket simply waits for the next pass, without counting an
-attempt (#162). Protocols and the attempt counter live on the workspace
-volume (`/workspace/autoloop/protocol`), so a restart keeps them. `needs-claude` is consumed by a
-person or a Claude Code session in the dev container
-(`gh issue list -l needs-claude`); nothing automatic reads it. `laib` is a
-shell command in the container (laibctl: the Laib MCP with the token from
-`/run/laib/token`), `podlet` turns a compose file into Quadlet units, and
-the pi extension `laib-llama` keeps pi's model list in step with the
-lease. The image's `pi` is a small wrapper that loads it on every run, the
-autoloop's and a person's over SSH (#261; npm's own binary is
-`pi-upstream`, and pi's subcommands pass through untouched): `extensions/catalog.mjs` turns the lease's `/v1/models` (id,
-`allowed_in_mode`, no `pi` object) into pi models and defines the provider
-id once; the autoloop pins `laib-llama/<preset>` and a test checks both
-agree and lists the lease's real catalogue through the extension.
+`laib` is a shell command in the container (laibctl: the Laib MCP with
+the session's token, below), and `podlet` turns a compose file into
+Quadlet units.
 
-**The Claude lane (ADR 0038 §3).** A third container of the same image
+**pi is retired (ADR 0038 §3).** Until 2026-12 the image carried pi: a
+second container (`werkstatt-autoloop`) worked GitHub tickets labelled
+`pi:ready` with pi on the box's model and handed what it could not finish
+to Claude with `needs-claude`, and a web UI served pi in the browser at
+`pi.<domain>`. Both are gone with pi itself (its wrapper, its laib-llama
+extension, its hand's token and its narrower GitHub token). Their work is
+the Auftragsbrett's: one card per wish, worked by the lane `qwen` (Hermes
+workers on the box's model, below) and, for what it cannot finish or the
+owner gives it, the Claude lane. A GitHub ticket stays the place for work
+on the repos themselves.
+
+**The Claude lane (ADR 0038 §3).** A second container of the same image
 (`werkstatt-claudelane`, off until `CLAUDELANE_ENABLED: "true"`) works the
 Auftragsbrett's cards assigned to `claude`, one at a time
 (`werkstatt/claudelane.py`). Hermes' dispatcher leaves such a card `ready`
@@ -60,12 +51,12 @@ said on the card).
 
 **The guide and its skills (#394).** What ServiceBay's agent kit carried
 (an hourly git checkout in its data dir, mounted into claude-dev and
-pi-web) is the Werkstatt's own now: `werkstatt/guide/` with `AGENTS.md`
+ServiceBay's other agent containers) is the Werkstatt's own now: `werkstatt/guide/` with `AGENTS.md`
 and `skills/<name>/SKILL.md`, in the image, which is rebuilt on every push
 to main and taken by `AutoUpdate=registry` in the next update window. No
 release, no timer, one source. At every start `werkstatt-skills` links the
-skills for pi (`~/.pi/agent/skills/laib`, `~/.pi/web/skills/laib`) and
-Claude Code (`~/.claude/skills/<name>`). ServiceBay's own catalog stays
+skills for Claude Code (`~/.claude/skills/<name>`); the lane `qwen`
+loads the guide's skills itself. ServiceBay's own catalog stays
 readable in the checkout `/workspace/servicebay/assists`; its ADRs and
 CLI describe a system that is off and are not carried.
 
@@ -82,13 +73,8 @@ Claude app attached to a Werkstatt session, which has `laib` already.
 
 **Tokens per container (#44).** Each container writes its own tokens to
 its own tmpfs `/run/laib` (`Tmpfs=` in both units): the dev container
-holds `LAIB_WERKSTATT_TOKEN` and `WERKSTATT_GIT_TOKEN`; the
-autoloop holds `LAIB_PI_TOKEN` (hand `pi`) and `WERKSTATT_PI_GIT_TOKEN`, a
-fine-grained PAT limited to `AUTOLOOP_REPOS` (Contents rw for the branch
-push and the claim ref, Issues r, Pull requests rw). Nothing with a token
-touches the shared `/workspace` volume, so restarting the two in either
-order cannot swap hands; `laib journal` shows `pi` for the autoloop's notes
-and `claude` for the dev container's.
+and the Claude lane hold `LAIB_WERKSTATT_TOKEN` and `WERKSTATT_GIT_TOKEN`.
+Nothing with a token touches the shared `/workspace` volume.
 
 **A short claude token per session (#380, ADR 0006 amendment).** No
 claude token is at rest. `laib add werkstatt` mints `LAIB_WERKSTATT_TOKEN`
@@ -152,26 +138,6 @@ A change of the value restarts the container and with it every session.
 `scripts/boot-werkstatt.sh` checks the windows after the first start, a
 restart and an image update.
 
-**pi in the browser (#384).** As ServiceBay's `pi-web` did, the dev
-container serves pi-web-ui at `pi.<domain>`. The route is `exposure:
-public`, `auth: two_factor`, `group: admins`; pi-web-ui has no login of its
-own, so Authelia is the whole gate. Inside the container it listens on 8791,
-the host publishes that on its loopback only (`lan: false`), and pi-web-ui
-answers no Host but `pi.<domain>`. `werkstatt-pi-web` (werkstatt/piweb.sh)
-starts it as `dev` with its own agent dir `~/.pi/web`: the laib-llama
-extension in `settings.json` (the lease's catalogue, model choice in the web
-UI's picker), the guide as `APPEND_SYSTEM.md`, and Laib in `mcp.json` as
-the **pi** hand (`LAIB_PI_TOKEN`, also for `laib` in pi's shell). Only those
-keys are written; what the web UI saved stays. The sessions, settings and
-chats live in the kept home (`~/.pi/web`, `~/.pi-web`). The entrypoint
-restarts pi-web-ui when it ends. Compared with pi-web: sessions, model
-choice, files and terminal are there. Taking the GPU lease from the browser
-is not: a model the standing mode does not allow answers "Modell nicht
-erlaubt", and the coding preset stays the autoloop's. `pi` and the
-Claude sessions run under the same uid `dev`, so the hands are kept apart
-by environment, not by the kernel. The job `werkstatt-e2e/model` runs a
-chat through the web UI's websocket against a fake model.
-
 **The home is kept (#241).** `/home/dev` is the data path
 `${DATA_DIR}/werkstatt/home`: Claude Code's sessions and settings
 (`~/.claude`, `~/.claude.json`), dotfiles, shell history, git config —
@@ -193,8 +159,7 @@ entrypoint writes none into the home. What lands there in clear is what
 a person logs into themselves: Claude Code's own login after `claude
 /login` (`~/.claude/.credentials.json`), `gh auth login`'s token
 (`~/.config/gh/hosts.yml`); the entrypoint makes both dev's and 0600 at
-every start. The autoloop has no home of its own on disk: pi's hand stays
-apart (#44).
+every start.
 
 **Which Claude login (#498).** Remote Control needs Claude Code's own
 claude.ai login. `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) outranks
@@ -217,11 +182,10 @@ git pushes with gh's login. `user.name` and `user.email` are in the kept
 `~/.gitconfig`.
 
 **Small programs (#262).** The Werkstatt builds the household's own small
-programs and deploys them under their own `<name>.<domain>`. Both agents
+programs and deploys them under their own `<name>.<domain>`. The agents
 read one guide, `werkstatt/guide/` in this repo and `/opt/werkstatt/guide/`
 in the image: Claude Code as its managed CLAUDE.md
-(`/etc/claude-code/CLAUDE.md`), pi appended to its system prompt by the `pi`
-wrapper. `apps.md` covers the path from a wish to a checked route, and
+(`/etc/claude-code/CLAUDE.md`), the lane `qwen` in its SOUL. `apps.md` covers the path from a wish to a checked route, and
 `templates.md` covers the template contract and the login order.
 The mechanics are one command, `laib-app`:
 
@@ -281,7 +245,7 @@ holds the two equal), installed from the git tag into `/opt/hermes`.
   then written on the card. It takes the GPU lease (`MODEL_LEASE`) for that
   preset as the holder `werkstatt`, renews and returns it; the household's
   preset runs without one. **No fallback** (owner 2026-12-05): while the
-  GPU is someone else's, pi's window on another model, or the model loads,
+  GPU is someone else's or the model loads,
   the worker waits, says once on the card „Wartet auf die Grafikkarte —
   Qwen 4, belegt von … bis …“ and keeps its run alive with Hermes'
   heartbeat; a model switched on the card meanwhile is taken at once, a

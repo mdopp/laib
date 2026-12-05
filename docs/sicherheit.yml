@@ -197,12 +197,12 @@ schichtregeln:
       - eigene Anmeldung oder Authelia; öffentlich nur per Karte
       - "als Plugin in Homes nur über den Vertrag: Name, Symbol, Link, Karte, Aufgaben"
       - keine Familiendaten ohne Dienstkonto beim Baustein
-  - titel: Agenten (Claude, Operator, pi)
+  - titel: Agenten (Claude, Operator, die Arbeiter am Auftragsbrett)
     punkte:
       - schlagen vor, wenden nur im Rahmen ihrer Stufe an
       - "private Dienste: Einblick-Karte, eine Stunde, je Dienst"
       - "Tresor: nie"
-      - "Automationen in Home Assistant (claude, pi): nur über laib automat zum Automaten des Boten, ohne eigenen Schlüssel; jede Änderung erst mit dem Code, den der Besitzer im Gespräch nennt (homes ADR 0004 §3). Der Code geht über den Boten an den Besitzer (notify.person), nie in die Antwort: das Modell sieht ihn nicht und kann sich nicht selbst bestätigen; geht er nicht hinaus, wird nichts vorgemerkt (#1284). Das Journal nennt jede bestätigte Änderung und die Hand"
+      - "Automationen in Home Assistant (claude): nur über laib automat zum Automaten des Boten, ohne eigenen Schlüssel; jede Änderung erst mit dem Code, den der Besitzer im Gespräch nennt (homes ADR 0004 §3). Der Code geht über den Boten an den Besitzer (notify.person), nie in die Antwort: das Modell sieht ihn nicht und kann sich nicht selbst bestätigen; geht er nicht hinaus, wird nichts vorgemerkt (#1284). Das Journal nennt jede bestätigte Änderung und die Hand"
       - "geplant: Auftrag mit Rahmen statt Einblick plus Budget (#1237)"
 
 wasPassiert:

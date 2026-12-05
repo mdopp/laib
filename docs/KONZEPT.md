@@ -20,12 +20,11 @@ written down.
 | **Stimme** | the Wyoming set Assist speaks: wake word, Whisper, the Martin voice (ADR 0015); the wake word is a pretrained one, box.yml `wakeword` („Okay Nabu“ by default, ADR 0030) | household registry | templates |
 | **Frage** | search + summary for "was ist …": Assist's conversation agent and a Bote tool | household registry (~300 lines) | template `frage` |
 | **llama** | the model role: router, policy proxy, lease, embeddings (ADR 0011) | `mdopp/laib` template | template `llama` |
-| **Werkstatt** | where things get built: the Auftragsbrett (Hermes Kanban, one card per wish, ADR 0038) and its workers (Qwen 4 on the box first, Claude Code as escalation lane), pi until a worker passes its trial, autoloop, tickets, transcripts | `mdopp/laib` `werkstatt/` | template `werkstatt` |
+| **Werkstatt** | where things get built: the Auftragsbrett (Hermes Kanban, one card per wish, ADR 0038) and its workers (Qwen 4 on the box first, Claude Code as escalation lane), tickets, transcripts; pi and its autoloop are retired (ADR 0038 §3) | `mdopp/laib` `werkstatt/` | template `werkstatt` |
 | **Household registry** | every template the family uses, one Git repo with `laib template lint` in CI | `mdopp/laib-templates` | files |
 
 Retired: ServiceBay (one migration), Solaris as an agent (its memory lives
-on in Homes), the speaker-identity gatekeeper, pi-web as a separate
-surface, the web chat as a primary surface.
+on in Homes), the speaker-identity gatekeeper, pi and its web page (ADR 0038 §3), the web chat as a primary surface.
 
 ## Division of labour
 
@@ -38,7 +37,7 @@ surface, the web chat as a primary surface.
 | Talk with the family, answer, tell the admin of a proposal (deciding is the Inbox's, #778) | Bote | Signal; Sprechen field; cards in Homes |
 | Switch, time, play, answer "was ist" by voice | Home Assistant Assist + Stimme + Frage | the speaker answers; no LLM for intents |
 | Show state, switch by tap, pin favorites | Homes + Homes-Android | pages, widgets, tile |
-| Build a template, a migration, a fix nobody has | Werkstatt: pi first, Claude for the hard ones | PR to the household registry; human merges |
+| Build a template, a migration, a fix nobody has | Werkstatt: the Auftragsbrett's lane `qwen` first, the Claude lane for the hard ones (ADR 0038) | PR to the household registry; human merges |
 | Decide the irreversible | the human | the Inbox (behind Authelia's second factor) or the host shell: remove, reboot, public route, money, external secrets (#778) |
 | Keep the knowledge | the journal (facts), the Homes memory (household), the Laib docs and ADRs (decisions), the Werkstatt transcripts (how) | all searchable |
 
@@ -49,7 +48,7 @@ surface, the web chat as a primary surface.
 | resident | family through Homes | read | see status cards | change the box |
 | bote | the Bote | read + propose | read box state and journal; propose; everything in the house via HA; Frage; escalate, which lands with the owner as a Box-Aufgabe (#863) | approve; file a ticket in a repo |
 | ops | the Operator | apply | all of class 1 and 2 (ADR 0013) inside the envelope | remove, reboot, public routes, secrets, tokens |
-| pi | the Werkstatt's local coder, retired once a board worker passes the same trial (ADR 0038) | propose | propose template updates and values | apply |
+| pi | nobody: the Werkstatt's local coder is retired (ADR 0038 §3), the kernel's hand follows | propose | propose template updates and values | apply |
 | claude | Claude in the Werkstatt | apply, TTL | everything ops may, plus writing templates and migrations | class 3 |
 | human | you, in the Inbox or on the host shell | destroy | everything | — |
 
@@ -93,8 +92,8 @@ claude) may approve a proposal that is not human-class and not its own
   Journal. Also as cards on Homes's Box page: Operator "was ich gerade tue",
   Was läuft by purpose, Werkstatt tickets, Wakeword training, resident
   onboarding against LLDAP.
-- **Werkstatt** `dev.<domain>` and the Claude Code mobile app: watch pi and
-  Claude work, take over, build yourself.
+- **Werkstatt** `dev.<domain>` and the Claude Code mobile app: watch the Auftragsbrett's
+  workers and Claude work, take over, build yourself.
 - **Host shell as `core`:** the human hand; `laib` with every verb.
 
 ### Agents
@@ -112,10 +111,9 @@ claude) may approve a proposal that is not human-class and not its own
   with `laib context`; answers come back as PRs, journal lines and, via
   the Bote, on Signal.
 - **Auftragsbrett workers (ADR 0038):** cards on the board in the Werkstatt; Qwen 4 on the box first, Claude Code for what it cannot finish; they end every card with done, a reason or a question, and a change to the box ends in a Laib proposal.
-- **pi:** (until a board worker passes its trial, ADR 0038) Werkstatt tickets labelled `pi:ready`; proposes, never applies;
-  a ticket it cannot finish gets `needs-claude`. Inside the Werkstatt,
-  `laib` is a shell command (laibctl over the MCP, token from a 0600 file)
-  for pi, Claude Code and a human alike.
+- Inside the Werkstatt, `laib` is a shell command (laibctl over the MCP,
+  token from a 0600 file) for Claude Code and a human alike. pi, the local
+  coder that worked `pi:ready` tickets, is retired (ADR 0038 §3).
 
 ### Template authors
 
@@ -151,7 +149,7 @@ holds the card (ADR 0011):
 |---|---|---|
 | household (qwen3.6-35b-a3b, MTP, 131k; owner 2026-10-17, #285) | Operator, Frage, Bote, Homes by default | always resident, the card never switches between them |
 | qwen3.6-35b-a3b (MTP, 131k), window `full` | Bote for hard questions, long documents | text waits happily two seconds |
-| qwen3.8-27b, window `full` | Werkstatt (pi) | the window is a timer; the Bote can propose to move it ("heute Filmabend") |
+| qwen4-35b-a3b (or a card's own preset), under the lease | Werkstatt (the Auftragsbrett's lane `qwen`, ADR 0038) | the window is a timer; the Bote can propose to move it ("heute Filmabend") |
 | gemma-4-12b, window `shared` | foundry-chronicle | fits beside the voice stack |
 
 Consumers ask the lease for a preset; the windows are named for what they
@@ -196,7 +194,7 @@ duplication a HINWEIS on the card. Nothing installs itself.
 ## What is gone, in one list
 
 ServiceBay's dashboard and 64 tools · Solaris the agent, its soul, skills,
-sessions and chat · the speaker-identity gatekeeper · pi-web as a surface
+sessions and chat · the speaker-identity gatekeeper · pi and pi-web
 · the Verlauf page (your Signal history is the Verlauf) · the model lease
 inside Solaris · Nginx Proxy Manager · 28 JSON stores · a second agent
 runtime for voice (Hermes serves text only, as stock).

@@ -31,8 +31,8 @@ if [ -n "${WERKSTATT_SSH_PASSWORD:-}" ]; then
   echo "dev:${WERKSTATT_SSH_PASSWORD}" | chpasswd
 fi
 # Tokens live in this container's own tmpfs (/run/laib, Tmpfs= in the unit),
-# never on the shared /workspace volume: the dev container and the autoloop
-# each keep their own hand and their own GitHub token (#44).
+# never on the shared /workspace volume: the dev container and the Claude
+# lane each keep their own tokens (#44).
 mkdir -p /run/laib && chmod 700 /run/laib && chown dev:dev /run/laib
 if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
   # Claude Code reads it from the login shell's environment; profile.d is
@@ -52,10 +52,6 @@ fi
 for f in /home/dev/.claude/.credentials.json /home/dev/.config/gh/hosts.yml; do
   if [ -f "$f" ]; then chown dev:dev "$f" "$(dirname "$f")" && chmod 600 "$f" && chmod 700 "$(dirname "$f")"; fi
 done
-if [ -n "${LAIB_TOKEN:-}" ]; then
-  # the autoloop's pi hand as a 0600 file: `laib` (laibctl) and pi read it from there, never from argv
-  printf '%s' "$LAIB_TOKEN" > /run/laib/token && chmod 600 /run/laib/token && chown dev:dev /run/laib/token
-fi
 if [ -n "${LAIB_WERKSTATT_TOKEN:-}" ]; then
   # The dev container holds no claude token (#380): only the werkstatt hand's,
   # which can get one claude token per session. Every Claude session of dev
@@ -77,12 +73,8 @@ elif [ -s /home/dev/.config/gh/hosts.yml ]; then
   # no PAT for this container: git pushes with gh's own login, as claude-dev did (#498)
   su dev -c "gh auth setup-git" || echo "werkstatt: WARNING: gh auth setup-git failed, git push asks for a user" >&2
 fi
-# the guide's skills where pi and Claude Code look, from this image (#394)
+# the guide's skills where Claude Code looks, from this image (#394)
 su dev -c "werkstatt-skills" || echo "werkstatt-skills failed: the agents start without the guide's skills"
-if [ "${WERKSTATT_ROLE:-ssh}" = "autoloop" ]; then
-  # the second container of the pod: pi works tickets, same /workspace
-  exec su dev -c "python3 /opt/werkstatt/autoloop.py"
-fi
 if [ "${WERKSTATT_ROLE:-ssh}" = "claudelane" ]; then
   # ADR 0038: Claude Code works the Auftragsbrett's claude cards, one at a time
   # the board is shared with Hermes' uid 10000 through the group brett (ADR 0038, werkstatt-brett):
@@ -90,24 +82,10 @@ if [ "${WERKSTATT_ROLE:-ssh}" = "claudelane" ]; then
   werkstatt-brett teilen >/dev/null || echo "werkstatt: the Auftragsbrett's folder is not all the group's" >&2
   exec su dev -c "umask 002; exec python3 /opt/werkstatt/claudelane.py"
 fi
-# pi in the browser (#384, werkstatt-pi-web), on pi.<domain> behind Authelia.
-# Its values go to a 0600 file in this tmpfs, never on argv or into the
-# home: the domain, the model, and the pi hand (also for `laib` in pi's
-# shell). Kept running: a pi-web-ui that died must not leave pi.<domain> dark.
-if [ -n "${WERKSTATT_DOMAIN:-}" ] && [ -n "${LAIB_PI_TOKEN:-}" ]; then
-  printf '%s' "$LAIB_PI_TOKEN" > /run/laib/pi-token
-  printf 'WERKSTATT_DOMAIN=%q\nMODEL_URL=%q\nMODEL_KEY=%q\nLAIB_TOKEN=%q\n' "$WERKSTATT_DOMAIN" "${MODEL_URL:-}" "${MODEL_KEY:-}" "$LAIB_PI_TOKEN" > /run/laib/pi-web.env
-  chmod 600 /run/laib/pi-token /run/laib/pi-web.env && chown dev:dev /run/laib/pi-token /run/laib/pi-web.env
-  (while true; do
-    su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin bash -lc werkstatt-pi-web" \
-      || echo "werkstatt: WARNING: pi-web-ui ended, starting it again in 5s" >&2
-    sleep 5
-  done) &
-fi
 # The Auftragsbrett (ADR 0038, werkstatt-brett): the board folder shared with the Bote's Hermes
 # (uid 10000) made the group 10000's again (dev is a member), then this container's Hermes gateway,
 # which owns the board's dispatcher and starts the lane qwen's workers. Its values go to a 0600 file
-# in this tmpfs, never on argv; the gateway runs as dev with umask 002, kept running like pi-web.
+# in this tmpfs, never on argv; the gateway runs as dev with umask 002, kept running: started again when it ends.
 if [ -d /auftragsbrett ]; then
   werkstatt-brett teilen >/dev/null || echo "werkstatt: WARNING: the Auftragsbrett's folder is not shared with the Bote (werkstatt-brett teilen)" >&2
   printf 'MODEL_URL=%s\nMODEL_KEY=%s\nMODEL_LEASE=%s\nBRETT_PRESET=%s\n' "${MODEL_URL:-}" "${MODEL_KEY:-}" "${MODEL_LEASE:-}" "${BRETT_PRESET:-}" > /run/laib/brett.env

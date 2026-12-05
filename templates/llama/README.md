@@ -25,7 +25,7 @@ units reading `voice-device.env`, and the 1.3 s turn.
 | `register_http_check` against ServiceBay's API | `health:` in laib.yml |
 | `set_voice_device` (voice stack to CPU in heavy modes) | the lease itself: a window with `voice: cpu` writes `voice-device.env` in its folder, and laib's `pause --restart` restarts the voice units |
 
-Consumers: the Werkstatt's pi and
+Consumers: the Werkstatt's Auftragsbrett workers and
 foundry-chronicle. All address `127.0.0.1:<PORT>` from host services and
 `host.containers.internal:<PORT>` from isolated pods (ServiceBay ADR 0007).
 
@@ -105,8 +105,8 @@ foundry-chronicle. All address `127.0.0.1:<PORT>` from host services and
   tag and digest, apply, and check that every preset loads.
 - **No thinking by default (#501).** Every preset renders `reasoning = off`
   into `presets.ini` (llama.cpp's `--reasoning off`: the server's template
-  default becomes `enable_thinking=false`), so Frage, the Operator, pi and
-  Homes answer without a thinking pass none of them asked for. A preset
+  default becomes `enable_thinking=false`), so Frage, the Operator, the
+  Werkstatt's workers and Homes answer without a thinking pass none of them asked for. A preset
   opts in with `"thinking": true` in `presets.json`. A request that wants
   thinking says so: `chat_template_kwargs: {enable_thinking: true}`
   overrides the server default per request (the Bote's `/model denken`).

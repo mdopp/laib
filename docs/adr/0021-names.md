@@ -69,7 +69,7 @@ which kind of name goes where.
 | log review | the daily `durchsicht` skill: the units' error lines grouped by pattern in its script, real errors told from noise by content, only new, recurring or growing patterns shown to the model, each first checked as a person would (planned stop, over, resolved); *Protokoll-Durchsicht* on the pages | `skills/durchsicht/` (#550, #551, #839, #975) |
 | maintenance marker | an action's announcement before it stops or starts services on purpose: what it acts on, their dependents, who, until when; cleared at its end, a red finding past its until; what „planned“ means for diag and the skills | `internal/apply/marker.go`, `LAIB_HOME/markers/`, verb `laib planned` (#978) |
 | outcome | what came of a proposal, recorded by laib: effective, no effect, rolled back, rejected with the owner's reason, later (a free „nicht jetzt“), applied (nothing to measure) | the inbox entry's `outcome`, journal verb `outcome` (#544) |
-| Werkstatt | the dev container: Claude Code and pi, and the autoloop that works issues | `templates/werkstatt`, `werkstatt/` |
+| Werkstatt | the dev container: Claude Code, and the Auftragsbrett's lanes that work its cards (ADR 0038) | `templates/werkstatt`, `werkstatt/` |
 | Bote | the agent people write to, on Signal and in Homes's Sprechen field | `templates/bote` (ADR 0016) |
 | Hermes | the upstream agent the Bote is built from, as stock | container `bote-hermes` |
 | Automat | Home Assistant automations as a Bote tool | `automat/`, container `bote-automat`, tool `automat` |

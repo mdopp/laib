@@ -1,11 +1,9 @@
 [Unit]
-Description=Werkstatt — the one place where agents build (Claude Code, pi, repos)
+Description=Werkstatt — the one place where agents build (Claude Code, Hermes, repos)
 
 [Container]
 Image=${IMAGE}
 PublishPort=${SSH_PORT}:22
-# pi in the browser (#384): the host's loopback only, Caddy and Authelia in front
-PublishPort=127.0.0.1:8791:8791
 # quoted: Quadlet splits Environment= on whitespace, and a public key has two spaces
 Environment="WERKSTATT_AUTHORIZED_KEY=${AUTHORIZED_KEY}"
 Environment=WERKSTATT_SSH_PASSWORD=${SSH_PASSWORD}
@@ -21,9 +19,6 @@ Environment=MODEL_LEASE=${MODEL_LEASE}
 Environment=BRETT_PRESET=${BRETT_PRESET}
 Environment=HERMES_KANBAN_HOME=/auftragsbrett
 Environment=HERMES_KANBAN_BOARD=haus
-# the web pi (#384): its hand and the name it answers to
-Environment=LAIB_PI_TOKEN=${LAIB_PI_TOKEN}
-Environment=WERKSTATT_DOMAIN=${DOMAIN}
 # the sessions' permission mode (#898): default asks, bypass does not
 Environment=WERKSTATT_PERMISSION_MODE=${PERMISSION_MODE}
 Volume=${DATA_DIR}/werkstatt/workspace:/workspace:z

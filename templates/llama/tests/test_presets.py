@@ -66,7 +66,7 @@ class Presets(unittest.TestCase):
 
     def test_thinking_is_off_unless_a_preset_opts_in(self):
         """#501: Qwen thought before every answer (17 s instead of 1.8 s on the
-        Kraftwerk) because Frage, the Operator and pi send no
+        Kraftwerk) because Frage, the Operator and the Werkstatt send no
         chat_template_kwargs. The router's default is "off" per preset;
         `"thinking": true` in presets.json is the opt-in. `reasoning` is the
         b11723 flag (`--reasoning off` sets enable_thinking=false as the

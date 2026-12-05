@@ -1,10 +1,11 @@
-"""#394: pi's handbook and skills came from ServiceBay's agent kit, a git
+"""#394: the Werkstatt's handbook and skills came from ServiceBay's agent kit, a git
 checkout ServiceBay refreshed hourly into its own data dir. ServiceBay is
 off and that dir goes after 30 days. The Werkstatt carries the kit itself:
 the guide and its skills are `werkstatt/guide/` in this repo, in the image
 that is rebuilt on every push to main and auto-updated on the box (no
 release, no timer, one source). At every start `werkstatt-skills` links
-each skill where pi (terminal and web) and Claude Code look for skills."""
+each skill where Claude Code looks for skills (pi, which also read them,
+is retired, ADR 0038 §3)."""
 import os, re, subprocess, tempfile, unittest
 from pathlib import Path
 
@@ -27,7 +28,7 @@ class Skills(unittest.TestCase):
             self.assertEqual(f.get("name"), d.name, d)
             self.assertGreater(len(f.get("description", "")), 40, f"{d.name}: the description decides whether an agent opens it")
 
-    def test_the_skills_are_linked_for_pi_and_claude_and_stale_links_go(self):
+    def test_the_skills_are_linked_for_claude_and_stale_links_go(self):
         with tempfile.TemporaryDirectory() as home:
             h = Path(home)
             own = h / ".claude" / "skills" / "mine"
@@ -40,8 +41,7 @@ class Skills(unittest.TestCase):
                 self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
             for d in (p for p in SKILLS.iterdir() if p.is_dir()):
                 self.assertTrue((h / ".claude" / "skills" / d.name / "SKILL.md").is_file(), d.name)
-            for agent in (".pi/agent", ".pi/web"):
-                self.assertEqual(os.readlink(h / agent / "skills" / "laib"), str(SKILLS), agent)
+            self.assertFalse(os.path.lexists(h / ".pi"), "skills linked for the retired pi")
             self.assertFalse(os.path.lexists(h / ".claude" / "skills" / "gone-skill"), "a dropped skill stays linked")
             self.assertTrue((own / "SKILL.md").exists(), "a person's own skill was touched")
 

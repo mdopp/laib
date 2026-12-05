@@ -179,13 +179,6 @@ class Lease(unittest.TestCase):
         lease.give_back()
         self.assertNotIn("DELETE", [m for m, _ in http.calls], "gave back a lease it did not hold")
 
-    def test_the_autoloops_window_is_not_switched_to_another_model(self):
-        http = FakeLease((200, {"state": "ready", "holder": "werkstatt", "model": "full", "alias": "qwen3.8-27b"}))
-        state, why = arbeiter.Lease("http://p", "k", http=http).try_take("qwen4-35b-a3b", "Qwen 4")
-        self.assertEqual(state, "warten")
-        self.assertIn("pi in der Werkstatt", why)
-        self.assertEqual([m for m, _ in http.calls], ["GET"], "a POST would have switched pi's model")
-
     def test_a_loading_model_is_asked_by_get_not_posted_again(self):
         http = FakeLease((200, {"state": "none"}), (202, {"retry_after": 5}), (200, {"state": "preparing", "holder": "werkstatt"}),
                          (200, {"state": "ready", "holder": "werkstatt", "renew_after": 0}))

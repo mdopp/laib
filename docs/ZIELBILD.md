@@ -63,7 +63,8 @@ stays 30 days after migration day.
   Homes's Sprechen field. It is installed on the Kraftwerk with Signal
   registered on a spare landline number, with hand fixes in the state
   (#469).
-- **The Werkstatt** (pi, Claude Code, the autoloop) replaces `claude-dev`
+- **The Werkstatt** (Claude Code and the Auftragsbrett's lanes; pi and its
+  autoloop until their retirement, ADR 0038 §3) replaces `claude-dev`
   and `pi-web` (#402, #405, #407; the rollout check #436 is closed). The
   bridges on ServiceBay units are gone: no `devweb`, `claude-dev` or
   `pi-web` among the services
@@ -71,7 +72,7 @@ stays 30 days after migration day.
 - **The chat is the interface** (owner, 2026-10-19, #441): "Das Interface
   ist jetzt der Chat, das heißt aber nicht, dass die Daten deshalb falsch
   sein dürfen." What ServiceBay showed on web pages comes back as Laib
-  verbs and MCP tools that pi, Claude and the Bote call. Each answer comes
+  verbs and MCP tools that Claude and the Bote call. Each answer comes
   from the rendered or running state (`laib status`, `logs`, `inspect`,
   `look`, `net`, `diag`), never from a guess. A destructive action is
   approved only in Laib's Inbox with two factors; the chat tells about it

@@ -56,11 +56,13 @@ class SessionToken(unittest.TestCase):
         self.run_dir = Path(tempfile.mkdtemp())
         (self.run_dir / "werkstatt-token").write_text("werkstatt-380")
 
-    def laib(self, *args, session=None):
+    def laib(self, *args, session=None, token_file=None):
         env = {k: v for k, v in os.environ.items() if not k.startswith("LAIB_")}
         env.update(LAIB_MCP_URL=self.fake.url, LAIB_RUN_DIR=str(self.run_dir))
         if session:
             env["LAIB_SESSION"] = session
+        if token_file:
+            env["LAIB_TOKEN_FILE"] = str(token_file)
         p = subprocess.run(["python3", str(HERE / "laibctl.py"), *args], env=env, capture_output=True, text=True, timeout=30)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         return p.stdout
@@ -90,10 +92,15 @@ class SessionToken(unittest.TestCase):
         self.assertEqual(self.fake.mints, ["laib", "shell"])
 
     def test_a_hand_file_wins(self):
-        # the autoloop's pi hand (/run/laib/token), the web pi's (LAIB_TOKEN_FILE)
-        (self.run_dir / "token").write_text("pi-380")
-        self.assertIn("as Bearer pi-380", self.laib("status"))
+        # a script's or a test's own hand (LAIB_TOKEN_FILE)
+        (self.run_dir / "hand").write_text("hand-380")
+        self.assertIn("as Bearer hand-380", self.laib("status", token_file=self.run_dir / "hand"))
         self.assertEqual(self.fake.mints, [])
+
+    def test_a_token_file_in_the_tmpfs_is_no_hand_of_its_own(self):
+        # /run/laib/token was the retired autoloop's pi hand (ADR 0038 §3): nothing writes it, nothing reads it
+        (self.run_dir / "token").write_text("pi-380")
+        self.assertIn("as Bearer laib_claude_s1", self.laib("status", session="laib"))
 
 
 class Wiring(unittest.TestCase):

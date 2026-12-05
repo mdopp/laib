@@ -12,12 +12,11 @@ does not do here:
    llama's presets), else the lane's (BRETT_PRESET, qwen4-35b-a3b), which
    is then written on the card. A preset outside the household window takes
    the box's GPU lease (MODEL_LEASE, laib ADR 0011) as the holder
-   `werkstatt`, renewed while the worker runs and given back at the end, as
-   the autoloop does. **No fallback** (owner 2026-12-05: „a card's model is
-   assigned because the card should work with it“): while the lease is
-   someone else's (409), the autoloop's for another preset, or the model is
-   loading, the worker waits, says once on the card who holds the GPU until
-   when, and keeps the run alive (Hermes' heartbeat); a model switched on
+   `werkstatt`, renewed while the worker runs and given back at the end.
+   **No fallback** (owner 2026-12-05: „a card's model is assigned because
+   the card should work with it“): while the lease is someone else's (409)
+   or the model is loading, the worker waits, says once on the card who
+   holds the GPU until when, and keeps the run alive (Hermes' heartbeat); a model switched on
    the card while it waits is taken at once. A model llama does not list
    any more blocks the card with a question; a model the household window
    allows runs without a lease.
@@ -35,7 +34,7 @@ plain HTTP (urllib).
 """
 import json, os, signal, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 
-HOLDER = "werkstatt"               # the service's name, as the autoloop's (laib's lease contract)
+HOLDER = "werkstatt"               # the service's name (laib's lease contract)
 LEASE_TTL_S = 3600
 WAIT_POLL_S = 60                   # how often a waiting worker asks the lease again
 HEARTBEAT_S = 600                  # Hermes reclaims a run whose heartbeat is older than an hour
@@ -105,10 +104,6 @@ class Lease:
         if self.posted == preset and status == 200 and cur.get("holder") == HOLDER:
             body = cur   # our window, its weights loading: GET until ready, never POST again
         else:
-            if not self.posted and status == 200 and cur.get("holder") == HOLDER and cur.get("state") != "none" \
-                    and cur.get("alias") not in ("", preset):
-                # the autoloop (pi) holds the Werkstatt's window for its own preset: a POST would switch its model
-                return "warten", belegt(name, "pi in der Werkstatt (Modell %s)" % cur.get("alias"), uhr(cur.get("expires_at")))
             status, body = self.http(self.url, "POST", self.key, {"model": preset, "ttl_s": LEASE_TTL_S, "holder": HOLDER})
             if status == 409:
                 return "warten", belegt(name, body.get("holder"), uhr(body.get("expires_at")))

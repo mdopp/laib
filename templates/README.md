@@ -61,7 +61,7 @@ home-assistant's post-deploy mints like Homes's and the Bote's (#349),
 | caddy | proxy | host network (the one carve-out), reads `render/caddy/Caddyfile` |
 | auth | sso, identity | Authelia + LLDAP in one pod; pre-start writes configuration.yml and the OIDC key, post-deploy seeds LLDAP |
 | whoami | — | the smallest complete example: route, SSO, OIDC, secret, LAN-blocked port |
-| werkstatt | — | v0 of the one dev container: Claude Code, pi, repos, sshd for the mobile app; Laib as MCP for every session |
+| werkstatt | — | v0 of the one dev container: Claude Code, Hermes (the Auftragsbrett's lanes), repos, sshd for the mobile app; Laib as MCP for every session |
 | bote | — | Hermes as stock with signal-cli: the agent you talk to; config rendered by the hook (ADR 0016) |
 | frage | — | "was ist …": SearXNG + model summary; /ask, /mcp for the Bote, an OpenAI-compatible endpoint, and Ollama's /api/chat for Assist (HA's Ollama integration, #491); pre-start writes SearXNG's settings.yml (ADR 0015) |
 | media | — | Jellyfin for music and video with GPU; the hook finishes the wizard, creates the local admin, registers libraries, logs the family in through LLDAP (read-only bind) with Quick Connect |

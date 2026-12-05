@@ -10,7 +10,7 @@ pulls it, one card at a time, with the board's own CLI:
 
 What carries the design:
 
-  THE LIMITS LIVE HERE, NOT IN THE PROMPT (as the autoloop's). The longest run
+  THE LIMITS LIVE HERE, NOT IN THE PROMPT. The longest run
     is a subprocess timeout; the folder a card may work in is checked before
     the claim and again on the path the claim resolved; Claude never touches
     the board itself, the runner ends every run.

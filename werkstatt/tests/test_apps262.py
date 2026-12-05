@@ -475,12 +475,10 @@ class WorkspaceIsDevs(unittest.TestCase):
 
 
 class TheGuide(unittest.TestCase):
-    def test_both_agents_read_it(self):
+    def test_claude_code_reads_it(self):
         cf = (HERE / "Containerfile").read_text()
         self.assertIn("COPY guide/AGENTS.md /etc/claude-code/CLAUDE.md", cf)   # Claude Code's managed CLAUDE.md on Linux
         self.assertIn("COPY guide /opt/werkstatt/guide", cf)
-        self.assertIn('--append-system-prompt "$GUIDE"', (HERE / "pi").read_text())
-        self.assertIn("/opt/werkstatt/guide/AGENTS.md", (HERE / "pi").read_text())
 
     def test_the_image_carries_what_the_guide_prescribes(self):
         cf = (HERE / "Containerfile").read_text()

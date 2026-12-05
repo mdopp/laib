@@ -23,8 +23,8 @@ layer (ADR 0010).
 - **The agent is the operator; Laib is its hands, memory and safety net.**
   Laib has no LLM code. The Operator, the box's admin agent, watches, looks
   inside containers, corrects and reports; the Bote talks with the family;
-  the coding agents in the Werkstatt (pi,
-  Claude Code) build what is missing. All speak the same CLI, exposed as
+  the coding agents in the Werkstatt (the Auftragsbrett's
+  Hermes workers, Claude Code) build what is missing. All speak the same CLI, exposed as
   MCP. Every action is journaled and reversible: snapshot before, verify
   after, rollback on red, a budget against loops. Only the irreversible
   waits for a human (ADR 0013).
@@ -391,7 +391,7 @@ notify/              laib-notify, a container on a rendered timer (ADR 0027): th
 skills/              the Operator's built-in skills, a folder each: skill.yml, embedded in laib like the templates, and run.py, run in the Operator's image (ADR 0023, #839)
 templates/           built-in templates (Quadlet files + laib.yml + hooks)
 usb/                 the box's Butane and the live-install scripts laib-stick embeds
-werkstatt/           the dev image: repos, pi, Claude Code, autoloop
+werkstatt/           the dev image: repos, Claude Code, Hermes and the Auftragsbrett's lanes
 druck/               the print server's image: CUPS, cups-filters, avahi and the bundled printer drivers (templates/druck)
 qmd/                 the memory library's image: qmd as released, CPU only (#195), served by the Vermittler (#198)
 scripts/             install-box.sh, e2e.sh, loc.sh, ratchet.py, drift.sh, architektur.sh, c4.sh (scripts/c4: the overview pages and their gate)

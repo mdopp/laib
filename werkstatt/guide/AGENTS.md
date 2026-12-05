@@ -31,8 +31,8 @@ ripgrep, dig, openssl, vi, nano, tmux, podlet, a headless Chromium
 (`laib-app look <url> --phone`: screenshot and console, `laib-app mermaid
 in.mmd out.svg`; a repo's own Playwright finds its libraries); `laib`
 (Laib's MCP as a command; `laib` alone lists what your token may call),
-`laib-app`, Claude Code and pi (pi talks to the box's own model; while somebody else holds
-the GPU, the model proxy answers who and until when).
+`laib-app`, Claude Code and Hermes (the Auftragsbrett's workers talk to the box's own model;
+while somebody else holds the GPU, the model proxy answers who and until when).
 No podman: images are built by the repo's CI and published to ghcr.
 
 ## What to read for a task
@@ -75,8 +75,8 @@ No podman: images are built by the repo's CI and published to ghcr.
   change that adds an account model, such a key or such a flow updates
   it in the same PR.
 - **How to check, measure and ask:** the skills in
-  `/opt/werkstatt/guide/skills/` (pi and Claude Code load them by their
-  description): a probe that cannot fail, a deployment you have looked at,
+  `/opt/werkstatt/guide/skills/` (Claude Code and the Auftragsbrett's
+  workers load them by their description): a probe that cannot fail, a deployment you have looked at,
   a measurement with its limits, a gate by place or effect, how to put a
   decision to the owner.
 - **What ServiceBay did** (the old system; the comparison every

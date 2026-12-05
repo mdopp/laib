@@ -10,7 +10,7 @@ ROOT = HERE.parent
 TPL = ROOT / "templates" / "werkstatt"
 # the entrypoint's absolute paths, moved under a temp root
 PATHS = ("/home/dev", "/run/laib", "/etc/profile.d", "/etc/ssh/keys", "/opt/werkstatt/home-seed", "/usr/sbin/sshd")
-SECRETS = {"CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat01-canary241", "LAIB_TOKEN": "lb_canary241",
+SECRETS = {"CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat01-canary241", "LAIB_WERKSTATT_TOKEN": "lb_canary241",
            "WERKSTATT_GIT_TOKEN": "github_pat_canary241", "WERKSTATT_SSH_PASSWORD": "pw-canary241"}
 
 
@@ -143,10 +143,6 @@ class Template(unittest.TestCase):
         self.assertTrue(backup["${DATA_DIR}/werkstatt/home"], "the home is in the backup")
         self.assertTrue(backup["${DATA_DIR}/werkstatt/ssh-host-keys"], "the host keys are in the backup")
         self.assertFalse(backup["${DATA_DIR}/werkstatt/cache"], "caches are rebuilt, not backed up")
-
-    def test_the_autoloop_does_not_share_the_home(self):
-        # pi's container keeps its own hand (#44); one ~/.claude.json, one writer
-        self.assertNotIn("/home/dev", self.volumes("werkstatt-autoloop.container").values())
 
     def test_package_caches_live_under_the_cache(self):
         cf = (HERE / "Containerfile").read_text()

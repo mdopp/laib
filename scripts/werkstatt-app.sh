@@ -30,7 +30,7 @@ ROOTCA="$DATA/caddy/data/caddy/pki/authorities/local/root.crt"
 PIDS=()
 cleanup() {
   for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
-  systemctl --user stop hallo.service werkstatt.service werkstatt-autoloop.service auth-pod.service caddy.service 2>/dev/null || true
+  systemctl --user stop hallo.service werkstatt.service werkstatt-claudelane.service auth-pod.service caddy.service 2>/dev/null || true
   podman rm -f laib-app-registry >/dev/null 2>&1 || true
   rm -f "$REGCONF"
 }
@@ -78,9 +78,7 @@ for _ in $(seq 30); do curl -fsS http://127.0.0.1:5900/ready >/dev/null 2>&1 && 
 say "the Werkstatt, installed by laib with this commit's image"
 podman build -q -t "$REG/laib-werkstatt:e2e" "$ROOT/werkstatt" >/dev/null
 podman push -q "$REG/laib-werkstatt:e2e"
-tok() { L token mint "$1" --note "e2e #262" --json | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])'; }
-tok pi | L secret set LAIB_PI_TOKEN >/dev/null
-for s in CLAUDE_CODE_OAUTH_TOKEN WERKSTATT_GIT_TOKEN WERKSTATT_PI_GIT_TOKEN; do printf 'canary262-%s' "$s" | L secret set "$s" >/dev/null; done
+for s in CLAUDE_CODE_OAUTH_TOKEN WERKSTATT_GIT_TOKEN; do printf 'canary262-%s' "$s" | L secret set "$s" >/dev/null; done
 L add werkstatt "IMAGE=$REG/laib-werkstatt:e2e" "e2e #262" >/dev/null || fail "laib add werkstatt exit $?"
 for _ in $(seq 30); do podman exec systemd-werkstatt test -r /run/laib/werkstatt-token 2>/dev/null && break; sleep 2; done
 podman cp "$ROOTCA" systemd-werkstatt:/tmp/caddy-root.crt && podman exec systemd-werkstatt chmod 644 /tmp/caddy-root.crt
@@ -88,7 +86,7 @@ podman cp "$ROOTCA" systemd-werkstatt:/tmp/caddy-root.crt && podman exec systemd
 say "agent: the toolbox, the guide, Laib over MCP"
 agent <<'SH' || fail "the Werkstatt's toolbox"
 set -euo pipefail
-for t in git gh go gofmt node npm python3 gcc make jq curl rg dig openssl vi nano tmux podlet laib laib-app claude pi; do command -v "$t" >/dev/null || { echo "missing: $t"; exit 1; }; done
+for t in git gh go gofmt node npm python3 gcc make jq curl rg dig openssl vi nano tmux podlet laib laib-app claude hermes; do command -v "$t" >/dev/null || { echo "missing: $t"; exit 1; }; done
 python3 -m venv /tmp/venv && /tmp/venv/bin/pip --version >/dev/null
 go version; podlet --version
 test -s /etc/claude-code/CLAUDE.md && grep -q "laib-app check" /etc/claude-code/CLAUDE.md   # Claude Code's managed CLAUDE.md
@@ -201,18 +199,5 @@ grep -qF '<h1>Hallo, core!</h1>' <<<"$body" || fail "hallo behind the login answ
 body="$(curl -fsS -H 'Remote-User: mallory' "http://127.0.0.1:$PORT/")"
 grep -qF '<h1>Hallo!</h1>' <<<"$body" || fail "hallo trusts Remote-User without the proxy secret: $body"
 L journal --since 1h | grep -E 'propose|approve' | tail -6 || true
-say "pi in the browser (#384): on the host's loopback, through Caddy only for admins with two factors"
-for _ in $(seq 60); do curl -fsS -H "Host: pi.$DOMAIN" http://127.0.0.1:8791/api/health >/dev/null 2>&1 && break; sleep 2; done
-curl -fsS -H "Host: pi.$DOMAIN" http://127.0.0.1:8791/api/health || fail "pi-web-ui does not answer on the host's loopback"
-echo
-LANIP="$(hostname -I | awk '{print $1}')"
-if curl -s -m 5 -o /dev/null -H "Host: pi.$DOMAIN" "http://$LANIP:8791/api/health"; then fail "pi-web-ui answers on $LANIP, past Caddy and Authelia"; fi
-RP=(--resolve "pi.$DOMAIN:443:127.0.0.1" --resolve "auth.$DOMAIN:443:127.0.0.1")
-code="$(curlc "${RP[@]}" -o /dev/null -w '%{http_code} %{redirect_url}' "https://pi.$DOMAIN/")"
-echo "pi without a login: $code"
-case "$code" in 30[23]\ https://auth.$DOMAIN/*) ;; *) fail "pi without a login: $code" ;; esac
-code="$(curlc "${RP[@]}" -b "$WORK/jar" -o /dev/null -w '%{http_code} %{redirect_url}' "https://pi.$DOMAIN/")"
-echo "pi with one factor only: $code"
-case "$code" in 30[23]\ https://auth.$DOMAIN/* | 403\ *) ;; *) fail "pi with one factor only: $code (the route wants two)" ;; esac
-echo "werkstatt app test ok: scaffolded, tested, linted, proposed, approved, routed through Caddy behind Authelia, checked; pi behind two factors"
+echo "werkstatt app test ok: scaffolded, tested, linted, proposed, approved, routed through Caddy behind Authelia, checked"
 echo "simulated: GitHub (bare repo), the app's CI (podman build on the runner, local registry), Strato (fake DoH), Let's Encrypt (Caddy's internal CA)"

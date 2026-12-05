@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`laib` inside the Werkstatt: the Laib MCP as a shell command, for pi, for
+"""`laib` inside the Werkstatt: the Laib MCP as a shell command, for
 Claude Code and for a human in the container (the analogue of solarisbay's
 pi_servicebay.py). The token is read from a 0600 file, never from argv.
 
@@ -14,8 +14,8 @@ pi_servicebay.py). The token is read from a 0600 file, never from argv.
   laib --headers            the Authorization header as JSON: Claude Code's
                             headersHelper for the laib MCP server (#380)
 
-Which hand speaks (#380): a hand's own file wins (LAIB_TOKEN_FILE, the web
-pi's; /run/laib/token, the autoloop's pi). Otherwise this is a Claude
+Which hand speaks (#380): a hand's own file wins (LAIB_TOKEN_FILE, as a
+script or a test gives it). Otherwise this is a Claude
 session in the dev container: it holds only the werkstatt hand's token and
 asks Laib for a claude token for its session (laib_session <name>, the name
 from LAIB_SESSION, "shell" outside one), kept 0600 in the tmpfs until ten
@@ -28,7 +28,7 @@ from datetime import datetime, timedelta, timezone
 MAX_WRITE = 8 << 20
 URL = (os.environ.get("LAIB_MCP_URL") or "http://host.containers.internal:5900/mcp").rstrip("/")
 RUN = os.environ.get("LAIB_RUN_DIR") or "/run/laib"   # this container's own tmpfs (#44)
-TOKEN_FILE = os.environ.get("LAIB_TOKEN_FILE") or RUN + "/token"
+TOKEN_FILE = os.environ.get("LAIB_TOKEN_FILE") or ""
 MARGIN = timedelta(minutes=10)
 # input a flag carries: with one of these the command's input is given, so
 # stdin is not read (#1291: `automat schreiben --yaml` hung on an open stdin)

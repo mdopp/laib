@@ -4,12 +4,8 @@ AUTHORIZED_KEY: ""
 SSH_PASSWORD: !secret WERKSTATT_SSH_PASSWORD
 CLAUDE_TOKEN: !secret CLAUDE_CODE_OAUTH_TOKEN
 WERKSTATT_TOKEN: !secret LAIB_WERKSTATT_TOKEN
-LAIB_PI_TOKEN: !secret LAIB_PI_TOKEN
 GIT_TOKEN: !secret WERKSTATT_GIT_TOKEN
-PI_GIT_TOKEN: !secret WERKSTATT_PI_GIT_TOKEN
 PERMISSION_MODE: default                # default | bypass (#898): bypass runs the Claude sessions without asking, the owner's risk
 BRETT_PRESET: qwen4-35b-a3b             # the Auftragsbrett's lane qwen (ADR 0038): the preset its workers lease; busy or refused, they run on the household's
-AUTOLOOP_ENABLED: "false"
-AUTOLOOP_REPOS: mdopp/laib               # templates are built in; a registry repo is #24's decision
 CLAUDELANE_ENABLED: "false"              # ADR 0038: Claude Code works the Auftragsbrett's claude cards
 CLAUDELANE_MAX_RUN_S: "7200"             # the longest run of one card; its claim lasts 10 minutes longer

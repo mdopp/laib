@@ -104,5 +104,5 @@ speakers through Music Assistant and Home Assistant.
 Each port is mechanical: the contract comes from `variables.json` and the
 backup annotation, `podlet` or the existing Pod YAML gives the units, the ServiceBay `post-deploy.py`
 becomes the hook (what it did for proxy/OIDC/credentials is rendered by
-Laib and falls away). The Werkstatt's autoloop can work these as tickets
+Laib and falls away). The Werkstatt's Auftragsbrett can work these as cards
 once the registry repo exists.

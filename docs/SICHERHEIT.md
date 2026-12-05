@@ -133,7 +133,6 @@ Jede Route jeder Vorlage, aus `templates/*/laib.yml`. „Heimnetz“ heißt zu H
 | caldav.&lt;domain&gt; | `radicale` | 1 | Heimnetz | eigene Anmeldung (geprüft an `/homes/`) | — |
 | reitti.&lt;domain&gt; | `reitti` | 1 | Heimnetz | eigene Anmeldung (OIDC über Authelia) | — |
 | vault.&lt;domain&gt; | `vaultwarden` | 1 | Heimnetz | eigene Anmeldung (OIDC über Authelia) | — |
-| pi.&lt;domain&gt; | `werkstatt` | 0 | Heimnetz | Authelia, zwei Faktoren | nur Gruppe `admins` |
 | whoami.&lt;domain&gt; | `whoami` | 0 | Heimnetz | Authelia, ein Faktor | nur Gruppe `family` |
 
 ### Direkte Ports im Heimnetz
@@ -213,7 +212,7 @@ Nur die Namen, aus `secrets:` jeder `laib.yml`; die Werte liegen nur in `secrets
 | `stimme` | — | `STIMME_HA_TOKEN` (kann fehlen) |
 | `usage-metrics` | `USAGE_METRICS_TOKEN` | — |
 | `vaultwarden` | `VAULTWARDEN_ADMIN_TOKEN` | `VAULTWARDEN_LDAP_PASSWORD` |
-| `werkstatt` | `WERKSTATT_SSH_PASSWORD` | `CLAUDE_CODE_OAUTH_TOKEN` (trägt der Besitzer ein), `LAIB_WERKSTATT_TOKEN` (Token der Hand `werkstatt`), `LAIB_PI_TOKEN`, `WERKSTATT_GIT_TOKEN` (trägt der Besitzer ein), `WERKSTATT_PI_GIT_TOKEN` (trägt der Besitzer ein) |
+| `werkstatt` | `WERKSTATT_SSH_PASSWORD` | `CLAUDE_CODE_OAUTH_TOKEN` (trägt der Besitzer ein), `LAIB_WERKSTATT_TOKEN` (Token der Hand `werkstatt`), `WERKSTATT_GIT_TOKEN` (trägt der Besitzer ein) |
 | `whoami` | `WHOAMI_TOKEN` | — |
 
 ## Pro Schicht: was gilt
@@ -255,12 +254,12 @@ Nur die Namen, aus `secrets:` jeder `laib.yml`; die Werte liegen nur in `secrets
 - als Plugin in Homes nur über den Vertrag: Name, Symbol, Link, Karte, Aufgaben
 - keine Familiendaten ohne Dienstkonto beim Baustein
 
-**Agenten (Claude, Operator, pi)**
+**Agenten (Claude, Operator, die Arbeiter am Auftragsbrett)**
 
 - schlagen vor, wenden nur im Rahmen ihrer Stufe an
 - private Dienste: Einblick-Karte, eine Stunde, je Dienst
 - Tresor: nie
-- Automationen in Home Assistant (claude, pi): nur über laib automat zum Automaten des Boten, ohne eigenen Schlüssel; jede Änderung erst mit dem Code, den der Besitzer im Gespräch nennt (homes ADR 0004 §3). Der Code geht über den Boten an den Besitzer (notify.person), nie in die Antwort: das Modell sieht ihn nicht und kann sich nicht selbst bestätigen; geht er nicht hinaus, wird nichts vorgemerkt (#1284). Das Journal nennt jede bestätigte Änderung und die Hand
+- Automationen in Home Assistant (claude): nur über laib automat zum Automaten des Boten, ohne eigenen Schlüssel; jede Änderung erst mit dem Code, den der Besitzer im Gespräch nennt (homes ADR 0004 §3). Der Code geht über den Boten an den Besitzer (notify.person), nie in die Antwort: das Modell sieht ihn nicht und kann sich nicht selbst bestätigen; geht er nicht hinaus, wird nichts vorgemerkt (#1284). Das Journal nennt jede bestätigte Änderung und die Hand
 - geplant: Auftrag mit Rahmen statt Einblick plus Budget (#1237)
 
 ### Ausnahmen: Host-Netz und Label aus (#1166)

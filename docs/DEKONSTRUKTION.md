@@ -56,7 +56,7 @@ Stimme ──▶ Solaris (the agent) ◀── Haus (the surface) ◀── Haus
 | **Haus** | new: `mdopp/haus` | the surface: pages and cards, companion API `/napi`, push, device tokens, favorites, energy, HA state aggregation, the "Sprechen" field that talks to the Bote, the memory library (haus#13) | an agent loop, a model |
 | **Haus app** | new (ADR 0022), successor of `mdopp/solaris-android` | the home-screen widgets and pairing; a live stream for states while the screen is on | a shell around web pages, notices, approvals, its own backend logic |
 | **Bote** | Hermes as stock, template `bote` | the agent you talk to: Signal, the Sprechen field; house, box (read + propose), Frage, memory, approvals as the admin by verified number (ADR 0016) | the voice path, box repairs |
-| **Werkstatt** | `mdopp/laib` (`werkstatt/`) | pi, Claude Code, autoloop, tickets, transcripts | a chat for the family |
+| **Werkstatt** | `mdopp/laib` (`werkstatt/`) | the Auftragsbrett's lanes (Hermes workers, Claude Code; ADR 0038), tickets, transcripts | a chat for the family |
 
 Why this cut holds:
 
