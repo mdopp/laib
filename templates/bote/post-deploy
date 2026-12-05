@@ -187,7 +187,7 @@ PY
   )
   chmod 600 "$H/auftrag-admins.json"
   AUFTRAG="
-Möchte ein Admin, dass die Werkstatt etwas baut oder ändert, sag ihm, er soll die Nachricht mit „Auftrag:“ beginnen: dann wird sie eine Karte auf dem Auftragsbrett, und das Gespräch darüber führt er in der Homes-App. Über einen Auftrag selbst sprichst du hier nicht."
+Möchte ein Admin, dass die Werkstatt etwas baut oder ändert, sag ihm, er soll die Nachricht mit „Auftrag:“ beginnen: dann wird sie eine Karte auf dem Auftragsbrett, zuerst in Besprechung, und das Gespräch darüber führt er in der Homes-App; „Los“ hier schickt sie los, „Auftrag sofort:“ ohne Besprechung. Über einen Auftrag selbst sprichst du hier nicht."
 else rm -rf "$AUF" "$H/auftrag-admins.json"; fi
 PLUGINS="plugins:
   enabled: [$ENABLED]"

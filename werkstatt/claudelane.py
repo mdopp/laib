@@ -50,6 +50,19 @@ What carries the design:
     the runner alternates the kind (needs_input, then untyped) and marks what
     a block means in `metadata.ergebnis` (frage | gescheitert).
 
+  „ANHALTEN“ STOPS CLAUDE (owner 2026-12-05, „Besprechung als Normalfall“).
+    The owner may put a running card back into Besprechung (Hermes'
+    triage) from the Homes app. Hermes ends the run and frees the claim but
+    cannot signal this process (another container), so while Claude runs
+    the runner looks at the card every CLAUDELANE_WATCH_S; once the run is
+    no longer its own, Claude is stopped and the run keeps its session
+    (`sitzung`, `ergebnis` angehalten) for the next „Los“, which resumes it
+    with the brief as it is then.
+
+  THE BRIEF IS THE TASK. A card's body is its brief (Was · Fertig, wenn …
+    · Grenzen), written in the Besprechung with the household model; its
+    comments before the first run are that talk, for reference only.
+
 Never on family data (ADR 0032): the Werkstatt mounts none, and a card whose
 workspace is outside the board's workspaces is refused before it is claimed.
 """
@@ -88,6 +101,9 @@ card above is your order; the folder you run in is the card's workspace.
   under its own name; templates.md: a Laib template; skills/). Its rules hold:
   you propose, Laib changes the box (laib propose, then the owner decides).
 - The card's attachments: {attachments}
+- Your task is the card's body, its brief (Was · Fertig, wenn … · Grenzen).
+  Comments before your first run are the Besprechung that wrote it (the owner
+  and „hausmodell“, the household model): read them for context only.
 - Never read or touch the family's data (laib ADR 0032): a card is no Einblick.
 - Done means the card's acceptance criteria are met and measured.
 - End with the structured answer, its text in German for the owner:
@@ -97,6 +113,10 @@ card above is your order; the folder you run in is the card's workspace.
   ergebnis "gescheitert": the reason and the next step, two sentences.
 """
 RESUME = """\
+The card's brief now (it may have changed since your last run):
+
+{brief}
+
 New messages on the card since your last answer:
 
 {messages}
@@ -131,6 +151,7 @@ def config_from_env(environ=os.environ) -> dict:
         "max_run_s": max_run,
         "ttl_s": max_run + 600,  # the claim outlives the run: the runner ends it, never the TTL
         "heartbeat_s": int(environ.get("CLAUDELANE_HEARTBEAT_S") or 300),
+        "watch_s": int(environ.get("CLAUDELANE_WATCH_S") or 20),
         "interval_s": int(environ.get("CLAUDELANE_INTERVAL_S") or 60),
         "owner": environ.get("CLAUDELANE_OWNER_AUTHOR") or "du",
         "bypass": (environ.get("WERKSTATT_PERMISSION_MODE") or "default") == "bypass",
@@ -218,6 +239,20 @@ def block_kind(show: dict, wanted: str) -> str | None:
     conversation alternates (see the module's docstring)."""
     prev, _ = last_block(show)
     return None if prev == wanted else wanted
+
+
+def still_mine(cfg: dict, card: str, run: int) -> bool:
+    """Is the card still running on this run? False once the owner put it back into Besprechung („Anhalten“)
+    or Hermes took the run back; a board that cannot be read now counts as still ours (looked at again)."""
+    try:
+        con = sqlite3.connect(f"file:{cfg['db']}?mode=ro", uri=True, timeout=10)
+        try:
+            row = con.execute("SELECT status, current_run_id FROM tasks WHERE id = ?", (card,)).fetchone()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return True
+    return row is not None and row[0] == "running" and row[1] == run
 
 
 def set_run_metadata(cfg: dict, card: str, run: int, meta: dict) -> bool:
@@ -317,6 +352,7 @@ def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, sess
             except OSError:
                 pass
             start, timed_out = time.monotonic(), False
+            beat = start
             while True:
                 left = budget - (time.monotonic() - start)
                 if left <= 0:
@@ -324,9 +360,16 @@ def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, sess
                     stop(p)
                     break
                 try:
-                    p.wait(timeout=min(cfg["heartbeat_s"], left))
+                    p.wait(timeout=min(cfg["watch_s"], cfg["heartbeat_s"], left))
                     break
                 except subprocess.TimeoutExpired:
+                    pass
+                if not still_mine(cfg, card, run):   # „Anhalten“: back in Besprechung
+                    jlog("info", "the card left this run; Claude stopped", card=card, run=run)
+                    stop(p)
+                    break
+                if time.monotonic() - beat >= cfg["heartbeat_s"]:
+                    beat = time.monotonic()
                     hermes(cfg, "heartbeat", card, "--note", "Claude arbeitet", card=card, run=run)
         result, compacted, seen = read_stream(out)
     return result, compacted, seen or session, timed_out, p.returncode if p.returncode is not None else -1
@@ -396,7 +439,7 @@ def prompt_for(cfg: dict, card: str, show: dict, resume: bool, since: int, attac
                if int(c.get("created_at") or 0) >= since and c.get("author") != LANE]
         messages = "\n\n".join(f"{c.get('author')}: {c.get('body')}" for c in new) or \
             "(none; the card was put back to you without a message)"
-        return RESUME.format(messages=messages)
+        return RESUME.format(brief=(show.get("task") or {}).get("body") or "(none)", messages=messages)
     rc, ctx, err = hermes(cfg, "context", card)
     if rc != 0:
         raise RuntimeError(f"hermes kanban context: {err.strip()[:300]}")
@@ -466,8 +509,13 @@ def work(cfg: dict, task: dict) -> str:
         prompt = prompt_for(cfg, card, show, False, 0, attachments)
         result, compacted, session, timed_out, rc = run_claude(cfg, card, run, workspace, prompt, session, False,
                                                                attachments, cfg["max_run_s"] - (time.monotonic() - start))
-    ergebnis, text, wahl = answer(cfg, result, timed_out, rc)
     meta = {"kontext": kontext(result, compacted), "sitzung": session, "arbeiter": LANE}
+    if not still_mine(cfg, card, run):
+        # „Anhalten“ (or Hermes took the run back): nothing to end; the session stays for the next „Los“
+        set_run_metadata(cfg, card, run, dict(meta, ergebnis="angehalten"))
+        jlog("info", "card stopped by its owner", card=card, sitzung=session)
+        return "angehalten"
+    ergebnis, text, wahl = answer(cfg, result, timed_out, rc)
     done = finish(cfg, card, run, show, ergebnis, text, wahl, meta)
     jlog("info", "card worked", card=card, ergebnis=done, rc=rc, sitzung=session)
     return done

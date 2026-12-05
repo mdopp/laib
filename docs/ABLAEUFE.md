@@ -514,8 +514,8 @@ Und eine Karte, deren Ordner nicht dem Brett gehört, lehnt die Werkstatt ab, be
 
 ### L-93 „Auftrag: …“ auf Signal wird eine Karte auf dem Auftragsbrett der Werkstatt
 Wenn ein Admin der Box dem Boten im direkten Chat auf Signal schreibt „Auftrag: Bau ein Weltraumspiel“,
-Dann legt der Bote ohne das Sprachmodell eine Karte auf dem Auftragsbrett an und antwortet in einer Zeile: „Auftrag t_… angelegt: „Bau ein Weltraumspiel“ …“ mit dem Link in die Homes-App.
-Und ein Arbeiter der Werkstatt nimmt die Karte auf ihrem Modell (hat sie noch keins: Qwen 4); ist die Grafikkarte belegt, wartet er darauf und sagt das auf der Karte (L-98).
+Dann legt der Bote ohne das Sprachmodell eine Karte auf dem Auftragsbrett an, zuerst in Besprechung (L-100), und antwortet in einer Zeile: „Auftrag t_… ist in Besprechung: „Bau ein Weltraumspiel“ …“ mit dem Link in die Homes-App; mit „Auftrag sofort: …“ geht sie ohne Besprechung los.
+Und nach „Los“ nimmt ein Arbeiter der Werkstatt die Karte auf ihrem Modell (hat sie noch keins: Qwen 4); ist die Grafikkarte belegt, wartet er darauf und sagt das auf der Karte (L-98).
 Und fragt der Arbeiter etwas oder ist er fertig, schreibt der Bote genau eine Zeile in diesen Chat, mit dem Link zur Karte; die Unterhaltung selbst steht in der Homes-App.
 Und endet ein Lauf ohne Abschluss oder Frage, steht auf der Karte, was passiert ist und was als Nächstes zu tun ist.
 Und wer kein Admin ist, in einer Gruppe oder nicht auf Signal schreibt, bekommt einen freundlichen Satz und keine Karte.
@@ -528,7 +528,7 @@ Und Laib hat dabei nichts zu tun: Laib hat keinen Befehl für das Brett, und Hom
 
 ### L-97 Jede Karte arbeitet mit einem Modell, das die Box hat, oder mit Claude
 Wenn ein Admin in der Homes-App oben auf einer Karte auf das Modell tippt,
-Dann sieht er jedes Modell, das das Sprachmodell der Box gerade anbietet, mit einer Zeile, wie viel es sich merken kann und ob es die Grafikkarte mit der Sprache teilt oder sie allein belegt, dazu „Claude Code — die Aufgabe verlässt das Haus“; das jetzige ist abgehakt.
+Dann sieht er jedes Modell, das das Sprachmodell der Box gerade anbietet, mit einer Zeile, wie viel es sich merken kann und ob es die Grafikkarte mit der Sprache teilt oder sie allein belegt, dazu Claude, das die Aufgabe aus dem Haus gibt; das jetzige ist abgehakt.
 Und ein Tipp stellt die Karte um, und die App sagt an Ort und Stelle, was das heißt.
 Und die Tür des Boten nimmt nur ein Modell an, das das Sprachmodell der Box gerade nennt, oder Claude, und nur auf dem Brett „haus“; alles andere lehnt sie mit einem deutschen Satz ab, und an der Karte ändert sich nichts.
 Und hat die Box das Modell einer Karte nicht mehr, sagt die Karte das und fragt, mit welchem es weitergehen soll.
@@ -544,3 +544,11 @@ Und wählt der Owner währenddessen ein anderes Modell oder Claude, gilt das sof
 Wenn ein Arbeiter der Box eine Karte bearbeitet,
 Dann zeigt die Karte in der Homes-App, wie voll sein Gedächtnis ist, gemessen an dem, was das Modell der Karte wirklich fasst (beim Hausmodell 131072), nicht an einer Schätzung.
 Und ändert sich das in der Liste der Modelle, gilt beim nächsten Lauf der neue Wert; antwortet das Sprachmodell gerade nicht, der zuletzt bekannte.
+
+### L-100 Jeder neue Auftrag wird zuerst besprochen, und erst „Los“ schickt ihn an die Arbeit
+Wenn ein Admin in der Homes-App „Was soll die Box tun?“ ausfüllt oder dem Boten „Auftrag: …“ schreibt,
+Dann steht die Karte in Besprechung: kein Arbeiter nimmt sie, und Hermes zerlegt sie nicht.
+Und das Hausmodell antwortet gleich, ohne auf die Grafikkarte zu warten: es fragt nach, schlägt vor, sieht die Anhänge und hält oben auf der Karte einen kurzen Brief aktuell – „Was“, „Fertig, wenn …“, „Grenzen“ –, den der Admin auch selbst ändern kann.
+Und erst „Los“ (in der App neben dem Eingabefeld, oder „Los“ als Antwort im Chat des Boten) gibt die Karte ihrem Arbeiter; sein Auftrag ist der Brief mit den Anhängen, das Gespräch bleibt zum Nachlesen.
+Und „Anhalten“ auf einer laufenden oder fragenden Karte holt sie in die Besprechung zurück: der Arbeiter hört auf, die Karte ist wieder frei, die Grafikkarte auch, und nichts wird als gescheitert vermerkt.
+Und wer sofort will, hält in der App den Senden-Knopf lange oder schreibt „Auftrag sofort: …“.

@@ -9,6 +9,8 @@ of the same kind after an unblock goes to triage.
 
 import importlib.util
 import json
+import threading
+import time
 import os
 import re
 import sqlite3
@@ -84,7 +86,8 @@ with con:
         ws = t["workspace_path"] or str(root / "workspaces" / tid)
         Path(ws).mkdir(parents=True, exist_ok=True)
         con.execute("UPDATE tasks SET status='running', claim_ttl=? WHERE id=?", (int(opt("--ttl")), tid))
-        con.execute("INSERT INTO task_runs (task_id, status, started_at) VALUES (?, 'running', ?)", (tid, now))
+        cur = con.execute("INSERT INTO task_runs (task_id, status, started_at) VALUES (?, 'running', ?)", (tid, now))
+        con.execute("UPDATE tasks SET current_run_id=? WHERE id=?", (cur.lastrowid, tid))
         print(f"Claimed {tid}\nWorkspace: {ws}")
     elif cmd == "context":
         t = task(rest[0])
@@ -179,7 +182,7 @@ class Board(unittest.TestCase):
         con.executescript("""
             CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, body TEXT, assignee TEXT, status TEXT,
                 workspace_kind TEXT DEFAULT 'scratch', workspace_path TEXT, block_kind TEXT, unblocked INTEGER DEFAULT 0,
-                result TEXT, claim_ttl INTEGER);
+                result TEXT, claim_ttl INTEGER, current_run_id INTEGER);
             CREATE TABLE task_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT, status TEXT, outcome TEXT,
                 summary TEXT, metadata TEXT, started_at INTEGER, ended_at INTEGER);
             CREATE TABLE task_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT, author TEXT, body TEXT, created_at INTEGER);
@@ -282,7 +285,10 @@ class Lane(Board):
         second = self.claude_calls()[1]
         self.assertEqual(second["argv"][second["argv"].index("--resume") + 1], first["sitzung"], "the card keeps its session")
         self.assertIn("du: Nur die Familie", second["prompt"])
-        self.assertNotIn("Baue ein Weltraumspiel.", second["prompt"], "a resumed session gets only the new messages")
+        # a resumed session gets the brief as it is now and the new messages, not the whole card again
+        self.assertIn("The card's brief now", second["prompt"])
+        self.assertEqual(second["prompt"].count("Baue ein Weltraumspiel."), 1)
+        self.assertNotIn("You are the Claude lane", second["prompt"])
         self.assertEqual(self.status(), "blocked", "a second question is a conversation, not triage")
         self.comment("t_1", "du", "Rot")
         self.assertEqual(lane.tick(self.cfg), "fertig")
@@ -314,6 +320,28 @@ class Lane(Board):
         self.assertIn("angehalten", comment)
         self.assertIn("Nächster Schritt", comment)
         self.assertTrue([c for c in self.calls() if c["argv"][0] == "heartbeat" and c["run"]], "the run beats while it works")
+
+    def test_anhalten_stops_claude_and_keeps_the_session_for_the_next_los(self):
+        # Ablauf L-100: the owner puts the running card back into Besprechung (Hermes' triage)
+        self.cfg.update(watch_s=1, heartbeat_s=1)
+        self.card()
+        self.say({"sleep": 30})
+
+        def anhalten():
+            time.sleep(2)
+            con = sqlite3.connect(self.db)
+            with con:   # what Hermes' PATCH status triage leaves: the run ended, the claim freed
+                con.execute("UPDATE tasks SET status='triage', current_run_id=NULL WHERE id='t_1'")
+            con.close()
+        threading.Thread(target=anhalten).start()
+        start = time.monotonic()
+        self.assertEqual(lane.tick(self.cfg), "angehalten")
+        self.assertLess(time.monotonic() - start, 25, "Claude ran on after „Anhalten“")
+        self.assertEqual(self.status(), "triage")
+        self.assertFalse([c for c in self.calls() if c["argv"][0] in ("complete", "block", "comment")], "a stopped card was ended")
+        meta = self.runs()[0]["metadata"]
+        self.assertEqual(meta["ergebnis"], "angehalten")
+        self.assertTrue(meta["sitzung"], "the session is lost for the next „Los“")
 
     def test_no_answer_from_claude_is_a_plain_german_failure(self):
         self.card()

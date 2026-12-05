@@ -15,6 +15,10 @@ What it holds:
 - a card's round trip: filed, a line from du, a question answered (the
   card back to ready, only from blocked), a file up and down, the other
   lane; and the door serves it over HTTP as the container starts it;
+- Besprechung (owner 2026-12-05): a card filed with triage stays there;
+  the household model's line and a new brief only there; „Los“ to ready,
+  „Anhalten“ back from ready, running (its run ended, its claim freed) or
+  blocked, never from done;
 - a card's model (owner 2026-12-05): only one llama lists now, or claude
   (the other lane); an unknown one, or any while llama is silent, is a
   German sentence and changes nothing.
@@ -221,6 +225,60 @@ class Tuer(unittest.TestCase):
         self.assertIn(tid, [t["id"] for col in board["columns"] for t in col["tasks"]])
         self.assertEqual(self.c.get(P + "/tasks/t_gibtsnicht", headers=self.h).status_code, 404)
         self.assertEqual(self.c.post(P + "/tasks/t_gibtsnicht/comments", json={"body": "x"}, headers=self.h).status_code, 404)
+
+    def test_a_besprechung_round_trip(self):
+        # Ablauf L-100: a card in Besprechung, the household model's line and the brief only there, „Los“, „Anhalten“
+        proben = Path(os.environ["BRETT_PROBEN"]) if os.environ.get("BRETT_PROBEN") else None
+        brief = "Was: Ein Weltraumspiel mit Sternen.\nFertig, wenn: es unter apps.example.org/space läuft.\nGrenzen: keine Werbung."
+        tid = self.card(body="Was: Bau ein Weltraumspiel", triage=True)
+        show = lambda: self.c.get(P + "/tasks/" + tid, headers=self.h).json()
+        self.assertEqual(show()["task"]["status"], "triage")
+        for body in ({"body": "Bau ein Weltraumspiel mit Sternen"}, {"body": "Gern. Welche Farbe?", "author": "hausmodell"}):
+            r = self.c.post(P + "/tasks/%s/comments" % tid, json=body, headers=self.h)
+            self.assertEqual(r.status_code, 200, r.text)
+        r = self.c.patch(P + "/tasks/" + tid, json={"body": brief}, headers=self.h)
+        self.assertEqual(r.status_code, 200, r.text)
+        s = show()
+        self.assertEqual((s["task"]["body"], [c["author"] for c in s["comments"]]), (brief, ["du", "hausmodell"]))
+        if proben:
+            proben.mkdir(parents=True, exist_ok=True)
+            (proben / "task-besprechung.json").write_text(json.dumps(s, indent=1, ensure_ascii=False) + "\n")
+        for body in ({"body": brief, "status": "ready"}, {"body": ""}):
+            self.assertEqual(self.c.patch(P + "/tasks/" + tid, json=body, headers=self.h).status_code, 422, body)
+        # „Los“: the worker's task is the brief
+        self.assertEqual(self.c.patch(P + "/tasks/" + tid, json={"status": "ready"}, headers=self.h).status_code, 200)
+        self.assertEqual((show()["task"]["status"], show()["task"]["body"]), ("ready", brief))
+        r = self.c.post(P + "/tasks/%s/comments" % tid, json={"body": "Noch etwas?", "author": "hausmodell"}, headers=self.h)
+        self.assertEqual(r.status_code, 409, "the household model talked on a card that is at work: " + r.text)
+        self.assertEqual(self.c.patch(P + "/tasks/" + tid, json={"body": "Was: anders"}, headers=self.h).status_code, 409)
+        self.assertEqual(show()["task"]["body"], brief, "a brief changed under its worker")
+        # „Anhalten“ from ready, from running (its run ended, the claim freed), from blocked; never from done
+        self.assertEqual(self.c.patch(P + "/tasks/" + tid, json={"status": "triage"}, headers=self.h).status_code, 200)
+        self.assertEqual(show()["task"]["status"], "triage")
+        self.assertEqual(self.c.patch(P + "/tasks/" + tid, json={"status": "triage"}, headers=self.h).status_code, 409)
+        self.c.patch(P + "/tasks/" + tid, json={"status": "ready"}, headers=self.h)
+        conn = kbc.connect(board="haus")
+        try:
+            run = kb.claim_task(conn, tid, ttl_seconds=600).current_run_id
+        finally:
+            conn.close()
+        self.assertEqual(self.c.patch(P + "/tasks/" + tid, json={"status": "triage"}, headers=self.h).status_code, 200)
+        s = show()
+        self.assertEqual(s["task"]["status"], "triage")
+        self.assertIsNone(s["task"]["claim_lock"], "the claim was not freed")
+        [ended] = [x for x in s["runs"] if x["id"] == run]
+        self.assertIsNotNone(ended["ended_at"], "the run is still open")
+        self.c.patch(P + "/tasks/" + tid, json={"status": "ready"}, headers=self.h)
+        self.ask(tid)
+        self.assertEqual(self.c.patch(P + "/tasks/" + tid, json={"status": "triage"}, headers=self.h).status_code, 200)
+        done = self.card()
+        conn = kbc.connect(board="haus")
+        try:
+            r = kb.claim_task(conn, done, ttl_seconds=600).current_run_id
+            self.assertTrue(kb.complete_task(conn, done, summary="fertig", expected_run_id=r))
+        finally:
+            conn.close()
+        self.assertEqual(self.c.patch(P + "/tasks/" + done, json={"status": "triage"}, headers=self.h).status_code, 409)
 
     def with_llama(self, *ids):
         srv = llama(ids)

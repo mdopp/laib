@@ -268,6 +268,12 @@ holds the two equal), installed from the git tag into `/opt/hermes`.
   run` as dev, no messaging platform, `HERMES_HOME=~/.hermes`,
   `kanban.dispatch_in_gateway: true`), restarted by the entrypoint if it
   ends. A gateway without an adapter claims none of the Bote's nudges.
+- **Besprechung** (ADR 0038, amendment 2026-12-05): a new card waits in
+  Hermes' `triage` until „Los“; `kanban.auto_decompose: false` keeps the
+  dispatcher from decomposing it. A worker's task is the card's body, the
+  brief; „Anhalten“ in Homes puts a running card back into triage, and the
+  arbeiter (every 15 s) and the Claude lane (every `CLAUDELANE_WATCH_S`,
+  20 s) see their run gone, stop the worker and give the GPU back.
 - **The lane `qwen`** is a Hermes profile on the model proxy: terminal,
   file, todo and skills; the guide's skills; a SOUL with the guide's
   AGENTS.md and the rule that every run ends with `kanban_complete` (one

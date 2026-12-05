@@ -25,7 +25,15 @@ does not do here:
    or comment + block. A worker that exited without one of them leaves its
    card running; this blocks it, with a comment saying what happened and
    what to do next.
-3. **The context gauge.** The lane's config is rendered again first
+3. **„Anhalten“** (owner 2026-12-05, „Besprechung als Normalfall“): the
+   owner puts a running card back into Besprechung (Hermes' triage) from
+   the Homes app. Hermes ends the run (reclaimed) and frees the claim, but
+   it signals a worker only on its own host, and the door is in the bote
+   pod. So the arbeiter looks at the card every WACHE_S while the worker
+   runs; once the run is no longer this one's it stops the worker
+   (SIGTERM), and the lease goes back as at any end. Nothing is blocked:
+   the card is the owner's again.
+4. **The context gauge.** The lane's config is rendered again first
    (werkstatt-brett profil), so Hermes knows the card's model's real window
    from llama's list (laib#1348). laib-kontext (brett_kontext.py) writes the
    run's `kontext` while it runs; Hermes' complete and block replace the
@@ -41,6 +49,7 @@ HOLDER = "werkstatt"               # the service's name, as the autoloop's (laib
 LEASE_TTL_S = 3600
 WAIT_POLL_S = 60                   # how often a waiting worker asks the lease again
 HEARTBEAT_S = 600                  # Hermes reclaims a run whose heartbeat is older than an hour
+WACHE_S = 15                       # how often a running worker's card is looked at („Anhalten“)
 AUTHOR = "werkstatt"
 LANE_PRESET = "qwen4-35b-a3b"      # the lane's model when the card names none (BRETT_PRESET overrides)
 
@@ -197,12 +206,28 @@ def profil(env, run=subprocess.run):
         print("werkstatt-brett-arbeiter: profil: %s" % e, file=sys.stderr)
 
 
-def run_worker(argv, env):
-    """The worker as a child (not exec: the lease and the end come after it); SIGTERM goes on to it."""
+def run_worker(argv, env, noch=lambda: True, every=WACHE_S):
+    """The worker as a child (not exec: the lease and the end come after it); SIGTERM goes on to it. While it
+    runs, noch() says whether the run is still this one's; once not („Anhalten“) the worker is stopped."""
     child = subprocess.Popen(argv, env=env)
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda s, _f: child.send_signal(s))
-    return child.wait()
+    while True:
+        try:
+            return child.wait(timeout=every)
+        except subprocess.TimeoutExpired:
+            pass
+        try:
+            mine = noch()
+        except Exception:   # the board locked for a moment: look again next time
+            mine = True
+        if not mine:
+            child.terminate()
+            try:
+                return child.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                return child.wait()
 
 
 def ending(code):
@@ -253,6 +278,10 @@ class Karte:
             self.kb.set_model_override(conn, self.id, self.lane_preset)
             return self.lane_preset
         return self._with(read)
+
+    def noch(self):
+        """Is the run still this one's (not „Anhalten“, not taken back by Hermes)?"""
+        return self._with(lambda conn: self._mine(conn) is not None)
 
     def say(self, text):
         self._with(lambda conn: self.kb.add_comment(conn, self.id, AUTHOR, text))
@@ -331,7 +360,7 @@ def main(argv, env=os.environ):
     code = 1
     try:
         profil(env)
-        code = run_worker(hermes_argv() + with_model(argv, model), dict(env, BRETT_KONTEXT_DATEI=datei))
+        code = run_worker(hermes_argv() + with_model(argv, model), dict(env, BRETT_KONTEXT_DATEI=datei), karte.noch)
     finally:
         lease.give_back()
         try:
