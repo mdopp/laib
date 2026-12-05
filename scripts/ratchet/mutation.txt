@@ -1,6 +1,6 @@
 # scripts/ratchet.py mutation: surviving mutants, the number is how many on that line's text
 # written by `scripts/ratchet.py --update`; lowered in the PR that fixes one, raised only with --accept
-# total 523
+# total 520
 3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: Warum: "Der Bote kam bei " + svc.Name + " nicht weiter; was er wusste und der Stand liegen in " + p}, env.Actor, time.Now())
 2 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: bad = append(bad, c.What+" "+c.Detail)
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: case args[i] == "--container" && i+1 < len(args):
@@ -127,7 +127,7 @@
 1 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: case args[i] == "--limit" && i+1 < len(args):
 1 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: case args[i] == "--name" && i+1 < len(args):
 1 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: case args[i] == "--person" && i+1 < len(args):
-1 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: edit.Add = &proposal.AddService{Name: args[i+1], Template: tpl, Values: map[string]string{}}
+2 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: edit.Add, tplName = &proposal.AddService{Name: args[i+1], Template: tpl, Values: map[string]string{}}, args[i+1]
 1 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: edit.Add.Name = args[i+1]
 4 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: edit.Add.Person, edit.Add.Name = args[i+1], edit.Add.Name+"-"+args[i+1]
 2 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: g, err := grantEdit(st, args[i+1], args[i+2])
@@ -142,7 +142,7 @@
 3 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: return p.Status == "open" && strings.Contains(p.Reason, "Fähigkeit "+sk.Name+" braucht "+t)
 1 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: text = string(r[:400]) + " …"
 1 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: text, adds = b, append(adds, "ops "+strings.Join(why, " "))
-1 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: tpl, err := TemplateFS(env, args[i+1])
+1 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: tpl, err := addTemplate(env, args[i+1], pr)
 4 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: why = append(why, "+"+t+" (Fähigkeit "+strings.Join(by[t], ", ")+")")
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_BOUNDARY: case args[i] == "--limit" && i+1 < len(args):
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_BOUNDARY: case args[i] == "--name" && i+1 < len(args):
@@ -154,7 +154,6 @@
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_BOUNDARY: if i+2 >= len(args) {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_BOUNDARY: if len(args) < 1 {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_BOUNDARY: if len(doc.Content) > 0 {
-1 internal/inbox/inbox.go: not-covered CONDITIONALS_BOUNDARY: if len(regs) > 0 {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_BOUNDARY: if need = slices.Compact(need); len(need) > 0 {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_BOUNDARY: if policy.Index(st.Policy.Hands[h].Ceiling) > mine || h == "human" {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_BOUNDARY: if r := []rune(strings.Join(strings.Fields(text), " ")); len(r) > 400 {
@@ -168,7 +167,6 @@
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: for i := 0; i < len(args); i++ {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: for i := 1; i < len(args); i++ {
 2 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: full := func(p *proposal.Proposal) bool { return id != 0 || p.Status == "open" }
-1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if _, err := fs.Stat(sub, "laib.yml"); err != nil {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if a.Notes == nil {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if b, err := policy.Grant(text, "ops", false, need...); err == nil {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if b, err := policy.Grant(text, hand, paths, miss[hand]...); err == nil {
@@ -177,7 +175,7 @@
 4 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if edit.Add == nil || i+1 >= len(args) {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if edit.At == nil {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if edit.Set == nil {
-11 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if err != nil {
+10 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if err != nil {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if err := Anchor(cli.InboxDir(env), p, anchor); err != nil {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if err := judgeImage(&r.Changes[i]); err != nil {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if err := proposal.ApproveChecked(ctx, env.Paths.State, cli.InboxDir(env), p, "laib", stateLoads, recomputeFor(env, st, p)); err != nil {
@@ -193,7 +191,6 @@
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if len(doc.Content) > 0 {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if len(p.Reasons) == 0 {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if len(ps) == 0 {
-1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if len(regs) > 0 {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if limit, err = strconv.Atoi(args[i]); err != nil {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if need = slices.Compact(need); len(need) > 0 {
 2 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if p.Class == "human" {
