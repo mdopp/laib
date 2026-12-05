@@ -47,6 +47,9 @@ func SetSecret(ctx context.Context, env *cli.Env, st *state.State, name, value, 
 		}
 	}
 	users := render.SecretUsers(st, name)
+	if name == render.PRKey { // laib-haushalt's unit carries it (#1332): rendered again before a held approve merges
+		users = append(users, "laib-haushalt")
+	}
 	for _, svc := range users {
 		if c := ApplyHeld(ctx, env, st, svc, why); c != cli.ExitOK {
 			code = c

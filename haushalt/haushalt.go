@@ -42,6 +42,7 @@ type Call struct {
 	Scan    *ScanService `json:"scan,omitempty"`
 	Zuhause *Zuhause     `json:"zuhause,omitempty"` // box.yml zuhause, for laib zuhause (#677)
 	Intake  *Intake      `json:"intake,omitempty"`  // box.yml intake, for laib wish (#797)
+	PR      *PR          `json:"pr,omitempty"`      // the kernel's own: a new page's pull request after the owner's decision (#1332)
 }
 
 // ScanService is the service that provides scan, as laib reads it from its state:
@@ -100,6 +101,8 @@ func Run(ctx context.Context, env *Env, args []string) int {
 		return Wish(ctx, env, args[1:])
 	case len(args) > 0 && args[0] == "module":
 		return cmdModule(ctx, env, args[1:])
+	case len(args) > 0 && args[0] == "pr":
+		return PullRequest(ctx, env)
 	}
 	return env.fail(errors.New("usage: scan … | net geraete … | zuhause … | person_signal|person_invite|person_pending … | calendar … | aufgabe … | wish … | module … (the kernel serves them as laib scan, laib net geraete, laib zuhause, laib person …, laib calendar, laib aufgabe, laib wish, laib module)"))
 }

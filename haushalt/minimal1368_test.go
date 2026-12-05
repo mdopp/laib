@@ -24,7 +24,9 @@ import (
 // pinnedDoorVerbs are Run's verbs; scan and wish are what is left of the
 // relays of 2026-12-04, each with its issue to move out (#1362 scan, #1361
 // wish); automat, messen and tell moved out (#1358, #1359, #1360).
-var pinnedDoorVerbs = []string{"aufgabe", "calendar", "module", "net", "person_invite", "person_pending", "person_signal", "scan", "wish", "zuhause"}
+// pr is no verb of the table: only the kernel's approve and reject send it,
+// the owner's decision on a new page's card carried to GitHub (#1332).
+var pinnedDoorVerbs = []string{"aufgabe", "calendar", "module", "net", "person_invite", "person_pending", "person_signal", "pr", "scan", "wish", "zuhause"}
 
 // pinnedEnv is what the program is handed: its door's key and listen
 // address, its way back to laib, and the URL and token of each service it
@@ -33,13 +35,15 @@ var pinnedEnv = []string{
 	"GITHUB_API_URL", "GITHUB_INTAKE_TOKEN", // wish, relay
 	"HAUSHALT_KEY", "HAUSHALT_LISTEN", // the door
 	"LAIB_MCP_URL", "LAIB_TOKEN", // the way back: proposals and kernel parts
+	"PR_BOT_TOKEN", // pr: the owner's approve merges a new page's pull request, a no closes it (#1332)
 }
 
 // pinnedNet is where the program opens a connection or listens.
 var pinnedNet = []string{
 	"cmd/laib-haushalt/main.go http.Server",                            // the door, 127.0.0.1
 	"laib.go http.DefaultClient", "laib.go http.NewRequestWithContext", // laib's MCP
-	"netdevices.go net.Dial",                                           // net geraete --wecken: one UDP knock per LAN address
+	"netdevices.go net.Dial",                                       // net geraete --wecken: one UDP knock per LAN address
+	"pr.go http.DefaultClient", "pr.go http.NewRequestWithContext", // GitHub's API: the owner's decision on a new page's pull request (#1332)
 	"wish.go http.DefaultClient", "wish.go http.NewRequestWithContext", // GitHub's API
 }
 

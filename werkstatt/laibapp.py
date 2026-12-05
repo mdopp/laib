@@ -17,6 +17,14 @@ runs commands instead of re-deriving them from prose.
       loginProbe; a public page (a site, auth: none) has none by design.
       Exit 0 done, 8 a check failed (the output says what to do), 9 could
       not measure
+  laib-app ship <name> [--public] [--repo DIR] [--wait MIN] ["<grund>"]
+      one wish, one card (#1332, #1336): the page's preview looked at on a
+      phone, its branch pushed and its pull request opened, then ONE Inbox
+      card (laib propose --add --pr) the owner approves: Laib merges exactly
+      that head and installs it, internal for the family first. Run again
+      (or --wait) it waits for the tap, checks the page at home, and with
+      --public files the second card, „aus dem Internet erreichbar“.
+      Exit 0 card filed / done, 8 the preview or the check failed, 9 not measured
   laib-app look <url> [--phone | --fold | --size WxH] [--full] [--out FILE]
       the page in the Werkstatt's headless Chromium (#1334): a PNG screenshot,
       the HTTP status, the title, console errors, failed requests. Exit 0
@@ -124,8 +132,8 @@ def cmd_new(a) -> int:
         print(f"""next:
   open sites/{name}/index.html in a browser here; a page that must store something is an app (laib-app new {name} --path)
   cd {repo} && laib template lint sites/{name}
-  git add -A && git commit -m "feat({name}): …" && push, open a PR; the owner merges (no image, nothing to publish)
-  then: laib template sync && laib propose --add {name} "<grund>"
+  git switch -c feat/{name} && git add -A && git commit -m "feat({name}): …"
+  then: laib-app ship {name} "<grund>"   (preview, pull request, ONE card; again after the tap: the check)
   done when: laib-app check <sites.host>.<domain>/{name}   (the guide: /opt/werkstatt/guide/apps.md){note}""")
         return 0
     print(f"{name}: app in apps/{name}, template in templates/{name} (port {port}, route {subs['__URL__']}, "
@@ -133,9 +141,9 @@ def cmd_new(a) -> int:
     print(f"""next:
   cd {repo}/apps/{name} && go test ./...
   cd {repo} && laib template lint templates/{name}
-  git add -A && git commit -m "feat({name}): …" && push, open a PR; the owner merges, CI publishes ghcr.io/{owner}/{name}
+  git switch -c feat/{name} && git add -A && git commit -m "feat({name}): …"
   first app in this repo: laib-app register https://github.com/{owner}/{repo.name}
-  then: laib template sync && laib propose --add {name} "<grund>"   (the guide: /opt/werkstatt/guide/apps.md)""")
+  then: laib-app ship {name} "<grund>"   (pull request, its image, ONE card; the guide: /opt/werkstatt/guide/apps.md)""")
     return 0
 
 
@@ -363,6 +371,152 @@ def cmd_check(a) -> int:
     return worst
 
 
+# ── ship: one wish, one card (#1332, #1336) ──────────────────────────────
+
+GH = os.environ.get("LAIB_APP_GH") or "gh"
+
+
+def laib_json(*args: str, stdin: str | None = None) -> tuple[int, object, str]:
+    """(exit, parsed JSON or None, raw output) of one laib call"""
+    p = subprocess.run([LAIB, *args], capture_output=True, text=True, input=stdin, timeout=600)
+    try:
+        return p.returncode, json.loads(p.stdout), p.stdout + p.stderr
+    except ValueError:
+        return p.returncode, None, p.stdout + p.stderr
+
+
+def git_out(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def preview(folder: Path, out: str) -> tuple[int, list[str], str]:
+    """the site's files served here on loopback, looked at on a phone: (exit, lines, the card's sentence)"""
+    import functools, threading
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(SimpleHTTPRequestHandler, directory=str(folder)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        w, h = VIEWPORTS["phone"]
+        got = browser("look", {"url": f"http://127.0.0.1:{srv.server_address[1]}/", "width": w, "height": h, "mobile": True,
+                               "out": os.path.abspath(out), "full": False, "timeout": 30000, "resolve": ""}, 90)
+    finally:
+        srv.shutdown()
+    code, lines = verdict(got)
+    if code == DONE and not (got.get("title") or "").strip():
+        code, lines = FAILED, lines + ["FAIL the page has no title"]
+    said = f"Vorschau auf dem Telefon (412×915) angesehen: Titel „{got.get('title')}“, keine Skriptfehler, Bild {os.path.abspath(out)}"
+    return code, lines, said
+
+
+def the_pr(repo: Path, branch: str) -> dict:
+    """the branch's open pull request, opened when there is none"""
+    view = [GH, "pr", "view", branch, "--json", "number,headRefOid,state,url"]
+    p = subprocess.run(view, cwd=repo, capture_output=True, text=True)
+    if p.returncode != 0 or json.loads(p.stdout or "{}").get("state") != "OPEN":
+        subprocess.run([GH, "pr", "create", "--fill", "--head", branch], cwd=repo, check=True, capture_output=True, text=True)
+        p = subprocess.run(view, cwd=repo, capture_output=True, text=True, check=True)
+    return json.loads(p.stdout)
+
+
+def card_for(pr: str) -> dict | None:
+    """the open or decided card that names this pull request"""
+    _, got, _ = laib_json("inbox", "--all", "--limit", "0")
+    items = got if isinstance(got, list) else (got or {}).get("proposals") or [] if isinstance(got, dict) else []
+    mine = [c for c in items if isinstance(c, dict) and c.get("pr") == pr]
+    return max(mine, key=lambda c: c.get("id", 0)) if mine else None
+
+
+def route_of(text: str) -> tuple[str, str]:
+    """(path or host, exposure) of a template's first route"""
+    where = re.search(r"(?m)^\s*-?\s*(path|host):\s*([a-z0-9-]+)", text)
+    exp = re.search(r"(?m)^\s*exposure:\s*(\w+)", text)
+    return (f"{where.group(1)}:{where.group(2)}" if where else ""), (exp.group(1) if exp else "internal")
+
+
+def public_card(name: str, reason: str) -> int:
+    """the second card (#1336): only the route's exposure, internal → public"""
+    code, got, raw = laib_json("state", f"services/{name}/laib.yml")
+    text = (got or {}).get("content") if isinstance(got, dict) else None
+    if code != 0 or not text:
+        return die(f"laib state services/{name}/laib.yml: {raw.strip()[:200]}")
+    new = re.sub(r"(?m)^(\s*)exposure:\s*internal\b", r"\1exposure: public", text, count=1)
+    if new == text:
+        print(f"{name} ist schon öffentlich, oder seine Route sagt nicht exposure: internal: keine zweite Karte")
+        return DONE
+    patch = "".join(difflib.unified_diff(text.splitlines(True), new.splitlines(True), f"a/services/{name}/laib.yml", f"b/services/{name}/laib.yml"))
+    p = subprocess.run([LAIB, "propose", "--patch", reason or f"„{name}“ aus dem Internet erreichbar machen"], input=patch, capture_output=True, text=True)
+    sys.stdout.write(p.stdout)
+    sys.stderr.write(p.stderr)
+    return p.returncode
+
+
+def cmd_ship(a) -> int:
+    repo, name = Path(a.repo), a.name
+    folder = next((repo / k / name for k in ("sites", "templates") if (repo / k / name / "laib.yml").exists()), None)
+    if folder is None:
+        return die(f"{name}: no sites/{name}/ or templates/{name}/ in {repo} (laib-app new {name} --site)")
+    site = folder.parent.name == "sites"
+    where, exposure = route_of((folder / "laib.yml").read_text())
+    if exposure != "internal":
+        return die(f"{name}: a new page runs at home first (#1336): set exposure: internal in {folder}/laib.yml and ship with --public; "
+                   "the second card makes it public once you have looked")
+    branch = git_out(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    if branch in ("main", "master", "HEAD") or git_out(repo, "status", "--porcelain"):
+        return die(f"ship from a committed feature branch, not {branch!r} with uncommitted changes (git switch -c feat/{name}, commit)")
+    registry = registry_name(repo.name)
+    prs = [GH, "pr", "view", branch, "--json", "number"]
+    known = subprocess.run(prs, cwd=repo, capture_output=True, text=True)
+    pr = f"{registry}#{json.loads(known.stdout)['number']}" if known.returncode == 0 else ""
+    card = card_for(pr) if pr else None
+    if card is None:
+        said = "Ein Programm mit Server: die Vorschau gibt es erst nach der Installation, zu Hause"
+        if site:
+            code, lines, said = preview(folder, a.out or f"vorschau-{name}.png")
+            print("\n".join(lines))
+            if code != DONE:
+                return die("the preview is not clean: no pull request, no card", code)
+        subprocess.run(["git", "-C", str(repo), "push", "-q", "-u", "origin", branch], check=True)
+        got = the_pr(repo, branch)
+        pr, head = f"{registry}#{got['number']}", got["headRefOid"]
+        print(f"pull request {got['url']} at {head[:12]}")
+        values = []
+        if not site:   # the image the card names is the one CI built from this head (scaffold apps.yml, #1332)
+            if subprocess.run([GH, "pr", "checks", str(got["number"]), "--watch", "--fail-fast"], cwd=repo).returncode != 0:
+                return die("the pull request's checks are red: no card", FAILED)
+            values = [f"IMAGE=ghcr.io/{owner_of(repo)}/{name}:{head}"]
+        p = subprocess.run([LAIB, "propose", "--add", name, "--pr", pr, *values, "--evidence", said,
+                            a.reason or f"Neue Seite „{name}“ aus der Werkstatt"], capture_output=True, text=True)
+        sys.stdout.write(p.stdout)
+        sys.stderr.write(p.stderr)
+        if p.returncode != 0:
+            return p.returncode
+        card = card_for(pr) or {}
+    print(f"card #{card.get('id')} for {pr}: the owner approves it in the Inbox (one tap); then Laib merges and installs")
+    deadline = time.time() + a.wait * 60
+    while card.get("status") == "open" or card.get("outcome") == "waiting":
+        if time.time() >= deadline:
+            print(f"wartet auf den Tipp des Owners: Karte #{card.get('id')}; laib-app ship {name} setzt danach fort")
+            return DONE
+        time.sleep(30)
+        card = card_for(pr) or card
+    if card.get("status") in ("rejected", "stale") or card.get("outcome") in ("rolled-back", "rejected", "no-effect"):
+        return die(f"card #{card.get('id')} ended {card.get('status')}/{card.get('outcome')}: {card.get('rejectReason') or card.get('because') or card.get('staleReason') or ''}", FAILED)
+    _, box, _ = laib_json("state", "box.yml")
+    data = (box or {}).get("data") or {} if isinstance(box, dict) else {}
+    domain, host = data.get("domain", ""), (data.get("sites") or {}).get("host") or "apps"
+    kind, value = where.split(":", 1)
+    target = f"{host}.{domain}/{value}" if kind == "path" else f"{value}.{domain}"
+    print(f"installed: checking https://{target}/ at home")
+    code = main(["check", target])
+    if code != DONE:
+        print(f"{name} runs at home only (internal, family), and its check is not green: nothing made public. "
+              f"Say the reason on the wish's card; take it back with a card of its own (laib propose)")
+        return code
+    if a.public:
+        return public_card(name, a.reason and f"„{name}“ aus dem Internet erreichbar machen: {a.reason}")
+    return DONE
+
+
 # ── look, mermaid ────────────────────────────────────────────────────────
 
 def browser(mode: str, args: dict, timeout: float) -> dict:
@@ -478,6 +632,13 @@ def main(argv: list[str]) -> int:
     c.add_argument("--target", help="the name the house's public IP has (default: the last two labels)")
     c.add_argument("--open", action="store_true", help="a route with auth: none, when the box cannot say (default: `laib net`)")
     c.add_argument("--login-probe", default="", help="auth: none: a path the app refuses without a session (default: the route's loginProbe)")
+    sh = sub.add_parser("ship")
+    sh.add_argument("name")
+    sh.add_argument("reason", nargs="?", default="")
+    sh.add_argument("--repo", default=DEFAULT_REPO)
+    sh.add_argument("--public", action="store_true", help="meant for the internet: after the check at home, the second card (#1336)")
+    sh.add_argument("--wait", type=float, default=0, help="minutes to wait for the owner's tap (default: file the card and return)")
+    sh.add_argument("--out", help="the preview's PNG (default: vorschau-<name>.png here)")
     lk = sub.add_parser("look")
     lk.add_argument("url")
     vp = lk.add_mutually_exclusive_group()
@@ -493,7 +654,7 @@ def main(argv: list[str]) -> int:
     mm.add_argument("src")
     mm.add_argument("out")
     a = ap.parse_args(argv)
-    return {"new": cmd_new, "register": cmd_register, "check": cmd_check, "look": cmd_look, "mermaid": cmd_mermaid}[a.cmd](a)
+    return {"new": cmd_new, "register": cmd_register, "check": cmd_check, "ship": cmd_ship, "look": cmd_look, "mermaid": cmd_mermaid}[a.cmd](a)
 
 
 if __name__ == "__main__":
