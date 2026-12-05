@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.51.2](https://github.com/mdopp/laib/compare/v2.51.1...v2.51.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **pages:** no button moves under a finger, Zurücknehmen asks first and works across later cards ([#1390](https://github.com/mdopp/laib/issues/1390)) ([12752f6](https://github.com/mdopp/laib/commit/12752f6eb46eccd2241df634a718aaf78f86371d))
+
 ## [2.51.1](https://github.com/mdopp/laib/compare/v2.51.0...v2.51.1) (2026-12-05)
 
 
