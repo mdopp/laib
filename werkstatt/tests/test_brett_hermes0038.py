@@ -182,6 +182,45 @@ class Brett(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_the_card_carries_its_model_and_a_waiting_run_stays_alive(self):
+        # Ablauf L-98: the card's model_override is what the worker waits for; the lane's is written on a card without one
+        tid = self.file_card()
+        arbeiter = load("brett_arbeiter", HERE / "brett_arbeiter.py")
+        from hermes_cli.kanban_db_dispatch import heartbeat_worker
+        connect = lambda: kbc.connect(board="haus")
+        conn = connect()
+        try:
+            self.assertIsNone(kb.get_task(conn, tid).model_override)
+            run = kb.claim_task(conn, tid, ttl_seconds=600).current_run_id
+        finally:
+            conn.close()
+        karte = arbeiter.Karte(kb, connect, tid, str(run), "qwen4-35b-a3b", heartbeat_worker)
+        self.assertEqual(karte.model(), "qwen4-35b-a3b")
+        conn = connect()
+        try:
+            self.assertEqual(kb.get_task(conn, tid).model_override, "qwen4-35b-a3b", "the card does not say what it works on")
+            self.assertTrue(kb.set_model_override(conn, tid, "gemma-4-12b"))   # what the door does from Homes
+        finally:
+            conn.close()
+        self.assertEqual(karte.model(), "gemma-4-12b")
+        karte.say("Wartet auf die Grafikkarte — Gemma 4 12B, belegt von stimme bis 15:30.")
+        karte.beat()
+        conn = connect()
+        try:
+            t = kb.get_task(conn, tid)
+            self.assertEqual(t.status, "running")
+            self.assertIsNotNone(t.last_heartbeat_at, "the wait did not keep the run alive")
+            self.assertIn("Wartet auf die Grafikkarte", kb.list_comments(conn, tid)[-1].body)
+        finally:
+            conn.close()
+        karte.block("Das Modell x hat die Box nicht mehr.")
+        conn = connect()
+        try:
+            self.assertEqual(kb.get_task(conn, tid).status, "blocked")
+        finally:
+            conn.close()
+        self.assertIsNone(karte.model(), "a blocked card is still this run's")
+
 
 if __name__ == "__main__":
     unittest.main()

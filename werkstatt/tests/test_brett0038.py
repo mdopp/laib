@@ -3,7 +3,7 @@
 werkstatt-brett (brett.py) shares the board folder between Hermes' uid 10000
 and dev and renders the dispatcher's home and the lane qwen;
 werkstatt-brett-arbeiter (brett_arbeiter.py) takes the GPU lease for a
-worker, falls back to the household preset with a sentence on the card, and
+worker on the card's own model, waits for it (never the household's instead), and
 ends a run the worker left open; laib-kontext (brett_kontext.py) writes how
 full the card's context is. Against Hermes' own board, dispatcher and
 notifier: test_brett_hermes0038.py."""
@@ -135,53 +135,159 @@ class FakeLease:
         return self.answers.pop(0) if self.answers else (200, {})
 
 
+class FakeKarte:
+    """the card as bekommen() sees it: its model per look, what was said and blocked"""
+
+    def __init__(self, *models):
+        self.models, self.said, self.blocked, self.beats = list(models), [], [], 0
+
+    def model(self):
+        return self.models.pop(0) if len(self.models) > 1 else self.models[0]
+
+    def say(self, text):
+        self.said.append(text)
+
+    def block(self, text):
+        self.blocked.append(text)
+
+    def beat(self):
+        self.beats += 1
+
+
+CATALOGUE = {"qwen3.6-35b-a3b": {"id": "qwen3.6-35b-a3b", "short": "Qwen 3.6", "household": True},
+             "gemma-4-12b": {"id": "gemma-4-12b", "short": "Gemma 4 12B"},
+             "qwen4-35b-a3b": {"id": "qwen4-35b-a3b", "short": "Qwen 4"}}
+
+
 class Lease(unittest.TestCase):
     def test_qwen4_under_the_werkstatts_lease_renewed_and_given_back(self):
         http = FakeLease((200, {"state": "none", "holder": ""}), (200, {"state": "ready", "renew_after": 0}))
         lease = arbeiter.Lease("http://p/api/model-lease", "k", http=http)
-        self.assertEqual(lease.take("qwen4-35b-a3b"), (True, ""))
+        self.assertEqual(lease.try_take("qwen4-35b-a3b", "Qwen 4"), ("ok", ""))
         self.assertEqual(http.calls[1], ("POST", {"model": "qwen4-35b-a3b", "ttl_s": 3600, "holder": "werkstatt"}))
         lease.give_back()
         self.assertEqual(http.calls[-1], ("DELETE", {"holder": "werkstatt"}))
 
-    def test_a_card_someone_else_holds_is_a_sentence_and_no_lease(self):
-        # Ablauf L-93
+    def test_a_card_someone_else_holds_is_waited_for_with_who_and_until_when(self):
+        # Ablauf L-98
         http = FakeLease((200, {"state": "ready", "holder": "stimme"}), (409, {"holder": "stimme", "expires_at": 1796400000}))
         lease = arbeiter.Lease("http://p", "k", http=http)
-        ok, why = lease.take("qwen4-35b-a3b")
-        self.assertFalse(ok)
-        self.assertIn("belegt (stimme, bis ", why)
+        state, why = lease.try_take("qwen4-35b-a3b", "Qwen 4")
+        self.assertEqual(state, "warten")
+        self.assertRegex(why, r"^Wartet auf die Grafikkarte — Qwen 4, belegt von stimme bis \d\d:\d\d\.$")
         lease.give_back()
         self.assertNotIn("DELETE", [m for m, _ in http.calls], "gave back a lease it did not hold")
 
     def test_the_autoloops_window_is_not_switched_to_another_model(self):
-        http = FakeLease((200, {"state": "ready", "holder": "werkstatt", "model": "qwen3.8-27b"}))
-        ok, why = arbeiter.Lease("http://p", "k", http=http).take("qwen4-35b-a3b")
-        self.assertFalse(ok)
-        self.assertIn("pi", why)
+        http = FakeLease((200, {"state": "ready", "holder": "werkstatt", "model": "full", "alias": "qwen3.8-27b"}))
+        state, why = arbeiter.Lease("http://p", "k", http=http).try_take("qwen4-35b-a3b", "Qwen 4")
+        self.assertEqual(state, "warten")
+        self.assertIn("pi in der Werkstatt", why)
         self.assertEqual([m for m, _ in http.calls], ["GET"], "a POST would have switched pi's model")
 
-    def test_a_loading_model_is_waited_for(self):
-        http = FakeLease((200, {"state": "none"}), (202, {"retry_after": 5}), (200, {"state": "preparing"}), (200, {"state": "ready", "renew_after": 0}))
-        slept = []
-        ok, _ = arbeiter.Lease("http://p", "k", http=http, sleep=slept.append).take("qwen4-35b-a3b")
-        self.assertTrue(ok)
-        self.assertEqual(slept, [5, 30])
+    def test_a_loading_model_is_asked_by_get_not_posted_again(self):
+        http = FakeLease((200, {"state": "none"}), (202, {"retry_after": 5}), (200, {"state": "preparing", "holder": "werkstatt"}),
+                         (200, {"state": "ready", "holder": "werkstatt", "renew_after": 0}))
+        lease = arbeiter.Lease("http://p", "k", http=http)
+        self.assertEqual(lease.try_take("qwen4-35b-a3b", "Qwen 4")[0], "warten")
+        self.assertIn("lädt", lease.try_take("qwen4-35b-a3b", "Qwen 4")[1])
+        self.assertEqual(lease.try_take("qwen4-35b-a3b", "Qwen 4"), ("ok", ""))
+        self.assertEqual([m for m, _ in http.calls], ["GET", "POST", "GET", "GET"])
 
-    def test_no_lease_configured_says_so(self):
-        ok, why = arbeiter.Lease("", "").take("x")
-        self.assertFalse(ok)
+    def test_no_lease_configured_cannot_be_waited_for(self):
+        state, why = arbeiter.Lease("", "").try_take("x", "X")
+        self.assertEqual(state, "nie")
         self.assertIn("kein Zugang zur Grafikkarte", why)
 
-    def test_the_household_preset_is_the_proxys_first(self):
-        http = FakeLease((200, {"data": [{"id": "qwen3.6-35b-a3b"}, {"id": "qwen4-35b-a3b"}]}))
-        self.assertEqual(arbeiter.household("http://p/v1/models", http=http), "qwen3.6-35b-a3b")
-        self.assertEqual(arbeiter.household("http://p/v1/models", http=FakeLease((0, {}))), "")
+    def test_the_households_model_runs_without_a_lease_unless_a_window_leaves_it_out(self):
+        http = FakeLease((200, {"state": "none", "allowed": ["qwen3.6-35b-a3b"]}))
+        self.assertEqual(arbeiter.Lease("http://p", "k", http=http).try_take("qwen3.6-35b-a3b", "Qwen 3.6", True), ("ok", ""))
+        self.assertEqual([m for m, _ in http.calls], ["GET"], "the household's model took a lease (its window is full: it stops the voice)")
+        http = FakeLease((200, {"state": "ready", "holder": "chronicle", "allowed": ["gemma-4-e4b"], "expires_at": 1796400000}))
+        state, why = arbeiter.Lease("http://p", "k", http=http).try_take("qwen3.6-35b-a3b", "Qwen 3.6", True)
+        self.assertEqual(state, "warten")
+        self.assertIn("belegt von chronicle", why)
+
+    def test_the_catalogue_is_the_proxys(self):
+        http = FakeLease((200, {"data": [{"id": "qwen3.6-35b-a3b", "household": True}, {"id": "qwen4-35b-a3b", "short": "Qwen 4"}]}))
+        self.assertEqual(list(arbeiter.catalogue("http://p/v1/models", http=http)), ["qwen3.6-35b-a3b", "qwen4-35b-a3b"])
+        self.assertIsNone(arbeiter.catalogue("http://p/v1/models", http=FakeLease((0, {}))))
+        self.assertEqual(arbeiter.name_of({"short": "Qwen 4", "label": "Qwen 4 35B"}, "q"), "Qwen 4")
+        self.assertEqual(arbeiter.name_of(None, "q"), "q")
 
     def test_the_model_goes_before_the_subcommand(self):
         argv = ["-p", "qwen", "--cli", "--accept-hooks", "--toolsets", "file,terminal", "chat", "-q", "work kanban task t_1"]
         self.assertEqual(arbeiter.with_model(argv, "m")[6:9], ["-m", "m", "chat"])
         self.assertEqual(arbeiter.with_model(argv, ""), argv)
+        # the dispatcher's own -m (the card's model_override) is replaced, not doubled
+        theirs = ["-p", "qwen", "--cli", "-m", "gemma-4-12b", "chat", "-q", "x"]
+        self.assertEqual(arbeiter.with_model(theirs, "gemma-4-12b"), ["-p", "qwen", "--cli", "-m", "gemma-4-12b", "chat", "-q", "x"])
+
+
+class Bekommen(unittest.TestCase):
+    """the card's model or nothing: no fallback to the household's (owner 2026-12-05)"""
+
+    def lease(self, *answers):
+        class L:
+            calls = []
+
+            def try_take(self, preset, name, household=False):
+                self.calls.append(preset)
+                return answers[len(self.calls) - 1] if len(self.calls) <= len(answers) else ("ok", "")
+        return L()
+
+    def test_it_waits_for_the_cards_model_and_never_takes_the_households(self):
+        # Ablauf L-98
+        busy = ("warten", "Wartet auf die Grafikkarte — Qwen 4, belegt von stimme bis 15:30.")
+        lease, karte, slept = self.lease(busy, busy, busy), FakeKarte("qwen4-35b-a3b"), []
+        self.assertEqual(arbeiter.bekommen(lease, karte, lambda: CATALOGUE, sleep=slept.append), "qwen4-35b-a3b")
+        self.assertEqual(lease.calls, ["qwen4-35b-a3b"] * 4, "it asked for another model than the card's")
+        self.assertEqual(len(slept), 3)
+        [line] = karte.said
+        self.assertTrue(line.startswith("Wartet auf die Grafikkarte — Qwen 4, belegt von stimme bis 15:30."), line)
+        self.assertIn("anderes Modell", line)
+        self.assertEqual(karte.blocked, [])
+        src = (HERE / "brett_arbeiter.py").read_text()
+        self.assertNotIn("Hausmodell", src, "the fallback to the household model is back")
+        self.assertNotIn("def household(", src)
+
+    def test_a_model_switched_while_it_waits_is_taken_at_once(self):
+        lease = self.lease(("warten", "Wartet auf die Grafikkarte — Qwen 4, belegt von stimme bis 15:30."))
+        karte = FakeKarte("qwen4-35b-a3b", "gemma-4-12b")
+        self.assertEqual(arbeiter.bekommen(lease, karte, lambda: CATALOGUE, sleep=lambda s: None), "gemma-4-12b")
+        self.assertEqual(lease.calls, ["qwen4-35b-a3b", "gemma-4-12b"])
+
+    def test_a_model_the_box_no_longer_has_asks(self):
+        # Ablauf L-97
+        lease, karte = self.lease(), FakeKarte("qwen3.8-27b")
+        self.assertIsNone(arbeiter.bekommen(lease, karte, lambda: CATALOGUE, sleep=lambda s: None))
+        [text] = karte.blocked
+        self.assertIn("hat die Box nicht mehr", text)
+        self.assertEqual(lease.calls, [], "it took the GPU for a model llama does not list")
+
+    def test_a_card_that_moved_on_ends_the_wait(self):
+        karte = FakeKarte("qwen4-35b-a3b", None)
+        lease = self.lease(("warten", "x"))
+        self.assertIsNone(arbeiter.bekommen(lease, karte, lambda: CATALOGUE, sleep=lambda s: None))
+
+    def test_a_long_wait_keeps_the_run_alive(self):
+        busy = ("warten", "Wartet …")
+        t = [0]
+
+        def sleep(s):
+            t[0] += s
+        lease, karte = self.lease(*[busy] * 25), FakeKarte("qwen4-35b-a3b")
+        arbeiter.bekommen(lease, karte, lambda: CATALOGUE, sleep=sleep, clock=lambda: t[0])
+        self.assertGreaterEqual(karte.beats, 2, "no heartbeat: Hermes reclaims a run silent for an hour")
+
+    def test_no_way_to_the_gpu_blocks_with_the_next_step(self):
+        lease, karte = self.lease(("nie", "Für die Werkstatt ist kein Zugang zur Grafikkarte eingerichtet: Qwen 4 läuft nur mit ihr")), FakeKarte("qwen4-35b-a3b")
+        self.assertIsNone(arbeiter.bekommen(lease, karte, lambda: CATALOGUE, sleep=lambda s: None))
+        self.assertIn("anderes Modell", karte.blocked[0])
+
+    def test_without_llamas_list_the_lease_decides(self):
+        lease, karte = self.lease(), FakeKarte("qwen4-35b-a3b")
+        self.assertEqual(arbeiter.bekommen(lease, karte, lambda: None, sleep=lambda s: None), "qwen4-35b-a3b")
 
     def test_an_open_run_ends_with_a_reason_and_a_next_step(self):
         text = arbeiter.ending(0)

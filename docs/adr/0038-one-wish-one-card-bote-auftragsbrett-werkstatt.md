@@ -13,6 +13,9 @@ host the household's small pages live under.
   (`laib_auftrag`) was closed unmerged. The owner: „Baue die Verbindung
   um … lass uns das durch Tests absichern. Laib muss sicher und stabil
   sein.“
+  Amended 2026-12-05 (the card's model, §4 and the door): a card works on
+  any model llama offers, or Claude, and waits for the GPU instead of
+  falling back (below, „Amendment 2026-12-05“).
 - **Deciders:** the owner (mdopp), 2026-12-04: „Schlage vor, was wir
   anpassen müssen, damit solche Anforderungen einfach umzusetzen sind“
   (#1341), option „a“ for the Claude lane, one host with paths („kein
@@ -214,7 +217,7 @@ v0.22.2's code, not tried on the box):
 
 - *Reassign:* `hermes kanban assign <id> <profile>` and `reassign <id>
   <profile> --reclaim` (a running card is released first), and `set-model`
-  for a model override on the next dispatch. The lane switch is one of
+  for a model override on the next dispatch. (Used since the amendment of 2026-12-05 for the card's model.) The lane switch is one of
   these, through the door below (`reassign`, a running card released
   first).
 - *Context accounting:* the board keeps none. `task_runs` has `summary`
@@ -248,7 +251,8 @@ routes exist — the board, a card, a new card (`qwen` or `claude`), a
 blocked card back to `ready`, a comment, the files (list, upload,
 download), the other lane (`reassign`, reclaimed first) — always on the
 board `haus` (another is 403), with the author and uploader „du“ and no
-other field (no workspace, skills or model: 422). No delete, no dispatch,
+other field (no workspace or skills: 422; a model only by the
+amendment's one operation, checked against llama's list). No delete, no dispatch,
 no terminate, no boards, no WebSocket; the door does not dispatch (the
 Werkstatt's gateway does). Port 8647 is published beyond loopback for the
 homes pod as 8642 is, `lan: false`; the bearer `BOTE_BRETT_KEY` is the
@@ -260,6 +264,45 @@ Box-Aufgaben and open proposals it already reads from Laib with its
 `homes` hand, as links to Laib, read-only. Tested against Hermes itself in
 CI: every other route of Hermes' Kanban API answers 404, another board
 403; a card's round trip.
+
+### Amendment 2026-12-05: the card's model
+
+The owner, 2026-12-05: „ich kann auch andere Modelle, die llama anbietet,
+auswählen, richtig? Beispiel wenn wir mal ein 27b Modell wollen“, and „a
+card's model is assigned because the card should work with it“.
+
+- **The card carries its model** in Hermes' own per-card field
+  `model_override`, which Hermes' dispatcher passes to the worker as `-m`.
+  `claude` is not a model on the card but the other lane: choosing it
+  clears the override and reassigns the card to `claude`; choosing a model
+  of the box puts a card of the claude lane back on `qwen`. The lane's id
+  stays `qwen` (the Hermes profile, every card's assignee): renaming it to
+  „box“ would rewrite stored cards for a word, so the docs call it the
+  box's lane and the id stays.
+- **One list, llama's.** The proxy's `/v1/models` (laib-lease's catalogue)
+  carries per preset its label, a short name and its context window from
+  `presets.json`, and the window a lease for it opens (none for the
+  household's): its stops and whether the voice goes to the CPU. Homes
+  reads it with the access it has (`HOMES_LLM_URL`, no key) and says each
+  model's effect in one German line; nothing lists models in Homes or the
+  app.
+- **One operation in the door:** `PATCH /api/plugins/kanban/tasks/{id}`
+  `{"model_override": m}`, Hermes' own path and field. The door asks
+  llama's catalogue at each change (`MODEL_URL`), accepts only a model it
+  lists or `claude`, on the board `haus` only; anything else is a German
+  sentence (422) and changes nothing, a silent llama a 503. `POST /tasks`
+  still names no model.
+- **No fallback.** The worker takes the lease for the card's model. While
+  it is someone else's it waits, says once on the card „Wartet auf die
+  Grafikkarte — Qwen 4, belegt von <holder> bis <time>“ from the lease's
+  answer, keeps its run alive with Hermes' heartbeat, and takes the GPU
+  when it is free; a model switched on the card meanwhile counts at once.
+  Before, a busy GPU meant the household model that run, with a comment
+  (laib#1353): a weaker model working a card it was not chosen for. A
+  model llama no longer lists blocks the card with the question.
+- **The chat stays on the household model.** The Bote's conversations
+  (Sprechen, Signal, the voice) are untouched: the model is chosen per
+  card only.
 
 ## Consequences
 

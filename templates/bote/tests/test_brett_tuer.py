@@ -14,12 +14,15 @@ What it holds:
   skills, no model, no author but „du“, no lane but qwen and claude);
 - a card's round trip: filed, a line from du, a question answered (the
   card back to ready, only from blocked), a file up and down, the other
-  lane; and the door serves it over HTTP as the container starts it.
+  lane; and the door serves it over HTTP as the container starts it;
+- a card's model (owner 2026-12-05): only one llama lists now, or claude
+  (the other lane); an unknown one, or any while llama is silent, is a
+  German sentence and changes nothing.
 
 BRETT_PROBEN=<dir> writes the answers of the round trip there: Homes pins
 them as its fake's samples (homes internal/brett/testdata).
 """
-import importlib.util, json, os, socket, subprocess, sys, tempfile, time, unittest, urllib.error, urllib.request
+import http.server, importlib.util, json, os, socket, subprocess, sys, tempfile, threading, time, unittest, urllib.error, urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
@@ -47,6 +50,23 @@ def load():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def llama(ids):
+    """llama's proxy as the door reads it: GET /v1/models, the presets (laib-lease's catalogue)"""
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = json.dumps({"object": "list", "data": [{"id": i} for i in ids]}).encode()
+            self.send_response(200 if self.path == "/v1/models" else 404)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
 
 
 @unittest.skipIf(kb is None, "Hermes is not importable here (CI runs this in the Bote's Hermes image)")
@@ -201,6 +221,54 @@ class Tuer(unittest.TestCase):
         self.assertIn(tid, [t["id"] for col in board["columns"] for t in col["tasks"]])
         self.assertEqual(self.c.get(P + "/tasks/t_gibtsnicht", headers=self.h).status_code, 404)
         self.assertEqual(self.c.post(P + "/tasks/t_gibtsnicht/comments", json={"body": "x"}, headers=self.h).status_code, 404)
+
+    def with_llama(self, *ids):
+        srv = llama(ids)
+        self.addCleanup(srv.shutdown)
+        os.environ["MODEL_URL"] = "http://127.0.0.1:%d/v1" % srv.server_address[1]
+
+    def model(self, tid, m, board=""):
+        return self.c.patch(P + "/tasks/" + tid + board, json={"model_override": m}, headers=self.h)
+
+    def test_a_cards_model_is_one_llama_lists_or_claude(self):
+        # Ablauf L-97
+        self.with_llama("qwen3.6-35b-a3b", "gemma-4-12b", "qwen3.8-27b", "qwen4-35b-a3b")
+        tid = self.card()
+        r = self.model(tid, "qwen3.8-27b")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["task"]["model_override"], r.json()["task"]["assignee"]), ("qwen3.8-27b", "qwen"))
+        r = self.model(tid, "claude")
+        self.assertEqual((r.json()["task"]["model_override"], r.json()["task"]["assignee"]), (None, "claude"))
+        r = self.model(tid, "gemma-4-12b")   # a model of the box takes the card back from the claude lane
+        self.assertEqual((r.json()["task"]["model_override"], r.json()["task"]["assignee"]), ("gemma-4-12b", "qwen"))
+
+    def test_a_model_llama_does_not_list_is_refused_in_words(self):
+        # Ablauf L-97
+        self.with_llama("qwen3.6-35b-a3b", "qwen4-35b-a3b")
+        tid = self.card()
+        for m in ("gpt-5", "Qwen3.6-35B-A3B-UD-IQ3_XXS", "default", "qwen", " "):
+            r = self.model(tid, m)
+            self.assertEqual(r.status_code, 422, (m, r.text))
+        r = self.model(tid, "gpt-5")
+        self.assertIn("hat die Box nicht", r.json()["detail"])
+        self.assertIn("qwen4-35b-a3b", r.json()["detail"])
+        for body in ({"model_override": "qwen4-35b-a3b", "status": "ready"}, {"model_override": "qwen4-35b-a3b", "provider_override": "x"},
+                     {"clear_model_override": True}, {"model": "qwen4-35b-a3b"}):
+            r = self.c.patch(P + "/tasks/" + tid, json=body, headers=self.h)
+            self.assertEqual(r.status_code, 422, (body, r.text))
+        self.assertEqual(self.model(tid, "qwen4-35b-a3b", "?board=anders").status_code, 403)
+        self.assertEqual(self.model("t_gibtsnicht", "qwen4-35b-a3b").status_code, 404)
+        show = self.c.get(P + "/tasks/" + tid, headers=self.h).json()["task"]
+        self.assertEqual((show["model_override"], show["assignee"]), (None, "qwen"), "a refused model changed the card")
+
+    def test_while_llama_is_silent_no_model_changes(self):
+        tid = self.card()
+        for url in ("", "http://127.0.0.1:1/v1"):
+            os.environ["MODEL_URL"] = url
+            r = self.model(tid, "claude")
+            self.assertEqual(r.status_code, 503, r.text)
+            self.assertIn("Sprachmodell antwortet nicht", r.json()["detail"])
+        self.assertEqual(self.c.get(P + "/tasks/" + tid, headers=self.h).json()["task"]["assignee"], "qwen")
 
     def test_the_container_serves_it(self):
         """python brett_tuer.py, as bote-brett.container starts it: over HTTP, and not at all without its key"""

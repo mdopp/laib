@@ -48,6 +48,8 @@ import (
 type Preset struct {
 	Alias string `json:"alias"`
 	Label string `json:"label"`
+	Short string `json:"short"` // the name a chip has room for (Qwen 4); Label when empty
+	Ctx   int    `json:"ctx"`   // the context window in tokens
 }
 
 // Mode is what a lease sets: which presets are allowed and what else changes.
@@ -513,16 +515,7 @@ func (s *Server) Acquire(ctx context.Context, holder, want string, ttl time.Dura
 			return nil, fmt.Errorf("%w %q: a preset (%s) or a window (%s, %s)", ErrUnknownModel, want, strings.Join(s.allPresets(), ", "), strings.Join(s.sortedModes(), ", "), Exclusive)
 		}
 		alias = want
-		mode = ""
-		for _, name := range s.sortedModes() {
-			if !slices.Contains(s.allowed(name), want) {
-				continue
-			}
-			if mode == "" || len(s.allowed(name)) < len(s.allowed(mode)) {
-				mode = name
-			}
-		}
-		if mode == "" {
+		if mode = s.narrowest(want); mode == "" {
 			return nil, fmt.Errorf("%w: no window allows preset %q", ErrUnknownModel, want)
 		}
 	}
@@ -578,6 +571,18 @@ func (s *Server) Acquire(ctx context.Context, holder, want string, ttl time.Dura
 	}
 	l.Ready = true
 	return l, s.write(l)
+}
+
+// narrowest is the window with the fewest presets that allows alias, ""
+// for none: what a lease for that preset opens (#42).
+func (s *Server) narrowest(alias string) string {
+	mode := ""
+	for _, name := range s.sortedModes() {
+		if slices.Contains(s.allowed(name), alias) && (mode == "" || len(s.allowed(name)) < len(s.allowed(mode))) {
+			mode = name
+		}
+	}
+	return mode
 }
 
 // holds is what a window asks laib to pause: per service the units it
@@ -1029,7 +1034,11 @@ func (s *Server) denial(model, mode string, allowed []string, holder string) map
 // catalogue lists the presets, the household's first, marked
 // allowed_in_mode, with what the router says about each. Nothing else: the
 // router also lists every GGUF file in its models dir, and a client that
-// picks one of those is refused (#395).
+// picks one of those is refused (#395). Each carries what presets.json
+// says of it — label, short name, context window — and the window a lease
+// for it opens (none for the household's, which answers without one), so
+// a client that lets a person choose (the Auftragsbrett's cards, laib ADR
+// 0038) says what the choice does to the voice from the one source.
 func (s *Server) catalogue(w http.ResponseWriter, r *http.Request) {
 	allowed, mode := s.Policy()
 	router := map[string]map[string]any{}
@@ -1059,8 +1068,28 @@ func (s *Server) catalogue(w http.ResponseWriter, r *http.Request) {
 			m = map[string]any{"object": "model"}
 		}
 		m["id"], m["allowed_in_mode"] = id, slices.Contains(allowed, id)
+		s.describe(m, id)
 		data = append(data, m)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{"object": "list", "data": data, "mode": mode})
+}
+
+// describe adds presets.json's facts about alias and the window its lease
+// opens: name, label, stops and voice; window is null for the household's.
+func (s *Server) describe(m map[string]any, alias string) {
+	for _, p := range s.cfg.Presets {
+		if p.Alias == alias {
+			m["label"], m["short"], m["ctx"] = p.Label, cmp.Or(p.Short, p.Label), p.Ctx
+		}
+	}
+	m["household"], m["window"] = alias == s.cfg.Household, nil
+	if alias == s.cfg.Household {
+		return
+	}
+	if name := s.narrowest(alias); name != "" {
+		w := s.cfg.Modes[name]
+		stops := append([]string{}, w.Stops...)
+		m["window"] = map[string]any{"name": name, "label": w.Label, "stops": stops, "voice": cmp.Or(w.Voice, "gpu")}
+	}
 }

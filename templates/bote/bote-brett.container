@@ -3,7 +3,7 @@ Description=Bote: brett — the Auftragsbrett's door for Homes, Hermes' own Kanb
 
 [Container]
 # the stock Hermes image (ADR 0016: no fork): brett_tuer.py serves nine of its Kanban routes, called
-# with the board pinned, the author „du“ and a lane qwen or claude; not Hermes' dashboard, nothing else
+# with the board pinned, the author „du“, a lane qwen or claude and a model llama lists; not Hermes' dashboard, nothing else
 Image=${HERMES_IMAGE}
 Pod=bote.pod
 Entrypoint=/opt/hermes/.venv/bin/python
@@ -13,6 +13,8 @@ Exec=/app/brett_tuer.py
 User=10000:10000
 Environment=BRETT_LISTEN=0.0.0.0:8647
 Environment=BRETT_KEY=${BRETT_KEY}
+# llama's catalogue (the proxy's /v1/models, no key): a card's model is one of these or claude
+Environment=MODEL_URL=${MODEL_URL}
 Environment=HERMES_KANBAN_HOME=/auftragsbrett
 Environment=HERMES_KANBAN_BOARD=haus
 Environment=HERMES_KANBAN_DISPATCH_IN_GATEWAY=false

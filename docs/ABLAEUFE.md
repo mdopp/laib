@@ -509,7 +509,7 @@ Und eine Karte, deren Ordner nicht dem Brett gehört, lehnt die Werkstatt ab, be
 ### L-93 „Auftrag: …“ auf Signal wird eine Karte auf dem Auftragsbrett der Werkstatt
 Wenn ein Admin der Box dem Boten im direkten Chat auf Signal schreibt „Auftrag: Bau ein Weltraumspiel“,
 Dann legt der Bote ohne das Sprachmodell eine Karte auf dem Auftragsbrett an und antwortet in einer Zeile: „Auftrag t_… angelegt: „Bau ein Weltraumspiel“ …“ mit dem Link in die Homes-App.
-Und ein Arbeiter der Werkstatt nimmt die Karte auf Qwen 4; ist die Grafikkarte belegt, arbeitet er auf dem Hausmodell und sagt das auf der Karte.
+Und ein Arbeiter der Werkstatt nimmt die Karte auf ihrem Modell (hat sie noch keins: Qwen 4); ist die Grafikkarte belegt, wartet er darauf und sagt das auf der Karte (L-98).
 Und fragt der Arbeiter etwas oder ist er fertig, schreibt der Bote genau eine Zeile in diesen Chat, mit dem Link zur Karte; die Unterhaltung selbst steht in der Homes-App.
 Und endet ein Lauf ohne Abschluss oder Frage, steht auf der Karte, was passiert ist und was als Nächstes zu tun ist.
 Und wer kein Admin ist, in einer Gruppe oder nicht auf Signal schreibt, bekommt einen freundlichen Satz und keine Karte.
@@ -519,3 +519,17 @@ Wenn ein Admin in der Homes-App einen Auftrag anlegt, auf eine Karte antwortet, 
 Dann steht das auf der Karte im Auftragsbrett, als seine Zeile („du“), und eine Rückfrage geht damit weiter.
 Und die App kommt nur durch eine Tür des Boten ans Brett, die genau diese Schritte kennt: Löschen, Arbeiter starten, ein anderes Brett oder ein anderer Absender gehen dort nicht.
 Und Laib hat dabei nichts zu tun: Laib hat keinen Befehl für das Brett, und Homes' Schlüssel zu Laib öffnet es nicht.
+
+### L-97 Jede Karte arbeitet mit einem Modell, das die Box hat, oder mit Claude
+Wenn ein Admin in der Homes-App oben auf einer Karte auf das Modell tippt,
+Dann sieht er jedes Modell, das das Sprachmodell der Box gerade anbietet, mit einer Zeile, wie viel es sich merken kann und ob es die Grafikkarte mit der Sprache teilt oder sie allein belegt, dazu „Claude Code — die Aufgabe verlässt das Haus“; das jetzige ist abgehakt.
+Und ein Tipp stellt die Karte um, und die App sagt an Ort und Stelle, was das heißt.
+Und die Tür des Boten nimmt nur ein Modell an, das das Sprachmodell der Box gerade nennt, oder Claude, und nur auf dem Brett „haus“; alles andere lehnt sie mit einem deutschen Satz ab, und an der Karte ändert sich nichts.
+Und hat die Box das Modell einer Karte nicht mehr, sagt die Karte das und fragt, mit welchem es weitergehen soll.
+Und das Gespräch mit dem Boten (Sprechen, Signal, die Stimme) bleibt beim Hausmodell: das Modell wählt man nur für eine Karte.
+
+### L-98 Eine Karte wartet auf die Grafikkarte, statt heimlich ein anderes Modell zu nehmen
+Wenn die Karte ein Modell hat, für das die Grafikkarte gerade jemand anderem gehört,
+Dann wartet der Arbeiter darauf und schreibt einmal auf die Karte „Wartet auf die Grafikkarte — Qwen 4, belegt von … bis …“.
+Und sobald die Grafikkarte frei ist, nimmt er sie und arbeitet; nie nimmt er von sich aus das Hausmodell.
+Und wählt der Owner währenddessen ein anderes Modell oder Claude, gilt das sofort.
