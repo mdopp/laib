@@ -8,7 +8,7 @@
 38 cmd/laib/token.go: main.cmdToken
 32 disk/disk.go: disk.Cmd
 32 disk/hardware.go: disk.smartFindings
-149 internal/apply/apply.go: apply.Run
+143 internal/apply/apply.go: apply.Run
 31 internal/apply/apply.go: apply.runHook
 37 internal/apply/converge.go: apply.Converge
 37 internal/apply/run.go: apply.ApplyHeld

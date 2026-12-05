@@ -161,10 +161,12 @@ publishes nothing: the box reads it from the repo (step 6). A repo from
 before sites lints only `templates/*/` in `apps.yml`: add `sites/*/` to
 that loop (the scaffold's `apps.yml` has it).
 
-**ghcr footgun** (apps only): a new package is **private**. The box has no ghcr login,
-so the first pull fails with `unauthorized`. Owner, once per app: „Stelle
-auf GitHub unter Packages das Paket <name> auf öffentlich.“ Check with
-`gh api /users/<owner>/packages/container/<name> --jq .visibility`.
+**Private images** (apps only): a new ghcr package is private, and stays
+so. The box pulls it with the owner's read-only key `GHCR_READ_TOKEN`
+(laib#1331), entered once on the box page („Schlüssel hinterlegen“, *GitHub:
+Programme der Werkstatt laden*). Without it, `laib diag` names the missing
+key while an app of the registry runs, and an apply whose pull GitHub refuses
+is red with that sentence. Never make a package public to get round it.
 
 ## 5. The registry, once per repo
 

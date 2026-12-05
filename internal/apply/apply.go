@@ -171,18 +171,7 @@ func Run(ctx context.Context, st *state.State, p *plan.Plan, paths boxfs.Paths, 
 	}
 	// a unit's first start has 90 s and must not include the image pull (#46):
 	// the images of new or re-imaged containers are pulled now
-	for _, image := range imagesToPull(p, previousImages) {
-		say(ctx, false, "lädt eine neue Version herunter")
-		if out, err := sysd.Run(ctx, "podman", "pull", "-q", image); err != nil {
-			// an image present locally starts the unit, and verify judges it: no DNS while
-			// the dns role's own AdGuard is replaced is no red (#370)
-			_, missing := sysd.Run(ctx, "podman", "image", "exists", image)
-			if missing == nil {
-				out = "Image nicht aktualisiert, die lokale Kopie startet: " + out
-			}
-			res.Checks = append(res.Checks, Check{Service: "laib", What: "pull " + image, OK: missing == nil, Detail: strings.TrimSpace(out)})
-		}
-	}
+	res.Checks = append(res.Checks, pull(ctx, st, secrets, imagesToPull(p, previousImages))...)
 	if err := sysd.DaemonReload(ctx); err != nil {
 		return res, fmt.Errorf("daemon-reload: %w", err)
 	}
@@ -493,6 +482,30 @@ func imageOf(unit string) string {
 // no tag, no digest) of every service the plan restarts: a template update
 // keeps the tag, and the restart would start the old local copy (#523).
 // Each once.
+// pull fetches the images before any unit starts; a household image comes
+// with podman's login for ghcr.io (#1331).
+func pull(ctx context.Context, st *state.State, secrets map[string]string, images []string) []Check {
+	var out []Check
+	if err := RegistryLogin(st, secrets); err != nil && len(images) > 0 {
+		out = append(out, Check{Service: "laib", What: "ghcr.io", OK: false, Detail: err.Error()})
+	}
+	for _, image := range images {
+		say(ctx, false, "lädt eine neue Version herunter")
+		if msg, err := sysd.Run(ctx, "podman", "pull", "-q", image); err != nil {
+			// an image present locally starts the unit, and verify judges it: no DNS while
+			// the dns role's own AdGuard is replaced is no red (#370)
+			_, missing := sysd.Run(ctx, "podman", "image", "exists", image)
+			if missing == nil {
+				msg = "Image nicht aktualisiert, die lokale Kopie startet: " + msg
+			} else if why := pullRefused(st, secrets, image, msg); why != "" {
+				msg = why
+			}
+			out = append(out, Check{Service: "laib", What: "pull " + image, OK: missing == nil, Detail: strings.TrimSpace(msg)})
+		}
+	}
+	return out
+}
+
 func imagesToPull(p *plan.Plan, previous map[string]string) []string {
 	var out []string
 	seen := map[string]bool{}
