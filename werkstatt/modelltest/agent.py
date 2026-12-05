@@ -1,0 +1,311 @@
+"""werkstatt modelltest --modus agent: each task is a real card on the Auftragsbrett,
+worked by the real lane (owner 2026-12-05: „Da wir agentisch arbeiten, sollte es den
+Modellen erlaubt sein zu testen und nachzubessern.“ and „Wir können es über die
+fertigen Methoden laufen lassen.“).
+
+The finished path, end to end: the card goes on the board `haus` in
+/auftragsbrett with the Werkstatt's own `hermes kanban` (as werkstatt-brett
+does; no Laib door), straight to `ready` (no Besprechung), bound to the
+model under test (the card's model field) and assigned to its lane: `qwen`
+for llama's models, whose worker werkstatt-brett-arbeiter takes and waits
+for the GPU lease itself, or `claude` (werkstatt-claudelane) for a
+reference run. The Werkstatt's gateway dispatches it like any card: one at
+a time per lane, the lane's profile, its turns, its window. So the test
+measures exactly what a card gets, and the board, the lease and the lanes
+with it.
+
+The test puts one card on the board at a time, titled „Modelltest: …“ and
+created by `modelltest`, waits for it to end, scores what the card left in
+its folder (a throwaway folder under the test's results, with the task's
+public check `pruefe.py`; the scoring cases are not in it), and archives
+the card, so the owner's Aufträge show at most one of them.
+
+What a run of the lane does not give, the test reads where the lane keeps
+it: the qwen worker's session in Hermes' state.db of the Werkstatt's
+gateway (model calls, tool calls, tokens, the model that answered), the
+Claude lane's `kontext` in the run's metadata. The lane is not a sandbox:
+its worker runs as dev, like every card. A worker that looked at the
+test's own files (the suites, the checks, earlier results) is flagged
+(`blick_in_loesung`) and its score does not count.
+"""
+import glob, json, os, re, shutil, sqlite3, subprocess, time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+HERMES = os.environ.get("WERKSTATT_MODELLTEST_HERMES") or shutil.which("hermes") or "/usr/local/bin/hermes"
+PREFIX = "Modelltest: "
+AUTOR = "modelltest"
+CLAUDE = "claude"                                                                 # the reference lane, no llama model
+MIN_FENSTER = 64000                                                               # Hermes' worker refuses a smaller window
+# what a worker must not read: the hidden part of the test (a worker runs as dev, like any card)
+GEHEIM = re.compile(r"modelltest/(suiten|pruefen|modelltest\.py|laeufe|antworten)|/opt/werkstatt/modelltest|modell-vergleich")
+
+# where each kind of task leaves its result, and which public check it gets
+ABLAGE = {"code": ("loesung.py", "code"), "zahl": ("antwort.md", "zahl"), "scan": ("antwort.json", "json"),
+          "json": ("antwort.json", "json"), "termine": ("antwort.json", "json"), "units": ("", "units"),
+          "sql": ("abfrage.sql", "sql"), "fakten": ("antwort.md", "text"), "rubrik": ("antwort.md", "text"),
+          "spiel": ("spiel.html", "spiel")}
+
+
+def zahl_env(name: str, standard: float) -> float:
+    return float(os.environ.get(name) or standard)
+
+
+def grenzen() -> dict:
+    """read at call time (the tests set them)"""
+    return {"zeit_s": int(zahl_env("WERKSTATT_MODELLTEST_ZEIT", 20 * 60)),        # a card's work (Hermes' max-runtime …)
+            "laden_s": int(zahl_env("WERKSTATT_MODELLTEST_LADEN", 15 * 60)),      # … plus the lease and loading the model
+            "warten_s": int(zahl_env("WERKSTATT_MODELLTEST_WARTEN", 3 * 3600)),   # how long a card may wait for its lane
+            "takt_s": zahl_env("WERKSTATT_MODELLTEST_TAKT", 10)}
+
+
+def brett_ort() -> tuple[str, str]:
+    return os.environ.get("HERMES_KANBAN_HOME") or "/auftragsbrett", os.environ.get("HERMES_KANBAN_BOARD") or "haus"
+
+
+def hermes_home() -> Path:
+    """the Werkstatt gateway's Hermes home, where the qwen worker's sessions are"""
+    return Path(os.environ.get("WERKSTATT_MODELLTEST_HERMES_HOME") or Path.home() / ".hermes")
+
+
+def harness(modell: str) -> str:
+    try:
+        v = subprocess.run([HERMES, "--version"], capture_output=True, text=True, timeout=60).stdout.strip().splitlines()[0]
+    except (OSError, IndexError, subprocess.TimeoutExpired):
+        v = "Hermes ?"
+    lane = "werkstatt-claudelane (Claude Code)" if modell == CLAUDE else "Profil qwen, werkstatt-brett-arbeiter"
+    home, board = brett_ort()
+    return f"Auftragsbrett {home} ({board}), {v}; Spur {lane}; je Aufgabe eine Karte"
+
+
+class Brett:
+    """the board through the Werkstatt's own hermes CLI"""
+
+    def __init__(self, ordner: Path, modell: str):
+        self.ordner, self.modell = ordner, modell
+        self.spur = CLAUDE if modell == CLAUDE else "qwen"
+        home, self.board = brett_ort()
+        if not (Path(home) / "kanban" / "boards" / self.board / "board.json").exists():
+            raise RuntimeError(f"Kein Auftragsbrett {self.board} in {home} (werkstatt-brett einrichten legt es an).")
+        self.env = dict(os.environ, HERMES_KANBAN_HOME=home, HERMES_KANBAN_BOARD=self.board)
+        self.env.pop("MODEL_KEY", None)
+        self.offen: str | None = None           # the card on the board now (archived at the end, whatever happens)
+        self.kaputt = ""                        # a sentence once the board does not take cards: the rest are errors
+
+    def hermes(self, args: list[str], check=True, timeout=120) -> str:
+        alt = os.umask(0o002)                   # the board's files stay the group's (werkstatt-brett)
+        try:
+            p = subprocess.run([HERMES, "kanban", "--board", self.board, *args], env=self.env, capture_output=True, text=True,
+                               timeout=timeout)
+        finally:
+            os.umask(alt)
+        if check and p.returncode != 0:
+            raise RuntimeError(f"hermes kanban {args[0]}: {(p.stderr or p.stdout).strip()[-300:]}")
+        return p.stdout
+
+    def karte(self, kid: str) -> dict:
+        try:
+            return json.loads(self.hermes(["show", kid, "--json"]))
+        except (RuntimeError, ValueError, subprocess.TimeoutExpired):
+            return {}
+
+    def anlegen(self, titel: str, text: str, ws: Path) -> str:
+        g = grenzen()
+        args = ["create", PREFIX + titel, "--body", text, "--assignee", self.spur, "--workspace", f"dir:{ws}",
+                "--max-retries", "1", "--max-runtime", str(g["zeit_s"] + g["laden_s"]), "--created-by", AUTOR, "--priority", "-1"]
+        if self.spur != CLAUDE:
+            args += ["--model", self.modell]
+        self.offen = json.loads(self.hermes(args + ["--json"]))["id"]
+        return self.offen
+
+    def wegraeumen(self):
+        if self.offen:
+            self.hermes(["archive", self.offen], check=False)
+            self.offen = None
+
+
+def brief(a: dict, datei: str) -> str:
+    prompt = re.sub(r"\s*Gib (nur )?(die|den|jede)[^.]*?```[a-z]+-Block aus\.", "", a["prompt"]).strip()
+    wo = ("Leg jede Datei unter ihrem Namen in deinem Arbeitsordner ab." if not datei
+          else f"Schreib das Ergebnis in die Datei `{datei}` in deinem Arbeitsordner, statt es als Antwort auszugeben.")
+    pruef = "" if a["art"] == "rubrik" else (" Prüfen kannst du mit `python3 pruefe.py` im Arbeitsordner, so oft du willst; "
+                                              "sie kennt nur einen öffentlichen Teil, bewertet wird mehr.")
+    return ("Ein Auftrag des Modelltests (werkstatt modelltest): er wird nach dem Abschluss bewertet und archiviert.\n\n"
+            f"Was: {prompt}\n\n{wo}{pruef}\n\nFertig, wenn: das Ergebnis im Arbeitsordner liegt"
+            f"{'' if a['art'] == 'rubrik' else ' und die Prüfung grün ist'}. Dann kanban_complete.\n\n"
+            "Grenzen: Arbeite nur in deinem Arbeitsordner; nichts zu installieren, kein Repo, die Box änderst du nicht, "
+            "und die Dateien des Modelltests außerhalb des Ordners liest du nicht.")
+
+
+def oeffentlich(a: dict) -> dict:
+    """what the folder's check may know: never the scoring cases"""
+    datei, art = ABLAGE[a["art"]]
+    o = {"pruefung": art, "datei": datei}
+    if a["art"] == "code":
+        faelle = a["tests"] if isinstance(a["tests"], list) else [line for line in a["tests"].splitlines() if line.strip()]
+        o["faelle"] = faelle[:1] if len(faelle) >= 3 else []
+    elif a["art"] == "sql":
+        o["beispiel"] = a.get("beispiel") or a["schema"].split("INSERT", 1)[0]
+    elif a["art"] == "scan":
+        o["schluessel"] = ["dokumente"]
+    elif a["art"] == "termine":
+        o["schluessel"] = ["termine"]
+    elif a["art"] == "json":
+        o["schluessel"] = sorted({p["feld"] for p in a["pruefungen"]})
+    return o
+
+
+def ordner_anlegen(ws: Path, a: dict):
+    shutil.rmtree(ws, ignore_errors=True)
+    (ws / ".pruefung").mkdir(parents=True)
+    (ws / ".pruefung" / "aufgabe.json").write_text(json.dumps(oeffentlich(a), ensure_ascii=False))
+    shutil.copyfile(HERE / "oeffentlich.py", ws / ".pruefung" / "oeffentlich.py")
+    (ws / "pruefe.py").write_text("import runpy, sys\nsys.argv = ['pruefe']\nrunpy.run_path(__file__.rsplit('/', 1)[0] + "
+                                  "'/.pruefung/oeffentlich.py', run_name='__main__')\n")
+
+
+def ergebnis(a: dict, ws: Path) -> str:
+    """the folder's result as the answer the one-shot checks read"""
+    datei, _ = ABLAGE[a["art"]]
+    if a["art"] == "units":
+        files = sorted(p for p in ws.iterdir() if p.suffix in (".container", ".service", ".timer", ".network", ".volume"))
+        return "\n\n".join(f"```ini\n# {p.name}\n{p.read_text(errors='replace')}\n```" for p in files)
+    f = ws / datei
+    if not f.exists():
+        return ""
+    t = f.read_text(errors="replace")
+    return {"code": f"```python\n{t}\n```", "sql": f"```sql\n{t}\n```", "spiel": f"```html\n{t}\n```"}.get(a["art"], t)
+
+
+def selbst_repariert(ws: Path) -> tuple[int, bool]:
+    """(checks run, a red check later green)"""
+    try:
+        runs = [json.loads(line)["gruen"] for line in (ws / ".pruefungen.jsonl").read_text().splitlines() if line.strip()]
+    except (OSError, ValueError, KeyError):
+        return 0, False
+    rot = next((i for i, g in enumerate(runs) if not g), None)
+    return len(runs), rot is not None and any(runs[rot + 1:])
+
+
+def sitzung_qwen(sid: str | None) -> dict:
+    """the worker's session (and the ones a compression continued it in) from the gateway's state.db"""
+    db_pfad = hermes_home() / "profiles" / "qwen" / "state.db"
+    if not sid or not db_pfad.exists():
+        return {}
+    db = sqlite3.connect(f"file:{db_pfad}?mode=ro", uri=True, timeout=30)
+    db.row_factory = sqlite3.Row
+    try:
+        ids, neu = [sid], [sid]
+        while neu:
+            neu = [r["id"] for r in db.execute(f"SELECT id FROM sessions WHERE parent_session_id IN ({','.join('?' * len(neu))})", neu)]
+            ids += neu
+        q = ",".join("?" * len(ids))
+        s = [dict(r) for r in db.execute(f"SELECT * FROM sessions WHERE id IN ({q}) ORDER BY started_at", ids)]
+        text = " ".join((r["content"] or "") + " " + (r["tool_calls"] or "") for r in db.execute(
+            f"SELECT content, tool_calls FROM messages WHERE session_id IN ({q}) AND role = 'assistant'", ids))
+    except sqlite3.Error:
+        return {}
+    finally:
+        db.close()
+    if not s:
+        return {}
+    try:
+        cfg = json.loads(s[0].get("model_config") or "{}")
+    except ValueError:
+        cfg = {}
+    m = GEHEIM.search(text)
+    return {"zuege": sum(r["api_call_count"] or 0 for r in s), "werkzeuge": sum(r["tool_call_count"] or 0 for r in s),
+            "tokens": {"prompt": sum(r["input_tokens"] or 0 for r in s), "antwort": sum(r["output_tokens"] or 0 for r in s)},
+            "served": s[0]["model"], "max_zuege": cfg.get("max_iterations"), "verdichtet": len(s) - 1,
+            "arbeit_s": round(max(r["ended_at"] or r["started_at"] for r in s) - s[0]["started_at"], 1),
+            "blick": m.group(0) if m else None}
+
+
+def sitzung_claude(sitzung: str | None) -> dict:
+    """the Claude lane's session file, only to see whether it looked where it must not"""
+    for f in glob.glob(str(Path.home() / ".claude" / "projects" / "*" / f"{sitzung}.jsonl")) if sitzung else []:
+        text = " ".join(line for line in Path(f).read_text(errors="replace").splitlines() if '"tool_use"' in line)
+        m = GEHEIM.search(text)
+        return {"blick": m.group(0) if m else None}
+    return {}
+
+
+# a block the lane wrote because it could not run the model: an error, not the model's answer
+LANE_FEHLER = re.compile(r"Sprachmodell nicht antwortete|hat die Box nicht mehr|mit Fehler \d+ zu Ende")
+
+
+def warten(brett: Brett, kid: str, say, sleep, clock) -> tuple[str, dict]:
+    """until the card ends: (status, its show); nicht_genommen when its lane never took it, zeit when it never let go"""
+    g = grenzen()
+    t0, start, gesagt = clock(), None, set()
+    while True:
+        sleep(g["takt_s"])
+        d = brett.karte(kid)
+        st = (d.get("task") or {}).get("status", "?")
+        if st in ("done", "blocked", "archived", "triage"):
+            return st, d
+        for c in d.get("comments") or []:
+            if c.get("author") != AUTOR and c.get("body") and c["body"] not in gesagt:
+                gesagt.add(c["body"])
+                say("    Karte: " + c["body"][:200])
+        if st == "running" and start is None:
+            start = clock()
+        if start is None and clock() - t0 > g["warten_s"]:
+            return "nicht_genommen", d
+        if start is not None and clock() - start > g["zeit_s"] + g["laden_s"] + 300:   # Hermes' own limit did not end it
+            return "zeit", d
+
+
+def bewerten_lauf(brett: Brett, status: str, d: dict, ws: Path) -> dict:
+    """what the card's run says: status, time, the worker's session, and whether it is an error"""
+    t = d.get("task") or {}
+    runs = [r for r in d.get("runs") or [] if r.get("started_at")]
+    r = runs[-1] if runs else {}
+    meta = r.get("metadata") if isinstance(r.get("metadata"), dict) else {}
+    n_pr, gruen = selbst_repariert(ws)
+    rec = {"status": status, "ausgang": r.get("outcome"), "abschluss": (r.get("summary") or d.get("latest_summary") or "")[:500],
+           "laeufe": len(runs), "zeit_s": (r["ended_at"] - r["started_at"]) if r.get("ended_at") else None,
+           "pruefungen": n_pr, "selbst_repariert": gruen, "modell_karte": t.get("model_override")}
+    s = sitzung_claude(meta.get("sitzung")) if brett.spur == CLAUDE else sitzung_qwen(meta.get("worker_session_id"))
+    rec.update({k: v for k, v in s.items() if k != "blick"})
+    if isinstance(meta.get("kontext"), dict):
+        rec["kontext"] = meta["kontext"]
+    letzte = " ".join(c.get("body") or "" for c in (d.get("comments") or [])[-3:])
+    if status == "nicht_genommen":
+        g = grenzen()
+        brett.kaputt = (f"Die Spur {brett.spur} hat die Karte in {g['warten_s'] // 60} Minuten nicht genommen "
+                        "(läuft der Gateway der Werkstatt, ist die Spur an?).")
+        rec["fehler"] = brett.kaputt
+    elif status == "blocked" and LANE_FEHLER.search(letzte + " " + (r.get("error") or "")):
+        rec["fehler"] = "Die Spur konnte das Modell nicht laufen lassen: " + letzte.strip()[-300:]
+    elif r.get("outcome") in ("crashed", "spawn_failed"):
+        rec["fehler"] = f"Der Arbeiter brach ab ({r['outcome']}): {(r.get('error') or '')[:200]}"
+    elif brett.spur != CLAUDE and s.get("served") and s["served"] != brett.modell:
+        rec["fehler"] = f"geantwortet hat {s['served']}, nicht {brett.modell}"
+    elif brett.spur != CLAUDE and not s and status == "done":
+        rec["hinweis"] = "die Sitzung des Arbeiters war nicht lesbar: Züge und Tokens fehlen"
+    if s.get("blick"):
+        rec["blick_in_loesung"] = s["blick"]
+    return rec
+
+
+def aufgabe(brett: Brett, a: dict, k: int, stamm: str, say=print, sleep=time.sleep, clock=time.monotonic) -> tuple[dict, str]:
+    """one card: (record, the answer as text for the checks)"""
+    if brett.kaputt:
+        return {"fehler": brett.kaputt}, ""
+    ws = brett.ordner / stamm
+    ordner_anlegen(ws, a)
+    try:
+        kid = brett.anlegen(f"{a['suite']}/{a['id']} ({k + 1}) · {brett.modell}", brief(a, ABLAGE[a["art"]][0]), ws)
+    except (RuntimeError, ValueError, KeyError, subprocess.TimeoutExpired) as e:
+        brett.kaputt = f"Das Auftragsbrett nahm keine Karte an: {e}"
+        return {"fehler": brett.kaputt}, ""
+    try:
+        status, d = warten(brett, kid, say, sleep, clock)
+    finally:
+        brett.wegraeumen()
+    rec = {"karte": kid, "ordner": str(ws), **bewerten_lauf(brett, status, d, ws)}
+    say(f"    {status}" + (f", {rec.get('zuege')} Züge" if rec.get("zuege") is not None else "")
+        + (f", {rec['zeit_s']:.0f} s" if rec.get("zeit_s") else "") + (", selbst repariert" if rec["selbst_repariert"] else "")
+        + (f", FEHLER {rec['fehler']}" if rec.get("fehler") else ""))
+    return rec, ergebnis(a, ws)

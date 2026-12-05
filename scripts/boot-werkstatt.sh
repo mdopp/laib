@@ -99,6 +99,12 @@ podman exec -u dev systemd-werkstatt bash -lc 'set -e; d=$(mktemp -d); cd "$d"
   printf "flowchart LR\n  A[Werkstatt] --> B[Box]\n" > d.mmd; laib-app mermaid d.mmd d.svg; grep -q "<svg" d.svg && grep -q Werkstatt d.svg' \
   || fail "laib-app look / mermaid in the image (#1334)"
 echo "the headless browser looks and draws as dev (#1334)"
+# werkstatt modelltest's game check in the image: a moving canvas with four buttons is measured, not refused
+podman exec -u dev systemd-werkstatt bash -lc 'set -e; d=$(mktemp -d); cd "$d"
+  printf "%s" "<!DOCTYPE html><meta name=viewport content=\"width=device-width\"><body style=margin:0><canvas id=c></canvas><div style=\"position:fixed;bottom:0;left:0;right:0;display:flex\"><button style=flex:1;height:80px>L</button><button style=flex:1;height:80px>R</button><button style=flex:1;height:80px>S</button><button style=flex:1;height:80px>F</button></div><script>const c=document.getElementById(\"c\");c.width=innerWidth;c.height=innerHeight;const x=c.getContext(\"2d\");let p=0;for(const b of document.querySelectorAll(\"button\"))b.addEventListener(\"touchstart\",()=>p+=50);(function f(){p=(p+6)%c.width;x.fillStyle=\"#000\";x.fillRect(0,0,c.width,c.height);x.fillStyle=\"#fff\";x.fillRect(p,99,120,120);requestAnimationFrame(f)})()</script>" > spiel.html
+  werkstatt modelltest spiel spiel.html > out.json; cat out.json; grep -q "\"punkte\": 1.0" out.json; test -s spiel.png' \
+  || fail "werkstatt modelltest spiel in the image"
+echo "the model test's game check measures in the image"
 # #498: nobody is at the window, so the pass answered Claude Code's first-run questions
 podman exec -u dev systemd-werkstatt jq -e '.hasCompletedOnboarding == true and .projects["/workspace/laib"].hasTrustDialogAccepted == true' /home/dev/.claude.json >/dev/null \
   || fail "~/.claude.json does not skip the onboarding and trust /workspace/laib: the session waits in its dialog (#498)"

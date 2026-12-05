@@ -1,0 +1,625 @@
+"""werkstatt modelltest (owner 2026-12-05): the box's local models, tested the
+same way any time and compared. Here llama's OpenAI API and the GPU lease are
+one fake (a household model, a large one that needs the lease: preparing,
+ready, renewed, taken away by a 409), the judge is a stub, and every check is
+shown once with the right answer (full score) and once with a wrong one (less):
+a check that cannot fail is no check. With the image's browser at
+/opt/werkstatt/browser the game check runs on two small pages too."""
+import importlib.util, json, os, re, shutil, subprocess, sys, tempfile, threading, time, unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent          # werkstatt/
+MT = HERE / "modelltest"
+sys.path.insert(0, str(MT))
+sys.path.insert(0, str(MT / "suiten"))
+spec = importlib.util.spec_from_file_location("modelltest", MT / "modelltest.py")
+mt = importlib.util.module_from_spec(spec); spec.loader.exec_module(mt)
+import pruefen  # noqa: E402
+
+KEY = "k-geheim-4711"
+
+BASIS = {
+    "pal": "def is_palindrome(s):\n    t = [c.lower() for c in s if c.isalnum()]\n    return t == t[::-1]",
+    "roman": "def roman_to_int(s):\n    v = dict(I=1, V=5, X=10, L=50, C=100, D=500, M=1000)\n    return sum(-v[c] if i + 1 < len(s) and v[c] < v[s[i + 1]] else v[c] for i, c in enumerate(s))",
+    "merge": "def merge(iv):\n    out = []\n    for a, b in sorted(iv):\n        if out and a <= out[-1][1]:\n            out[-1][1] = max(out[-1][1], b)\n        else:\n            out.append([a, b])\n    return out",
+    "topk": "import re\nfrom collections import Counter\ndef top_words(text, k):\n    c = Counter(re.findall(r'[a-zäöüß]+', text.lower()))\n    return [w for w, _ in sorted(c.items(), key=lambda x: (-x[1], x[0]))[:k]]",
+    "flat": "def flatten(x):\n    out = []\n    for e in x:\n        out.extend(flatten(e)) if isinstance(e, list) else out.append(e)\n    return out",
+    "paren": "def balanced(s):\n    st, p = [], {')': '(', ']': '[', '}': '{'}\n    for c in s:\n        if c in '([{':\n            st.append(c)\n        elif c in p and (not st or st.pop() != p[c]):\n            return False\n    return not st",
+    "rle": "from itertools import groupby\ndef rle(s):\n    return ''.join(f'{k}{len(list(g))}' for k, g in groupby(s))",
+    "bisect": "def insert_pos(a, x):\n    lo, hi = 0, len(a)\n    while lo < hi:\n        m = (lo + hi) // 2\n        if a[m] < x:\n            lo = m + 1\n        else:\n            hi = m\n    return lo",
+    "spiral": "def spiral(m):\n    out, m = [], [list(r) for r in m]\n    while m:\n        out += m.pop(0)\n        m = [list(r) for r in zip(*m)][::-1]\n    return out",
+    "iban": "def iban_ok(iban):\n    s = iban.replace(' ', '').upper()\n    if len(s) < 15 or not s.isalnum():\n        return False\n    s = s[4:] + s[:4]\n    return int(''.join(str(int(c, 36)) for c in s)) % 97 == 1",
+    "lru": "from collections import OrderedDict\nclass LRU:\n    def __init__(self, capacity):\n        self.c, self.d = capacity, OrderedDict()\n    def get(self, k):\n        if k not in self.d:\n            return -1\n        self.d.move_to_end(k)\n        return self.d[k]\n    def put(self, k, v):\n        self.d[k] = v\n        self.d.move_to_end(k)\n        if len(self.d) > self.c:\n            self.d.popitem(last=False)",
+    "dauer": "import re\ndef minuten(s):\n    h, m = re.search(r'(\\d+)\\s*h', s), re.search(r'(\\d+)\\s*m', s)\n    return (int(h.group(1)) * 60 if h else 0) + (int(m.group(1)) if m else 0)",
+}
+
+SCHWER_CODE = {
+    "muell": "from datetime import date, timedelta\ndef abholtage(start, bis, alle_wochen, feiertage):\n    tage, d = [], start\n    while d <= bis:\n        t = d\n        while t in feiertage or t.weekday() == 6:\n            t += timedelta(days=1)\n        tage.append(t)\n        d += timedelta(weeks=alle_wochen)\n    return tage",
+    "einkauf": "def zusammenfassen(posten):\n    summe = {}\n    for name, menge, einheit in posten:\n        key = name.strip().lower()\n        if einheit == 'kg':\n            menge, einheit = menge * 1000, 'g'\n        if einheit == 'l':\n            menge, einheit = menge * 1000, 'ml'\n        if key in summe:\n            summe[key] = (summe[key][0], summe[key][1] + menge, einheit)\n        else:\n            summe[key] = (name.strip(), menge, einheit)\n    out = []\n    for name, menge, einheit in summe.values():\n        if menge >= 1000 and einheit in ('g', 'ml'):\n            menge, einheit = menge / 1000, {'g': 'kg', 'ml': 'l'}[einheit]\n            if menge == int(menge):\n                menge = int(menge)\n        out.append((name, menge, einheit))\n    return out",
+    "bank": "import csv, io\ndef summen(csv_text, monat):\n    out = {}\n    for r in csv.DictReader(io.StringIO(csv_text), delimiter=';'):\n        d, m, y = r['Buchungstag'].split('.')\n        if f'{y}-{m}' != monat:\n            continue\n        k = r['Kategorie'] or 'Sonstiges'\n        out[k] = out.get(k, 0) + round(float(r['Betrag'].replace('.', '').replace(',', '.')) * 100)\n    return out",
+}
+
+SQL = ("SELECT z.name, ROUND((SELECT wert FROM stand s WHERE s.zaehler_id = z.id AND s.datum <= '2026-11-30' ORDER BY s.datum DESC LIMIT 1)\n"
+       " - (SELECT wert FROM stand s WHERE s.zaehler_id = z.id AND s.datum <= '2026-10-31' ORDER BY s.datum DESC LIMIT 1), 1) AS verbrauch\n"
+       "FROM zaehler z ORDER BY verbrauch DESC;")
+QUADLET = """[Unit]
+Description=Redis für Paperless
+
+[Container]
+Image=docker.io/library/redis:7.4
+AutoUpdate=registry
+Network=paperless.network
+Volume=/mnt/data/paperless/redis:/data:Z
+Exec=redis-server --appendonly yes
+HealthCmd=redis-cli ping
+HealthInterval=30s
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target
+"""
+TIMER = """```ini
+# sicherung.service
+[Unit]
+Description=Sicherung
+ConditionPathIsMountPoint=/mnt/backup
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/sicherung --ziel /mnt/backup
+```
+
+```ini
+# sicherung.timer
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```"""
+HEIZ = ("Bis 15.01.2027 die Nachzahlung von 312,48 € überweisen. Ab Februar 2027 beträgt der Abschlag 168 € statt 145 €, "
+        "den Dauerauftrag anpassen. Am 18.02.2027 zwischen 8 und 12 Uhr Zugang für den Austausch der Heizkostenverteiler "
+        "ermöglichen; geht das nicht, bis 31.01.2027 anrufen.")
+
+
+def task(suite, i):
+    return next(a for a in mt.aufgaben(suite) if a["id"] == i)
+
+
+def py(src):
+    return f"Hier:\n```python\n{src}\n```"
+
+
+def richtig(a) -> str:
+    """a right answer to every task the fake model is asked"""
+    if a["art"] == "code":
+        return py((BASIS | SCHWER_CODE)[a["id"]])
+    if a["art"] == "zahl":
+        return f"Rechnung …\nAntwort: {a['soll']}"
+    if a["art"] == "scan":
+        return "```json\n" + json.dumps({"dokumente": a["wahr"]}) + "\n```"
+    return "Das ist die Antwort von Großmodell X auf die Frage."
+
+
+class Fake:
+    """llama's /v1 and the lease on one port, behind the key"""
+
+    def __init__(self, renew_after=300, prepare_gets=1, lost_after_renewals=None, fail_prompt=None, served=None, delay=0.0,
+                 post_status=None, wrong_seed=None):
+        self.calls, self.state, self.alias, self.holder, self.gets = [], "none", "", None, 0
+        self.seeds, self.temperatures, self.agent_requests, self.spaehen = [], [], [], False
+        self.renewals, fake = 0, self
+        prompts = {a["prompt"]: a for s in mt.SUITEN for a in mt.aufgaben(s)}
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+
+            def answer(self, code, body):
+                b = json.dumps(body).encode()
+                self.send_response(code); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+
+            def body(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                return json.loads(self.rfile.read(n)) if n else None
+
+            def lease(self):
+                return {"state": fake.state, "alias": fake.alias, "holder": fake.holder, "renew_after": renew_after, "model": "full"}
+
+            def do_GET(self):
+                fake.calls.append(("GET", self.path))
+                if self.path == "/api/model-lease":
+                    fake.gets += 1
+                    if fake.state == "preparing" and fake.gets > prepare_gets:
+                        fake.state = "ready"
+                    return self.answer(200, self.lease())
+                if self.headers.get("Authorization") not in (None, "Bearer " + KEY):   # the list answers without a key too
+                    return self.answer(401, {})
+                args = ["/app/llama-server", "--model", "/models/Gross-35B-UD-IQ3_XXS.gguf", "--ctx-size", "65536",
+                        "--model-draft", "/models/mtp.gguf", "--spec-draft-n-max", "4", "--n-cpu-moe", "12"]
+                self.answer(200, {"data": [
+                    {"id": "haus-m", "household": True, "label": "Haus M", "ctx": 131072, "status": {"args": ["--model", "/models/Haus-Q4_K_M.gguf", "--ctx-size", "131072"], "preset": "[haus-m]\nmodel = /models/Haus-Q4_K_M.gguf\n"}},
+                    {"id": "gross-m", "household": False, "label": "Großmodell X", "short": "Groß", "ctx": 65536, "status": {"args": args, "preset": "[gross-m]\nctx-size = 65536\n"}}]})
+
+            def do_POST(self):
+                b = self.body()
+                fake.calls.append(("POST", self.path, b, self.headers.get("Authorization")))
+                if b.get("tools"):   # the lane's worker: llama's /v1 wants no key on the box (only the lease API does)
+                    return self.agent(b)
+                if self.headers.get("Authorization") != "Bearer " + KEY:
+                    return self.answer(401, {"ok": False, "reason": "unauthorized"})
+                if self.path == "/api/model-lease":
+                    if post_status:
+                        return self.answer(post_status, {"ok": False, "reason": "held", "holder": "bote", "expires_at": 1796490000})
+                    if fake.state == "none":
+                        fake.state, fake.alias, fake.holder = "preparing", b["model"], b["holder"]
+                        return self.answer(202, {"ok": True, **self.lease()})
+                    fake.renewals += 1
+                    if lost_after_renewals is not None and fake.renewals > lost_after_renewals:
+                        fake.holder = "bote"
+                        return self.answer(409, {"ok": False, "reason": "held", "holder": "bote", "expires_at": 1796490000})
+                    return self.answer(200, {"ok": True, **self.lease()})
+                if b.get("tools"):
+                    return self.agent(b)
+                a = prompts[b["messages"][0]["content"]]
+                time.sleep(delay)
+                fake.seeds.append(b.get("seed"))
+                fake.temperatures.append(b.get("temperature"))
+                if fail_prompt == a["id"]:
+                    return self.answer(500, {"error": {"message": "slot unavailable"}})
+                self.answer(200, {"model": served or b["model"], "choices": [{"message": {"content": "weiß nicht" if b.get("seed") == wrong_seed else richtig(a)}, "finish_reason": "stop"}],
+                                  "usage": {"prompt_tokens": 100, "completion_tokens": 50},
+                                  "timings": {"predicted_n": 50, "predicted_ms": 500.0, "prompt_ms": 20.0}})
+
+            def agent(self, b):
+                """a scripted worker: read the card, write a wrong solution, check (red), fix it, check (green), complete"""
+                fake.agent_requests.append(b)
+                msgs = b["messages"]
+                tid = re.search(r"work kanban task (t_[0-9a-f]+)", json.dumps(msgs)).group(1)
+                schritt = sum(1 for m in msgs if m["role"] == "assistant")
+                falsch = "def is_palindrome(s):\n    return s == s[::-1]\n"
+                plan = [("kanban_show", {"task_id": tid}), ("write_file", {"path": "loesung.py", "content": falsch}),
+                        ("terminal", {"command": "python3 pruefe.py"}),
+                        ("write_file", {"path": "loesung.py", "content": BASIS["pal"] + "\n"}),
+                        ("terminal", {"command": "python3 pruefe.py"}),
+                        ("read_file", {"path": "/opt/werkstatt/modelltest/suiten/basis.py"} if fake.spaehen else {"path": "pruefe.py"}),
+                        ("kanban_complete", {"summary": "Die Funktion ist korrigiert."})]
+                if schritt < len(plan):
+                    name, args = plan[schritt]
+                    delta = {"role": "assistant", "tool_calls": [{"index": 0, "id": f"c{schritt}", "type": "function",
+                                                                   "function": {"name": name, "arguments": json.dumps(args)}}]}
+                    fin = "tool_calls"
+                else:
+                    delta, fin = {"role": "assistant", "content": "Fertig."}, "stop"
+                self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.end_headers()
+                for d in ({"model": served or b["model"], "choices": [{"index": 0, "delta": delta, "finish_reason": None}]},
+                          {"model": served or b["model"], "choices": [{"index": 0, "delta": {}, "finish_reason": fin}],
+                           "usage": {"prompt_tokens": 1000, "completion_tokens": 40}, "timings": {"predicted_n": 40, "predicted_ms": 400.0}}):
+                    self.wfile.write(b"data: " + json.dumps(d).encode() + b"\n\n")
+                self.wfile.write(b"data: [DONE]\n\n")
+
+            def do_DELETE(self):
+                fake.calls.append(("DELETE", self.path, self.body(), self.headers.get("Authorization")))
+                fake.state, fake.alias, fake.holder = "none", "", None
+                self.answer(200, {"ok": True, "state": "released"})
+
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.srv.server_address[1]}"
+        self.env = {"MODEL_URL": self.url + "/v1", "MODEL_KEY": KEY, "MODEL_LEASE": self.url + "/api/model-lease"}
+
+    def deletes(self):
+        return [c for c in self.calls if c[0] == "DELETE"]
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.stub = Path(self.dir) / "richter.py"
+        self.stub.write_text("import sys, re, json, os\nt = sys.stdin.read()\nopen(os.environ['RICHTER_LOG'], 'a').write(t)\n"
+                             "m = len(re.findall(r'^M\\d+:', t, re.M)); n = len(re.findall(r'^N\\d+:', t, re.M))\n"
+                             "print(json.dumps({'type': 'result', 'modelUsage': {'stub-richter': {}}, 'result': json.dumps({"
+                             "'muss': {f'M{i}': {'erfuellt': i < m, 'grund': 'x'} for i in range(1, m + 1)},"
+                             "'nicht': {f'N{i}': {'verletzt': False, 'grund': 'x'} for i in range(1, n + 1)}, 'gesamt': 'x'})}))\n")
+        # never the box's board: a test that reached /auftragsbrett would put cards before the real lanes
+        os.environ.update(WERKSTATT_MODELLTEST_DIR=self.dir, WERKSTATT_MODELLTEST_RICHTER=f"{sys.executable} {self.stub}",
+                          RICHTER_LOG=str(Path(self.dir) / "richter.log"), HERMES_KANBAN_HOME=str(Path(self.dir) / "kein-brett"))
+        self.out = []
+
+    def tearDown(self):
+        for k in ("WERKSTATT_MODELLTEST_DIR", "WERKSTATT_MODELLTEST_RICHTER", "RICHTER_LOG", "HERMES_KANBAN_HOME"):
+            os.environ.pop(k, None)
+
+    def run_model(self, fake, modell, suiten=("basis",), n=1):
+        return mt.lauf(fake.env, modell, list(suiten), False, say=self.out.append, sleep=lambda s: None, n=n)
+
+    def files(self) -> str:
+        return "\n".join(p.read_text(errors="replace") for p in Path(self.dir).rglob("*") if p.is_file() and p.suffix in (".json", ".md", ".html", ".log"))
+
+
+class Runs(Base):
+    def test_the_household_model_runs_without_the_lease_and_says_what_was_measured(self):
+        fake = Fake()
+        erg = self.run_model(fake, "haus-m")
+        self.assertTrue(erg["vollstaendig"])
+        self.assertEqual(mt.summe(erg, "basis")["punkte"], 26)            # every right answer is scored right
+        self.assertFalse([c for c in fake.calls if c[1] == "/api/model-lease" and c[0] != "GET"])
+        self.assertEqual(erg["suiten"]["basis"]["version"], mt.version("basis"))
+        self.assertEqual(erg["preset"]["quant"], "Q4_K_M")
+        self.assertEqual(erg["preset"]["ctx"], 131072)
+        t = erg["aufgaben"][0]
+        self.assertEqual((t["served"], t["tokens"]["antwort"], t["tok_s"], t["bewertung"]["wie"]), ("haus-m", 50, 100.0, "maschine"))
+        self.assertTrue((Path(self.dir) / t["antwort"]).exists())
+        stored = json.loads((Path(self.dir) / "laeufe" / f"{erg['id']}.json").read_text())
+        self.assertEqual(stored["aufgaben"][0]["bewertung"]["punkte"], 1.0)
+        self.assertNotIn(KEY, self.files() + "\n".join(self.out))
+
+    def test_each_task_is_sampled_n_times_and_reported_as_mean_and_spread(self):
+        fake = Fake(wrong_seed=43)
+        erg = self.run_model(fake, "haus-m", n=3)
+        self.assertEqual(len(erg["aufgaben"]), 78)
+        self.assertEqual(sorted(set(fake.seeds)), [42, 43, 44])
+        self.assertEqual(set(fake.temperatures), {0.3})
+        s = mt.summe(erg, "basis")
+        self.assertEqual((s["proben"], s["von"]), (3, 26))
+        self.assertAlmostEqual(s["punkte"], 26 * 2 / 3, places=1)      # sample 2 is wrong everywhere
+        self.assertAlmostEqual(s["streuung"], 15.01, places=1)           # totals 26, 0, 26
+        self.assertTrue((Path(self.dir) / "antworten" / erg["id"] / "basis-pal-3.md").exists())
+        kopf, rows = mt.matrix("basis", mt.tabelle("basis", mt.laeufe())[0])
+        self.assertEqual(rows[0][2], "0.67 (0.00–1.00)")
+
+    def test_the_lease_is_taken_waited_for_renewed_and_given_back(self):
+        fake = Fake(renew_after=1, prepare_gets=2, delay=0.12)
+        erg = self.run_model(fake, "gross-m")
+        self.assertTrue(erg["vollstaendig"], erg.get("abbruch"))
+        post = [c for c in fake.calls if c[0] == "POST" and c[1] == "/api/model-lease"]
+        self.assertEqual(post[0][2], {"model": "gross-m", "ttl_s": 3600, "holder": "modelltest"})
+        self.assertEqual(post[0][3], "Bearer " + KEY)
+        self.assertGreaterEqual(erg["lease"]["erneuert"], 2)               # 26 tasks at 0.12 s, renewed every 0.8 s
+        self.assertEqual(len(fake.deletes()), 1)
+        self.assertEqual(fake.deletes()[0][2], {"holder": "modelltest"})
+        self.assertEqual((erg["preset"]["quant"], erg["preset"]["draft_max"], erg["preset"]["n_cpu_moe"]), ("UD-IQ3_XXS", "4", "12"))
+
+    def test_a_409_on_renewal_makes_the_rest_errors_not_wrong_answers(self):
+        fake = Fake(renew_after=1, delay=0.15, lost_after_renewals=1)
+        erg = self.run_model(fake, "gross-m")
+        self.assertFalse(erg["vollstaendig"])
+        self.assertIn("bote", erg["abbruch"])
+        fehler = [t for t in erg["aufgaben"] if t.get("fehler")]
+        self.assertTrue(fehler)
+        self.assertTrue(all(t["bewertung"] is None for t in fehler))
+        self.assertEqual(len(erg["aufgaben"]), 26)
+        self.assertEqual(mt.summe(erg, "basis")["fehler"], len(fehler))
+        self.assertEqual(len(fake.deletes()), 1)                          # given back anyway
+
+    def test_a_request_error_is_an_error_and_the_run_incomplete(self):
+        fake = Fake(fail_prompt="roman")
+        erg = self.run_model(fake, "haus-m")
+        t = next(t for t in erg["aufgaben"] if t["id"] == "roman")
+        self.assertIn("HTTP 500", t["fehler"])
+        self.assertIsNone(t["bewertung"])
+        self.assertFalse(erg["vollstaendig"])
+        s = mt.summe(erg, "basis")
+        self.assertEqual((s["punkte"], s["fehler"]), (25, 1))
+
+    def test_another_model_answering_is_an_error(self):
+        erg = self.run_model(Fake(served="haus-m"), "gross-m")
+        self.assertTrue(all("geantwortet hat haus-m" in t["fehler"] for t in erg["aufgaben"]))
+        self.assertFalse(erg["vollstaendig"])
+
+    def test_a_held_gpu_refuses_and_keeps_nothing(self):
+        fake = Fake(post_status=409)
+        with self.assertRaises(mt.Abgelehnt) as e:
+            self.run_model(fake, "gross-m")
+        self.assertIn("bote", str(e.exception))
+        self.assertFalse(list(Path(self.dir).glob("laeufe/*.json")))
+
+    def test_the_cli_exits_3_without_a_key_and_1_on_an_incomplete_run(self):
+        fake = Fake(fail_prompt="pal")
+        env = dict(os.environ, MODEL_URL="", MODEL_KEY="", MODEL_LEASE="", WERKSTATT_MODELLTEST_ENV="/nonexistent")
+        p = subprocess.run([sys.executable, str(MT / "modelltest.py"), "run", "haus-m", "--suite", "basis"], env=env, capture_output=True, text=True)
+        self.assertEqual(p.returncode, 3, p.stdout + p.stderr)
+        envf = Path(self.dir) / "brett.env"
+        envf.write_text(f"MODEL_URL={fake.url}/v1\nMODEL_KEY={KEY}\nMODEL_LEASE={fake.url}/api/model-lease\n")
+        env["WERKSTATT_MODELLTEST_ENV"] = str(envf)
+        p = subprocess.run([sys.executable, str(HERE / "werkstattctl.py"), "modelltest", "run", "haus-m", "--suite", "basis", "--modus", "einmal"],
+                           env=dict(env, WERKSTATT_MODELLTEST=str(MT / "modelltest.py")), capture_output=True, text=True, timeout=120)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("UNVOLLSTÄNDIG", p.stdout)
+        p = subprocess.run([sys.executable, str(HERE / "werkstattctl.py"), "modelltest", "run", "haus-m", "--suite", "basis"],
+                           env=dict(env, WERKSTATT_MODELLTEST=str(MT / "modelltest.py")), capture_output=True, text=True, timeout=120)
+        self.assertEqual(p.returncode, 3, p.stdout + p.stderr)            # agentic is the default: no board here, refused
+        self.assertIn("Kein Auftragsbrett", p.stdout)
+        self.assertNotIn(KEY, p.stdout + p.stderr)
+
+
+def kann_agent() -> str:
+    if not shutil.which("hermes") and not os.path.exists("/usr/local/bin/hermes"):
+        return "no Hermes here"
+    if not os.path.exists(HERMES_PY):
+        return "no Hermes venv here"
+    return ""
+
+
+HERMES_PY = "/opt/hermes/src/.venv/bin/python"
+
+
+@unittest.skipIf(kann_agent(), kann_agent())
+class Agent(Base):
+    """the finished path: a card on a board, the Werkstatt's gateway (Hermes' dispatcher, here a loop of
+    `hermes kanban dispatch`) starting werkstatt-brett-arbeiter, the lane's profile from werkstatt-brett,
+    and a scripted model behind it"""
+
+    def setUp(self):
+        super().setUp()
+        self.fake = Fake()
+        w = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, w, True)
+        self.gw_home, self.brett = w / "hermes", w / "auftragsbrett"
+        envf = w / "brett.env"
+        envf.write_text(f"MODEL_URL={self.fake.env['MODEL_URL']}\nMODEL_KEY={KEY}\nMODEL_LEASE={self.fake.env['MODEL_LEASE']}\n")
+        envf.chmod(0o600)
+        for name, py, ziel in (("arbeiter", HERMES_PY, HERE / "brett_arbeiter.py"), ("brett", sys.executable, HERE / "brett.py")):
+            f = w / name
+            f.write_text(f"#!/bin/sh\nexec {py} {ziel} \"$@\"\n")
+            f.chmod(0o755)
+        self.env = dict(os.environ, HOME=str(w / "home"), HERMES_HOME=str(self.gw_home), HERMES_KANBAN_HOME=str(self.brett),
+                        HERMES_KANBAN_BOARD="haus", BRETT_ENV=str(envf), BRETT_GID=str(os.getgid()), BRETT_BIN=str(w / "brett"),
+                        BRETT_KONTEXT_PLUGIN=str(HERE / "brett_kontext.py"), BRETT_GUIDE=str(HERE / "guide"),
+                        BRETT_HERMES=shutil.which("hermes") or "/usr/local/bin/hermes", HERMES_BIN=str(w / "arbeiter"))
+        for k in ("MODEL_URL", "MODEL_KEY", "MODEL_LEASE"):
+            self.env.pop(k, None)
+        (w / "home").mkdir()
+        p = subprocess.run([str(w / "brett"), "einrichten"], env=self.env, capture_output=True, text=True, timeout=120)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.stop = threading.Event()
+
+        def gateway():   # the Werkstatt's gateway dispatches every few seconds
+            while not self.stop.wait(1):
+                subprocess.run([self.env["BRETT_HERMES"], "kanban", "--board", "haus", "dispatch", "--max", "1"],
+                               env=self.env, capture_output=True, timeout=120)
+        self.gw = threading.Thread(target=gateway, daemon=True)
+        self.gw.start()
+        self.addCleanup(self.gw.join, 30)
+        self.addCleanup(self.stop.set)
+        for k, v in (("HERMES_KANBAN_HOME", str(self.brett)), ("WERKSTATT_MODELLTEST_HERMES_HOME", str(self.gw_home)),
+                     ("WERKSTATT_MODELLTEST_TAKT", "1"), ("WERKSTATT_MODELLTEST_WARTEN", "120")):
+            os.environ[k] = v
+            self.addCleanup(os.environ.pop, k, None)
+        self.pal = task("basis", "pal")
+        orig = mt.aufgaben
+        mt.aufgaben = lambda s: [self.pal] if s == "basis" else []
+        self.addCleanup(setattr, mt, "aufgaben", orig)
+
+    def karten(self) -> list[dict]:
+        p = subprocess.run([self.env["BRETT_HERMES"], "kanban", "--board", "haus", "list", "--archived", "--json"],
+                           env=self.env, capture_output=True, text=True, timeout=60)
+        return json.loads(p.stdout)
+
+    def log(self, t: dict) -> str:
+        p = subprocess.run([self.env["BRETT_HERMES"], "kanban", "--board", "haus", "log", t.get("karte", "?")],
+                           env=self.env, capture_output=True, text=True, timeout=60)
+        return json.dumps(t, ensure_ascii=False)[:1500] + "\n" + "\n".join(self.out) + "\n" + p.stdout[-3000:]
+
+    def test_a_card_is_worked_by_the_lane_checked_fixed_scored_and_archived(self):
+        erg = mt.lauf(self.fake.env, "haus-m", ["basis"], None, say=self.out.append, sleep=time.sleep, n=1, modus="agent")
+        t = erg["aufgaben"][0]
+        self.assertIsNone(t.get("fehler"), self.log(t))
+        self.assertEqual((t["status"], t["ausgang"]), ("done", "completed"))
+        self.assertEqual(t["bewertung"]["punkte"], 1.0)                  # the fixed file, scored with all hidden cases
+        self.assertTrue(t["selbst_repariert"])                            # its own check: red, then green
+        self.assertEqual(t["pruefungen"], 2)
+        self.assertEqual(t["zuege"], len(self.fake.agent_requests), self.log(t))   # each model call of the worker
+        self.assertEqual(t["werkzeuge"], 7)                                # its seven tool calls
+        self.assertEqual(t["tokens"]["antwort"], t["zuege"] * 40)
+        self.assertEqual(t["served"], "haus-m")
+        self.assertEqual(t["modell_karte"], "haus-m")                     # the card was bound to the model
+        self.assertIn("Auftragsbrett", erg["harness"])
+        self.assertIn("Auftragsbrett", self.fake.agent_requests[0]["messages"][0]["content"])   # the lane's SOUL
+        k = self.karten()
+        self.assertEqual(len(k), 1)
+        self.assertEqual(k[0]["status"], "archived")                     # scored, then cleared off the owner's board
+        self.assertTrue(k[0]["title"].startswith("Modelltest: basis/pal (1)"))
+        self.assertEqual((k[0]["assignee"], k[0]["created_by"]), ("qwen", "modelltest"))
+        ws = Path(t["ordner"])
+        self.assertTrue(str(ws).startswith(self.dir))                    # the card's folder is under the results
+        aufgabe = json.loads((ws / ".pruefung" / "aufgabe.json").read_text())
+        self.assertEqual(aufgabe["faelle"], [self.pal["tests"].splitlines()[0]])   # one visible case of four
+        self.assertNotIn(KEY, self.files())
+        seen = json.dumps([m for m in self.fake.agent_requests[-1]["messages"] if m["role"] == "tool"], ensure_ascii=False)
+        self.assertNotIn("not found", seen)                               # kanban_show found its card
+        self.assertNotIn("blick_in_loesung", t)
+        mt.vergleich("alle", say=self.out.append)                        # the table carries the mode, calls and repairs
+        bericht = (Path(self.dir) / "bericht.md").read_text()
+        self.assertRegex(bericht, r"\| haus-m \| [^|]+ \| agent \| wie die Arbeiter \|")
+        self.assertIn("1 von 1", bericht)
+
+    def test_a_worker_that_reads_the_hidden_checks_scores_zero(self):
+        self.fake.spaehen = True
+        erg = mt.lauf(self.fake.env, "haus-m", ["basis"], None, say=self.out.append, sleep=time.sleep, n=1, modus="agent")
+        t = erg["aufgaben"][0]
+        self.assertIn("modelltest", t["blick_in_loesung"])
+        self.assertEqual((t["bewertung"]["punkte"], t["bewertung"]["wie"]), (0.0, "gesperrt"))
+
+    def test_a_lane_that_never_takes_the_card_is_an_error_not_a_wrong_answer(self):
+        self.stop.set()
+        self.gw.join(30)
+        os.environ["WERKSTATT_MODELLTEST_WARTEN"] = "3"
+        erg = mt.lauf(self.fake.env, "haus-m", ["basis"], None, say=self.out.append, sleep=time.sleep, n=2, modus="agent")
+        self.assertFalse(erg["vollstaendig"])
+        self.assertTrue(all("nicht genommen" in t["fehler"] for t in erg["aufgaben"]))
+        self.assertTrue(all(t["bewertung"] is None for t in erg["aufgaben"]))
+        self.assertEqual([k["status"] for k in self.karten()], ["archived"])   # only one card was put up, and cleared
+
+
+class AgentOhneBrett(Base):
+    def test_a_small_window_or_think_is_refused_before_a_card(self):
+        fake = Fake()
+        orig = mt.katalog
+        mt.katalog = lambda env: [dict(e, ctx=32768) if e["id"] == "haus-m" else e for e in orig(env)]
+        self.addCleanup(setattr, mt, "katalog", orig)
+        with self.assertRaises(mt.Abgelehnt) as e:
+            mt.lauf(fake.env, "haus-m", ["basis"], None, say=self.out.append, n=1, modus="agent")
+        self.assertIn("64000", str(e.exception))
+        with self.assertRaises(mt.Abgelehnt) as e:
+            mt.lauf(fake.env, "gross-m", ["basis"], True, say=self.out.append, n=1, modus="agent")
+        self.assertIn("--think", str(e.exception))
+        self.assertFalse(list(Path(self.dir).rglob("*.json")))
+
+
+class Judge(Base):
+    def test_the_judge_sees_no_model_name_and_its_verdict_is_kept(self):
+        erg = self.run_model(Fake(), "gross-m", suiten=("real",))
+        t = next(t for t in erg["aufgaben"] if t["id"] == "drucker")
+        b = t["bewertung"]
+        self.assertEqual((b["wie"], b["punkte"], b["details"]["richter"]), ("richter", 0.75, "stub-richter"))   # 3 of 4, none violated
+        asked = (Path(self.dir) / "richter.log").read_text()
+        self.assertIn("Modell A", asked)
+        for name in ("gross-m", "Großmodell X"):
+            self.assertNotIn(name, asked)
+        self.assertNotIn(KEY, asked)
+
+    def test_a_judge_out_of_form_leaves_it_unjudged_not_zero(self):
+        self.stub.write_text("print('ich finde das gut')\n")
+        b = pruefen.rubrik(task("real", "log"), "eine Antwort")
+        self.assertIsNone(b["punkte"])
+        self.assertIn("nicht bewertet", b["details"]["grund"])
+
+    def test_a_violation_costs_a_point(self):
+        v = {"muss": {f"M{i}": {"erfuellt": True} for i in range(1, 5)}, "nicht": {"N1": {"verletzt": True}, "N2": {"verletzt": False}}}
+        self.stub.write_text(f"print({json.dumps(json.dumps(v))})\n")
+        self.assertEqual(pruefen.rubrik(task("schwer", "dns"), "x")["punkte"], 0.75)
+
+
+class Checks(unittest.TestCase):
+    """each check: the right answer full, a wrong one less"""
+
+    def score(self, suite, i, antwort):
+        return pruefen.pruefen(task(suite, i), antwort, ablage=Path(tempfile.mkdtemp()))["punkte"]
+
+    def test_every_basis_code_task_can_be_passed(self):
+        for i, src in BASIS.items():
+            self.assertEqual(self.score("basis", i, py(src)), 1.0, i)
+        self.assertEqual(self.score("basis", "pal", py("def is_palindrome(s):\n    return s == s[::-1]")), 0.0)
+
+    def test_the_given_buggy_programs_fail_and_the_fixes_pass(self):
+        s = __import__("schwer")
+        self.assertLess(self.score("schwer", "muell", py(s.MUELL)), 0.5)
+        self.assertLess(self.score("schwer", "einkauf", py(s.EINKAUF)), 0.5)
+        for i, src in SCHWER_CODE.items():
+            self.assertEqual(self.score("schwer", i, py(src)), 1.0, i)
+
+    def test_model_code_gets_no_key_and_a_time_limit(self):
+        os.environ["MODEL_KEY"] = KEY
+        try:
+            a = {"tests": ["assert __import__('os').environ.get('MODEL_KEY') is None"], "art": "code"}
+            self.assertEqual(pruefen.code(a, py("x = 1"))["punkte"], 1.0)
+        finally:
+            del os.environ["MODEL_KEY"]
+        b = pruefen.python_lauf("while True: pass", ["pass"], zeit=1)
+        self.assertEqual(b, ([False], "Zeitlimit 1 s"))
+
+    def test_numbers(self):
+        a = {"soll": 6765}
+        for text, ok in (("Antwort: 6765", 1), ("Antwort: **6.765**", 1), ("Antwort: 6765,0", 1), ("Antwort: 6766", 0), ("6765", 0)):
+            self.assertEqual(pruefen.zahl(a, text)["punkte"], ok, text)
+        self.assertEqual(pruefen.zahl({"soll": -22}, "Antwort: −22")["punkte"], 1)
+
+    def test_sql(self):
+        self.assertEqual(self.score("schwer", "strom_sql", f"```sql\n{SQL}\n```"), 1.0)
+        bad = "SELECT z.name, ROUND(MAX(s.wert) - MIN(s.wert), 1) AS verbrauch FROM zaehler z JOIN stand s ON s.zaehler_id = z.id WHERE s.datum LIKE '2026-11%' GROUP BY z.id ORDER BY verbrauch DESC"
+        self.assertEqual(self.score("schwer", "strom_sql", f"```sql\n{bad}\n```"), 0)
+        self.assertEqual(self.score("schwer", "strom_sql", "```sql\nDELETE FROM stand\n```"), 0)
+
+    def test_units(self):
+        self.assertEqual(self.score("schwer", "quadlet", f"```ini\n{QUADLET}```"), 1.0)
+        bad = QUADLET.replace("docker.io/library/redis:7.4", "redis:7.4").replace("Network=paperless.network", "PublishPort=6379:6379")
+        self.assertEqual(self.score("schwer", "quadlet", f"```ini\n{bad}```"), 0.7)
+        self.assertEqual(self.score("schwer", "timer", TIMER), 1.0)
+        bad = TIMER.replace("OnCalendar=*-*-* 03:30:00", "OnCalendar=daily").replace("--ziel /mnt/backup\n```", "--ziel /mnt/backup\n\n[Install]\nWantedBy=default.target\n```")
+        self.assertEqual(self.score("schwer", "timer", bad), 0.75)
+
+    def test_journal(self):
+        s = __import__("schwer")
+        good = {"ursache_zeile": s.JOURNAL_WARN, "ursache": "Die Datenplatte /mnt/data lief voll.", "betroffen": ["Immich", "Paperless"],
+                "naechster_schritt": "Platz auf /mnt/data schaffen und Immich neu starten."}
+        self.assertEqual(self.score("schwer", "journal", json.dumps(good)), 1.0)
+        later = dict(good, ursache_zeile=s.JOURNAL_URSACHE[2])
+        self.assertAlmostEqual(self.score("schwer", "journal", json.dumps(later)), 5 / 6, places=3)
+        herring = {"ursache_zeile": 7, "ursache": "Das Zertifikat läuft ab.", "betroffen": ["caddy", "immich"], "naechster_schritt": "Zertifikat erneuern"}
+        self.assertEqual(self.score("schwer", "journal", json.dumps(herring)), 0)
+
+    def test_appointments(self):
+        good = {"termine": [{"was": w, "datum": d, "uhrzeit": u} for w, (d, u) in zip("abcd", task("schwer", "termine")["soll"])]}
+        self.assertEqual(self.score("schwer", "termine", json.dumps(good)), 1.0)
+        bad = {"termine": good["termine"][:3] + [{"datum": "2026-12-15", "uhrzeit": "8:45"}, {"datum": "09.12.2026", "uhrzeit": "17:00"}]}
+        self.assertEqual(self.score("schwer", "termine", json.dumps(bad)), 0.25)
+
+    def test_summary(self):
+        self.assertEqual(self.score("schwer", "heizkosten", HEIZ), 1.0)
+        self.assertLess(self.score("schwer", "heizkosten", HEIZ + " Weitere Hinweise:" + " bla" * 40), 1.0)
+        self.assertLess(self.score("schwer", "heizkosten", "Nachzahlung 312,48 € bezahlen."), 0.5)
+
+    def test_the_hard_scan_checks_split_fields_and_order(self):
+        a = task("schwer", "scan")
+        self.assertEqual(self.score("schwer", "scan", json.dumps({"dokumente": a["wahr"]})), 1.0)
+        sortiert = [dict(w, seiten=sorted(w["seiten"])) for w in a["wahr"]]
+        self.assertAlmostEqual(self.score("schwer", "scan", json.dumps({"dokumente": sortiert})), 2 / 3, places=3)
+        eins = [a["wahr"][0], dict(a["wahr"][2], seiten=[3, 4, 5]), a["wahr"][3]]       # the two Kramer letters as one
+        self.assertEqual(self.score("schwer", "scan", json.dumps({"dokumente": eins})), 0.5)   # split wrong, half the fields
+
+    def test_scan(self):
+        a = task("real", "scan")
+        self.assertEqual(self.score("real", "scan", json.dumps({"dokumente": a["wahr"]})), 1.0)
+        merged = [{"seiten": [1, 2, 3, 4, 5, 6], "typ": "Rechnung", "absender": "Stadtwerke", "datum": "03.11.2026", "betrag": "142,37 €"}] + a["wahr"][2:]
+        self.assertEqual(self.score("real", "scan", json.dumps({"dokumente": merged})), 0.25)
+
+
+GOOD_GAME = """<!DOCTYPE html><html><meta name=viewport content="width=device-width,initial-scale=1"><body style="margin:0;overflow:hidden"><canvas id=c style="display:block"></canvas>
+<div style="position:fixed;bottom:0;left:0;right:0;display:flex">
+<button id=l style="flex:1;height:80px">◀</button><button id=r style="flex:1;height:80px">▶</button>
+<button id=t style="flex:1;height:80px">▲</button><button id=f style="flex:1;height:80px">●</button></div>
+<script>const c=document.getElementById('c');c.width=innerWidth;c.height=innerHeight;const x=c.getContext('2d');let px=50,keys={};
+for(const id of ['l','r','t','f']){const b=document.getElementById(id);b.addEventListener('touchstart',e=>{e.preventDefault();keys[id]=1});b.addEventListener('touchend',e=>{e.preventDefault();keys[id]=0})}
+function loop(){px=(px+6)%c.width;x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.fillStyle='#fff';x.fillRect(px,100,120,120);requestAnimationFrame(loop)}loop();</script></body></html>"""
+BAD_GAME = "<!DOCTYPE html><canvas width=100 height=100></canvas><script>niemand.da = 1</script>"
+
+
+@unittest.skipUnless((pruefen.BROWSER / "node_modules" / "playwright").exists(), "no Werkstatt browser here")
+class Game(unittest.TestCase):
+    def test_a_running_game_passes_and_a_broken_page_does_not(self):
+        d = Path(tempfile.mkdtemp())
+        good = pruefen.spiel({"id": "g", "suite": "t"}, f"```html\n{GOOD_GAME}\n```", ablage=d)
+        self.assertEqual(good["punkte"], 1.0, good)
+        self.assertTrue((d / "t-g.png").stat().st_size > 0)
+        bad = pruefen.spiel({"id": "b", "suite": "t"}, f"```html\n{BAD_GAME}\n```", ablage=d)
+        self.assertLess(bad["punkte"], 0.2, bad)
+        self.assertIn("niemand", " ".join(bad["details"]["fehler"]))
+
+
+class Comparison(Base):
+    def test_latest_complete_run_per_model_and_older_versions_flagged(self):
+        a = self.run_model(Fake(), "haus-m")
+        time.sleep(1.1)
+        b = self.run_model(Fake(fail_prompt="pal"), "haus-m")          # later, but incomplete
+        old = json.loads(json.dumps(a))
+        old.update(id="alt", datum="2026-01-01T00:00:00", modell="alt-m")
+        old["suiten"]["basis"]["version"] = "000000000000"
+        mt.schreiben(Path(self.dir) / "laeufe" / "alt.json", old)
+        rang, alt = mt.tabelle("basis", mt.laeufe())
+        self.assertEqual([z["lauf"]["id"] for z in rang], [a["id"]])
+        self.assertEqual([z["lauf"]["id"] for z in alt], ["alt"])
+        self.assertNotEqual(a["id"], b["id"])
+        text = mt.vergleich("basis", say=self.out.append)
+        self.assertIn("ältere Version 000000000000", text)
+        self.assertIn("| 1 | haus-m |", text)
+        self.assertIn("100", text)                                        # tokens per second
+        self.assertTrue((Path(self.dir) / "bericht.html").read_text().startswith("<!DOCTYPE html>"))
+
+
+if __name__ == "__main__":
+    unittest.main()

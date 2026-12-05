@@ -504,7 +504,7 @@ class TheGuide(unittest.TestCase):
             self.assertIn(sub, subs, f"the guide names `laib-app {sub}`")
         for path in set(re.findall(r"/opt/werkstatt/([a-z/.-]+[a-z])", text)):
             top = path.split("/")[0]
-            self.assertIn(top, {"guide", "scaffold", "extensions", "laib", "browser"}, path)
+            self.assertIn(top, {"guide", "scaffold", "extensions", "laib", "browser", "modelltest"}, path)
             if top == "guide":
                 self.assertTrue((HERE / path).exists(), path)
 
