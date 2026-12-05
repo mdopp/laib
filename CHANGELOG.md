@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.48.0](https://github.com/mdopp/laib/compare/v2.47.0...v2.48.0) (2026-12-05)
+
+
+### Features
+
+* **werkstatt:** every worker uses its model's real context window ([#1348](https://github.com/mdopp/laib/issues/1348)) ([#1376](https://github.com/mdopp/laib/issues/1376)) ([8a55957](https://github.com/mdopp/laib/commit/8a55957838c0962d29a751d80c54499dfcb276f6))
+
+
+### Bug Fixes
+
+* **werkstatt:** the board haus is made in the shared folder, not in dev's home ([#1375](https://github.com/mdopp/laib/issues/1375)) ([7cb54a6](https://github.com/mdopp/laib/commit/7cb54a619be7f6dd357b0f3c366d254df9f77ac0))
+
 ## [2.47.0](https://github.com/mdopp/laib/compare/v2.46.0...v2.47.0) (2026-12-05)
 
 
