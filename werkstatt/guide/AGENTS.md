@@ -97,5 +97,24 @@ No podman: images are built by the repo's CI and published to ghcr.
   delivers them any more (no checkout: `gh repo clone mdopp/servicebay
   /workspace/servicebay`).
 
+## The Werkstatt's knowledge
+
+What workers learned about the owner and this box, confirmed by him
+(laib#1347): `werkstatt-wissen text`, also below. It holds like this guide;
+decisions stay in the ADRs, and nothing of the family's goes in (ADR 0032).
+You never write it and keep no memory of your own (Claude's is off here):
+
+- When the owner corrects you („so nicht, sondern so“), end the card or
+  the session by proposing one line: `werkstatt-wissen vorschlagen "…"
+  [--box] [--karte <card id>]`; a line that is wrong now: `werkstatt-wissen
+  streichen "…"` or `vorschlagen "…" --statt "…"`. It waits for his yes on
+  the card „Wissen“.
+- On the card „Wissen“ itself: answer from the knowledge; turn „das stimmt
+  nicht mehr“, „streich das“ into such a proposal; after his „ja 3“ or
+  „nein 3“ run `werkstatt-wissen entscheiden` (it applies only what he
+  said yes to). End that card with a question (block), never complete it.
+
+@/werkstatt-wissen/WISSEN.md
+
 This guide is `werkstatt/guide/` in github.com/mdopp/laib; it reaches the
 Werkstatt with the image. A gap or a wrong line here is an issue there.

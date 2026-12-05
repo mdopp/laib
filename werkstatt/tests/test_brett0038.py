@@ -95,11 +95,16 @@ class Einrichten(unittest.TestCase):
             (b / "kanban.db").write_bytes(b"")
             os.chmod(b / "kanban.db", 0o644)
 
+    def lesen(self, *args):
+        self.calls.append(["wissen", *args])
+        return "- Erst die Entscheidung, dann die Folgen.\n" if not args else "t_1\n"
+
     def test_the_dispatcher_and_the_lane_qwen_are_rendered_and_the_board_made_once(self):
         env = {"HERMES_HOME": str(self.d / "home"), "MODEL_URL": "http://host.containers.internal:11435/v1", "MODEL_KEY": "k3y"}
         for _ in range(2):
-            home = brett.einrichten(env, run=self.run_fake, ask=lambda url, key: None)
-        self.assertEqual([c[:3] for c in self.calls], [["profile", "create", "qwen"], ["kanban", "boards", "create"]], "made again on a restart")
+            home = brett.einrichten(env, run=self.run_fake, ask=lambda url, key: None, lesen=self.lesen)
+        self.assertEqual([c[:3] for c in self.calls if c[0] != "wissen"], [["profile", "create", "qwen"], ["kanban", "boards", "create"]], "made again on a restart")
+        self.assertIn(["wissen", "karte"], self.calls, "the standing card „Wissen“ is not made at the start")
         self.assertRegex((home / "config.yaml").read_text(), r"kanban:\n  dispatch_in_gateway: true")
         q = home / "profiles" / "qwen"
         cfg = (q / "config.yaml").read_text()
@@ -114,6 +119,7 @@ class Einrichten(unittest.TestCase):
         for must in ("kanban_complete", "kanban_block", "kanban_comment", "wahl:", "git clone /workspace/", "Daten der Familie", "laib propose"):
             self.assertIn(must, soul)
         self.assertIn((HERE / "guide" / "AGENTS.md").read_text().strip()[:200], soul, "the worker does not get the Werkstatt's guide")
+        self.assertIn("- Erst die Entscheidung, dann die Folgen.", soul, "laib#1347: the worker does not get the knowledge")
         self.assertTrue((q / "skills" / "laib" / "a-probe-that-cannot-fail-is-not-a-check" / "SKILL.md").exists())
         self.assertEqual((q / "plugins" / "laib-kontext" / "__init__.py").read_text(), (HERE / "brett_kontext.py").read_text())
         self.assertTrue((brett.BRETT / "kanban" / "boards" / "haus" / "kanban.db").stat().st_mode & stat.S_IWGRP,
@@ -128,16 +134,16 @@ class Einrichten(unittest.TestCase):
         def ask(url, key):
             asked.append((url, key))
             return {"qwen3.6-35b-a3b": 131072, "qwen4-35b-a3b": 32768}
-        self.assertEqual(brett.profil(env, ask=ask), {"qwen3.6-35b-a3b": 131072, "qwen4-35b-a3b": 32768})
+        self.assertEqual(brett.profil(env, ask=ask, lesen=lambda: ""), {"qwen3.6-35b-a3b": 131072, "qwen4-35b-a3b": 32768})
         self.assertEqual(asked, [("http://p/v1", "k")])
         cfg = (self.d / "home" / "profiles" / "qwen" / "config.yaml").read_text()
         self.assertIn('"qwen3.6-35b-a3b": {context_length: 131072}', cfg)
         self.assertIn('"qwen4-35b-a3b": {context_length: 32768}', cfg)
         self.assertRegex(cfg, r"base_url: http://p/v1\n    context_length: 32768 ")
-        self.assertEqual(brett.profil(env, ask=lambda url, key: None)["qwen3.6-35b-a3b"], 131072, "a silent llama forgot the windows")
+        self.assertEqual(brett.profil(env, ask=lambda url, key: None, lesen=lambda: "")["qwen3.6-35b-a3b"], 131072, "a silent llama forgot the windows")
         self.assertIn('"qwen3.6-35b-a3b": {context_length: 131072}', (self.d / "home" / "profiles" / "qwen" / "config.yaml").read_text())
         (self.d / "home" / "profiles" / "qwen" / "fenster.json").unlink()
-        brett.profil(env, ask=lambda url, key: None)
+        brett.profil(env, ask=lambda url, key: None, lesen=lambda: "")
         cfg = (self.d / "home" / "profiles" / "qwen" / "config.yaml").read_text()
         self.assertIn("models: {}", cfg)
         self.assertIn("context_length: 32768 ", cfg, "without any list the floor is the narrowest preset, not Hermes' 256k")

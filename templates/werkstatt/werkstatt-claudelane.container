@@ -26,6 +26,9 @@ Volume=${DATA_DIR}/auftragsbrett:/auftragsbrett:z
 # not the dev container's /workspace (#1402): a hook or a config the lane wrote into a checkout
 # there would run as dev, with the werkstatt hand. The model test's card folders are on the board
 # (/auftragsbrett/modelltest), which this container mounts; a card clones what it works on
+# the Werkstatt's knowledge (laib#1347), read-only (#1402): the lane reads it; a proposal goes to the card
+# „Wissen“ as a comment, never into the repository, whose hooks and config dev runs
+Volume=${DATA_DIR}/werkstatt/wissen:/werkstatt-wissen:ro,z
 # this container's tokens, not a shared volume (#44); the workers' hand in its own (#1402)
 Tmpfs=/run/laib
 Tmpfs=/run/arbeiter

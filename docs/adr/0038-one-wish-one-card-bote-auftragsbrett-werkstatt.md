@@ -360,6 +360,36 @@ talked through before a worker takes the GPU or leaves the house with it.
   a comment's `author` „hausmodell“ on a triage card only. Laib gains
   nothing. Homes' unused `/napi/auftraege/{id}/arbeiter` went (the model
   switch covers it).
+### Amendment 2026-12-05: two standing kinds of card
+
+The owner, 2026-12-04, on what the workers learn: „ich möchte einen Weg
+haben das zu sehen und darüber zu chatten“ (laib#1347), and on Laib's
+safety: „Am besten hinterher in der Werkstatt“ (laib#1357).
+
+- **„Wissen“, one standing card.** What the workers learned about the
+  owner and the box is one git repository on the Werkstatt's data path
+  (`${DATA_DIR}/werkstatt/wissen`, mounted in the Werkstatt and the Claude
+  lane; not in the repo, which is public), `WISSEN.md`, short lines.
+  Every worker gets the committed file in its context: the lane `qwen`'s
+  SOUL is rendered before every worker, the Claude lane's prompt carries
+  it, the Werkstatt's own Claude sessions import it from the guide. A
+  worker proposes (`werkstatt-wissen vorschlagen|streichen`); only
+  `werkstatt-wissen entscheiden` changes the file, for a proposal a
+  comment by „du“ (the owner through the door) answered with ja, one
+  commit each. The card is made at the gateway's start, made again when a
+  worker completed it, and works on the household's model (no GPU
+  window). Claude's own memory is off in the Werkstatt; its entries went
+  to the card once, as proposals. Separate from the Bote's household
+  memory; no family data (ADR 0032; lines that look like an address, a
+  number or an account are refused).
+- **„Laib-Prüfung“, one card per release and per kernel PR.** The
+  Werkstatt's hourly pass (`werkstatt-laib-pruefung`) files a card for
+  the Claude lane for every new release of mdopp/laib (the diff since the
+  previous one) and every merged PR touching `cmd/laib/` or `haushalt/`,
+  the diff attached; Claude runs `does-this-belong-in-laib` and ends
+  complete, or files one issue per finding and blocks. It never moves
+  code. The Claude lane runs `werkstatt-wissen` and `gh issue create|list`
+  in the default permission mode too (an issue is a proposal).
 
 ### Amendment 2026-12-06: the workers read and propose, nothing else (#1402)
 

@@ -342,6 +342,26 @@ holds the two equal), installed from the git tag into `/opt/hermes`.
   256k — keeping the last list (`profiles/qwen/fenster.json`) for a llama
   that does not answer, and the narrowest preset's 32768 when none was
   ever seen. Hermes compresses at that window too.
+- **The knowledge, the card „Wissen“ (laib#1347).** `werkstatt-wissen`
+  keeps what workers learned about the owner and the box in a git
+  repository on `${DATA_DIR}/werkstatt/wissen` (`/werkstatt-wissen` in the
+  Werkstatt and the Claude lane). Every worker reads the committed
+  `WISSEN.md` (the lane qwen's SOUL, rendered by `werkstatt-brett profil`
+  before each worker; the Claude lane's prompt; the guide's import for
+  the sessions). Workers only propose; `werkstatt-wissen entscheiden`
+  applies what a comment by „du“ said ja to, one commit each, and the
+  card's text is the knowledge with the open proposals. The card is made
+  at the gateway's start and in the hourly pass, again when a worker
+  completed it, on the household's model. At the first start Claude's
+  memory entries become proposals once; Claude's own memory is off
+  (`CLAUDE_CODE_DISABLE_AUTO_MEMORY`).
+- **The Laib review cards (laib#1357).** The hourly pass runs
+  `werkstatt-laib-pruefung`: a card for the Claude lane per new release
+  of mdopp/laib and per merged PR touching `cmd/laib/` or `haushalt/`,
+  the diff attached, to run `does-this-belong-in-laib`; it ends complete
+  or with one issue per finding and a block. The first pass only
+  remembers what exists (`~/.local/state/werkstatt/laib-pruefung.json`).
+  The cards wait in `ready` while `CLAUDELANE_ENABLED` is false.
 
 Unverified until it runs on the box: the image build (CI builds it),
 Qwen 4 under the lease, a worker's real run to complete or block on the
