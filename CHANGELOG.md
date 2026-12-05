@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.51.1](https://github.com/mdopp/laib/compare/v2.51.0...v2.51.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **llama:** Qwen 4 drafts 2 tokens, not 4 — measured faster on the box ([#1348](https://github.com/mdopp/laib/issues/1348)) ([#1388](https://github.com/mdopp/laib/issues/1388)) ([3664709](https://github.com/mdopp/laib/commit/366470931f77e34eea47c3ea7aed03e7ac05e4ff))
+
 ## [2.51.0](https://github.com/mdopp/laib/compare/v2.50.0...v2.51.0) (2026-12-05)
 
 
