@@ -182,3 +182,56 @@ func TestDecidePRCarriesTheDecisionToTheDoor(t *testing.T) {
 		t.Fatalf("an unknown registry reaches the door: %v %d", err, len(calls))
 	}
 }
+
+func TestCutPRFirstInTheArguments(t *testing.T) {
+	if args, pr := cutPR([]string{"--pr", "laib-apps#7", "--add", "spiel"}); pr != "laib-apps#7" || !slices.Equal(args, []string{"--add", "spiel"}) {
+		t.Fatalf("%v %q", args, pr)
+	}
+}
+
+// Ablauf L-102: a decision on a card with a pull request goes to the door
+// before anything else; a refused merge keeps the card open, and a card
+// without one never reaches GitHub.
+func TestDecideCarriesAPullRequestsCardToTheDoorFirst(t *testing.T) {
+	ctx := context.Background()
+	env, _, out := chainBox(t)
+	box := filepath.Join(env.Paths.State, "box.yml")
+	b, _ := os.ReadFile(box)
+	os.WriteFile(box, append(b, []byte("registries:\n  - name: laib-apps\n    url: https://github.com/mdopp/laib-apps\n")...), 0o644)
+	os.MkdirAll(filepath.Join(env.Paths.Home, "registries", "laib-apps", ".git"), 0o755)
+	var closes, merges int
+	was := PullRequest
+	t.Cleanup(func() { PullRequest = was })
+	PullRequest = func(_ context.Context, _ *cli.Env, _, _, _, _ string, close bool, _ string) error {
+		if close {
+			closes++
+			return nil
+		}
+		merges++
+		return os.ErrPermission
+	}
+	card := func(id int, pr string) *proposal.Proposal {
+		p := update(id, "claude", "")
+		p.Class, p.PR, p.PRHead = "human", pr, "abc"
+		return save(t, env, p)
+	}
+	card(1, "")
+	card(2, "laib-apps#7")
+	card(3, "laib-apps#8")
+	if code := Decide(ctx, env, []string{"#1"}, false); code != cli.ExitOK || closes != 0 {
+		t.Fatalf("a card without a pull request: %d, %d closes", code, closes)
+	}
+	if code := Decide(ctx, env, []string{"#2", "zu", "bunt"}, false); code != cli.ExitOK || closes != 1 {
+		t.Fatalf("a no closes the pull request: %d, %d closes", code, closes)
+	}
+	if code := Decide(ctx, env, []string{"#3"}, true); code != cli.ExitRefused || merges != 1 || !strings.Contains(out.String(), "permission") {
+		t.Fatalf("a refused merge: %d, %d merges, %s", code, merges, out.String())
+	}
+	if got, _ := proposal.Get(cli.InboxDir(env), 3); got.Status != "open" {
+		t.Fatalf("the card is %s after a refused merge", got.Status)
+	}
+	PullRequest = func(context.Context, *cli.Env, string, string, string, string, bool, string) error { return os.ErrClosed }
+	if code := Decide(ctx, env, []string{"#3", "nein"}, false); code != cli.ExitOK || !strings.Contains(out.String(), "bleibt offen") {
+		t.Fatalf("a pull request GitHub did not close is said: %d %s", code, out.String())
+	}
+}
