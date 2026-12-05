@@ -435,7 +435,13 @@ Werkstatt's Kanban board, by code and not by the model: the plugin
 `laib-auftrag` (`auftrag_plugin.py`) in `post_gateway_admission` files it
 with Hermes' own `kanban_db` into the shared folder (`/auftragsbrett`,
 `HERMES_KANBAN_HOME`, board `haus`), first line the title, assignee `qwen`,
-and subscribes the chat (`notify`). Only an admin may: post-deploy writes
+and subscribes the chat (`notify`). The card starts in **Besprechung**
+(Hermes' `triage`, never dispatched; ADR 0038, amendment „Besprechung“):
+its body is the brief „Was: <the wish>“, the wish also the owner's first
+line, and the talk with the household model happens in the Homes app.
+„Los“ (or „Los <id>“) in the same chat sends this chat's Besprechung card
+to work with Hermes' own update; „Auftrag sofort: …“ files it ready at
+once. Only an admin may: post-deploy writes
 `auftrag-admins.json` (0600) from LLDAP's group `admins`, read with the
 read-only account `bote` (`BOTE_LDAP_PASSWORD`, seeded by templates/auth),
 and box.yml `people`'s Signal ids; anyone else, a group or another channel
@@ -467,9 +473,9 @@ own Kanban routes at Hermes' paths, calling the handlers of
 |---|---|
 | `GET /api/plugins/kanban/board` | the list |
 | `GET …/tasks/{id}` | a card, its comments, runs (`metadata.wahl`, `ergebnis`, `kontext`) and files |
-| `POST …/tasks` | a new card: `title`, `body`, `assignee` `qwen` (default) or `claude` |
-| `PATCH …/tasks/{id}` | `{"status":"ready"}`, only on a `blocked` card (a question answered); anything else 409 |
-| `POST …/tasks/{id}/comments` | a line, author always `du` |
+| `POST …/tasks` | a new card: `title`, `body`, `assignee` `qwen` (default) or `claude`, `triage` (true: in Besprechung) |
+| `PATCH …/tasks/{id}` | `{"status":"ready"}` on a `blocked` card (a question answered) or a `triage` one („Los“); `{"status":"triage"}` on a ready, todo, running or blocked card („Anhalten“); `{"body": …}` (the brief) on a `triage` card only; `{"model_override": m}`; anything else 409 or 422 |
+| `POST …/tasks/{id}/comments` | a line, author `du`, or `hausmodell` (the household model in Besprechung) on a `triage` card only |
 | `GET`, `POST …/tasks/{id}/attachments` | the files; an upload's `uploaded_by` is always `du`, Hermes' 25 MB cap |
 | `GET …/attachments/{id}` | a file's bytes |
 | `POST …/tasks/{id}/reassign` | `qwen` or `claude`, a running card reclaimed first |

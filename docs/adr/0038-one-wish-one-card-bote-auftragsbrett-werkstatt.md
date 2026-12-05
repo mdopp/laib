@@ -15,7 +15,10 @@ host the household's small pages live under.
   sein.“
   Amended 2026-12-05 (the card's model, §4 and the door): a card works on
   any model llama offers, or Claude, and waits for the GPU instead of
-  falling back (below, „Amendment 2026-12-05“).
+  falling back (below, „Amendment 2026-12-05“). Amended 2026-12-05 again
+  (Besprechung als Normalfall): every new card is first talked through
+  with the household model and goes to work only on „Los“ (below,
+  „Amendment 2026-12-05: Besprechung“).
 - **Deciders:** the owner (mdopp), 2026-12-04: „Schlage vor, was wir
   anpassen müssen, damit solche Anforderungen einfach umzusetzen sind“
   (#1341), option „a“ for the Claude lane, one host with paths („kein
@@ -303,6 +306,58 @@ card's model is assigned because the card should work with it“.
 - **The chat stays on the household model.** The Bote's conversations
   (Sprechen, Signal, the voice) are untouched: the model is chosen per
   card only.
+
+### Amendment 2026-12-05: Besprechung als Normalfall
+
+The owner, 2026-12-05: a wish is rarely a finished task; it should be
+talked through before a worker takes the GPU or leaves the house with it.
+
+- **Every new card starts in Besprechung** — from the app („Was soll die
+  Box tun?“) and from Signal („Auftrag: …“). Besprechung is Hermes' own
+  `triage`: its dispatcher never spawns it. `todo` cannot hold a card
+  (v0.22.2 promotes `todo` to `ready` every tick); `triage` can, but the
+  dispatcher's auto-decomposer turns triage cards into children unless
+  `kanban.auto_decompose: false`, which the Werkstatt's dispatcher config
+  sets (tested against Hermes: a Besprechung card is neither dispatched
+  nor decomposed). Hermes' loop breaker also routes a card blocked twice
+  alike to triage; that card is then back in Besprechung, which is what
+  it needs.
+- **The household model answers at once.** Homes sends the card (its
+  brief, its talk, its attachments: pictures as data, small text files as
+  text) to the household model through the model proxy it already has
+  (`HOMES_LLM_URL`, the household preset, no lease: it shares the GPU and
+  never waits) — narrower than the Bote's API, which is an agent with
+  tools and memory. One chat completion per answer, its answer held to a
+  schema: a short German line (a question back, a proposal) and the brief.
+  Homes posts the line as `hausmodell` and the brief through the door and
+  keeps nothing; while it asks, the card says `antwortet`. When the model
+  cannot answer (another window holds the GPU without it, a timeout) the
+  line says so in a sentence, and „Los“ still works.
+- **The brief is the card's body**: „Was: …“, „Fertig, wenn: …“,
+  „Grenzen: …“. It starts as the wish („Was“), the household model keeps
+  it current, and the owner may edit it — only in Besprechung: what a
+  worker took up is not rewritten under it.
+- **„Los“** (the app's button beside the field, only in Besprechung; the
+  reply „Los“ in the Signal chat that filed the card, „Los <id>“ when
+  several wait) is triage → ready. The worker's task is the brief and the
+  attachments; the talk stays on the card for reference (the worker's
+  SOUL and the Claude lane's protocol say so).
+- **„Sofort“** skips it: a long press on the app's send arrow, or
+  „Auftrag sofort: …“ on Signal, files a card ready at once.
+- **„Anhalten“** on a ready, running or asking card is back to triage.
+  Hermes ends the run (reclaimed) and frees the claim; it signals a worker
+  only on its own host, so the Werkstatt's arbeiter and Claude lane look
+  at their card while they run and stop the worker once the run is not
+  theirs; the GPU lease goes back as at any end, nothing is blocked, and
+  Claude's session stays for the next „Los“, which resumes it with the
+  brief as it then is.
+- **The door** gains only operations on its existing routes, Hermes' own
+  paths and fields: `POST /tasks` with `triage`; `PATCH /tasks/{id}`
+  `{"status":"ready"}` also from triage, `{"status":"triage"}` from
+  ready, todo, running or blocked, `{"body": …}` on a triage card only;
+  a comment's `author` „hausmodell“ on a triage card only. Laib gains
+  nothing. Homes' unused `/napi/auftraege/{id}/arbeiter` went (the model
+  switch covers it).
 
 ## Consequences
 

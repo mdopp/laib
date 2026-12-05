@@ -110,7 +110,7 @@ $FEHLER
       completed: "Auftrag {head} ist fertig: {title} · $AUFTRAG{head}"
       review_requested: "Auftrag {head} wartet auf deine Prüfung: {title} · $AUFTRAG{head}"
       blocked: "Auftrag {head} wartet auf dich · $AUFTRAG{head}"
-      triage: "Auftrag {head} wartet auf dich · $AUFTRAG{head}"
+      triage: "Auftrag {head} ist in Besprechung · $AUFTRAG{head}"
       gave_up: "Auftrag {head} kommt nicht weiter · $AUFTRAG{task_id}"
       crashed: "Auftrag {head}: die Arbeit brach ab, sie wird noch einmal versucht · $AUFTRAG{head}"
       timed_out: "Auftrag {head} hat zu lange gedauert, er wird noch einmal versucht · $AUFTRAG{head}"

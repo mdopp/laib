@@ -28,7 +28,7 @@ class FakeBoard:
     """kanban_db, kanban_db_connect and kanban_db_notify as the plugin calls them"""
 
     def __init__(self, exists=True):
-        self.exists, self.tasks, self.subs, self.closed = exists, [], [], 0
+        self.exists, self.tasks, self.subs, self.closed, self.comments = exists, [], [], 0, []
 
     def board_exists(self, board):
         return self.exists
@@ -47,6 +47,21 @@ class FakeBoard:
     def add_notify_sub(self, conn, **kw):
         self.subs.append(kw)
 
+    def add_comment(self, conn, task_id, author, body):
+        self.comments.append((task_id, author, body))
+
+    def list_tasks(self, conn, status=None):
+        return [Task("t_%04d" % (i + 1), t["title"], i) for i, t in enumerate(self.tasks)
+                if ("triage" if t.get("triage") else "ready") == status]
+
+    def list_notify_subs(self, conn, task_id):
+        return [s for s in self.subs if s["task_id"] == task_id]
+
+
+class Task:
+    def __init__(self, id, title, created_at):
+        self.id, self.title, self.created_at = id, title, created_at
+
 
 class Plugin(unittest.TestCase):
     def setUp(self):
@@ -58,10 +73,14 @@ class Plugin(unittest.TestCase):
         os.environ.update(self.env)
         self.board = FakeBoard()
         self.real_file = auftrag.file_card
-        auftrag.file_card = lambda w, s: self.real_file(w, s, self.board, self.board, self.board)
+        auftrag.file_card = lambda w, s, sofort=False: self.real_file(w, s, self.board, self.board, self.board, sofort=sofort)
+        self.started = []
+        self.real_los = auftrag.los
+        auftrag.los = lambda s, which=None: self.real_los(s, which, self.board, self.board, self.board, self.started.append)
 
     def tearDown(self):
         auftrag.file_card = self.real_file
+        auftrag.los = self.real_los
         for k, v in self.old.items():
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
 
@@ -76,14 +95,48 @@ class Plugin(unittest.TestCase):
         self.assertEqual(len(self.board.tasks), 1)
         card = self.board.tasks[0]
         self.assertEqual(card["title"], "Bau ein Weltraumspiel")
-        self.assertIn("mit Sternen und Highscore", card["body"])
+        # Besprechung (owner 2026-12-05): triage, never dispatched; the wish is the brief's „Was“ and his first line
+        self.assertEqual(card["body"], "Was: Bau ein Weltraumspiel\nmit Sternen und Highscore")
+        self.assertTrue(card["triage"])
+        self.assertEqual(self.board.comments, [("t_0001", "du", "Bau ein Weltraumspiel\nmit Sternen und Highscore")])
         self.assertEqual((card["assignee"], card["board"], card["created_by"]), ("qwen", "haus", "bote:michael"))
         sub = self.board.subs[0]
         # notify only: the Bote holds no conversation about a card; its gateway delivers the pings to this chat
         self.assertEqual((sub["platform"], sub["chat_id"], sub["delivery_mode"], sub["notifier_profile"]), ("signal", ADMIN, "notify", "default"))
-        self.assertIn("Auftrag t_0001 angelegt", res["reply"])
+        self.assertIn("Auftrag t_0001 ist in Besprechung", res["reply"])
+        self.assertIn("„Los“", res["reply"])
         self.assertIn("https://www.example.org/auftraege/t_0001", res["reply"])
         self.assertEqual(self.board.closed, 1)
+
+    def test_auftrag_sofort_skips_the_besprechung(self):
+        res = self.send("Auftrag sofort: Bau ein Weltraumspiel")
+        card = self.board.tasks[0]
+        self.assertNotIn("triage", card, "a sofort card waits in Besprechung")
+        self.assertEqual(card["body"], "Bau ein Weltraumspiel\n\n(von michael über Signal)")
+        self.assertIn("Auftrag t_0001 angelegt", res["reply"])
+        self.assertEqual(self.board.comments, [])
+
+    def test_los_sends_this_chats_card_in_besprechung_to_work(self):
+        # Ablauf L-100
+        self.assertIn("kein Auftrag", self.send("Los")["reply"])
+        self.send("Auftrag: Bau ein Weltraumspiel")
+        res = self.send("Los!")
+        self.assertEqual(self.started, ["t_0001"])
+        self.assertIn("Auftrag t_0001 geht los", res["reply"])
+        self.send("Auftrag: Sortier die Einkaufsliste")
+        self.send("Auftrag: Prüf den Drucker")
+        res = self.send("los")
+        self.assertIn("Welcher soll los?", res["reply"])
+        self.assertIn("„Los t_0002“", res["reply"])
+        self.assertEqual(self.started, ["t_0001"], "a card started on an ambiguous „Los“")
+        self.send("Los t_0003")
+        self.assertEqual(self.started, ["t_0001", "t_0003"])
+        self.assertIn("nicht in Besprechung", self.send("Los t_9999")["reply"])
+
+    def test_los_from_anyone_else_is_an_ordinary_word(self):
+        self.assertIsNone(self.send("Los", user=OTHER))
+        self.assertIsNone(self.send("Los geht's, wohin fahren wir?"))
+        self.assertEqual(self.started, [])
 
     def test_only_an_admin_on_signal_in_a_direct_chat_may_file(self):
         # Ablauf L-93

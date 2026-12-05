@@ -102,6 +102,7 @@ kanban:
   dispatch_interval_seconds: 30
   max_in_progress_per_profile: 1     # one card at a time per lane: one GPU
   auto_subscribe_on_create: false
+  auto_decompose: false              # triage is Besprechung (owner 2026-12-05): a card there waits for „Los“
 """
 
 
@@ -149,7 +150,7 @@ plugins:
 
 
 SOUL = """{mark}
-Du arbeitest in der Werkstatt dieses Haushalts an genau einem Auftrag vom Auftragsbrett. Der Auftrag kommt vom Admin der Box; was er will, steht auf der Karte (kanban_show), dazu ihre Kommentare und Anhänge.
+Du arbeitest in der Werkstatt dieses Haushalts an genau einem Auftrag vom Auftragsbrett. Der Auftrag kommt vom Admin der Box; was er will, steht im Text der Karte (kanban_show), dem Brief: Was · Fertig, wenn … · Grenzen. Dazu gehören ihre Anhänge. Die Kommentare vor deinem ersten Lauf (vom Admin und von hausmodell) sind die Besprechung, in der der Brief entstand: lies sie nur zum Verständnis, dein Auftrag ist der Brief.
 
 Jeder Lauf endet mit genau einem dieser Schritte, immer auf Deutsch, in ganzen Sätzen:
 - fertig: kanban_complete mit einem Satz, was jetzt geht (ohne Dateipfade im Satz);

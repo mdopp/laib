@@ -11,10 +11,14 @@ with fixed arguments, and only these routes exist:
 
     GET   /api/plugins/kanban/board                     the board's columns
     GET   /api/plugins/kanban/tasks/{id}                a card, its comments, runs, files
-    POST  /api/plugins/kanban/tasks                     a new card: title, body, assignee qwen|claude
-    PATCH /api/plugins/kanban/tasks/{id}                {"status": "ready"} on a blocked card only (unblock),
-                                                        or {"model_override": m}: the card's model (below)
-    POST  /api/plugins/kanban/tasks/{id}/comments       a line, always from „du“
+    POST  /api/plugins/kanban/tasks                     a new card: title, body, assignee qwen|claude, triage
+                                                        (true: it starts in Besprechung, below)
+    PATCH /api/plugins/kanban/tasks/{id}                {"status": "ready"} on a blocked card (unblock) or a
+                                                        triage card („Los“); {"status": "triage"} on a ready,
+                                                        running or blocked card („Anhalten“); {"body": brief}
+                                                        on a triage card only; or {"model_override": m}: the
+                                                        card's model (below)
+    POST  /api/plugins/kanban/tasks/{id}/comments       a line from „du“, or from „hausmodell“ on a triage card
     GET   /api/plugins/kanban/tasks/{id}/attachments    its files
     POST  /api/plugins/kanban/tasks/{id}/attachments    a file, always from „du“
     GET   /api/plugins/kanban/attachments/{id}          a file's bytes
@@ -30,11 +34,23 @@ back on `qwen`. Anything else is refused with a German sentence (422);
 when llama does not answer, nothing changes (503). A new card still names
 no model: its worker starts on the lane's own and writes it on the card.
 
+**Besprechung** (owner 2026-12-05, „Besprechung als Normalfall“): a new
+card starts in Hermes' `triage`, which its dispatcher never spawns (and
+never decomposes: the Werkstatt sets `kanban.auto_decompose: false`).
+There the household model talks with the owner and keeps the card's body
+as its brief („Was: … / Fertig, wenn: … / Grenzen: …“); Homes asks the
+model and posts its line as `hausmodell`, which the door allows only on a
+triage card, as it allows a new body only there: what a worker took up is
+not rewritten under it. „Los“ is triage → ready, the worker's task is the
+brief. „Anhalten“ is back to triage: Hermes ends the run as reclaimed and
+frees the claim; the worker sees its run gone and stops (the Werkstatt's
+arbeiter and Claude lane watch for it), and gives the GPU back.
+
 Everything else is 404: no delete, no dispatch, no terminate, no boards,
 no config, no profiles, no WebSocket. The board is always `haus`; a
 request naming another is refused (403). A body field the route does not
 name is refused (422): no workspace path, no skills, no model but llama's or claude,
-no author but „du“. The bearer is BRETT_KEY (the template's secret
+no author but „du“ (and „hausmodell“ in Besprechung). The bearer is BRETT_KEY (the template's secret
 BOTE_BRETT_KEY, generated on add). The door never dispatches: Hermes'
 dispatcher is the Werkstatt gateway's.
 """
@@ -88,10 +104,15 @@ class NewCard(Strict):
     title: str = Field(min_length=1, max_length=200)
     body: Optional[str] = Field(default=None, max_length=20000)
     assignee: Lane = "qwen"
+    triage: bool = False
 
 
 class Unblock(Strict):
-    status: Literal["ready"]
+    status: Literal["ready", "triage"]
+
+
+class Brief(Strict):
+    body: str = Field(min_length=1, max_length=20000)
 
 
 class SetModel(Strict):
@@ -100,6 +121,7 @@ class SetModel(Strict):
 
 class Comment(Strict):
     body: str = Field(min_length=1, max_length=20000)
+    author: Literal["du", "hausmodell"] = OWNER
 
 
 class Lanes(Strict):
@@ -127,7 +149,8 @@ def task(task_id: str):
 
 @app.post(PREFIX + "/tasks")
 def create(card: NewCard):
-    return hermes.create_task(hermes.CreateTaskBody(title=card.title, body=card.body, assignee=card.assignee), board=BOARD)
+    return hermes.create_task(hermes.CreateTaskBody(title=card.title, body=card.body, assignee=card.assignee,
+                                                    triage=card.triage), board=BOARD)
 
 
 def box_models() -> Optional[list]:
@@ -152,9 +175,13 @@ def the_card(task_id: str):
 
 
 @app.patch(PREFIX + "/tasks/{task_id}")
-def patch(task_id: str, want: Union[Unblock, SetModel]):
+def patch(task_id: str, want: Union[Unblock, SetModel, Brief]):
     if isinstance(want, SetModel):
         return set_model(task_id, want.model_override.strip())
+    if isinstance(want, Brief):
+        return brief(task_id, want.body)
+    if want.status == "triage":
+        return anhalten(task_id)
     return unblock(task_id)
 
 
@@ -179,16 +206,34 @@ def set_model(task_id: str, model: str):
 
 def unblock(task_id: str):
     # Hermes' PATCH to ready also takes a running card off its worker and reopens a reviewed one;
-    # the door lets it do only what a reply does: a question answered, its card back to work
+    # the door lets it do only a reply's work (a question answered) and „Los“ (a Besprechung ends)
     t = the_card(task_id)
-    if t.status != "blocked":
-        raise HTTPException(status_code=409, detail=f"task {task_id} is {t.status}, not blocked")
+    if t.status not in ("blocked", "triage"):
+        raise HTTPException(status_code=409, detail=f"task {task_id} is {t.status}, not blocked or triage")
     return hermes.update_task(task_id, hermes.UpdateTaskBody(status="ready"), board=BOARD)
+
+
+def anhalten(task_id: str):
+    """„Anhalten“: back to Besprechung. Hermes ends a running card's run (reclaimed) and frees its claim;
+    the worker, in the Werkstatt, sees its run gone and stops. Not a card that is done, in review or there."""
+    t = the_card(task_id)
+    if t.status not in ("ready", "todo", "running", "blocked"):
+        raise HTTPException(status_code=409, detail=f"task {task_id} is {t.status}, nothing to stop")
+    return hermes.update_task(task_id, hermes.UpdateTaskBody(status="triage"), board=BOARD)
+
+
+def brief(task_id: str, body: str):
+    """The brief is the card's body, written only in Besprechung: a worker's task does not change under it."""
+    if the_card(task_id).status != "triage":
+        raise HTTPException(status_code=409, detail=f"task {task_id} is not in triage: its brief is fixed")
+    return hermes.update_task(task_id, hermes.UpdateTaskBody(body=body), board=BOARD)
 
 
 @app.post(PREFIX + "/tasks/{task_id}/comments")
 def comment(task_id: str, line: Comment):
-    return hermes.add_comment(task_id, hermes.CommentBody(body=line.body, author=OWNER), board=BOARD)
+    if line.author != OWNER and the_card(task_id).status != "triage":
+        raise HTTPException(status_code=409, detail=f"task {task_id} is not in triage: the household model talks only there")
+    return hermes.add_comment(task_id, hermes.CommentBody(body=line.body, author=line.author), board=BOARD)
 
 
 @app.get(PREFIX + "/tasks/{task_id}/attachments")

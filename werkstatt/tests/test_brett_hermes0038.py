@@ -16,7 +16,12 @@ What it shows (the ADR's open points, read in the code, now run):
   dispatcher) claims no nudge, the Bote's gateway claims the card's;
 - the nudge is one line with the card's link;
 - a run the worker left open is blocked with its reason, and the context
-  gauge survives Hermes replacing the run's metadata on complete and block.
+  gauge survives Hermes replacing the run's metadata on complete and block;
+- Besprechung (owner 2026-12-05): a card filed from Signal waits in triage,
+  the Werkstatt's dispatcher neither spawns nor decomposes it (its config
+  turns auto_decompose off, read by Hermes' own resolver), „Los“ sends it
+  to work, and „Anhalten“ stops a running worker and leaves the card the
+  owner's, not blocked.
 """
 import asyncio, importlib.util, json, os, shutil, stat, subprocess, sys, tempfile, types, unittest
 from pathlib import Path
@@ -82,14 +87,86 @@ class Brett(unittest.TestCase):
         os.environ.update(HERMES_HOME=str(home), AUFTRAG_LINK="https://www.example.org/auftraege")
         return load("auftrag_plugin", REPO / "templates/bote/auftrag_plugin.py")
 
-    def file_card(self):
-        plugin = self.bote()
-        source = {"platform": "signal", "user_id": ADMIN, "chat_id": ADMIN, "chat_type": "dm"}
+    SOURCE = {"platform": "signal", "user_id": ADMIN, "chat_id": ADMIN, "chat_type": "dm"}
+
+    def file_card(self, wort="Auftrag sofort:"):
+        plugin = self.plugin = getattr(self, "plugin", None) or self.bote()
         os.umask(0o022)   # the Bote's gateway: not this repo's umask
-        res = asyncio.run(plugin.on_admitted(text="Auftrag: Bau ein Weltraumspiel\nmit Sternen", source=source))
+        res = asyncio.run(plugin.on_admitted(text=wort + " Bau ein Weltraumspiel\nmit Sternen", source=self.SOURCE))
         tid = res["reply"].split()[1]
         self.assertTrue(tid.startswith("t_"), res)
         return tid
+
+    def test_a_besprechung_card_is_never_dispatched_or_decomposed(self):
+        # Ablauf L-100
+        from gateway.kanban_watchers_common import _resolve_auto_decompose_settings
+        from hermes_cli.config import load_config_readonly
+        werkstatt = dict(os.environ, HERMES_HOME=str(self.d / "werkstatt"))   # the gateway's home, as werkstatt-brett runs it
+        besprechung, sofort = self.file_card("Auftrag:"), self.file_card()
+        old = os.environ["HERMES_HOME"]
+        os.environ["HERMES_HOME"] = werkstatt["HERMES_HOME"]
+        try:
+            cfg = load_config_readonly()
+        finally:
+            os.environ["HERMES_HOME"] = old
+        self.assertTrue(cfg["kanban"]["dispatch_in_gateway"], "not the Werkstatt's config")
+        self.assertEqual(_resolve_auto_decompose_settings(lambda: cfg)[0], False,
+                         "the Werkstatt's gateway would let Hermes' decomposer take a card in Besprechung")
+        from hermes_cli.kanban_db_dispatch import dispatch_once
+        spawned = []
+        os.environ["HERMES_HOME"] = werkstatt["HERMES_HOME"]   # the dispatcher's gateway: its profile qwen
+        conn = kbc.connect(board="haus")
+        try:
+            for _ in range(3):
+                dispatch_once(conn, spawn_fn=lambda t, ws, **_: spawned.append(t.id) or None, board="haus")
+            kb.recompute_ready(conn)
+            t = kb.get_task(conn, besprechung)
+            self.assertEqual(t.status, "triage")
+            self.assertEqual(t.body, "Was: Bau ein Weltraumspiel\nmit Sternen")
+            self.assertEqual([(c.author, c.body) for c in kb.list_comments(conn, besprechung)], [("du", "Bau ein Weltraumspiel\nmit Sternen")])
+            self.assertEqual(kb.child_ids(conn, besprechung), [])
+            self.assertIsNone(kb.latest_run(conn, besprechung))
+        finally:
+            conn.close()
+        self.assertIn(sofort, spawned, "the dispatcher spawned nothing: this check could not have failed")
+        self.assertNotIn(besprechung, spawned, "a card in Besprechung was dispatched")
+        os.environ["HERMES_HOME"] = old
+        # „Los“ in the chat: Hermes' own update, the card ready for its lane
+        res = asyncio.run(self.plugin.on_admitted(text="Los", source=self.SOURCE))
+        self.assertIn("Auftrag %s geht los" % besprechung, res["reply"])
+        conn = kbc.connect(board="haus")
+        try:
+            self.assertEqual(kb.get_task(conn, besprechung).status, "ready")
+        finally:
+            conn.close()
+
+    def test_anhalten_stops_the_running_worker_and_the_card_is_the_owners(self):
+        # Ablauf L-100: back to Besprechung from Homes (the door's PATCH status triage, Hermes' own handler)
+        from plugins.kanban.dashboard import plugin_api
+        tid = self.file_card()
+        arbeiter = load("brett_arbeiter", HERE / "brett_arbeiter.py")
+        connect = lambda: kbc.connect(board="haus")
+        conn = connect()
+        try:
+            run = kb.claim_task(conn, tid, ttl_seconds=600).current_run_id
+        finally:
+            conn.close()
+        karte = arbeiter.Karte(kb, connect, tid, str(run), "qwen4-35b-a3b")
+        self.assertTrue(karte.noch())
+        import threading, time
+        threading.Timer(0.5, lambda: plugin_api.update_task(tid, plugin_api.UpdateTaskBody(status="triage"), board="haus")).start()
+        start = time.monotonic()
+        code = arbeiter.run_worker([sys.executable, "-c", "import time; time.sleep(120)"], dict(os.environ), karte.noch, every=0.2)
+        self.assertLess(time.monotonic() - start, 30, "the worker ran on after „Anhalten“")
+        self.assertNotEqual(code, 0)
+        self.assertFalse(arbeiter.finish(kb, connect, tid, str(run), code, None), "a card put back in Besprechung was blocked")
+        conn = connect()
+        try:
+            t = kb.get_task(conn, tid)
+            self.assertEqual((t.status, t.claim_lock), ("triage", None))
+            self.assertIsNotNone(kb.latest_run(conn, tid).ended_at)
+        finally:
+            conn.close()
 
     def test_two_writers_one_board_and_the_nudge_reaches_only_the_bote(self):
         self.assertTrue(self.db.stat().st_mode & stat.S_IWGRP, "werkstatt-brett left the database to its writer alone")
