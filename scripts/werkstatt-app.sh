@@ -119,7 +119,7 @@ PORT="$(sed -n 's/^    port: \([0-9]*\)$/\1/p' "$DATA/werkstatt/workspace/laib-a
 say "simulated: the PR merged on GitHub, the repo's CI built the image"
 podman unshare git -c safe.directory='*' clone -q --bare "$DATA/werkstatt/workspace/laib-apps" "$WORK/github/laib-apps.git"
 git clone -q "$WORK/github/laib-apps.git" "$WORK/ci-checkout"
-python3 -c 'import sys,yaml; w=yaml.safe_load(open(sys.argv[1])); j=w["jobs"]; assert "test" in j["image"]["needs"], "publish without tests"; assert j["image"]["if"].startswith("github.event_name == '"'"'push'"'"'")' "$WORK/ci-checkout/.github/workflows/apps.yml" || fail "the scaffolded CI publishes without its tests"
+python3 -c 'import sys,yaml; w=yaml.safe_load(open(sys.argv[1])); j=w["jobs"]; assert "test" in j["image"]["needs"], "publish without tests"; i=j["image"]["if"]; assert "github.event_name == '"'"'push'"'"'" in i and "head.repo.full_name == github.repository" in i, "a fork'"'"'s pull request publishes"' "$WORK/ci-checkout/.github/workflows/apps.yml" || fail "the scaffolded CI publishes without its tests"
 podman build -q -t "$REG/hallo:1" "$WORK/ci-checkout/apps/hallo" >/dev/null || fail "the scaffolded Containerfile does not build"
 podman push -q "$REG/hallo:1"
 echo "image $REG/hallo:1 (on a box: ghcr.io/mdopp/hallo, published by apps.yml)"
