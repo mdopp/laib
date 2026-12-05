@@ -221,7 +221,7 @@ func TestDecideCarriesAPullRequestsCardToTheDoorFirst(t *testing.T) {
 	if code := Decide(ctx, env, []string{"#1"}, false); code != cli.ExitOK || closes != 0 {
 		t.Fatalf("a card without a pull request: %d, %d closes", code, closes)
 	}
-	if code := Decide(ctx, env, []string{"#2", "zu", "bunt"}, false); code != cli.ExitOK || closes != 1 {
+	if code := Decide(ctx, env, []string{"#2", "zu", "bunt"}, false); code != cli.ExitOK || closes != 1 || strings.Contains(out.String(), "bleibt offen") {
 		t.Fatalf("a no closes the pull request: %d, %d closes", code, closes)
 	}
 	if code := Decide(ctx, env, []string{"#3"}, true); code != cli.ExitRefused || merges != 1 || !strings.Contains(out.String(), "permission") {
