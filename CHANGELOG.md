@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.50.0](https://github.com/mdopp/laib/compare/v2.49.0...v2.50.0) (2026-12-05)
+
+
+### Features
+
+* **bote,werkstatt:** Besprechung als Normalfall — a new card is talked through first, „Los“ sends it to work (ADR 0038) ([#1380](https://github.com/mdopp/laib/issues/1380)) ([940bbdf](https://github.com/mdopp/laib/commit/940bbdffd97ea2fe4da49f057bb4e5c37941a3ad))
+
+
+### Bug Fixes
+
+* **llama:** Qwen 4's window is the measured 98304, and measure.py runs without journalctl ([#1348](https://github.com/mdopp/laib/issues/1348)) ([#1385](https://github.com/mdopp/laib/issues/1385)) ([7ca6ecb](https://github.com/mdopp/laib/commit/7ca6ecb17d9ce49219992ff4c4343f881bf0d043))
+
 ## [2.49.0](https://github.com/mdopp/laib/compare/v2.48.0...v2.49.0) (2026-12-05)
 
 
