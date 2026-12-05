@@ -89,8 +89,12 @@ def main(argv=None):
         gen = f", generated {r['predicted_n']} at {r['predicted_per_second']} t/s" if o.gen > 1 else ""
         print(f"run {i + 1}: {r['prompt_n']} tokens in {r['prompt_ms']} ms = {r['prompt_per_second']} t/s{gen} (wall {r['wall_s']} s)")
         runs.append(r)
-    log = subprocess.run(["journalctl", "--user", "-u", "llama", "--since", o.since, "--no-pager", "-o", "cat"],
-                         capture_output=True, text=True).stdout
+    try:   # the box's user journal; elsewhere (the Werkstatt has no journalctl) the numbers stand alone
+        log = subprocess.run(["journalctl", "--user", "-u", "llama", "--since", o.since, "--no-pager", "-o", "cat"],
+                             capture_output=True, text=True).stdout
+    except OSError:
+        log = ""
+        print("log: no journalctl here, the buffer sizes are not read", file=sys.stderr)
     seen = from_log(log)
     for k, v in seen.items():
         print(f"log {k}: {v}")

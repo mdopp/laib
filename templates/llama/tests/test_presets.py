@@ -154,7 +154,7 @@ class Presets(unittest.TestCase):
         q = sections(render(shipped))["qwen4-35b-a3b"]
         self.assertEqual(q["model"], "/models/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf")
         self.assertEqual((q.get("spec-type"), q.get("model-draft")), ("draft-mtp", None), q)
-        self.assertEqual((q["ctx-size"], q["cache-type-k"], q["cache-type-v"], q["flash-attn"], q["reasoning"]), ("32768", "q8_0", "q8_0", "on", "off"), q)
+        self.assertEqual((q["ctx-size"], q["cache-type-k"], q["cache-type-v"], q["flash-attn"], q["reasoning"]), ("98304", "q8_0", "q8_0", "on", "off"), q)
 
 
 class Measure(unittest.TestCase):

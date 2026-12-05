@@ -144,37 +144,30 @@ table (unsloth's `engram/README.md`); llama.cpp keeps it on the CPU
 (an input tensor, memory-mapped), so it costs RAM pages, not VRAM. The MTP
 head is in the weights (`"mtp": true`: `spec-type = draft-mtp` with no
 drafter file). `nCpuMoe 4` keeps the experts of 4 of its 41 layers in RAM
-(~0.9 GB) as headroom on the 16 GB card next to the 32k q8_0 cache: an
+(~0.9 GB) as headroom on the 16 GB card next to the q8_0 cache: an
 estimate from the file's tensor sizes, not a measurement — the llama log's
 `CUDA0` and `CPU_Mapped` buffers are the answer, and a lower `nCpuMoe` is
 faster if it fits.
 
-**Qwen 4's window is 32768 by guess, not measured (laib#1348).** Qwen 4
-takes 1M natively, and its hybrid linear attention keeps the KV cache
-small, so 131072 may fit the 16 GB card; the Werkstatt's workers use
-whatever `ctx` says (werkstatt `brett.py` `profil`), so the number must be
-measured, on the box, where only the GPU answers (CI has none):
+**Qwen 4's window is 98304, measured on the box 2026-12-05 (laib#1348).**
+IQ2_XXS, `nCpuMoe 4`, q8_0 K and V cache, flash attention, under the full
+lease, with `measure.py`:
 
-1. A proposal sets `"ctx": 131072` on `qwen4-35b-a3b` in `presets.json`
-   (the owner's yes, `llama` applied: pre-start renders `presets.ini`).
-2. Take the card: `POST host.containers.internal:11435/api/model-lease
-   {"model":"qwen4-35b-a3b","holder":"messung","ttl_s":1800}` with the
-   model key (the voice's Whisper stops, the voice goes to the CPU), and
-   wait for `"state":"ready"` (GET the same path).
-3. `MODEL_KEY=… python3 ~/.config/containers/systemd/llama/measure.py
-   --model qwen4-35b-a3b --tokens 120000 --runs 2 --gen 256 --since -15m
-   --label qwen4-128k`: prompt eval and generation in t/s, and from the
-   llama log `offloaded`, `CUDA0 model/compute` and `CPU_Mapped`. Then the
-   same with `--tokens 14000` to compare with the 32k numbers.
-4. It fits when the load says all layers offloaded and the run answers;
-   it does not when llama logs an out-of-memory or the router answers 500.
-   Then `nCpuMoe` up by 4 (more experts in RAM, slower) and again, or
-   `ctx` down to 98304, then 65536. The largest window that loads with
-   about 1 GB of the card left (`CUDA0` model + compute + KV against 16 GB)
-   is the number; it goes into `presets.json` with its measured line here.
-5. `DELETE …/api/model-lease {"holder":"messung"}`.
+| `ctx` | result |
+|---|---|
+| 262144 | out of memory while allocating the KV cache |
+| 131072 (`nCpuMoe` 4, and 0) | loads, then out of memory: the server dies on the first request |
+| 98304 | loads and answers: 15.7k-token prompt at 1026 t/s, 64.5k at 969 t/s, 90.3k at 954 t/s |
 
-Until then the preset says 32768 and every worker on it sees 32768.
+So `presets.json` says 98304, and every Werkstatt worker on Qwen 4 sees
+that window (werkstatt `brett.py` `profil` reads it from llama's list).
+To measure again (another quant, another `nCpuMoe`): a proposal sets the
+`ctx`, take the full lease (`POST host.containers.internal:11435/api/model-lease
+{"model":"qwen4-35b-a3b","holder":"messung","ttl_s":1800}`, the voice's
+Whisper stops meanwhile), run `measure.py --model qwen4-35b-a3b --tokens
+90000 --runs 2 --gen 256 --label …`, and give the lease back (`DELETE`
+with `{"holder":"messung"}`). Where `journalctl` is missing (the
+Werkstatt) it prints the numbers without the log's buffer sizes.
 
 ## Images (#697)
 
