@@ -956,7 +956,9 @@ jobs:
                 systemctl --user is-enabled home-assistant-check.timer >/dev/null || { echo "the hourly check timer is not enabled"; exit 1; }
                 # #349: the tokens, minted by post-deploy against this real Home Assistant: onboarded as laib, one token
                 # per consumer, the Bote a user of its own; none of it typed, none of it in the output of the apply
-                grep -q "onboarded, administrator laib" /tmp/add-ha.txt || { echo "post-deploy did not onboard Home Assistant"; exit 1; }
+                # asked of Home Assistant itself (the apply output keeps only the tail of a long hook output): an
+                # onboarded Home Assistant no longer serves /api/onboarding (404); before, it answers 200 with steps not done
+                ob=$(curl -s -o /tmp/ob.json -w "%{http_code}" http://127.0.0.1:8123/api/onboarding); [ "$ob" = 404 ] || { echo "post-deploy did not onboard Home Assistant: HTTP $ob $(cat /tmp/ob.json)"; exit 1; }
                 for n in HA_TOKEN HOMES_HA_TOKEN BOTE_AUTOMAT_HA_TOKEN BOTE_HA_TOKEN STIMME_HA_TOKEN HA_NAMES_TOKEN FRAGE_HA_TOKEN; do grep -q "$n minted" /tmp/add-ha.txt || { echo "$n was not minted"; exit 1; }; done
                 tok() { podman secret inspect --showsecret --format "{{.SecretData}}" "laib.tokens.tokens.$1"; }
                 [ -n "$(tok HOMES)" ] && [ -n "$(tok BOTE)" ] || { echo "the stand-in did not get the tokens in the apply that minted them"; exit 1; }
