@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """`werkstatt` inside the Werkstatt: the two services the Werkstatt asks
 itself, each with its own key, never through Laib (laib#1358, #1359; owner
-2026-12-04: „Laib muss sicher und stabil sein“).
+2026-12-04: „Laib muss sicher und stabil sein“), and the test of the box's
+local models (owner 2026-12-05), which changes nothing on the box.
 
   werkstatt messen <person-oder-geraet> <ping|tcp|dns|mdns|http|ipp|netinfo> [<ziel>]
                    [--port N] [--tls] [--kopf] [--zeit 10m] [--json]
@@ -16,6 +17,13 @@ itself, each with its own key, never through Laib (laib#1358, #1359; owner
       0004 §3). Reading answers at once; every change is drafted, and its
       code goes to the owner (box.yml notify.person) on their channel, never
       here; it happens only on bestaetigen with the code the owner says.
+  werkstatt modelltest run <modell>… [--suite basis|real|schwer|alle] [--modus agent|einmal]
+                   [--think an|aus] [--wiederholungen N]
+                   | vergleich [--suite …] | bewerten <lauf>… | import <ordner> | spiel <datei>
+      the box's local models, tested the same way any time and compared
+      (/opt/werkstatt/modelltest; guide/modelltest.md). agent (default):
+      each task a card on the Auftragsbrett, worked by the model's lane;
+      einmal: one request per task, the test holds the GPU lease.
 
 The addresses and keys are in WERKSTATT_DIENSTE (/run/laib/dienste.json,
 0600, written by the entrypoint), never on argv. Exit 0 done, 1 failed, 3
@@ -209,8 +217,15 @@ def automat(args: list[str]) -> int:
     return 0
 
 
+def modelltest(args: list[str]) -> int:
+    """its own program, which keeps its suites and checks beside it"""
+    prog = os.environ.get("WERKSTATT_MODELLTEST") or "/opt/werkstatt/modelltest/modelltest.py"
+    os.execv(sys.executable, [sys.executable, prog, *args])
+    return 1
+
+
 def main(argv: list[str]) -> int:
-    cmds = {"messen": messen, "automat": automat}
+    cmds = {"messen": messen, "automat": automat, "modelltest": modelltest}
     if not argv or argv[0] not in cmds:
         print(__doc__.split("\n\n", 2)[1])
         return 0 if argv in ([], ["--help"], ["-h"]) else 1

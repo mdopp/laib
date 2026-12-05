@@ -1,0 +1,412 @@
+"""How an answer is scored (werkstatt modelltest): by machine wherever a
+machine can say it, by a blind judge (Claude Code headless, `claude -p`)
+against a rubric where only a reader can. Every scorer returns a
+Bewertung {punkte 0..1, wie, details}; one that could not measure says so
+with punkte None and its reason, never a zero (a probe that cannot run is
+no wrong answer).
+
+Code runs with `python -I` in an empty folder with an empty environment
+(no MODEL_KEY, no token) and a time limit; it is not cut off from the
+network: the sandbox keeps a model's code from the keys, not from the LAN."""
+import json, os, re, shlex, sqlite3, subprocess, sys, tempfile
+from datetime import date
+from pathlib import Path
+
+MASCHINE, RICHTER = "maschine", "richter"
+HERE = Path(__file__).resolve().parent
+BROWSER = Path(os.environ.get("WERKSTATT_MODELLTEST_BROWSER") or "/opt/werkstatt/browser")
+RICHTER_BEFEHL = "claude -p --output-format json --tools '' --no-session-persistence --strict-mcp-config"
+CODE_ZEIT = int(os.environ.get("WERKSTATT_MODELLTEST_CODE_ZEIT") or 20)
+
+
+def bewertung(punkte, wie, **details) -> dict:
+    return {"punkte": None if punkte is None else round(max(0.0, min(1.0, punkte)), 4), "wie": wie, "details": details}
+
+
+def bloecke(text: str, sprachen=None) -> list[str]:
+    """the fenced blocks of an answer, in order; with sprachen only those (an unlabelled block counts);
+    a block the answer did not close (cut off at max_tokens) runs to the end"""
+    out = []
+    for m in re.finditer(r"```[ \t]*([A-Za-z0-9_+.-]*)[^\n]*\n(.*?)(?:```|\Z)", text or "", re.S):
+        if sprachen is None or m.group(1).lower() in sprachen or not m.group(1):
+            out.append(m.group(2))
+    return out
+
+
+def json_aus(text: str):
+    """the answer's JSON: its last json block, else from the first { to the last }"""
+    for src in reversed(bloecke(text, ("json",))):
+        try:
+            return json.loads(src)
+        except ValueError:
+            pass
+    a, b = (text or "").find("{"), (text or "").rfind("}")
+    if a < 0 or b < a:
+        raise ValueError("kein JSON in der Antwort")
+    return json.loads(text[a:b + 1])
+
+
+# --- code -------------------------------------------------------------------
+
+HARNESS = """
+import json as _j
+_r = []
+for _src in %r:
+    try:
+        exec(_src, dict(globals()))
+        _r.append(True)
+    except BaseException as _e:
+        _r.append(type(_e).__name__ + ": " + str(_e)[:160])
+print("@@ERGEBNIS@@" + _j.dumps(_r))
+"""
+
+
+def python_lauf(src: str, faelle: list[str], zeit: int = CODE_ZEIT) -> tuple[list, str]:
+    """runs src, then each case; (per case True or the error, the run's own error)"""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "loesung.py"
+        f.write_text(src + "\n\n" + HARNESS % (faelle,))
+        try:
+            p = subprocess.run([sys.executable, "-I", str(f)], cwd=d, env={"PATH": "/usr/bin:/bin", "HOME": d, "LANG": "C.UTF-8"},
+                               capture_output=True, text=True, timeout=zeit)
+        except subprocess.TimeoutExpired:
+            return [False] * len(faelle), f"Zeitlimit {zeit} s"
+    for line in reversed(p.stdout.splitlines()):
+        if line.startswith("@@ERGEBNIS@@"):
+            return json.loads(line[len("@@ERGEBNIS@@"):]), ""
+    return [False] * len(faelle), (p.stderr.strip().splitlines() or ["ohne Ausgabe"])[-1][:300]
+
+
+def code(a: dict, antwort: str, **_) -> dict:
+    srcs = bloecke(antwort, ("python", "py", "python3"))
+    if not srcs:
+        return bewertung(0, MASCHINE, grund="kein Python-Block in der Antwort")
+    faelle = a["tests"] if isinstance(a["tests"], list) else [a["tests"]]
+    erg, fehler = python_lauf(srcs[-1], faelle)
+    ok = sum(1 for e in erg if e is True)
+    return bewertung(ok / len(faelle), MASCHINE, bestanden=f"{ok}/{len(faelle)}", faelle=erg, **({"fehler": fehler} if fehler else {}))
+
+
+# --- numbers ----------------------------------------------------------------
+
+def zahl_lesen(s: str) -> float:
+    s = s.replace("−", "-").replace(" ", "").rstrip(".")
+    if re.fullmatch(r"-?\d{1,3}(\.\d{3})+", s):
+        return float(s.replace(".", ""))
+    if "," in s:
+        s = s.replace(".", "").replace(",", ".")
+    return float(s)
+
+
+def zahl(a: dict, antwort: str, **_) -> dict:
+    m = re.findall(r"Antwort:\s*[*_]*\s*([−-]?\s?[\d.,]*\d)", antwort or "")
+    if not m:
+        return bewertung(0, MASCHINE, grund="keine Zeile 'Antwort: <Zahl>'")
+    try:
+        got = zahl_lesen(m[-1])
+    except ValueError:
+        return bewertung(0, MASCHINE, grund=f"keine Zahl: {m[-1]!r}")
+    return bewertung(1.0 if abs(got - a["soll"]) < 1e-6 else 0.0, MASCHINE, antwort=got, soll=a["soll"])
+
+
+# --- the scan's split -------------------------------------------------------
+
+def norm(s) -> str:
+    return re.sub(r"[^a-z0-9äöüß]+", " ", str(s or "").casefold()).strip()
+
+
+def datum(s) -> str | None:
+    s = str(s or "").strip()
+    if m := re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", s):
+        y, mo, d = m.groups()
+    elif m := re.fullmatch(r"(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})", s):
+        d, mo, y = m.groups()
+    else:
+        return None
+    try:
+        return date(int(y), int(mo), int(d)).isoformat()
+    except ValueError:
+        return None
+
+
+def betrag(v) -> float | None:
+    if v is None or isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    s = re.sub(r"[^\d,.\-]", "", str(v))
+    try:
+        return zahl_lesen(s) if s else None
+    except ValueError:
+        return None
+
+
+def scan(a: dict, antwort: str, **_) -> dict:
+    try:
+        docs = json_aus(antwort)
+        docs = docs.get("dokumente") if isinstance(docs, dict) else docs
+        got = {tuple(sorted(int(p) for p in d.get("seiten") or [])): d for d in docs}
+    except (ValueError, TypeError, AttributeError) as e:
+        return bewertung(0, MASCHINE, grund=f"kein lesbares JSON: {e}")
+    wahr = {tuple(sorted(w["seiten"])): w for w in a["wahr"]}
+    teilung = set(got) == set(wahr)
+    felder, je = 0, {}
+    for seiten, w in wahr.items():
+        d, ok = got.get(seiten), {}
+        if d is not None:
+            ok["typ"] = norm(d.get("typ")) == norm(w["typ"])
+            ok["absender"] = norm(w["absender"]) in norm(d.get("absender"))
+            ok["datum"] = datum(d.get("datum")) == w["datum"]
+            b = betrag(d.get("betrag"))
+            ok["betrag"] = (b is None or b == 0) if w["betrag"] is None else (b is not None and abs(b - w["betrag"]) < 0.005)
+        felder += sum(ok.values())
+        je[str(list(seiten))] = ok or "fehlt"
+    n = 4 * len(wahr)
+    teile = [teilung, felder / n]
+    extra = {}
+    if a.get("reihenfolge"):   # the pages of each document in reading order, where it was found
+        ok = [[int(p) for p in got[k].get("seiten")] == w["seiten"] for k, w in wahr.items() if k in got]
+        extra["reihenfolge"] = bool(ok) and all(ok)
+        teile.append(extra["reihenfolge"])
+    return bewertung(sum(teile) / len(teile), MASCHINE, teilung=teilung, felder=f"{felder}/{n}", dokumente=je,
+                     gefunden=[list(s) for s in got], **extra)
+
+
+# --- units (Quadlet, systemd) -----------------------------------------------
+
+def ini(src: str) -> dict:
+    """a unit file: {section: [(key, value)]}; repeated keys kept, continuation lines joined"""
+    out, sec, prev = {}, None, ""
+    for raw in src.splitlines():
+        line = prev + raw.strip()
+        prev = ""
+        if line.endswith("\\"):
+            prev = line[:-1] + " "
+            continue
+        if not line or line[0] in "#;":
+            continue
+        if m := re.fullmatch(r"\[([^\]]+)\]", line):
+            sec = m.group(1).strip()
+            out.setdefault(sec, [])
+        elif "=" in line and sec:
+            k, v = line.split("=", 1)
+            out[sec].append((k.strip(), v.strip()))
+    return out
+
+
+def teil(u: dict) -> str:
+    return "container" if "Container" in u else "timer" if "Timer" in u else "service" if "Service" in u else "?"
+
+
+def units(a: dict, antwort: str, **_) -> dict:
+    found = {}
+    for src in bloecke(antwort, ("ini", "systemd", "conf", "toml", "service", "container", "timer", "desktop")):
+        u = ini(src)
+        found.setdefault(teil(u), u)
+    if not found or set(found) == {"?"}:
+        return bewertung(0, MASCHINE, grund="keine Unit-Datei in einem Code-Block")
+
+    def trifft(t, sec, key, muster):
+        vals = [v for k, v in (found.get(t) or {}).get(sec, []) if k == key]
+        return any(muster is None or re.fullmatch(muster, v) for v in vals)
+
+    erg = {}
+    for p in a["pruefungen"]:
+        erg[p["name"]] = any(trifft(*c) for c in p["eins"]) if "eins" in p else not any(trifft(*c) for c in p["nicht"])
+    return bewertung(sum(erg.values()) / len(erg), MASCHINE, pruefungen=erg, units=sorted(found))
+
+
+# --- SQL --------------------------------------------------------------------
+
+def sql(a: dict, antwort: str, **_) -> dict:
+    srcs = bloecke(antwort, ("sql", "sqlite"))
+    if not srcs:
+        return bewertung(0, MASCHINE, grund="kein SQL-Block")
+    q = srcs[-1].strip().rstrip(";").strip()
+    db = sqlite3.connect(":memory:")
+    try:
+        db.executescript(a["schema"])
+        db.execute("PRAGMA query_only = 1")
+        rows = [list(r) for r in db.execute(q).fetchall()]
+    except (sqlite3.Error, sqlite3.Warning) as e:
+        return bewertung(0, MASCHINE, grund=f"SQLite: {e}")
+    finally:
+        db.close()
+
+    def rund(rs):
+        return [[round(v, 1) if isinstance(v, float) else v for v in r] for r in rs]
+    got, want = rund(rows), rund(a["soll"])
+    if got == want:
+        return bewertung(1, MASCHINE, zeilen=got)
+    return bewertung(0.5 if sorted(map(str, got)) == sorted(map(str, want)) else 0, MASCHINE, zeilen=got[:10], soll=want)
+
+
+# --- JSON answers -----------------------------------------------------------
+
+def json_felder(a: dict, antwort: str, **_) -> dict:
+    try:
+        j = json_aus(antwort)
+        if not isinstance(j, dict):
+            raise ValueError("kein Objekt")
+    except ValueError as e:
+        return bewertung(0, MASCHINE, grund=f"kein lesbares JSON: {e}")
+    erg = {}
+    for p in a["pruefungen"]:
+        v = j.get(p["feld"])
+        text = norm(" ".join(map(str, v)) if isinstance(v, list) else v)
+        if "in" in p:
+            try:
+                erg[p["name"]] = int(v) in p["in"]
+            except (TypeError, ValueError):
+                erg[p["name"]] = False
+        elif "muster" in p:
+            erg[p["name"]] = bool(v) and re.search(p["muster"], str(v), re.I) is not None
+        elif "enthaelt" in p:
+            erg[p["name"]] = all(norm(w) in text for w in p["enthaelt"])
+        else:
+            erg[p["name"]] = bool(v) and not any(norm(w) in text for w in p["enthaelt_keins"])
+    return bewertung(sum(erg.values()) / len(erg), MASCHINE, pruefungen=erg)
+
+
+def termine(a: dict, antwort: str, **_) -> dict:
+    try:
+        j = json_aus(antwort)
+        ts = j.get("termine") if isinstance(j, dict) else j
+        got = {(datum(t.get("datum")), re.sub(r"^(\d):", r"0\1:", str(t.get("uhrzeit") or "").strip())[:5]) for t in ts}
+    except (ValueError, TypeError, AttributeError) as e:
+        return bewertung(0, MASCHINE, grund=f"kein lesbares JSON: {e}")
+    soll = {tuple(s) for s in a["soll"]}
+    richtig, falsch = got & soll, got - soll
+    return bewertung((len(richtig) - len(falsch)) / len(soll), MASCHINE, richtig=sorted(richtig), falsch=sorted(map(str, falsch)),
+                     fehlt=sorted(soll - got))
+
+
+def fakten(a: dict, antwort: str, **_) -> dict:
+    text = (antwort or "").strip()
+    erg = {name: re.search(m, text, re.I | re.S) is not None for name, m in a["fakten"]}
+    woerter = len(re.findall(r"\S+", text))
+    erg[f"höchstens {a['max_woerter']} Wörter"] = 0 < woerter <= a["max_woerter"]
+    return bewertung(sum(erg.values()) / len(erg), MASCHINE, pruefungen=erg, woerter=woerter)
+
+
+# --- the game, in the headless browser -------------------------------------
+
+def spiel_pruefen(html: Path, png: Path) -> dict:
+    """spiel.mjs on one file: its JSON, or {"ok": False, "error": why}"""
+    if not (BROWSER / "node_modules" / "playwright").exists():
+        return {"ok": False, "error": f"kein Browser unter {BROWSER}"}
+    env = dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=str(BROWSER / "ms-playwright"), MODELLTEST_BROWSER=str(BROWSER))
+    env.pop("MODEL_KEY", None)
+    try:
+        p = subprocess.run(["node", str(HERE / "spiel.mjs"), json.dumps({"file": str(html.resolve()), "out": str(png.resolve())})],
+                           capture_output=True, text=True, timeout=180, env=env)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "error": f"der Browser antwortet nicht: {e}"}
+    try:
+        return json.loads((p.stdout.strip().splitlines() or [""])[-1])
+    except ValueError:
+        return {"ok": False, "error": f"der Browser startet nicht (exit {p.returncode}): {(p.stderr or p.stdout).strip()[-300:]}"}
+
+
+def spiel_urteil(got: dict) -> dict:
+    """the seven checks of one look (spiel.mjs says how each is measured)"""
+    if not got.get("ok"):
+        return bewertung(None, MASCHINE, grund="nicht gemessen: " + str(got.get("error")))
+    checks = {
+        "lädt ohne Fehler": not got["errors"],
+        "Startbildschirm verlassen": got["startbild_verlassen"],
+        "Leinwand füllt den Bildschirm": got["canvas"]["breite"] >= 0.9 and got["canvas"]["flaeche"] >= 0.5,
+        "bewegt sich von selbst": got["bewegt"],
+        "vier Knöpfe unten": got["knoepfe"] >= 4 or (got["knoepfe_auf_leinwand"] and got["reagiert"] and got["laeuft_weiter"]),
+        "Knöpfe lösen etwas aus": got["reagiert"],
+        "läuft nach dem Tippen weiter": got["laeuft_weiter"],
+    }
+    return bewertung(sum(checks.values()) / len(checks), MASCHINE, pruefungen=checks, fehler=got["errors"][:5],
+                     **{k: got[k] for k in ("canvas", "knoepfe", "ziele", "wirkt", "bewegung", "danach", "gespielt", "nochStart")}, bild=got.get("screenshot"))
+
+
+def spiel(a: dict, antwort: str, ablage: Path | None = None, stamm: str = "", **_) -> dict:
+    srcs = bloecke(antwort, ("html", "htm"))
+    if not srcs:
+        return bewertung(0, MASCHINE, grund="kein HTML-Block")
+    ablage = ablage or Path(tempfile.mkdtemp())
+    name = stamm or f"{a.get('suite', 'spiel')}-{a['id']}"
+    html = ablage / f"{name}.html"
+    html.write_text(srcs[-1])
+    return spiel_urteil(spiel_pruefen(html, ablage / f"{name}.png"))
+
+
+# --- the judge --------------------------------------------------------------
+
+RICHTER_SYSTEM = ("Du bist ein strenger, fairer Prüfer. Du bewertest die Antwort eines anonymen Sprachmodells auf eine Aufgabe "
+                  "nach einer Rubrik. Du kennst das Modell nicht und rätst es nicht. Bewerte nur, was dasteht; eine Rubrik-Zeile "
+                  "ist erfüllt, wenn die Antwort sie inhaltlich trifft, auch mit anderen Worten. Antworte nur mit JSON.")
+
+
+def blind(text: str, namen: list[str]) -> str:
+    """the answer with the model's own names (its id, label, short name) replaced by „Modell A“; not the
+    families' words: a case may be about them (the log's llama.service, the Claude lane)"""
+    pat = [re.escape(n) for n in sorted(set(namen), key=len, reverse=True) if n and len(n) > 2]
+    return re.sub("|".join(pat), "Modell A", text or "", flags=re.I) if pat else (text or "")
+
+
+def richter_frage(a: dict, antwort: str) -> str:
+    muss = "\n".join(f"M{i}: {t}" for i, t in enumerate(a["muss"], 1))
+    nicht = "\n".join(f"N{i}: {t}" for i, t in enumerate(a["nicht"], 1))
+    form = {"muss": {f"M{i}": {"erfuellt": True, "grund": "…"} for i in range(1, len(a["muss"]) + 1)},
+            "nicht": {f"N{i}": {"verletzt": False, "grund": "…"} for i in range(1, len(a["nicht"]) + 1)},
+            "gesamt": "ein Satz"}
+    return (f"{RICHTER_SYSTEM}\n\n## Aufgabe an das Modell\n\n{a['prompt']}\n\n## Referenzlösung (vom Besitzer, nicht vom Modell)\n\n{a['referenz']}\n\n"
+            f"## Rubrik: muss enthalten\n\n{muss}\n\n## Rubrik: darf nicht\n\n{nicht}\n\n"
+            f"## Antwort von Modell A\n\n<antwort>\n{antwort}\n</antwort>\n\n"
+            f"Antworte nur mit diesem JSON, für jede Zeile der Rubrik:\n{json.dumps(form, ensure_ascii=False)}")
+
+
+def richter_lesen(a: dict, out: str) -> tuple[dict, str]:
+    """(the verdict, the judge's model) from the command's output: Claude Code's JSON envelope or the bare reply"""
+    modell = ""
+    try:
+        env = json.loads(out)
+        if isinstance(env, dict) and "result" in env:
+            out, modell = env["result"], ",".join(sorted((env.get("modelUsage") or {}).keys()))
+    except ValueError:
+        pass
+    v = json_aus(out)
+    muss, nicht = v.get("muss") or {}, v.get("nicht") or {}
+    for i in range(1, len(a["muss"]) + 1):
+        if not isinstance((muss.get(f"M{i}") or {}).get("erfuellt"), bool):
+            raise ValueError(f"M{i} fehlt im Urteil")
+    for i in range(1, len(a["nicht"]) + 1):
+        if not isinstance((nicht.get(f"N{i}") or {}).get("verletzt"), bool):
+            raise ValueError(f"N{i} fehlt im Urteil")
+    return v, modell
+
+
+def rubrik(a: dict, antwort: str, namen=(), **_) -> dict:
+    """judged blind by the judge command; two tries, then not judged (None), never zero"""
+    frage, grund = richter_frage(a, blind(antwort, list(namen))), ""
+    befehl = os.environ.get("WERKSTATT_MODELLTEST_RICHTER") or RICHTER_BEFEHL
+    env = {k: v for k, v in os.environ.items() if k != "MODEL_KEY"}
+    for _ in range(2):
+        try:
+            p = subprocess.run(shlex.split(befehl), input=frage, capture_output=True, text=True, timeout=600,
+                               env=env, cwd=tempfile.gettempdir())
+            if p.returncode != 0:
+                raise ValueError(f"exit {p.returncode}: {(p.stderr or p.stdout).strip()[-200:]}")
+            v, modell = richter_lesen(a, p.stdout)
+        except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+            grund = str(e)[:300]
+            continue
+        erfuellt = sum(1 for x in v["muss"].values() if x.get("erfuellt") is True)
+        verletzt = sum(1 for x in v["nicht"].values() if x.get("verletzt") is True)
+        return bewertung((erfuellt - verletzt) / len(a["muss"]), RICHTER, muss=v["muss"], nicht=v["nicht"],
+                         gesamt=v.get("gesamt", ""), richter=modell or befehl.split()[0])
+    return bewertung(None, RICHTER, grund="nicht bewertet: der Richter antwortete nicht in seiner Form (" + grund + ")")
+
+
+ARTEN = {"code": code, "zahl": zahl, "scan": scan, "units": units, "sql": sql, "json": json_felder, "termine": termine,
+         "fakten": fakten, "spiel": spiel, "rubrik": rubrik}
+
+
+def pruefen(a: dict, antwort: str, **kw) -> dict:
+    return ARTEN[a["art"]](a, antwort, **kw)

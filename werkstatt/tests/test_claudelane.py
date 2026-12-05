@@ -195,7 +195,7 @@ class Board(unittest.TestCase):
             "HERMES_KANBAN_HOME": str(self.home), "CLAUDELANE_HERMES": str(bin_ / "hermes"),
             "CLAUDELANE_CLAUDE": str(bin_ / "claude"), "CLAUDELANE_ENABLED": "true", "HOME": str(user_home),
             "CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat-test", "WERKSTATT_GIT_TOKEN": "github_pat_test",
-            "CLAUDELANE_HEARTBEAT_S": "1"})
+            "CLAUDELANE_HEARTBEAT_S": "1", "CLAUDELANE_MODELLTEST": str(self.dir / "modelltest" / "karten")})
         self.log = self.home / "hermes.log"
 
     def tearDown(self):
@@ -403,6 +403,18 @@ class NotOnFamilyData(Board):
         self.card(kind="dir", path=str(inner))
         self.say({"ergebnis": "fertig", "text": "Fertig."})
         self.assertEqual(lane.tick(self.cfg), "fertig")
+
+    def test_a_model_test_folder_is_worked_and_nothing_beside_it(self):
+        # werkstatt modelltest run claude: its cards work in throwaway folders under its results
+        karten = self.dir / "modelltest" / "karten"
+        (karten / "lauf" / "basis-pal-1").mkdir(parents=True)
+        (self.dir / "modelltest" / "laeufe").mkdir()
+        self.card("t_1", kind="dir", path=str(karten / "lauf" / "basis-pal-1"))
+        self.say({"ergebnis": "fertig", "text": "Fertig."})
+        self.assertEqual(lane.tick(self.cfg), "fertig")
+        self.card("t_2", kind="dir", path=str(self.dir / "modelltest" / "laeufe"))
+        self.assertEqual(lane.work(self.cfg, self.row("SELECT * FROM tasks WHERE id=?", "t_2")[0]), "abgelehnt")
+        self.assertEqual(lane.config_from_env({})["roots"][1], "/workspace/modelltest/karten")
 
     def test_claude_gets_a_clean_environment(self):
         self.card()

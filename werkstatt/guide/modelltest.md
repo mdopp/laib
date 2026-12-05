@@ -1,0 +1,135 @@
+# The model test (`werkstatt modelltest`)
+
+The box's local models, tested the same way any time and compared (owner
+2026-12-05: „Baue die Tests für die Modelle bitte so, dass wir diese
+jederzeit mit anderen Modellen wiederholen können und die Ergebnisse
+verglichen werden können.“). It lives in the Werkstatt, not in Laib, and
+changes nothing on the box.
+
+```
+werkstatt modelltest run qwen4-35b-a3b gemma-4-12b --suite alle       # agentic, as cards
+werkstatt modelltest run claude --suite schwer --wiederholungen 1      # the Claude lane as a reference
+werkstatt modelltest run qwen4-35b-a3b --modus einmal --think an       # one request per task
+werkstatt modelltest vergleich                 # table on screen, bericht.md + bericht.html
+werkstatt modelltest bewerten <lauf-id>        # score stored answers again with today's checks
+werkstatt modelltest import /workspace/modell-vergleich   # the first comparison, marked as Vorlauf
+werkstatt modelltest spiel seite.html          # the game check alone
+```
+
+Model names are llama's aliases (`GET $MODEL_URL/models`). Each task runs
+`--wiederholungen` times (default 3); the table shows mean and spread.
+Exit 0 every run complete, 1 a run incomplete, 3 refused (no key, no
+board, the GPU held by someone else: the sentence says who and until when).
+
+## Two modes
+
+**agent** (the default; owner 2026-12-05: „Da wir agentisch arbeiten,
+sollte es den Modellen erlaubt sein zu testen und nachzubessern.“, and
+„Wir können es über die fertigen Methoden laufen lassen.“). Each task is a
+real card on the Auftragsbrett (`/auftragsbrett`, board `haus`), put there
+with the Werkstatt's own `hermes kanban`, straight to work (no
+Besprechung), bound to the model under test (the card's model field) and
+assigned to its lane: `qwen` for llama's models, `claude` for the
+reference. The Werkstatt's gateway dispatches it like any card; the qwen
+lane's worker takes the GPU lease itself and waits while someone else
+holds it. So the test measures exactly what a card gets — the lane's
+profile, tools, turns and window — and the board, the lease and the lanes
+with it.
+
+The card's folder is a throwaway folder under the results
+(`karten/<lauf>/<aufgabe>`) with the task's public check: `python3
+pruefe.py`, as often as the model likes. It knows only a public part (one
+visible test case of several, the shape of the answer, the SQL on sample
+data, the game page's console and a screenshot); the scoring cases, the
+rubric and the game's rules are not in the folder. Every check is noted,
+so the result says whether the model found a failure itself and fixed it
+(`selbst repariert`: first check red, a later one green).
+
+One card at a time: put up, worked, scored, archived. Its title starts
+with „Modelltest:“, its author is `modelltest`, so in the Aufträge there is
+at most one, and it is gone once scored. A card waits behind the lane's
+other cards (one per lane at a time) and the gateway's 30-second tick.
+Limits per card: 20 minutes of work plus 15 for the lease and loading
+(Hermes' max-runtime, then the card is blocked: a timeout scores what the
+folder holds); a card no lane takes in 3 hours ends the run as an error.
+
+What the run measures besides the score: model calls (`Züge`) and tool
+calls, tokens and the model that answered, from the worker's session in
+the gateway's Hermes (`~/.hermes/profiles/qwen/state.db`), and the card's
+time. The lane is **not a sandbox**: the worker runs as dev like every
+card and could read the test's own files. One that did (the suites, the
+checks, earlier answers) is marked `blick_in_loesung` and scores 0.
+
+**einmal**: one request per task to llama's OpenAI API, the answer scored
+as it is (temperature 0.3, seeds 42, 43, …). `--think an|aus` switches
+the model's thinking per request (agentically the lane decides). A model
+that is not the household's gets the GPU lease as holder `modelltest`,
+renewed while it runs and given back at the end, also on an error or
+Ctrl-C.
+
+## The suites
+
+- **basis** — 12 small Python functions with asserts, 14 German word
+  problems. The floor: the strong models score 25–26 of 26 one-shot.
+- **real** — four cases from this household: the printer field bug and two
+  journal excerpts told to the operator (judged), splitting a scanned stack
+  (machine), a phone game (machine, in the browser).
+- **schwer** — 13 tasks made to separate: two buggy programs to fix
+  (hidden test cases), a bank CSV, one SQLite query, a Quadlet unit and a
+  systemd timer (read line by line), a 98-line journal to triage,
+  appointments from mails, a letter summarised with required facts, two
+  word problems, a harder scanned stack (pages out of order, a
+  continuation page without header, OCR noise, two letters from one sender
+  back to back), and the phone that misses Homes at home (judged).
+
+**Machine** means checked by code: tests run with `python -I`, an empty
+environment (no key) and a time limit; numbers, JSON fields, unit keys,
+SQL rows, the scan's partition, fields and order. The game is loaded in
+the Werkstatt's headless Chromium at phone size with a fake clock: it is
+tapped in the middle first (and on a start button if one is left), then
+it must leave its start screen, have no script error, fill the screen with
+a canvas, move by itself, have four controls at the bottom, run one of the
+page's input listeners when a control is held, and keep running after the
+taps; a page stuck on its start screen fails. The screenshot after play is
+kept. **Richter** means judged blind by Claude Code (`claude -p`): the
+task, the owner's reference and a rubric (must / must not); the model's
+own names in the answer become „Modell A“; the verdict and its reasons are
+stored. A judge that answers out of form leaves the answer „offen“, never
+zero.
+
+## What a result says
+
+One JSON per model and run in `/workspace/modelltest/laeufe/` (the
+Werkstatt's workspace: a data path of the box, backed up), the answers
+beside it in `antworten/<lauf>/` (with the game's HTML and screenshot), the
+cards' folders in `karten/<lauf>/`: the mode and the harness, the suites'
+versions (hash of each suite file), the checks' version, date, the preset
+llama ran (file, quant, context, draft, CPU MoE, its text and hash), think,
+and per task and sample the score and how it was scored, the model that
+answered, tokens, time, and any error; agentically also the card, its
+status and closing sentence, model and tool calls, checks run and whether
+it repaired itself.
+
+A request that failed is an **error**, not a wrong answer: the run is then
+incomplete. So is a run whose GPU lease was taken away (409 on renewal),
+where another model answered, or a card the lane could not run (the model
+did not answer, the lane never took it). `vergleich` shows, per model,
+preset, mode and think, the latest complete run; only runs of the same
+suite version are ranked together, older versions are listed below them,
+flagged.
+
+## How long it takes, and what the household notices
+
+From the first comparison on 2026-12-05 (one-shot, think off): basis 2–5
+minutes for the 35B-A3B and 12B models, about 11 for the dense 27B; real
+1.5–4 minutes plus the judge (about a minute for each of its answers).
+Agentic runs are not measured yet: a card takes a few model calls to many,
+plus the gateway's tick; count on several times the one-shot time, times
+the samples. Loading a model for the lease takes a few minutes more.
+
+While a model other than the household's runs, the `full` lease window is
+held (by the test in `einmal`, by the lane per card in `agent`):
+embeddings, Whisper and the trainer stop and **the voice moves to the CPU —
+it answers, but slower** (laib ADR 0011). Run it when nobody needs the
+voice, and do not start a second run beside a running one. The household
+model needs no lease.

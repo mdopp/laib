@@ -65,6 +65,9 @@ What carries the design:
 
 Never on family data (ADR 0032): the Werkstatt mounts none, and a card whose
 workspace is outside the board's workspaces is refused before it is claimed.
+The one other folder a card may name is the model test's (`werkstatt
+modelltest run claude`: its cards work in throwaway folders under its
+results, /workspace/modelltest/karten, the Werkstatt's own workspace).
 """
 
 from __future__ import annotations
@@ -147,6 +150,8 @@ def config_from_env(environ=os.environ) -> dict:
         "board": board,
         "db": db,
         "workspaces": workspaces,
+        # the board's workspaces, and the model test's throwaway folders
+        "roots": [workspaces, environ.get("CLAUDELANE_MODELLTEST") or "/workspace/modelltest/karten"],
         "attachments": attachments,
         "max_run_s": max_run,
         "ttl_s": max_run + 600,  # the claim outlives the run: the runner ends it, never the TTL
@@ -209,7 +214,7 @@ def workspace_allowed(cfg: dict, task: dict) -> bool:
     kind, path = task.get("workspace_kind") or "scratch", task.get("workspace_path")
     if kind == "scratch" and not path:
         return True
-    return bool(path) and os.path.isabs(path) and inside(path, [cfg["workspaces"]])
+    return bool(path) and os.path.isabs(path) and inside(path, cfg["roots"])
 
 
 def current_run(show: dict) -> int | None:
@@ -490,7 +495,7 @@ def work(cfg: dict, task: dict) -> str:
     if run is None:
         jlog("error", "claimed, but the card has no open run", card=card)
         return "offen"
-    if not workspace or not inside(workspace, [cfg["workspaces"]]):
+    if not workspace or not inside(workspace, cfg["roots"]):
         refuse(cfg, card, run, show, workspace)
         return "abgelehnt"
     att = os.path.join(cfg["attachments"], card)
