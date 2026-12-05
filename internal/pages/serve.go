@@ -223,8 +223,14 @@ func checks(ctx context.Context, st *state.State, refresh bool) map[string]bool 
 // selection (that one comes next time), nothing else; it stops once
 // nothing runs. It never stops silently (#854): a non-OK answer, five
 // failed polls in a row or a wait past liveLimit say so under the nav,
-// with the time of the last state. Without JS, the link.
-const live = `<noscript><p><a href="">aktualisieren</a></p></noscript><script>(()=>{let n=0,s=new Date();const a=Date.now(),h=()=>s.toTimeString().slice(0,5),say=m=>document.querySelector("nav").insertAdjacentHTML("afterend","<p class=rot>"+m+"</p>"),off=()=>say("Keine Verbindung zur Box – Stand von "+h()+". Lade die Seite neu, sobald die Box wieder erreichbar ist."),t=()=>setTimeout(async()=>{if(Date.now()-a>` + liveLimit + `)return say("Das dauert länger als gedacht – Stand von "+h()+". Lade die Seite neu oder sieh im Journal nach.");try{const r=await fetch(location.pathname.replace(/\/$/,"")+"/stand",{cache:"no-store"});if(!r.ok)return off();const d=new DOMParser().parseFromString(await r.text(),"text/html"),g=getSelection();let run=d.querySelector("[data-run]");d.body.querySelectorAll(":scope>[id]").forEach(n=>{const o=document.getElementById(n.id);if(!o)return;if(o.contains(document.activeElement)||!g.isCollapsed&&g.getRangeAt(0).intersectsNode(o))run=1;else o.replaceWith(n)});document.querySelector(".filter")?.dispatchEvent(new Event("input"));s=new Date();n=0;if(!run)return}catch(e){if(++n>4)return off()}t()},3000);t()})()</script>`
+// with the time of the last state. Without JS, the link. Nothing moves under a finger (owner 2026-12-05):
+// a swapped element keeps the old one's height, a moved button takes no tap for 600 ms; laibTap decides in place.
+const live = `<noscript><p><a href="">aktualisieren</a></p></noscript><script>(()=>{let n=0,s=new Date(),a=0,on=0;const h=()=>s.toTimeString().slice(0,5),at=()=>new Map(Array.from(document.querySelectorAll("button,summary"),b=>[b,b.getBoundingClientRect().top])),mv=y=>at().forEach((v,b)=>{if(y.get(b)!==v)b._t=Date.now()}),say=m=>{const y=at();on=0;document.querySelector("nav").insertAdjacentHTML("afterend","<p class=rot>"+m+"</p>");mv(y)},off=()=>say("Keine Verbindung zur Box – Stand von "+h()+". Lade die Seite neu, sobald die Box wieder erreichbar ist."),t=w=>setTimeout(async()=>{if(Date.now()-a>` + liveLimit + `)return say("Das dauert länger als gedacht – Stand von "+h()+". Lade die Seite neu oder sieh im Journal nach.");try{const r=await fetch(location.pathname.replace(/\/$/,"")+"/stand",{cache:"no-store"});if(!r.ok||r.redirected)return off();const d=new DOMParser().parseFromString(await r.text(),"text/html"),g=getSelection(),y=at();let run=d.querySelector("[data-run]");d.body.querySelectorAll(":scope>[id]").forEach(x=>{const o=document.getElementById(x.id);if(!o)return;if(o.contains(document.activeElement)||!g.isCollapsed&&g.getRangeAt(0).intersectsNode(o))run=1;else x.style.minHeight=getComputedStyle(o).height,o.replaceWith(x)});mv(y);document.querySelector(".filter")?.dispatchEvent(new Event("input"));s=new Date();n=0;if(!run)return on=0}catch(e){if(++n>4)return off()}t(3000)},w),go=w=>{if(!on)on=1,a=Date.now(),n=0,t(w)};addEventListener("click",e=>{const b=e.target.closest?.("button,summary");if(b&&b._t>Date.now()-600)e.preventDefault(),e.stopPropagation()},true);window.laibTap=(f,d,b,w)=>{b.disabled=true;b.textContent=w;document.activeElement?.blur();fetch(f.action,{method:"post",body:d,redirect:"manual"}).then(async r=>{if(r.type!="opaqueredirect")return document.open(),document.write(await r.text()),document.close();go(0)}).catch(()=>{b.disabled=false;b.textContent="Keine Verbindung – noch einmal tippen"});return false};if(document.querySelector("[data-run]"))go(3000)})()</script>`
+
+// tap is a decision form's onsubmit: its button pressed at once, saying what runs, sent by laibTap.
+func tap(running string) string {
+	return "if(this.querySelector('button:disabled'))return false;const b=event.submitter||this.querySelector('button'),d=new FormData(this,event.submitter);b.disabled=true;b.textContent='" + running + "';return laibTap(this,d,b,'" + running + "')"
+}
 
 // liveLimit is how long the live script waits, in ms: 20 minutes, what
 // frist tells the person.
@@ -286,7 +292,14 @@ func Decision(env *cli.Env) http.HandlerFunc {
 				p.ID, done[p.Status], html.EscapeString(strings.TrimPrefix(p.DecidedBy, "human:")), p.Decided.Local().Format("15:04")))
 			return
 		}
+		if decision == "rollback" && r.FormValue("sicher") != "ja" { // one tap never takes back (owner 2026-12-05): without script, this asks
+			page(w, "Inbox", fmt.Sprintf(`<p>#%d wirklich zurücknehmen?</p><form method=post action=/inbox/%d/rollback><p><button name=sicher value=ja>Ja, zurücknehmen</button> <a href="/inbox#%d">Nein, zurück zur Inbox</a></p></form>`, n, n, n))
+			return
+		}
 		argv := []string{id}
+		for _, m := range strings.Fields(r.FormValue("mit")) { // the later cards the owner agreed to take back too
+			argv = append(argv, "#"+m)
+		}
 		if why := strings.TrimSpace(r.FormValue("grund")); why != "" && decision == "reject" {
 			argv = append(argv, why)
 		}
@@ -367,7 +380,7 @@ func decide(env *cli.Env, actor string, id int, decision string, argv []string, 
 	ctx, webEnv := context.Background(), &cli.Env{Paths: env.Paths, Actor: actor, Out: io.Discard, ErrOut: &errOut, Wait: wait}
 	var code int
 	if decision == "rollback" {
-		code = inbox.Rollback(ctx, webEnv, []string{"#" + strconv.Itoa(id)})
+		code = inbox.Rollback(ctx, webEnv, append([]string{"#" + strconv.Itoa(id)}, argv[1:]...))
 	} else if code = inbox.Decide(ctx, webEnv, argv, decision == "approve"); code == cli.ExitOK && decision == "approve" {
 		setDecision(id, "") // approved: from here the proposal says it waits for its run
 		code = inbox.Carry(ctx, webEnv)
@@ -388,9 +401,9 @@ func webActor(r *http.Request) string {
 }
 
 // DecisionForm is one Inbox button (#574): on submit it disables itself and
-// says it is working, so nobody taps twice while the apply runs.
+// says it is working, so nobody taps twice while the apply runs; the page stays (laibTap).
 func DecisionForm(id int, action, label, class string) string {
-	return fmt.Sprintf(`<form method=post action=/inbox/%d/%s onsubmit="const b=this.querySelector('button');b.disabled=true;b.textContent='wird angewendet …'"><button class="%s">%s</button></form>`, id, action, class, label)
+	return fmt.Sprintf(`<form method=post action=/inbox/%d/%s onsubmit="%s"><button class="%s">%s</button></form>`, id, action, tap("wird angewendet …"), class, label)
 }
 
 // Abmelden is the way out (#480): Authelia's logout, then the login for the
@@ -452,7 +465,7 @@ func pageHTML(title, body string) string {
 // liveIf is the live script on a page where something runs; escaped text
 // never holds the marker's ">".
 func liveIf(body string) string {
-	if strings.Contains(body, " data-run>") {
+	if strings.Contains(body, " data-run>") || strings.Contains(body, "laibTap(this,d,b") {
 		return live
 	}
 	return ""

@@ -149,12 +149,12 @@ var tapCases = []tapCase{
 			}
 			st, _ := cli.LoadState(b.env)
 			unlock, _ := apply.TakeLock(b.env, st, "converge") // a converge tick holds the lock
-			return fmt.Sprintf("/inbox/%d/rollback", p.ID), nil, unlock
+			return fmt.Sprintf("/inbox/%d/rollback", p.ID), url.Values{"sicher": {"ja"}}, unlock
 		}},
 	{route: "POST /inbox/{id}/{decision}", name: "a failed Zurücknehmen stays in the live block with its reason", want: "zurücknehmen",
 		setup: func(b *tapBox) (string, url.Values, func()) {
 			p := proposeService(b.t, b.env, "never")
-			return fmt.Sprintf("/inbox/%d/rollback", p.ID), nil, nil // never approved: nothing to take back
+			return fmt.Sprintf("/inbox/%d/rollback", p.ID), url.Values{"sicher": {"ja"}}, nil // never approved: nothing to take back
 		}},
 	{route: "POST /inbox/{id}/{decision}", name: "a proposal that is not there", want: "gibt es nicht",
 		setup: func(b *tapBox) (string, url.Values, func()) { return "/inbox/99/approve", nil, nil }},

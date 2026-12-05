@@ -58,6 +58,7 @@ Und eine Karte, die auf eine andere wartet, steht direkt hinter ihr, beide unter
 Wenn der Owner eine Karte freigibt,
 Dann bleibt sie, wo sie war, und zeigt ohne Knöpfe, was die Box gerade tut („sichert immich“, „startet immich“), dann „fertig“.
 Und die Seite lädt sich dabei nie als Ganzes neu.
+Und die Karte behält dabei mindestens ihre Höhe, bis die Seite neu geladen wird: kein Knopf darunter rutscht unter den Finger; ein Knopf, der sich doch bewegt hat, nimmt 0,6 Sekunden lang keinen Tipp an.
 
 ### L-5 Ablehnen fragt nach dem Warum, „nicht jetzt“ zählt gegen niemanden
 Wenn der Owner „Ablehnen“ tippt,
@@ -131,6 +132,8 @@ Und lässt Home Assistant das nicht zu, wartet die Karte auf eine Aufgabe für d
 Wenn eine Freigabe fertig ist,
 Dann bietet die Karte „Zurücknehmen“ nur, wenn es etwas zurückbringt.
 Und ein neu installierter Dienst wird dabei entfernt, seine Daten bleiben.
+Und ein Tipp auf „Zurücknehmen“ nimmt noch nichts zurück: die Karte fragt an Ort und Stelle „Wirklich zurücknehmen?“ mit „Nein“ und „Ja, zurücknehmen“.
+Und hat eine spätere Karte dieselbe Datei danach geändert, sagt die Karte: „#740 lässt sich nicht allein zurücknehmen, weil #742 dieselbe Datei danach geändert hat. Zurück auf den Stand vor #740? Das nimmt auch #742 zurück.“; „Ja, alle zurücknehmen“ nimmt beide in einem Lauf zurück, nie steht eine Meldung von git auf der Seite.
 
 ### L-13 Ein überholter Vorschlag wird neu berechnet oder sagt, warum nicht
 Wenn sich seit dem Vorschlag etwas geändert hat,

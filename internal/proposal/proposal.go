@@ -64,6 +64,7 @@ type Proposal struct {
 	Step         string    `json:"step,omitempty"`    // what the run that carries it does now, for the Inbox (#686)
 	Because      string    `json:"because,omitempty"` // why that run took it back, in the owner's words (#686)
 	Ursache      string    `json:"ursache,omitempty"` // the Operator's reading of that run's cause, plain German (laib note --karten)
+	Spaeter      []int     `json:"spaeter,omitempty"` // its „Zurücknehmen“ conflicts with these later cards (owner 2026-12-05): the Inbox offers to take them back too
 	// a choice card (ADR 0036): the ways on, each a proposal of its own, and laib's pick; a red
 	// run with data (#853) offers two: the snapshot back, its change on again with the data as they are
 	Wahl       []Weg  `json:"wahl,omitempty"`
