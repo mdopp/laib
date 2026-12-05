@@ -21,6 +21,8 @@ Volume=${DATA_DIR}/werkstatt/claudelane:/home/dev:z
 Volume=${DATA_DIR}/werkstatt/cache:/home/dev/.cache:z
 # the board (ADR 0038): the cards, their workspaces and attachments
 Volume=${DATA_DIR}/auftragsbrett:/auftragsbrett:z
+# the Werkstatt's knowledge (laib#1347): every worker reads it, the owner's yes changes it
+Volume=${DATA_DIR}/werkstatt/wissen:/werkstatt-wissen:z
 # this container's tokens, not a shared volume (#44)
 Tmpfs=/run/laib
 AutoUpdate=registry
