@@ -7,7 +7,7 @@ worker on the card's own model, waits for it (never the household's instead), an
 ends a run the worker left open; laib-kontext (brett_kontext.py) writes how
 full the card's context is. Against Hermes' own board, dispatcher and
 notifier: test_brett_hermes0038.py."""
-import importlib.util, json, os, re, sqlite3, stat, tempfile, unittest
+import importlib.util, json, os, re, sqlite3, stat, tempfile, types, unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
@@ -98,7 +98,7 @@ class Einrichten(unittest.TestCase):
     def test_the_dispatcher_and_the_lane_qwen_are_rendered_and_the_board_made_once(self):
         env = {"HERMES_HOME": str(self.d / "home"), "MODEL_URL": "http://host.containers.internal:11435/v1", "MODEL_KEY": "k3y"}
         for _ in range(2):
-            home = brett.einrichten(env, run=self.run_fake)
+            home = brett.einrichten(env, run=self.run_fake, ask=lambda url, key: None)
         self.assertEqual([c[:3] for c in self.calls], [["profile", "create", "qwen"], ["kanban", "boards", "create"]], "made again on a restart")
         self.assertRegex((home / "config.yaml").read_text(), r"kanban:\n  dispatch_in_gateway: true")
         q = home / "profiles" / "qwen"
@@ -118,6 +118,61 @@ class Einrichten(unittest.TestCase):
         self.assertEqual((q / "plugins" / "laib-kontext" / "__init__.py").read_text(), (HERE / "brett_kontext.py").read_text())
         self.assertTrue((brett.BRETT / "kanban" / "boards" / "haus" / "kanban.db").stat().st_mode & stat.S_IWGRP,
                         "the new board's database is not the group's: the Bote could not file a card")
+
+    def test_each_model_works_in_its_real_window_from_llamas_list(self):
+        # Ablauf L-99. laib#1348: pi's provider showed every preset as 32.8K and Hermes guesses 256k for a model it
+        # cannot look up; the proxy's list carries presets.json's ctx, which becomes Hermes' own
+        # per-model context_length, and the last list is kept for a llama that does not answer
+        env = {"HERMES_HOME": str(self.d / "home"), "MODEL_URL": "http://p/v1", "MODEL_KEY": "k"}
+        asked = []
+        def ask(url, key):
+            asked.append((url, key))
+            return {"qwen3.6-35b-a3b": 131072, "qwen4-35b-a3b": 32768}
+        self.assertEqual(brett.profil(env, ask=ask), {"qwen3.6-35b-a3b": 131072, "qwen4-35b-a3b": 32768})
+        self.assertEqual(asked, [("http://p/v1", "k")])
+        cfg = (self.d / "home" / "profiles" / "qwen" / "config.yaml").read_text()
+        self.assertIn('"qwen3.6-35b-a3b": {context_length: 131072}', cfg)
+        self.assertIn('"qwen4-35b-a3b": {context_length: 32768}', cfg)
+        self.assertRegex(cfg, r"base_url: http://p/v1\n    context_length: 32768 ")
+        self.assertEqual(brett.profil(env, ask=lambda url, key: None)["qwen3.6-35b-a3b"], 131072, "a silent llama forgot the windows")
+        self.assertIn('"qwen3.6-35b-a3b": {context_length: 131072}', (self.d / "home" / "profiles" / "qwen" / "config.yaml").read_text())
+        (self.d / "home" / "profiles" / "qwen" / "fenster.json").unlink()
+        brett.profil(env, ask=lambda url, key: None)
+        cfg = (self.d / "home" / "profiles" / "qwen" / "config.yaml").read_text()
+        self.assertIn("models: {}", cfg)
+        self.assertIn("context_length: 32768 ", cfg, "without any list the floor is the narrowest preset, not Hermes' 256k")
+
+    def test_the_window_is_read_from_the_proxys_list(self):
+        import http.server, threading
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = json.dumps({"data": [{"id": "qwen3.6-35b-a3b", "ctx": 131072, "household": True},
+                                            {"id": "gemma-4-e4b", "ctx": 32768}, {"id": "ohne"}, {"id": "falsch", "ctx": True}]}).encode()
+                self.send_response(200 if self.path == "/v1/models" and self.headers["Authorization"] == "Bearer k" else 401)
+                self.end_headers()
+                self.wfile.write(body)
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        url = "http://127.0.0.1:%d/v1" % srv.server_port
+        self.assertEqual(brett.fenster(url, "k"), {"qwen3.6-35b-a3b": 131072, "gemma-4-e4b": 32768})
+        self.assertIsNone(brett.fenster(url, "falsch"))
+        self.assertIsNone(brett.fenster("http://127.0.0.1:1/v1", "k"))
+
+    def test_the_worker_starts_on_the_config_rendered_just_before(self):
+        calls = []
+        def run(argv, **kw):
+            calls.append((argv, kw["env"].get("MODEL_URL")))
+            return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+        arbeiter.profil({"MODEL_URL": "http://p/v1", "BRETT_BIN": "/x/werkstatt-brett"}, run=run)
+        self.assertEqual(calls, [(["/x/werkstatt-brett", "profil"], "http://p/v1")])
+        def broken(argv, **kw):
+            raise OSError("weg")
+        arbeiter.profil({}, run=broken)   # said, and the worker still runs
+        src = (HERE / "brett_arbeiter.py").read_text()
+        self.assertLess(src.index("profil(env)"), src.index("code = run_worker("), "the window is rendered after the worker started")
 
     def test_the_entrypoints_values_come_from_the_tmpfs_file(self):
         f = self.d / "brett.env"

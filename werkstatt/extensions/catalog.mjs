@@ -19,7 +19,8 @@ export function toModel(entry, baseUrl) {
     reasoning: pi.reasoning === true,
     input,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    contextWindow: positive(pi.contextWindow, 32768),
+    // the lease names each preset's window `ctx` (presets.json); 32768 was every preset before (laib#1348)
+    contextWindow: positive(pi.contextWindow, positive(entry.ctx, 32768)),
     maxTokens: positive(pi.maxTokens, 16384),
     compat: typeof pi.compat === "object" && pi.compat !== null ? pi.compat : {},
   };

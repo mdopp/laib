@@ -13,6 +13,9 @@ has no messaging platform, so it never delivers a nudge: the Bote's does.
                                the board `haus`, idempotent
   werkstatt-brett gateway      einrichten, then the gateway in the
                                foreground (the entrypoint restarts it)
+  werkstatt-brett profil       as dev: the lane's config again with each
+                               model's real window (laib#1348), before
+                               every worker
 
 **Two writers, two uids.** Hermes' image runs as uid 10000 (group 10000),
 the Werkstatt as dev, uid 1000. Both are rootless containers of the same
@@ -25,7 +28,7 @@ its -wal and -shm with the database file's mode, which is 0664 here. `teilen`
 puts back anything that was written otherwise (a Bote that started first,
 a restore as root) at every start of the Werkstatt.
 """
-import grp, json, os, shutil, stat, subprocess, sys
+import grp, json, os, shutil, stat, subprocess, sys, urllib.request
 from pathlib import Path
 
 BRETT = Path(os.environ.get("HERMES_KANBAN_HOME") or "/auftragsbrett")
@@ -102,8 +105,29 @@ kanban:
 """
 
 
-def profile_config(model_url):
-    """The lane `qwen`: the box's model through the proxy, the Werkstatt's hands, no memory across cards."""
+SMALLEST = 32768   # the narrowest window a preset has (presets.json): the floor while llama's list is unknown
+
+
+def fenster(model_url, key, timeout=10):
+    """{preset: its context window} as llama's catalogue lists them (the proxy's /v1/models, `ctx`
+    from presets.json, laib#1348); None when the proxy does not answer."""
+    req = urllib.request.Request(model_url.rstrip("/") + "/models", headers={"Authorization": "Bearer " + (key or "llama")})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            body = json.load(r)
+    except (OSError, ValueError):
+        return None
+    return {str(m["id"]): m["ctx"] for m in (body.get("data") or []) if isinstance(m, dict) and m.get("id")
+            and isinstance(m.get("ctx"), int) and not isinstance(m.get("ctx"), bool) and m["ctx"] > 0}
+
+
+def profile_config(model_url, windows=None):
+    """The lane `qwen`: the box's model through the proxy, the Werkstatt's hands, no memory across cards.
+    Each preset's real window is Hermes' own per-model `context_length` (laib#1348): the proxy's list
+    calls it `ctx`, a key Hermes does not read, and without it Hermes guesses 256k for a 32k model."""
+    windows = windows or {}
+    models = "".join(f"\n      {json.dumps(m)}: {{context_length: {c}}}" for m, c in sorted(windows.items()))
+    floor = min(windows.values(), default=SMALLEST)
     return f"""{MARK}
 model:
   provider: custom                 # the box's model proxy (laib-lease), OpenAI-compatible
@@ -113,6 +137,8 @@ model:
 custom_providers:
   - name: laib
     base_url: {model_url}
+    context_length: {floor}         # a model llama's list did not name: the narrowest window
+    models:{models or " {}"}
 # A worker works in the Werkstatt: a terminal, files, its plan and the guide's skills. No memory
 # and no session search (one card's text never reaches another's), no web, no delegation.
 platform_toolsets:
@@ -141,7 +167,26 @@ Die Regeln der Werkstatt:
 """
 
 
-def einrichten(env=os.environ, run=subprocess.run):
+def profil(env=os.environ, home=None, ask=fenster):
+    """The lane's config with each model's window, from llama's list now, else the last one it gave
+    (fenster.json beside it): at the gateway's start and before every worker (werkstatt-brett-arbeiter),
+    so a preset llama added or resized since is the worker's real window."""
+    home = Path(home or env.get("HERMES_HOME") or Path.home() / ".hermes")
+    prof = home / "profiles" / PROFILE
+    model_url = env.get("MODEL_URL") or "http://host.containers.internal:11435/v1"
+    windows = ask(model_url, env.get("MODEL_KEY"))
+    if windows:
+        write(prof / "fenster.json", json.dumps(windows, sort_keys=True) + "\n")
+    else:
+        try:
+            windows = json.loads((prof / "fenster.json").read_text())
+        except (OSError, ValueError):
+            windows = {}
+    write(prof / "config.yaml", profile_config(model_url, windows))
+    return windows
+
+
+def einrichten(env=os.environ, run=subprocess.run, ask=fenster):
     """Hermes' home for the Werkstatt and the board, as dev; safe to repeat."""
     os.umask(0o002)
     home = Path(env.get("HERMES_HOME") or Path.home() / ".hermes")
@@ -150,7 +195,7 @@ def einrichten(env=os.environ, run=subprocess.run):
     prof = home / "profiles" / PROFILE
     if not (prof / "config.yaml").exists():
         run([HERMES, "profile", "create", PROFILE, "--no-alias", "--no-skills"], check=False, env=dict(env, HERMES_HOME=str(home)))
-    write(prof / "config.yaml", profile_config(model_url))
+    profil(env, home, ask)
     # the model key reaches the worker in its profile's .env, 0600, never on argv
     write(prof / ".env", f"{MARK}\nMODEL_API_KEY={env.get('MODEL_KEY') or 'llama'}\nHERMES_NON_INTERACTIVE=1\n", 0o600)
     guide = (GUIDE / "AGENTS.md").read_text() if (GUIDE / "AGENTS.md").exists() else ""
@@ -197,8 +242,11 @@ def main(argv):
         einrichten(load_env())
     elif cmd == "gateway":
         gateway()
+    elif cmd == "profil":
+        os.umask(0o002)
+        print(json.dumps({"fenster": profil(load_env())}))
     else:
-        print("werkstatt-brett teilen|einrichten|gateway", file=sys.stderr)
+        print("werkstatt-brett teilen|einrichten|gateway|profil", file=sys.stderr)
         return 2
     return 0
 
