@@ -174,7 +174,7 @@ func doorCaller(env *cli.Env, r *http.Request, hand string) (string, context.Con
 func Tools(st *state.State, hand string) []map[string]any {
 	var tools []map[string]any
 	for _, v := range Verbs {
-		if !v.MCP || v.Behind != "" || !policy.Allowed(st.Policy, hand, v.Tier) || !policy.MayVerb(st.Policy, hand, v.Name) {
+		if !v.MCP || v.Behind != "" || !v.For(hand) || !policy.Allowed(st.Policy, hand, v.Tier) || !policy.MayVerb(st.Policy, hand, v.Name) {
 			continue
 		}
 		tools = append(tools, map[string]any{
@@ -221,6 +221,9 @@ func Call(ctx context.Context, env *cli.Env, st *state.State, hand, name string,
 	a, _ := ctx.Value(auftragKey{}).(auftrag)
 	if v.Behind != a.verb {
 		return fmt.Sprintf("%s läuft nur im Auftrag der Tür, aus laib-haushalt: dort nur der Kern-Teil seines Verbs (#1234)", verbName), cli.ExitRefused
+	}
+	if a.verb == "" && !v.For(hand) {
+		return fmt.Sprintf("%s ist nur für %s, nicht für die Hand %s", verbName, strings.Join(v.Hands, ", "), hand), cli.ExitRefused
 	}
 	if a.verb == "" && !policy.Allowed(st.Policy, hand, v.Tier) {
 		return fmt.Sprintf("%s may not %s (tier %s); propose instead", hand, verbName, v.Tier), cli.ExitRefused

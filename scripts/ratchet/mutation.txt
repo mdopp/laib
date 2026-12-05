@@ -1,6 +1,6 @@
 # scripts/ratchet.py mutation: surviving mutants, the number is how many on that line's text
 # written by `scripts/ratchet.py --update`; lowered in the PR that fixes one, raised only with --accept
-# total 526
+# total 523
 3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: Warum: "Der Bote kam bei " + svc.Name + " nicht weiter; was er wusste und der Stand liegen in " + p}, env.Actor, time.Now())
 2 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: bad = append(bad, c.What+" "+c.Detail)
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: case args[i] == "--container" && i+1 < len(args):
@@ -142,7 +142,6 @@
 3 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: return p.Status == "open" && strings.Contains(p.Reason, "Fähigkeit "+sk.Name+" braucht "+t)
 1 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: text = string(r[:400]) + " …"
 1 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: text, adds = b, append(adds, "ops "+strings.Join(why, " "))
-2 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: text, adds = b, append(adds, hand+" +"+strings.Join(miss[hand], " +"))
 1 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: tpl, err := TemplateFS(env, args[i+1])
 4 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: why = append(why, "+"+t+" (Fähigkeit "+strings.Join(by[t], ", ")+")")
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_BOUNDARY: case args[i] == "--limit" && i+1 < len(args):
@@ -199,7 +198,6 @@
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if need = slices.Compact(need); len(need) > 0 {
 2 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if p.Class == "human" {
 2 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if policy.Index(st.Policy.Hands[h].Ceiling) > mine || h == "human" {
-1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if proposal.Hand(env.Actor) != "human" {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if r := []rune(strings.Join(strings.Fields(text), " ")); len(r) > 400 {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if reason == "" {
 2 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if sk.Source == "builtin" && sk.Status == "active" && !asked && strings.HasPrefix(sk.Denied[t], "policy.yml beschränkt") {

@@ -526,9 +526,6 @@ func Add(ctx context.Context, env *cli.Env, args []string) int {
 	if len(args) < 1 {
 		return env.Fail(errors.New("usage: laib add <template> [--name <service>] [--person <person>] [KEY=VALUE…] [\"<grund>\"]"))
 	}
-	if proposal.Hand(env.Actor) != "human" {
-		return cli.Refused(env, "add is the human's verb; agents use propose --add")
-	}
 	st, err := cli.LoadState(env)
 	if err != nil {
 		return env.Fail(err)
@@ -731,7 +728,8 @@ func MayPaths(st *state.State, actor string, at map[string]*yaml.Node) error {
 const defaultsReason = "Neue Standard-Verben für eingebaute Hände: "
 
 // ProposeDefaults files one proposal that adds the verbs and path grants the built-in hands
-// lack against state.DefaultPolicy (#575), run by `laib updates --run` right
+// lack against state.DefaultPolicy (#575), and gives one without a verb list the
+// default's list, which narrows it (#1365), run by `laib updates --run` right
 // after laib-images' ExecStartPre updated Laib, so the new release's
 // defaults decide. policy.yml makes it class human. Nothing while one is
 // open, nothing again for verbs the owner rejected; a hand whose list is
@@ -747,7 +745,7 @@ func ProposeDefaults(ctx context.Context, env *cli.Env, st *state.State) (*propo
 		miss := policy.Missing(st.Policy, paths)
 		for _, hand := range slices.Sorted(maps.Keys(miss)) {
 			if b, err := policy.Grant(text, hand, paths, miss[hand]...); err == nil {
-				text, adds = b, append(adds, hand+" +"+strings.Join(miss[hand], " +"))
+				text, adds = b, append(adds, defaultsWords(st, hand, paths, miss[hand]))
 				grants = append(grants, proposal.Grant{Hand: hand, Paths: paths, Items: miss[hand]})
 			}
 		}
@@ -790,6 +788,14 @@ func ProposeDefaults(ctx context.Context, env *cli.Env, st *state.State) (*propo
 	}
 	cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "propose", Reason: reason, Result: "info", Detail: fmt.Sprintf("#%d policy.yml (%s)", p.ID, p.Class)})
 	return p, nil
+}
+
+// defaultsWords: one hand's grant in the reason; a list where it had none narrows it (#1365).
+func defaultsWords(st *state.State, hand string, paths bool, items []string) string {
+	if !paths && len(st.Policy.Hands[hand].Verbs) == 0 {
+		return hand + " nur noch (" + strings.Join(items, ", ") + ")"
+	}
+	return hand + " +" + strings.Join(items, " +")
 }
 
 // grantEdit is `laib propose --grant <hand> <verb>` (#575): one verb added

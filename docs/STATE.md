@@ -196,18 +196,24 @@ it is missing and the box was rebased by tag (#486).
 
 `laib init` writes `state.DefaultPolicy`; a box from before a release gets
 the built-in hands' new verbs and path grants as one proposal
-(docs/INTERFACE.md, #575, #598). An excerpt:
+(docs/INTERFACE.md, #575, #598), and a built-in hand that has no verb list
+there while the defaults give it one gets that list in the same proposal,
+said as „nur noch (…)“: it narrows the hand (#1365). A verb row's `Hands`
+names the only hands a verb is for (automat, messen, the humans' add,
+remove, operator, token, self), held in the tool list, `mcp.Call`, the
+shell and an approved repair (#1366). An excerpt:
 
 ```yaml
 tiers: [read, propose, apply, destroy]   # destroy covers reboot and exec
 hands:
-  resident: { ceiling: read }
+  resident: { ceiling: read, verbs: [status] }  # no token minted for it (#1365)
   ops:      { ceiling: apply }  # the operator (ADR 0013)
   laib:     { ceiling: propose, verbs: [backup, diag] }  # laib's own timers (#444): the nightly backup, its check, the snapshot before an image update; supplied when missing
   notify:   { ceiling: propose, verbs: [diag, updates, inbox, note] }  # laib-notify (#443, #441): the watchdog ping and the owner's messages; reads, journals a failed send; supplied when missing
   haushalt: { ceiling: propose, verbs: [propose] }  # laib-haushalt's call back from behind the verb door (ADR 0026, 0027): its proposals are never the dial's; supplied when missing
   lease:    { ceiling: apply, verbs: [status, pause, resume, note] }  # laib-lease in its container (ADR 0027): pauses and resumes what a GPU window stops, notes a long one; supplied when missing
-  pi:       { ceiling: propose }
+  pi:       { ceiling: propose, verbs: [status, diag, inspect, logs, …, propose, note, escalate, wish, automat] }  # pi in the Werkstatt until ADR 0038 retires it (#1365)
+  bote:     { ceiling: propose, verbs: [status, diag, inbox, journal, note, escalate, propose, wish, aufgabe, person_signal, scan] }  # what the Bote's SOUL and plugins call (#1365)
   homes:    { ceiling: apply, verbs: [status, inbox, zuhause, person_signal, …], paths: [zuhause, people.*.signal] }  # the family's pages
   claude:   { ceiling: apply, ttl: 8h }
   human:    { ceiling: destroy }

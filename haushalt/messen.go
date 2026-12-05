@@ -50,15 +50,13 @@ var (
 // cmdMessen: `laib messen <person-oder-geraet> <art> [<ziel>] [--port N]
 // [--tls] [--kopf] [--zeit 10m]` (homes ADR 0006, owner 2026-12-03): one
 // measurement from one phone, after its person's yes there. Only the
-// Werkstatt (claude) and a human at Laib's shell ask (§4). It files the
-// request with Homes, waits up to --zeit for the yes and a minute for the
-// result, and answers {id, an, status, beschreibung, geraet, ergebnis,
-// message}; exit 0 only when the phone measured. The journal keeps the
-// request and its one-line outcome, never a body.
+// Werkstatt (claude) and a human at Laib's shell ask (§4; the kernel's verb
+// table holds it, #1366). It files the request with Homes, waits up to
+// --zeit for the yes and a minute for the result, and answers {id, an,
+// status, beschreibung, geraet, ergebnis, message}; exit 0 only when the
+// phone measured. The journal keeps the request and its one-line outcome,
+// never a body.
 func cmdMessen(ctx context.Context, env *Env, args []string) int {
-	if hand, _, _ := strings.Cut(env.Actor, ":"); hand != "claude" && hand != "human" {
-		return env.refused(fmt.Sprintf("laib messen fragt das Telefon einer Person; das dürfen nur die Werkstatt (claude) und Menschen an Laibs Shell, nicht die Hand %s (homes ADR 0006 §4)", hand))
-	}
 	q, zeit, err := messenArgs(args)
 	var regel messRegel
 	switch {

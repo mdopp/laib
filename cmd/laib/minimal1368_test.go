@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/printer"
 	"go/token"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,8 +18,11 @@ import (
 
 	"github.com/mdopp/laib/internal/cli"
 	"github.com/mdopp/laib/internal/envelope"
+	"github.com/mdopp/laib/internal/inbox"
 	"github.com/mdopp/laib/internal/mcp"
 	"github.com/mdopp/laib/internal/policy"
+	"github.com/mdopp/laib/internal/proposal"
+	"github.com/mdopp/laib/internal/registry"
 	"github.com/mdopp/laib/internal/state"
 )
 
@@ -77,7 +81,7 @@ var pinnedVerbs = map[string]verbRow{
 	"planned":             {"read", true, false, "", "observe: the maintenance markers"},
 	"journal":             {"read", true, false, "", "observe: the journal"},
 	"context":             {"read", true, false, "", "observe: an agent's first look"},
-	"template":            {"read", true, false, "", "box: the registries; lint and list observe"},
+	"template":            {"read", true, false, "", "box: the registries (sync, update at propose, #1367); lint (a registry's clone over MCP) and list observe"},
 	"add":                 {"apply", false, false, "", "box: a new service (humans)"},
 	"remove":              {"apply", false, false, "", "box: a service out (humans)"},
 	"inbox":               {"read", true, false, "", "observe: the proposals"},
@@ -113,6 +117,19 @@ var pinnedVerbs = map[string]verbRow{
 	"resume":              {"apply", true, false, "", "box: a pause lifted"},
 }
 
+// pinnedVerbHands are the verbs only some hands reach (cli.Verb.Hands, #1366):
+// held by the kernel in the tool list, mcp.Call and the shell, never by the
+// program behind the door.
+var pinnedVerbHands = map[string]string{
+	"automat":  "claude pi human", // the Werkstatt's and the owner's; the Bote has the Automat itself (homes ADR 0004 §3)
+	"messen":   "claude human",    // a person's phone: the Werkstatt and a human only (homes ADR 0006 §4)
+	"add":      "human",           // the shell's install; agents propose --add
+	"remove":   "human",           // a service out
+	"operator": "human",           // the Operator's unit and its ops token
+	"token":    "human",           // the hands' tokens
+	"self":     "human",           // laib's own binaries back
+}
+
 // pinnedRelays are the relays of 2026-12-04, each with its issue; the list
 // only shrinks. A new one belongs in the service it relays, which its
 // client calls itself (as Homes calls Home Assistant, Radicale, Paperless).
@@ -131,6 +148,9 @@ func TestEveryVerbIsPinnedWithTheBoxChangeItServes(t *testing.T) {
 			continue
 		case got != pin:
 			t.Errorf("verb %q changed: the table says %+v, the pin %+v; change the pin in the same PR, with its reason (#1368)", v.Name, got, pin)
+		}
+		if hands := strings.Join(v.Hands, " "); hands != pinnedVerbHands[v.Name] {
+			t.Errorf("verb %q is for the hands %q, pinned %q: change the pin in the same PR, with its reason (#1366)", v.Name, hands, pinnedVerbHands[v.Name])
 		}
 		class, _, _ := strings.Cut(pin.why, ":")
 		switch {
@@ -156,12 +176,12 @@ func TestEveryVerbIsPinnedWithTheBoxChangeItServes(t *testing.T) {
 // its ceiling, its verb list, its path grants. A hand with a verb list
 // reaches nothing else; widening one is the owner's, with its reason.
 var pinnedHands = map[string]state.Hand{
-	"resident":  {Ceiling: "read"},
+	"resident":  {Ceiling: "read", Verbs: []string{"status"}},
 	"ops":       {Ceiling: "apply"},
 	"laib":      {Ceiling: "propose", Verbs: []string{"backup", "diag"}},
 	"notify":    {Ceiling: "propose", Verbs: []string{"diag", "updates", "inbox", "note"}},
-	"pi":        {Ceiling: "propose"},
-	"bote":      {Ceiling: "propose"},
+	"pi":        {Ceiling: "propose", Verbs: []string{"status", "diag", "auslastung", "befunde", "plan", "inspect", "read", "look", "logs", "journal", "context", "state", "planned", "backups", "net", "inbox", "template", "version", "updates", "propose", "note", "escalate", "wish", "automat"}},
+	"bote":      {Ceiling: "propose", Verbs: []string{"status", "diag", "inbox", "journal", "note", "escalate", "propose", "wish", "aufgabe", "person_signal", "scan"}},
 	"homes":     {Ceiling: "apply", Verbs: []string{"status", "inbox", "journal", "restart", "person_invite", "person_pending", "person_signal", "calendar", "zuhause", "scan", "note", "tell", "aufgabe", "wish", "module", "auslastung", "befunde"}, Paths: []string{"zuhause", "people.*.signal"}},
 	"claude":    {Ceiling: "apply", TTL: "8h"},
 	"werkstatt": {Ceiling: "read", Verbs: []string{"session"}, Session: "claude"},
@@ -212,7 +232,7 @@ func TestEveryHandIsRefusedWhatItMayNotCall(t *testing.T) {
 			if !v.MCP {
 				continue
 			}
-			may := v.Behind == "" && policy.Index(v.Tier) <= policy.Index(h.Ceiling) && (len(h.Verbs) == 0 || slices.Contains(h.Verbs, v.Name))
+			may := v.Behind == "" && v.For(hand) && policy.Index(v.Tier) <= policy.Index(h.Ceiling) && (len(h.Verbs) == 0 || slices.Contains(h.Verbs, v.Name))
 			if slices.Contains(tools, v.Name) != may {
 				t.Errorf("hand %s: laib_%s listed %v, want %v", hand, v.Name, !may, may)
 			}
@@ -226,12 +246,40 @@ func TestEveryHandIsRefusedWhatItMayNotCall(t *testing.T) {
 		}
 	}
 	// the hands outside Laib's room reach no change of a service's inside
-	// (messen is a read: laib-haushalt refuses every hand but claude and
-	// the human, haushalt's TestOnlyTheWerkstattAndHumansReachTheRelays)
 	for _, hand := range []string{"homes", "werkstatt", "notify", "laib", "resident"} {
-		for _, verb := range []string{"exec", "write", "apply", "approve", "restore", "rollback", "converge", "propose", "automat", "calendar_kern", "person_invite_kern"} {
+		for _, verb := range []string{"exec", "write", "apply", "approve", "restore", "rollback", "converge", "propose", "automat", "messen", "calendar_kern", "person_invite_kern"} {
 			if out, code := mcp.Call(ctx, env, st, hand, "laib_"+verb, map[string]any{"args": "whoami -- id"}); code != cli.ExitRefused {
 				t.Errorf("hand %s calling laib_%s: exit %d (%s), want refused", hand, verb, code, out)
+			}
+		}
+	}
+	// an automation and a person's phone are the Werkstatt's and a human's
+	// (#1366): the kernel refuses every other hand, whatever its ceiling, over
+	// MCP and at the shell, before the door is opened
+	for _, hand := range []string{"bote", "bote:signal", "ops", "homes", "homes:anna", "notify", "laib", "resident", "werkstatt", "haushalt", "claudex"} {
+		for _, args := range [][]string{{"automat", "automationen"}, {"automat", "bestaetigen", "--code", "4711"}, {"messen", "anna", "netinfo"}} {
+			if out, code := mcp.Call(ctx, env, st, proposal.Hand(hand), "laib_"+args[0], map[string]any{"args": strings.Join(args[1:], " ")}); code != cli.ExitRefused || !strings.Contains(out, "nur für") {
+				t.Errorf("hand %s calling laib_%s: exit %d (%s), want refused", hand, args[0], code, out)
+			}
+			t.Setenv("LAIB_ACTOR", hand)
+			if code := runArgs(args); code != cli.ExitRefused {
+				t.Errorf("LAIB_ACTOR=%s laib %v: exit %d, want refused", hand, args, code)
+			}
+		}
+	}
+	// a verb for some hands is refused to every other at the shell and in an
+	// approved repair, before it runs (the humans' verbs: their sentence was in each verb)
+	for _, v := range mcp.Verbs {
+		for _, hand := range []string{"ops", "claude", "laib"} {
+			if v.For(hand) {
+				continue
+			}
+			t.Setenv("LAIB_ACTOR", hand+":x")
+			if code := runArgs([]string{v.Name, "x"}); code != cli.ExitRefused {
+				t.Errorf("LAIB_ACTOR=%s laib %s: exit %d, want refused", hand, v.Name, code)
+			}
+			if code := inbox.RunVerb(ctx, &cliEnv{Actor: hand, Paths: env.Paths, Out: io.Discard, ErrOut: io.Discard}, []string{v.Name, "x"}); code != cli.ExitRefused {
+				t.Errorf("%s's approved repair laib %s: exit %d, want refused", hand, v.Name, code)
 			}
 		}
 	}
@@ -501,5 +549,64 @@ func TestCallerInputStaysInItsPlace(t *testing.T) {
 	}
 	if code := cmdState(ctx, as("ops"), []string{"box.yml"}); code != cli.ExitOK {
 		t.Errorf("laib state box.yml: exit %d", code)
+	}
+	// laib template: sync and update reach the net and the Inbox, so a read
+	// hand is refused them; over MCP lint reads only a registry's clone (#1367)
+	box := filepath.Join(env.Paths.State, "box.yml")
+	b, _ := os.ReadFile(box)
+	os.WriteFile(box, append(b, "registries: [{name: eigen, url: \"file:///nirgends\"}]\n"...), 0o644)
+	proposal.CommitDirty(ctx, env.Paths.State, "human:test")
+	st, err := cli.LoadState(env)
+	if err != nil || len(st.Box.Registries) != 1 {
+		t.Fatalf("a box with a registry: %v", err)
+	}
+	for _, args := range [][]string{{"sync"}, {"sync", "--propose"}, {"update", "whoami"}} {
+		if code := registry.TemplateCmd(ctx, as("resident"), args); code != cli.ExitRefused {
+			t.Errorf("a read hand's laib template %v: exit %d, want refused", args, code)
+		}
+	}
+	regs := filepath.Join(env.Paths.Home, "registries")
+	os.MkdirAll(filepath.Join(regs, "eigen", "templates", "whoami"), 0o755)
+	os.Symlink("/etc", filepath.Join(regs, "eigen", "templates", "etc"))
+	for _, dir := range []string{"/etc", data, env.Paths.State, filepath.Join(regs, "..", "state"), filepath.Join(regs, "eigen", "templates", "etc"), regs, "templates/whoami", ""} {
+		if out, code := mcp.Call(ctx, env, st, "ops", "laib_template", map[string]any{"args": "lint " + strconv.Quote(dir)}); code != cli.ExitRefused {
+			t.Errorf("laib_template lint %q: exit %d (%s), want refused", dir, code, out)
+		}
+	}
+	if out, code := mcp.Call(ctx, env, st, "ops", "laib_template", map[string]any{"args": "lint " + filepath.Join(regs, "eigen", "templates", "whoami")}); code == cli.ExitRefused {
+		t.Errorf("laib_template lint of a registry's template: refused (%s)", out)
+	}
+	for _, c := range *calls {
+		if strings.Contains(c, "clone") || strings.Contains(c, "fetch") {
+			t.Errorf("a refused laib template reached the net: %s", c)
+		}
+	}
+	// a resident's invitation reaches the tool with LLDAP's admin password only
+	// in the words the tool's own patterns take, checked in the kernel (#1364)
+	penv, tool := personBox(t, `{"user":"anna","mailed":true}`)
+	ok := []string{"anna", "Anna", "Muster", "anna@box.test", "family", "0"}
+	for i, bad := range [][]string{
+		{"Anna"}, {"-anna"}, {"../anna"}, {"anna;id"}, {"anna x"}, {strings.Repeat("a", 33)}, {""},
+		{1: ""}, {1: "-x"}, {1: "An\nna"}, {1: "An\x00na"}, {1: "A\u202ena"}, {1: strings.Repeat("a", 65)}, {2: "-x"}, {2: "Mu\rster"},
+		{3: "a b@box.test"}, {3: "-a@box.test"}, {3: "anna"}, {3: "anna@box"}, {3: "a@b@box.test"}, {3: "a@box.test\nx"},
+		{4: "root"}, {4: "-x"}, {5: "2"}, {5: "-1"},
+	} {
+		args := slices.Clone(ok)
+		for j, w := range bad {
+			if w != "" || j == len(bad)-1 {
+				args[j] = w
+			}
+		}
+		if code := cmdPersonInviteKern(ctx, quiet(penv, "homes"), args); code == cli.ExitOK || len(*tool) > 0 {
+			t.Errorf("person_invite_kern %d %q: exit %d, the tool ran %d times; want refused before it", i, args, code, len(*tool))
+		}
+	}
+	for _, args := range [][]string{ok[:5], append(slices.Clone(ok), "x"), {"anna", "A", "B", "a@box.test\x00family", "0"}} {
+		if code := cmdPersonInviteKern(ctx, quiet(penv, "homes"), args); code == cli.ExitOK || len(*tool) > 0 {
+			t.Errorf("person_invite_kern %q: exit %d, want refused before the tool", args, code)
+		}
+	}
+	if code := cmdPersonInviteKern(ctx, quiet(penv, "homes"), []string{"anna.m-2", "Änne", "", "anna+x@box.test", "-", "1"}); code != cli.ExitOK || len(*tool) != 1 {
+		t.Errorf("a plain invitation: exit %d, the tool ran %d times", code, len(*tool))
 	}
 }

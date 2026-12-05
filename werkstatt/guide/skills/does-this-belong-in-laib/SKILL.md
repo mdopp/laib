@@ -49,9 +49,11 @@ Then, for anything that stays, three more:
 - The verb table: `cmd/laib/main.go` (`mcp.Verbs`: tier, `MCP`, `Door`,
   `Behind`); the MCP schema `internal/mcp/schema.go`; the door
   `cmd/laib/door.go` and what it hands over.
-- The hands: `state.DefaultPolicy` in `internal/state/types.go`; the gate
+- The hands: `state.DefaultPolicy` in `internal/state/types.go`; a verb
+  row's `Hands`, the only hands it is for (#1366); the gate
   `internal/mcp/mcp.go` (`Call`, `doorCaller`); a hand check *inside* a verb
-  (`proposal.Hand(env.Actor)`, `strings.Cut(env.Actor, ":")`).
+  (`proposal.Hand(env.Actor)`, `strings.Cut(env.Actor, ":")`) belongs in
+  `Hands` when it is for the whole verb.
 - Programs: `sysd.Run`, `exec.Command*`, `apply.RunHook` / `RunTool` (the hooks
   image with a service's secrets and the host network), `envelope.Look`/`Exec`.
 - Connections: `net/http` clients and requests, `net.Dial*`, listeners; in

@@ -91,7 +91,7 @@ func TestTheWerkstattReachesTheAutomatThroughLaib(t *testing.T) {
 		t.Fatalf("the code did not go to the owner: %v", told)
 	}
 	for _, hand := range []string{"bote", "ops"} {
-		if out, code := mcp.Call(context.Background(), env, st, hand, "laib_automat", map[string]any{"action": "automationen"}); code == cli.ExitOK || !strings.Contains(out, "Werkstatt") {
+		if out, code := mcp.Call(context.Background(), env, st, hand, "laib_automat", map[string]any{"action": "automationen"}); code == cli.ExitOK || !strings.Contains(out, "nur für") {
 			t.Errorf("%s reached the Automat through laib: exit %d: %s", hand, code, out)
 		}
 	}

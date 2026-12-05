@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/mdopp/laib/internal/cli"
@@ -12,21 +13,28 @@ import (
 	"github.com/mdopp/laib/internal/proposal"
 )
 
+// TemplateCmd is laib template, tier read for lint and list; sync and update reach the net and
+// file proposals the dial may apply itself, so they need the propose tier (#1367).
 func TemplateCmd(ctx context.Context, env *cli.Env, args []string) int {
-	if len(args) == 0 {
-		return env.Fail(errors.New("usage: laib template lint <dir> | list | sync | update <service>"))
+	if len(args) == 0 || args[0] != "list" && len(args) < 2 && args[0] != "sync" {
+		return env.Fail(errors.New("usage: laib template lint <dir> | list | sync [--propose] | update <service>"))
 	}
-	switch args[0] {
-	case "lint":
-		if len(args) < 2 {
-			return env.Fail(errors.New("usage: laib template lint <dir>"))
+	if args[0] == "lint" { // over MCP only a registry's clone: the shell lints any folder, a hand no host folder (#1367)
+		root, _ := filepath.EvalSymlinks(registriesDir(env))
+		if dir, err := filepath.EvalSymlinks(args[1]); env.MCP && (err != nil || root == "" || !strings.HasPrefix(dir, root+string(filepath.Separator))) {
+			return cli.Refused(env, "laib template lint über MCP prüft nur einen Ordner unter "+registriesDir(env)+"; einen anderen Ordner prüft laib template lint in der Werkstatt oder an der Shell")
 		}
 		return LintTemplate(env, args[1])
+	}
+	st, err := cli.LoadState(env)
+	if err != nil {
+		return env.Fail(err)
+	}
+	if (args[0] == "sync" || args[0] == "update") && !policy.Allowed(st.Policy, proposal.Hand(env.Actor), "propose") {
+		return cli.Refused(env, env.Actor+" darf laib template "+args[0]+" nicht (Stufe propose): es holt die Register aus dem Netz und schlägt Updates vor")
+	}
+	switch args[0] {
 	case "list":
-		st, err := cli.LoadState(env)
-		if err != nil {
-			return env.Fail(err)
-		}
 		avail := Available(env)
 		if env.JSON {
 			return cli.Emit(env, map[string]any{"available": avail, "installed": st.ServiceNames()})
@@ -42,10 +50,6 @@ func TemplateCmd(ctx context.Context, env *cli.Env, args []string) int {
 		}
 		return cli.ExitOK
 	case "sync":
-		st, err := cli.LoadState(env)
-		if err != nil {
-			return env.Fail(err)
-		}
 		lines, err := Sync(ctx, env, st)
 		for _, l := range lines {
 			fmt.Fprintln(env.W(), "registry:", l)
@@ -67,16 +71,6 @@ func TemplateCmd(ctx context.Context, env *cli.Env, args []string) int {
 		}
 		return cli.ExitOK
 	case "update":
-		if len(args) < 2 {
-			return env.Fail(errors.New("usage: laib template update <service>"))
-		}
-		st, err := cli.LoadState(env)
-		if err != nil {
-			return env.Fail(err)
-		}
-		if !policy.Allowed(st.Policy, proposal.Hand(env.Actor), "propose") {
-			return cli.Refused(env, env.Actor+" may not propose")
-		}
 		// #906: the registries first, so a template fix on main needs no timer; offline the last clone or the built-in stays
 		if _, err := Sync(ctx, env, st); err != nil {
 			fmt.Fprintln(env.Errw(), "registry:", err)

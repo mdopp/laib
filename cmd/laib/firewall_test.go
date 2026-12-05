@@ -119,7 +119,8 @@ func TestSelfRollbackSwapsThePreviousBinariesAndRestarts(t *testing.T) {
 			t.Fatalf("missing %q in\n%s", want, joined)
 		}
 	}
-	if rc := cmdSelf(context.Background(), &cliEnv{Paths: env.Paths, Actor: "ops"}, []string{"rollback"}); rc == cli.ExitOK {
+	t.Setenv("LAIB_ACTOR", "ops") // the verb is the human's (its row's Hands, #1366)
+	if rc := runArgs([]string{"self", "rollback"}); rc != cli.ExitRefused {
 		t.Fatal("an agent rolled the binaries back")
 	}
 	os.Remove(filepath.Join(dir, "laib.prev"))

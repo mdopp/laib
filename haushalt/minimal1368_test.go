@@ -95,30 +95,6 @@ func TestTheDoorVerbsAndWhatTheyReachArePinned(t *testing.T) {
 	}
 }
 
-// The relays to Home Assistant and the phones are the Werkstatt's and a
-// human's only; every other hand is refused before the service hears of it.
-func TestOnlyTheWerkstattAndHumansReachTheRelays(t *testing.T) {
-	srv, calls, _ := fakeAutomat(t)
-	defer srv.Close()
-	for _, actor := range []string{"homes", "homes:anna", "bote", "bote:signal", "ops", "resident", "haushalt", "notify", "laib", "werkstatt", "claudex"} {
-		var out, errb bytes.Buffer
-		env := &Env{Call: Call{Actor: actor, Person: "mdopp"}, Bote: Bote{URL: srv.URL, Token: "k", Automat: srv.URL, AutomatToken: "k-automat"}, Out: &out, Err: &errb}
-		for _, args := range [][]string{{"automat", "automationen"}, {"automat", "loeschen", "--id", "x"}, {"automat", "bestaetigen", "--code", "4711"}} {
-			if code := Run(context.Background(), env, args); code != exitRefused || !strings.Contains(errb.String(), "für die Werkstatt") {
-				t.Errorf("%s %v: exit %d %s, want refused", actor, args, code, errb.String())
-			}
-		}
-	}
-	if len(*calls) != 0 {
-		t.Fatalf("the Automat heard %d calls from refused hands", len(*calls))
-	}
-	var out, errb bytes.Buffer
-	env := &Env{Call: Call{Actor: "claude"}, Bote: Bote{URL: srv.URL, Token: "k", Automat: srv.URL, AutomatToken: "k-automat"}, Out: &out, Err: &errb}
-	if code := Run(context.Background(), env, []string{"automat", "automationen"}); code != exitOK || len(*calls) != 1 {
-		t.Fatalf("claude's read of the automations: exit %d %s", code, errb.String())
-	}
-}
-
 // A scan order's words never become a path: the file's name is the
 // program's, the person and the stack are checked, nothing lands outside
 // the scan service's orders folder.

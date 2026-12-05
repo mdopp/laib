@@ -763,8 +763,9 @@ No `private:` (templates/bote/laib.yml).
   which logins are in `admins`, nothing else, ADR 0038), `HOMES_HAUSHALT_TOKEN` (the Haushalt MCP — what that
   exposes is in the Homes section), `BOTE_HA_TOKEN` (HA user `bote`, no
   administrator), `BOTE_AUTOMAT_HA_TOKEN` (an HA administrator, the
-  Automat only), `BOTE_LAIB_TOKEN` (the hand `bote`: propose, note,
-  escalate), `USAGE_METRICS_TOKEN`. `BOTE_AUTOMAT_TOKEN` is the
+  Automat only), `BOTE_LAIB_TOKEN` (the hand `bote`, its verbs only: status,
+  diag, inbox, journal, note, escalate, propose, wish, aufgabe,
+  person_signal, scan; #1365), `USAGE_METRICS_TOKEN`. `BOTE_AUTOMAT_TOKEN` is the
   Automat's own bearer on its second port (8646, the host's loopback),
   generated on add; laib-haushalt holds it for `laib automat` (homes ADR
   0004 §3). It opens the Automat's tools, never HA itself: the HA token

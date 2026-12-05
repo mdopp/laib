@@ -45,9 +45,6 @@ func cmdAutomat(ctx context.Context, env *Env, args []string) int {
 	if err := fs.Parse(args[1:]); err != nil || fs.NArg() > 0 {
 		return env.fail(usage)
 	}
-	if hand, _, _ := strings.Cut(env.Actor, ":"); !slices.Contains([]string{"claude", "pi", "human"}, hand) {
-		return env.refused("laib automat ist für die Werkstatt (claude, pi) und Menschen, nicht für " + env.Actor + "; der Bote hat den Automaten selbst.")
-	}
 	if env.Bote.Automat == "" || env.Bote.AutomatToken == "" {
 		return env.refused("Auf dieser Box ist kein Automat des Boten, der die Automationen von Home Assistant schreibt.")
 	}
