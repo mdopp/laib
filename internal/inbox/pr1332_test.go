@@ -230,7 +230,9 @@ func TestDecideCarriesAPullRequestsCardToTheDoorFirst(t *testing.T) {
 	if got, _ := proposal.Get(cli.InboxDir(env), 3); got.Status != "open" {
 		t.Fatalf("the card is %s after a refused merge", got.Status)
 	}
-	PullRequest = func(context.Context, *cli.Env, string, string, string, string, bool, string) error { return os.ErrClosed }
+	PullRequest = func(context.Context, *cli.Env, string, string, string, string, bool, string) error {
+		return os.ErrClosed
+	}
 	if code := Decide(ctx, env, []string{"#3", "nein"}, false); code != cli.ExitOK || !strings.Contains(out.String(), "bleibt offen") {
 		t.Fatalf("a pull request GitHub did not close is said: %d %s", code, out.String())
 	}
