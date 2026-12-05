@@ -75,6 +75,8 @@ registries:                       # Git repos whose template folders are install
     url: https://github.com/mdopp/laib
     ref: main                     # branch or tag; default main
     path: templates               # the folder of the template folders in the repo; default templates
+                                  # with a registry the box page asks for two owner keys: GHCR_READ_TOKEN (private images, #1331)
+                                  # and PR_BOT_TOKEN (a new page's pull request merged on the approve, #1332)
 notify:
   url: http://127.0.0.1:8787/api/laib-events   # red results, proposals, readiness (#15)
   mail: owner@example.home        # laib's mails (#393): red for 10 min, once a week the updates; empty: the sso
