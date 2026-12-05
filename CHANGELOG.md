@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.51.0](https://github.com/mdopp/laib/compare/v2.50.0...v2.51.0) (2026-12-05)
+
+
+### Features
+
+* **werkstatt,bote,homes:** tell, automat and messen leave Laib ([#1358](https://github.com/mdopp/laib/issues/1358), [#1359](https://github.com/mdopp/laib/issues/1359), [#1360](https://github.com/mdopp/laib/issues/1360)) ([#1381](https://github.com/mdopp/laib/issues/1381)) ([851fc2e](https://github.com/mdopp/laib/commit/851fc2e48f62c7c0868b72b5536ed5b0a1d22035))
+
 ## [2.50.0](https://github.com/mdopp/laib/compare/v2.49.0...v2.50.0) (2026-12-05)
 
 
