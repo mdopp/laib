@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.47.0](https://github.com/mdopp/laib/compare/v2.46.0...v2.47.0) (2026-12-05)
+
+
+### Features
+
+* **bote,werkstatt,llama:** a card works on any model llama offers, and waits for the GPU instead of falling back (ADR 0038) ([#1374](https://github.com/mdopp/laib/issues/1374)) ([190629a](https://github.com/mdopp/laib/commit/190629ad73925ee1a2da04570fbc4166fdd87b7b))
+* **bote:** the Auftragsbrett's door for Homes is Hermes' own Kanban API, not Laib (ADR 0038 §4) ([#1369](https://github.com/mdopp/laib/issues/1369)) ([c9c8bc4](https://github.com/mdopp/laib/commit/c9c8bc451d42ed2b2611adb29f14de06297a30d5))
+* **template:** the wake word is a box setting, box.yml wakeword (ADR 0030 amendment 2) ([#1351](https://github.com/mdopp/laib/issues/1351)) ([73c322c](https://github.com/mdopp/laib/commit/73c322c0bbc38a7a3f29201171d69d366a954abc))
+* **werkstatt,bote:** the Auftragsbrett itself — shared board, qwen lane, „Auftrag:“ on Signal (ADR 0038) ([#1353](https://github.com/mdopp/laib/issues/1353)) ([6fee27c](https://github.com/mdopp/laib/commit/6fee27c7020395c78497ebbe7f4b0f2b6688b375))
+
+
+### Bug Fixes
+
+* **ci:** vm-install asks Home Assistant whether it is onboarded ([#1373](https://github.com/mdopp/laib/issues/1373)) ([4b5b45a](https://github.com/mdopp/laib/commit/4b5b45a2491d3b69b8257da7c00f5d54e403f7d7))
+* **docs:** two Ablaeufe were L-90 — the board's Signal card is L-93 ([#1356](https://github.com/mdopp/laib/issues/1356)) ([1da49a2](https://github.com/mdopp/laib/commit/1da49a210e069d6fa52150461b6113a51224ba08))
+* **envelope:** look runs only programs that neither start another program nor write by a flag ([#1371](https://github.com/mdopp/laib/issues/1371)) ([a818234](https://github.com/mdopp/laib/commit/a818234f221f0d43ffb087e0f6626bb26c1e22cf))
+* **policy:** the audit's four hardenings — verb lists, hands in the verb table, checked invites and templates ([#1372](https://github.com/mdopp/laib/issues/1372)) ([5b85a33](https://github.com/mdopp/laib/commit/5b85a3381d0a30e215f7910463ee21652e5d3e5f))
+
 ## [2.46.0](https://github.com/mdopp/laib/compare/v2.45.0...v2.46.0) (2026-12-04)
 
 
