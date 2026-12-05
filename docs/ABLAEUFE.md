@@ -533,3 +533,8 @@ Wenn die Karte ein Modell hat, für das die Grafikkarte gerade jemand anderem ge
 Dann wartet der Arbeiter darauf und schreibt einmal auf die Karte „Wartet auf die Grafikkarte — Qwen 4, belegt von … bis …“.
 Und sobald die Grafikkarte frei ist, nimmt er sie und arbeitet; nie nimmt er von sich aus das Hausmodell.
 Und wählt der Owner währenddessen ein anderes Modell oder Claude, gilt das sofort.
+
+### L-99 Die Anzeige einer Karte zeigt das echte Gedächtnis ihres Modells
+Wenn ein Arbeiter der Box eine Karte bearbeitet,
+Dann zeigt die Karte in der Homes-App, wie voll sein Gedächtnis ist, gemessen an dem, was das Modell der Karte wirklich fasst (beim Hausmodell 131072), nicht an einer Schätzung.
+Und ändert sich das in der Liste der Modelle, gilt beim nächsten Lauf der neue Wert; antwortet das Sprachmodell gerade nicht, der zuletzt bekannte.

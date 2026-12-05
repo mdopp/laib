@@ -22,7 +22,7 @@ class ProviderId(unittest.TestCase):
         # (lease/ catalogue); the extension must still list every preset
         catalog = {"object": "list", "mode": "haushalt", "data": [
             {"id": "gemma-4-e4b", "object": "model", "allowed_in_mode": True},
-            {"id": al.CODING_PRESET, "object": "model", "allowed_in_mode": False},
+            {"id": al.CODING_PRESET, "object": "model", "allowed_in_mode": False, "ctx": 131072},
         ]}
         script = (
             "import('./catalog.mjs').then(m => {"
@@ -36,6 +36,7 @@ class ProviderId(unittest.TestCase):
         self.assertEqual([m["id"] for m in models], ["gemma-4-e4b", al.CODING_PRESET])
         self.assertTrue(all(m["provider"] == al.PROVIDER_ID for m in models))
         self.assertTrue(all(m["contextWindow"] > 0 and m["api"] == "openai-completions" for m in models))
+        self.assertEqual([m["contextWindow"] for m in models], [32768, 131072], "laib#1348: the preset's real window")
 
 
 class TokensPerContainer(unittest.TestCase):

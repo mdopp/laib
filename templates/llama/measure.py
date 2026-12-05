@@ -9,7 +9,8 @@ apply llama, then
     python3 ~/.config/containers/systemd/llama/measure.py --label after
 
 Each run sends one request with cache_prompt off and max_tokens 1, so the
-time is prompt eval, and reads the router's own `timings`. The first run
+time is prompt eval, and reads the router's own `timings`; `--gen N`
+generates N tokens and adds the generation speed (laib#1348). The first run
 after a start includes the cold load (wall time); prompt_per_second does
 not. The log lines are the last ones of llama.service since the window
 given: `offloaded N/M layers to GPU` and the CPU_Mapped buffer say whether
@@ -38,8 +39,8 @@ def prompt(tokens):
     return " ".join(words) + "\nAntworte mit einem Wort: ok."
 
 
-def once(url, model, text, key=""):
-    body = json.dumps({"model": model, "max_tokens": 1, "cache_prompt": False,
+def once(url, model, text, key="", gen=1):
+    body = json.dumps({"model": model, "max_tokens": gen, "cache_prompt": False,
                        "messages": [{"role": "user", "content": text}]}).encode()
     req = urllib.request.Request(url.rstrip("/") + "/v1/chat/completions", body, {"Content-Type": "application/json"})
     if key:
@@ -49,7 +50,8 @@ def once(url, model, text, key=""):
         out = json.load(r)
     tm = out.get("timings") or {}
     return {"prompt_n": tm.get("prompt_n"), "prompt_ms": tm.get("prompt_ms"),
-            "prompt_per_second": tm.get("prompt_per_second"), "wall_s": round(time.monotonic() - t, 2)}
+            "prompt_per_second": tm.get("prompt_per_second"), "predicted_n": tm.get("predicted_n"),
+            "predicted_per_second": tm.get("predicted_per_second"), "wall_s": round(time.monotonic() - t, 2)}
 
 
 def from_log(text):
@@ -75,6 +77,7 @@ def main(argv=None):
     a.add_argument("--model", default=household)
     a.add_argument("--tokens", type=int, default=14000)
     a.add_argument("--runs", type=int, default=3)
+    a.add_argument("--gen", type=int, default=1, help="tokens to generate: >1 also measures generation (laib#1348)")
     a.add_argument("--since", default="-2h", help="journalctl --since for the log lines")
     a.add_argument("--label", default="")
     o = a.parse_args(argv)
@@ -82,8 +85,9 @@ def main(argv=None):
         sys.exit("no --model and no presets.json next to measure.py")
     text, runs = prompt(o.tokens), []
     for i in range(o.runs):
-        r = once(o.url, o.model, text, os.environ.get("MODEL_KEY", ""))
-        print(f"run {i + 1}: {r['prompt_n']} tokens in {r['prompt_ms']} ms = {r['prompt_per_second']} t/s (wall {r['wall_s']} s)")
+        r = once(o.url, o.model, text, os.environ.get("MODEL_KEY", ""), o.gen)
+        gen = f", generated {r['predicted_n']} at {r['predicted_per_second']} t/s" if o.gen > 1 else ""
+        print(f"run {i + 1}: {r['prompt_n']} tokens in {r['prompt_ms']} ms = {r['prompt_per_second']} t/s{gen} (wall {r['wall_s']} s)")
         runs.append(r)
     log = subprocess.run(["journalctl", "--user", "-u", "llama", "--since", o.since, "--no-pager", "-o", "cat"],
                          capture_output=True, text=True).stdout

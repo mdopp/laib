@@ -221,6 +221,17 @@ class Brett(unittest.TestCase):
             conn.close()
         self.assertIsNone(karte.model(), "a blocked card is still this run's")
 
+    def test_hermes_reads_each_models_real_window_from_the_lanes_config(self):
+        # laib#1348: the window Hermes compresses at, and the gauge's `fenster`, is presets.json's ctx
+        import hermes_yaml as yaml   # Hermes reads its config with this
+        from agent.model_metadata import get_model_context_length
+        from hermes_cli.config_providers import get_compatible_custom_providers
+        url = "http://host.containers.internal:11435/v1"
+        cfg = yaml.safe_load(self.brett.profile_config(url, {"qwen3.6-35b-a3b": 131072, "qwen4-35b-a3b": 32768}))
+        routes = get_compatible_custom_providers(cfg)
+        for model, want in (("qwen3.6-35b-a3b", 131072), ("qwen4-35b-a3b", 32768), ("gemma-4-12b", 32768)):
+            self.assertEqual(get_model_context_length(model, url, provider="custom", custom_providers=routes), want, model)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -295,7 +295,14 @@ holds the two equal), installed from the git tag into `/opt/hermes`.
   metadata after every model call (`post_api_request`: the last prompt's
   tokens against the window; a new session id is a compression), and the
   arbeiter writes the last value again after the run, since Hermes'
-  complete and block replace the run's metadata.
+  complete and block replace the run's metadata. `fenster` is the card's
+  model's real window (laib#1348): before every worker `werkstatt-brett
+  profil` renders the lane's config with each preset's `ctx` from llama's
+  list (the proxy's `/v1/models`) as Hermes' own per-model
+  `context_length` — Hermes does not read the key `ctx` and would guess
+  256k — keeping the last list (`profiles/qwen/fenster.json`) for a llama
+  that does not answer, and the narrowest preset's 32768 when none was
+  ever seen. Hermes compresses at that window too.
 
 Unverified until it runs on the box: the image build (CI builds it),
 Qwen 4 under the lease, a worker's real run to complete or block on the

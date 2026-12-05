@@ -25,7 +25,9 @@ does not do here:
    or comment + block. A worker that exited without one of them leaves its
    card running; this blocks it, with a comment saying what happened and
    what to do next.
-3. **The context gauge.** laib-kontext (brett_kontext.py) writes the
+3. **The context gauge.** The lane's config is rendered again first
+   (werkstatt-brett profil), so Hermes knows the card's model's real window
+   from llama's list (laib#1348). laib-kontext (brett_kontext.py) writes the
    run's `kontext` while it runs; Hermes' complete and block replace the
    run's metadata, so the last value is written into the ended run here.
 
@@ -183,6 +185,18 @@ def hermes_argv():
     return [sys.executable, "-m", "hermes_cli.main"]
 
 
+def profil(env, run=subprocess.run):
+    """The lane's config again before the worker (werkstatt-brett profil): each model's real window from
+    llama's list (laib#1348), so Hermes compresses at the card's model's window, not at a guess. A
+    failure is said and the worker runs on the config it has."""
+    try:
+        p = run([env.get("BRETT_BIN") or "/usr/local/bin/werkstatt-brett", "profil"], env=env, capture_output=True, text=True, timeout=60)
+        if p.returncode != 0:
+            print("werkstatt-brett-arbeiter: profil: %s" % (p.stderr or p.stdout).strip()[-300:], file=sys.stderr)
+    except (OSError, subprocess.SubprocessError) as e:
+        print("werkstatt-brett-arbeiter: profil: %s" % e, file=sys.stderr)
+
+
 def run_worker(argv, env):
     """The worker as a child (not exec: the lease and the end come after it); SIGTERM goes on to it."""
     child = subprocess.Popen(argv, env=env)
@@ -316,6 +330,7 @@ def main(argv, env=os.environ):
     os.close(fd)
     code = 1
     try:
+        profil(env)
         code = run_worker(hermes_argv() + with_model(argv, model), dict(env, BRETT_KONTEXT_DATEI=datei))
     finally:
         lease.give_back()
