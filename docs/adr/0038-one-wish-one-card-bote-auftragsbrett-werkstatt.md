@@ -105,8 +105,8 @@ Bote's plugin or its config), not a sentence in the SOUL (owner confirmed
 - **pi is retired** once a Hermes worker on the box passes the same two
   trial tasks of 2026-12-04 at least as well. Until then pi and the
   autoloop stay as they are.
-  *Amendment 2026-12-05:* the removal is prepared as a draft PR (branch
-  `chore/werkstatt-pi-weg`): the image's pi, pi-web-ui and their wrapper
+  *Amendment 2026-12-05:* the removal is prepared as draft PR #1383:
+  the image's pi, pi-web-ui and their wrapper
   and extension, the autoloop and its unit, `pi.<domain>`, and the
   template's pi secrets. It merges only after the trial: a worker of the
   lane `qwen` passes the wake-count question and the „Okay Nabu“ Homes
