@@ -454,6 +454,50 @@ notifier's claim and the lines under the pinned Hermes
 delivering the line, and the uid 10000 writing the Werkstatt's database on
 the box (the group is measured on the runner, not under the box's subuids).
 
+## bote-brett: the board's door for Homes (ADR 0038 §4)
+
+The Homes app's Aufträge reach the board through this pod, not through
+Laib (owner 2026-12-04: „Laib muss sicher und stabil sein“). `bote-brett`
+runs `brett_tuer.py` on the Bote's Hermes image as uid and group 10000
+(the board folder's writer group, umask 002) and serves nine of Hermes'
+own Kanban routes at Hermes' paths, calling the handlers of
+`plugins/kanban/dashboard/plugin_api.py` with fixed arguments:
+
+| Route | What Homes does with it |
+|---|---|
+| `GET /api/plugins/kanban/board` | the list |
+| `GET …/tasks/{id}` | a card, its comments, runs (`metadata.wahl`, `ergebnis`, `kontext`) and files |
+| `POST …/tasks` | a new card: `title`, `body`, `assignee` `qwen` (default) or `claude` |
+| `PATCH …/tasks/{id}` | `{"status":"ready"}`, only on a `blocked` card (a question answered); anything else 409 |
+| `POST …/tasks/{id}/comments` | a line, author always `du` |
+| `GET`, `POST …/tasks/{id}/attachments` | the files; an upload's `uploaded_by` is always `du`, Hermes' 25 MB cap |
+| `GET …/attachments/{id}` | a file's bytes |
+| `POST …/tasks/{id}/reassign` | `qwen` or `claude`, a running card reclaimed first |
+
+Every other path is 404 — delete, dispatch, terminate, reclaim, boards,
+links, bulk, profiles, config, the WebSocket, Hermes' dashboard itself;
+a `board` other than `haus` is 403, a body field the route does not name
+422 (no workspace, skills, model or author). The bearer is
+`BOTE_BRETT_KEY`, generated on add, lent to Homes (`HOMES_BRETT_KEY`),
+checked before any route is looked up. Port 8647 is published beyond
+loopback for the homes pod, as 8642, `lan: false`. The door never
+dispatches (`HERMES_KANBAN_DISPATCH_IN_GATEWAY=false`, and it runs no
+gateway); its `HERMES_HOME` is an empty one in `/tmp`, never the Bote's.
+
+Why not `hermes dashboard`: it serves the whole agent (config, `.env`,
+files, a chat terminal, sessions, MCP, OAuth), started headless it runs a
+cron ticker, and on any bind but loopback it replaces the session token
+by a cookie login a server cannot hold (`web_server.py`,
+`should_require_dashboard_auth`, v0.22.2). The door keeps Hermes' code
+and Hermes' JSON and drops the rest.
+
+CI runs `tests/test_brett_tuer.py` in the pinned image: every other route
+of Hermes' Kanban router refused, another board refused, the bodies
+refused, a card's round trip, the door served over HTTP and refusing to
+start without its key. Not verified there: the homes pod reaching 8647 on
+the box, and uid 10000 writing the Werkstatt's database under the box's
+subuids (as above).
+
 ## Who switched: the person in Laib's journal (#591)
 
 Home Assistant's logbook names the token's user, „Bote“, never who wrote.

@@ -1,0 +1,167 @@
+"""bote-brett: the Auftragsbrett's door for Homes (ADR 0038 §4, owner 2026-12-04).
+
+Homes reads and writes the board through Hermes' own Kanban REST API
+(plugins/kanban/dashboard/plugin_api.py, v0.22.2), not through Laib:
+„Laib muss sicher und stabil sein“, and the board is not the box's state.
+This is not Hermes' dashboard. The dashboard serves the whole agent (its
+config, files, chat terminal, sessions, MCP, OAuth) and on any bind but
+loopback swaps its session token for a cookie login; started headless it
+also runs a cron ticker. Here only Hermes' Kanban handlers run, called
+with fixed arguments, and only these routes exist:
+
+    GET   /api/plugins/kanban/board                     the board's columns
+    GET   /api/plugins/kanban/tasks/{id}                a card, its comments, runs, files
+    POST  /api/plugins/kanban/tasks                     a new card: title, body, assignee qwen|claude
+    PATCH /api/plugins/kanban/tasks/{id}                {"status": "ready"} on a blocked card only (unblock)
+    POST  /api/plugins/kanban/tasks/{id}/comments       a line, always from „du“
+    GET   /api/plugins/kanban/tasks/{id}/attachments    its files
+    POST  /api/plugins/kanban/tasks/{id}/attachments    a file, always from „du“
+    GET   /api/plugins/kanban/attachments/{id}          a file's bytes
+    POST  /api/plugins/kanban/tasks/{id}/reassign       to qwen or claude, a running card released first
+
+Everything else is 404: no delete, no dispatch, no terminate, no boards,
+no config, no profiles, no WebSocket. The board is always `haus`; a
+request naming another is refused (403). A body field the route does not
+name is refused (422): no workspace path, no skills, no model override,
+no author but „du“. The bearer is BRETT_KEY (the template's secret
+BOTE_BRETT_KEY, generated on add). The door never dispatches: Hermes'
+dispatcher is the Werkstatt gateway's.
+"""
+
+import hmac
+import os
+import sys
+from typing import Literal, Optional
+
+sys.path.insert(0, os.environ.get("HERMES_SRC", "/opt/hermes"))
+
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile  # noqa: E402
+from fastapi.responses import JSONResponse  # noqa: E402
+from pydantic import BaseModel, ConfigDict, Field  # noqa: E402
+
+from hermes_cli import kanban_db  # noqa: E402
+from plugins.kanban.dashboard import plugin_api as hermes  # noqa: E402
+
+BOARD = "haus"
+OWNER = "du"
+PREFIX = "/api/plugins/kanban"
+MAX_BODY = 26 << 20  # Hermes' 25 MB attachment cap and a multipart envelope
+Lane = Literal["qwen", "claude"]
+
+
+def key() -> str:
+    return os.environ.get("BRETT_KEY", "").strip()
+
+
+def refused(request: Request) -> Optional[JSONResponse]:
+    """Every request, before its route is looked up: the bearer, the one board, a body no bigger than a file."""
+    want = key()
+    got = request.headers.get("authorization", "")
+    if not want or not hmac.compare_digest(got.encode(), f"Bearer {want}".encode()):
+        return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+    if request.query_params.get("board", BOARD) != BOARD:
+        return JSONResponse({"detail": f"only the board {BOARD!r}"}, status_code=403)
+    size = request.headers.get("content-length") or "0"
+    if not size.isdigit() or int(size) > MAX_BODY:
+        return JSONResponse({"detail": "too large"}, status_code=413)
+    return None
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class NewCard(Strict):
+    title: str = Field(min_length=1, max_length=200)
+    body: Optional[str] = Field(default=None, max_length=20000)
+    assignee: Lane = "qwen"
+
+
+class Unblock(Strict):
+    status: Literal["ready"]
+
+
+class Comment(Strict):
+    body: str = Field(min_length=1, max_length=20000)
+
+
+class Lanes(Strict):
+    profile: Lane
+
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.middleware("http")
+async def door(request: Request, call_next):
+    return refused(request) or await call_next(request)
+
+
+@app.get(PREFIX + "/board")
+async def board():
+    return await hermes.get_board_endpoint(tenant=None, include_archived=False, board=BOARD,
+                                           workflow_template_id=None, current_step_key=None)
+
+
+@app.get(PREFIX + "/tasks/{task_id}")
+def task(task_id: str):
+    return hermes.get_task(task_id, board=BOARD, run_state_type=None, run_state_name=None)
+
+
+@app.post(PREFIX + "/tasks")
+def create(card: NewCard):
+    return hermes.create_task(hermes.CreateTaskBody(title=card.title, body=card.body, assignee=card.assignee), board=BOARD)
+
+
+@app.patch(PREFIX + "/tasks/{task_id}")
+def unblock(task_id: str, want: Unblock):
+    # Hermes' PATCH to ready also takes a running card off its worker and reopens a reviewed one;
+    # the door lets it do only what a reply does: a question answered, its card back to work
+    with hermes._board_conn(BOARD) as (_b, conn):
+        t = kanban_db.get_task(conn, task_id)
+    if t is None:
+        raise HTTPException(status_code=404, detail=f"task {task_id} not found")
+    if t.status != "blocked":
+        raise HTTPException(status_code=409, detail=f"task {task_id} is {t.status}, not blocked")
+    return hermes.update_task(task_id, hermes.UpdateTaskBody(status="ready"), board=BOARD)
+
+
+@app.post(PREFIX + "/tasks/{task_id}/comments")
+def comment(task_id: str, line: Comment):
+    return hermes.add_comment(task_id, hermes.CommentBody(body=line.body, author=OWNER), board=BOARD)
+
+
+@app.get(PREFIX + "/tasks/{task_id}/attachments")
+def files(task_id: str):
+    return hermes.list_task_attachments(task_id, board=BOARD)
+
+
+@app.post(PREFIX + "/tasks/{task_id}/attachments")
+async def attach(task_id: str, file: UploadFile = File(...)):
+    return await hermes.upload_task_attachment(task_id, file=file, board=BOARD, uploaded_by=OWNER)
+
+
+@app.get(PREFIX + "/attachments/{attachment_id}")
+def attachment(attachment_id: int):
+    return hermes.download_attachment(attachment_id, board=BOARD)
+
+
+@app.post(PREFIX + "/tasks/{task_id}/reassign")
+def reassign(task_id: str, lane: Lanes):
+    return hermes.reassign_task_endpoint(
+        task_id, hermes.ReassignBody(profile=lane.profile, reclaim_first=True, reason="umgehängt in Homes"), board=BOARD)
+
+
+def main() -> int:
+    import uvicorn
+    if not key():
+        print("bote-brett: BRETT_KEY is empty: no door without its key", file=sys.stderr)
+        return 1
+    os.umask(0o002)  # the board's folder is shared with the Werkstatt's dev (group 10000, werkstatt-brett teilen)
+    host, _, port = os.environ.get("BRETT_LISTEN", "0.0.0.0:8647").rpartition(":")
+    uvicorn.run(app, host=host, port=int(port), proxy_headers=False, server_header=False, log_level="warning")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

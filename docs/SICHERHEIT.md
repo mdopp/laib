@@ -164,7 +164,7 @@ Ports, die ein Gerät zu Hause ohne Caddy erreicht (`ports:` mit `lan: true`); j
 | Persönliches (Nachrichten, Beziehungen, Notizen) | im Tresor der Person, verschlüsselt mit ihrem Passwort oder Passkey | nur die Person; Programme nur in ihrer Sitzung und nur für ihre Bereiche; kein Admin, kein Agent | geplant: Tresor läuft, Rechte je Bereich geplant ([archiv#68](https://github.com/mdopp/archiv/issues/68)) |
 | Handy-Sicherungen (WhatsApp, Signal, Facebook) | schon auf dem Handy für den Tresor verschlüsselt, Homes reicht nur weiter | erst der geöffnete Tresor entschlüsselt | läuft |
 | Sicherung | restic jede Nacht auf der Datenplatte, mit Probe | Kern; Kopie außer Haus nur anhängend (ADR 0033) | **Lücke**: Kopie außer Haus fehlt ([#1128](https://github.com/mdopp/laib/issues/1128), [#438](https://github.com/mdopp/laib/issues/438)) |
-| Aufträge an die Werkstatt (Auftragsbrett, ADR 0038) | ein Ordner, den Bote und Werkstatt teilen (${DATA_DIR}/auftragsbrett, eine Gruppe für beide), gesichert | die Admins (nur sie legen Karten an, der Bote prüft es im Code, nicht im Prompt); die Arbeiter der Werkstatt, ohne Familiendaten und ohne Einblick; bei Claude verlässt die Karte das Haus. Der Bote schickt nur Kennung, Titel und Link zurück | läuft |
+| Aufträge an die Werkstatt (Auftragsbrett, ADR 0038) | ein Ordner, den Bote und Werkstatt teilen (${DATA_DIR}/auftragsbrett, eine Gruppe für beide), gesichert | die Admins (nur sie legen Karten an, der Bote prüft es im Code, nicht im Prompt; in der Homes-App prüft Homes, dass die Person Admin ist); die Arbeiter der Werkstatt, ohne Familiendaten und ohne Einblick; bei Claude verlässt die Karte das Haus. Der Bote schickt nur Kennung, Titel und Link zurück. Homes erreicht das Brett über die Tür des Boten (bote-brett, Port 8647, nicht im WLAN, eigener Schlüssel), nicht über Laib: dort gibt es nur neun Wege, immer das Brett haus, immer als „du“, kein Löschen, kein Starten von Arbeitern | läuft |
 
 ### Private Dienste
 
@@ -194,12 +194,12 @@ Nur die Namen, aus `secrets:` jeder `laib.yml`; die Werte liegen nur in `secrets
 | `audiobookshelf` | `ABS_ROOT_PASSWORD` | `ABS_MA_TOKEN` (kann fehlen), `AUDIOBOOKSHELF_LDAP_PASSWORD` (kann fehlen), `HOMES_ABS_TOKEN` (kann fehlen) |
 | `auth` | `AUTHELIA_JWT_SECRET`, `AUTHELIA_SESSION_SECRET`, `AUTHELIA_STORAGE_KEY`, `AUTHELIA_OIDC_HMAC_SECRET`, `LLDAP_JWT_SECRET`, `LLDAP_ADMIN_PASSWORD`, `OPERATOR_PASSWORD`, `RADICALE_LDAP_PASSWORD`, `FILE_SHARE_LDAP_PASSWORD`, `VAULTWARDEN_LDAP_PASSWORD`, `HOMES_RADICALE_PASSWORD`, `KALENDER_RADICALE_PASSWORD`, `HA_RADICALE_PASSWORD`, `JELLYFIN_LDAP_PASSWORD`, `AUDIOBOOKSHELF_LDAP_PASSWORD`, `BOTE_LDAP_PASSWORD`, `ANMELDUNGEN_SALT` | `BOTE_NOTIFY_TOKEN` (kann fehlen), `AUTHELIA_SMTP_PASSWORD` (trägt der Besitzer ein, kann fehlen) |
 | `beets` | — | `BOTE_NOTIFY_TOKEN` (kann fehlen) |
-| `bote` | `BOTE_AUTOMAT_TOKEN`, `BOTE_NOTIFY_TOKEN`, `BOTE_API_KEY` | `BOTE_LAIB_TOKEN` (Token der Hand `bote`), `BOTE_MODEL_KEY` (trägt der Besitzer ein, kann fehlen), `BOTE_HA_TOKEN` (kann fehlen), `BOTE_AUTOMAT_HA_TOKEN` (kann fehlen), `HOMES_HAUSHALT_TOKEN` (kann fehlen), `BOTE_MATRIX_TOKEN` (trägt der Besitzer ein, kann fehlen), `BOTE_TELEGRAM_TOKEN` (trägt der Besitzer ein, kann fehlen), `BOTE_DISCORD_TOKEN` (trägt der Besitzer ein, kann fehlen), `BOTE_LDAP_PASSWORD` (kann fehlen), `USAGE_METRICS_TOKEN` (kann fehlen) |
+| `bote` | `BOTE_AUTOMAT_TOKEN`, `BOTE_NOTIFY_TOKEN`, `BOTE_API_KEY`, `BOTE_BRETT_KEY` | `BOTE_LAIB_TOKEN` (Token der Hand `bote`), `BOTE_MODEL_KEY` (trägt der Besitzer ein, kann fehlen), `BOTE_HA_TOKEN` (kann fehlen), `BOTE_AUTOMAT_HA_TOKEN` (kann fehlen), `HOMES_HAUSHALT_TOKEN` (kann fehlen), `BOTE_MATRIX_TOKEN` (trägt der Besitzer ein, kann fehlen), `BOTE_TELEGRAM_TOKEN` (trägt der Besitzer ein, kann fehlen), `BOTE_DISCORD_TOKEN` (trägt der Besitzer ein, kann fehlen), `BOTE_LDAP_PASSWORD` (kann fehlen), `USAGE_METRICS_TOKEN` (kann fehlen) |
 | `caddy` | — | `DNS_API_TOKEN` (trägt der Besitzer ein, kann fehlen) |
 | `file-share` | `SAMBA_PASSWORD` | `FILE_SHARE_LDAP_PASSWORD` |
 | `frage` | `SEARX_SECRET` | `FRAGE_HA_TOKEN` (kann fehlen) |
 | `home-assistant` | `ZWAVE_SESSION_SECRET`, `HA_ADMIN_PASSWORD`, `HA_BOTE_PASSWORD`, `HA_CHECK_PASSWORD`, `HA_HOMES_PASSWORD`, `HA_BOTE_AUTOMAT_PASSWORD`, `HA_MUSIC_ASSISTANT_PASSWORD`, `HA_STIMME_PASSWORD`, `HA_FRAGE_PASSWORD`, `HA_NAMES_PASSWORD` | `BOTE_NOTIFY_TOKEN` (kann fehlen), `HA_TOKEN` (kann fehlen), `HOMES_HA_TOKEN` (kann fehlen), `BOTE_HA_TOKEN` (kann fehlen), `BOTE_AUTOMAT_HA_TOKEN` (kann fehlen), `STIMME_HA_TOKEN` (kann fehlen), `FRAGE_HA_TOKEN` (kann fehlen), `HA_NAMES_TOKEN` (kann fehlen), `MUSIC_ASSISTANT_HA_TOKEN` (kann fehlen), `HA_RETIRED_TOKENS` (kann fehlen), `HA_MUSIC_ASSISTANT_TOKEN` (kann fehlen), `HA_RADICALE_PASSWORD` (kann fehlen) |
-| `homes` | `HOMES_PROXY_SECRET`, `HOMES_HAUSHALT_TOKEN`, `HOMES_MESSEN_TOKEN` | `HOMES_LAIB_TOKEN` (Token der Hand `homes`), `HOMES_RADICALE_PASSWORD` (kann fehlen), `HOMES_PAPERLESS_TOKEN` (kann fehlen), `HOMES_IMMICH_KEY` (trägt der Besitzer ein, kann fehlen), `HOMES_HA_TOKEN` (kann fehlen), `BOTE_API_KEY` (kann fehlen), `HOMES_ABS_TOKEN` (kann fehlen), `HOMES_JELLYFIN_TOKEN` (kann fehlen), `HOMES_JELLYFIN_KEY` (kann fehlen), `USAGE_METRICS_TOKEN` (kann fehlen), `HOMES_DISCOGS_KEY` (trägt der Besitzer ein, kann fehlen), `HOMES_DISCOGS_SECRET` (trägt der Besitzer ein, kann fehlen) |
+| `homes` | `HOMES_PROXY_SECRET`, `HOMES_HAUSHALT_TOKEN`, `HOMES_MESSEN_TOKEN` | `HOMES_LAIB_TOKEN` (Token der Hand `homes`), `HOMES_RADICALE_PASSWORD` (kann fehlen), `HOMES_PAPERLESS_TOKEN` (kann fehlen), `HOMES_IMMICH_KEY` (trägt der Besitzer ein, kann fehlen), `HOMES_HA_TOKEN` (kann fehlen), `BOTE_API_KEY` (kann fehlen), `BOTE_BRETT_KEY` (kann fehlen), `HOMES_ABS_TOKEN` (kann fehlen), `HOMES_JELLYFIN_TOKEN` (kann fehlen), `HOMES_JELLYFIN_KEY` (kann fehlen), `USAGE_METRICS_TOKEN` (kann fehlen), `HOMES_DISCOGS_KEY` (trägt der Besitzer ein, kann fehlen), `HOMES_DISCOGS_SECRET` (trägt der Besitzer ein, kann fehlen) |
 | `immich` | `IMMICH_DB_PASSWORD`, `IMMICH_ADMIN_PASSWORD` | `IMMICH_API_KEY` (kann fehlen) |
 | `kalender` | — | `KALENDER_ABOS` (kann fehlen), `KALENDER_RADICALE_PASSWORD` |
 | `llama` | `MODEL_API_KEY` | `LLAMA_LAIB_TOKEN` (Token der Hand `lease`) |
@@ -314,7 +314,7 @@ Jede Zeile `Network=host` und `SecurityLabelDisable=true` der Vorlagen, mit ihre
 
 Was eine Vorlage der Schicht 2 heute noch an den Host bindet, gefunden in ihren Units: Host-Netz, Label aus, Capabilities, Geräte, fremde Ordner und Host-Pfade, Host-Units, die `podman exec` oder `podman run` aufrufen. ADR 0035 erlaubt nichts davon; die Liste steht hier, bis sie leer ist.
 
-Je Vorlage: `archiv` 4, `bote` 6, `frage` 1, `homes` 13, `kalender` 1, `scan` 7.
+Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 13, `kalender` 1, `scan` 7.
 
 | Dienst | Unit | Bindung |
 |---|---|---|
@@ -322,6 +322,7 @@ Je Vorlage: `archiv` 4, `bote` 6, `frage` 1, `homes` 13, `kalender` 1, `scan` 7.
 | `archiv` | `archiv.container` | Gerät `/dev/fuse` |
 | `archiv` | `archiv.container` | Capability SYS_ADMIN |
 | `archiv` | `archiv.container` | Label aus |
+| `bote` | `bote-brett.container` | fremder Ordner `${DATA_DIR}/auftragsbrett` |
 | `bote` | `bote-check.service` | Host-Unit mit podman |
 | `bote` | `bote-hermes.container` | fremder Ordner `${DATA_DIR}/auftragsbrett` |
 | `bote` | `bote-notify.container` | Host-Pfad `/mnt/data/laib/render/people` |
@@ -398,4 +399,6 @@ Je Vorlage: `archiv` 4, `bote` 6, `frage` 1, `homes` 13, `kalender` 1, `scan` 7.
 | Fakt | Warum sich nichts ändert |
 |---|---|
 | `bindung bote bote-hermes.container fremder Ordner `${DATA_DIR}/auftragsbrett`` | das Auftragsbrett (ADR 0038): ein Ordner, den Bote und Werkstatt gemeinsam beschreiben (Hermes' Kanban-Datenbank), ohne Port und ohne Schlüssel; keine Familiendaten darin (DATA.md Zeile 37, oben unter daten) |
+| `bindung bote bote-brett.container fremder Ordner `${DATA_DIR}/auftragsbrett`` | die Tür des Auftragsbretts für Homes (ADR 0038 §4, Owner 2026-12-04: nicht durch Laib): derselbe Ordner wie bote-hermes, mit Hermes' eigenem Kanban-Code; die Tür lässt nur neun Wege durch, immer das Brett haus und den Autor „du“; keine Familiendaten darin (DATA.md Zeile 37) |
+| `secret homes BOTE_BRETT_KEY` | der Schlüssel der Tür bote-brett (Port 8647, nicht im WLAN), beim Boten erzeugt, nur Homes leiht ihn: er öffnet Karten lesen, anlegen, eine Zeile, eine Datei und den anderen Arbeiter auf dem Brett haus, nichts am Boten selbst und nichts an Laib (DATA.md, homes) |
 | `secret bote BOTE_LDAP_PASSWORD` | ein Lesekonto in LLDAP wie die von vaultwarden und jellyfin: der Bote liest nur, wer in der Gruppe admins ist, damit nur Admins Aufträge anlegen; kein Schreibrecht, keine Passwörter |

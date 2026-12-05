@@ -508,3 +508,9 @@ Und ein Arbeiter der Werkstatt nimmt die Karte auf Qwen 4; ist die Grafikkarte b
 Und fragt der Arbeiter etwas oder ist er fertig, schreibt der Bote genau eine Zeile in diesen Chat, mit dem Link zur Karte; die Unterhaltung selbst steht in der Homes-App.
 Und endet ein Lauf ohne Abschluss oder Frage, steht auf der Karte, was passiert ist und was als Nächstes zu tun ist.
 Und wer kein Admin ist, in einer Gruppe oder nicht auf Signal schreibt, bekommt einen freundlichen Satz und keine Karte.
+
+### L-94 Die Aufträge in der Homes-App gehen ans Auftragsbrett, ohne Laib
+Wenn ein Admin in der Homes-App einen Auftrag anlegt, auf eine Karte antwortet, eine Datei anhängt oder den Arbeiter wechselt,
+Dann steht das auf der Karte im Auftragsbrett, als seine Zeile („du“), und eine Rückfrage geht damit weiter.
+Und die App kommt nur durch eine Tür des Boten ans Brett, die genau diese Schritte kennt: Löschen, Arbeiter starten, ein anderes Brett oder ein anderer Absender gehen dort nicht.
+Und Laib hat dabei nichts zu tun: Laib hat keinen Befehl für das Brett, und Homes' Schlüssel zu Laib öffnet es nicht.

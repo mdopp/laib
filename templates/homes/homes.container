@@ -70,6 +70,10 @@ Environment=HOMES_LLM_KEY=${MODEL_KEY}
 # without the Bote the key renders empty and Homes shows no field
 Environment=HOMES_BOTE_URL=${BOTE_URL}
 Environment=HOMES_BOTE_KEY=${BOTE_KEY}
+# the app's Aufträge (laib ADR 0038 §4, owner 2026-12-04): the Auftragsbrett's door in the bote pod (bote-brett,
+# Hermes' own Kanban API on the board haus), never Laib; without the Bote the key renders empty and Homes has no Aufträge
+Environment=HOMES_BRETT_URL=${BRETT_URL}
+Environment=HOMES_BRETT_KEY=${BRETT_KEY}
 # Willkommen's „Homes auf Signal“ (haus#175): the number the household writes to the Bote on, laib's
 # BOTE_SIGNAL builtin (the Bote's SIGNAL_ACCOUNT); empty without Signal, and then Willkommen names no number
 Environment=HOMES_BOTE_SIGNAL=${BOTE_SIGNAL}
