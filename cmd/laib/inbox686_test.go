@@ -107,7 +107,7 @@ func TestAfterFreigebenTheCardSaysWhatTheBoxDoesUntilDone(t *testing.T) {
 	}
 	mu.Unlock()
 	body = do("GET", "/inbox", nil)
-	if !strings.Contains(body, "fertig") || strings.Contains(body, "data-run>") || strings.Contains(body, "<script") || strings.Contains(body, "/inbox/1/approve") {
+	if !strings.Contains(body, "fertig") || strings.Contains(body, "data-run>") || strings.Contains(body, "/inbox/1/approve") {
 		t.Errorf("done is not shown as done:\n%s", body)
 	}
 	for _, w := range []string{"..", "Lauf"} {

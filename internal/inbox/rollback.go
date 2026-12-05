@@ -1,7 +1,9 @@
 package inbox
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -294,7 +296,22 @@ func Rollback(ctx context.Context, env *cli.Env, args []string) int {
 		if err != nil {
 			return env.Fail(fmt.Errorf("%q ist keine Vorschlagsnummer", arg))
 		}
-		subject, err := RevertProposal(ctx, env, st, id, "", true)
+		var later []int // the later cards the owner agreed to take back with it, newest first (owner 2026-12-05)
+		for _, a := range args[1:] {
+			n, err := strconv.Atoi(strings.TrimPrefix(a, "#"))
+			if later = append(later, n); err != nil {
+				return env.Fail(fmt.Errorf("%q ist keine Vorschlagsnummer", a))
+			}
+		}
+		slices.SortFunc(later, func(a, b int) int { return b - a })
+		subject, err := RevertProposal(ctx, env, st, id, "", true, later...)
+		var t *Spaeter
+		if errors.As(err, &t) {
+			if p, e := proposal.Get(cli.InboxDir(env), id); e == nil { // the Inbox offers them on the card
+				p.Spaeter = t.Later
+				proposal.Save(cli.InboxDir(env), p)
+			}
+		}
 		if err != nil {
 			return env.Fail(err)
 		}
@@ -316,8 +333,10 @@ func Rollback(ctx context.Context, env *cli.Env, args []string) int {
 		revert = append(revert, "-m", "1")
 	}
 	if out, err := sysd.Run(ctx, "git", append(revert, sha)...); err != nil {
+		files, _ := sysd.Run(ctx, "git", "-C", env.Paths.State, "diff", "--name-only", "--diff-filter=U")
 		sysd.Run(ctx, "git", "-C", env.Paths.State, "revert", "--abort")
-		return env.Fail(fmt.Errorf("revert: %s", out))
+		journal.Append(env.Paths.Journal, journal.Entry{Actor: env.Actor, Verb: "rollback", Result: "red", Detail: subject + ": " + out}) // git's words for the admin, never on a card
+		return env.Fail(fmt.Errorf("%s lässt sich nicht allein zurücknehmen: %s wurde danach noch einmal geändert. Die Box bleibt, wie sie ist", subject, cmp.Or(strings.Join(strings.Fields(files), ", "), "eine Datei")))
 	}
 	journal.Append(env.Paths.Journal, journal.Entry{Actor: env.Actor, Verb: "rollback", Result: "info", Detail: subject})
 	st, err = cli.LoadState(env)
@@ -327,29 +346,48 @@ func Rollback(ctx context.Context, env *cli.Env, args []string) int {
 	return apply.ApplyHeld(ctx, env, st, "", "rollback "+subject)
 }
 
+// Spaeter is a card's rollback that conflicts with later cards, newest first (owner 2026-12-05): they changed the same file after it.
+type Spaeter struct {
+	Later []int
+	msg   string
+}
+
+func (s *Spaeter) Error() string { return s.msg }
+
 // RevertProposal reverts the approve merge of proposal id (#41): the tree
 // without the proposal, secrets.age as it is now (the running services'
 // secrets stay), minus the secrets of services the revert takes out of
-// the state. with names the run it went with. Returns the subject for the journal.
-func RevertProposal(ctx context.Context, env *cli.Env, st *state.State, id int, with string, drop bool) (string, error) {
+// the state. with names the run it went with. later: cards after it the
+// owner agreed to take back with it, newest first, all in one commit; a
+// conflict is a *Spaeter naming the later cards that changed the same file,
+// git's own words only in the journal. Returns the subject for the journal.
+func RevertProposal(ctx context.Context, env *cli.Env, st *state.State, id int, with string, drop bool, later ...int) (string, error) {
 	unlock := proposal.LockRepo(env.Paths.State) // beside an approve's merge (#609)
 	defer func() { unlock() }()
 	g := func(args ...string) (string, error) { return gitAs(ctx, env, args...) }
-	merge, err := g("log", "--format=%H", "--grep=^approve #"+strconv.Itoa(id)+" by ", "-n", "1", "main")
-	if err != nil || strings.TrimSpace(merge) == "" {
-		return "", fmt.Errorf("keine Freigabe von #%d in der Geschichte des States: nichts zurückzunehmen", id)
-	}
-	merge = strings.TrimSpace(merge)
-	if out, err := g("revert", "--no-commit", "-m", "1", merge); err != nil {
-		g("revert", "--abort")
-		return "", fmt.Errorf("#%d lässt sich nicht zurücknehmen, git revert sagt: %s", id, out)
+	head, _ := g("rev-parse", "HEAD")
+	ids, msg, merge := append(slices.Clone(later), id), "", ""
+	for _, n := range ids {
+		m, err := g("log", "--format=%H", "--grep=^approve #"+strconv.Itoa(n)+" by ", "-n", "1", "main")
+		if merge = strings.TrimSpace(m); err != nil || merge == "" {
+			g("reset", "-q", "--hard", strings.TrimSpace(head))
+			return "", fmt.Errorf("keine Freigabe von #%d in der Geschichte des States: nichts zurückzunehmen", n)
+		}
+		if out, err := g("revert", "--no-commit", "-m", "1", merge); err != nil {
+			files, _ := g("diff", "--name-only", "--diff-filter=U")
+			g("reset", "-q", "--hard", strings.TrimSpace(head))
+			journal.Append(env.Paths.Journal, journal.Entry{Actor: env.Actor, Verb: "rollback", Result: "red", Detail: fmt.Sprintf("#%d: %s", n, out)}) // git's words for the admin, never on a card
+			return "", conflict(ctx, env, id, n, merge, later, strings.Fields(files))
+		}
+		msg += fmt.Sprintf("rollback #%d\n", n) // one line each: again finds each
 	}
 	// secrets.age stays what it is: the services still there keep the
 	// secrets their data was made with
 	g("checkout", "HEAD", "--", "secrets.age")
-	if out, err := g("commit", "-q", "-m", fmt.Sprintf("rollback #%d", id)); err != nil {
-		g("revert", "--abort")
-		return "", fmt.Errorf("Rücknahme nicht gespeichert, git commit sagt: %s", out)
+	if out, err := g("commit", "-q", "-m", strings.TrimSpace(msg)); err != nil {
+		g("reset", "-q", "--hard", strings.TrimSpace(head))
+		journal.Append(env.Paths.Journal, journal.Entry{Actor: env.Actor, Verb: "rollback", Result: "red", Detail: fmt.Sprintf("#%d: %s", id, out)})
+		return "", fmt.Errorf("die Rücknahme von #%d ließ sich nicht speichern. Die Box bleibt, wie sie ist; was schiefging, steht im Journal", id)
 	}
 	unlock()
 	unlock = func() {}
@@ -358,13 +396,38 @@ func RevertProposal(ctx context.Context, env *cli.Env, st *state.State, id int, 
 			return "", err
 		}
 	}
-	if p, err := proposal.Get(cli.InboxDir(env), id); err == nil { // what came of it (#544)
-		p.Outcome, p.Settled = "rolled-back", time.Now().UTC()
-		proposal.Save(cli.InboxDir(env), p)
+	for _, n := range ids {
+		if p, err := proposal.Get(cli.InboxDir(env), n); err == nil { // what came of it (#544)
+			p.Outcome, p.Settled, p.Spaeter = "rolled-back", time.Now().UTC(), nil
+			proposal.Save(cli.InboxDir(env), p)
+		}
+	}
+	for _, n := range later {
+		with += fmt.Sprintf(", mit #%d", n)
 	}
 	subject := fmt.Sprintf("#%d zurückgenommen%s", id, with)
 	journal.Append(env.Paths.Journal, journal.Entry{Actor: env.Actor, Verb: "rollback", Result: "info", Detail: subject + " (" + merge[:8] + ")"})
 	return subject, nil
+}
+
+// conflict is why the revert of card n (id, or one of later) did not go through: the
+// approved cards after merge that changed the conflicting files, and those already
+// agreed to; without such a card, which file was changed after it.
+func conflict(ctx context.Context, env *cli.Env, id, n int, merge string, later []int, files []string) error {
+	out, _ := gitAs(ctx, env, append([]string{"log", "--first-parent", "--format=%s", merge + "..main", "--"}, files...)...)
+	more := slices.Clone(later)
+	for _, s := range strings.Split(out, "\n") {
+		var m int
+		if _, err := fmt.Sscanf(s, "approve #%d by ", &m); err == nil && m != id && !slices.Contains(more, m) {
+			more = append(more, m)
+		}
+	}
+	if len(more) == len(later) {
+		return fmt.Errorf("#%d lässt sich nicht zurücknehmen: %s wurde danach noch einmal geändert, nicht von einer Karte. Die Box bleibt, wie sie ist", n, cmp.Or(strings.Join(files, ", "), "eine Datei"))
+	}
+	slices.SortFunc(more, func(a, b int) int { return b - a })
+	ids := strings.ReplaceAll(strings.Trim(fmt.Sprint(more), "[]"), " ", " und #")
+	return &Spaeter{more, fmt.Sprintf("#%d lässt sich nicht allein zurücknehmen, weil #%s dieselbe Datei danach geändert %s", id, ids, map[bool]string{true: "hat", false: "haben"}[len(more) == 1])}
 }
 
 func gitAs(ctx context.Context, env *cli.Env, args ...string) (string, error) {

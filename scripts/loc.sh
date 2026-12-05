@@ -28,6 +28,11 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
+# 24,465: the Inbox's taps (owner 2026-12-05, a tap meant for the next card hit „Zurücknehmen“ on #740;
+# „Und zurücknehmen muss funktionieren!“; the raise under „Ja darfst du für die ganze Aktion“, as relayed to
+# this session): a decision sent without reloading the page, „Zurücknehmen“ in two steps, and a rollback that
+# conflicts with later cards offers to take them back too, in one commit, never git's words on a card.
+# The kernel at 24,389 on main, 24,464 with it.
 # 24,390: laib#1358, #1359, #1360 (owner 2026-12-04: „Laib muss sicher und stabil sein“; „Ja darfst du für
 # die ganze Aktion“): the relays tell, automat and messen left the kernel — their verb rows, MCP schemas,
 # card words, the door's stdin and 12-minute wait, and laib-haushalt's Bote and Homes keys in its unit.
@@ -148,7 +153,7 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # operator 3,303: ADR 0036: a choice card sent back with „nachdenken“ gets three times the steps on the same model (3 lines), the
 # card's proposals count as the ones a session filed (2 lines); 3,299 before, 3,302 with it, the cap one
 # above; owner approved 2026-11-28 („1+2 ja jetzt“)
-budget kernel 24390 cmd internal
+budget kernel 24465 cmd internal
 budget operator 3303 operator
 # the skills' scripts (#839): the deterministic steps that left the Operator's Go, Python run by
 # its runner, their own line so they are counted and not hidden in the Operator's; laibskill.py,

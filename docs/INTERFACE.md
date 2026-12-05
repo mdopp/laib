@@ -466,7 +466,12 @@ Arbeit davor fertig ist“, „sichert immich“, „startet immich“, „prüf
 immich läuft“; then „fertig“ (with „Zurücknehmen“ where it undoes something, #852) or „zurückgenommen, weil
 immich danach nicht richtig lief“. While something runs the page fetches
 the decided cards every 3 s and swaps each into its place; it never reloads
-as a whole. „Alle freigeben“ (two or more open cards) is one confirmation
+as a whole, also not for the tap itself (sent by script, owner 2026-12-05).
+A swapped card keeps at least the height it had, so nothing below it moves
+under a finger, and a button that moved anyway takes no tap for 600 ms.
+„Zurücknehmen“ asks first, in place („Wirklich zurücknehmen?“, „Nein“,
+„Ja, zurücknehmen“); a POST without `sicher=ja` takes nothing back and
+answers with the question as a page. „Alle freigeben“ (two or more open cards) is one confirmation
 page that names the cards; it approves exactly those, one after the other,
 each with its own run, so a red one is taken back alone.
 
@@ -830,7 +835,12 @@ the secrets their data was made with, services that leave the state lose
 theirs — and one apply follows. The Box page offers it as „Zurücknehmen“
 next to the last five freed proposals it undoes something for (#852: not a
 repair or the destroy tier); `/ready`'s `lastChange.reversible` is the same
-answer. `laib rollback <commit>` validates
+answer. When a later card changed the same file, the revert does not go
+through alone: the rollback fails in plain German naming the later cards
+(git's own words only in the journal), and the card offers „Zurück auf den
+Stand vor #17? Das nimmt auch #19 zurück.“; `laib rollback #17 #19` (the
+page's „Ja, alle zurücknehmen“) reverts all of them, newest first, in one
+commit and one apply (owner 2026-12-05). `laib rollback <commit>` validates
 the argument (`git rev-parse --verify --end-of-options`) and reverts a
 merge commit with `-m 1`. An approve merges in a temporary worktree: a
 conflict never reaches `main`, the merged result must load and render, and

@@ -66,7 +66,7 @@ func init() {
 		{Name: "skill", Tier: "read", MCP: true, Help: "list | enable <name> | pause <name> (humans only): the Operator's skills, active or paused (ADR 0023)", Run: mcp.Skill},
 		{Name: "operator", Tier: "apply", Help: "enable [--model alias] [--report-at 07:00] | disable | status (humans only)", Run: cmdOperator, Hands: []string{"human"}},
 		{Name: "logs", Tier: "read", MCP: true, Help: "journald for every unit of a service, or of Laib itself (laib, operator, notify, updates, haushalt, updater, backup), secrets redacted (--since 1h, --lines 200, --grep <re2> filters before the cut)", Run: cmdLogs},
-		{Name: "rollback", Tier: "apply", MCP: true, Help: "[<commit>]: revert the last (or a given) state commit and apply", Flags: []string{}, Run: inbox.Rollback},
+		{Name: "rollback", Tier: "apply", MCP: true, Help: "[<commit>] | #<card> [#<later card> …]: revert the last (or a given) state commit, or a card's approval, and apply; a card whose revert conflicts with later cards names them, and with them listed all are taken back in one commit (owner 2026-12-05)", Flags: []string{}, Run: inbox.Rollback},
 		{Name: "backup", Tier: "propose", MCP: true, Help: "[check]: restic snapshot of state, journal and declared data paths; check tests a restore", Flags: []string{}, Run: backup.Cmd},
 		{Name: "restore", Tier: "apply", MCP: true, Help: "<snapshot|latest> <service> | --box <snapshot|latest>: restore declared paths, then apply", Flags: []string{"--box"}, Run: backup.Restore},
 		{Name: "converge", Tier: "apply", MCP: true, Help: "[--force]: bring the box back to the state: re-apply drift, restart inactive units, within a budget", Flags: []string{"--force"}, Run: apply.Converge},

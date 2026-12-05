@@ -78,7 +78,7 @@ func placed(r *http.Request, env *cli.Env, all []*proposal.Proposal, taps map[in
 	for _, p := range all {
 		decision := taps[p.ID]
 		f, failed := failedTap(dir, p.ID)
-		failed = failed && decision == ""
+		failed = failed && decision == "" && len(p.Spaeter) == 0 // a rollback that conflicts: its card offers the way (owner 2026-12-05)
 		if onCard(all, p, decision) {
 			continue
 		}
@@ -98,7 +98,7 @@ func placed(r *http.Request, env *cli.Env, all []*proposal.Proposal, taps map[in
 		text, class, running := progress(p, decision, locked)
 		at := p.Decided
 		if w, ok := wishOf(env, p); ok && text == "fertig" { // what came of an approved wish (#978), and when
-			text, at = "Wunsch "+w.Status+strings.TrimSuffix(": "+w.Grund, ": "), maxTime(at, w.Am)
+			text, at = "Wunsch "+w.Status+strings.TrimSuffix(": "+w.Grund, ": "), slices.MaxFunc([]time.Time{at, w.Am}, time.Time.Compare)
 		}
 		recent := failed || time.Since(p.Decided) < 15*time.Minute
 		here := upHere(p)
@@ -141,13 +141,6 @@ func wishOf(env *cli.Env, p *proposal.Proposal) (inbox.Wish, bool) {
 	return inbox.Wish{}, false
 }
 
-func maxTime(a, b time.Time) time.Time {
-	if b.After(a) {
-		return b
-	}
-	return a
-}
-
 // decidedCard is a card as it ends (#686): what the box does now, then
 // what came of it; no decision buttons. here: in its place, with its
 // headline as an open card has it; else one line under „Zuletzt
@@ -170,8 +163,13 @@ func decidedCard(p *proposal.Proposal, all []*proposal.Proposal, domain, text, c
 	if p.Recomputed { // its branch no longer merged; laib applied its intent to the current main (#637)
 		b.WriteString("<span class=note>neu berechnet auf dem aktuellen Stand</span>")
 	}
-	if undo, _ := proposal.Undoing(p); text == "fertig" && undo { // what was approved can be taken back (#41), where that undoes something (#852)
-		b.WriteString(DecisionForm(p.ID, "rollback", "Zurücknehmen", ""))
+	if undo, _ := proposal.Undoing(p); text == "fertig" && undo && len(p.Spaeter) == 0 { // what was approved can be taken back (#41), where that undoes something (#852), never by one stray tap: it asks in place, without script on a page (owner 2026-12-05)
+		fmt.Fprintf(&b, `<form method=post action=/inbox/%d/rollback onsubmit="%s"><button onclick="const s=this.nextElementSibling;this.hidden=true;s.hidden=false;s.querySelectorAll('button').forEach(b=>b._t=Date.now());return false">Zurücknehmen</button><span class=sicher hidden><span class=frage>Wirklich zurücknehmen?</span><button type=button onclick="const s=this.parentNode;s.hidden=true;s.previousElementSibling.hidden=false;s.previousElementSibling._t=Date.now()">Nein</button><button name=sicher value=ja>Ja, zurücknehmen</button></span></form>`, p.ID, tap("wird zurückgenommen …"))
+	}
+	if len(p.Spaeter) > 0 && p.Outcome != "rolled-back" { // its rollback conflicts with later cards: all of them, or nothing (owner 2026-12-05)
+		mit, hat := strings.Trim(fmt.Sprint(p.Spaeter), "[]"), map[bool]string{true: "hat", false: "haben"}[len(p.Spaeter) == 1]
+		und := strings.ReplaceAll(mit, " ", " und #")
+		fmt.Fprintf(&b, `<form method=post action=/inbox/%d/rollback onsubmit="%s"><input type=hidden name=mit value="%s"><span class=frage>#%d lässt sich nicht allein zurücknehmen, weil #%s dieselbe Datei danach geändert %s. Zurück auf den Stand vor #%d? Das nimmt auch #%s zurück.</span><button type=button onclick="this.form.textContent='Bleibt, wie es ist.'">Nein</button><button name=sicher value=ja>Ja, alle zurücknehmen</button></form>`, p.ID, tap("wird zurückgenommen …"), mit, p.ID, und, hat, p.ID, und)
 	}
 	b.WriteString(wayButtons(all, p)) // a red run with data (#853): its two ways on, while they are open
 	if failed {
@@ -289,7 +287,7 @@ func card(r *http.Request, env *cli.Env, all []*proposal.Proposal, p *proposal.P
 		approve, inside = "<span class=muted>Freigeben unter Details</span>", "<div class=knoepfe>"+DecisionForm(p.ID, "approve", c.Approve, "")+"</div>"
 	}
 	fmt.Fprintf(b, `<div class=knoepfe>%s<button type=button aria-expanded=false onclick="const f=this.parentNode.nextElementSibling;f.hidden=false;this.setAttribute('aria-expanded','true');f.querySelector('input').focus()">Ablehnen</button></div>`, approve)
-	fmt.Fprintf(b, `<form class=nein method=post action=/inbox/%d/reject hidden onsubmit="const b=this.querySelector('button');b.disabled=true;b.textContent='wird abgelehnt …'"><input name=grund maxlength=200 placeholder="Warum nicht? (optional)" aria-label="Warum nicht? (optional)"><span class=knoepfe><button>Ablehnen bestätigen</button><button type=button onclick="this.form.hidden=true;this.form.previousElementSibling.lastChild.setAttribute('aria-expanded','false')">Abbrechen</button></span></form>`, p.ID)
+	fmt.Fprintf(b, `<form class=nein method=post action=/inbox/%d/reject hidden onsubmit="%s"><input name=grund maxlength=200 placeholder="Warum nicht? (optional)" aria-label="Warum nicht? (optional)"><span class=knoepfe><button>Ablehnen bestätigen</button><button type=button onclick="this.form.hidden=true;this.form.previousElementSibling.lastChild.setAttribute('aria-expanded','false')">Abbrechen</button></span></form>`, p.ID, tap("wird abgelehnt …"))
 	fmt.Fprintf(b, "<details><summary>Details</summary><p>%s</p>", html.EscapeString(c.RiskWhy))
 	if len(c.Changes) > 0 {
 		b.WriteString("<h3>Was sich ändert</h3><ul class=changes>")
