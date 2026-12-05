@@ -161,6 +161,13 @@ lease, with `measure.py`:
 
 So `presets.json` says 98304, and every Werkstatt worker on Qwen 4 sees
 that window (werkstatt `brett.py` `profil` reads it from llama's list).
+
+**Its MTP head drafts 2 tokens, not 4 (measured 2026-12-05).** With
+`draftMax 4` only about 43 % of the drafted tokens were accepted; with 2,
+about 74 %. Writing an 800-token answer (the same game prompt, thinking
+off) went from 56 to 64–67 t/s with no context before it, 48 to 50 t/s
+after 34k tokens and 35 to 44 t/s after 93k. The household's Qwen 3.6
+writes 45–49, 46 and 27 t/s on the same prompts with its drafter's 4.
 To measure again (another quant, another `nCpuMoe`): a proposal sets the
 `ctx`, take the full lease (`POST host.containers.internal:11435/api/model-lease
 {"model":"qwen4-35b-a3b","holder":"messung","ttl_s":1800}`, the voice's
