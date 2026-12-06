@@ -187,5 +187,20 @@ print(json.dumps(pruefen.code({"art": "code", "tests": ["assert T", "assert U[1]
 grep -q '"bestanden": "1/2"' <<<"$bewertet" && grep -q '"faelle": \["AssertionError' <<<"$bewertet" \
   || fail "the model test's scorer read the werkstatt token or did not run as arbeiter (#1402): $bewertet"
 echo "the model test scores a worker's answer as arbeiter, in a cell without the werkstatt hand (#1402)"
+# a model test card's session is summed up by the worker's wrapper as arbeiter, with the image's sitzung.py (#1407:
+# dev cannot open arbeiter's state.db, and a run crashed on it): a session in a fixture state.db, read the image's way
+auszug=$(podman exec -u arbeiter $W env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp /opt/hermes/src/.venv/bin/python -I -c '
+import importlib.machinery, importlib.util, json, os, sqlite3, tempfile
+l = importlib.machinery.SourceFileLoader("arbeiter", "/usr/local/bin/werkstatt-brett-arbeiter")
+a = importlib.util.module_from_spec(importlib.util.spec_from_loader("arbeiter", l)); l.exec_module(a)
+p = os.path.join(tempfile.mkdtemp(), "profiles", "qwen"); os.makedirs(p)
+c = sqlite3.connect(os.path.join(p, "state.db"))
+c.executescript("CREATE TABLE sessions (id, parent_session_id, model, model_config, started_at, ended_at, api_call_count, tool_call_count, input_tokens, output_tokens);"
+                "CREATE TABLE messages (session_id, role, content, tool_calls, reasoning, reasoning_content);"
+                "INSERT INTO sessions VALUES (\"s1\", NULL, \"m\", \"{}\", 1, 2, 3, 4, 5, 6);"); c.commit()
+print(json.dumps([a.auszug_lesen({"HERMES_HOME": p}, "s1"), a.auszug_lesen({"HERMES_HOME": p + "x"}, "s1")]))')
+grep -q '"zuege": 3' <<<"$auszug" && grep -q '"unbekannt": "OperationalError: unable to open database file"' <<<"$auszug" \
+  || fail "the worker's wrapper does not sum up a model test card's session in the image (#1407): $auszug"
+echo "a model test card's session is summed up as arbeiter; a missing one is unknown, not a crash (#1407)"
 echo "the workers' uid cannot read the werkstatt hand; they speak as arbeiter (#1402)"
 echo "werkstatt boot test ok: the home, the session and the host key survived a restart and an image update"

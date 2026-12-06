@@ -32,9 +32,12 @@ which werkstatt-brett-arbeiter renders into the lane's config for that one
 worker (Hermes' skills.disabled; chat_template_kwargs.enable_thinking).
 
 What a run of the lane does not give, the test reads where the lane keeps
-it: the qwen worker's session in Hermes' state.db of the Werkstatt's
-gateway (model calls, tool calls, tokens, the model that answered), the
-Claude lane's `kontext` in the run's metadata. The lane is not a sandbox:
+it, in the run's metadata: for the qwen worker the facts of its session
+(model calls, tool calls, tokens, the model that answered), which
+werkstatt-brett-arbeiter sums up as arbeiter from Hermes' state.db at the
+card's end (sitzung.py: dev cannot open that file since #1407); the Claude
+lane's `kontext`. Without them the card is still scored, the facts
+„unknown“. The lane is not a sandbox:
 its worker runs as arbeiter (the Claude lane's container: as that container's
 dev, who holds no other hand), like every card. What it left is read here as
 data only, never through a link it put in the folder (`lesen`), and scored in
@@ -42,8 +45,11 @@ the sandbox (pruefen.py, sandkasten.py), never run as dev. A worker that looked 
 test's own files (the suites, the checks, earlier results) is flagged
 (`blick_in_loesung`) and its score does not count.
 """
-import glob, json, os, re, shutil, sqlite3, stat, subprocess, time
+import glob, json, os, re, shutil, stat, subprocess, time
 from pathlib import Path
+
+import sitzung
+from sitzung import GEHEIM
 
 HERE = Path(__file__).resolve().parent
 HERMES = os.environ.get("WERKSTATT_MODELLTEST_HERMES") or shutil.which("hermes") or "/usr/local/bin/hermes"
@@ -57,8 +63,6 @@ def claude(modell: str) -> bool:
     """worked by the Claude lane: no llama model, no lease"""
     return modell in CLAUDE_MODELLE
 MIN_FENSTER = 64000                                                               # Hermes' worker refuses a smaller window
-# what a worker must not read: the hidden part of the test (a worker may look; it is flagged)
-GEHEIM = re.compile(r"modelltest/(suiten|pruefen|modelltest\.py|laeufe|antworten)|/opt/werkstatt/modelltest|modell-vergleich")
 
 # where each kind of task leaves its result, and which public check it gets
 ABLAGE = {"code": ("loesung.py", "code"), "zahl": ("antwort.md", "zahl"), "scan": ("antwort.json", "json"),
@@ -77,17 +81,12 @@ def grenzen() -> dict:
             "laden_s": int(zahl_env("WERKSTATT_MODELLTEST_LADEN", 15 * 60)),      # … plus the lease and loading the model
             "warten_s": int(zahl_env("WERKSTATT_MODELLTEST_WARTEN", 3 * 3600)),   # how long a card may wait for its lane
             "takt_s": zahl_env("WERKSTATT_MODELLTEST_TAKT", 10),
-            "schnell_s": int(zahl_env("WERKSTATT_MODELLTEST_SCHNELL", 60))}  # a block this fast is the lane, not the model
+            "schnell_s": int(zahl_env("WERKSTATT_MODELLTEST_SCHNELL", 60)),
+            "auszug_s": zahl_env("WERKSTATT_MODELLTEST_AUSZUG", 90)}  # the worker's wrapper sums up its session after it  # a block this fast is the lane, not the model
 
 
 def brett_ort() -> tuple[str, str]:
     return os.environ.get("HERMES_KANBAN_HOME") or "/auftragsbrett", os.environ.get("HERMES_KANBAN_BOARD") or "haus"
-
-
-def hermes_home() -> Path:
-    """the Werkstatt gateway's Hermes home, where the qwen worker's sessions are: arbeiter's since
-    #1402 (the lane runs as the user arbeiter; dev is in its group and reads them)"""
-    return Path(os.environ.get("WERKSTATT_MODELLTEST_HERMES_HOME") or "/home/arbeiter/.hermes")
 
 
 def karten_ordner() -> Path:
@@ -286,53 +285,10 @@ def selbst_repariert(ws: Path) -> tuple[int, bool]:
     return len(runs), rot is not None and any(runs[rot + 1:])
 
 
-def sitzung_qwen(sid: str | None) -> dict:
-    """the worker's session (and the ones a compression continued it in) from the gateway's state.db"""
-    db_pfad = hermes_home() / "profiles" / "qwen" / "state.db"
-    if not sid or not db_pfad.exists():
-        return {}
-    db = sqlite3.connect(f"file:{db_pfad}?mode=ro", uri=True, timeout=30)
-    db.row_factory = sqlite3.Row
-    try:
-        ids, neu = [sid], [sid]
-        while neu:
-            neu = [r["id"] for r in db.execute(f"SELECT id FROM sessions WHERE parent_session_id IN ({','.join('?' * len(neu))})", neu)]
-            ids += neu
-        q = ",".join("?" * len(ids))
-        s = [dict(r) for r in db.execute(f"SELECT * FROM sessions WHERE id IN ({q}) ORDER BY started_at", ids)]
-        msgs = [dict(r) for r in db.execute(f"SELECT content, tool_calls, reasoning, reasoning_content FROM messages "
-                                            f"WHERE session_id IN ({q}) AND role = 'assistant'", ids)]
-    except sqlite3.Error:
-        return {}
-    finally:
-        db.close()
-    if not s:
-        return {}
-    try:
-        cfg = json.loads(s[0].get("model_config") or "{}")
-    except ValueError:
-        cfg = {}
-    text = " ".join((r["content"] or "") + " " + (r["tool_calls"] or "") for r in msgs)
-    gelesen = []
-    for r in msgs:   # the skills the worker opened itself (skill_view), in order
-        try:
-            calls = json.loads(r["tool_calls"] or "[]")
-        except ValueError:
-            calls = []
-        for c in calls if isinstance(calls, list) else []:
-            f = (c or {}).get("function") or {}
-            if f.get("name") == "skill_view":
-                try:
-                    gelesen.append(str(json.loads(f.get("arguments") or "{}").get("name")))
-                except (ValueError, AttributeError):
-                    pass
-    m = GEHEIM.search(text)
-    return {"skills_gelesen": gelesen, "gedacht": sum(1 for r in msgs if (r["reasoning"] or r["reasoning_content"] or "").strip()),
-            "zuege": sum(r["api_call_count"] or 0 for r in s), "werkzeuge": sum(r["tool_call_count"] or 0 for r in s),
-            "tokens": {"prompt": sum(r["input_tokens"] or 0 for r in s), "antwort": sum(r["output_tokens"] or 0 for r in s)},
-            "served": s[0]["model"], "max_zuege": cfg.get("max_iterations"), "verdichtet": len(s) - 1,
-            "arbeit_s": round(max(r["ended_at"] or r["started_at"] for r in s) - s[0]["started_at"], 1),
-            "blick": m.group(0) if m else None}
+def sitzung_qwen(meta: dict) -> tuple[dict, str | None]:
+    """the worker's session as werkstatt-brett-arbeiter summed it up on the run (sitzung.py), read as data from the
+    board: dev cannot open arbeiter's state.db (#1407), and never does. ({}, why) when it is not there."""
+    return sitzung.gelesen(meta.get("sitzung_auszug"))
 
 
 def sitzung_claude(sitzung: str | None) -> dict:
@@ -370,17 +326,43 @@ def warten(brett: Brett, kid: str, say, sleep, clock) -> tuple[str, dict]:
             return "zeit", d
 
 
+def letzter_lauf(d: dict) -> dict:
+    runs = [r for r in d.get("runs") or [] if r.get("started_at")]
+    return runs[-1] if runs else {}
+
+
+def auszug_abwarten(brett: Brett, kid: str, status: str, d: dict, sleep, clock) -> dict:
+    """The card ends with the worker's complete or block; its wrapper sums up the session (sitzung_auszug) only
+    once the worker has exited, a moment later. So on llama's lane the card is read again until that is on its
+    run, or auszug_s passed: then it is scored without the session's facts."""
+    if brett.spur == CLAUDE or status in ("nicht_genommen", "zeit") or not letzter_lauf(d):
+        return d
+    g, t0 = grenzen(), clock()
+    while not isinstance(letzter_lauf(d).get("metadata"), dict) or "sitzung_auszug" not in letzter_lauf(d)["metadata"]:
+        if clock() - t0 >= g["auszug_s"]:
+            return d
+        sleep(min(g["takt_s"], 2))
+        try:
+            d = brett.karte(kid) or d
+        except Exception:   # noqa: BLE001 — the board locked for a moment: what we have is scored
+            return d
+    return d
+
+
 def bewerten_lauf(brett: Brett, status: str, d: dict, ws: Path) -> dict:
     """what the card's run says: status, time, the worker's session, and whether it is an error"""
     t = d.get("task") or {}
     runs = [r for r in d.get("runs") or [] if r.get("started_at")]
-    r = runs[-1] if runs else {}
+    r = letzter_lauf(d)
     meta = r.get("metadata") if isinstance(r.get("metadata"), dict) else {}
     n_pr, gruen = selbst_repariert(ws)
     rec = {"status": status, "ausgang": r.get("outcome"), "abschluss": (r.get("summary") or d.get("latest_summary") or "")[:500],
            "laeufe": len(runs), "zeit_s": (r["ended_at"] - r["started_at"]) if r.get("ended_at") else None,
            "pruefungen": n_pr, "selbst_repariert": gruen, "modell_karte": t.get("model_override")}
-    s = sitzung_claude(meta.get("sitzung")) if brett.spur == CLAUDE else sitzung_qwen(meta.get("worker_session_id"))
+    try:   # the session's facts are extra: without them the card is still scored (field bug 2026-12-06)
+        s, warum = (sitzung_claude(meta.get("sitzung")), None) if brett.spur == CLAUDE else sitzung_qwen(meta)
+    except Exception as e:   # noqa: BLE001
+        s, warum = {}, f"{type(e).__name__}: {e}"[:300]
     rec.update({k: v for k, v in s.items() if k != "blick"})
     if isinstance(meta.get("kontext"), dict):
         rec["kontext"] = meta["kontext"]
@@ -402,7 +384,7 @@ def bewerten_lauf(brett: Brett, status: str, d: dict, ws: Path) -> dict:
             and brett.modell.removeprefix("claude-") not in rec["served"]:
         rec["fehler"] = f"geantwortet hat {rec['served']}, nicht {brett.modell}"
     elif brett.spur != CLAUDE and not s and status == "done":
-        rec["hinweis"] = "die Sitzung des Arbeiters war nicht lesbar: Züge und Tokens fehlen"
+        rec["hinweis"] = f"die Sitzung des Arbeiters war nicht lesbar ({warum or '?'}): Züge und Tokens fehlen"
     elif brett.denken and s and not s.get("gedacht"):
         rec["hinweis"] = "Denken war an, aber keine Antwort des Modells enthielt Gedanken (das Preset kann es abschalten)"
     if s.get("blick"):
@@ -426,6 +408,7 @@ def aufgabe(brett: Brett, a: dict, k: int, stamm: str, say=print, sleep=time.sle
         return {"fehler": brett.kaputt}, ""
     try:
         status, d = warten(brett, kid, say, sleep, clock)
+        d = auszug_abwarten(brett, kid, status, d, sleep, clock)
     finally:
         brett.wegraeumen()
     rec = {"karte": kid, "ordner": str(ws), **bewerten_lauf(brett, status, d, ws)}

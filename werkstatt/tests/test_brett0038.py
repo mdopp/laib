@@ -7,7 +7,7 @@ worker on the card's own model, waits for it (never the household's instead), an
 ends a run the worker left open; laib-kontext (brett_kontext.py) writes how
 full the card's context is. Against Hermes' own board, dispatcher and
 notifier: test_brett_hermes0038.py."""
-import importlib.util, json, os, re, sqlite3, stat, tempfile, types, unittest
+import contextlib, importlib.util, json, os, re, sqlite3, stat, tempfile, types, unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
@@ -400,6 +400,61 @@ class Bekommen(unittest.TestCase):
         self.assertIn("Nächster Schritt", text)
         self.assertIn("Fehler 3", arbeiter.ending(3))
         self.assertIn("Sprachmodell nicht antwortete", arbeiter.ending(75))   # measured: a worker whose model is gone exits 75
+
+
+class Ende(unittest.TestCase):
+    """finish(): the gauge and, on a card of the model test, the worker's session summed up as arbeiter
+    (sitzung_auszug); whatever cannot be read is „unknown“ and the card's end goes on (field bug 2026-12-06)"""
+
+    def board(self, d, autor, meta):
+        db = os.path.join(d, "kanban.db")
+        c = sqlite3.connect(db)
+        c.execute("CREATE TABLE task_runs (id INTEGER PRIMARY KEY, metadata TEXT)")
+        c.execute("INSERT INTO task_runs VALUES (7, ?)", (json.dumps(meta),))
+        c.commit()
+        c.close()
+        task = types.SimpleNamespace(id="t_1", status="done", current_run_id=7, created_by=autor)
+
+        @contextlib.contextmanager
+        def txn(conn):
+            yield
+            conn.commit()
+        kb = types.SimpleNamespace(get_task=lambda conn, tid: task, write_txn=txn)
+
+        def connect():
+            c = sqlite3.connect(db)
+            c.row_factory = sqlite3.Row
+            return c
+        return kb, connect, db
+
+    def meta(self, db):
+        return json.loads(sqlite3.connect(db).execute("SELECT metadata FROM task_runs WHERE id = 7").fetchone()[0])
+
+    def test_an_unreadable_session_is_unknown_and_the_gauge_still_written(self):
+        with tempfile.TemporaryDirectory() as d:
+            prof = Path(d) / "hermes" / "profiles" / "qwen"
+            prof.mkdir(parents=True)
+            (prof / "state.db").write_bytes(b"")
+            (prof / "state.db").chmod(0)
+            (prof / "state.db").unlink() if os.geteuid() == 0 else None   # root reads anything: then it is gone
+            kb, connect, db = self.board(d, "modelltest", {"worker_session_id": "s1", "sitzung_auszug": {"zuege": 1}})
+            env = {"HERMES_HOME": str(prof), "BRETT_MODELLTEST": str(HERE / "modelltest")}
+            self.assertFalse(arbeiter.finish(kb, connect, "t_1", "7", 0, {"benutzt": 1}, lambda sid: arbeiter.auszug_lesen(env, sid)))
+            meta = self.meta(db)
+            self.assertEqual(meta["kontext"], {"benutzt": 1})
+            self.assertIn("unable to open database file", meta["sitzung_auszug"]["unbekannt"])   # the worker's own is gone
+            self.assertEqual(meta["worker_session_id"], "s1")
+
+    def test_only_the_model_tests_cards_and_never_an_exception(self):
+        with tempfile.TemporaryDirectory() as d:
+            kb, connect, db = self.board(d, "owner", {"worker_session_id": "s1"})
+            arbeiter.finish(kb, connect, "t_1", "7", 0, None, lambda sid: self.fail("a household card's session was read"))
+            self.assertEqual(self.meta(db), {"worker_session_id": "s1"})
+        with tempfile.TemporaryDirectory() as d:   # a home without a state.db: unknown, said why
+            a = arbeiter.auszug_lesen({"BRETT_MODELLTEST": d, "HERMES_HOME": d}, "s1")
+            self.assertIn("unable to open database file", a["unbekannt"])
+        self.assertEqual(arbeiter.state_db({"HERMES_HOME": "/h/.hermes/profiles/qwen"}), Path("/h/.hermes/profiles/qwen/state.db"))
+        self.assertEqual(arbeiter.state_db({"HERMES_HOME": "/h/.hermes"}), Path("/h/.hermes/profiles/qwen/state.db"))
 
 
 class Kontext(unittest.TestCase):
