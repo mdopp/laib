@@ -110,6 +110,7 @@ COPY laibctl.py /usr/local/bin/laib
 # werkstatt messen and werkstatt automat (laib#1359, #1358): Homes and the Bote's Automat, each with its own key
 COPY werkstattctl.py /usr/local/bin/werkstatt
 # werkstatt modelltest (owner 2026-12-05): the local models' suites, their checks and the game's browser check
+# and the sandbox their checks run a worker's answer in, as arbeiter (sandkasten.py, the entrypoint starts it)
 COPY modelltest /opt/werkstatt/modelltest
 COPY autoloop.py /opt/werkstatt/autoloop.py
 COPY claudelane.py /opt/werkstatt/claudelane.py

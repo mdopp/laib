@@ -174,6 +174,20 @@ class TheEntrypoint(unittest.TestCase):
         self.assertIn('"/run/arbeiter/brett.env"', (HERE / "brett.py").read_text(), "the gateway reads dev's copy")
         self.assertIn('"/run/arbeiter/brett.env"', (HERE / "brett_arbeiter.py").read_text(), "a worker reads dev's copy")
 
+    def test_the_model_test_s_sandbox_runs_as_arbeiter_with_an_empty_environment(self):
+        # #1402's open point: a worker's answer is scored in the sandbox, which runs as arbeiter, never as dev
+        entry = (HERE / "entrypoint.sh").read_text()
+        start = [l for l in entry.splitlines() if "sandkasten.py dienen" in l and not l.lstrip().startswith("#")]
+        self.assertEqual(len(start), 1, start)
+        self.assertIn("setpriv --reuid=arbeiter --regid=arbeiter --clear-groups --no-new-privs", start[0])
+        launch = entry[entry.rindex("env -i", 0, entry.index("sandkasten.py dienen")):entry.index("sandkasten.py dienen")]
+        self.assertNotIn("su ", launch)
+        self.assertIn("chown arbeiter:arbeiter /run/sandkasten && chmod 750 /run/sandkasten", entry)
+        pruefen = (HERE / "modelltest" / "pruefen.py").read_text()
+        self.assertNotIn("sys.executable", pruefen, "the scorer starts an interpreter of its own, as dev")
+        self.assertNotIn("sqlite3.connect", pruefen.split('SQL_LAUF = """')[0] + pruefen.split('SQL_LAUF = """')[1].split('"""', 1)[1],
+                         "the model's SQL runs in dev's process")
+
 
 if __name__ == "__main__":
     unittest.main()

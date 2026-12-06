@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent.parent          # werkstatt/
 ROOT = HERE.parent
 TPL = ROOT / "templates" / "werkstatt"
 # the entrypoint's absolute paths, moved under a temp root
-PATHS = ("/home/dev", "/run/laib", "/run/arbeiter", "/home/arbeiter", "/auftragsbrett", "/werkstatt-wissen", "/var/lib/werkstatt-status",
+PATHS = ("/home/dev", "/run/laib", "/run/arbeiter", "/run/sandkasten", "/opt/werkstatt/modelltest", "/home/arbeiter", "/auftragsbrett", "/werkstatt-wissen", "/var/lib/werkstatt-status",
          "/etc/profile.d", "/etc/ssh/keys", "/opt/werkstatt/home-seed", "/usr/sbin/sshd")
 SECRETS = {"CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat01-canary241", "LAIB_TOKEN": "lb_canary241",
            "WERKSTATT_GIT_TOKEN": "github_pat_canary241", "WERKSTATT_SSH_PASSWORD": "pw-canary241"}

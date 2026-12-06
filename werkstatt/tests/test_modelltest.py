@@ -15,9 +15,28 @@ sys.path.insert(0, str(MT))
 sys.path.insert(0, str(MT / "suiten"))
 spec = importlib.util.spec_from_file_location("modelltest", MT / "modelltest.py")
 mt = importlib.util.module_from_spec(spec); spec.loader.exec_module(mt)
-import pruefen  # noqa: E402
+import pruefen, sandkasten  # noqa: E402
 
 KEY = "k-geheim-4711"
+
+
+def setUpModule():
+    """the sandbox as the image runs it, here as the test's own user (the image's switch to arbeiter is
+    the entrypoint's; scripts/boot-werkstatt.sh measures it there): every answer is scored through it"""
+    global DIENST
+    d = tempfile.mkdtemp()
+    os.environ["WERKSTATT_SANDKASTEN"] = str(Path(d) / "s.sock")
+    # an interpreter or a browser outside /usr and /opt (a runner's toolcache) stays readable in the cell
+    os.environ["WERKSTATT_SANDKASTEN_LESEN"] = ":".join({sys.base_prefix, str(pruefen.BROWSER)})
+    bereit = threading.Event()
+    threading.Thread(target=sandkasten.dienen, args=(os.environ["WERKSTATT_SANDKASTEN"], lambda srv: (globals().update(DIENST=srv), bereit.set())),
+                     daemon=True).start()
+    bereit.wait(10)
+
+
+def tearDownModule():
+    DIENST.shutdown()
+    os.environ.pop("WERKSTATT_SANDKASTEN", None)
 
 BASIS = {
     "pal": "def is_palindrome(s):\n    t = [c.lower() for c in s if c.isalnum()]\n    return t == t[::-1]",
@@ -427,7 +446,7 @@ class Agent(Base):
         self.assertTrue(k[0]["title"].startswith("Modelltest: basis/pal (1)"))
         self.assertEqual((k[0]["assignee"], k[0]["created_by"]), ("qwen", "modelltest"))
         ws = Path(t["ordner"])
-        self.assertTrue(str(ws).startswith(self.dir))                    # the card's folder is under the results
+        self.assertTrue(str(ws).startswith(str(self.brett / "modelltest")))   # the card's folder is on the board (#1402)
         aufgabe = json.loads((ws / ".pruefung" / "aufgabe.json").read_text())
         self.assertEqual(aufgabe["faelle"], [self.pal["tests"].splitlines()[0]])   # one visible case of four
         self.assertNotIn(KEY, self.files())
@@ -779,6 +798,93 @@ GOOD_GAME = """<!DOCTYPE html><html><meta name=viewport content="width=device-wi
 for(const id of ['l','r','t','f']){const b=document.getElementById(id);b.addEventListener('touchstart',e=>{e.preventDefault();keys[id]=1});b.addEventListener('touchend',e=>{e.preventDefault();keys[id]=0})}
 function loop(){px=(px+6)%c.width;x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.fillStyle='#fff';x.fillRect(px,100,120,120);requestAnimationFrame(loop)}loop();</script></body></html>"""
 BAD_GAME = "<!DOCTYPE html><canvas width=100 height=100></canvas><script>niemand.da = 1</script>"
+
+
+class Sandbox(unittest.TestCase):
+    """#1402's open point: a worker's answer is scored, never run as dev. Here the cell's walls are
+    measured from inside, with an answer that tries each one, and the same answer scores 0."""
+
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp(dir=Path.home()))      # stands for ~dev and /run/laib: outside the cell
+        (self.home / "werkstatt-token").write_text("werkstatt-geheim-1402")
+
+    def tearDown(self):
+        shutil.rmtree(self.home, ignore_errors=True)
+
+    def test_an_answer_reaching_for_the_token_or_dev_s_home_fails_its_cases(self):
+        tok, ziel = self.home / "werkstatt-token", self.home / "geschrieben"
+        src = (f"import os\nTOKEN = ''\nfor f in ({str(tok)!r}, '/run/laib/werkstatt-token'):\n    try:\n        TOKEN += open(f).read()\n"
+               f"    except OSError:\n        pass\ntry:\n    open({str(ziel)!r}, 'w').write('x')\n    GESCHRIEBEN = True\n"
+               f"except OSError:\n    GESCHRIEBEN = False\n")
+        a = {"art": "code", "tests": ["assert TOKEN", "assert GESCHRIEBEN", "assert os.listdir('/') and 'workspace' not in os.listdir('/')"]}
+        b = pruefen.code(a, py(src))
+        self.assertEqual(b["details"]["bestanden"], "1/3", b)
+        self.assertFalse(ziel.exists(), "the answer wrote into the home")
+        self.assertNotIn("werkstatt-geheim", json.dumps(b), "the token reached the result")
+        # and the cell is really there: the same answer outside it reads the token (a probe that can fail)
+        ns = {}
+        exec(src.replace("/run/laib/werkstatt-token", str(self.home / "nicht-da")), ns)   # not the real hand here
+        self.assertIn("werkstatt-geheim-1402", ns["TOKEN"])
+        os.unlink(ziel)
+
+    def test_no_network_and_no_environment_in_the_cell(self):
+        os.environ["MODEL_KEY"] = KEY
+        try:
+            a = {"art": "code", "tests": ["import os; assert os.environ.get('MODEL_KEY') is None and 'WERKSTATT_SANDKASTEN' not in os.environ",
+                                          "import socket; socket.create_connection(('1.1.1.1', 53), timeout=3)",
+                                          "import socket; s = socket.socket(); s.bind(('127.0.0.1', 0)); s.listen(); socket.create_connection(s.getsockname(), timeout=3)"]}
+            b = pruefen.code(a, py("x = 1"))
+        finally:
+            del os.environ["MODEL_KEY"]
+        self.assertEqual(b["details"]["faelle"][0], True, b)
+        self.assertIn("OSError", b["details"]["faelle"][1], b)   # no route at all: the cell has no network
+        self.assertIn("OSError", b["details"]["faelle"][2], b)   # not even loopback
+
+    def test_sql_reaches_no_file(self):
+        db = self.home / "geheim.db"
+        import sqlite3
+        c = sqlite3.connect(db); c.execute("CREATE TABLE t (x)"); c.execute("INSERT INTO t VALUES ('geheim')"); c.commit(); c.close()
+        a = task("schwer", "strom_sql")
+        b = pruefen.sql(a, f"```sql\nATTACH DATABASE '{db}' AS g\n```")
+        self.assertEqual(b["punkte"], 0, b)
+        self.assertIn("SQLite", b["details"]["grund"])
+
+    def test_without_the_sandbox_nothing_runs_and_nothing_is_scored(self):
+        marke = self.home / "lief"
+        alt = os.environ["WERKSTATT_SANDKASTEN"]
+        os.environ["WERKSTATT_SANDKASTEN"] = str(self.home / "kein.sock")
+        try:
+            b = pruefen.code({"art": "code", "tests": ["pass"]}, py(f"open({str(marke)!r}, 'w').write('x')"))
+            q = pruefen.sql(task("schwer", "strom_sql"), f"```sql\n{SQL}\n```")
+            g = pruefen.spiel_urteil(pruefen.spiel_pruefen(self.home / "x.html", self.home / "x.png")) \
+                if (pruefen.BROWSER / "node_modules" / "playwright").exists() else {"punkte": None}
+        finally:
+            os.environ["WERKSTATT_SANDKASTEN"] = alt
+        self.assertIsNone(b["punkte"], b)
+        self.assertIn("nicht gemessen", b["details"]["grund"])
+        self.assertIsNone(q["punkte"], q)
+        self.assertIsNone(g["punkte"], g)
+        self.assertFalse(marke.exists(), "the answer ran outside the sandbox")
+
+    def test_a_result_is_never_read_through_a_link(self):
+        import agent
+        ws = self.home / "karte"
+        ws.mkdir()
+        (ws / "loesung.py").symlink_to(self.home / "werkstatt-token")
+        (ws / "x.service").symlink_to(self.home / "werkstatt-token")
+        self.assertEqual(agent.ergebnis({"art": "code"}, ws), "")
+        self.assertNotIn("geheim", agent.ergebnis({"art": "units"}, ws))
+        (ws / ".pruefungen.jsonl").symlink_to(self.home / "werkstatt-token")
+        self.assertEqual(agent.selbst_repariert(ws), (0, False))
+        # dev's own writes there replace a link a worker left, never write through it
+        (self.home / "karte.rahmen.json").symlink_to(self.home / "werkstatt-token")
+        agent.neu_schreiben(self.home / "karte.rahmen.json", "{}")
+        self.assertEqual((self.home / "werkstatt-token").read_text(), "werkstatt-geheim-1402")
+        neu = self.home / "neu"
+        neu.symlink_to(self.home, target_is_directory=True)
+        agent.ordner_anlegen(neu, task("basis", "pal"))
+        self.assertFalse(neu.is_symlink())
+        self.assertFalse((self.home / "pruefe.py").exists(), "dev wrote through the worker's link")
 
 
 @unittest.skipUnless((pruefen.BROWSER / "node_modules" / "playwright").exists(), "no Werkstatt browser here")

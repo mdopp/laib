@@ -5,12 +5,17 @@ Bewertung {punkte 0..1, wie, details}; one that could not measure says so
 with punkte None and its reason, never a zero (a probe that cannot run is
 no wrong answer).
 
-Code runs with `python -I` in an empty folder with an empty environment
-(no MODEL_KEY, no token) and a time limit; it is not cut off from the
-network: the sandbox keeps a model's code from the keys, not from the LAN."""
-import json, os, re, shlex, sqlite3, subprocess, sys, tempfile
+What the model wrote and a machine runs (its Python, its SQL, its game page
+in Chromium) runs only in the sandbox (sandkasten.py): as arbeiter, never as
+dev, without network, in an empty folder with an empty environment and a time
+limit, with nothing of /run/laib, dev's home or /workspace in sight. No
+sandbox: „nicht gemessen“, never a run as dev. Here the answer is only read as
+data (parsed, matched, handed to the judge as text)."""
+import json, os, re, shlex, subprocess, tempfile
 from datetime import date
 from pathlib import Path
+
+from sandkasten import NichtGemessen, ausfuehren
 
 MASCHINE, RICHTER = "maschine", "richter"
 HERE = Path(__file__).resolve().parent
@@ -62,19 +67,15 @@ print("@@ERGEBNIS@@" + _j.dumps(_r))
 
 
 def python_lauf(src: str, faelle: list[str], zeit: int = CODE_ZEIT) -> tuple[list, str]:
-    """runs src, then each case; (per case True or the error, the run's own error)"""
-    with tempfile.TemporaryDirectory() as d:
-        f = Path(d) / "loesung.py"
-        f.write_text(src + "\n\n" + HARNESS % (faelle,))
-        try:
-            p = subprocess.run([sys.executable, "-I", str(f)], cwd=d, env={"PATH": "/usr/bin:/bin", "HOME": d, "LANG": "C.UTF-8"},
-                               capture_output=True, text=True, timeout=zeit)
-        except subprocess.TimeoutExpired:
-            return [False] * len(faelle), f"Zeitlimit {zeit} s"
-    for line in reversed(p.stdout.splitlines()):
+    """runs src, then each case, in the sandbox; (per case True or the error, the run's own error).
+    NichtGemessen when there is no sandbox."""
+    p = ausfuehren(["python3", "-I", "loesung.py"], {"loesung.py": src + "\n\n" + HARNESS % (faelle,)}, zeit)
+    if p["zeitlimit"]:
+        return [False] * len(faelle), f"Zeitlimit {zeit} s"
+    for line in reversed(p["stdout"].splitlines()):
         if line.startswith("@@ERGEBNIS@@"):
             return json.loads(line[len("@@ERGEBNIS@@"):]), ""
-    return [False] * len(faelle), (p.stderr.strip().splitlines() or ["ohne Ausgabe"])[-1][:300]
+    return [False] * len(faelle), (p["stderr"].strip().splitlines() or ["ohne Ausgabe"])[-1][:300]
 
 
 def code(a: dict, antwort: str, **_) -> dict:
@@ -82,7 +83,10 @@ def code(a: dict, antwort: str, **_) -> dict:
     if not srcs:
         return bewertung(0, MASCHINE, grund="kein Python-Block in der Antwort")
     faelle = a["tests"] if isinstance(a["tests"], list) else [a["tests"]]
-    erg, fehler = python_lauf(srcs[-1], faelle)
+    try:
+        erg, fehler = python_lauf(srcs[-1], faelle)
+    except NichtGemessen as e:
+        return bewertung(None, MASCHINE, grund=f"nicht gemessen: {e}")
     ok = sum(1 for e in erg if e is True)
     return bewertung(ok / len(faelle), MASCHINE, bestanden=f"{ok}/{len(faelle)}", faelle=erg, **({"fehler": fehler} if fehler else {}))
 
@@ -218,20 +222,40 @@ def units(a: dict, antwort: str, **_) -> dict:
 
 # --- SQL --------------------------------------------------------------------
 
+# in the sandbox: the task's schema, then the model's one statement, read-only; the rows as JSON
+SQL_LAUF = """import json, sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript(open("schema.sql").read())
+db.execute("PRAGMA query_only = 1")
+try:
+    rows = [[v if v is None or isinstance(v, (int, float, str)) else str(v) for v in r]
+            for r in db.execute(open("abfrage.sql").read()).fetchall()]
+except (sqlite3.Error, sqlite3.Warning) as e:
+    print(json.dumps({"fehler": str(e)}))
+else:
+    print(json.dumps({"zeilen": rows}))
+"""
+
+
 def sql(a: dict, antwort: str, **_) -> dict:
     srcs = bloecke(antwort, ("sql", "sqlite"))
     if not srcs:
         return bewertung(0, MASCHINE, grund="kein SQL-Block")
     q = srcs[-1].strip().rstrip(";").strip()
-    db = sqlite3.connect(":memory:")
     try:
-        db.executescript(a["schema"])
-        db.execute("PRAGMA query_only = 1")
-        rows = [list(r) for r in db.execute(q).fetchall()]
-    except (sqlite3.Error, sqlite3.Warning) as e:
-        return bewertung(0, MASCHINE, grund=f"SQLite: {e}")
-    finally:
-        db.close()
+        p = ausfuehren(["python3", "-I", "sql.py"], {"sql.py": SQL_LAUF, "schema.sql": a["schema"], "abfrage.sql": q}, CODE_ZEIT)
+        if p["zeitlimit"]:
+            return bewertung(0, MASCHINE, grund=f"SQLite: Zeitlimit {CODE_ZEIT} s")
+        out = json.loads((p["stdout"].strip().splitlines() or ["{}"])[-1])
+    except NichtGemessen as e:
+        return bewertung(None, MASCHINE, grund=f"nicht gemessen: {e}")
+    except ValueError:
+        out = {}
+    if "fehler" in out:
+        return bewertung(0, MASCHINE, grund=f"SQLite: {out['fehler']}")
+    if "zeilen" not in out:
+        return bewertung(None, MASCHINE, grund="nicht gemessen: die Abfrage lief nicht zu Ende: " + p["stderr"].strip()[-300:])
+    rows = out["zeilen"]
 
     def rund(rs):
         return [[round(v, 1) if isinstance(v, float) else v for v in r] for r in rs]
@@ -292,20 +316,29 @@ def fakten(a: dict, antwort: str, **_) -> dict:
 # --- the game, in the headless browser -------------------------------------
 
 def spiel_pruefen(html: Path, png: Path) -> dict:
-    """spiel.mjs on one file: its JSON, or {"ok": False, "error": why}"""
+    """spiel.mjs on one file, in the sandbox (the page and the script copied into its folder, the
+    screenshot fetched back to png): its JSON, or {"ok": False, "error": why}"""
     if not (BROWSER / "node_modules" / "playwright").exists():
         return {"ok": False, "error": f"kein Browser unter {BROWSER}"}
-    env = dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=str(BROWSER / "ms-playwright"), MODELLTEST_BROWSER=str(BROWSER))
-    env.pop("MODEL_KEY", None)
+    env = {"PLAYWRIGHT_BROWSERS_PATH": str(BROWSER / "ms-playwright"), "MODELLTEST_BROWSER": str(BROWSER)}
     try:
-        p = subprocess.run(["node", str(HERE / "spiel.mjs"), json.dumps({"file": str(html.resolve()), "out": str(png.resolve())})],
-                           capture_output=True, text=True, timeout=180, env=env)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return {"ok": False, "error": f"der Browser antwortet nicht: {e}"}
+        p = ausfuehren(["node", "spiel.mjs", json.dumps({"file": "/arbeit/spiel.html", "out": "/arbeit/spiel.png"})],
+                       {"spiel.mjs": (HERE / "spiel.mjs").read_bytes(), "spiel.html": html.read_bytes()}, 180,
+                       holen=["spiel.png"], env=env)
+    except (NichtGemessen, OSError) as e:
+        return {"ok": False, "error": str(e)}
+    if p["zeitlimit"]:
+        return {"ok": False, "error": "der Browser antwortet nicht: Zeitlimit 180 s"}
     try:
-        return json.loads((p.stdout.strip().splitlines() or [""])[-1])
+        got = json.loads((p["stdout"].strip().splitlines() or [""])[-1])
     except ValueError:
-        return {"ok": False, "error": f"der Browser startet nicht (exit {p.returncode}): {(p.stderr or p.stdout).strip()[-300:]}"}
+        return {"ok": False, "error": f"der Browser startet nicht (exit {p['code']}): {(p['stderr'] or p['stdout']).strip()[-300:]}"}
+    if isinstance(got, dict) and "spiel.png" in p["dateien"]:
+        png.write_bytes(p["dateien"]["spiel.png"])
+        got["screenshot"] = str(png.resolve())
+    elif isinstance(got, dict):
+        got.pop("screenshot", None)
+    return got
 
 
 def spiel_urteil(got: dict) -> dict:
