@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.53.0](https://github.com/mdopp/laib/compare/v2.52.1...v2.53.0) (2026-12-06)
+
+
+### Features
+
+* **werkstatt:** claude-sonnet and claude-opus as card models for the Claude lane ([#1395](https://github.com/mdopp/laib/issues/1395)) ([434e27f](https://github.com/mdopp/laib/commit/434e27f2a2211ce9a8a4c6de23608c02a49c2185))
+
 ## [2.52.1](https://github.com/mdopp/laib/compare/v2.52.0...v2.52.1) (2026-12-06)
 
 
