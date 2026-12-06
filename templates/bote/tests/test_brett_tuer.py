@@ -231,17 +231,21 @@ class Tuer(unittest.TestCase):
     def test_done_and_lately_archived_cards_are_on_the_board(self):
         # Ablauf L-102: the model test archives its cards after scoring; „Erledigt (n)“ shows them for 14 days
         proben = Path(os.environ["BRETT_PROBEN"]) if os.environ.get("BRETT_PROBEN") else None
-        fertig, neu, alt, offen = (self.card(title=t) for t in ("Fertig", "Modelltest: frisch", "Modelltest: alt", "Offen"))
+        fertig, offen = self.card(title="Fertig"), self.card(title="Offen")
         conn = kbc.connect(board="haus")
         try:
-            run = kb.claim_task(conn, fertig, ttl_seconds=600)
-            self.assertTrue(kb.complete_task(conn, fertig, result="erledigt", expected_run_id=run.current_run_id))
+            # as werkstatt modelltest files, ends and archives its cards (modelltest/agent.py)
+            neu, alt = (kb.create_task(conn, title="Modelltest: " + t, body="Ein Auftrag des Modelltests", assignee="qwen",
+                                       created_by="modelltest", priority=-1) for t in ("frisch", "alt"))
+            for tid in (fertig, neu, alt):
+                run = kb.claim_task(conn, tid, ttl_seconds=600)
+                self.assertTrue(kb.complete_task(conn, tid, result="erledigt", summary="Fertig.", expected_run_id=run.current_run_id))
             for tid in (neu, alt):
                 self.assertTrue(kb.archive_task(conn, tid))
             vor = int(time.time()) - 15 * 86400   # alt: every change of it 15 days ago
             with kb.write_txn(conn):
                 conn.execute("UPDATE task_events SET created_at = ? WHERE task_id = ?", (vor, alt))
-                conn.execute("UPDATE tasks SET created_at = ? WHERE id = ?", (vor, alt))
+                conn.execute("UPDATE tasks SET created_at = ?, started_at = ?, completed_at = ? WHERE id = ?", (vor, vor, vor, alt))
         finally:
             conn.close()
         r = self.c.get(P + "/board", headers=self.h)
@@ -249,6 +253,8 @@ class Tuer(unittest.TestCase):
         if proben:
             proben.mkdir(parents=True, exist_ok=True)
             (proben / "board-erledigt.json").write_text(json.dumps(r.json(), indent=1, ensure_ascii=False) + "\n")
+            show = self.c.get(P + "/tasks/" + neu, headers=self.h).json()
+            (proben / "task-archiviert.json").write_text(json.dumps(show, indent=1, ensure_ascii=False) + "\n")
         cols = {c["name"]: [t["id"] for t in c["tasks"]] for c in r.json()["columns"]}
         self.assertEqual(cols["done"], [fertig])
         self.assertEqual(cols["archived"], [neu], "an archived card older than 14 days stayed, or a new one is missing")
