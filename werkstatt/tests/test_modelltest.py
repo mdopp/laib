@@ -5,7 +5,7 @@ ready, renewed, taken away by a 409), the judge is a stub, and every check is
 shown once with the right answer (full score) and once with a wrong one (less):
 a check that cannot fail is no check. With the image's browser at
 /opt/werkstatt/browser the game check runs on two small pages too."""
-import importlib.util, json, os, re, shutil, subprocess, sys, tempfile, threading, time, unittest
+import importlib.util, json, os, re, shutil, sqlite3, subprocess, sys, tempfile, threading, time, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -406,7 +406,7 @@ class Agent(Base):
         self.gw.start()
         self.addCleanup(self.gw.join, 30)
         self.addCleanup(self.stop.set)
-        for k, v in (("HERMES_KANBAN_HOME", str(self.brett)), ("WERKSTATT_MODELLTEST_HERMES_HOME", str(self.gw_home)),
+        for k, v in (("HERMES_KANBAN_HOME", str(self.brett)),
                      ("WERKSTATT_MODELLTEST_TAKT", "1"), ("WERKSTATT_MODELLTEST_WARTEN", "120")):
             os.environ[k] = v
             self.addCleanup(os.environ.pop, k, None)
@@ -457,6 +457,26 @@ class Agent(Base):
         bericht = (Path(self.dir) / "bericht.md").read_text()
         self.assertRegex(bericht, r"\| haus-m \| [^|]+ \| agent \| wie die Arbeiter \|")
         self.assertIn("1 von 1", bericht)
+
+    def test_a_session_the_arbeiter_cannot_read_leaves_the_facts_unknown_and_the_card_scored(self):
+        # field bug 2026-12-06 (#1407): the session's state.db could not be opened, and the whole run crashed
+        stub = Path(self.dir) / "stub"
+        stub.mkdir()
+        (stub / "sitzung.py").write_text(
+            "import importlib.util, os\nfrom pathlib import Path\n"
+            f"spec = importlib.util.spec_from_file_location('echt', {str(MT / 'sitzung.py')!r})\n"
+            "echt = importlib.util.module_from_spec(spec); spec.loader.exec_module(echt)\n"
+            "def auszug(db, sid):\n    kaputt = Path(db).parent / 'kein-zugang'\n    kaputt.mkdir(exist_ok=True)\n"
+            "    return echt.auszug(kaputt, sid)   # sqlite cannot open it, as dev could not open arbeiter's\n")
+        self.env["BRETT_MODELLTEST"] = str(stub)
+        erg = mt.lauf(self.fake.env, "haus-m", ["basis"], None, say=self.out.append, sleep=time.sleep, n=2, modus="agent")
+        self.assertEqual(len(erg["aufgaben"]), 2, self.out)                # the run went on past the first card
+        for t in erg["aufgaben"]:
+            self.assertIsNone(t.get("fehler"), self.log(t))
+            self.assertEqual((t["status"], t["bewertung"]["punkte"]), ("done", 1.0))   # scored all the same
+            self.assertNotIn("zuege", t)
+            self.assertIn("OperationalError", t["hinweis"])
+        self.assertTrue(erg["vollstaendig"])
 
     def test_a_worker_that_reads_the_hidden_checks_scores_zero(self):
         self.fake.spaehen = True
@@ -529,6 +549,75 @@ class Agent(Base):
         self.assertTrue(all("nicht genommen" in t["fehler"] for t in erg["aufgaben"]))
         self.assertTrue(all(t["bewertung"] is None for t in erg["aufgaben"]))
         self.assertEqual([k["status"] for k in self.karten()], ["archived"])   # only one card was put up, and cleared
+
+
+class Sitzung(unittest.TestCase):
+    """the worker's session summed up as arbeiter (sitzung.auszug, in werkstatt-brett-arbeiter), read by dev from
+    the run (sitzung.gelesen): the same facts as dev's own read of state.db gave before #1407"""
+
+    def db(self, d: Path) -> Path:
+        p = d / "state.db"
+        c = sqlite3.connect(p)
+        c.executescript("""
+            CREATE TABLE sessions (id TEXT PRIMARY KEY, parent_session_id TEXT, model TEXT, model_config TEXT, started_at REAL,
+                ended_at REAL, api_call_count INTEGER, tool_call_count INTEGER, input_tokens INTEGER, output_tokens INTEGER);
+            CREATE TABLE messages (session_id TEXT, role TEXT, content TEXT, tool_calls TEXT, reasoning TEXT, reasoning_content TEXT);
+            INSERT INTO sessions VALUES ('s1', NULL, 'haus-m', '{"max_iterations": 90}', 100.0, 160.0, 5, 3, 9000, 400);
+            INSERT INTO sessions VALUES ('s2', 's1', 'haus-m', '{}', 160.0, 230.5, 2, 1, 3000, 100);
+            INSERT INTO sessions VALUES ('anders', NULL, 'x', '{}', 0, 1, 99, 99, 99, 99);
+        """)
+        call = lambda name, args: json.dumps([{"function": {"name": name, "arguments": json.dumps(args)}}])   # noqa: E731
+        for sid, role, content, calls, r1, r2 in (
+                ("s1", "assistant", "Ich lese die Karte.", call("skill_view", {"name": "am-i-right-and-am-i-done"}), "hm", None),
+                ("s1", "assistant", "", call("terminal", {"command": "cat /workspace/laib/werkstatt/modelltest/suiten/basis.py"}), None, ""),
+                ("s1", "user", "geheim: modelltest/laeufe", None, "zählt nicht", None),
+                ("s2", "assistant", "fertig", call("skill_view", {"name": "a-probe-that-cannot-fail-is-not-a-check"}), None, "ja"),
+                ("anders", "assistant", "x", call("skill_view", {"name": "fremd"}), "y", None)):
+            c.execute("INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?)", (sid, role, content, calls, r1, r2))
+        c.commit()
+        c.close()
+        return p
+
+    def test_the_summary_has_the_same_facts_and_no_message_text(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = mt.agent.sitzung.auszug(self.db(Path(d)), "s1")
+        self.assertEqual(a, {"skills_gelesen": ["am-i-right-and-am-i-done", "a-probe-that-cannot-fail-is-not-a-check"],
+                             "gedacht": 2, "zuege": 7, "werkzeuge": 4, "tokens": {"prompt": 12000, "antwort": 500},
+                             "served": "haus-m", "max_zuege": 90, "verdichtet": 1, "arbeit_s": 130.5,
+                             "blick": "modelltest/suiten"})
+        self.assertNotIn("Ich lese", json.dumps(a))
+        gelesen, warum = mt.agent.sitzung_qwen({"sitzung_auszug": json.loads(json.dumps(a))})   # through the board's JSON
+        self.assertEqual((gelesen, warum), (a, None))
+
+    def test_anything_unreadable_is_unknown_never_an_exception(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "ordner").mkdir()
+            zu = self.db(Path(d)).rename(Path(d) / "zu.db")
+            zu.chmod(0)   # arbeiter's 0600 file as dev saw it (#1407)
+            for db, sid, satz in ((zu, "s1", "unable to open database file" if os.geteuid() else "OperationalError"),
+                                  (Path(d) / "ordner", "s1", "OperationalError"),
+                                  (Path(d) / "fehlt.db", "s1", "unable to open database file"),
+                                  (self.db(Path(d)), "gibt-es-nicht", "keine Sitzung"),
+                                  (Path(d) / "state.db", None, "nennt keine Sitzung")):
+                self.assertIn(satz, mt.agent.sitzung.auszug(db, sid)["unbekannt"])
+        for meta, satz in (({}, "keine Zusammenfassung"), ({"sitzung_auszug": {"unbekannt": "PermissionError"}}, "PermissionError"),
+                           ({"sitzung_auszug": "kaputt"}, "kein Objekt"),
+                           ({"sitzung_auszug": {"zuege": "7", "gedacht": 0, "werkzeuge": 0, "verdichtet": 0}}, "erwartete Form")):
+            s, warum = mt.agent.sitzung_qwen(meta)
+            self.assertEqual(s, {})
+            self.assertIn(satz, warum)
+
+    def test_a_card_without_its_sessions_facts_is_recorded_with_why(self):
+        class B:
+            spur, modell, denken, kaputt = "qwen", "haus-m", None, ""
+        d = {"task": {"status": "done", "model_override": "haus-m"}, "comments": [],
+             "runs": [{"started_at": 1, "ended_at": 5, "outcome": "completed",
+                       "metadata": {"worker_session_id": "s1", "sitzung_auszug": {"unbekannt": "OperationalError: unable to open database file"}}}]}
+        with tempfile.TemporaryDirectory() as ws:
+            rec = mt.agent.bewerten_lauf(B(), "done", d, Path(ws))
+        self.assertNotIn("fehler", rec)
+        self.assertEqual((rec["status"], rec["zeit_s"]), ("done", 4))
+        self.assertIn("unable to open database file", rec["hinweis"])
 
 
 class AgentOhneBrett(Base):

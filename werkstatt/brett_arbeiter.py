@@ -44,12 +44,18 @@ does not do here:
    model's thinking for this worker (werkstatt-brett's rahmen_lesen). The
    lane's config is rendered with it before the worker and without it
    after, so the next card gets the lane as it is.
+6. **A model test card's session.** werkstatt modelltest counts the worker's model calls, tools,
+   tokens, served model, compressions, skills opened and thoughts from Hermes' state.db, which is
+   arbeiter's (#1407). At the end of a card the model test put up (author `modelltest`) this sums the
+   session up (modelltest/sitzung.py) into the run's `sitzung_auszug`; dev reads only that. No
+   message text leaves; a failure is written as „unknown“ and never stops the card's end.
 
 Runs with Hermes' own interpreter (the shebang), so it reads and writes the
 board with hermes_cli.kanban_db, never the SQL of its own. The lease talks
 plain HTTP (urllib).
 """
-import json, os, signal, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+import importlib.util, json, os, signal, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+from pathlib import Path
 
 HOLDER = "werkstatt"               # the service's name, as the autoloop's (laib's lease contract)
 LEASE_TTL_S = 3600
@@ -58,6 +64,8 @@ HEARTBEAT_S = 600                  # Hermes reclaims a run whose heartbeat is ol
 WACHE_S = 15                       # how often a running worker's card is looked at („Anhalten“)
 AUTHOR = "werkstatt"
 LANE_PRESET = "qwen4-35b-a3b"      # the lane's model when the card names none (BRETT_PRESET overrides)
+MODELLTEST = "modelltest"          # the model test's cards (their author), whose session is summed up at the end
+MODELLTEST_DIR = "/opt/werkstatt/modelltest"
 
 
 def http(url, method="GET", key="", body=None, timeout=15):
@@ -313,29 +321,73 @@ class Karte:
                                                  expected_run_id=int(self.run) if self.run else None))
 
 
-def finish(kb, connect, task_id, run_id, code, kontext):
+def run_meta(conn, run_id):
+    """the run's metadata as a dict; None when there is no such run"""
+    row = conn.execute("SELECT metadata FROM task_runs WHERE id = ?", (int(run_id),)).fetchone()
+    if row is None:
+        return None
+    try:
+        meta = json.loads(row["metadata"]) if row["metadata"] else {}
+    except ValueError:
+        meta = {}
+    return meta if isinstance(meta, dict) else {}
+
+
+def finish(kb, connect, task_id, run_id, code, kontext, auszug=None):
     """After the worker: a card left running is blocked with its reason, then the gauge goes into
-    the ended run (Hermes' block, like complete, replaces the run's metadata). True when it blocked."""
+    the ended run (Hermes' block, like complete, replaces the run's metadata). On a card of the model
+    test, auszug(session id) sums up the worker's session for it (`sitzung_auszug`, sitzung.py): the
+    session is arbeiter's, and dev reads only this. True when it blocked."""
     conn = connect()
     try:
         task = kb.get_task(conn, task_id)
         blocked = False
         if task is not None and task.status == "running" and (not run_id or task.current_run_id == int(run_id)):
             blocked = block_with(kb, conn, task, ending(code), run_id)
-        if kontext and run_id:
+        if not run_id:
+            return blocked
+        neu = {"kontext": kontext} if kontext else {}
+        if auszug and task is not None and getattr(task, "created_by", None) == MODELLTEST:
+            # always written, so a summary the worker put on its run itself is never the one read
+            neu["sitzung_auszug"] = auszug((run_meta(conn, run_id) or {}).get("worker_session_id"))
+        if neu:
             with kb.write_txn(conn):
-                row = conn.execute("SELECT metadata FROM task_runs WHERE id = ?", (int(run_id),)).fetchone()
-                if row is not None:
-                    try:
-                        meta = json.loads(row["metadata"]) if row["metadata"] else {}
-                    except ValueError:
-                        meta = {}
-                    meta = meta if isinstance(meta, dict) else {}
-                    meta["kontext"] = kontext
+                meta = run_meta(conn, run_id)
+                if meta is not None:
+                    meta.update(neu)
                     conn.execute("UPDATE task_runs SET metadata = ? WHERE id = ?", (json.dumps(meta, ensure_ascii=False), int(run_id)))
         return blocked
     finally:
         conn.close()
+
+
+def state_db(env):
+    """the worker's Hermes state.db: its HERMES_HOME is the lane's profile (the dispatcher's), else the
+    profile under the gateway's home"""
+    home = Path(env.get("HERMES_HOME") or Path.home() / ".hermes")
+    if home.parent.name == "profiles":
+        return home / "state.db"
+    return home / "profiles" / (env.get("HERMES_PROFILE") or "qwen") / "state.db"
+
+
+def sitzung_modul(env):
+    """werkstatt modelltest's sitzung.py (stdlib only): beside this file in the repo, /opt/werkstatt/modelltest
+    in the image"""
+    for d in (env.get("BRETT_MODELLTEST"), os.path.join(os.path.dirname(os.path.realpath(__file__)), "modelltest"), MODELLTEST_DIR):
+        if d and os.path.isfile(os.path.join(d, "sitzung.py")):
+            spec = importlib.util.spec_from_file_location("werkstatt_sitzung", os.path.join(d, "sitzung.py"))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+    raise FileNotFoundError("sitzung.py des Modelltests fehlt im Image")
+
+
+def auszug_lesen(env, sid):
+    """the session's summary for the model test; {"unbekannt": why} on any failure, never an exception"""
+    try:
+        return sitzung_modul(env).auszug(state_db(env), sid)
+    except Exception as e:   # noqa: BLE001 — the card's end must not fail on it
+        return {"unbekannt": ("%s: %s" % (type(e).__name__, e))[:300]}
 
 
 def load_env(path, env):
@@ -390,7 +442,7 @@ def main(argv, env=os.environ):
         except (OSError, ValueError):
             kontext = None
         os.unlink(datei)
-        finish(kb, connect, task_id, run_id, code, kontext)
+        finish(kb, connect, task_id, run_id, code, kontext, lambda sid: auszug_lesen(env, sid))
     return code
 
 

@@ -153,8 +153,8 @@ if [ -d /auftragsbrett ]; then
   chmod 600 /run/arbeiter/brett.env && chown arbeiter:arbeiter /run/arbeiter/brett.env
   # the same values for dev's own `werkstatt modelltest` (its one-shot mode asks the model itself)
   cp /run/arbeiter/brett.env /run/laib/brett.env && chmod 600 /run/laib/brett.env && chown dev:dev /run/laib/brett.env
-  # arbeiter's home: the gateway's Hermes (its profile, the workers' sessions the model test reads:
-  # dev is in the group arbeiter), rebuilt at every start; git pushes with the Werkstatt's GitHub
+  # arbeiter's home: the gateway's Hermes (its profile, the workers' sessions: arbeiter's; the model
+  # test gets a card's facts from the run, werkstatt-brett-arbeiter sums them up), rebuilt at every start; git pushes with the Werkstatt's GitHub
   # token when the template hands one, as the Claude lane does, and trusts dev's checkouts to clone
   mkdir -p /home/arbeiter && chown arbeiter:arbeiter /home/arbeiter && chmod 2750 /home/arbeiter
   : > /run/arbeiter/git-credentials

@@ -63,10 +63,14 @@ Limits per card: 20 minutes of work plus 15 for the lease and loading
 folder holds); a card no lane takes in 3 hours ends the run as an error.
 
 What the run measures besides the score: model calls (`Züge`) and tool
-calls, tokens and the model that answered, from the worker's session in
-the gateway's Hermes (`/home/arbeiter/.hermes/profiles/qwen/state.db`;
-dev reads it as a member of the group `arbeiter`), and the card's
-time. The lane is **not a sandbox**: the worker (the user `arbeiter`
+calls, tokens and the model that answered, the skills it opened and
+whether it thought, from the worker's session in the gateway's Hermes
+(`/home/arbeiter/.hermes/profiles/qwen/state.db`, arbeiter's: dev cannot
+open it). werkstatt-brett-arbeiter sums that session up as arbeiter at the
+end of the card, into the run's `sitzung_auszug` (numbers, skill names, no
+message text; `modelltest/sitzung.py`), and the test reads only that. When
+it is missing the card is still scored, with a `hinweis` saying why the
+calls and tokens are unknown. And the card's time. The lane is **not a sandbox**: the worker (the user `arbeiter`
 since #1402, the Claude lane as its container's dev) can read the test's
 own files in `/workspace`, which it cannot write. One that did (the suites, the
 checks, earlier answers) is marked `blick_in_loesung` and scores 0.
