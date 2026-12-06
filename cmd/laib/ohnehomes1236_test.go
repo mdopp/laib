@@ -12,6 +12,7 @@ import (
 
 	"github.com/mdopp/laib/internal/aufgaben"
 	"github.com/mdopp/laib/internal/cli"
+	"github.com/mdopp/laib/internal/journal"
 	"github.com/mdopp/laib/internal/pages"
 	"github.com/mdopp/laib/internal/render"
 )
@@ -46,8 +47,7 @@ func TestLaibStandsWithoutHomes(t *testing.T) {
 		t.Errorf("Laib's own way is no way: %v", err)
 	}
 	os.WriteFile(filepath.Join(env.Paths.Home, "diag.json"), []byte(`{"at":"2026-11-15T03:00:00Z","findings":[{"severity":"gelb","probe":"raid","detail":"das RAID hat nur eine Platte"}]}`), 0o644)
-	os.MkdirAll(filepath.Join(env.Paths.Home, "reports"), 0o755)
-	os.WriteFile(filepath.Join(env.Paths.Home, "reports", "2026-11-15.md"), []byte("Nachts alles ruhig, die Sicherung lief um 03:10.\n"), 0o644)
+	journal.Append(env.Paths.Journal, journal.Entry{T: time.Date(2026, 11, 15, 6, 30, 0, 0, time.Local), Actor: "ops", Verb: "note", Reason: "report", Result: "info", Detail: "Nachts alles ruhig, die Sicherung lief um 03:10."})
 	disk := filepath.Join(t.TempDir(), "laib-disk")
 	os.WriteFile(disk, []byte("#!/bin/sh\necho '{\"cpu\":{\"cores\":4,\"load\":[0.5,0.4,0.3],\"pct\":12},\"mem\":{\"total\":16000000000,\"used\":4000000000},\"disks\":[{\"role\":\"data\",\"pct\":91,\"free\":90000000000,\"size\":1000000000000}]}'\n"), 0o755)
 	t.Setenv("LAIB_DISK", disk)
@@ -60,7 +60,7 @@ func TestLaibStandsWithoutHomes(t *testing.T) {
 		"<h2 id=aufgaben>Aufgaben</h2>", "id=aufgabe-1 ", "Zweite Platte einbauen", "Dann ist die Datenplatte gespiegelt.", "action=/aufgabe/1/erledigt", "action=/aufgabe/1/zurueckstellen", "Stimme einrichten",
 		"<h2>Befunde</h2>", "Letzte ganze Durchsicht", `class="card gelb"`,
 		"<h2>Auslastung</h2>", "Prozessor 12 %", "Arbeitsspeicher 4,0 GB von 16,0 GB", `<p class=gelb>Datenplatte: 91 % belegt, 90,0 GB von 1000,0 GB frei</p>`,
-		"<h2>Morgenbericht</h2>", "Vom 15.11.2026", "Nachts alles ruhig",
+		"<h2>Morgenbericht</h2>", "Vom 15.11.2026 06:30", "Nachts alles ruhig",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the Status page lacks %q", want)

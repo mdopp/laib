@@ -597,24 +597,45 @@ def tick(cfg: dict) -> str | None:
     return None
 
 
-def main() -> int:
-    cfg = config_from_env()
-    started = False
-    while True:
+NACH_S, NACH_FENSTER_S = 3, 30   # after a worked card: look every 3 s for 30 s (the next card often follows at once)
+
+
+def pause(cfg: dict, zuletzt: float | None, jetzt: float) -> float:
+    """How long to sleep before the next pass. Right after a worked card the board is often empty for a few
+    seconds only (werkstatt modelltest scores and archives one card before it posts the next; owner
+    2026-12-06: a 10 s task took a minute), so the lane looks again every NACH_S for NACH_FENSTER_S; idle,
+    it keeps the long interval."""
+    if zuletzt is not None and jetzt - zuletzt < NACH_FENSTER_S:
+        return NACH_S
+    return max(cfg["interval_s"], 10)
+
+
+def schleife(cfg: dict, tick_fn=None, sleep=time.sleep, clock=time.monotonic, runden: int | None = None):
+    """The lane's loop; runden bounds it for a test."""
+    tick_fn = tick_fn or tick
+    started, zuletzt, n = False, None, 0
+    while runden is None or n < runden:
+        n += 1
         if not cfg["enabled"]:
             jlog("info", "switched off; set CLAUDELANE_ENABLED=true to let Claude work the board's claude cards")
-            time.sleep(max(cfg["interval_s"], 60))
+            sleep(max(cfg["interval_s"], 60))
             continue
         try:
             if not started:
                 jlog("info", "started", board=cfg["board"], released=release_orphans(cfg))
                 started = True
-            worked = tick(cfg)
+            worked = tick_fn(cfg)
         except Exception as e:  # noqa: BLE001 — a bad card must not end the loop
             jlog("error", "pass failed", error=str(e)[:400])
             worked = None
-        time.sleep(5 if worked else max(cfg["interval_s"], 10))
+        if worked:
+            zuletzt = clock()
+        sleep(pause(cfg, zuletzt, clock()))
 
+
+def main() -> int:
+    schleife(config_from_env())
+    return 0
 
 if __name__ == "__main__":
     sys.exit(main())

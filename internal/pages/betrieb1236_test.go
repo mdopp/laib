@@ -1,13 +1,18 @@
 package pages
 
 import (
+	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mdopp/laib/internal/boxfs"
 	"github.com/mdopp/laib/internal/cli"
+	"github.com/mdopp/laib/internal/journal"
+	"github.com/mdopp/laib/internal/skill"
 	"github.com/mdopp/laib/internal/state"
 )
 
@@ -37,17 +42,46 @@ func TestATaskOnLaibsPageKeepsItsOtherWays(t *testing.T) {
 	}
 }
 
-// The morning report in words; one that names a command goes under Details (#855).
+// The morning report in words, from its one source, the journal's newest
+// note of kind report; one that names a command goes under Details (#855).
 func TestTheMorningReportIsOnLaibsPage(t *testing.T) {
-	home := t.TempDir()
-	env := &cli.Env{Paths: boxfs.Paths{Home: home}}
+	env := &cli.Env{Paths: boxfs.Paths{Journal: t.TempDir()}}
 	if reportPart(env) != "" {
 		t.Error("no report, yet a section")
 	}
-	os.MkdirAll(filepath.Join(home, "reports"), 0o755)
-	os.WriteFile(filepath.Join(home, "reports", "2026-11-14.md"), []byte("Gestern."), 0o644)
-	os.WriteFile(filepath.Join(home, "reports", "2026-11-15.md"), []byte("Bitte laib diag laufen lassen."), 0o644)
-	if got := reportPart(env); !strings.Contains(got, "Vom 15.11.2026: er nennt technische Angaben") || !strings.Contains(got, "<details>") || strings.Contains(got, "Gestern") {
+	day := time.Date(2026, 11, 15, 6, 30, 0, 0, time.Local)
+	journal.Append(env.Paths.Journal, journal.Entry{T: day.Add(-24 * time.Hour), Actor: "ops", Verb: "note", Reason: "report", Detail: "Gestern."})
+	journal.Append(env.Paths.Journal, journal.Entry{T: day, Actor: "ops", Verb: "note", Reason: "report", Detail: "Bitte laib diag laufen lassen."})
+	journal.Append(env.Paths.Journal, journal.Entry{T: day.Add(time.Hour), Actor: "ops", Verb: "note", Reason: "watch", Detail: "Kein Bericht."})
+	if got := reportPart(env); !strings.Contains(got, "Vom 15.11.2026 06:30: er nennt technische Angaben") || !strings.Contains(got, "<details>") || strings.Contains(got, "Gestern") || strings.Contains(got, "Kein Bericht") {
 		t.Errorf("the latest report, its command under Details: %s", got)
+	}
+}
+
+// ADR 0035: the load whole on Laib's page — swap, uptime, the GPU and who
+// holds it, the temperatures warm and hot — and the Operator's skills, a
+// skill that needs a look outside the fold; nothing of it only in Homes.
+// Ablauf L-59
+func TestLaibsPageHasTheWholeLoadAndTheSkills(t *testing.T) {
+	disk := filepath.Join(t.TempDir(), "laib-disk")
+	os.WriteFile(disk, []byte(`#!/bin/sh
+echo '{"uptime_s":259200,"cpu":{"cores":16,"load":[0.5,0.4,0.3],"pct":12},"mem":{"total":64000000000,"used":30000000000},"swap":{"total":4000000000,"used":0},"disks":[{"role":"data","pct":40,"free":600000000000,"size":1000000000000}],"gpu":{"name":"RTX 3090","pct":7,"temp":86,"power":31,"powerLimit":350,"holder":"werkstatt","window":"14:00"},"temps":[{"name":"cpu","c":52},{"name":"nvme0","c":66}],"missing":["Lüfter (kein hwmon)"]}'
+`), 0o755)
+	t.Setenv("LAIB_DISK", disk)
+	st := &state.State{}
+	got := loadPart(context.Background(), st)
+	for _, want := range []string{"Auslagerung 0,0 GB von 4,0 GB", "läuft seit 3 Tagen", "Grafikkarte RTX 3090 · 31 W von 350 W · gehalten von werkstatt bis 14:00",
+		"<p class=muted>Temperatur Prozessor: 52 °C</p>", "<p class=rot>Temperatur Festplatte nvme0: 66 °C</p>", "<p class=gelb>Temperatur Grafikkarte: 86 °C</p>", "Nicht gemessen: Lüfter</p>", "Spiegel der Datenplatten"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the load lacks %q:\n%s", want, got)
+		}
+	}
+	var w OperatorWork
+	json.Unmarshal([]byte(`{"skills":{"sicherung":{"at":"2026-12-06T05:00:00Z","outcome":"error","why":"die Sicherung meldet einen Fehler"},"morgenbericht":{"at":"2026-12-06T06:30:00Z","outcome":"green"}}}`), &w.OpWork)
+	page := skillsPart([]skill.Skill{{Name: "morgenbericht", Description: "Jeden Morgen ein Bericht.", Status: "active"}, {Name: "sicherung", Description: "Prüft die Sicherung.", Status: "active"}, {Name: "lehre", Status: "paused"}}, w)
+	look, calm, _ := strings.Cut(page, "<details>")
+	if !strings.Contains(look, "<b>sicherung</b> · aktiv") || !strings.Contains(look, "schiefgegangen — die Sicherung meldet einen Fehler") ||
+		!strings.Contains(calm, "<b>morgenbericht</b> · aktiv") || !strings.Contains(calm, "lief, alles gut") || !strings.Contains(calm, "<b>lehre</b> · ruht") {
+		t.Errorf("the skills: one that needs a look outside the fold, the calm ones in it:\n%s", page)
 	}
 }

@@ -38,6 +38,12 @@ does not do here:
    from llama's list (laib#1348). laib-kontext (brett_kontext.py) writes the
    run's `kontext` while it runs; Hermes' complete and block replace the
    run's metadata, so the last value is written into the ended run here.
+5. **A card's frame** (werkstatt modelltest's A/B, guide/modelltest.md): a
+   file `<the card's folder>.rahmen.json` beside the card's workspace (not
+   in it: the worker does not see it) takes a skill away or switches the
+   model's thinking for this worker (werkstatt-brett's rahmen_lesen). The
+   lane's config is rendered with it before the worker and without it
+   after, so the next card gets the lane as it is.
 
 Runs with Hermes' own interpreter (the shebang), so it reads and writes the
 board with hermes_cli.kanban_db, never the SQL of its own. The lease talks
@@ -206,6 +212,18 @@ def profil(env, run=subprocess.run):
         print("werkstatt-brett-arbeiter: profil: %s" % e, file=sys.stderr)
 
 
+def rahmen(env):
+    """The card's frame beside its workspace folder, as text for BRETT_RAHMEN; "" when there is none."""
+    ws = (env.get("HERMES_KANBAN_WORKSPACE") or "").rstrip("/")
+    if not ws:
+        return ""
+    try:
+        with open(ws + ".rahmen.json") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
 def run_worker(argv, env, noch=lambda: True, every=WACHE_S):
     """The worker as a child (not exec: the lease and the end come after it); SIGTERM goes on to it. While it
     runs, noch() says whether the run is still this one's; once not („Anhalten“) the worker is stopped."""
@@ -358,10 +376,13 @@ def main(argv, env=os.environ):
     fd, datei = tempfile.mkstemp(prefix="kontext-", suffix=".json")
     os.close(fd)
     code = 1
+    frame = rahmen(env)
     try:
-        profil(env)
+        profil(dict(env, BRETT_RAHMEN=frame) if frame else env)
         code = run_worker(hermes_argv() + with_model(argv, model), dict(env, BRETT_KONTEXT_DATEI=datei), karte.noch)
     finally:
+        if frame:   # the next card gets the lane as it is
+            profil(env)
         lease.give_back()
         try:
             with open(datei) as f:

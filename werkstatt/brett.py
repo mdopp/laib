@@ -28,7 +28,7 @@ its -wal and -shm with the database file's mode, which is 0664 here. `teilen`
 puts back anything that was written otherwise (a Bote that started first,
 a restore as root) at every start of the Werkstatt.
 """
-import grp, json, os, shutil, stat, subprocess, sys, urllib.request
+import grp, json, os, re, shutil, stat, subprocess, sys, urllib.request
 from pathlib import Path
 
 BRETT = Path(os.environ.get("HERMES_KANBAN_HOME") or "/auftragsbrett")
@@ -122,13 +122,43 @@ def fenster(model_url, key, timeout=10):
             and isinstance(m.get("ctx"), int) and not isinstance(m.get("ctx"), bool) and m["ctx"] > 0}
 
 
-def profile_config(model_url, windows=None):
+def rahmen_lesen(text):
+    """A card's frame (BRETT_RAHMEN, JSON; werkstatt modelltest's A/B): {"ohne_skills": [names], "denken": true|false}.
+    Anything else is dropped, so a frame can only take a skill away or switch thinking, nothing more."""
+    try:
+        r = json.loads(text or "{}")
+    except ValueError:
+        return {}
+    r = r if isinstance(r, dict) else {}
+    out = {}
+    ohne = [s for s in r.get("ohne_skills") or [] if isinstance(s, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,80}", s)]
+    if ohne:
+        out["ohne_skills"] = ohne
+    if isinstance(r.get("denken"), bool):
+        out["denken"] = r["denken"]
+    return out
+
+
+def rahmen_config(rahmen):
+    """The frame as config lines: a skill disabled is neither in the worker's skill index nor loadable
+    (Hermes' skills.disabled); thinking goes to llama as chat_template_kwargs on every request (the
+    provider's extra_body: Hermes sends no reasoning field to a custom endpoint)."""
+    anbieter = ("    extra_body: {chat_template_kwargs: {enable_thinking: %s}}\n" % json.dumps(rahmen["denken"])
+                if "denken" in rahmen else "")
+    skills = "skills:\n  disabled: %s\n" % json.dumps(rahmen["ohne_skills"]) if rahmen.get("ohne_skills") else ""
+    return anbieter, skills
+
+
+def profile_config(model_url, windows=None, rahmen=None):
     """The lane `qwen`: the box's model through the proxy, the Werkstatt's hands, no memory across cards.
     Each preset's real window is Hermes' own per-model `context_length` (laib#1348): the proxy's list
-    calls it `ctx`, a key Hermes does not read, and without it Hermes guesses 256k for a 32k model."""
+    calls it `ctx`, a key Hermes does not read, and without it Hermes guesses 256k for a 32k model.
+    A card's frame (rahmen_lesen) adds its lines for that worker only: the config is rendered again
+    before every worker."""
     windows = windows or {}
     models = "".join(f"\n      {json.dumps(m)}: {{context_length: {c}}}" for m, c in sorted(windows.items()))
     floor = min(windows.values(), default=SMALLEST)
+    anbieter, skills = rahmen_config(rahmen or {})
     return f"""{MARK}
 model:
   provider: custom                 # the box's model proxy (laib-lease), OpenAI-compatible
@@ -140,7 +170,7 @@ custom_providers:
     base_url: {model_url}
     context_length: {floor}         # a model llama's list did not name: the narrowest window
     models:{models or " {}"}
-# A worker works in the Werkstatt: a terminal, files, its plan and the guide's skills. No memory
+{anbieter}{skills}# A worker works in the Werkstatt: a terminal, files, its plan and the guide's skills. No memory
 # and no session search (one card's text never reaches another's), no web, no delegation.
 platform_toolsets:
   cli: [terminal, file, todo, skills]
@@ -171,8 +201,11 @@ Die Regeln der Werkstatt:
 def profil(env=os.environ, home=None, ask=fenster):
     """The lane's config with each model's window, from llama's list now, else the last one it gave
     (fenster.json beside it): at the gateway's start and before every worker (werkstatt-brett-arbeiter),
-    so a preset llama added or resized since is the worker's real window."""
+    so a preset llama added or resized since is the worker's real window. BRETT_RAHMEN: the card's
+    frame for this one worker (rahmen_lesen); the arbeiter renders again without it once the worker ends."""
     home = Path(home or env.get("HERMES_HOME") or Path.home() / ".hermes")
+    if home.parent.name == "profiles":   # the arbeiter runs with the worker's HERMES_HOME, the profile itself
+        home = home.parent.parent        # (before, this wrote profiles/qwen/profiles/qwen, which no worker read)
     prof = home / "profiles" / PROFILE
     model_url = env.get("MODEL_URL") or "http://host.containers.internal:11435/v1"
     windows = ask(model_url, env.get("MODEL_KEY"))
@@ -183,7 +216,7 @@ def profil(env=os.environ, home=None, ask=fenster):
             windows = json.loads((prof / "fenster.json").read_text())
         except (OSError, ValueError):
             windows = {}
-    write(prof / "config.yaml", profile_config(model_url, windows))
+    write(prof / "config.yaml", profile_config(model_url, windows, rahmen_lesen(env.get("BRETT_RAHMEN"))))
     return windows
 
 

@@ -151,6 +151,8 @@ if [ -d /auftragsbrett ]; then
   werkstatt-brett teilen >/dev/null || echo "werkstatt: WARNING: the Auftragsbrett's folder is not shared with the Bote (werkstatt-brett teilen)" >&2
   printf 'MODEL_URL=%s\nMODEL_KEY=%s\nMODEL_LEASE=%s\nBRETT_PRESET=%s\n' "${MODEL_URL:-}" "${MODEL_KEY:-}" "${MODEL_LEASE:-}" "${BRETT_PRESET:-}" > /run/arbeiter/brett.env
   chmod 600 /run/arbeiter/brett.env && chown arbeiter:arbeiter /run/arbeiter/brett.env
+  # the same values for dev's own `werkstatt modelltest` (its one-shot mode asks the model itself)
+  cp /run/arbeiter/brett.env /run/laib/brett.env && chmod 600 /run/laib/brett.env && chown dev:dev /run/laib/brett.env
   # arbeiter's home: the gateway's Hermes (its profile, the workers' sessions the model test reads:
   # dev is in the group arbeiter), rebuilt at every start; git pushes with the Werkstatt's GitHub
   # token when the template hands one, as the Claude lane does, and trusts dev's checkouts to clone

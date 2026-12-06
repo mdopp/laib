@@ -515,5 +515,44 @@ class Unit(unittest.TestCase):
         self.assertIn("COPY claudelane.py /opt/werkstatt/claudelane.py", (HERE / "Containerfile").read_text())
 
 
+class Takt(unittest.TestCase):
+    """owner 2026-12-06: the Claude lane's model test took a minute per 10-second card. After a worked card
+    the board is empty for a few seconds (the test scores and archives before it posts the next), and the
+    lane slept its long interval. Now it looks every few seconds for half a minute, and idle keeps the long one."""
+
+    def lauf(self, karte_ab):
+        """a simulated clock: a card is worked at 0, the next is posted at karte_ab; when is it picked up?"""
+        uhr, genommen = [0.0], []
+        posted = {"t_1": 0.0, "t_2": karte_ab}
+
+        def tick(cfg):
+            for k, t in list(posted.items()):
+                if t <= uhr[0]:
+                    del posted[k]
+                    genommen.append((k, uhr[0]))
+                    uhr[0] += 10   # the card's work
+                    return "fertig"
+            return None
+
+        def sleep(s):
+            uhr[0] += s
+        cfg = {"enabled": True, "interval_s": 60, "board": "haus"}
+        with unittest.mock.patch.object(lane, "release_orphans", lambda c: []):
+            lane.schleife(cfg, tick_fn=tick, sleep=sleep, clock=lambda: uhr[0], runden=40)
+        return dict(genommen), uhr
+
+    def test_a_card_posted_seconds_after_the_last_is_taken_within_seconds(self):
+        genommen, _ = self.lauf(karte_ab=10 + 8)           # 8 s after the first card ended
+        self.assertLessEqual(genommen["t_2"] - 18, lane.NACH_S)
+
+    def test_idle_the_lane_keeps_its_long_interval(self):
+        cfg = {"interval_s": 60}
+        self.assertEqual(lane.pause(cfg, None, 1000), 60)
+        self.assertEqual(lane.pause(cfg, 0, lane.NACH_FENSTER_S + 1), 60)   # half a minute after the last card
+        self.assertEqual(lane.pause(cfg, 0, 5), lane.NACH_S)
+        genommen, _ = self.lauf(karte_ab=10 + 120)          # a card long after: the long interval found it
+        self.assertGreater(genommen["t_2"] - 130, lane.NACH_S)
+
+
 if __name__ == "__main__":
     unittest.main()

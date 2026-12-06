@@ -11,6 +11,8 @@ werkstatt modelltest run qwen4-35b-a3b gemma-4-12b --suite alle       # agentic,
 werkstatt modelltest run claude --suite schwer --wiederholungen 1      # the Claude lane as a reference
 werkstatt modelltest run claude-sonnet claude-opus --suite schwer        # Sonnet and Opus as references
 werkstatt modelltest run qwen4-35b-a3b --modus einmal --think an       # one request per task
+werkstatt modelltest run qwen4-35b-a3b --suite schwer --skill am-i-right-and-am-i-done      # A/B of a skill: loaded …
+werkstatt modelltest run qwen4-35b-a3b --suite schwer --ohne-skill am-i-right-and-am-i-done # … and taken away
 werkstatt modelltest vergleich                 # table on screen, bericht.md + bericht.html
 werkstatt modelltest bewerten <lauf-id>        # score stored answers again with today's checks
 werkstatt modelltest import /workspace/modell-vergleich   # the first comparison, marked as Vorlauf
@@ -69,6 +71,31 @@ since #1402, the Claude lane as its container's dev) can read the test's
 own files in `/workspace`, which it cannot write. One that did (the suites, the
 checks, earlier answers) is marked `blick_in_loesung` and scores 0.
 
+A card that ended (done, blocked, out of time) without its result file in
+the folder scores 0, with the reason and where a file of that name went
+instead (2026-12-06: Gemma wrote into a folder literally named
+`$HERMES_KANBAN_WORKSPACE`); `bewerten <lauf>` applies this to a stored
+run too. Only a lane's error stays an error.
+
+**A skill's effect, and thinking** (llama's models, agentically). Without
+a flag the worker is offered every guide skill (Hermes' skill index) and
+decides itself whether to open one; the run records which it opened
+(`skills_gelesen`; on 2026-12-06 no worker opened any, and Hermes'
+index tells a one-shot worker not to load general process skills). `--skill <name>`
+puts the skill on every card (Hermes' own `--skill`), preloaded into the
+worker's prompt; `--ohne-skill <name>` takes it away: not in the index,
+refused when asked for. `--think an|aus` sends llama
+`chat_template_kwargs.enable_thinking` with every request of the worker;
+the run records how many answers carried thoughts (`gedacht`) and says so
+when thinking was on and none did (a preset with `--reasoning off` may
+ignore it). Taking away and thinking are the card's frame,
+`<folder>.rahmen.json` beside the card's folder (the worker does not see
+it): werkstatt-brett-arbeiter renders it into the lane's config before
+that worker and renders the config without it after, so the next card
+gets the lane as it is. Each setting is recorded (`skill`, `think`) and is
+its own row and its own column. Not for the Claude lane, not with
+`--modus einmal`.
+
 **einmal**: one request per task to llama's OpenAI API, the answer scored
 as it is (temperature 0.3, seeds 42, 43, …). `--think an|aus` switches
 the model's thinking per request (agentically the lane decides). A model
@@ -123,9 +150,12 @@ A request that failed is an **error**, not a wrong answer: the run is then
 incomplete. So is a run whose GPU lease was taken away (409 on renewal),
 where another model answered, or a card the lane could not run (the model
 did not answer, the lane never took it). `vergleich` shows, per model,
-preset, mode and think, the latest complete run; only runs of the same
+preset, mode, think and skill, the latest complete run; only runs of the same
 suite version are ranked together, older versions are listed below them,
-flagged.
+flagged. `bericht.html` starts with a summary, one column per model and
+setting (leicht, echt, schwer, time, self-repairs; best of a row green,
+weakest red), the detailed tables below it; it follows the phone's light
+or dark mode and scrolls sideways where a table is wider than the screen.
 
 ## How long it takes, and what the household notices
 

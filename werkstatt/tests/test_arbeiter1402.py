@@ -171,7 +171,8 @@ class TheEntrypoint(unittest.TestCase):
         launch = entry[entry.index("env -i HOME=/home/arbeiter"):entry.index("werkstatt-brett gateway")]
         self.assertNotIn("su ", launch, "the environment is emptied after the switch: arbeiter held it for a moment")
         self.assertIn("/run/arbeiter/brett.env", entry)
-        self.assertNotIn("/run/laib/brett.env", entry)
+        self.assertIn('"/run/arbeiter/brett.env"', (HERE / "brett.py").read_text(), "the gateway reads dev's copy")
+        self.assertIn('"/run/arbeiter/brett.env"', (HERE / "brett_arbeiter.py").read_text(), "a worker reads dev's copy")
 
 
 if __name__ == "__main__":

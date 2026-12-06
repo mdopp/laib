@@ -3,7 +3,7 @@ the router refused every preset with a drafter after an image update:
 "failed to load", the model gone. presets.ini uses the current name, and the
 image is pinned by tag and digest (ADR 0019 §4), so an upstream rename
 reaches the box only as a proposal someone looks at."""
-import json, os, re, subprocess, sys, tempfile, unittest
+import json, os, re, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 
 T = Path(__file__).resolve().parent.parent
@@ -26,6 +26,16 @@ def render(presets):
         return (models / "presets.ini").read_text()
 
 
+def hook_dir(d, presets):
+    """post-deploy as laib runs it: the service folder with laden.py and presets.json beside it."""
+    hook = Path(d, "hook")
+    hook.mkdir()
+    for f in ("post-deploy", "laden.py"):
+        (hook / f).write_text((T / f).read_text())
+    (hook / "presets.json").write_text(json.dumps(presets))
+    return hook
+
+
 def sections(ini):
     out, name = {}, None
     for line in ini.splitlines():
@@ -43,8 +53,9 @@ class Presets(unittest.TestCase):
         restart. The router reads it only when it starts: pre-start writes
         it, and post-deploy, which runs after the start, does not."""
         self.assertIn("presets.ini", (T / "pre-start").read_text())
-        self.assertNotIn("presets.ini\"", (T / "post-deploy").read_text())
-        self.assertNotIn("open(os.path.join(MODELS, \"presets.ini", (T / "post-deploy").read_text())
+        for f in ("post-deploy", "laden.py"):
+            self.assertNotIn("presets.ini\"", (T / f).read_text())
+            self.assertNotIn("open(os.path.join(MODELS, \"presets.ini", (T / f).read_text())
         self.assertTrue(os.access(T / "pre-start", os.X_OK), "pre-start must be executable")
 
 
@@ -157,6 +168,26 @@ class Presets(unittest.TestCase):
         self.assertEqual((q["ctx-size"], q["cache-type-k"], q["cache-type-v"], q["flash-attn"], q["reasoning"]), ("98304", "q8_0", "q8_0", "on", "off"), q)
 
 
+    def test_qwen4_q4_and_q3_are_test_presets_like_q2(self):
+        """Owner 2026-12-06: Qwen 4 at Q4 measured against Q2 and Q3. UD-IQ4_XS
+        (20.5 GB + the same 11.5 GB n-gram table) does not fit the card: 22 of
+        its 41 expert layers (0.436 GB each) stay in RAM, which leaves ~10.9
+        GB of weights on the card, as much as Q2 with 4 (11.0) and Q3 with
+        20 (10.8) that loaded at 98304. Q3 stays until the owner decides."""
+        shipped = json.loads((T / "presets.json").read_text())
+        by = {x["alias"]: x for x in shipped["presets"]}
+        got = sections(render(shipped))
+        for alias, folder, ncpumoe in (("qwen4-q4", "UD-IQ4_XS", "22"), ("qwen4-q3", "UD-IQ3_XXS", "20")):
+            self.assertNotEqual(shipped["household"], alias)
+            self.assertEqual([m for m, w in shipped["modes"].items() if alias in w["presets"] or not w["presets"]], ["full"])
+            self.assertEqual(by[alias]["repo"], "unsloth/Qwen4-35B-A3B-GGUF")
+            q = got[alias]
+            self.assertEqual(q["model"], f"/models/{folder}/Qwen4-35B-A3B-{folder}-00001-of-00002.gguf")
+            self.assertEqual((q["n-cpu-moe"], q["ctx-size"], q.get("spec-type"), q["spec-draft-n-max"], q["cache-type-k"], q["flash-attn"]),
+                             (ncpumoe, "98304", "draft-mtp", "2", "q8_0", "on"), alias)
+        self.assertEqual(shipped["household"], "qwen3.6-35b-a3b", "the household model does not change with a test preset")
+
+
 class Measure(unittest.TestCase):
     """#525: measure.py is how the box compares a preset before and after."""
 
@@ -206,9 +237,7 @@ class EmbedWeights(unittest.TestCase):
     def test_post_deploy_fetches_the_embedding_model(self):
         """llama-embed's model arrives with its apply (embeddinggemma, haus#13), not by hand"""
         with tempfile.TemporaryDirectory() as d:
-            hook = Path(d, "hook"); hook.mkdir()
-            (hook / "post-deploy").write_text((T / "post-deploy").read_text())
-            (hook / "presets.json").write_text(json.dumps({"household": "x", "presets": []}))
+            hook = hook_dir(d, {"household": "x", "presets": []})
             env = dict(os.environ, LAIB_DATA_DIR=d, EMBED_REPO="ggml-org/embeddinggemma-300M-GGUF", EMBED_FILE="embeddinggemma-300M-Q8_0.gguf",
                        HTTPS_PROXY="http://127.0.0.1:9", https_proxy="http://127.0.0.1:9")
             r = subprocess.run([sys.executable, str(hook / "post-deploy")], env=env, capture_output=True, text=True, timeout=60)
@@ -243,9 +272,7 @@ class EmbedWeights(unittest.TestCase):
         presets = {"household": "s", "presets": [{"alias": "s", "repo": "o/r", "file": first}, {"alias": "p", "repo": "o/r", "file": "plain.gguf"}]}
         try:
             with tempfile.TemporaryDirectory() as d:
-                hook = Path(d, "hook"); hook.mkdir()
-                (hook / "post-deploy").write_text((T / "post-deploy").read_text())
-                (hook / "presets.json").write_text(json.dumps(presets))
+                hook = hook_dir(d, presets)
                 env = {k: v for k, v in os.environ.items() if k not in ("EMBED_REPO", "EMBED_FILE")}
                 env.update(LAIB_DATA_DIR=d, HF_ENDPOINT=f"http://127.0.0.1:{srv.server_port}", NO_PROXY="127.0.0.1", no_proxy="127.0.0.1")
                 run = lambda: subprocess.run([sys.executable, str(hook / "post-deploy")], env=env, capture_output=True, text=True, timeout=60)
@@ -272,6 +299,103 @@ class EmbedWeights(unittest.TestCase):
                 self.assertEqual(seen, ["/o/r/resolve/main/Q/M-Q-00002-of-00002.gguf"])
         finally:
             srv.shutdown(); srv.server_close()
+
+    def serve(self, body, slow=0.0, cut=None):
+        """A fake hub for one file: Range answered with 206; cut sends only the first cut bytes of
+        what it announces and closes; slow sleeps between 1 MiB pieces."""
+        import http.server, threading
+        seen = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def do_GET(self):
+                rng = self.headers.get("Range")
+                seen.append(rng)
+                start = int(rng.split("=")[1].rstrip("-")) if rng else 0
+                part = body[start:]
+                self.send_response(206 if rng else 200)
+                if rng:
+                    self.send_header("Content-Range", f"bytes {start}-{len(body) - 1}/{len(body)}")
+                self.send_header("Content-Length", str(len(part))); self.send_header("Connection", "close"); self.end_headers()
+                out = part[:cut] if cut is not None else part
+                for i in range(0, len(out), 1 << 20):
+                    self.wfile.write(out[i:i + (1 << 20)]); self.wfile.flush()
+                    time.sleep(slow)
+
+            def log_message(self, *a):
+                pass
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(lambda: (srv.shutdown(), srv.server_close()))
+        return f"http://127.0.0.1:{srv.server_port}", seen
+
+    def hook(self, d, url, presets, **extra):
+        hook = hook_dir(tempfile.mkdtemp(dir=d), presets)  # a fresh service folder each time, the same data folder
+        env = {k: v for k, v in os.environ.items() if k not in ("EMBED_REPO", "EMBED_FILE")}
+        env.update(LAIB_DATA_DIR=d, HF_ENDPOINT=url, NO_PROXY="127.0.0.1", no_proxy="127.0.0.1", **extra)
+        return lambda: subprocess.run([sys.executable, str(hook / "post-deploy")], env=env, capture_output=True, text=True, timeout=60)
+
+    def test_a_cut_download_is_kept_and_resumed_never_renamed_half(self):
+        """A connection that ends early used to be renamed as the model (only a
+        stall was caught): the router then loaded half a file. Now a file is
+        renamed only with every byte the hub announced; the .part stays and
+        the next run asks for the rest with a Range, not from byte 0."""
+        body = bytes(range(256)) * 8192  # 2 MiB
+        url, seen = self.serve(body, cut=1 << 20)
+        with tempfile.TemporaryDirectory() as d:
+            run = self.hook(d, url, {"household": "s", "presets": [{"alias": "s", "repo": "o/r", "file": "m.gguf"}]})
+            models = Path(d, "llama", "models")
+            r = run()
+            self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertFalse((models / "m.gguf").exists(), "half a file was renamed as the model")
+            self.assertEqual((models / "m.gguf.part").stat().st_size, 1 << 20)
+            url2, seen2 = self.serve(body)
+            run = self.hook(d, url2, {"household": "s", "presets": [{"alias": "s", "repo": "o/r", "file": "m.gguf"}]})
+            r = run()
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(seen2, [f"bytes={1 << 20}-"], "the rest was not asked for with a Range")
+            self.assertEqual((models / "m.gguf").read_bytes(), body)
+            self.assertFalse((models / "m.gguf.part").exists())
+
+    def test_a_large_test_preset_waits_for_the_timer_the_household_does_not(self):
+        """#733, #734: Qwen 4 Q3's 29 GB did not come in a hook's ten minutes;
+        the hook was killed, the run red, the change rolled back. The hook now
+        stops at its budget: a preset the house does not need waits for
+        llama-laden.service (green, the .part kept), the household model
+        out of time is red, as before."""
+        body = b"x" * (3 << 20)
+        url, _ = self.serve(body, slow=0.7)
+        with tempfile.TemporaryDirectory() as d:
+            presets = {"household": "h", "presets": [{"alias": "h", "repo": "o/r", "file": "h.gguf"}, {"alias": "t", "repo": "o/r", "file": "t.gguf"}]}
+            Path(d, "llama", "models").mkdir(parents=True)
+            Path(d, "llama", "models", "h.gguf").write_text("w")
+            r = self.hook(d, url, presets, LLAMA_DOWNLOAD_BUDGET_SECONDS="1")()
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("still downloading, in llama-laden.service: t", r.stdout)
+            self.assertFalse(Path(d, "llama", "models", "t.gguf").exists())
+            self.assertGreater(Path(d, "llama", "models", "t.gguf.part").stat().st_size, 0)
+
+            Path(d, "llama", "models", "h.gguf").unlink()
+            r = self.hook(d, url, presets, LLAMA_DOWNLOAD_BUDGET_SECONDS="1")()
+            self.assertNotEqual(r.returncode, 0, "the household model out of time must stay red")
+            self.assertIn("still downloading, in llama-laden.service: h", r.stdout)
+
+    def test_the_timer_runs_the_same_program_without_a_budget(self):
+        """llama-laden.service finishes what the hook left: laden.py from the
+        quadlet folder (an asset), in llama's pinned image, no budget, the
+        presets from pre-start's copy. It is a oneshot its timer fires (no
+        [Install]), so it only helps llama (state.Helper)."""
+        unit = (T / "llama-laden.service").read_text()
+        self.assertIn("StandardInput=file:%h/.config/containers/systemd/llama/laden.py", unit)
+        self.assertIn("--entrypoint python3", unit)
+        self.assertIn("-e LLAMA_DOWNLOAD_BUDGET_SECONDS=0", unit)
+        self.assertIn("-e LLAMA_PRESETS=${DATA_DIR}/llama/presets/presets.json", unit)
+        self.assertRegex(unit, r"\$\{IMAGE\} -\n")
+        self.assertNotIn("[Install]", unit)
+        self.assertIn("OnUnitActiveSec=30min", (T / "llama-laden.timer").read_text())
+        self.assertIn('os.path.join(here, "laden.py")', (T / "post-deploy").read_text())
 
     def test_the_default_embedding_model_reads_german(self):
         v = (T / "values.example.yml").read_text()

@@ -1,0 +1,10 @@
+[Unit]
+Description=Sprachmodell: alle 30 Minuten nachsehen, ob Modelldateien fehlen
+
+[Timer]
+OnActiveSec=3min
+OnUnitActiveSec=30min
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target
