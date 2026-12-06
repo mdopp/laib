@@ -73,6 +73,10 @@ type Proposal struct {
 	// aufgabe:N; Freigabe is who approved it while it waited (inbox.Release)
 	WartetAuf []string `json:"wartetAuf,omitempty"`
 	Freigabe  string   `json:"freigabe,omitempty"`
+	// a new page from a pull request (#1332): <registry>#<n> and the head the
+	// card shows; the approve merges exactly that head, a no closes it
+	PR     string `json:"pr,omitempty"`
+	PRHead string `json:"prHead,omitempty"`
 }
 
 // Weg is one way of a choice card (ADR 0036): its label, what follows from it, the proposal whose approval is the choice.

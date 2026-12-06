@@ -115,6 +115,7 @@ func init() {
 	inbox.CheckImage = registry.Check       // the digest's form and our own image's signature, the kernel's own check (ADR 0034, 0035)
 	inbox.Runs = registry.Runs              // a pin of what runs is no update (ADR 0034)
 	registry.Ask = updaterAsk               // the registries, changelogs and signatures, laib-updater's (ADR 0035)
+	inbox.PullRequest = pullRequest         // a new page's pull request, through laib-haushalt (#1332)
 	inbox.Issue = fileIssue                 // escalations and approved wishes, through laib-haushalt (#797)
 	proposal.VerbTier = map[string]string{} // the card says whether a granted verb changes or proposes (#616)
 	for _, v := range mcp.Verbs {

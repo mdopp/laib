@@ -32,7 +32,7 @@ func main() {
 	laib := haushalt.MCP{URL: os.Getenv("LAIB_MCP_URL"), Token: os.Getenv("LAIB_TOKEN")}
 	log.Printf("laib-haushalt: %s, laib at %s", addr, laib.URL)
 	srv := &http.Server{Addr: addr, Handler: haushalt.Handler(key, laib,
-		haushalt.GitHub{API: os.Getenv("GITHUB_API_URL"), Token: os.Getenv("GITHUB_INTAKE_TOKEN")}), ReadHeaderTimeout: 5 * time.Second}
+		haushalt.GitHub{API: os.Getenv("GITHUB_API_URL"), Token: os.Getenv("GITHUB_INTAKE_TOKEN"), Bot: os.Getenv("PR_BOT_TOKEN")}), ReadHeaderTimeout: 5 * time.Second}
 	// a planned stop is no failure (#956): stop accepting, give what runs 5 s, exit 0
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

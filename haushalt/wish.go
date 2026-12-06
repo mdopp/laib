@@ -19,6 +19,7 @@ import (
 // write on box.yml intake.repo, nothing else. The kernel reads no such token.
 type GitHub struct {
 	API, Token string
+	Bot        string // PR_BOT_TOKEN: a new page's pull request merged or closed on the owner's decision (#1332)
 }
 
 // Intake is box.yml intake as the door hands it over for laib wish. Title,

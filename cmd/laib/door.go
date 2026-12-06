@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -49,6 +50,28 @@ type doorCall struct {
 	Scan    *doorScan   `json:"scan,omitempty"`
 	Zuhause any         `json:"zuhause,omitempty"` // box.yml zuhause, for laib zuhause only (#677)
 	Intake  *doorIntake `json:"intake,omitempty"`  // box.yml intake, for laib wish only (#797)
+	PR      *doorPR     `json:"pr,omitempty"`      // the kernel's own, after the owner's decision on a new page's card (#1332)
+}
+
+// doorPR is a new page's pull request (haushalt.PR): merged at the card's
+// head on the approve, closed with the reason on a no.
+type doorPR struct {
+	Repo  string `json:"repo"`
+	Num   string `json:"num"`
+	Head  string `json:"head"`
+	Title string `json:"title,omitempty"`
+	Close bool   `json:"close,omitempty"`
+	Why   string `json:"why,omitempty"`
+}
+
+// pullRequest is inbox.PullRequest through laib-haushalt (#1332, #797).
+func pullRequest(ctx context.Context, env *cliEnv, repo, num, head, title string, close bool, why string) error {
+	reply, err := doorPost(ctx, env, "haushalt", doorCall{Argv: []string{"pr"}, JSON: true, Actor: env.Actor, Ceiling: "propose",
+		PR: &doorPR{Repo: repo, Num: num, Head: head, Title: title, Close: close, Why: why}})
+	if err == nil && reply.Code != cli.ExitOK {
+		err = errors.New(strings.TrimSpace(strings.TrimPrefix(reply.Err, "laib:")))
+	}
+	return err
 }
 
 // doorIntake is box.yml intake for laib wish (haushalt.Intake). Title, Body

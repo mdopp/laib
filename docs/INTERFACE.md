@@ -130,6 +130,7 @@ laib apply [service] [--proposal id] snapshot → write → reload → restart �
 laib rollback <service|commit>       git revert + apply
 laib propose "<reason>"              human with a shell: commit the working tree to a proposal branch
 laib propose --set services/x/values.yml:KEY=VALUE "<reason>"      agent: one value (repeatable)
+laib propose --add <name> --pr <registry>#<n> [KEY=VALUE…] "<reason>"  a new page from a pull request of a box.yml registry on GitHub (#1332): the template at the pull request's head, class human, waiting for the key PR_BOT_TOKEN; the owner's approve merges exactly that head (laib-haushalt, behind the door) before the state takes it, a no closes the pull request with the reason
 laib propose … --note <service>/<KEY>=<text>  an image's changelog summary for the card, one line, at most 400 characters (ADR 0034); over MCP
                                      laib_propose takes sets (dienst/SCHLÜSSEL=wert, several values in one card) and notes
 laib propose … --routine normal|sicherheit   ADR 0037, the Operator's versionen only: laib approves and carries it itself when it brings

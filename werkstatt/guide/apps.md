@@ -148,18 +148,37 @@ You cannot build or run the image here (no podman). That is on purpose:
 the image the box runs is the one CI built from the merged commit. A site
 has no image: open its `index.html` here, on a phone-sized window.
 
-## 4. Ship: a PR, the owner merges, CI publishes
+## 4. Ship: one command, one card, one tap (laib#1332, #1336)
 
 ```
 git switch -c feat/<name> && git add -A && git commit -m "feat(<name>): <what it does>"
-git push -u origin feat/<name> && gh pr create --fill
+laib-app ship <name> "<why, one German sentence for the owner>"          # --public: meant for the internet
 ```
 
-The owner merges (from the phone is fine). On main, `apps.yml` runs the
-tests, then publishes `ghcr.io/<owner>/<name>:latest` and `:<sha>`. A site
-publishes nothing: the box reads it from the repo (step 6). A repo from
-before sites lints only `templates/*/` in `apps.yml`: add `sites/*/` to
-that loop (the scaffold's `apps.yml` has it).
+`laib-app ship` does the mechanics in order and stops at the first red:
+
+1. **The preview** (a site): its folder served here on loopback, looked at
+   on a phone viewport; a script error, a non-200 or no title stops it —
+   no pull request, no card. An app has its preview after the install.
+2. **The pull request**: the branch pushed, the PR opened (or the open one
+   reused). An app waits for the PR's checks: `apps.yml` builds its image
+   at the PR's head, `ghcr.io/<owner>/<name>:<head>`, which the card names.
+3. **ONE Inbox card**: `laib propose --add <name> --pr <registry>#<n>` with
+   what the preview showed. Only a human approves it. Laib takes the
+   template from the PR's head; the owner's tap merges exactly that head
+   (laib-haushalt, the owner's key `PR_BOT_TOKEN`), then installs it; a PR
+   changed since the card is not merged. A no closes the PR with the reason.
+   Without the key the card says so and keeps an early approve until the key
+   is there.
+4. **At home first** (#1336): a new page is `exposure: internal` (family);
+   ship refuses a first card that would be public. Run `laib-app ship
+   <name>` again (or `--wait 120`): after the tap it checks the page
+   (`laib-app check`), and with `--public` files the second card, „aus dem
+   Internet erreichbar machen“, which changes only the exposure.
+
+Ship is idempotent: run again, it finds its PR and its card. A red check
+after the install leaves the page at home; say the reason on the wish's
+card, nothing is made public.
 
 **Private images** (apps only): a new ghcr package is private, and stays
 so. The box pulls it with the owner's read-only key `GHCR_READ_TOKEN`
@@ -180,20 +199,15 @@ box.yml has or a new one. It checks the result first: a name already
 taken refuses, a repo already registered does nothing. It is the owner's
 decision (a box.yml change); the Inbox card shows it.
 
-## 6. Propose the service
+## 6. The install
 
-```
-laib template sync                     # the box pulls the registry
-laib template list | jq -e '.available["<name>"]'   # ["apps"]: the box sees it (over MCP the answer is JSON)
-laib propose --add <name> "<why, in one German sentence for the owner>"
-```
-
-A new service is always the owner's decision: the Inbox card says what
-changes („<name> wird installiert — unter apps.<domain>/<name>/ nur im
-Heimnetz erreichbar“), who proposed it and why. Wait for it. After the
-approve, Laib applies: pulls the image, starts the unit, verifies the
-health check, renders the Caddy route and Authelia's rule. For a site it
-only writes the files where Caddy serves them and renders the path.
+`laib-app ship` filed the card (step 4); you do not run `laib propose
+--add` for a new page by hand. After the approve Laib merges, applies:
+pulls the image (with `GHCR_READ_TOKEN`, #1331), starts the unit, verifies
+the health check, renders the Caddy route and Authelia's rule. For a site
+it only writes the files where Caddy serves them and renders the path.
+The card says what changes („<name> wird installiert — unter
+apps.<domain>/<name>/ nur im Heimnetz erreichbar“), who proposed it and why.
 
 ## 7. The name: the owner's Strato record, then the check
 
