@@ -19,6 +19,8 @@ What it holds:
   the household model's line and a new brief only there; „Los“ to ready,
   „Anhalten“ back from ready, running (its run ended, its claim freed) or
   blocked, never from done;
+- Erledigt (owner 2026-12-06): the board answers with done cards and with
+  archived ones whose last change is at most 14 days old, never older ones;
 - a card's model (owner 2026-12-05): only one llama lists now, or claude
   (the other lane); an unknown one, or any while llama is silent, is a
   German sentence and changes nothing.
@@ -225,6 +227,41 @@ class Tuer(unittest.TestCase):
         self.assertIn(tid, [t["id"] for col in board["columns"] for t in col["tasks"]])
         self.assertEqual(self.c.get(P + "/tasks/t_gibtsnicht", headers=self.h).status_code, 404)
         self.assertEqual(self.c.post(P + "/tasks/t_gibtsnicht/comments", json={"body": "x"}, headers=self.h).status_code, 404)
+
+    def test_done_and_lately_archived_cards_are_on_the_board(self):
+        # Ablauf L-102: the model test archives its cards after scoring; „Erledigt (n)“ shows them for 14 days
+        proben = Path(os.environ["BRETT_PROBEN"]) if os.environ.get("BRETT_PROBEN") else None
+        fertig, neu, alt, offen = (self.card(title=t) for t in ("Fertig", "Modelltest: frisch", "Modelltest: alt", "Offen"))
+        conn = kbc.connect(board="haus")
+        try:
+            run = kb.claim_task(conn, fertig, ttl_seconds=600)
+            self.assertTrue(kb.complete_task(conn, fertig, result="erledigt", expected_run_id=run.current_run_id))
+            for tid in (neu, alt):
+                self.assertTrue(kb.archive_task(conn, tid))
+            vor = int(time.time()) - 15 * 86400   # alt: every change of it 15 days ago
+            with kb.write_txn(conn):
+                conn.execute("UPDATE task_events SET created_at = ? WHERE task_id = ?", (vor, alt))
+                conn.execute("UPDATE tasks SET created_at = ? WHERE id = ?", (vor, alt))
+        finally:
+            conn.close()
+        r = self.c.get(P + "/board", headers=self.h)
+        self.assertEqual(r.status_code, 200, r.text)
+        if proben:
+            proben.mkdir(parents=True, exist_ok=True)
+            (proben / "board-erledigt.json").write_text(json.dumps(r.json(), indent=1, ensure_ascii=False) + "\n")
+        cols = {c["name"]: [t["id"] for t in c["tasks"]] for c in r.json()["columns"]}
+        self.assertEqual(cols["done"], [fertig])
+        self.assertEqual(cols["archived"], [neu], "an archived card older than 14 days stayed, or a new one is missing")
+        self.assertIn(offen, cols["ready"])
+        self.assertNotIn(alt, [t for ids in cols.values() for t in ids])
+        # the change of an old archived card brings it back: its last change counts, not its age
+        conn = kbc.connect(board="haus")
+        try:
+            kb.add_comment(conn, alt, author="du", body="Noch eine Zeile")
+        finally:
+            conn.close()
+        cols = {c["name"]: [t["id"] for t in c["tasks"]] for c in self.c.get(P + "/board", headers=self.h).json()["columns"]}
+        self.assertEqual(sorted(cols["archived"]), sorted([neu, alt]))
 
     def test_a_besprechung_round_trip(self):
         # Ablauf L-100: a card in Besprechung, the household model's line and the brief only there, „Los“, „Anhalten“

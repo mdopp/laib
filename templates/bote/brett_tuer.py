@@ -9,7 +9,8 @@ loopback swaps its session token for a cookie login; started headless it
 also runs a cron ticker. Here only Hermes' Kanban handlers run, called
 with fixed arguments, and only these routes exist:
 
-    GET   /api/plugins/kanban/board                     the board's columns
+    GET   /api/plugins/kanban/board                     the board's columns; archived cards only while their
+                                                        last change is within ERLEDIGT_TAGE (below)
     GET   /api/plugins/kanban/tasks/{id}                a card, its comments, runs, files
     POST  /api/plugins/kanban/tasks                     a new card: title, body, assignee qwen|claude, triage
                                                         (true: it starts in Besprechung, below)
@@ -46,6 +47,13 @@ brief. „Anhalten“ is back to triage: Hermes ends the run as reclaimed and
 frees the claim; the worker sees its run gone and stops (the Werkstatt's
 arbeiter and Claude lane watch for it), and gives the GPU back.
 
+**Erledigt** (owner 2026-12-06: the app's „Erledigt (n)“ row was never
+there): the board answers with Hermes' `archived` column too, but only the
+cards whose last change (their newest event, or their completion) is at
+most ERLEDIGT_TAGE days old, so the answer stays small; `done` cards are
+always there, as Hermes shows them. The model test archives each card after
+scoring (werkstatt modelltest): without this a finished card vanished at once.
+
 Everything else is 404: no delete, no dispatch, no terminate, no boards,
 no config, no profiles, no WebSocket. The board is always `haus`; a
 request naming another is refused (403). A body field the route does not
@@ -59,6 +67,7 @@ import hmac
 import json
 import os
 import sys
+import time
 import urllib.request
 from typing import Literal, Optional, Union
 
@@ -75,6 +84,7 @@ BOARD = "haus"
 OWNER = "du"
 PREFIX = "/api/plugins/kanban"
 MAX_BODY = 26 << 20  # Hermes' 25 MB attachment cap and a multipart envelope
+ERLEDIGT_TAGE = 14   # how long an archived card stays on the board's answer (owner 2026-12-06)
 Lane = Literal["qwen", "claude"]
 
 
@@ -138,8 +148,23 @@ async def door(request: Request, call_next):
 
 @app.get(PREFIX + "/board")
 async def board():
-    return await hermes.get_board_endpoint(tenant=None, include_archived=False, board=BOARD,
-                                           workflow_template_id=None, current_step_key=None)
+    b = await hermes.get_board_endpoint(tenant=None, include_archived=True, board=BOARD,
+                                        workflow_template_id=None, current_step_key=None)
+    return recent_archive(b)
+
+
+def recent_archive(b: dict) -> dict:
+    """The board without the archived cards whose last change is older than ERLEDIGT_TAGE; a new dict,
+    since Hermes may hand the same answer to a concurrent reader."""
+    since = int(time.time()) - ERLEDIGT_TAGE * 86400
+    with hermes._board_conn(BOARD) as (_b, conn):
+        recent = {r[0] for r in conn.execute(
+            "SELECT t.id FROM tasks t WHERE t.status = 'archived' AND MAX("
+            " COALESCE((SELECT MAX(e.created_at) FROM task_events e WHERE e.task_id = t.id), 0),"
+            " COALESCE(t.completed_at, 0)) >= ?", (since,))}
+    cols = [dict(c, tasks=[t for t in c["tasks"] if t["id"] in recent]) if c["name"] == "archived" else c
+            for c in b["columns"]]
+    return dict(b, columns=cols)
 
 
 @app.get(PREFIX + "/tasks/{task_id}")
