@@ -221,9 +221,9 @@ boxcheck() {
     # laib#1357: a Laib review card for each new release and kernel PR, for the Claude lane
     su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin bash -lc 'umask 002; werkstatt-laib-pruefung'" \
       || echo "werkstatt: WARNING: werkstatt-laib-pruefung did not finish, the next hour tries again" >&2
-    # laib#1347: the standing card „Wissen“ again, should a worker have completed it
-    su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin bash -lc 'umask 002; werkstatt-wissen karte'" >/dev/null \
-      || echo "werkstatt: WARNING: the card Wissen is not on the board (werkstatt-wissen karte)" >&2
+    # laib#1347: the owner's „ja“ on the card „Wissen“ applied, and the standing card again, should a worker have completed it
+    su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin bash -lc 'umask 002; werkstatt-wissen entscheiden'" >/dev/null \
+      || echo "werkstatt: WARNING: the card Wissen is not on the board (werkstatt-wissen entscheiden)" >&2
   fi
 }
 sessions

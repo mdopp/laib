@@ -349,7 +349,8 @@ holds the two equal), installed from the git tag into `/opt/hermes`.
   `WISSEN.md` (the lane qwen's SOUL, rendered by `werkstatt-brett profil`
   before each worker; the Claude lane's prompt; the guide's import for
   the sessions). Workers only propose; `werkstatt-wissen entscheiden`
-  applies what a comment by „du“ said ja to, one commit each, and the
+  applies what a comment by „du“ said ja to, one commit each, run by the
+  scripts before every worker and in the hourly pass, and the
   card's text is the knowledge with the open proposals. The card is made
   at the gateway's start and in the hourly pass, again when a worker
   completed it, on the household's model. At the first start Claude's

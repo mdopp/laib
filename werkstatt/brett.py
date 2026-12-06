@@ -217,13 +217,15 @@ def wissen(*args, run=subprocess.run):
     return p.stdout
 
 
-def profil(env=os.environ, home=None, ask=fenster, lesen=wissen):
+def profil(env=os.environ, home=None, ask=fenster, lesen=wissen, entscheiden=True):
     """The lane's config with each model's window, from llama's list now, else the last one it gave
     (fenster.json beside it), and its SOUL with the guide and the knowledge as confirmed now: at the
     gateway's start and before every worker (werkstatt-brett-arbeiter), so a preset llama added or
     resized since is the worker's real window (laib#1348) and a line the owner accepted is in the
-    next worker's context (laib#1347). BRETT_RAHMEN: the card's frame for this one worker
-    (rahmen_lesen); the arbeiter renders again without it once the worker ends."""
+    next worker's context (laib#1347): the owner's „ja“ on the card „Wissen“ is applied here, by the
+    script, not left to a worker (laib CLAUDE.md rule 1); einrichten skips it, the board is not there yet.
+    BRETT_RAHMEN: the card's frame for this one worker (rahmen_lesen); the arbeiter renders again
+    without it once the worker ends."""
     home = Path(home or env.get("HERMES_HOME") or Path.home() / ".hermes")
     if home.parent.name == "profiles":   # the arbeiter runs with the worker's HERMES_HOME, the profile itself
         home = home.parent.parent        # (before, this wrote profiles/qwen/profiles/qwen, which no worker read)
@@ -239,6 +241,8 @@ def profil(env=os.environ, home=None, ask=fenster, lesen=wissen):
             windows = {}
     write(prof / "config.yaml", profile_config(model_url, windows, rahmen_lesen(env.get("BRETT_RAHMEN"))))
     guide = (GUIDE / "AGENTS.md").read_text() if (GUIDE / "AGENTS.md").exists() else ""
+    if entscheiden:
+        lesen("entscheiden")
     write(prof / "SOUL.md", SOUL.format(mark=MARK, guide=guide.strip(), wissen=lesen().strip() or "(noch nichts)"))
     return windows
 
@@ -252,7 +256,7 @@ def einrichten(env=os.environ, run=subprocess.run, ask=fenster, lesen=wissen):
     prof = home / "profiles" / PROFILE
     if not (prof / "config.yaml").exists():
         run([HERMES, "profile", "create", PROFILE, "--no-alias", "--no-skills"], check=False, env=dict(env, HERMES_HOME=str(home)))
-    profil(env, home, ask, lesen)
+    profil(env, home, ask, lesen, entscheiden=False)
     # the model key reaches the worker in its profile's .env, 0600, never on argv
     write(prof / ".env", f"{MARK}\nMODEL_API_KEY={env.get('MODEL_KEY') or 'llama'}\nHERMES_NON_INTERACTIVE=1\n", 0o600)
     plug = prof / "plugins" / "laib-kontext"
