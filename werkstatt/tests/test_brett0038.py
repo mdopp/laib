@@ -172,7 +172,42 @@ class Einrichten(unittest.TestCase):
             raise OSError("weg")
         arbeiter.profil({}, run=broken)   # said, and the worker still runs
         src = (HERE / "brett_arbeiter.py").read_text()
-        self.assertLess(src.index("profil(env)"), src.index("code = run_worker("), "the window is rendered after the worker started")
+        self.assertLess(src.index("        profil("), src.index("code = run_worker("), "the window is rendered after the worker started")
+
+    def test_a_cards_frame_is_rendered_for_its_worker_only(self):
+        # werkstatt modelltest's A/B: a frame beside the card's folder takes a skill away or switches thinking;
+        # nothing else of it reaches the config, and a card without one renders the lane as it is
+        env = {"HERMES_HOME": str(self.d / "home"), "MODEL_URL": "http://p/v1"}
+        cfg = self.d / "home" / "profiles" / "qwen" / "config.yaml"
+        brett.profil(dict(env, BRETT_RAHMEN=json.dumps({"ohne_skills": ["am-i-right-and-am-i-done", "x; rm -rf /"],
+                                                         "denken": True, "model": {"default": "anderes"}})), ask=lambda u, k: {"m": 65536})
+        text = cfg.read_text()
+        self.assertIn('skills:\n  disabled: ["am-i-right-and-am-i-done"]\n', text)
+        self.assertRegex(text, r'models:\n      "m": \{context_length: 65536\}\n    extra_body: \{chat_template_kwargs: \{enable_thinking: true\}\}\n')
+        self.assertNotIn("rm -rf", text)
+        self.assertNotIn("anderes", text)
+        brett.profil(dict(env, BRETT_RAHMEN=json.dumps({"denken": False})), ask=lambda u, k: {"m": 65536})
+        self.assertIn("enable_thinking: false", cfg.read_text())
+        self.assertNotIn("skills:", cfg.read_text())
+        for kaputt in ("", "nicht json", "[1]"):
+            brett.profil(dict(env, BRETT_RAHMEN=kaputt), ask=lambda u, k: {"m": 65536})
+            self.assertNotIn("extra_body", cfg.read_text())
+            self.assertNotIn("disabled", cfg.read_text())
+        # the arbeiter runs with the worker's HERMES_HOME, which is the profile: the config it renders is the profile's
+        brett.profil(dict(env, HERMES_HOME=str(self.d / "home" / "profiles" / "qwen"), BRETT_RAHMEN='{"denken": true}'),
+                     ask=lambda u, k: {"m": 65536})
+        self.assertIn("enable_thinking: true", cfg.read_text())
+        self.assertFalse((self.d / "home" / "profiles" / "qwen" / "profiles").exists())
+        ws = self.d / "karten" / "basis-pal-1"
+        ws.mkdir(parents=True)
+        self.assertEqual(arbeiter.rahmen({"HERMES_KANBAN_WORKSPACE": str(ws)}), "")
+        Path(str(ws) + ".rahmen.json").write_text('{"denken": true}')
+        self.assertEqual(arbeiter.rahmen({"HERMES_KANBAN_WORKSPACE": str(ws) + "/"}), '{"denken": true}')
+        self.assertEqual(arbeiter.rahmen({}), "")
+        src = (HERE / "brett_arbeiter.py").read_text()
+        main = src[src.index("def main("):]
+        self.assertLess(main.index("BRETT_RAHMEN=frame"), main.index("run_worker("))
+        self.assertLess(main.index("run_worker("), main.index("if frame:   # the next card"), "the frame is not taken off after the worker")
 
     def test_the_entrypoints_values_come_from_the_tmpfs_file(self):
         f = self.d / "brett.env"
