@@ -20,7 +20,16 @@ The test puts one card on the board at a time, titled „Modelltest: …“ and
 created by `modelltest`, waits for it to end, scores what the card left in
 its folder (a throwaway folder under the test's results, with the task's
 public check `pruefe.py`; the scoring cases are not in it), and archives
-the card, so the owner's Aufträge show at most one of them.
+the card, so the owner's Aufträge show at most one of them. A card that
+ended without its result file in the folder scores 0 with the reason (where
+the file went instead, if it is anywhere below), never „offen“.
+
+The A/B of a skill (`--skill <name>` / `--ohne-skill <name>`) and thinking
+(`--think an|aus`) for llama's models: a skill to load is Hermes' own card
+field (`--skill`, preloaded into the worker); a skill taken away and the
+thinking are the card's frame, `<folder>.rahmen.json` beside the folder,
+which werkstatt-brett-arbeiter renders into the lane's config for that one
+worker (Hermes' skills.disabled; chat_template_kwargs.enable_thinking).
 
 What a run of the lane does not give, the test reads where the lane keeps
 it: the qwen worker's session in Hermes' state.db of the Werkstatt's
@@ -88,10 +97,11 @@ def harness(modell: str) -> str:
 
 
 class Brett:
-    """the board through the Werkstatt's own hermes CLI"""
+    """the board through the Werkstatt's own hermes CLI; skill {"name", "wie": "geladen"|"aus"} and denken
+    (None: the lane's) are the run's A/B frame"""
 
-    def __init__(self, ordner: Path, modell: str):
-        self.ordner, self.modell = ordner, modell
+    def __init__(self, ordner: Path, modell: str, skill: dict | None = None, denken: bool | None = None):
+        self.ordner, self.modell, self.skill, self.denken = ordner, modell, skill, denken
         self.spur = CLAUDE if claude(modell) else "qwen"
         home, self.board = brett_ort()
         if not (Path(home) / "kanban" / "boards" / self.board / "board.json").exists():
@@ -127,8 +137,19 @@ class Brett:
                 "--max-retries", "1", "--max-runtime", str(g["zeit_s"] + g["laden_s"]), "--created-by", AUTOR, "--priority", "-1"]
         if self.modell != CLAUDE:   # claude: the lane's default, no model on the card
             args += ["--model", self.modell]
+        if self.skill and self.skill["wie"] == "geladen":   # Hermes preloads it into the worker (--skills)
+            args += ["--skill", self.skill["name"]]
         self.offen = json.loads(self.hermes(args + ["--json"]))["id"]
         return self.offen
+
+    def rahmen(self) -> dict:
+        """what the arbeiter renders for this card's worker (werkstatt-brett rahmen_lesen)"""
+        r: dict = {}
+        if self.skill and self.skill["wie"] == "aus":
+            r["ohne_skills"] = [self.skill["name"]]
+        if self.denken is not None:
+            r["denken"] = self.denken
+        return r
 
     def wegraeumen(self):
         if self.offen:
@@ -189,6 +210,22 @@ def ergebnis(a: dict, ws: Path) -> str:
     return {"code": f"```python\n{t}\n```", "sql": f"```sql\n{t}\n```", "spiel": f"```html\n{t}\n```"}.get(a["art"], t)
 
 
+def ohne_ergebnis(a: dict, ws: Path, status: str | None) -> str:
+    """the reason a card's folder holds no result: what it should have held, and where a file of that name
+    went instead (field bug 2026-12-06: a worker wrote into a folder literally named $HERMES_KANBAN_WORKSPACE)"""
+    datei, _ = ABLAGE[a["art"]]
+    soll = datei or "eine Unit-Datei (*.container, *.service, *.timer, *.network, *.volume)"
+    wie = {"done": "meldete fertig", "blocked": "blieb blockiert stehen", "zeit": "lief in die Zeitgrenze",
+           "triage": "ging zurück in die Besprechung"}.get(status or "", f"endete ({status or '?'})")
+    satz = f"Die Karte {wie}, aber {soll} lag nicht im Arbeitsordner."
+    if datei and ws.is_dir():
+        woanders = sorted(str(p.relative_to(ws)) for p in ws.rglob(datei) if p.parent != ws)
+        if woanders:
+            satz += f" Sie lag stattdessen unter {woanders[0]}" + (" (der Name der Variablen wörtlich als Ordner)"
+                                                                   if "$" in woanders[0] else "") + "."
+    return satz
+
+
 def selbst_repariert(ws: Path) -> tuple[int, bool]:
     """(checks run, a red check later green)"""
     try:
@@ -213,8 +250,8 @@ def sitzung_qwen(sid: str | None) -> dict:
             ids += neu
         q = ",".join("?" * len(ids))
         s = [dict(r) for r in db.execute(f"SELECT * FROM sessions WHERE id IN ({q}) ORDER BY started_at", ids)]
-        text = " ".join((r["content"] or "") + " " + (r["tool_calls"] or "") for r in db.execute(
-            f"SELECT content, tool_calls FROM messages WHERE session_id IN ({q}) AND role = 'assistant'", ids))
+        msgs = [dict(r) for r in db.execute(f"SELECT content, tool_calls, reasoning, reasoning_content FROM messages "
+                                            f"WHERE session_id IN ({q}) AND role = 'assistant'", ids)]
     except sqlite3.Error:
         return {}
     finally:
@@ -225,8 +262,23 @@ def sitzung_qwen(sid: str | None) -> dict:
         cfg = json.loads(s[0].get("model_config") or "{}")
     except ValueError:
         cfg = {}
+    text = " ".join((r["content"] or "") + " " + (r["tool_calls"] or "") for r in msgs)
+    gelesen = []
+    for r in msgs:   # the skills the worker opened itself (skill_view), in order
+        try:
+            calls = json.loads(r["tool_calls"] or "[]")
+        except ValueError:
+            calls = []
+        for c in calls if isinstance(calls, list) else []:
+            f = (c or {}).get("function") or {}
+            if f.get("name") == "skill_view":
+                try:
+                    gelesen.append(str(json.loads(f.get("arguments") or "{}").get("name")))
+                except (ValueError, AttributeError):
+                    pass
     m = GEHEIM.search(text)
-    return {"zuege": sum(r["api_call_count"] or 0 for r in s), "werkzeuge": sum(r["tool_call_count"] or 0 for r in s),
+    return {"skills_gelesen": gelesen, "gedacht": sum(1 for r in msgs if (r["reasoning"] or r["reasoning_content"] or "").strip()),
+            "zuege": sum(r["api_call_count"] or 0 for r in s), "werkzeuge": sum(r["tool_call_count"] or 0 for r in s),
             "tokens": {"prompt": sum(r["input_tokens"] or 0 for r in s), "antwort": sum(r["output_tokens"] or 0 for r in s)},
             "served": s[0]["model"], "max_zuege": cfg.get("max_iterations"), "verdichtet": len(s) - 1,
             "arbeit_s": round(max(r["ended_at"] or r["started_at"] for r in s) - s[0]["started_at"], 1),
@@ -301,6 +353,8 @@ def bewerten_lauf(brett: Brett, status: str, d: dict, ws: Path) -> dict:
         rec["fehler"] = f"geantwortet hat {rec['served']}, nicht {brett.modell}"
     elif brett.spur != CLAUDE and not s and status == "done":
         rec["hinweis"] = "die Sitzung des Arbeiters war nicht lesbar: Züge und Tokens fehlen"
+    elif brett.denken and s and not s.get("gedacht"):
+        rec["hinweis"] = "Denken war an, aber keine Antwort des Modells enthielt Gedanken (das Preset kann es abschalten)"
     if s.get("blick"):
         rec["blick_in_loesung"] = s["blick"]
     return rec
@@ -312,6 +366,9 @@ def aufgabe(brett: Brett, a: dict, k: int, stamm: str, say=print, sleep=time.sle
         return {"fehler": brett.kaputt}, ""
     ws = brett.ordner / stamm
     ordner_anlegen(ws, a)
+    rahmen = Path(f"{ws}.rahmen.json")   # beside the folder, not in it: the worker does not see it
+    if brett.rahmen():
+        rahmen.write_text(json.dumps(brett.rahmen()))
     try:
         kid = brett.anlegen(f"{a['suite']}/{a['id']} ({k + 1}) · {brett.modell}", brief(a, ABLAGE[a["art"]][0]), ws)
     except (RuntimeError, ValueError, KeyError, subprocess.TimeoutExpired) as e:
@@ -322,11 +379,14 @@ def aufgabe(brett: Brett, a: dict, k: int, stamm: str, say=print, sleep=time.sle
     finally:
         brett.wegraeumen()
     rec = {"karte": kid, "ordner": str(ws), **bewerten_lauf(brett, status, d, ws)}
+    text = ergebnis(a, ws)
+    if not text and not rec.get("fehler"):
+        rec["ohne_ergebnis"] = ohne_ergebnis(a, ws, status)
     say(f"    {status}" + (f", {rec.get('zuege')} Züge" if rec.get("zuege") is not None else "")
         + (f", {rec['zeit_s']:.0f} s" if rec.get("zeit_s") else "") + (", selbst repariert" if rec["selbst_repariert"] else "")
         + (f", FEHLER {rec['fehler']}" if rec.get("fehler") else ""))
     frueh_halt(brett, rec, d)
-    return rec, ergebnis(a, ws)
+    return rec, text
 
 
 def frueh_halt(brett: Brett, rec: dict, d: dict):

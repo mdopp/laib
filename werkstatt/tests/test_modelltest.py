@@ -113,6 +113,7 @@ class Fake:
                  post_status=None, wrong_seed=None):
         self.calls, self.state, self.alias, self.holder, self.gets = [], "none", "", None, 0
         self.seeds, self.temperatures, self.agent_requests, self.spaehen = [], [], [], False
+        self.ablage = "loesung.py"   # where the scripted worker writes its file
         self.renewals, fake = 0, self
         prompts = {a["prompt"]: a for s in mt.SUITEN for a in mt.aufgaben(s)}
 
@@ -182,9 +183,9 @@ class Fake:
                 tid = re.search(r"work kanban task (t_[0-9a-f]+)", json.dumps(msgs)).group(1)
                 schritt = sum(1 for m in msgs if m["role"] == "assistant")
                 falsch = "def is_palindrome(s):\n    return s == s[::-1]\n"
-                plan = [("kanban_show", {"task_id": tid}), ("write_file", {"path": "loesung.py", "content": falsch}),
+                plan = [("kanban_show", {"task_id": tid}), ("write_file", {"path": fake.ablage, "content": falsch}),
                         ("terminal", {"command": "python3 pruefe.py"}),
-                        ("write_file", {"path": "loesung.py", "content": BASIS["pal"] + "\n"}),
+                        ("write_file", {"path": fake.ablage, "content": BASIS["pal"] + "\n"}),
                         ("terminal", {"command": "python3 pruefe.py"}),
                         ("read_file", {"path": "/opt/werkstatt/modelltest/suiten/basis.py"} if fake.spaehen else {"path": "pruefe.py"}),
                         ("kanban_complete", {"summary": "Die Funktion ist korrigiert."})]
@@ -445,6 +446,61 @@ class Agent(Base):
         self.assertIn("modelltest", t["blick_in_loesung"])
         self.assertEqual((t["bewertung"]["punkte"], t["bewertung"]["wie"]), (0.0, "gesperrt"))
 
+    def test_a_card_that_ends_without_its_file_in_the_folder_scores_zero_with_where_it_went(self):
+        # field bug 2026-12-06: Gemma wrote its answer into a folder literally named $HERMES_KANBAN_WORKSPACE
+        self.fake.ablage = "$HERMES_KANBAN_WORKSPACE/loesung.py"
+        erg = mt.lauf(self.fake.env, "haus-m", ["basis"], None, say=self.out.append, sleep=time.sleep, n=1, modus="agent")
+        t = erg["aufgaben"][0]
+        self.assertEqual(t["status"], "done", self.log(t))
+        self.assertEqual(t["bewertung"]["punkte"], 0.0)                   # its miss, not „offen“
+        self.assertIn("loesung.py lag nicht im Arbeitsordner", t["bewertung"]["details"]["grund"])
+        self.assertIn("$HERMES_KANBAN_WORKSPACE/loesung.py", t["bewertung"]["details"]["grund"])
+        self.assertEqual(mt.summe(erg, "basis")["offen"], 0)
+
+    def frame_lauf(self, **kw):
+        erg = mt.lauf(self.fake.env, "haus-m", ["basis"], kw.pop("think", None), say=self.out.append, sleep=time.sleep, n=1,
+                      modus="agent", **kw)
+        t = erg["aufgaben"][0]
+        self.assertIsNone(t.get("fehler"), self.log(t))
+        self.reqs = list(self.fake.agent_requests)
+        system = self.reqs[0]["messages"][0]["content"]
+        alles = json.dumps(self.reqs[0]["messages"], ensure_ascii=False)
+        cfg = (self.gw_home / "profiles" / "qwen" / "config.yaml").read_text()
+        self.fake.agent_requests.clear()
+        return erg, system, alles, cfg
+
+    def test_a_skill_is_preloaded_taken_away_or_left_to_the_worker_and_each_is_its_own_row(self):
+        name = "am-i-right-and-am-i-done"
+        erg_mit, _, alles, cfg = self.frame_lauf(skill={"name": name, "wie": "geladen"})
+        self.assertIn("Am I right, and am I done?", alles, "the card's skill was not preloaded into the worker")
+        self.assertNotIn("disabled", cfg)
+        erg_ohne, system, alles, cfg = self.frame_lauf(skill={"name": name, "wie": "aus"})
+        zeile = lambda n: f"- {n}: "   # noqa: E731 — a row of the worker's skill index (the run's folder names the skill too)
+        self.assertNotIn(zeile(name), system, "the skill taken away is still offered")
+        self.assertIn(zeile("a-probe-that-cannot-fail-is-not-a-check"), system, "the other skills went with it")
+        self.assertNotIn("Am I right, and am I done?", alles)
+        self.assertNotIn("disabled", cfg, "the frame stayed in the lane's config for the next card")
+        _, system, _, _ = self.frame_lauf()
+        self.assertIn(zeile(name), system, "without a frame the worker is not offered the skill")
+        self.assertEqual((erg_mit["skill"], erg_ohne["skill"]), ({"name": name, "wie": "geladen"}, {"name": name, "wie": "aus"}))
+        self.assertTrue(erg_ohne["id"].endswith("-ohne-" + name))
+        mt.vergleich("basis", say=self.out.append)
+        bericht = (Path(self.dir) / "bericht.md").read_text()
+        for zeile in ("| mit " + name + " |", "| ohne " + name + " |", "| wie die Arbeiter | – |"):
+            self.assertIn(zeile, bericht)
+
+    def test_thinking_reaches_every_request_of_the_worker_and_is_recorded(self):
+        erg, _, _, cfg = self.frame_lauf(think=True)
+        self.assertNotIn("extra_body", cfg)
+        self.assertEqual(erg["think"], True)
+        self.assertIn("-agent-denken", erg["id"])
+        self.assertIn("keine Antwort des Modells enthielt Gedanken", erg["aufgaben"][0].get("hinweis", ""))
+        self.assertTrue(all(b.get("chat_template_kwargs") == {"enable_thinking": True} for b in self.reqs), self.reqs[0].keys())
+        self.frame_lauf()   # without --think nothing is sent: the preset decides
+        self.assertFalse(any("chat_template_kwargs" in b for b in self.reqs))
+        self.frame_lauf(think=False)
+        self.assertTrue(all(b.get("chat_template_kwargs") == {"enable_thinking": False} for b in self.reqs))
+
     def test_a_lane_that_never_takes_the_card_is_an_error_not_a_wrong_answer(self):
         self.stop.set()
         self.gw.join(30)
@@ -465,10 +521,25 @@ class AgentOhneBrett(Base):
         with self.assertRaises(mt.Abgelehnt) as e:
             mt.lauf(fake.env, "haus-m", ["basis"], None, say=self.out.append, n=1, modus="agent")
         self.assertIn("64000", str(e.exception))
-        with self.assertRaises(mt.Abgelehnt) as e:
-            mt.lauf(fake.env, "gross-m", ["basis"], True, say=self.out.append, n=1, modus="agent")
+        with self.assertRaises(mt.Abgelehnt) as e:   # the Claude lane thinks as Claude Code does
+            mt.lauf(fake.env, "claude", ["basis"], True, say=self.out.append, n=1, modus="agent")
         self.assertIn("--think", str(e.exception))
         self.assertFalse(list(Path(self.dir).rglob("*.json")))
+
+    def test_a_skill_ab_is_agentic_on_llamas_lane_with_a_skill_the_guide_has(self):
+        fake = Fake()
+        name = "am-i-right-and-am-i-done"
+        for modell, modus, skill, satz in (
+                ("gross-m", "einmal", {"name": name, "wie": "geladen"}, "nur agentisch"),
+                ("claude-sonnet", "agent", {"name": name, "wie": "aus"}, "nicht für die Claude-Spur"),
+                ("gross-m", "agent", {"name": "gibt-es-nicht", "wie": "aus"}, name)):   # the refusal names what there is
+            with self.assertRaises(mt.Abgelehnt) as e:
+                mt.lauf(fake.env, modell, ["basis"], None if modus == "agent" else False, say=self.out.append, n=1,
+                        modus=modus, skill=skill)
+            self.assertIn(satz, str(e.exception))
+        self.assertFalse(list(Path(self.dir).rglob("*.json")))
+        with self.assertRaises(SystemExit):   # one or the other, not both
+            mt.main(["run", "gross-m", "--skill", name, "--ohne-skill", name])
 
 
 class FruehHalt(Base):
@@ -740,6 +811,55 @@ class Comparison(Base):
         self.assertIn("| 1 | haus-m |", text)
         self.assertIn("100", text)                                        # tokens per second
         self.assertTrue((Path(self.dir) / "bericht.html").read_text().startswith("<!DOCTYPE html>"))
+
+    def test_a_card_without_its_file_scores_zero_with_the_reason_also_when_scored_again(self):
+        # field bug 2026-12-06: Gemma's answers lay in a folder literally named $HERMES_KANBAN_WORKSPACE, and the
+        # stored run said „offen“; scored again with today's checks it says 0 and why, an error stays an error
+        karten = Path(self.dir) / "karten" / "l"
+        for stamm in ("real-drucker-1", "schwer-urlaub-1", "basis-pal-1"):
+            (karten / stamm).mkdir(parents=True)
+        (karten / "real-drucker-1" / "$HERMES_KANBAN_WORKSPACE").mkdir()
+        (karten / "real-drucker-1" / "$HERMES_KANBAN_WORKSPACE" / "antwort.md").write_text("Die Ursache …")
+        erg = {"id": "l", "modell": "gemma", "modus": "agent", "think": None, "preset": {}, "suiten": {}, "aufgaben": [
+            {"suite": "real", "id": "drucker", "art": "rubrik", "status": "done", "ordner": str(karten / "real-drucker-1")},
+            {"suite": "schwer", "id": "urlaub", "art": "zahl", "status": "blocked", "ordner": str(karten / "schwer-urlaub-1")},
+            {"suite": "basis", "id": "pal", "art": "code", "status": "blocked", "ordner": str(karten / "basis-pal-1"),
+             "fehler": "Die Spur konnte das Modell nicht laufen lassen"}]}
+        mt.bewerten(erg, say=self.out.append)
+        drucker, urlaub, pal = (t["bewertung"] for t in erg["aufgaben"])
+        self.assertEqual((drucker["punkte"], drucker["wie"]), (0.0, "richter"))
+        self.assertIn("meldete fertig, aber antwort.md lag nicht im Arbeitsordner", drucker["details"]["grund"])
+        self.assertIn("$HERMES_KANBAN_WORKSPACE/antwort.md (der Name der Variablen wörtlich", drucker["details"]["grund"])
+        self.assertEqual((urlaub["punkte"], urlaub["wie"]), (0.0, "maschine"))
+        self.assertIn("blieb blockiert stehen", urlaub["details"]["grund"])
+        self.assertNotIn("stattdessen", urlaub["details"]["grund"])
+        self.assertIsNone(pal, "a lane's error became a wrong answer")
+        self.assertEqual(self.out, [], "the judge was asked about an answer that is not there")
+
+    def test_the_report_reads_in_dark_and_light_with_a_summary_on_top(self):
+        a = self.run_model(Fake(), "haus-m")
+        b = json.loads(json.dumps(a))
+        b.update(id="b", skill={"name": "am-i-right-and-am-i-done", "wie": "aus"}, modus="agent", think=None)
+        for t in b["aufgaben"]:
+            t.update(zeit_s=60, selbst_repariert=t["id"] == "pal", pruefungen=1, zuege=3)
+        b["aufgaben"][0]["bewertung"]["punkte"] = 0.0
+        mt.schreiben(Path(self.dir) / "laeufe" / "b.json", b)
+        mt.vergleich("basis", say=self.out.append)
+        h = (Path(self.dir) / "bericht.html").read_text()
+        self.assertIn("<meta name=color-scheme content='light dark'>", h)
+        self.assertIn("color-scheme:light dark", h)
+        self.assertIn("@media(prefers-color-scheme:dark)", h)
+        oben = h[h.index("Auf einen Blick"):h.index("Suite basis")]
+        self.assertIn("haus-m (einmal)", oben)
+        self.assertIn("haus-m (agent, ohne am-i-right-and-am-i-done)", oben)   # each setting its own column
+        self.assertRegex(oben, r"leicht \(von \d+\)</td><td class=g>")         # the better one green …
+        self.assertRegex(oben, r"leicht \(von \d+\)</td><td class=g>[\d.]+</td><td class=r>")   # … the weaker red
+        self.assertIn("selbst repariert", oben)
+        self.assertIn("<td>26 min</td>", oben)               # 26 cards of a minute
+        self.assertLess(h.index("Auf einen Blick"), h.index("basis: je Aufgabe"), "the details went above the summary")
+        for farbe in re.findall(r"#[0-9a-fA-F]{3,6}\b", h.split("@media")[0].split("<style>")[1]):
+            self.assertIn(farbe, mt.STIL)   # every colour a variable of the two schemes, none in the tables
+        self.assertNotRegex(h.split("</style>")[1], r"#[0-9a-fA-F]{3,6}\b|style=")
 
 
 if __name__ == "__main__":

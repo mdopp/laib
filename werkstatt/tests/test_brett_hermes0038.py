@@ -97,6 +97,59 @@ class Brett(unittest.TestCase):
         self.assertTrue(tid.startswith("t_"), res)
         return tid
 
+    def test_a_skill_taken_away_is_neither_offered_nor_loadable_and_one_named_on_the_card_is_preloaded(self):
+        # werkstatt modelltest's A/B, read by Hermes' own code in the lane's home as werkstatt-brett renders it:
+        # the frame's skill is out of the worker's skill index and refused when asked for; without a frame it is
+        # offered; a card's --skill is preloaded into the worker; thinking reaches llama as chat_template_kwargs
+        name = "am-i-right-and-am-i-done"
+        prof = self.d / "werkstatt" / "profiles" / "qwen"
+        probe = (
+            "import json, os\n"
+            "from agent.skill_utils import get_disabled_skill_names\n"
+            "from agent.prompt_builder import build_skills_system_prompt\n"
+            "from agent.skill_commands import build_preloaded_skills_prompt\n"
+            "from agent.agent_init import _custom_provider_extra_body_for_agent\n"
+            "from hermes_cli.config import load_config_readonly\n"
+            "cfg = load_config_readonly()\n"
+            "index = build_skills_system_prompt(available_tools={'skill_view', 'skills_list'}, available_toolsets={'skills'})\n"
+            "pre, geladen, fehlt = build_preloaded_skills_prompt([%r])\n"
+            "eb = _custom_provider_extra_body_for_agent(provider='custom', model='m', base_url=cfg['model']['base_url'],"
+            " custom_providers=cfg.get('custom_providers') or [])\n"
+            "print(json.dumps({'aus': sorted(get_disabled_skill_names()), 'angeboten': %r in index,"
+            " 'andere': 'a-probe-that-cannot-fail-is-not-a-check' in index, 'geladen': geladen, 'text': 'Am I right' in pre,"
+            " 'extra': eb}))\n" % (name, name))
+
+        def hermes_sieht(rahmen):
+            env = dict(os.environ, MODEL_URL="http://127.0.0.1:1/v1")
+            if rahmen is not None:
+                env["BRETT_RAHMEN"] = json.dumps(rahmen)
+            self.brett.profil(env, ask=lambda u, k: {"m": 65536})
+            p = subprocess.run([sys.executable, "-c", probe], env=dict(os.environ, HERMES_HOME=str(prof)),
+                               capture_output=True, text=True, timeout=120)
+            self.assertEqual(p.returncode, 0, p.stderr[-2000:])
+            return json.loads(p.stdout.strip().splitlines()[-1])
+
+        ohne = hermes_sieht({"ohne_skills": [name], "denken": True})
+        self.assertEqual(ohne["aus"], [name])
+        self.assertFalse(ohne["angeboten"], "the skill taken away is still in the worker's index")
+        self.assertTrue(ohne["andere"], "the other skills went with it")
+        self.assertEqual(ohne["geladen"], [], "a skill taken away was loaded anyway")
+        self.assertEqual(ohne["extra"], {"chat_template_kwargs": {"enable_thinking": True}})
+        mit = hermes_sieht(None)   # the lane as it is: offered, and a card's --skill preloads it
+        self.assertEqual(mit["aus"], [])
+        self.assertTrue(mit["angeboten"], "the guide's skill is not offered to the worker")
+        self.assertEqual(mit["geladen"], [name])
+        self.assertTrue(mit["text"], "the preloaded skill's text is not in the worker's prompt")
+        self.assertIsNone(mit["extra"], "thinking is switched without a frame")
+        from hermes_cli.kanban_db_dispatch import _worker_argv
+        conn = kbc.connect(board="haus")
+        try:   # what `hermes kanban create --skill` stores, the dispatcher hands to the worker as --skills
+            tid = kb.create_task(conn, title="Modelltest: x", assignee="qwen", skills=[name], initial_status="blocked")
+            argv = _worker_argv(kb.get_task(conn, tid), "qwen", None)
+        finally:
+            conn.close()
+        self.assertEqual(argv[argv.index("--skills") + 1], name)
+
     def test_a_besprechung_card_is_never_dispatched_or_decomposed(self):
         # Ablauf L-100
         from gateway.kanban_watchers_common import _resolve_auto_decompose_settings
