@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.54.0](https://github.com/mdopp/laib/compare/v2.53.0...v2.54.0) (2026-12-06)
+
+
+### Features
+
+* **llama:** Qwen 4 Q4 test preset, and large downloads finish after the hook ([#1403](https://github.com/mdopp/laib/issues/1403)) ([9cffc1f](https://github.com/mdopp/laib/commit/9cffc1f617b86b2628b3dbbc52c4223592034156))
+
 ## [2.53.0](https://github.com/mdopp/laib/compare/v2.52.1...v2.53.0) (2026-12-06)
 
 
