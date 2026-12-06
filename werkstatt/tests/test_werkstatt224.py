@@ -18,7 +18,7 @@ class ClaudeToken(unittest.TestCase):
                 (bin_ / name).write_text("#!/bin/sh\nexit 0\n")
                 (bin_ / name).chmod(0o755)
             script = (HERE / "entrypoint.sh").read_text().replace("/usr/sbin/sshd", "true")
-            for p in ("/home/dev", "/run/laib", "/run/arbeiter", "/home/arbeiter", "/auftragsbrett", "/var/lib/werkstatt-status", "/etc/profile.d"):
+            for p in ("/home/dev", "/run/laib", "/run/arbeiter", "/home/arbeiter", "/auftragsbrett", "/werkstatt-wissen", "/var/lib/werkstatt-status", "/etc/profile.d", "/etc/ssh/keys"):   # never the real board
                 script = script.replace(p, root + p)
             (r / "etc" / "profile.d").mkdir(parents=True)
             (r / "entrypoint.sh").write_text(script)

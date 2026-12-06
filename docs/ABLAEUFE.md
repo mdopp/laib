@@ -581,3 +581,15 @@ Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box oder Claude) bei einer Kar
 Dann sagt ihm `laib` auf Deutsch, dass ein Arbeiter das nicht darf, und dass er es mit `laib propose` vorschlagen soll; ausgeführt wird nichts.
 Und sein Vorschlag landet in der Inbox und wartet auf den Owner, wie jeder andere.
 Und die Hand der Werkstatt-Sitzungen des Owners (die Box ändern, freigeben im Rahmen) erreicht ein Arbeiter nicht: er läuft als eigener Benutzer, der ihren Schlüssel nicht lesen kann, und die Claude-Spur bekommt ihn gar nicht erst.
+
+### L-106 Die Karte „Wissen“: was die Werkstatt über den Owner weiß, sieht er und bestätigt jede Änderung
+Wenn der Owner die Aufträge in der Homes-App öffnet,
+Dann steht dort immer die Karte „Wissen“ mit allem, was die Werkstatt über ihn und die Box gelernt hat, und er kann mit ihr reden („Was weißt du über mich?“, „Streich das“).
+Und korrigiert er einen Arbeiter auf einer anderen Karte, schlägt der am Ende eine Zeile vor, die auf der Karte „Wissen“ mit Nummer steht; erst sein „ja 3“ nimmt sie auf, „nein 3“ verwirft sie, und ein Ja eines Arbeiters zählt nicht.
+Und der nächste Arbeiter, auf der Box wie Claude, hat die Zeile in seinem Kontext; Daten einer Person (Adressen, Nummern, Konten) nimmt das Wissen nicht an.
+
+### L-107 Nach jeder Laib-Version prüft die Werkstatt, ob das Neue in Laib gehört
+Wenn eine neue Laib-Version erscheint oder ein Pull Request in Laibs Kern (cmd/laib, haushalt) gemergt ist,
+Dann legt die Werkstatt innerhalb einer Stunde eine Karte „Laib-Prüfung: …“ für Claude an, mit der Änderung als Anhang.
+Und Claude prüft sie nach dem Skill does-this-belong-in-laib: nichts gefunden, schließt die Karte mit einem Satz; sonst ein Issue je Befund, und die Karte wartet mit der Liste auf den Owner.
+Und die Prüfung ändert keinen Code und nicht die Box, und jede Version und jeder Pull Request bekommt höchstens eine Karte.

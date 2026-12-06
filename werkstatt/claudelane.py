@@ -122,6 +122,9 @@ card above is your order; the folder you run in is the card's workspace.
   and „hausmodell“, the household model): read them for context only.
 - Never read or touch the family's data (laib ADR 0032): a card is no Einblick.
 - Done means the card's acceptance criteria are met and measured.
+- When the owner corrected you on this card, propose one line for the
+  Werkstatt's knowledge before you end: werkstatt-wissen vorschlagen "…"
+  --karte <this card's id>. You never write the knowledge yourself.
 - End with the structured answer, its text in German for the owner:
   ergebnis "fertig": one sentence, what is done and where to see it;
   ergebnis "frage": one question; when it is a choice, the choices in "wahl"
@@ -176,6 +179,7 @@ def config_from_env(environ=os.environ) -> dict:
         "user_home": environ.get("HOME") or "/home/dev",
         "oauth": environ.get("CLAUDE_CODE_OAUTH_TOKEN") or "",
         "git_token": environ.get("WERKSTATT_GIT_TOKEN") or "",
+        "wissen": environ.get("CLAUDELANE_WISSEN") or "werkstatt-wissen",
     }
 
 
@@ -304,7 +308,9 @@ def set_run_metadata(cfg: dict, card: str, run: int, meta: dict) -> bool:
 def claude_env(cfg: dict, card: str) -> dict:
     """A clean environment: none of the container's other secrets reach the run."""
     env = {"HOME": cfg["user_home"], "USER": "dev", "LOGNAME": "dev", "SHELL": "/bin/bash", "LANG": "C.UTF-8",
-           "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "LAIB_SESSION": f"auftrag-{card}"[:60]}
+           "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "LAIB_SESSION": f"auftrag-{card}"[:60],
+           # one knowledge (laib#1347): Claude proposes lines with werkstatt-wissen, it keeps no memory of its own
+           "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
     # the token only while the home has no claude.ai login of its own (#498), as the dev container's profile.d
     if cfg["oauth"] and not (Path(cfg["user_home"]) / ".claude" / ".credentials.json").is_file():
         env["CLAUDE_CODE_OAUTH_TOKEN"] = cfg["oauth"]
@@ -322,6 +328,10 @@ def claude_argv(cfg: dict, session: str, resume: bool, attachments: str | None, 
     # PERMISSION_MODE (#898) is the owner's: bypass runs every command; default
     # lets Claude edit in the workspace, and what it was refused is said on the card
     argv += ["--dangerously-skip-permissions"] if cfg["bypass"] else ["--permission-mode", "acceptEdits"]
+    if not cfg["bypass"]:
+        # what every card may run in default mode too: propose a line for the knowledge (laib#1347), and file
+        # an issue — the Laib review card's findings (laib#1357); an issue is a proposal, it changes nothing
+        argv += ["--allowedTools", "Bash(werkstatt-wissen:*)", "Bash(gh issue create:*)", "Bash(gh issue list:*)"]
     if attachments:
         argv += ["--add-dir", attachments]
     return argv
@@ -478,7 +488,17 @@ def prompt_for(cfg: dict, card: str, show: dict, resume: bool, since: int, attac
     rc, ctx, err = hermes(cfg, "context", card)
     if rc != 0:
         raise RuntimeError(f"hermes kanban context: {err.strip()[:300]}")
-    return ctx.rstrip() + "\n\n" + PROTOCOL.format(attachments=attachments or "(none)")
+    return ctx.rstrip() + "\n\n" + PROTOCOL.format(attachments=attachments or "(none)") + wissen(cfg)
+
+
+def wissen(cfg: dict) -> str:
+    """The Werkstatt's knowledge as the owner confirmed it (laib#1347), read only: the lane's folder is
+    read-only, dev's pass applies his „ja“ (laib#1402); "" when it cannot be read."""
+    try:
+        p = subprocess.run([cfg["wissen"], "text"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return "\n---\nThe Werkstatt's knowledge (confirmed by the owner; it holds):\n\n" + p.stdout.strip() + "\n" if p.returncode == 0 and p.stdout.strip() else ""
 
 
 def finish(cfg: dict, card: str, run: int, show: dict, ergebnis: str, text: str, wahl: list[str], meta: dict) -> str:

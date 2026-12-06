@@ -175,6 +175,20 @@ if [ -d /auftragsbrett ]; then
     sleep 10
   done) &
 fi
+# The Werkstatt's knowledge (laib#1347, werkstatt-wissen): dev's folder and dev's alone to write
+# (#1402: the workers, arbeiter and the Claude lane, read it and propose on the card „Wissen“; a hook
+# they wrote into the repository would run when dev commits). dev's pass, now and every few minutes:
+# the card, the workers' proposals numbered, the owner's „ja“ applied, and Claude's memory entries
+# once as proposals, since Claude keeps no memory of its own here any more.
+wissen() {
+  [ -d /werkstatt-wissen ] && [ -d /auftragsbrett ] || return 0
+  su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin bash -lc 'umask 022; werkstatt-wissen entscheiden && werkstatt-wissen aus-claude'" >/dev/null \
+    || echo "werkstatt: WARNING: the card Wissen is not up to date (werkstatt-wissen entscheiden), the next pass tries again" >&2
+}
+if [ -d /werkstatt-wissen ]; then
+  chown dev:dev /werkstatt-wissen && chmod 755 /werkstatt-wissen
+fi
+wissen
 # Claude Code's Remote Control sessions, one per checkout with a CLAUDE.md
 # (#383, werkstatt-sessions): a pass now, then every WERKSTATT_SESSIONS_EVERY
 # seconds (0: only now), so a new checkout gets its session without a
@@ -208,12 +222,18 @@ boxcheck() {
   # #1169: the docs' box probes, one pass a week (the script keeps the date)
   su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin LAIB_SESSION=boxcheck bash -lc werkstatt-docprobe" \
     || echo "werkstatt: WARNING: werkstatt-docprobe did not finish, the next hour tries again" >&2
+  if [ -d /auftragsbrett ]; then
+    # laib#1357: a Laib review card for each new release and kernel PR, for the Claude lane
+    su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin bash -lc 'umask 002; werkstatt-laib-pruefung'" \
+      || echo "werkstatt: WARNING: werkstatt-laib-pruefung did not finish, the next hour tries again" >&2
+  fi
 }
 sessions
 every="${WERKSTATT_SESSIONS_EVERY:-300}"
 if [ "$every" -gt 0 ] 2>/dev/null; then
   (waited=0; while sleep "$every"; do
     sessions
+    wissen
     waited=$((waited + every))
     if [ "$waited" -ge 3600 ]; then waited=0; boxcheck; fi
   done) &

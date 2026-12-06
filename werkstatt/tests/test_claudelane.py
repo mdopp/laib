@@ -554,5 +554,20 @@ class Takt(unittest.TestCase):
         self.assertGreater(genommen["t_2"] - 130, lane.NACH_S)
 
 
+class Wissen(unittest.TestCase):
+    def test_the_lane_only_reads_the_knowledge(self):
+        # laib#1347, #1402: the lane's folder is read-only and dev's pass applies the owner's „ja“; the
+        # lane reads the committed text and never decides
+        with tempfile.TemporaryDirectory() as d:
+            log, fake = Path(d) / "log", Path(d) / "werkstatt-wissen"
+            fake.write_text(f"#!/bin/sh\necho \"$1\" >> {log}\n[ \"$1\" = text ] && echo '- Erst die Entscheidung, dann die Folgen.'\nexit 0\n")
+            fake.chmod(0o755)
+            out = lane.wissen({"wissen": str(fake)})
+            self.assertEqual(log.read_text().split(), ["text"])
+            self.assertIn("- Erst die Entscheidung, dann die Folgen.", out)
+            fake.write_text("#!/bin/sh\nexit 1\n")
+            self.assertEqual(lane.wissen({"wissen": str(fake)}), "", "a knowledge that cannot be read stops the card")
+
+
 if __name__ == "__main__":
     unittest.main()

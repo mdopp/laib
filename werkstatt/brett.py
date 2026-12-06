@@ -14,7 +14,8 @@ has no messaging platform, so it never delivers a nudge: the Bote's does.
   werkstatt-brett gateway      einrichten, then the gateway in the
                                foreground (the entrypoint restarts it)
   werkstatt-brett profil       as dev: the lane's config again with each
-                               model's real window (laib#1348), before
+                               model's real window (laib#1348) and its SOUL
+                               with the knowledge (laib#1347), before
                                every worker
 
 **Two writers, two uids.** Hermes' image runs as uid 10000 (group 10000),
@@ -40,6 +41,7 @@ HERMES = os.environ.get("BRETT_HERMES") or "/usr/local/bin/hermes"
 ARBEITER = os.environ.get("BRETT_ARBEITER") or "/usr/local/bin/werkstatt-brett-arbeiter"
 GUIDE = Path(os.environ.get("BRETT_GUIDE") or "/opt/werkstatt/guide")
 KONTEXT = Path(os.environ.get("BRETT_KONTEXT_PLUGIN") or "/opt/werkstatt/brett_kontext.py")
+WISSEN = os.environ.get("BRETT_WISSEN") or "/usr/local/bin/werkstatt-wissen"   # the Werkstatt's knowledge (laib#1347)
 MARK = "# rendered by werkstatt-brett; do not edit by hand (ADR 0038)"
 ENV_FILE = os.environ.get("BRETT_ENV") or "/run/arbeiter/brett.env"   # the entrypoint's values, 0600 in arbeiter's tmpfs (#1402)
 
@@ -195,14 +197,34 @@ Daten der Familie (Fotos, Dokumente, Kalender, Nachrichten, Passwörter) liest d
 Die Regeln der Werkstatt:
 
 {guide}
+
+Das Wissen der Werkstatt (was der Besitzer ihr beigebracht hat, von ihm bestätigt; es gilt):
+
+{wissen}
 """
 
 
-def profil(env=os.environ, home=None, ask=fenster):
+def wissen(*args, run=subprocess.run):
+    """werkstatt-wissen's answer ("" when it fails: a worker starts without the knowledge rather than not at all)."""
+    try:
+        p = run([WISSEN, *(args or ("text",))], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"werkstatt-brett: werkstatt-wissen: {e}", file=sys.stderr)
+        return ""
+    if p.returncode != 0:
+        print(f"werkstatt-brett: werkstatt-wissen: {p.stderr.strip()[-300:]}", file=sys.stderr)
+        return ""
+    return p.stdout
+
+
+def profil(env=os.environ, home=None, ask=fenster, lesen=wissen):
     """The lane's config with each model's window, from llama's list now, else the last one it gave
-    (fenster.json beside it): at the gateway's start and before every worker (werkstatt-brett-arbeiter),
-    so a preset llama added or resized since is the worker's real window. BRETT_RAHMEN: the card's
-    frame for this one worker (rahmen_lesen); the arbeiter renders again without it once the worker ends."""
+    (fenster.json beside it), and its SOUL with the guide and the knowledge as confirmed now: at the
+    gateway's start and before every worker (werkstatt-brett-arbeiter), so a preset llama added or
+    resized since is the worker's real window (laib#1348) and a line the owner accepted is in the
+    next worker's context (laib#1347; dev's pass applies the owner's „ja“, this user only reads, #1402).
+    BRETT_RAHMEN: the card's frame for this one worker (rahmen_lesen); the arbeiter renders again
+    without it once the worker ends."""
     home = Path(home or env.get("HERMES_HOME") or Path.home() / ".hermes")
     if home.parent.name == "profiles":   # the arbeiter runs with the worker's HERMES_HOME, the profile itself
         home = home.parent.parent        # (before, this wrote profiles/qwen/profiles/qwen, which no worker read)
@@ -217,10 +239,12 @@ def profil(env=os.environ, home=None, ask=fenster):
         except (OSError, ValueError):
             windows = {}
     write(prof / "config.yaml", profile_config(model_url, windows, rahmen_lesen(env.get("BRETT_RAHMEN"))))
+    guide = (GUIDE / "AGENTS.md").read_text() if (GUIDE / "AGENTS.md").exists() else ""
+    write(prof / "SOUL.md", SOUL.format(mark=MARK, guide=guide.strip(), wissen=lesen().strip() or "(noch nichts)"))
     return windows
 
 
-def einrichten(env=os.environ, run=subprocess.run, ask=fenster):
+def einrichten(env=os.environ, run=subprocess.run, ask=fenster, lesen=wissen):
     """Hermes' home for the Werkstatt and the board, as dev; safe to repeat."""
     os.umask(0o002)
     home = Path(env.get("HERMES_HOME") or Path.home() / ".hermes")
@@ -229,11 +253,9 @@ def einrichten(env=os.environ, run=subprocess.run, ask=fenster):
     prof = home / "profiles" / PROFILE
     if not (prof / "config.yaml").exists():
         run([HERMES, "profile", "create", PROFILE, "--no-alias", "--no-skills"], check=False, env=dict(env, HERMES_HOME=str(home)))
-    profil(env, home, ask)
+    profil(env, home, ask, lesen)
     # the model key reaches the worker in its profile's .env, 0600, never on argv
     write(prof / ".env", f"{MARK}\nMODEL_API_KEY={env.get('MODEL_KEY') or 'llama'}\nHERMES_NON_INTERACTIVE=1\n", 0o600)
-    guide = (GUIDE / "AGENTS.md").read_text() if (GUIDE / "AGENTS.md").exists() else ""
-    write(prof / "SOUL.md", SOUL.format(mark=MARK, guide=guide.strip()))
     plug = prof / "plugins" / "laib-kontext"
     plug.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(KONTEXT, plug / "__init__.py")
