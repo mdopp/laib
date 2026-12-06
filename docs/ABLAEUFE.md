@@ -517,7 +517,7 @@ Und fehlt der Box noch der Schlüssel „GitHub: neue Seiten zusammenführen“,
 Und Freigeben führt auf GitHub genau den Stand zusammen, den die Karte zeigt, und installiert danach die Seite; hat sich der Pull Request seither geändert, wird nichts zusammengeführt und die Karte sagt, dass die Werkstatt eine neue anlegt.
 Und Ablehnen schließt den Pull Request mit dem Grund.
 
-### L-104 Eine Seite für alle läuft zuerst zu Hause, öffentlich wird sie mit einer zweiten Karte
+### L-105 Eine Seite für alle läuft zuerst zu Hause, öffentlich wird sie mit einer zweiten Karte
 Wenn eine neue Seite aus dem Internet erreichbar sein soll,
 Dann geht sie zuerst nur im Heimnetz und für die Familie in Betrieb (die erste Karte, L-103); eine erste Karte, die sie gleich öffentlich machen will, legt die Werkstatt nicht an.
 Und erst wenn die Werkstatt die Seite zu Hause geprüft hat und sie grün ist, liegt die zweite Karte „aus dem Internet erreichbar machen“ in der Inbox; sie ändert nur, wer die Seite erreicht, sonst nichts.

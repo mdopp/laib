@@ -117,7 +117,7 @@ class Ship(unittest.TestCase):
         self.assertFalse((self.d / "pr.json").exists(), "a pull request was opened for a broken page")
 
     def test_ablauf_L103_a_page_meant_for_the_internet_goes_home_first(self):
-        # Ablauf L-104: exposure public in the first card is refused, the second card changes only the exposure
+        # Ablauf L-105: exposure public in the first card is refused, the second card changes only the exposure
         sh("git", "switch", "-q", "-c", "feat/spiel", cwd=self.repo)
         self.exposure("public")
         code, out, proposes = self.ship("--public")

@@ -28,11 +28,11 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
-# 24,756: #1332/#1336 (one prompt → one page, stage 2), owner approved the raises of the whole action 2026-12-04
+# 24,757: #1332/#1336 (one prompt → one page, stage 2), owner approved the raises of the whole action 2026-12-04
 # and again for the ADR 0038 build 2026-12-06 („Ja darfst du für die ganze Aktion“): laib propose --add --pr
 # (the template at a pull request's head, a card only a human approves, waiting for PR_BOT_TOKEN), the
 # approve's merge of exactly that head and the no's close through laib-haushalt (the kernel holds no GitHub
-# client, #797), the key's form. Rebased on 2.54 and #1407: the kernel at 24,542 on main, 24,755 with it, the cap one above.
+# client, #797), the key's form. Rebased on 2.54 and #1407: the kernel at 24,542 on main, 24,756 with it, the cap one above.
 # 24,545: #1402, the Auftragsbrett's workers' hand arbeiter (owner 2026-12-06, „Ja, leg los“: „wer ins
 # Netz schaut, kann höchstens vorschlagen“; the caps lifted for this build: „Ja darfst du für die ganze
 # Aktion“, as relayed to this session): one hand fixed in code beside haushalt and lease, supplied by Load.
@@ -167,7 +167,7 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # operator 3,303: ADR 0036: a choice card sent back with „nachdenken“ gets three times the steps on the same model (3 lines), the
 # card's proposals count as the ones a session filed (2 lines); 3,299 before, 3,302 with it, the cap one
 # above; owner approved 2026-11-28 („1+2 ja jetzt“)
-budget kernel 24756 cmd internal
+budget kernel 24757 cmd internal
 budget operator 3303 operator
 # the skills' scripts (#839): the deterministic steps that left the Operator's Go, Python run by
 # its runner, their own line so they are counted and not hidden in the Operator's; laibskill.py,
