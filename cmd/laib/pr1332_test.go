@@ -131,6 +131,7 @@ func asActor(env *cliEnv, actor string) *cliEnv {
 // key; the owner's approve merges exactly the head the card shows, then
 // the page installs; a pull request changed since is refused, nothing merged.
 func TestApprovingANewPagesCardMergesItsPullRequest(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir()) // the checkout's folder is looked for below, not another run's
 	ctx := context.Background()
 	env, gh := prBox(t)
 	claude := asActor(env, "claude:werkstatt")
