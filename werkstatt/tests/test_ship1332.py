@@ -91,7 +91,7 @@ class Ship(unittest.TestCase):
         return p.returncode, p.stdout + p.stderr, [c for c in calls if c[0] == "propose"]
 
     def test_ablauf_L102_a_finished_page_becomes_one_card_and_a_second_run_files_none(self):
-        # Ablauf L-102
+        # Ablauf L-103
         sh("git", "switch", "-q", "-c", "feat/spiel", cwd=self.repo)
         code, out, proposes = self.ship("Ein Weltraumspiel")
         self.assertEqual(code, 0, out)
@@ -117,7 +117,7 @@ class Ship(unittest.TestCase):
         self.assertFalse((self.d / "pr.json").exists(), "a pull request was opened for a broken page")
 
     def test_ablauf_L103_a_page_meant_for_the_internet_goes_home_first(self):
-        # Ablauf L-103: exposure public in the first card is refused, the second card changes only the exposure
+        # Ablauf L-104: exposure public in the first card is refused, the second card changes only the exposure
         sh("git", "switch", "-q", "-c", "feat/spiel", cwd=self.repo)
         self.exposure("public")
         code, out, proposes = self.ship("--public")

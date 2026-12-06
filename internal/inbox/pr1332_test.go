@@ -189,7 +189,7 @@ func TestCutPRFirstInTheArguments(t *testing.T) {
 	}
 }
 
-// Ablauf L-102: a decision on a card with a pull request goes to the door
+// Ablauf L-103: a decision on a card with a pull request goes to the door
 // before anything else; a refused merge keeps the card open, and a card
 // without one never reaches GitHub.
 func TestDecideCarriesAPullRequestsCardToTheDoorFirst(t *testing.T) {
@@ -235,5 +235,36 @@ func TestDecideCarriesAPullRequestsCardToTheDoorFirst(t *testing.T) {
 	}
 	if code := Decide(ctx, env, []string{"#3", "nein"}, false); code != cli.ExitOK || !strings.Contains(out.String(), "bleibt offen") {
 		t.Fatalf("a pull request GitHub did not close is said: %d %s", code, out.String())
+	}
+}
+
+// Propose's --add reads the template its own argument names, from a
+// registry or from the pull request's head, and a refusal names it.
+func TestProposeAddNamesItsTemplate(t *testing.T) {
+	real := sysd.Run
+	env, _, out := chainBox(t)
+	sysd.Run = real // the pull request's head comes with the real git
+	reg, _, _ := prRegistry(t)
+	if err := os.Rename(filepath.Join(reg.Paths.Home, "registries"), filepath.Join(env.Paths.Home, "registries")); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(filepath.Join(env.Paths.State, "box.yml"), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.WriteString("registries:\n  - name: laib-apps\n    url: https://github.com/mdopp/laib-apps.git\n")
+	f.Close()
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"Grund", "--add"}, "--add wants a template name"},
+		{[]string{"--add", "keinevorlage", "Grund"}, `no template "keinevorlage"`},
+		{[]string{"--add", "nichtda", "--pr", "laib-apps#7", "Grund"}, "Pull Request laib-apps#7 bringt keine Vorlage nichtda"},
+	} {
+		out.Reset()
+		if code := Propose(context.Background(), env, c.args); code == cli.ExitOK || !strings.Contains(out.String(), c.want) {
+			t.Errorf("%v: %d %s", c.args, code, out)
+		}
 	}
 }

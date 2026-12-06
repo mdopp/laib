@@ -126,7 +126,7 @@ func asActor(env *cliEnv, actor string) *cliEnv {
 	return &e
 }
 
-// Ablauf L-102: one wish, one card. The Werkstatt's card for a new page
+// Ablauf L-103: one wish, one card. The Werkstatt's card for a new page
 // names its pull request and is the owner's alone; it waits for the bot's
 // key; the owner's approve merges exactly the head the card shows, then
 // the page installs; a pull request changed since is refused, nothing merged.
@@ -208,7 +208,7 @@ func TestAPullRequestChangedSinceItsCardIsNotMerged(t *testing.T) {
 	}
 }
 
-// Ablauf L-102: a no closes the pull request with the owner's reason.
+// Ablauf L-103: a no closes the pull request with the owner's reason.
 func TestRejectingANewPagesCardClosesItsPullRequest(t *testing.T) {
 	ctx := context.Background()
 	env, gh := prBox(t)
