@@ -142,7 +142,7 @@ func Routes(env *cli.Env, guard func(http.HandlerFunc) http.HandlerFunc) *http.S
 		}
 		admin := betrieb(r.Context(), env, st)
 		rd, rows := CollectStatus(r.Context(), env, st)
-		body := statusBody(rd, rows, checks(r.Context(), st, true), r.URL.Query().Get("filter"), admin())
+		body := statusBody(rd, rows, checks(r.Context(), st, true), r.URL.Query().Get("filter"), admin()+skillsPart(mcp.SkillsFor(env, st, "ops"), rd.OperatorWork))
 		for _, w := range st.Warnings { // the box's own warnings, once here, not on every proposal (#616)
 			body += "<p class=gelb>Hinweis: " + html.EscapeString(w) + "</p>"
 		}

@@ -4,10 +4,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/mdopp/laib/internal/journal"
 	"github.com/mdopp/laib/internal/mcp"
 	"github.com/mdopp/laib/internal/pages"
 	"github.com/mdopp/laib/internal/policy"
@@ -20,8 +21,7 @@ import (
 // Ablauf L-41
 func TestTheAdminPageKeepsOnlyApproveKeysAndRepair(t *testing.T) {
 	c := newCbox(t)
-	os.MkdirAll(filepath.Join(c.env.Paths.Home, "reports"), 0o755)
-	os.WriteFile(filepath.Join(c.env.Paths.Home, "reports", "2026-10-27.md"), []byte("Alles ruhig."), 0o644)
+	journal.Append(c.env.Paths.Journal, journal.Entry{T: time.Date(2026, 10, 27, 6, 30, 0, 0, time.Local), Actor: "ops", Verb: "note", Reason: "report", Result: "info", Detail: "Alles ruhig."})
 	mux := pages.Routes(c.env, func(h http.HandlerFunc) http.HandlerFunc { return h })
 	get := func(path string) (int, string) {
 		w := httptest.NewRecorder()
@@ -47,7 +47,7 @@ func TestTheAdminPageKeepsOnlyApproveKeysAndRepair(t *testing.T) {
 			t.Errorf("the Status page still holds %q", w)
 		}
 	}
-	for _, w := range []string{"Morgenbericht", "Vom 27.10.2026", "Alles ruhig."} { // back on Laib's page too: Laib stands without Homes (#1236)
+	for _, w := range []string{"Morgenbericht", "Vom 27.10.2026 06:30", "Alles ruhig."} { // back on Laib's page too: Laib stands without Homes (#1236)
 		if !strings.Contains(status, w) {
 			t.Errorf("the Status page lacks the morning report's %q", w)
 		}
