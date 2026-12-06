@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.57.0](https://github.com/mdopp/laib/compare/v2.56.0...v2.57.0) (2026-12-06)
+
+
+### Features
+
+* **werkstatt:** the card Wissen and a Laib review card per release ([#1347](https://github.com/mdopp/laib/issues/1347), [#1357](https://github.com/mdopp/laib/issues/1357)) ([#1379](https://github.com/mdopp/laib/issues/1379)) ([97e8597](https://github.com/mdopp/laib/commit/97e85976ae012ceed3e31329243aae33bde0cafd))
+
 ## [2.56.0](https://github.com/mdopp/laib/compare/v2.55.0...v2.56.0) (2026-12-06)
 
 
