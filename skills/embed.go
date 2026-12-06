@@ -9,7 +9,8 @@ package skills
 
 import "embed"
 
-// FS holds every built-in skill's folder: its skill.yml and its run.py.
+// FS holds every built-in skill's folder: its skill.yml or, a Pflicht (ADR 0039),
+// its SKILL.md, and its run.py.
 //
-//go:embed */skill.yml */run.py
+//go:embed */skill.yml */SKILL.md */run.py
 var FS embed.FS

@@ -84,4 +84,9 @@ echo '{"uptime_s":259200,"cpu":{"cores":16,"load":[0.5,0.4,0.3],"pct":12},"mem":
 		!strings.Contains(calm, "<b>morgenbericht</b> · aktiv") || !strings.Contains(calm, "lief, alles gut") || !strings.Contains(calm, "<b>lehre</b> · ruht") {
 		t.Errorf("the skills: one that needs a look outside the fold, the calm ones in it:\n%s", page)
 	}
+	// ADR 0039: a Pflicht says when it runs, on its own line
+	page = skillsPart([]skill.Skill{{Name: "aktualisierung", Status: "active", Trigger: skill.Trigger{Pflicht: "0 10 * * 6"}}, {Name: "sicherung", Status: "active"}}, w)
+	if !strings.Contains(page, "Pflicht, Zeit „0 10 * * 6“") || strings.Count(page, "Pflicht, Zeit") != 1 {
+		t.Errorf("a Pflicht's time on Laib's page:\n%s", page)
+	}
 }

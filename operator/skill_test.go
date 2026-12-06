@@ -25,6 +25,9 @@ func skillFor(t *testing.T, tr Trigger, name string) Skill {
 	if name == "" {
 		name = "routineblick"
 	}
+	if md, err := os.ReadFile(filepath.Join("..", "skills", name, "SKILL.md")); err == nil {
+		return pflichtFor(t, name, md)
+	}
 	b, err := os.ReadFile(filepath.Join("..", "skills", name, "skill.yml"))
 	var sk Skill
 	if err == nil {
@@ -34,6 +37,35 @@ func skillFor(t *testing.T, tr Trigger, name string) Skill {
 		t.Fatal(err)
 	}
 	sk.Name, sk.Source, sk.Status, sk.Granted = name, "builtin", "active", append(sk.Tools, sk.More...)
+	return sk
+}
+
+// vocabulary is the kernel's skill.Vocabulary, all of which the hand ops
+// reaches at ceiling apply: what the kernel grants a Pflicht (ADR 0039).
+var vocabulary = []string{"status", "diag", "logs", "inspect", "planned", "look", "read", "journal", "context", "inbox", "plan", "apply", "updates", "backup", "note", "escalate", "propose", "wish", "aufgabe", "repair", "wahl", "restart", "exec", "write", "state"}
+
+// pflichtFor is a built-in Pflicht as the kernel lists it (name, trigger,
+// body, the hand's verbs) with its script's RULES read, as the runner does.
+func pflichtFor(t *testing.T, name string, md []byte) Skill {
+	t.Helper()
+	_, rest, _ := strings.Cut(string(md), "---\n")
+	head, body, _ := strings.Cut(rest, "\n---\n")
+	var fm struct {
+		Description string
+		Metadata    map[string]string
+	}
+	if err := yaml.Unmarshal([]byte(head), &fm); err != nil {
+		t.Fatal(err)
+	}
+	sk := Skill{Name: name, Source: "builtin", Format: "pflicht", Status: "active", Description: fm.Description,
+		Trigger: SkillTrigger{Pflicht: fm.Metadata["trigger"]}, Prompt: strings.TrimSpace(body), Granted: vocabulary}
+	if _, err := os.Stat(filepath.Join("..", "skills", name, "run.py")); err == nil {
+		sk.Run = "run.py"
+	}
+	sk, err := (&Operator{Skills: "../skills"}).rules(context.Background(), sk)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return sk
 }
 

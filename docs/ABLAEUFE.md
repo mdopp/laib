@@ -369,6 +369,11 @@ Wenn die tägliche Protokoll-Durchsicht Fehlermuster findet,
 Dann legt der Operator dafür nicht täglich je eine Karte an, sondern sammelt sie über die Woche, ein Fund je Muster.
 Und in der folgenden Woche liegt eine Karte „Protokoll-Funde der Woche“ in der Inbox, je Fund eine Zeile; ein „Freigeben“ gilt für alle Zeilen der Karte.
 
+### L-108 Wann eine Pflicht des Operators läuft, entscheidet der Owner
+Wenn eine Pflicht des Operators neu dazukommt oder eine andere Zeit bekommen soll (ADR 0039),
+Dann liegt eine Karte in der Inbox, die die Zeit nennt: „ändert die Zeit der Pflicht aktualisierung: „0 10 * * 6“ → „0 9 * * 6““, und erst sein Ja ändert sie.
+Und öfter als alle zehn Minuten läuft keine Pflicht nach der Uhr; was sie tun darf, bestimmt die Hand in policy.yml, nicht die Datei der Pflicht.
+
 ### L-40 Was Menschen lesen, ist ein Satz, kein Fehlertext
 Wenn eine Mail, eine Karte oder die Status-Seite einen Fehler zeigt,
 Dann steht dort ein deutscher Satz, der rohe Text nur unter „Details“.

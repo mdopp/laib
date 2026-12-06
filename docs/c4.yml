@@ -130,6 +130,7 @@ programme:
   directory: {ring: vorlage, vorlage: bote, titel: Verzeichnis}
   mcpserver: {ring: blatt, titel: MCP-Server}
   atomicfile: {ring: blatt, titel: atomicfile}
+  trigger: {ring: blatt, titel: trigger, text: "die Zeit einer Pflicht (ADR 0039), für Kern und Operator"}
   stick: {ring: laptop, titel: laib-stick}
   c4: {ring: werkzeug, titel: c4, text: "erzeugt diese Seiten, in CI"}
 

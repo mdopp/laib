@@ -19,18 +19,25 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Trigger is when a skill runs: exactly one of the four.
+// Trigger is when a skill runs: exactly one of the four, or for a Pflicht
+// (ADR 0039) its SKILL.md's metadata.trigger as written, checked here and
+// evaluated by the Operator (package trigger).
 type Trigger struct {
-	Every  string `yaml:"every" json:"every,omitempty"`   // "10m", "${TICK}"
-	Daily  string `yaml:"daily" json:"daily,omitempty"`   // "07:00", "${REPORT_AT}"
-	Weekly string `yaml:"weekly" json:"weekly,omitempty"` // "Mo 08:00"
-	Event  string `yaml:"event" json:"event,omitempty"`   // "red"
+	Pflicht string `yaml:"-" json:"pflicht,omitempty"`     // "30 5 * * *", "takt", "ereignis: rot"
+	Every   string `yaml:"every" json:"every,omitempty"`   // "10m", "${TICK}"
+	Daily   string `yaml:"daily" json:"daily,omitempty"`   // "07:00", "${REPORT_AT}"
+	Weekly  string `yaml:"weekly" json:"weekly,omitempty"` // "Mo 08:00"
+	Event   string `yaml:"event" json:"event,omitempty"`   // "red"
 }
 
 // Skill is one file plus the kernel's verdict on it.
 type Skill struct {
-	Name        string   `yaml:"-" json:"name"`
-	Source      string   `yaml:"-" json:"source"` // builtin | state
+	Name   string `yaml:"-" json:"name"`
+	Source string `yaml:"-" json:"source"` // builtin | state
+	// Format: "pflicht" for a SKILL.md (ADR 0039) — the kernel reads its
+	// name and metadata.trigger, the body is the prompt, and its grant is
+	// the hand's verbs; "" for a skill.yml, the old way until each moves
+	Format      string   `yaml:"-" json:"format,omitempty"`
 	Description string   `yaml:"description" json:"description"`
 	Trigger     Trigger  `yaml:"trigger" json:"trigger"`
 	Tools       []string `yaml:"tools" json:"tools"`
@@ -95,6 +102,13 @@ func Load(builtin fs.FS, stateDir string) []Skill {
 		}
 		byName[name] = s
 	}
+	mds, _ := fs.Glob(builtin, "*/"+PflichtFile)
+	for _, f := range mds {
+		name := path.Dir(f)
+		b, err := fs.ReadFile(builtin, f)
+		_, script := fs.Stat(builtin, name+"/run.py")
+		byName[name] = pflicht(name, "builtin", b, err, script == nil, byName[name].Name != "")
+	}
 	local, _ := filepath.Glob(filepath.Join(stateDir, "skills", "*", "skill.yml"))
 	for _, f := range local {
 		b, err := os.ReadFile(f)
@@ -102,6 +116,17 @@ func Load(builtin fs.FS, stateDir string) []Skill {
 		s := parse(name, "state", b, err)
 		if _, err := os.Stat(filepath.Join(filepath.Dir(f), "run.py")); (s.Run != "" || err == nil) && s.Refused == "" {
 			s.Refused = "ein Skript (run.py) bringt nur eine eingebaute Fähigkeit mit, im Image des Operators (#839)"
+		}
+		byName[name] = s
+	}
+	localMD, _ := filepath.Glob(filepath.Join(stateDir, "skills", "*", PflichtFile))
+	for _, f := range localMD {
+		b, err := os.ReadFile(f)
+		name := filepath.Base(filepath.Dir(f))
+		_, yml := os.Stat(filepath.Join(filepath.Dir(f), "skill.yml"))
+		s := pflicht(name, "state", b, err, false, yml == nil)
+		if _, err := os.Stat(filepath.Join(filepath.Dir(f), "run.py")); err == nil && s.Refused == "" {
+			s.Refused = "ein Skript (run.py) bringt nur eine eingebaute Pflicht mit, im Image des Operators (#839)"
 		}
 		byName[name] = s
 	}
@@ -226,7 +251,11 @@ func Grant(sks []Skill, switches map[string]string, reach func(verb string) stri
 		default:
 			s.Status = "active"
 		}
-		for _, tool := range append(slices.Clone(s.Tools), s.More...) {
+		tools := append(slices.Clone(s.Tools), s.More...)
+		if s.Format == "pflicht" {
+			tools = Vocabulary // ADR 0039: the hand's verbs, never what the file names
+		}
+		for _, tool := range tools {
 			if why := reach(tool); why != "" {
 				if s.Denied == nil {
 					s.Denied = map[string]string{}

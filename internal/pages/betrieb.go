@@ -244,6 +244,9 @@ func skillsPart(sks []skill.Skill, w OperatorWork) string {
 	for _, s := range sks {
 		run, ran := w.Skills[s.Name]
 		line := fmt.Sprintf("<b>%s</b> · %s<span class=note>%s</span>", html.EscapeString(s.Name), word[s.Status], html.EscapeString(s.Description))
+		if s.Trigger.Pflicht != "" { // a Pflicht says when it runs (ADR 0039)
+			line += "<small class=muted>Pflicht, Zeit „" + html.EscapeString(s.Trigger.Pflicht) + "“</small>"
+		}
 		if s.Refused != "" {
 			line += "<small class=muted>Laib lässt sie nicht laufen: " + said(s.Refused) + "</small>"
 		}

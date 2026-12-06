@@ -8,12 +8,25 @@ minor versions and registry errors go into the note for a human. The model sees 
 versions and weighs which are worth proposing; check() lets it propose only
 those, exactly as offered. Laib's own update is self-update.sh's (#547); a
 new digest is the nightly versionen's (ADR 0034).
+
+A Pflicht since ADR 0039: SKILL.md holds its name, its time
+(metadata.trigger, Saturday 10:00) and the model's text; its fixed rules are
+RULES below, read by the Operator, never by the kernel and never by the model.
 """
 
 import re
 
 import laibskill
 from laibskill import field, first_line
+
+# The rules (ADR 0039, formerly skill.yml's fields): the tools the Operator
+# offers of what the hand ops is granted (a narrowing, never a grant), at most
+# three proposals from the model, only the patch values (#376: the runner
+# offers only those, refuses any other proposal and puts the minor versions
+# and the registry errors into the note for a human), the model judges what
+# the script prepared (#839) and the session's output is proposals.
+RULES = {"tools": ["updates", "propose", "note", "inbox", "diag"], "limits": {"propose": 3},
+         "updates": "patch", "modell": "urteil", "output": "propose"}
 
 # a status finding's fix that is one value proposal (#528), filed as it stands:
 # Home Assistant's check names the extensions to install this way

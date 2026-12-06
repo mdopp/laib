@@ -9,6 +9,9 @@ import (
 
 // #287: the maintenance skills are built in, accepted and granted what
 // they need at the default ceiling — never apply: updates are proposals.
+// A Pflicht (ADR 0039, aktualisierung since its pilot) is granted the
+// hand's verbs; that its session never applies or restarts is the
+// Operator's narrowing to its script's RULES (operator/pflicht0039_test.go).
 func TestTheMaintenanceSkillsAreBuiltIn(t *testing.T) {
 	env, st := skillBox(t, "apply", nil, nil)
 	sks := mcp.SkillsFor(env, st, "ops")
@@ -22,7 +25,7 @@ func TestTheMaintenanceSkillsAreBuiltIn(t *testing.T) {
 				t.Errorf("%s lacks %s: %v", name, w, sk.Granted)
 			}
 		}
-		if slices.Contains(sk.Granted, "apply") || slices.Contains(sk.Granted, "restart") {
+		if sk.Format != "pflicht" && (slices.Contains(sk.Granted, "apply") || slices.Contains(sk.Granted, "restart")) {
 			t.Errorf("%s may change the box itself: %v", name, sk.Granted)
 		}
 	}

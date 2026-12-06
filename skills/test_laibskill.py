@@ -67,6 +67,25 @@ def run(s):
 ''', [])
         self.assertEqual(done["note"], "refused refused refused refused refused refused refused open")
 
+    def test_a_pflichts_rules(self):
+        """ADR 0039: --rules prints the script's RULES and ends, the guard on
+        before the script's first line: a script that reaches past its door
+        while it is read is refused, as in a session."""
+        def rules(script):
+            with tempfile.TemporaryDirectory() as d:
+                with open(os.path.join(HERE, "laibskill.py")) as f, open(os.path.join(d, "laibskill.py"), "w") as g:
+                    g.write(f.read())
+                with open(os.path.join(d, "run.py"), "w") as f:
+                    f.write(script)
+                return subprocess.run([sys.executable, "-I", "-S", "-B", "-X", "utf8", os.path.join(d, "laibskill.py"), "--rules", os.path.join(d, "run.py")],
+                                      capture_output=True, text=True, env={}, cwd=d, stdin=subprocess.DEVNULL, timeout=10)
+        r = rules('RULES = {"tools": ["note"], "limits": {"note": 1}}\nprint("to stderr")\ndef run(s):\n    raise SystemExit("not run")\n')
+        self.assertEqual((r.returncode, json.loads(r.stdout)), (0, {"tools": ["note"], "limits": {"note": 1}}))
+        self.assertEqual(json.loads(rules("def run(s): pass\n").stdout), {})
+        r = rules('import socket\nRULES = {"tools": ["note"]}\n')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Refused", r.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
