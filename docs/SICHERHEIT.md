@@ -72,7 +72,7 @@ Aus `internal/state` (die `policy.yml`, die `laib init` schreibt, und die Hände
 |---|---|---|---|---|---|
 | `bote` | propose | `status`, `diag`, `inbox`, `journal`, `note`, `escalate`, `propose`, `wish`, `aufgabe`, `person_signal`, `scan` | — | — | policy.yml |
 | `claude` | apply | alle bis zur Stufe | — | 8h | policy.yml |
-| `homes` | apply | `status`, `inbox`, `journal`, `restart`, `person_invite`, `person_pending`, `person_signal`, `calendar`, `zuhause`, `scan`, `note`, `aufgabe`, `wish`, `module`, `auslastung`, `befunde` | `zuhause`, `people.*.signal` | — | policy.yml |
+| `homes` | apply | `status`, `inbox`, `restart`, `person_invite`, `person_pending`, `person_signal`, `calendar`, `zuhause`, `scan`, `note`, `aufgabe`, `wish`, `module`, `befunde` | `zuhause`, `people.*.signal` | — | policy.yml |
 | `human` | destroy | alle bis zur Stufe | — | — | policy.yml |
 | `laib` | propose | `backup`, `diag` | — | — | policy.yml |
 | `notify` | propose | `diag`, `updates`, `inbox`, `note` | — | — | policy.yml |
@@ -402,6 +402,7 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 13, `kalender` 1, `scan` 7.
 
 | Fakt | Warum sich nichts ändert |
 |---|---|
+| `hand homes` | schmaler, nicht breiter (#1406, Owner 2026-12-06 „Ja wir können es entziehen.“): journal und auslastung fallen weg; Homes ruft keins von beiden mehr, seit Laibs eigene Seite die Auslastung und das Journal zeigt (#1404, homes#452). Das Token der Familienseiten liest damit nicht mehr die Notizen aller Hände. |
 | `bindung bote bote-hermes.container fremder Ordner `${DATA_DIR}/auftragsbrett`` | das Auftragsbrett (ADR 0038): ein Ordner, den Bote und Werkstatt gemeinsam beschreiben (Hermes' Kanban-Datenbank), ohne Port und ohne Schlüssel; keine Familiendaten darin (DATA.md Zeile 37, oben unter daten) |
 | `bindung bote bote-brett.container fremder Ordner `${DATA_DIR}/auftragsbrett`` | die Tür des Auftragsbretts für Homes (ADR 0038 §4, Owner 2026-12-04: nicht durch Laib): derselbe Ordner wie bote-hermes, mit Hermes' eigenem Kanban-Code; die Tür lässt nur neun Wege durch, immer das Brett haus und den Autor „du“; keine Familiendaten darin (DATA.md Zeile 37) |
 | `secret homes BOTE_BRETT_KEY` | der Schlüssel der Tür bote-brett (Port 8647, nicht im WLAN), beim Boten erzeugt, nur Homes leiht ihn: er öffnet Karten lesen, anlegen, eine Zeile, eine Datei, den anderen Arbeiter, in der Besprechung den Brief und die Zeile des Hausmodells, „Los“ und „Anhalten“ auf dem Brett haus, nichts am Boten selbst und nichts an Laib (DATA.md, homes) |

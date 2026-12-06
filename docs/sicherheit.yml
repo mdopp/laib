@@ -261,6 +261,8 @@ offen:
 # The trace of PRs whose facts changed with no effect on the concept: fakt is
 # the name the gate prints, grund why nothing here changes.
 aenderungen:
+  - fakt: "hand homes"
+    grund: "schmaler, nicht breiter (#1406, Owner 2026-12-06 „Ja wir können es entziehen.“): journal und auslastung fallen weg; Homes ruft keins von beiden mehr, seit Laibs eigene Seite die Auslastung und das Journal zeigt (#1404, homes#452). Das Token der Familienseiten liest damit nicht mehr die Notizen aller Hände."
   - fakt: "bindung bote bote-hermes.container fremder Ordner `${DATA_DIR}/auftragsbrett`"
     grund: "das Auftragsbrett (ADR 0038): ein Ordner, den Bote und Werkstatt gemeinsam beschreiben (Hermes' Kanban-Datenbank), ohne Port und ohne Schlüssel; keine Familiendaten darin (DATA.md Zeile 37, oben unter daten)"
   - fakt: "bindung bote bote-brett.container fremder Ordner `${DATA_DIR}/auftragsbrett`"

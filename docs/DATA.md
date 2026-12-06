@@ -717,7 +717,10 @@ no person's data.
     nonce once, and refused when the request came through Caddy
     (`X-Homes-Proxy`, `X-Forwarded-*`, `Remote-User`).
   - `HOMES_LAIB_TOKEN` — the hand `homes` (status, inbox, restart,
-    person_invite …). Any paired phone may ask it to restart a service;
+    person_invite, person_pending, person_signal, calendar, zuhause,
+    scan, note, aufgabe, wish, module, befunde; `state.DefaultPolicy`).
+    Not `journal`: the family pages' token no longer reads every hand's
+    notes (#1406). Any paired phone may ask it to restart a service;
     approving is refused (internal/napi/napi.go).
   - No key to the file share: a Samba password goes through a FIFO.
     `USAGE_METRICS_TOKEN`: counts, never who (internal/usage/usage.go).
