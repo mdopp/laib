@@ -1,0 +1,536 @@
+{
+ "_": "The card „Wissen“'s 55 raw entries as Claude's memory gave them (2026-12-06), scrubbed of names and personal details; ordnung: what a good worker hands in for them.",
+ "roh": [
+  {
+   "n": 1,
+   "zeile": "Beim Diff einer Datei mit Geheimnis niemals `diff -u` — Kontextzeilen drucken das Geheimnis mit",
+   "quelle": "Claudes Gedächtnis (workspace-foundry-chronicle)"
+  },
+  {
+   "n": 2,
+   "zeile": "The owner expects Claude to merge its own green PRs and release (haus and laib), not hand the merge back",
+   "quelle": "Claudes Gedächtnis (workspace-haus)"
+  },
+  {
+   "n": 3,
+   "zeile": "Don't run laib_updates now=true from the Haus session; the laib session's trains deploy, a forced run killed a scan",
+   "quelle": "Claudes Gedächtnis (workspace-haus)"
+  },
+  {
+   "n": 4,
+   "zeile": "The box's Paperless consumes duplicates (only warns) — check checksums before dropping files into paperless-consume",
+   "quelle": "Claudes Gedächtnis (workspace-haus)"
+  },
+  {
+   "n": 5,
+   "zeile": "The cleaned-up Android app is the reference for calm/clean UI; the Homes web follows it, never the reverse (owner 2026-12-06)",
+   "quelle": "Claudes Gedächtnis (workspace-homes)"
+  },
+  {
+   "n": 6,
+   "zeile": "Owner's 2026-12-04 decisions for \"one wish, one card\": Bote + Hermes Kanban board + Werkstatt + Laib, Homes as the interface, pi to go",
+   "quelle": "Claudes Gedächtnis (workspace-homes)"
+  },
+  {
+   "n": 7,
+   "zeile": "Laib only does what changes the box; everything else talks service-to-service, never through a Laib door",
+   "quelle": "Claudes Gedächtnis (workspace-homes)"
+  },
+  {
+   "n": 8,
+   "zeile": "The feature freeze for Anna's onboarding (from 2026-11-30) was lifted by the owner on 2026-12-04; new features are allowed again",
+   "quelle": "Claudes Gedächtnis (workspace-homes)"
+  },
+  {
+   "n": 9,
+   "zeile": "when input or an operator action is needed, ask ONE actionable question with weighed options — never a dumped to-do list, never a discussed option written up as decided",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 10,
+   "zeile": "box-verify must run as a script with a trap-based flip-back, not as an LLM stage agent — two agents in a row died mid-verify",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 11,
+   "zeile": "Owner wants code kept lean — dead-code/duplicate/complexity gates in every pipeline, ratcheted; proposals before big removals",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 12,
+   "zeile": "User wants architect-level communication — decisions and consequences up front, not buried in explanation",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 13,
+   "zeile": "Laib's designs are decided for where Laib is going, not to stay compatible with old consumers (Solaris, foundry-chronicle); consumers adapt when they move",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 14,
+   "zeile": "A failed `laib exec` (even my own quoting error) counts as a service incident on the box: the Operator snapshots and restarts the service within ~3 min. Never exec on a service that is mid-work; test the command shape first.",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 15,
+   "zeile": "Owner rule — a GitHub issue only for a real program error, never for a local configuration/box-state problem; Operator wishes are checked like a person would before they reach the owner",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 16,
+   "zeile": "Owner wants Laib as small as sensible — little attack surface, but everything needed to repair the box; as little duplication with Haus as makes sense",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 17,
+   "zeile": "Keep parallel agents/tasks to about four; the owner found 13 at once too many",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 18,
+   "zeile": "When asking the owner to read something, give the direct link and name the passages that matter most",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 19,
+   "zeile": "the autoloop's pre-seal gate does not cover CI's `invariants` job, and a stale node_modules makes it lie",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 20,
+   "zeile": "Owner authorized merging Laib, Haus and Gesundheit PRs (incl. release-please PRs) and doing the owner mechanics (repo, package, register, propose) without asking each time",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 21,
+   "zeile": "Never promise \"faster\", an ETA or \"it will come\" before measuring; the owner was burnt three times in one day",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 22,
+   "zeile": "Owner wants quick issues first, then ALL changes in one train, one test, one rollout — no piecemeal trains or per-agent status pings",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 23,
+   "zeile": "The reason of a laib propose is what the owner reads in the notification — write what it brings in family German, never repo/PR/CI jargon or hashes",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 24,
+   "zeile": "never report an operator action as done because it was agreed — during the 2026-09-05 outage a 'rollback is through, box answers again' line appeared before anything had changed",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 25,
+   "zeile": "Tools on the box use the box's existing services (one llama.cpp instance for all models); never propose building own code to avoid wiring an existing tool to them",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 26,
+   "zeile": "Owner's product principle for Homes (2026-11-07): radically simple; help, do things itself, take less time than searching or using paper",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 27,
+   "zeile": "Before changing how a service works in Laib (login, logs, data), compare with ServiceBay's hard-won solution; new design must beat it on maintainability or UX and lose on neither",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 28,
+   "zeile": "Never propose Solaris (name, wake word, pipeline, model) as a fallback or default; it is retired",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 29,
+   "zeile": "Tests may have more lines than the code they test; never trim tests to satisfy a line ratio",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 30,
+   "zeile": "Every element on a family-facing page must answer: what do I want to tell the user, what will they understand — on first sight",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 31,
+   "zeile": "When I have put a decision to the owner (restore from trash, delete, rescan), do nothing on it until they answer — 2026-10-29 I restored and split a trashed document while the question was open and the owner said „NEIN! NICHT aus dem Mülleimer!“",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 32,
+   "zeile": "Owner 2026-11-12: every program gets ABLAEUFE.md (numbered plain-German behaviour scenarios), each needs a test naming its id, CI checks it; plus cross-program scenarios on the test box",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 33,
+   "zeile": "autoloop-issues playbooks point at a memory dir that does not exist in this environment",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 34,
+   "zeile": "things on the owner's live box that only the operator can do, plus the load/health findings behind them",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 35,
+   "zeile": "which token actually authenticates to the box's /mcp from this sandbox — the sb_ one in ~/.claude.json, NOT $SERVICEBAY_MCP_TOKEN",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 36,
+   "zeile": "how to reach the owner's ServiceBay box from this sandbox — host.containers.internal, not the LAN IP and not the public origin",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 37,
+   "zeile": "Owner 2026-11-12: a per-person data steward (\"Datenpfleger\") that finds cleanup tasks lives in the sealed archive, checks contacts, calendar, photos, documents",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 38,
+   "zeile": "Destructive ServiceBay MCP tools return pending_approval and need an admin click in the dashboard; the session token cannot self-approve",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 39,
+   "zeile": "a background autoloop:dev-verify dies when the Claude Code session process exits — its finally never runs and the box stays on :dev; probe get_channel first after any session restart (#2826)",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 40,
+   "zeile": "Owner decided 2026-11-11 that merging duplicate contacts is Google's job, not Homes'/the archive's",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 41,
+   "zeile": "Gesundheit — a household program; decisions taken 2026-10-28, issues laib#893/#894, haus#192",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 42,
+   "zeile": "Haus „Aus Link merken“: recipe notes — how a note is built (JSON-LD Recipe → Zutaten/Zubereitung), why einfachkochen.de steps were truncated (text as list of pieces), and how a stored note gets refreshed",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 43,
+   "zeile": "Owner decision 2026-11-10 — the contact network moves out of Homes into the person's archive (the archive); Homes boundary rule",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 44,
+   "zeile": "Owner authorized (2026-10-26) installing v0.34.1 and finishing ALL open laib issues; plan and order",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 45,
+   "zeile": "How a Laib change reaches the box since 2026-10-23 — train branches, vm-install reuse, updates --now, path grants; the measured times",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 46,
+   "zeile": "How the Laib review checklist (laib#60) is worked — workbench setup, rules, stacked PR chains, pitfalls seen on 2026-10-11",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 47,
+   "zeile": "Laib (checkout /workspace/laib) is the agent-first successor to ServiceBay; kernel with plan/apply, proposals, MCP, diag, backup, werkstatt v0 as of 2026-10-09; nothing on the box yet",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 48,
+   "zeile": "Owner's language decision (2026-11-04) — READMEs English only; everything a user sees (Homes web, app, explanations) multilingual de/en/es/fr",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 49,
+   "zeile": "Owner's answers for Kraftwerk migration day (2026-10-18) — no fresh backup, release v0.7.0",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 50,
+   "zeile": "The Kraftwerk has NO wildcard certificate — every hostname needs its own Strato record and lands in the CT logs",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 51,
+   "zeile": "In-flight Homes/app work when the owner ordered `laib updates --now` on 2026-11-04 ~20:30 (the Werkstatt restart may have killed the session)",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 52,
+   "zeile": "How to split/merge documents in Paperless 3 on the box from the Werkstatt (manage.py shell as `gosu paperless`, bulk_edit.split/merge with user=owner), the root-temp-file trap, and what the laib exec budget allows",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 53,
+   "zeile": "ServiceBay's recurring defect shape — an indicator reports success while the thing it measures never happened; check the denominator first",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 54,
+   "zeile": "A `laib propose --set` values proposal from the claude hand is approved by autonomy at once and applied; on werkstatt that restarts the session I run in",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  },
+  {
+   "n": 55,
+   "zeile": "laib exec mangles quotes/spaces in a python3 -c script; pass the script base64 in argv with a quote-free, space-free loader",
+   "quelle": "Claudes Gedächtnis (workspace-servicebay)"
+  }
+ ],
+ "ordnung": {
+  "themen": [
+   {
+    "titel": "Wie du arbeitest",
+    "zusammen": false,
+    "zeilen": [
+     {
+      "zeile": "Erst die Entscheidung und ihre Folgen, dann die Erklärung.",
+      "aus": [
+       12
+      ],
+      "box": false
+     },
+     {
+      "zeile": "Eine Frage mit abgewogenen Möglichkeiten statt einer Liste; Besprochenes nie als entschieden hinschreiben.",
+      "aus": [
+       9
+      ],
+      "box": false
+     },
+     {
+      "zeile": "Soll er etwas lesen: den direkten Link geben und die wichtigsten Stellen nennen.",
+      "aus": [
+       18
+      ],
+      "box": false
+     },
+     {
+      "zeile": "Nie „schneller“, eine Dauer oder „kommt bald“ versprechen, bevor es gemessen ist.",
+      "aus": [
+       21
+      ],
+      "box": false
+     },
+     {
+      "zeile": "Nichts als erledigt melden, weil es vereinbart ist oder eine Anzeige grün ist: erst nachsehen, ob es geschah.",
+      "aus": [
+       24,
+       53
+      ],
+      "box": false
+     }
+    ]
+   },
+   {
+    "titel": "Freigaben und Ablauf",
+    "zusammen": false,
+    "zeilen": [
+     {
+      "zeile": "Grüne Pull Requests mergt der Arbeiter selbst, auch die von release-please; er gibt das Mergen nicht zurück.",
+      "aus": [
+       2,
+       20
+      ],
+      "box": false
+     },
+     {
+      "zeile": "Liegt eine Frage beim Besitzer, wird an der Sache nichts getan, bis er antwortet.",
+      "aus": [
+       31
+      ],
+      "box": false
+     },
+     {
+      "zeile": "Erst die schnellen Issues, dann alle Änderungen in einem Zug, einem Test und einem Rollout.",
+      "aus": [
+       22
+      ],
+      "box": false
+     },
+     {
+      "zeile": "Höchstens etwa vier Arbeiter gleichzeitig.",
+      "aus": [
+       17
+      ],
+      "box": false
+     },
+     {
+      "zeile": "Der Grund eines Vorschlags an Laib ist für die Familie geschrieben: ohne PR-, CI- oder Hash-Wörter.",
+      "aus": [
+       23
+      ],
+      "box": false
+     }
+    ]
+   },
+   {
+    "titel": "Code und Prüfungen",
+    "zusammen": true,
+    "zeilen": [
+     {
+      "zeile": "Tests dürfen länger sein als der Code; nie Tests kürzen, um eine Zeilenquote zu halten.",
+      "aus": [
+       29
+      ],
+      "box": false
+     },
+     {
+      "zeile": "Ein GitHub-Issue nur für einen echten Programmfehler, nie für ein Problem der Einrichtung auf der Box.",
+      "aus": [
+       15
+      ],
+      "box": false
+     },
+     {
+      "zeile": "Werkzeuge nutzen die Dienste der Box (ein llama für alle Modelle); kein eigener Code, um das Anbinden zu sparen.",
+      "aus": [
+       25
+      ],
+      "box": false
+     },
+     {
+      "zeile": "Laibs Entwürfe richten sich nach dem Ziel, nicht nach alten Nutzern; die passen sich an, wenn sie umziehen.",
+      "aus": [
+       13
+      ],
+      "box": false
+     },
+     {
+      "zeile": "Eine Datei mit Geheimnis nie mit „diff -u“ vergleichen: die Kontextzeilen zeigen das Geheimnis.",
+      "aus": [
+       1
+      ],
+      "box": false
+     }
+    ]
+   },
+   {
+    "titel": "Die Box",
+    "zusammen": true,
+    "zeilen": [
+     {
+      "zeile": "Paperless nimmt doppelte Dateien an und warnt nur: vor dem Ablegen die Prüfsummen vergleichen.",
+      "aus": [
+       4
+      ],
+      "box": true
+     },
+     {
+      "zeile": "Die Box hat kein Wildcard-Zertifikat: jeder Name braucht einen eigenen Strato-Eintrag.",
+      "aus": [
+       50
+      ],
+      "box": true
+     },
+     {
+      "zeile": "Ein fehlgeschlagenes „laib exec“ zählt als Störung und der Dienst wird neu gestartet: den Befehl vorher prüfen.",
+      "aus": [
+       14,
+       55
+      ],
+      "box": true
+     },
+     {
+      "zeile": "Ein Wertevorschlag der Hand claude gilt sofort; auf der Werkstatt startet er die eigene Sitzung neu.",
+      "aus": [
+       54
+      ],
+      "box": true
+     },
+     {
+      "zeile": "Solaris ist abgeschaltet und wird nie als Rückfall oder Vorgabe vorgeschlagen.",
+      "aus": [
+       28
+      ],
+      "box": true
+     }
+    ]
+   },
+   {
+    "titel": "Homes und die Familie",
+    "zusammen": false,
+    "zeilen": [
+     {
+      "zeile": "Die aufgeräumte Android-App ist das Vorbild für ruhige Seiten; das Web folgt ihr.",
+      "aus": [
+       5
+      ],
+      "box": false
+     },
+     {
+      "zeile": "Homes ist radikal einfach: es hilft, erledigt selbst und spart Zeit gegenüber Suchen oder Papier.",
+      "aus": [
+       26
+      ],
+      "box": false
+     },
+     {
+      "zeile": "Jedes Element einer Familienseite sagt auf den ersten Blick, was es mitteilen will.",
+      "aus": [
+       30
+      ],
+      "box": false
+     },
+     {
+      "zeile": "Doppelte Kontakte zusammenzuführen ist Googles Aufgabe, nicht die von Homes.",
+      "aus": [
+       40
+      ],
+      "box": false
+     },
+     {
+      "zeile": "Was die Familie sieht, ist mehrsprachig (de, en, es, fr); READMEs nur auf Englisch.",
+      "aus": [
+       48
+      ],
+      "box": false
+     }
+    ]
+   }
+  ],
+  "weggelassen": [
+   {
+    "grund": "veraltet oder nur für eine alte Sitzung",
+    "aus": [
+     3,
+     10,
+     19,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39,
+     41,
+     42,
+     44,
+     45,
+     46,
+     47,
+     49,
+     51,
+     52
+    ]
+   },
+   {
+    "grund": "steht schon in den Regeln oder ADRs",
+    "aus": [
+     6,
+     7,
+     11,
+     16,
+     27,
+     32,
+     43
+    ]
+   },
+   {
+    "grund": "Daten der Familie",
+    "aus": [
+     8
+    ]
+   }
+  ]
+ }
+}

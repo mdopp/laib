@@ -585,8 +585,15 @@ Und die Hand der Werkstatt-Sitzungen des Owners (die Box ändern, freigeben im R
 ### L-106 Die Karte „Wissen“: was die Werkstatt über den Owner weiß, sieht er und bestätigt jede Änderung
 Wenn der Owner die Aufträge in der Homes-App öffnet,
 Dann steht dort immer die Karte „Wissen“ mit allem, was die Werkstatt über ihn und die Box gelernt hat, und er kann mit ihr reden („Was weißt du über mich?“, „Streich das“).
-Und korrigiert er einen Arbeiter auf einer anderen Karte, schlägt der am Ende eine Zeile vor, die auf der Karte „Wissen“ mit Nummer steht; erst sein „ja 3“ nimmt sie auf, „nein 3“ verwirft sie, und ein Ja eines Arbeiters zählt nicht.
+Und korrigiert er einen Arbeiter auf einer anderen Karte, schlägt der am Ende eine Zeile vor, nach der ihn die Karte „Wissen“ fragt; erst sein „Übernehmen“ (oder „ja“) nimmt sie auf, „Weglassen“ verwirft sie, und ein Ja eines Arbeiters zählt nicht.
 Und der nächste Arbeiter, auf der Box wie Claude, hat die Zeile in seinem Kontext; Daten einer Person (Adressen, Nummern, Konten) nimmt das Wissen nicht an.
+
+### L-108 Die Karte „Wissen“ führt den Owner Frage für Frage, statt ihm eine lange Liste hinzulegen
+Wenn viele Vorschläge auf einmal kommen (etwa die Einträge aus Claudes Gedächtnis),
+Dann fasst ein Arbeiter sie erst zu wenigen Themen in kurzen deutschen Sätzen zusammen und lässt Veraltetes und alles über Familienmitglieder weg; eine Zeile sagt, wie viele und warum.
+Und die Karte stellt ihm immer nur eine Frage, mit „3 von 25“ und Knöpfen wie „Übernehmen“, „Weglassen“, „Ändern …“ und „Später weiter“; was ohne Bedenken zusammengehört, fragt sie als eine Gruppe („Alle übernehmen“).
+Und nach jeder Antwort sagt sie in einer Zeile, was sich geändert hat, und „Später weiter“ hält die Stelle, bis er „weiter“ schreibt.
+Und am Ende sagt sie in höchstens drei Zeilen, was jetzt im Wissen steht.
 
 ### L-107 Nach jeder Laib-Version prüft die Werkstatt, ob das Neue in Laib gehört
 Wenn eine neue Laib-Version erscheint oder ein Pull Request in Laibs Kern (cmd/laib, haushalt) gemergt ist,
