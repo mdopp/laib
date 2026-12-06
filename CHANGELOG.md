@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.55.0](https://github.com/mdopp/laib/compare/v2.54.0...v2.55.0) (2026-12-06)
+
+
+### Features
+
+* **pages:** everything operational on Laib's own page, the morning report from one source ([#1404](https://github.com/mdopp/laib/issues/1404)) ([f8901db](https://github.com/mdopp/laib/commit/f8901db75bb2b8d2da8f3180a399f90532646da2))
+* **werkstatt:** am-i-right-and-am-i-done, the model test's skill A/B, and a report for the phone ([#1408](https://github.com/mdopp/laib/issues/1408)) ([f54c56e](https://github.com/mdopp/laib/commit/f54c56e908be0beed33008edbebe781e8ec8b56a))
+* **werkstatt:** the board's workers reach Laib only as the hand arbeiter, read and propose ([#1402](https://github.com/mdopp/laib/issues/1402)) ([#1407](https://github.com/mdopp/laib/issues/1407)) ([2bbf026](https://github.com/mdopp/laib/commit/2bbf026d464cc3948864409de2a1e75edaa82b5a))
+
 ## [2.54.0](https://github.com/mdopp/laib/compare/v2.53.0...v2.54.0) (2026-12-06)
 
 
