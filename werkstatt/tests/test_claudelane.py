@@ -416,6 +416,21 @@ class NotOnFamilyData(Board):
         self.assertEqual(lane.work(self.cfg, self.row("SELECT * FROM tasks WHERE id=?", "t_2")[0]), "abgelehnt")
         self.assertEqual(lane.config_from_env({})["roots"][1], "/workspace/modelltest/karten")
 
+    def test_a_model_test_folder_the_lane_does_not_see_is_refused_before_the_claim(self):
+        # field bug 2026-12-06: the lane had no /workspace; the claim made an empty folder in its own layer and
+        # Claude worked there, beside the card's files. A folder outside the board must already be there.
+        gone = self.dir / "modelltest" / "karten" / "lauf" / "basis-pal-1"
+        self.card(kind="dir", path=str(gone))
+        self.assertEqual(lane.tick(self.cfg), "abgelehnt")
+        self.assertEqual(self.status(), "blocked")
+        self.assertFalse(gone.exists(), "no claim, so no empty folder")
+        self.assertFalse([c for c in self.calls() if c["argv"][0] == "claim"])
+        self.assertEqual(self.claude_calls(), [])
+        self.assertIn("sieht die Claude-Spur nicht", self.row("SELECT body FROM task_comments ORDER BY id")[0]["body"])
+        self.card("t_2", kind="dir", path=str(self.root / "workspaces" / "neu"))   # the board's own: the claim makes it
+        self.say({"ergebnis": "fertig", "text": "Fertig."})
+        self.assertEqual(lane.tick(self.cfg), "fertig")
+
     def test_claude_gets_a_clean_environment(self):
         self.card()
         self.say({"ergebnis": "fertig", "text": "Fertig."})
@@ -456,6 +471,13 @@ class Unit(unittest.TestCase):
         self.assertEqual(vols.get("${DATA_DIR}/werkstatt/claudelane"), "/home/dev", "one ~/.claude.json, one writer")
         self.assertEqual(vols.get("${DATA_DIR}/auftragsbrett"), "/auftragsbrett")
         self.assertNotIn("${DATA_DIR}/werkstatt/home", vols)
+        # every folder a card may name is mounted here where the dev container (the model test) writes it
+        dev = dict(l.split("=", 1)[1].rsplit(":", 1)[0].split(":", 1) for l in (TPL / "werkstatt.container").read_text().splitlines()
+                   if l.startswith("Volume="))
+        for root in lane.config_from_env({})["roots"]:
+            src = [s for s, t in vols.items() if root == t or root.startswith(t.rstrip("/") + "/")]
+            self.assertTrue(src, f"{root}: not mounted in the Claude lane (field bug 2026-12-06)")
+            self.assertEqual(dev.get(src[0]), vols[src[0]], f"{root}: the dev container sees another folder there")
         contract = (TPL / "laib.yml").read_text()
         for src in vols:
             self.assertRegex(contract, r"(?m)^  - path: " + re.escape(src) + r"\b", f"{src} is mounted but not declared")

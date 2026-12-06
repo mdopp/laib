@@ -217,6 +217,15 @@ def workspace_allowed(cfg: dict, task: dict) -> bool:
     return bool(path) and os.path.isabs(path) and inside(path, cfg["roots"])
 
 
+def workspace_unseen(cfg: dict, task: dict) -> bool:
+    """A folder outside the board's own workspaces (the model test's) is made
+    by whoever filed the card; when this container does not see it, the claim
+    would make an empty one here and Claude would work beside the card's files
+    (field bug 2026-12-06: the lane had no /workspace mounted)."""
+    path = task.get("workspace_path")
+    return bool(path) and not inside(path, [cfg["workspaces"]]) and not os.path.isdir(path)
+
+
 def current_run(show: dict) -> int | None:
     open_ = [r for r in show.get("runs") or [] if not r.get("ended_at")]
     return int(open_[-1]["id"]) if open_ else None
@@ -427,10 +436,14 @@ def answer(cfg: dict, result: dict | None, timed_out: bool, rc: int) -> tuple[st
 # ── one card ─────────────────────────────────────────────────────────────────
 
 
-def refuse(cfg: dict, card: str, run: int | None, show: dict, path: str) -> None:
+def refuse(cfg: dict, card: str, run: int | None, show: dict, path: str, unseen: bool = False) -> None:
     where = f"diese Karte zeigt auf „{path}“" if path and path != "None" else "diese Karte nennt keinen davon"
     text = (f"Claude arbeitet nur in den Arbeitsordnern des Auftragsbretts; {where}. "
             "Nächster Schritt: die Karte ohne eigenen Ordner neu anlegen.")
+    if unseen:
+        text = (f"Den Ordner dieser Karte („{path}“) sieht die Claude-Spur nicht: dort fehlen die Dateien, mit denen "
+                "die Karte angelegt wurde. Nächster Schritt: prüfen, ob die Werkstatt-Vorlage /workspace auch in "
+                "die Claude-Spur einhängt, dann die Karte neu anlegen.")
     hermes(cfg, "comment", card, "--author", LANE, text, card=card, run=run)
     kind = block_kind(show, "capability")
     hermes(cfg, "block", card, *(["--kind", kind] if kind else []), "Abgelehnt: Ordner außerhalb des Bretts",
@@ -482,6 +495,9 @@ def work(cfg: dict, task: dict) -> str:
     show = hermes_json(cfg, "show", card)
     if not workspace_allowed(cfg, task):
         refuse(cfg, card, None, show, str(task.get("workspace_path")))
+        return "abgelehnt"
+    if workspace_unseen(cfg, task):
+        refuse(cfg, card, None, show, str(task.get("workspace_path")), unseen=True)
         return "abgelehnt"
     session, since = last_session(show)
     rc, out, err = hermes(cfg, "claim", card, "--ttl", str(cfg["ttl_s"]))

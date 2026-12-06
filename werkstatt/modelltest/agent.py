@@ -56,7 +56,8 @@ def grenzen() -> dict:
     return {"zeit_s": int(zahl_env("WERKSTATT_MODELLTEST_ZEIT", 20 * 60)),        # a card's work (Hermes' max-runtime …)
             "laden_s": int(zahl_env("WERKSTATT_MODELLTEST_LADEN", 15 * 60)),      # … plus the lease and loading the model
             "warten_s": int(zahl_env("WERKSTATT_MODELLTEST_WARTEN", 3 * 3600)),   # how long a card may wait for its lane
-            "takt_s": zahl_env("WERKSTATT_MODELLTEST_TAKT", 10)}
+            "takt_s": zahl_env("WERKSTATT_MODELLTEST_TAKT", 10),
+            "schnell_s": int(zahl_env("WERKSTATT_MODELLTEST_SCHNELL", 60))}  # a block this fast is the lane, not the model
 
 
 def brett_ort() -> tuple[str, str]:
@@ -91,6 +92,9 @@ class Brett:
         self.env.pop("MODEL_KEY", None)
         self.offen: str | None = None           # the card on the board now (archived at the end, whatever happens)
         self.kaputt = ""                        # a sentence once the board does not take cards: the rest are errors
+        self.abbruch = ""                       # a sentence once the lane cannot work at all: the run stops
+        self.schnell: list[str] = []            # the first cards' blocks within seconds (what the lane said)
+        self.gelaufen = 0
 
     def hermes(self, args: list[str], check=True, timeout=120) -> str:
         alt = os.umask(0o002)                   # the board's files stay the group's (werkstatt-brett)
@@ -308,4 +312,20 @@ def aufgabe(brett: Brett, a: dict, k: int, stamm: str, say=print, sleep=time.sle
     say(f"    {status}" + (f", {rec.get('zuege')} Züge" if rec.get("zuege") is not None else "")
         + (f", {rec['zeit_s']:.0f} s" if rec.get("zeit_s") else "") + (", selbst repariert" if rec["selbst_repariert"] else "")
         + (f", FEHLER {rec['fehler']}" if rec.get("fehler") else ""))
+    frueh_halt(brett, rec, d)
     return rec, ergebnis(a, ws)
+
+
+def frueh_halt(brett: Brett, rec: dict, d: dict):
+    """The run's first two cards both blocked within seconds: the lane cannot work (a folder it does not see, a
+    login, a model it cannot run), and every further card would end the same (field bug 2026-12-06: 43 cards of
+    the Claude lane blocked after 14 s each). The run stops with what the lane said; nothing more is put up."""
+    brett.gelaufen += 1
+    if brett.gelaufen > 2:
+        return
+    if rec["status"] in ("blocked", "triage") and (rec.get("zeit_s") is None or rec["zeit_s"] < grenzen()["schnell_s"]):
+        brett.schnell.append(" ".join(c.get("body") or "" for c in (d.get("comments") or [])[-2:]).strip()[-300:])
+    if len(brett.schnell) == 2:
+        brett.abbruch = (f"Die ersten zwei Karten der Spur {brett.spur} waren nach Sekunden blockiert; "
+                         f"abgebrochen, statt alle weiteren so zu verbrauchen. Die Spur sagte: {brett.schnell[-1] or '(nichts)'}")
+        rec["fehler"] = rec.get("fehler") or brett.abbruch

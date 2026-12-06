@@ -471,6 +471,61 @@ class AgentOhneBrett(Base):
         self.assertFalse(list(Path(self.dir).rglob("*.json")))
 
 
+class FruehHalt(Base):
+    """field bug 2026-12-06: every Claude-lane card blocked after 14 s (the lane did not see the card's folder) and
+    the run went through all 43; now the first two such blocks stop it, with what the lane said"""
+
+    def setUp(self):
+        super().setUp()
+        brett = Path(os.environ["HERMES_KANBAN_HOME"]) / "kanban" / "boards" / "haus"
+        brett.mkdir(parents=True)
+        (brett / "board.json").write_text("{}")
+        os.environ["WERKSTATT_MODELLTEST_TAKT"] = "0"
+        self.addCleanup(os.environ.pop, "WERKSTATT_MODELLTEST_TAKT", None)
+        self.created, self.enden = [], []
+        test = self
+
+        def hermes(brett_, args, check=True, timeout=120):
+            if args[0] == "create":
+                test.created.append(args)
+                return json.dumps({"id": "t_%d" % len(test.created)})
+            if args[0] == "show":
+                status, dauer = test.enden[min(len(test.created), len(test.enden)) - 1]
+                runs = [{"started_at": 100, "ended_at": 100 + dauer, "outcome": "blocked" if status == "blocked" else "completed",
+                         "metadata": {}}] if dauer is not None else []
+                return json.dumps({"task": {"status": status}, "runs": runs,
+                                   "comments": [{"author": "claude", "body": "Die Datei pruefe.py fehlt im Ordner."}]})
+            return ""
+        orig = mt.agent.Brett.hermes
+        mt.agent.Brett.hermes = hermes
+        self.addCleanup(setattr, mt.agent.Brett, "hermes", orig)
+        aufgaben, orig_a = [task("basis", "pal")] * 5, mt.aufgaben
+        mt.aufgaben = lambda s: aufgaben if s == "basis" else []
+        self.addCleanup(setattr, mt, "aufgaben", orig_a)
+
+    def lauf(self):
+        return mt.lauf({}, "claude", ["basis"], None, say=self.out.append, sleep=lambda s: None, n=1, modus="agent")
+
+    def test_two_blocks_within_seconds_stop_the_run_with_the_lanes_words(self):
+        self.enden = [("blocked", 14), ("blocked", None)]        # the second refused before any run
+        erg = self.lauf()
+        self.assertEqual(len(self.created), 2, "no third card was put up")
+        self.assertEqual(len(erg["aufgaben"]), 2)
+        self.assertFalse(erg["vollstaendig"])
+        self.assertIn("ersten zwei Karten der Spur claude", erg["abbruch"])
+        self.assertIn("pruefe.py fehlt", erg["abbruch"])
+        self.assertIn(erg["abbruch"], erg["aufgaben"][1]["fehler"])
+        self.assertTrue(any("abgebrochen" in o for o in self.out))
+
+    def test_work_that_takes_time_or_ends_is_no_reason_to_stop(self):
+        for enden in ([("blocked", 14), ("done", 300)], [("blocked", 600), ("blocked", 700)], [("done", 30), ("blocked", 5)]):
+            self.created = []
+            self.enden = enden + [("blocked", 5)] * 3                # later quick blocks are the model's, not the lane
+            erg = self.lauf()
+            self.assertEqual(len(self.created), 5, enden)
+            self.assertIsNone(erg["abbruch"], enden)
+
+
 class Judge(Base):
     def test_the_judge_sees_no_model_name_and_its_verdict_is_kept(self):
         erg = self.run_model(Fake(), "gross-m", suiten=("real",))
