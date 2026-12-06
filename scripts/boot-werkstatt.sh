@@ -164,14 +164,14 @@ podman exec -u dev $W test -s /run/laib/werkstatt-token || fail "dev lost its ow
 for _ in $(seq 30); do podman exec $W pgrep -u arbeiter -f 'werkstatt-brett gateway|hermes_cli.main gateway' >/dev/null && break; sleep 2; done
 podman exec $W pgrep -u arbeiter -f 'werkstatt-brett gateway|hermes_cli.main gateway' >/dev/null || fail "the Auftragsbrett's gateway does not run as arbeiter (#1402)"
 if podman exec $W pgrep -u dev -f 'werkstatt-brett gateway|hermes_cli.main gateway' >/dev/null; then fail "the Auftragsbrett's gateway runs as dev (#1402)"; fi
-if podman exec $W sh -c 'for p in $(pgrep -u arbeiter); do tr "\0" "\n" < /proc/$p/environ; done' | grep -q '^LAIB_WERKSTATT_TOKEN='; then
+if grep -q '^LAIB_WERKSTATT_TOKEN=' <<<"$(podman exec $W sh -c 'for p in $(pgrep -u arbeiter); do tr "\0" "\n" < /proc/$p/environ; done')"; then
   fail "a process of arbeiter holds LAIB_WERKSTATT_TOKEN (#1402)"
 fi
 # the Claude lane's container: no werkstatt hand, none of dev's paths
 if podman container exists systemd-werkstatt-claudelane; then
-  if podman inspect systemd-werkstatt-claudelane --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -q '^LAIB_WERKSTATT_TOKEN='; then fail "the Claude lane holds the werkstatt hand (#1402)"; fi
+  if grep -q '^LAIB_WERKSTATT_TOKEN=' <<<"$(podman inspect systemd-werkstatt-claudelane --format '{{range .Config.Env}}{{println .}}{{end}}')"; then fail "the Claude lane holds the werkstatt hand (#1402)"; fi
   if podman exec systemd-werkstatt-claudelane test -e /run/laib/werkstatt-token; then fail "the Claude lane wrote the werkstatt token (#1402)"; fi
-  if podman inspect systemd-werkstatt-claudelane --format '{{range .Mounts}}{{println .Source}}{{end}}' | grep -Eq "/werkstatt/(workspace|home|cache)$"; then fail "the Claude lane mounts a path of dev's (#1402)"; fi
+  if grep -Eq "/werkstatt/(workspace|home|cache)$" <<<"$(podman inspect systemd-werkstatt-claudelane --format '{{range .Mounts}}{{println .Source}}{{end}}')"; then fail "the Claude lane mounts a path of dev's (#1402)"; fi
   podman exec -u dev systemd-werkstatt-claudelane test -s /run/arbeiter/laib-token || fail "the Claude lane has no arbeiter token (#1402)"
   echo "the Claude lane holds only the arbeiter hand (#1402)"
 fi
