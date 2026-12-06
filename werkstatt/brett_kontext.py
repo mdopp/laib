@@ -34,9 +34,25 @@ after a compression it no longer knew it had already written): before
 kanban_comment on its own card ("block") the worker may comment only when
 the card's newest line is not already its own — one answer to each line of
 the owner, and the one comment before a failing kanban_block. A board that
-cannot be read lets the comment through.
+cannot be read lets the comment through. The owner, 2026-12-06: „das darf
+aber nicht darin enden, dass ich jetzt 20 Minuten auf einen Zwischenstand
+warten muss“: so the guard also relaxes by time (zwischenstand_erlaubt): 1,
+3, 6, 10, 15, 20, 25 … minutes after the owner's last line (or the run's
+start, whichever is later) one more short „Zwischenstand: …“ each, every
+line of the owner resets it, and a comment that repeats one of the worker's
+earlier ones is refused at any time.
+
+And it shows what the worker is doing, without a comment: before every
+tool call (pre_tool_call) the run's metadata gets
+
+    stand: {text: <a short German step>, seit: <ISO time of that step>, schritte: <tool calls so far>}
+
+overwritten each time, written like `kontext`. The step comes from a fixed
+map of tool names and their arguments (schritt): no model, nothing of a
+message, no path, no value; only a name from a known namespace (a service,
+a skill) that looks like one. Homes shows it as the card's one live line.
 """
-import json, os, sqlite3, time
+import difflib, json, os, re, shlex, sqlite3, time
 
 _last = {"session": None, "verdichtet_um": None}
 
@@ -51,9 +67,9 @@ def kontext(usage, context_length, session_id, now=None):
     return {"benutzt": int(used), "fenster": int(context_length or 0), "verdichtet_um": _last["verdichtet_um"]}
 
 
-def schreiben(db, run_id, k):
-    """Merges kontext into the run's metadata; the rest of it stays."""
-    conn = sqlite3.connect(db, timeout=30)
+def schreiben(db, run_id, k, key="kontext", timeout=30):
+    """Merges kontext (or another key) into the run's metadata; the rest of it stays."""
+    conn = sqlite3.connect(db, timeout=timeout)
     try:
         with conn:
             row = conn.execute("SELECT metadata FROM task_runs WHERE id = ?", (int(run_id),)).fetchone()
@@ -65,7 +81,7 @@ def schreiben(db, run_id, k):
                 meta = {}
             if not isinstance(meta, dict):
                 meta = {}
-            meta["kontext"] = k
+            meta[key] = k
             conn.execute("UPDATE task_runs SET metadata = ? WHERE id = ?", (json.dumps(meta, ensure_ascii=False), int(run_id)))
         return True
     finally:
@@ -108,9 +124,14 @@ def gespeichert(db, task_id):
         return ""
 
 
-SCHON_GESAGT = ("Kein Kommentar: die letzte Zeile auf der Karte ist schon deine. Zwischenstände gehören nicht "
-               "auf die Karte. Beende den Lauf mit kanban_complete, oder frag mit kanban_block (feste "
-               "Möglichkeiten als metadata wahl). Schreibt der Admin dir, antworte ihm einmal.")
+SCHON_GESAGT = ("Kein Kommentar: die letzte Zeile auf der Karte ist schon deine. Was du gerade tust, sieht der "
+               "Admin schon auf der Karte, ohne Kommentar. Der nächste kurze Zwischenstand geht in %d Minute(n). Beende "
+               "den Lauf mit kanban_complete, oder frag mit kanban_block (feste Möglichkeiten als metadata wahl). "
+               "Schreibt der Admin dir, antworte ihm einmal.")
+WIEDERHOLT = ("Kein Kommentar: das steht schon auf der Karte. Ein Zwischenstand sagt etwas Neues in einem Satz "
+              "(„Zwischenstand: …“), oder du arbeitest weiter.")
+BESITZER = ("du", "user", "dashboard")   # the owner's lines on the board (Homes' door files them as „du“)
+AEHNLICH = 0.8                           # a comment this close to one of the worker's own is a repeat
 
 
 def eigen():
@@ -122,30 +143,224 @@ def eigen():
         return os.environ.get("HERMES_PROFILE", "")
 
 
-def letzter_autor(db, task_id):
-    """The author of the card's newest comment; None without one, "" when it cannot be read."""
+def schwelle(n):
+    """Minutes after the owner's last line from which the worker's n-th comment since may be written:
+    1, 3, 6, 10, then every 5 more (15, 20, 25 …)."""
+    return n * (n + 1) // 2 if n <= 4 else 10 + 5 * (n - 4)
+
+
+def zwischenstand_erlaubt(minuten, eigene):
+    """Whether one more comment may go: eigene of the worker's comments are on the card since the owner's
+    last line (or the run's start), minuten have passed since then. The first (the answer) always."""
+    return eigene <= 0 or minuten >= schwelle(eigene)
+
+
+def zeilen(db, task_id):
+    """The card's comments, oldest first, as (author, body, created_at); None when they cannot be read."""
     try:
         con = sqlite3.connect(db, timeout=10)
         try:
-            row = con.execute("SELECT author FROM task_comments WHERE task_id = ? ORDER BY id DESC LIMIT 1", (task_id,)).fetchone()
+            return con.execute("SELECT author, body, created_at FROM task_comments WHERE task_id = ? ORDER BY id",
+                               (task_id,)).fetchall()
         finally:
             con.close()
-        return row[0] if row else None
     except sqlite3.Error:
-        return ""
+        return None
 
 
-def kommentar(db, task, args):
-    """None to let a kanban_comment through; Hermes' block when the card's newest line is already the worker's."""
+def laufbeginn(db, run_id):
+    """When the run began (Unix seconds); 0 when unknown."""
+    try:
+        con = sqlite3.connect(db, timeout=10)
+        try:
+            row = con.execute("SELECT started_at FROM task_runs WHERE id = ?", (int(run_id),)).fetchone()
+        finally:
+            con.close()
+        return int(row[0] or 0) if row else 0
+    except (sqlite3.Error, TypeError, ValueError):
+        return 0
+
+
+def _kern(text):
+    return " ".join(re.sub(r"^\s*zwischenstand:\s*", "", str(text or ""), flags=re.I).lower().split())
+
+
+def wiederholt(body, frueher):
+    """Whether body says again what one of the worker's earlier comments said."""
+    k = _kern(body)
+    return bool(k) and any(difflib.SequenceMatcher(None, k, _kern(f)).ratio() >= AEHNLICH for f in frueher)
+
+
+def kommentar(db, task, args, now=None, run_id=None):
+    """None to let a kanban_comment through; Hermes' block when it repeats the worker or comes too soon."""
     if (args.get("task_id") or task) != task:
         return None  # another card: the handoff channel between cards stays open
     wer = eigen()
-    if not wer or letzter_autor(db, task) != wer:
+    rows = zeilen(db, task) if wer else None
+    if not rows:
+        return None  # unknown worker, unreadable board, or nothing on the card yet
+    if wiederholt(args.get("body"), [b for a, b, _ in rows if a == wer]):
+        return {"action": "block", "message": WIEDERHOLT}
+    if rows[-1][0] != wer:
+        return None  # an answer: the card's newest line is someone else's
+    now = time.time() if now is None else now
+    run_id = os.environ.get("HERMES_KANBAN_RUN_ID") if run_id is None else run_id
+    seit = max([int(t or 0) for a, _, t in rows if a in BESITZER] + [laufbeginn(db, run_id) if run_id else 0])
+    eigene = sum(1 for a, _, t in rows if a == wer and int(t or 0) >= seit)
+    minuten = (now - seit) / 60
+    if zwischenstand_erlaubt(minuten, eigene):
         return None
-    return {"action": "block", "message": SCHON_GESAGT}
+    warte = max(1, int(schwelle(eigene) - minuten + 0.999))
+    return {"action": "block", "message": SCHON_GESAGT % warte}
+
+
+# What the worker is doing, from its tool calls (stand). Fixed words only: a value of the call never
+# reaches the line except a name that matches NAME, from a namespace that holds only names.
+NAME = re.compile(r"^[a-z][a-z0-9_.-]{0,47}$")
+TESTS = "lässt die Tests laufen"
+DATEIEN = "sieht sich Dateien an"
+PRUEFUNGEN = "lässt die Prüfungen des Repos laufen"
+WERKZEUGE = {
+    "read_file": "liest eine Datei", "write_file": "schreibt eine Datei", "patch": "ändert eine Datei",
+    "search_files": "durchsucht Dateien", "skills_list": "sieht nach, welche Skills es gibt",
+    "skill_manage": "pflegt einen Skill", "todo": "plant die nächsten Schritte", "todo_list": "plant die nächsten Schritte",
+    "kanban_show": "liest den Auftrag", "kanban_comment": "schreibt auf die Karte", "kanban_block": "stellt eine Frage",
+    "kanban_complete": "schließt den Auftrag ab", "kanban_attachments": "liest die Anhänge",
+}
+LAIB = {  # laib <verb>: the hand arbeiter reads the box and proposes; {} takes the verb's name argument
+    "logs": ("liest die Logs von %s", "liest die Logs"), "journal": "sieht im Tagebuch nach", "propose": "schreibt den Vorschlag",
+    "status": "sieht nach, wie es der Box geht", "context": "liest den Zustand der Box", "net": "sieht sich das Netz an",
+    "inspect": ("untersucht %s", "untersucht einen Dienst"), "diag": ("untersucht %s", "untersucht einen Dienst"),
+    "template": ("liest die Vorlage %s", "liest die Vorlagen"), "inbox": "sieht in die Inbox",
+    "planned": "sieht nach, was geplant ist", "befunde": "liest die Befunde", "version": "sieht nach, welche Version läuft",
+}
+UNTER = {  # program: {its first argument: step}
+    "laib-app": {"check": "prüft die Adresse", "new": "legt die App an", "look": "sieht sich die Seite an",
+                 "mermaid": "zeichnet ein Diagramm"},
+    "werkstatt": {"messen": "misst am Telefon", "automat": "sieht sich die Automationen an",
+                  "modelltest": "vergleicht Modelle"},
+    "git": {"clone": "holt ein Repo", "commit": "hält die Änderung fest", "push": "schickt die Änderung zu GitHub",
+            "diff": "sieht sich die Änderungen an", "log": "sieht sich die Änderungen an",
+            "status": "sieht sich die Änderungen an", "show": "sieht sich die Änderungen an"},
+    "go": {"test": TESTS, "build": "baut den Code", "vet": "prüft den Code", "run": "startet das Programm"},
+    "npm": {"test": TESTS, "ci": "installiert Pakete", "install": "installiert Pakete"},
+    "npx": {"playwright": TESTS},
+}
+PROGRAMME = {
+    "werkstatt-wissen": "liest das Wissen der Werkstatt", "gofmt": "prüft die Form des Codes", "pytest": TESTS,
+    "loc.sh": PRUEFUNGEN, "ratchet.py": PRUEFUNGEN, "farben.py": PRUEFUNGEN, "drift.sh": PRUEFUNGEN,
+    "c4.sh": PRUEFUNGEN, "ablaeufe.py": PRUEFUNGEN, "pins.sh": PRUEFUNGEN, "copies.sh": PRUEFUNGEN,
+    "curl": "prüft eine Verbindung", "dig": "prüft eine Verbindung", "ping": "prüft eine Verbindung",
+    "openssl": "prüft eine Verbindung",
+    **{p: DATEIEN for p in ("grep", "rg", "find", "ls", "cat", "head", "tail", "sed", "less", "wc", "tree", "jq", "diff")},
+}
+VORSPANN = ("cd", "export", "source", ".", "set", "true", "echo", "sleep", "timeout", "env", "time")
+
+
+def _name(v):
+    v = str(v or "").strip()
+    return v if NAME.match(v) else ""
+
+
+def _einsetzen(muster, name):
+    """A step, or (with a name, without): („liest die Logs von %s“, „liest die Logs“)."""
+    if isinstance(muster, str):
+        return muster
+    return muster[0] % name if name else muster[1]
+
+
+def _woerter(segment):
+    try:
+        return shlex.split(segment)
+    except ValueError:
+        return segment.split()
+
+
+def befehl(command):
+    """The step of a terminal command: its first program that is not cd, export or the like."""
+    for segment in re.split(r"&&|\|\||[;|\n]", str(command or "")):
+        w = [x for x in _woerter(segment) if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", x)]
+        while w and (w[0] in VORSPANN or w[0].isdigit()):
+            w = [] if w[0] in ("cd", "export", "source", ".", "set", "true", "echo", "sleep") else w[1:]
+        if not w:
+            continue
+        prog, rest = os.path.basename(w[0]), []
+        it = iter(w[1:])
+        for x in it:
+            if prog == "git" and x in ("-C", "-c"):
+                next(it, None)   # git -C <folder>: the folder is no subcommand
+            elif not x.startswith("-"):
+                rest.append(x)
+        if prog == "laib":
+            verb = rest[0] if rest else ""
+            if verb == "template" and rest[1:2] == ["lint"]:
+                return "prüft die Vorlage"
+            name = next((n for n in map(_name, rest[1:]) if n), "")
+            return _einsetzen(LAIB[verb], name) if verb in LAIB else "fragt Laib"
+        if prog == "gh":
+            sub = " ".join(rest[:2])
+            if sub == "pr create":
+                return "öffnet den Pull Request"
+            if sub == "pr merge":
+                return "führt den Pull Request zusammen"
+            if sub == "pr checks" or rest[:1] == ["run"]:
+                return "sieht nach, ob die Prüfungen grün sind"
+            return "fragt GitHub"
+        if prog.startswith("python"):
+            if "unittest" in w or "pytest" in w:
+                return TESTS
+            script = next((os.path.basename(x) for x in rest if x.endswith(".py")), "")
+            return PROGRAMME.get(script, "führt ein Skript aus")
+        if prog in UNTER:
+            return UNTER[prog].get(rest[0] if rest else "", "arbeitet mit " + prog)
+        return PROGRAMME.get(prog, "führt einen Befehl aus")
+    return "führt einen Befehl aus"
+
+
+def schritt(tool_name, args):
+    """The short German step a tool call is; None for a call that is no step (the heartbeat)."""
+    args = args if isinstance(args, dict) else {}
+    if tool_name == "kanban_heartbeat":
+        return None
+    if tool_name == "terminal":
+        return befehl(args.get("command"))
+    if tool_name == "skill_view":
+        return _einsetzen(("lädt den Skill %s", "lädt einen Skill"), _name(args.get("name")))
+    if tool_name in WERKZEUGE:
+        return WERKZEUGE[tool_name]
+    if str(tool_name).startswith("kanban_"):
+        return "arbeitet am Auftragsbrett"
+    return "arbeitet mit einem Werkzeug"
+
+
+_stand = {"run": None, "schritte": 0}
+
+
+def stand(tool_name, args, run_id, now=None):
+    """The run's live line for this call, its step counted; None for a call that is no step."""
+    text = schritt(tool_name, args)
+    if text is None:
+        return None
+    if _stand["run"] != run_id:
+        _stand.update(run=run_id, schritte=0)
+    _stand["schritte"] += 1
+    return {"text": text, "seit": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "schritte": _stand["schritte"]}
+
+
+def stand_schreiben(tool_name, args):
+    db, run_id = os.environ.get("HERMES_KANBAN_DB"), os.environ.get("HERMES_KANBAN_RUN_ID")
+    if not db or not run_id:
+        return
+    try:
+        s = stand(tool_name, args, run_id)
+        if s:
+            schreiben(db, run_id, s, key="stand", timeout=5)   # a busy board costs the turn seconds, never more
+    except Exception:
+        pass
 
 
 def on_tool_call(tool_name="", args=None, **_):
+    stand_schreiben(tool_name, args)
     if tool_name not in ("kanban_block", "kanban_comment") or not isinstance(args, dict):
         return None
     db, task = os.environ.get("HERMES_KANBAN_DB"), os.environ.get("HERMES_KANBAN_TASK")
