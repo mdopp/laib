@@ -28,6 +28,10 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
+# 24,922: ADR 0039, the Operator's skills become Pflichten (owner 2026-12-06, the caps lifted for the whole
+# action: „Ja darfst du für die ganze Aktion“): the registry reads a SKILL.md — name and metadata.trigger, the
+# body as the prompt, allowed-tools ∩ the hand's verbs as its grant (it narrows, never widens) —, the content review names a
+# Pflicht's time on its card and Laib's page shows it. The kernel at 24,756 on main, 24,921 with it, the cap one above.
 # 24,757: #1332/#1336 (one prompt → one page, stage 2), owner approved the raises of the whole action 2026-12-04
 # and again for the ADR 0038 build 2026-12-06 („Ja darfst du für die ganze Aktion“): laib propose --add --pr
 # (the template at a pull request's head, a card only a human approves, waiting for PR_BOT_TOKEN), the
@@ -167,8 +171,11 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # operator 3,303: ADR 0036: a choice card sent back with „nachdenken“ gets three times the steps on the same model (3 lines), the
 # card's proposals count as the ones a session filed (2 lines); 3,299 before, 3,302 with it, the cap one
 # above; owner approved 2026-11-28 („1+2 ja jetzt“)
-budget kernel 24757 cmd internal
-budget operator 3303 operator
+budget kernel 24922 cmd internal
+# operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
+# takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
+# hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above
+budget operator 3406 operator
 # the skills' scripts (#839): the deterministic steps that left the Operator's Go, Python run by
 # its runner, their own line so they are counted and not hidden in the Operator's; laibskill.py,
 # their one door, with them. The owner, 2026-10-27, #839: no more than 50 skills, each of a
@@ -176,7 +183,7 @@ budget operator 3303 operator
 # move was 149) and on the count, not one sum that a few big skills could fill.
 py=$(find skills -name '*.py' ! -name 'test_*.py' -exec cat {} + 2>/dev/null | wc -l)
 pyt=$(find skills -name 'test_*.py' -exec cat {} + 2>/dev/null | wc -l)
-n=$(find skills -mindepth 2 -maxdepth 2 -name skill.yml | wc -l)
+n=$(find skills -mindepth 2 -maxdepth 2 \( -name skill.yml -o -name SKILL.md \) | wc -l)   # a Pflicht is a SKILL.md (ADR 0039)
 [ -n "$diet" ] || echo "skill scripts production: $py  tests: $pyt  skills: $n (cap 55, each script file 220)"
 [ "$n" -le 55 ] || { echo "more than 55 skills (#839)"; bad=1; }
 # The rule for a skill's script (owner, 2026-11-01, #978: „was ist sinnvoll,
@@ -251,6 +258,10 @@ budget updater 760 updater      # laib-updater: the registries, changelogs and s
 # may not import the kernel. A leaf imports nothing of laib; anyone may import it. Each: its size
 # then, plus a quarter; owner, 2026-11-04, the cleanup train: shared by the programs instead of copies
 budget atomicfile 115 atomicfile # the durable write (#148): the kernel's boxfs, laib-haushalt's and laib-lease's copies, 91
+# trigger 220: ADR 0039 (owner 2026-12-06, the Operator's skills become Pflichten in the Agent Skills form, „Ja darfst
+# du für die ganze Aktion“): a Pflicht's time, metadata.trigger — cron, takt, ereignis — and the minimum interval, read by
+# the kernel when it lists a skill and by the Operator when it runs one, one parser for both; its size then, plus a quarter
+budget trigger 220 trigger       # a Pflicht's time (ADR 0039)
 # c4 2,100: the owner, 2026-11-15 („Die sollten Teil der Dokumentation sein. Und die Aktualisierung Teil
 # der Pipeline. Sie muss erfolgen!“): the generator of docs/C4.md, docs/SICHERHEIT.md and README.md's c4
 # section, their --check and the judgment gate; it reads the kernel's types (internal/state) so the pages
@@ -276,7 +287,7 @@ for prog in stick frage automat directory mcpserver disk notify haushalt lease u
 done
 down=$(grep -rlE '"github.com/mdopp/laib/scripts/' --include='*.go' cmd internal || true)
 [ -z "$down" ] || { echo "the kernel imports the pages' generator: $down"; bad=1; }
-for leaf in atomicfile; do
+for leaf in atomicfile trigger; do
   up=$(grep -rlE '"github.com/mdopp/laib/' --include='*.go' "$leaf" || true)
   [ -z "$up" ] || { echo "the leaf $leaf imports laib: $up"; bad=1; }
 done

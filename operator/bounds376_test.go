@@ -3,7 +3,6 @@ package operator
 import (
 	"context"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 )
@@ -88,7 +87,7 @@ func TestTheMechanicsLeftThePrompts(t *testing.T) {
 				t.Errorf("%s: the prompt still carries %q", name, w)
 			}
 		}
-		if b, _ := os.ReadFile("../skills/" + name + "/skill.yml"); !strings.Contains(string(b), "\nlimits:") {
+		if len(sk.Limits) == 0 { // a field, or a Pflicht's RULES (ADR 0039)
 			t.Errorf("%s declares no limits", name)
 		}
 	}

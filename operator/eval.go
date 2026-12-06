@@ -196,7 +196,11 @@ func (r *Runner) Eval(ctx context.Context, skills []Skill) (EvalReport, error) {
 			Usage: &Usage{URL: url, Token: "eval"}}
 		r.mu.Lock() // one session at a time, an incident may come between two cases
 		defer r.mu.Unlock()
-		s, err := e.Run(ctx, skills[i], inc.Trigger)
+		sk, err := e.rules(ctx, skills[i]) // a Pflicht's RULES (ADR 0039)
+		s := Session{Skill: name, Outcome: "error"}
+		if err == nil {
+			s, err = e.Run(ctx, sk, inc.Trigger)
+		}
 		if err == nil && s.Outcome == "skipped" {
 			err = errWaited
 		}

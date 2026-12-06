@@ -2,7 +2,11 @@
 
 A skill is a folder under `skills/`: `skill.yml` (trigger, tools, prompt,
 where the model decides) and, where steps must always happen, one `run.py`
-(ADR 0023, its amendments #839 and #978). This page is how the ten play
+(ADR 0023, its amendments #839 and #978). Since ADR 0039 the skills become
+**Pflichten** one by one: a `SKILL.md` in the Agent Skills form, its time in
+`metadata.trigger` (a cron expression, `takt` or `ereignis: rot`), the body
+the model's text, the fixed rules its `run.py`'s `RULES`; `aktualisierung`
+is the first. This page is how the ten play
 together; each `skill.yml` says the rest. The README's table
 (`scripts/architektur.sh`) lists them with their lines.
 
@@ -58,7 +62,7 @@ kernel's answers the skills read (one source, below).
 | daily, report hour | `lehre` | a lesson per solved incident, `lessons/<probe>-<service>.md`, a class-human proposal | the owner in the Inbox; once let in, every session's context and `vorfall`'s first aid |
 | weekly, Monday | `nutzung` | at most three wishes from the family's usage; a `watch` note | the owner in the Inbox |
 | daily, 05:30 | `versionen` | each new image digest judged (the script's rules, then the model: NORMAL or AUFPASSEN and a short summary); a normal one as `--routine`, one per service, which laib applies itself (ADR 0037) — a third party's after its soak, held when its issues pile up; the rest on one card „Neue Versionen“ with the reason first; once the pins of the floating values (ADR 0034); a `watch` note | laib for a routine, the owner in the Inbox for the rest |
-| weekly, Saturday | `aktualisierung` | at most three patch proposals with their reason; a `watch` note | the owner in the Inbox |
+| `0 10 * * 6` (Saturday 10:00), a Pflicht | `aktualisierung` | at most three patch proposals with their reason; a `watch` note | the owner in the Inbox |
 | weekly, Sunday | `sicherung` | a note on the backup check and the canary restore | `morgenbericht` |
 
 ## A wish's way

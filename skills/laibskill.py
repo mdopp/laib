@@ -4,7 +4,9 @@ The Operator runs a built-in skill's run.py in its container as
 
     python3 -I -S -B -X utf8 laibskill.py <skill folder>/run.py
 
-with an empty environment. This module is __main__: before the script's
+with an empty environment (and, for a Pflicht, ADR 0039, once before with
+--rules: it prints the script's RULES, the fixed rules the Operator holds the
+session to, and ends). This module is __main__: before the script's
 first line it shuts the doors a script has no business with (the network,
 other processes, files outside the skills and the standard library, writing
 anywhere) and moves print() to stderr, because stdout is the channel to the
@@ -174,7 +176,7 @@ def hm(t, now):
     return t.astimezone(now.tzinfo).strftime("%H:%M")
 
 
-def main(script):
+def main(script, rules=False):
     out = os.fdopen(os.dup(1), "w", encoding="utf-8")
     os.dup2(2, 1)  # print() goes to stderr: stdout is the runner's channel
     inp = os.fdopen(os.dup(0), "r", encoding="utf-8")
@@ -184,6 +186,10 @@ def main(script):
     sys.addaudithook(_guard)  # from here on, the script's rules
     ns = {"__name__": "skill", "__file__": script}
     exec(code, ns)
+    if rules:  # a Pflicht's fixed rules (ADR 0039), its RULES, before the session
+        out.write(json.dumps(ns.get("RULES") or {}) + "\n")
+        out.flush()
+        return
     s = Session(inp, out)
     result = ns["run"](s)
     s._send({"done": result})
@@ -195,4 +201,4 @@ def main(script):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[-1], rules=sys.argv[1] == "--rules")

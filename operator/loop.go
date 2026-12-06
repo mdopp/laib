@@ -178,7 +178,7 @@ func (o *Operator) Run(ctx context.Context, sk Skill, tr Trigger) (s Session, er
 	// a look skill (#543) — an interval skill that reads diag — asks no
 	// model and writes no note while diag says what its last session saw;
 	// a finding diag offers a repair for becomes a proposal first
-	look, found := sk.Trigger.Every != "" && slices.Contains(sk.Granted, "diag"), ""
+	look, found := sk.Trigger.tick() && slices.Contains(sk.Granted, "diag"), ""
 	if look {
 		text, isErr, err := mcp.Call(ctx, "laib_diag", map[string]any{})
 		if fs, raw, ok := parseDiag(text); ok && err == nil && !isErr {

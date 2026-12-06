@@ -17,6 +17,7 @@ services/
     .template/        the template's files as the last add or update copied them in (#511)
     rendered/         written only by laib: the files as they are on the box
 skills/<name>/skill.yml  an Operator skill added or replaced on this box (ADR 0023, #839)
+skills/<name>/SKILL.md   or a Pflicht in the Agent Skills form, its time in metadata.trigger (ADR 0039)
 wishes/<time>.md      an Operator's wish, added by its proposal; approving it files the intake issue (#270)
                       and its status under a `---` trailer (status: offen|erledigt|verworfen, grund, am, von),
                       kept by `laib wish status`, one commit each; no trailer is offen (#978)
@@ -302,6 +303,36 @@ until it changes. The prompt keeps the judgment. A file with a built-in's name
 kernel grants only the tools the ops ceiling reaches; a file it cannot
 accept is listed as `verweigert` with the reason and never runs. Adding or
 changing one is class `human` in the review.
+
+## skills/<name>/SKILL.md (optional) — a Pflicht (ADR 0039)
+
+The new form, which the built-in skills take one by one (`aktualisierung`
+first): a folder with a `SKILL.md` in the [Agent Skills](https://agentskills.io/specification)
+form. Its frontmatter has the standard's fields only — `name` (the folder's),
+`description` (at most 1024 characters, shown by `laib skill list`),
+`license`, `compatibility`, `metadata`, `allowed-tools` — and its body is the
+model's text. Laib reads three of them: `name`, `allowed-tools` (below) and
+`metadata.trigger`, when the Pflicht runs, one of
+
+```yaml
+metadata:
+  trigger: "30 5 * * *"     # cron: minute hour day month weekday, the box's clock, at most every 10 minutes
+  # trigger: takt           # every tick of the Operator (box.yml operator.tick)
+  # trigger: "ereignis: rot" # a red journal line or a red a look sees first
+```
+
+Anything else is refused with its reason: an unknown field, a name that is
+not the folder's, a trigger that is none, one that fires more often than
+every ten minutes, a folder with both `SKILL.md` and `skill.yml`, a state
+repo's `run.py`, an `allowed-tools` without `laib_note` or naming anything
+but `laib_<verb>` of the skill vocabulary. `allowed-tools` narrows, never
+grants: a Pflicht is granted `allowed-tools` ∩ the hand's verbs in
+`policy.yml`, as a `skill.yml`'s `tools` are, and the kernel refuses every
+other call in its name. A built-in one's script narrows its session once
+more by its `RULES` (`tools`, `limits`, `updates`, `modell`, `output`,
+`context`, `lessons`, as `skill.yml`'s fields were), a second fence in the
+Operator. Adding one or changing it is class `human`; the card names its
+time, before and after (Ablauf L-108).
 
 ## services/<name>/laib.yml
 
