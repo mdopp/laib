@@ -1,71 +1,9 @@
 #!/usr/bin/env python3
-"""llama post-deploy: fetch every preset's weights idempotently. presets.ini
-is pre-start's: the router reads it when it starts (#512). A download is streamed to a .part
-file and renamed only when complete, so a half file is never mistaken for
-a model. Stalls abort after LLAMA_DOWNLOAD_STALL_SECONDS without progress.
-A file may sit in a folder of its repo (`UD-IQ2_XXS/…`) and keeps it under
-models/; a split file names its first shard (`…-00001-of-00002.gguf`), and
-every shard is fetched next to it, where llama-server finds them."""
-import json, os, re, sys, time, urllib.request
+"""llama post-deploy: the weights, by laden.py, the same program
+llama-laden.service runs. Here it has LLAMA_DOWNLOAD_BUDGET_SECONDS (8
+minutes) of a hook's ten; what does not come in that time comes with the
+timer, and is red here only when the house needs it now (laden.py)."""
+import os, sys
 
-DATA = os.environ["LAIB_DATA_DIR"]
-MODELS = os.path.join(DATA, "llama", "models")
-LEASE = os.path.join(DATA, "llama", "lease")
-STALL = int(os.environ.get("LLAMA_DOWNLOAD_STALL_SECONDS", "600"))
-HF = os.environ.get("HF_ENDPOINT", "https://huggingface.co").rstrip("/")  # the hub's own variable; the tests point it at a fake
 here = os.path.dirname(os.path.abspath(__file__))
-presets = json.load(open(os.path.join(here, "presets.json")))
-os.makedirs(MODELS, exist_ok=True); os.makedirs(LEASE, exist_ok=True)
-
-def shards(name):
-    """A split GGUF's every shard, from its first; any other file is itself."""
-    m = re.search(r"-00001-of-(\d{5})\.gguf$", name)
-    if not m:
-        return [name]
-    return [f"{name[:m.start()]}-{i:05d}-of-{m.group(1)}.gguf" for i in range(1, int(m.group(1)) + 1)]
-
-def fetch(repo, name):
-    return all([fetch_one(repo, n) for n in shards(name)])
-
-def fetch_one(repo, name):
-    dst = os.path.join(MODELS, name)
-    if os.path.exists(dst):
-        return True
-    os.makedirs(os.path.dirname(dst), exist_ok=True)
-    url = f"{HF}/{repo}/resolve/main/{name}?download=true"
-    part = dst + ".part"
-    print(f"download {name} from {repo}")
-    try:
-        with urllib.request.urlopen(url, timeout=60) as r, open(part, "wb") as f:
-            last, got = time.time(), 0
-            while True:
-                chunk = r.read(1 << 20)
-                if not chunk:
-                    break
-                f.write(chunk); got += len(chunk)
-                if time.time() - last > STALL:
-                    raise TimeoutError("stalled")
-                last = time.time()
-        os.rename(part, dst)
-        return True
-    except Exception as e:  # noqa: BLE001
-        print(f"download failed for {name}: {e}", file=sys.stderr)
-        try: os.remove(part)
-        except OSError: pass
-        return False
-
-ok = True
-for p in presets["presets"]:
-    files = [(p["repo"], p["file"])]
-    if p.get("draft"):
-        files.append((p.get("draftRepo", p["repo"]), p["draft"]))
-    if p.get("mmproj"):
-        files.append((p["repo"], p["mmproj"]))
-    for repo, name in files:
-        ok = fetch(repo, name) and ok
-# llama-embed's model (EMBED_REPO/EMBED_FILE): fetched like the presets' weights, so a changed
-# embedding model arrives with its apply instead of by hand
-if os.environ.get("EMBED_REPO") and os.environ.get("EMBED_FILE"):
-    ok = fetch(os.environ["EMBED_REPO"], os.environ["EMBED_FILE"]) and ok
-print(f"weights for {len(presets['presets'])} presets complete: {ok}")
-sys.exit(0 if ok else 1)
+os.execv(sys.executable, [sys.executable, os.path.join(here, "laden.py")])
