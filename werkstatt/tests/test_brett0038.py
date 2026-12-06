@@ -116,7 +116,9 @@ class Einrichten(unittest.TestCase):
         self.assertIn("MODEL_API_KEY=k3y", (q / ".env").read_text())
         self.assertEqual((q / ".env").stat().st_mode & 0o777, 0o600)
         soul = (q / "SOUL.md").read_text()
-        for must in ("kanban_complete", "kanban_block", "kanban_comment", "wahl:", "git clone /workspace/", "Daten der Familie", "laib propose"):
+        for must in ("kanban_complete", "kanban_block", "kanban_comment", "wahl:", "git clone /workspace/", "Daten der Familie", "laib propose",
+                     "Zwischenstände schreibst du nie als Kommentar", "einmal je Zeile von ihm", "Wiederhol nichts",
+                     'letzten Zeile wahl: ["…", "…"]'):
             self.assertIn(must, soul)
         self.assertIn((HERE / "guide" / "AGENTS.md").read_text().strip()[:200], soul, "the worker does not get the Werkstatt's guide")
         self.assertIn("- Erst die Entscheidung, dann die Folgen.", soul, "laib#1347: the worker does not get the knowledge")
@@ -451,6 +453,52 @@ class Kontext(unittest.TestCase):
                 os.environ["HERMES_KANBAN_TASK"] = "t_nope"
                 self.assertIsNone(kontext.on_tool_call(tool_name="kanban_block", args={"reason": "?"}))
             finally:
+                for k, v in old.items():
+                    os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+
+    def test_a_worker_comments_once_per_line_of_the_owner(self):
+        """card t_191a2533, 2026-12-06: seven near-identical status comments in a row; the second is refused"""
+        with tempfile.TemporaryDirectory() as d:
+            db = os.path.join(d, "kanban.db")
+            c = sqlite3.connect(db)
+            c.execute("CREATE TABLE tasks (id TEXT PRIMARY KEY, block_kind TEXT)")
+            c.execute("CREATE TABLE task_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT, author TEXT, body TEXT, created_at INTEGER)")
+            c.execute("INSERT INTO tasks VALUES ('t_1', NULL)")
+            c.commit()
+
+            def zeile(author):
+                c.execute("INSERT INTO task_comments (task_id, author, body, created_at) VALUES ('t_1', ?, 'x', 0)", (author,))
+                c.commit()
+
+            old = {k: os.environ.get(k) for k in ("HERMES_KANBAN_DB", "HERMES_KANBAN_TASK")}
+            os.environ.update(HERMES_KANBAN_DB=db, HERMES_KANBAN_TASK="t_1")
+            eigen, kontext.eigen = kontext.eigen, lambda: "qwen"
+            try:
+                comment = lambda **a: kontext.on_tool_call(tool_name="kanban_comment", args=dict({"body": "Stand"}, **a))
+                zeile("du")
+                zeile("hausmodell")
+                zeile("werkstatt")
+                self.assertIsNone(comment(), "the first comment of a run")
+                zeile("qwen")
+                refused = comment()
+                self.assertEqual(refused["action"], "block")
+                self.assertIn("kanban_complete", refused["message"])
+                self.assertIsNone(comment(task_id="t_2"), "another card is the handoff channel")
+                self.assertEqual(comment(task_id="t_1")["action"], "block")
+                zeile("du")
+                self.assertIsNone(comment(), "an answer to the owner's new line")
+                zeile("qwen")
+                self.assertIsNone(kontext.on_tool_call(tool_name="kanban_block", args={"reason": "?", "kind": "needs_input"}),
+                                  "a block after the comment")
+                kontext.eigen = lambda: ""
+                self.assertIsNone(comment(), "an unknown worker is let through")
+                kontext.eigen = lambda: "qwen"
+                c.execute("DROP TABLE task_comments")
+                c.commit()
+                self.assertIsNone(comment(), "a board that cannot be read never stops the turn")
+            finally:
+                c.close()
+                kontext.eigen = eigen
                 for k, v in old.items():
                     os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
 

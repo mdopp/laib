@@ -26,6 +26,15 @@ to `triage` when it is blocked twice with the same kind after an unblock
 and then a new question is not a loop. Before kanban_block (pre_tool_call,
 "modify") the kind alternates against the card's stored block_kind (`art`),
 as the Claude lane does for its blocks.
+
+And it keeps a worker from talking past the owner (card t_191a2533,
+2026-12-06: qwen posted seven near-identical status reports in two and a
+half minutes, then the block's reason and one more comment repeating it;
+after a compression it no longer knew it had already written): before
+kanban_comment on its own card ("block") the worker may comment only when
+the card's newest line is not already its own — one answer to each line of
+the owner, and the one comment before a failing kanban_block. A board that
+cannot be read lets the comment through.
 """
 import json, os, sqlite3, time
 
@@ -99,12 +108,54 @@ def gespeichert(db, task_id):
         return ""
 
 
+SCHON_GESAGT = ("Kein Kommentar: die letzte Zeile auf der Karte ist schon deine. Zwischenstände gehören nicht "
+               "auf die Karte. Beende den Lauf mit kanban_complete, oder frag mit kanban_block (feste "
+               "Möglichkeiten als metadata wahl). Schreibt der Admin dir, antworte ihm einmal.")
+
+
+def eigen():
+    """The worker's author on the board: Hermes' persisted identity, the profile (qwen); "" unknown."""
+    try:
+        from hermes_cli.profiles import current_profile_name
+        return current_profile_name("") or ""
+    except Exception:
+        return os.environ.get("HERMES_PROFILE", "")
+
+
+def letzter_autor(db, task_id):
+    """The author of the card's newest comment; None without one, "" when it cannot be read."""
+    try:
+        con = sqlite3.connect(db, timeout=10)
+        try:
+            row = con.execute("SELECT author FROM task_comments WHERE task_id = ? ORDER BY id DESC LIMIT 1", (task_id,)).fetchone()
+        finally:
+            con.close()
+        return row[0] if row else None
+    except sqlite3.Error:
+        return ""
+
+
+def kommentar(db, task, args):
+    """None to let a kanban_comment through; Hermes' block when the card's newest line is already the worker's."""
+    if (args.get("task_id") or task) != task:
+        return None  # another card: the handoff channel between cards stays open
+    wer = eigen()
+    if not wer or letzter_autor(db, task) != wer:
+        return None
+    return {"action": "block", "message": SCHON_GESAGT}
+
+
 def on_tool_call(tool_name="", args=None, **_):
-    if tool_name != "kanban_block" or not isinstance(args, dict):
+    if tool_name not in ("kanban_block", "kanban_comment") or not isinstance(args, dict):
         return None
     db, task = os.environ.get("HERMES_KANBAN_DB"), os.environ.get("HERMES_KANBAN_TASK")
     if not db or not task:
         return None
+    if tool_name == "kanban_comment":
+        try:
+            return kommentar(db, task, args)
+        except Exception:
+            return None
     try:
         stored = gespeichert(db, task)
         if stored == "":
