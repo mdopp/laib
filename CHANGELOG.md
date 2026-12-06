@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.52.0](https://github.com/mdopp/laib/compare/v2.51.2...v2.52.0) (2026-12-06)
+
+
+### Features
+
+* **werkstatt:** werkstatt modelltest — the box's models tested the same way any time, as real cards (owner 2026-12-05) ([#1391](https://github.com/mdopp/laib/issues/1391)) ([b556829](https://github.com/mdopp/laib/commit/b55682986c956084c09aa8dc3e0650e7a2065ac7))
+
+
+### Bug Fixes
+
+* **bote:** the board door returns archived cards of the last 14 days (owner bug 2026-12-06) ([#1394](https://github.com/mdopp/laib/issues/1394)) ([e3f95e6](https://github.com/mdopp/laib/commit/e3f95e62c774ee40c21fad893987898beb86c618))
+
 ## [2.51.2](https://github.com/mdopp/laib/compare/v2.51.1...v2.51.2) (2026-12-05)
 
 
