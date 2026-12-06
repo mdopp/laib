@@ -18,9 +18,16 @@ Decisions stay in the ADRs; nothing of the family's goes here (ADR 0032).
 WISSEN.md, and only for a proposal a comment by „du“ (the owner, through the
 Bote's door from the Homes app) answered with ja. Every change is a commit
 naming the proposal and the owner's words. What a worker reads is the
-committed file (`text` puts back an edit nobody committed). Limits: a worker
-with a shell could write a comment as „du“ with Hermes' CLI, or commit; the
-history shows each change with the comment it came from.
+committed file (`text` puts back an edit nobody committed).
+
+**Only dev writes the repository** (laib#1402): the board's workers run as
+arbeiter, the Claude lane in its own container with the folder read-only;
+a hook or a config they wrote into it would run when dev commits. So a
+worker's `vorschlagen` without write access posts the proposal as a marked
+comment on the card (VORSCHLAG), and dev's `entscheiden` (the entrypoint's
+pass every few minutes) checks it again, numbers it and says it there.
+Limits: a worker with a shell could write a comment as „du“ with Hermes'
+CLI; the history shows each change with the comment it came from.
 """
 import argparse, fcntl, json, os, re, subprocess, sys, time, urllib.request
 from pathlib import Path
@@ -32,6 +39,7 @@ HERMES = os.environ.get("BRETT_HERMES") or "/usr/local/bin/hermes"
 KEY = "werkstatt-wissen"          # the standing card's idempotency key
 AUTHOR = "werkstatt"
 OWNER = "du"                      # the Bote's door writes the owner's messages as „du“ (ADR 0038 §4)
+VORSCHLAG = "Vorschlag eines Arbeiters für das Wissen: "   # a worker's proposal, dev numbers it (laib#1402)
 ABSCHNITTE = {False: "## Wie der Besitzer arbeitet", True: "## Was wir über diese Box wissen"}
 SEED = """# Wissen der Werkstatt
 
@@ -43,6 +51,11 @@ Was die Werkstatt über den Besitzer und diese Box gelernt hat. Jeder Arbeiter l
 """
 # what is the family's, not a working rule: an address, a number, an account
 PRIVAT = [re.compile(p) for p in (r"[\w.+-]+@[\w-]+\.[\w.]+", r"\+\d[\d /-]{7,}", r"\b0\d{3,}[ /-]?\d{4,}", r"\b[A-Z]{2}\d{2}(?: ?\d{4}){4}")]
+
+
+def schreibt():
+    """Whether this user may write the repository: dev may, a worker may not (laib#1402)."""
+    return os.access(DIR if DIR.exists() else DIR.parent, os.W_OK)
 
 
 def git(*args, check=True):
@@ -90,7 +103,7 @@ def text():
     """The committed knowledge; an edit nobody committed is put back first."""
     if not (DIR / ".git").exists():
         return ""
-    if git("status", "--porcelain", "WISSEN.md").strip():
+    if schreibt() and git("status", "--porcelain", "WISSEN.md").strip():
         git("checkout", "--", "WISSEN.md")
         print("werkstatt-wissen: WISSEN.md war ohne Zustimmung geändert; der bestätigte Stand gilt", file=sys.stderr)
     return git("show", "HEAD:WISSEN.md")
@@ -203,20 +216,44 @@ def karte(st, hermes=hermes, modell=modell):
     return task["id"]
 
 
-def vorschlagen(art, zeile=None, alt=None, box=False, quelle="", hermes=hermes):
-    """A proposal: checked, numbered, said on the card. Its number."""
+def gepruefter(art, zeile, alt, box, quelle):
+    """A proposal's fields, checked against the committed knowledge; ValueError with the German reason."""
+    if art not in ("neu", "ersetzen", "streichen") or (art != "streichen" and not isinstance(zeile, str)) \
+            or (art != "neu" and not isinstance(alt, str)):
+        raise ValueError("Ein Vorschlag ist neu, ersetzen oder streichen, mit seiner Zeile.")
     for z in (zeile, alt):
         if z is not None and pruefen(z):
             raise ValueError(pruefen(z))
+    if alt is not None and alt not in zeilen(text()):
+        raise ValueError("Diese Zeile steht nicht im Wissen: „%s“" % alt)
+    return {"art": art, "zeile": zeile if art != "streichen" else None, "alt": alt if art != "neu" else None,
+            "box": bool(box), "quelle": str(quelle or "")[:100]}
+
+
+def aufnehmen(st, v, kid, hermes):
+    """v numbered, open and said on the card."""
+    v = dict(v, n=st.d["naechste"], at=int(time.time()))
+    st.d["naechste"] += 1
+    st.d["offen"].append(v)
+    hermes("comment", kid, "Vorschlag " + beschreiben(v) + "\nAntworte „ja %d“ oder „nein %d“." % (v["n"], v["n"]), "--author", AUTHOR)
+    return v["n"]
+
+
+def vorschlagen(art, zeile=None, alt=None, box=False, quelle="", hermes=hermes):
+    """A proposal: checked, numbered, said on the card; its number. A worker that may not write the
+    repository (laib#1402) posts it as a marked comment for dev's next pass instead: None."""
+    v = gepruefter(art, zeile, alt, box, quelle)
+    if not schreibt():
+        try:
+            kid = json.loads((DIR / "stand.json").read_text())["karte"]
+        except (OSError, ValueError, KeyError):
+            raise ValueError("Die Karte „Wissen“ gibt es noch nicht; die Werkstatt legt sie beim nächsten Durchgang an.")
+        hermes("comment", kid, VORSCHLAG + json.dumps(v, ensure_ascii=False), "--author", AUTHOR)
+        return None
     with Stand() as st:
-        if alt is not None and alt not in zeilen(text()):
-            raise ValueError("Diese Zeile steht nicht im Wissen: „%s“" % alt)
-        v = {"n": st.d["naechste"], "art": art, "zeile": zeile, "alt": alt, "box": box, "quelle": quelle, "at": int(time.time())}
-        st.d["naechste"] += 1
-        st.d["offen"].append(v)
-        kid = karte(st, hermes)
-        hermes("comment", kid, "Vorschlag " + beschreiben(v) + "\nAntworte „ja %d“ oder „nein %d“." % (v["n"], v["n"]), "--author", AUTHOR)
-        return v["n"]
+        n = aufnehmen(st, v, karte(st, hermes), hermes)
+        karte(st, hermes)   # the card's text with it
+        return n
 
 
 ENTSCHEIDUNG = re.compile(r"\b(ja|nein)\b[\s,:]*((?:alle\b)|(?:\d+(?:\s*(?:-|bis)\s*\d+)?(?:\s*(?:,|und)\s*\d+(?:\s*(?:-|bis)\s*\d+)?)*))?", re.I)
@@ -242,12 +279,21 @@ def lesen(nachricht, offen):
 
 
 def entscheiden(hermes=hermes):
-    """The owner's new comments on the card, applied: one commit per accepted proposal."""
-    angenommen, verworfen, passt_nicht = [], [], []
+    """The card's new comments: a worker's proposal numbered (checked again), the owner's answers
+    applied, one commit per accepted proposal. dev's alone (laib#1402)."""
+    angenommen, verworfen, passt_nicht, aufgenommen = [], [], [], []
     with Stand() as st:
         kid = karte(st, hermes)
         comments = json.loads(hermes("show", kid, "--json")).get("comments") or []
         for c in comments[st.d["gelesen"]:]:
+            body = c.get("body") or ""
+            if body.startswith(VORSCHLAG) and c.get("author") != OWNER:   # a worker's, checked again here
+                try:
+                    w = json.loads(body[len(VORSCHLAG):])
+                    aufgenommen.append(aufnehmen(st, gepruefter(w.get("art"), w.get("zeile"), w.get("alt"), w.get("box"), w.get("quelle")), kid, hermes))
+                except (ValueError, AttributeError) as e:
+                    hermes("comment", kid, "Vorschlag eines Arbeiters nicht aufgenommen: %s" % e, "--author", AUTHOR)
+                continue
             if c.get("author") != OWNER:
                 continue
             for n, ja in sorted(lesen(c.get("body") or "", st.d["offen"]).items()):
@@ -271,8 +317,9 @@ def entscheiden(hermes=hermes):
             "passt nicht mehr zum Wissen und ist verworfen: " + ", ".join(map(str, passt_nicht)) if passt_nicht else "") if s)
         if satz:
             hermes("comment", kid, "Vorschläge " + satz + ".", "--author", AUTHOR)
+        if satz or aufgenommen:
             karte(st, hermes)
-    return {"angenommen": angenommen, "verworfen": verworfen, "passt_nicht": passt_nicht}
+    return {"angenommen": angenommen, "verworfen": verworfen, "passt_nicht": passt_nicht, "aufgenommen": aufgenommen}
 
 
 def aus_claude(projects=Path.home() / ".claude" / "projects", hermes=hermes):
@@ -304,6 +351,11 @@ def aus_claude(projects=Path.home() / ".claude" / "projects", hermes=hermes):
         return [v["n"] for v in neu]
 
 
+def gesagt(n):
+    print("Vorschlag %d steht auf der Karte „Wissen“; der Besitzer entscheidet dort." % n if n else
+          "Der Vorschlag steht auf der Karte „Wissen“; die Werkstatt nummeriert ihn in ein paar Minuten, dann entscheidet der Besitzer.")
+
+
 def main(argv):
     a = argparse.ArgumentParser(prog="werkstatt-wissen")
     sub = a.add_subparsers(dest="cmd", required=True)
@@ -323,11 +375,9 @@ def main(argv):
         if o.cmd == "text":
             sys.stdout.write(text())
         elif o.cmd == "vorschlagen":
-            n = vorschlagen("ersetzen" if o.statt else "neu", o.zeile, o.statt, o.box, "aus Auftrag " + o.karte if o.karte else "")
-            print("Vorschlag %d steht auf der Karte „Wissen“; der Besitzer entscheidet dort." % n)
+            gesagt(vorschlagen("ersetzen" if o.statt else "neu", o.zeile, o.statt, o.box, "aus Auftrag " + o.karte if o.karte else ""))
         elif o.cmd == "streichen":
-            n = vorschlagen("streichen", None, o.alt, False, "aus Auftrag " + o.karte if o.karte else "")
-            print("Vorschlag %d steht auf der Karte „Wissen“; der Besitzer entscheidet dort." % n)
+            gesagt(vorschlagen("streichen", None, o.alt, False, "aus Auftrag " + o.karte if o.karte else ""))
         elif o.cmd == "entscheiden":
             print(json.dumps(entscheiden(), ensure_ascii=False))
         elif o.cmd == "karte":

@@ -94,6 +94,31 @@ class Wissen(unittest.TestCase):
         self.assertIn("Antworten erst", self.b.tasks[tid]["body"], "the card does not show today's knowledge")
         self.assertEqual(wissen.entscheiden(self.b)["angenommen"], [], "the same yes applied twice")
 
+    def test_a_worker_that_may_not_write_proposes_on_the_card_and_dev_numbers_it(self):
+        # laib#1402: the workers (arbeiter, the Claude lane's read-only mount) never write the repository,
+        # whose hooks dev would run; their proposal is a marked comment that dev's pass checks again
+        tid = self.card()
+        os.chmod(wissen.DIR, 0o555)
+        try:
+            self.assertIsNone(wissen.vorschlagen("neu", "Kurze Antworten.", quelle="aus Auftrag t_9", hermes=self.b))
+            self.assertEqual(wissen.text().count("Kurze Antworten"), 0)
+            self.assertTrue(self.b.comments[tid][-1]["body"].startswith(wissen.VORSCHLAG))
+            # a forged comment past the worker's own check: dev checks it again
+            self.b.sagt(tid, wissen.VORSCHLAG + json.dumps({"art": "neu", "zeile": "Mail an anna@example.org"}), author="qwen")
+            self.b.sagt(tid, wissen.VORSCHLAG + "kein json", author="qwen")
+        finally:
+            os.chmod(wissen.DIR, 0o755)
+        r = wissen.entscheiden(self.b)
+        self.assertEqual(r["aufgenommen"], [1])
+        bodies = [c["body"] for c in self.b.comments[tid]]
+        self.assertIn("Vorschlag 1. neu: „Kurze Antworten.“ — aus Auftrag t_9\nAntworte „ja 1“ oder „nein 1“.", bodies)
+        self.assertEqual(sum(b.startswith("Vorschlag eines Arbeiters nicht aufgenommen") for b in bodies), 2)
+        self.assertIn("Offene Vorschläge", self.b.tasks[tid]["body"])
+        self.b.sagt(tid, "ja 1")
+        self.assertEqual(wissen.entscheiden(self.b)["angenommen"], [1])
+        self.assertIn("- Kurze Antworten.", wissen.text())
+        self.assertEqual(wissen.entscheiden(self.b)["aufgenommen"], [], "a worker's proposal numbered twice")
+
     def test_replace_strike_no_and_a_line_that_no_longer_fits(self):
         a = wissen.vorschlagen("neu", "Alt.", hermes=self.b)
         tid = next(iter(self.b.tasks))

@@ -349,10 +349,12 @@ holds the two equal), installed from the git tag into `/opt/hermes`.
   `WISSEN.md` (the lane qwen's SOUL, rendered by `werkstatt-brett profil`
   before each worker; the Claude lane's prompt; the guide's import for
   the sessions). Workers only propose; `werkstatt-wissen entscheiden`
-  applies what a comment by „du“ said ja to, one commit each, run by the
-  scripts before every worker and in the hourly pass, and the
+  applies what a comment by „du“ said ja to, one commit each, in dev's
+  pass every few minutes; only dev writes the repository, the workers
+  (arbeiter, the Claude lane's read-only mount) propose as a comment
+  there (laib#1402), and the
   card's text is the knowledge with the open proposals. The card is made
-  at the gateway's start and in the hourly pass, again when a worker
+  in dev's pass at the start and every few minutes, again when a worker
   completed it, on the household's model. At the first start Claude's
   memory entries become proposals once; Claude's own memory is off
   (`CLAUDE_CODE_DISABLE_AUTO_MEMORY`).

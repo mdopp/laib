@@ -104,8 +104,7 @@ class Einrichten(unittest.TestCase):
         for _ in range(2):
             home = brett.einrichten(env, run=self.run_fake, ask=lambda url, key: None, lesen=self.lesen)
         self.assertEqual([c[:3] for c in self.calls if c[0] != "wissen"], [["profile", "create", "qwen"], ["kanban", "boards", "create"]], "made again on a restart")
-        self.assertIn(["wissen", "karte"], self.calls, "the standing card „Wissen“ is not made at the start")
-        self.assertNotIn(["wissen", "entscheiden"], self.calls, "decided before the board is there")
+        self.assertEqual([c for c in self.calls if c[0] == "wissen" and len(c) > 1], [], "arbeiter writes the knowledge (#1402)")
         self.assertRegex((home / "config.yaml").read_text(), r"kanban:\n  dispatch_in_gateway: true")
         q = home / "profiles" / "qwen"
         cfg = (q / "config.yaml").read_text()
@@ -126,12 +125,12 @@ class Einrichten(unittest.TestCase):
         self.assertTrue((brett.BRETT / "kanban" / "boards" / "haus" / "kanban.db").stat().st_mode & stat.S_IWGRP,
                         "the new board's database is not the group's: the Bote could not file a card")
 
-    def test_the_owners_yes_is_applied_before_every_worker_reads_the_knowledge(self):
-        # laib#1347, laib CLAUDE.md rule 1: profil, before every worker, applies the owner's „ja“ on the card
-        # „Wissen“ (werkstatt-wissen entscheiden) and then writes the SOUL with the committed knowledge
+    def test_every_worker_reads_the_committed_knowledge_and_writes_none(self):
+        # laib#1347, #1402: profil runs as arbeiter before every worker; it reads the knowledge into the
+        # SOUL and never decides or makes the card (dev's pass does, the repository is dev's alone)
         env = {"HERMES_HOME": str(self.d / "home"), "MODEL_URL": "http://p/v1", "MODEL_KEY": "k"}
         brett.profil(env, ask=lambda url, key: None, lesen=self.lesen)
-        self.assertEqual([c for c in self.calls if c[0] == "wissen"], [["wissen", "entscheiden"], ["wissen"]])
+        self.assertEqual([c for c in self.calls if c[0] == "wissen"], [["wissen"]])
         self.assertIn("- Erst die Entscheidung, dann die Folgen.", (self.d / "home" / "profiles" / "qwen" / "SOUL.md").read_text())
 
     def test_each_model_works_in_its_real_window_from_llamas_list(self):

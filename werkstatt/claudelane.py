@@ -492,10 +492,9 @@ def prompt_for(cfg: dict, card: str, show: dict, resume: bool, since: int, attac
 
 
 def wissen(cfg: dict) -> str:
-    """The Werkstatt's knowledge as the owner confirmed it (laib#1347), his new „ja“ on the card „Wissen“
-    applied first by the script, not left to a worker; "" when it cannot be read."""
+    """The Werkstatt's knowledge as the owner confirmed it (laib#1347), read only: the lane's folder is
+    read-only, dev's pass applies his „ja“ (laib#1402); "" when it cannot be read."""
     try:
-        subprocess.run([cfg["wissen"], "entscheiden"], capture_output=True, text=True, timeout=60)
         p = subprocess.run([cfg["wissen"], "text"], capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.SubprocessError):
         return ""

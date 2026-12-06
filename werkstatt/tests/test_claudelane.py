@@ -555,15 +555,15 @@ class Takt(unittest.TestCase):
 
 
 class Wissen(unittest.TestCase):
-    def test_the_owners_yes_is_applied_by_the_script_before_the_prompt_reads_the_knowledge(self):
-        # laib#1347, laib CLAUDE.md rule 1: the owner's „ja 3“ on the card „Wissen“ must not wait for a
-        # worker to remember `werkstatt-wissen entscheiden`; the lane runs it, then reads the committed text
+    def test_the_lane_only_reads_the_knowledge(self):
+        # laib#1347, #1402: the lane's folder is read-only and dev's pass applies the owner's „ja“; the
+        # lane reads the committed text and never decides
         with tempfile.TemporaryDirectory() as d:
             log, fake = Path(d) / "log", Path(d) / "werkstatt-wissen"
             fake.write_text(f"#!/bin/sh\necho \"$1\" >> {log}\n[ \"$1\" = text ] && echo '- Erst die Entscheidung, dann die Folgen.'\nexit 0\n")
             fake.chmod(0o755)
             out = lane.wissen({"wissen": str(fake)})
-            self.assertEqual(log.read_text().split(), ["entscheiden", "text"])
+            self.assertEqual(log.read_text().split(), ["text"])
             self.assertIn("- Erst die Entscheidung, dann die Folgen.", out)
             fake.write_text("#!/bin/sh\nexit 1\n")
             self.assertEqual(lane.wissen({"wissen": str(fake)}), "", "a knowledge that cannot be read stops the card")

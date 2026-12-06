@@ -110,10 +110,10 @@ You never write it and keep no memory of your own (Claude's is off here):
   streichen "…"` or `vorschlagen "…" --statt "…"`. It waits for his yes on
   the card „Wissen“.
 - On the card „Wissen“ itself: answer from the knowledge; turn „das stimmt
-  nicht mehr“, „streich das“ into such a proposal. His „ja 3“ or „nein 3“
-  is applied by the Werkstatt itself before the next worker starts and
-  every hour (`werkstatt-wissen entscheiden`, only what he said yes to;
-  safe to run again). End that card with a question (block), never
+  nicht mehr“, „streich das“ into such a proposal. The Werkstatt itself
+  numbers a worker's proposal and applies his „ja 3“ or „nein 3“ within a
+  few minutes (dev's `werkstatt-wissen entscheiden`; a worker only reads
+  the knowledge, laib#1402). End that card with a question (block), never
   complete it.
 
 @/werkstatt-wissen/WISSEN.md
