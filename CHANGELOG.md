@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.57.1](https://github.com/mdopp/laib/compare/v2.57.0...v2.57.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **policy:** the homes hand no longer holds journal and auslastung ([#1406](https://github.com/mdopp/laib/issues/1406)) ([#1413](https://github.com/mdopp/laib/issues/1413)) ([1bf43ec](https://github.com/mdopp/laib/commit/1bf43ecc46643769897d43ff8b3c4be619d3dbbd))
+
 ## [2.57.0](https://github.com/mdopp/laib/compare/v2.56.0...v2.57.0) (2026-12-06)
 
 
