@@ -311,8 +311,8 @@ first): a folder with a `SKILL.md` in the [Agent Skills](https://agentskills.io/
 form. Its frontmatter has the standard's fields only — `name` (the folder's),
 `description` (at most 1024 characters, shown by `laib skill list`),
 `license`, `compatibility`, `metadata`, `allowed-tools` — and its body is the
-model's text. Laib reads two of them: `name` and `metadata.trigger`, when the
-Pflicht runs, one of
+model's text. Laib reads three of them: `name`, `allowed-tools` (below) and
+`metadata.trigger`, when the Pflicht runs, one of
 
 ```yaml
 metadata:
@@ -324,13 +324,15 @@ metadata:
 Anything else is refused with its reason: an unknown field, a name that is
 not the folder's, a trigger that is none, one that fires more often than
 every ten minutes, a folder with both `SKILL.md` and `skill.yml`, a state
-repo's `run.py`. `allowed-tools` is description, never a grant: a Pflicht
-is granted the hand's verbs in `policy.yml` (within the skill vocabulary),
-and a built-in one's script narrows what its session is offered by its
-`RULES` (`tools`, `limits`, `updates`, `modell`, `output`, `context`,
-`lessons`, as `skill.yml`'s fields were). A Pflicht without a script is
-offered every verb the hand has. Adding one or changing it is class
-`human`; the card names its time, before and after (Ablauf L-108).
+repo's `run.py`, an `allowed-tools` without `laib_note` or naming anything
+but `laib_<verb>` of the skill vocabulary. `allowed-tools` narrows, never
+grants: a Pflicht is granted `allowed-tools` ∩ the hand's verbs in
+`policy.yml`, as a `skill.yml`'s `tools` are, and the kernel refuses every
+other call in its name. A built-in one's script narrows its session once
+more by its `RULES` (`tools`, `limits`, `updates`, `modell`, `output`,
+`context`, `lessons`, as `skill.yml`'s fields were), a second fence in the
+Operator. Adding one or changing it is class `human`; the card names its
+time, before and after (Ablauf L-108).
 
 ## services/<name>/laib.yml
 

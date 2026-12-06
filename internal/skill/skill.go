@@ -35,8 +35,8 @@ type Skill struct {
 	Name   string `yaml:"-" json:"name"`
 	Source string `yaml:"-" json:"source"` // builtin | state
 	// Format: "pflicht" for a SKILL.md (ADR 0039) — the kernel reads its
-	// name and metadata.trigger, the body is the prompt, and its grant is
-	// the hand's verbs; "" for a skill.yml, the old way until each moves
+	// name, metadata.trigger and allowed-tools (its Tools, which narrow the
+	// hand's verbs), the body is the prompt; "" for a skill.yml, the old way
 	Format      string   `yaml:"-" json:"format,omitempty"`
 	Description string   `yaml:"description" json:"description"`
 	Trigger     Trigger  `yaml:"trigger" json:"trigger"`
@@ -251,11 +251,7 @@ func Grant(sks []Skill, switches map[string]string, reach func(verb string) stri
 		default:
 			s.Status = "active"
 		}
-		tools := append(slices.Clone(s.Tools), s.More...)
-		if s.Format == "pflicht" {
-			tools = Vocabulary // ADR 0039: the hand's verbs, never what the file names
-		}
-		for _, tool := range tools {
+		for _, tool := range append(slices.Clone(s.Tools), s.More...) {
 			if why := reach(tool); why != "" {
 				if s.Denied == nil {
 					s.Denied = map[string]string{}

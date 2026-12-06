@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -40,25 +41,28 @@ func skillFor(t *testing.T, tr Trigger, name string) Skill {
 	return sk
 }
 
-// vocabulary is the kernel's skill.Vocabulary, all of which the hand ops
-// reaches at ceiling apply: what the kernel grants a Pflicht (ADR 0039).
-var vocabulary = []string{"status", "diag", "logs", "inspect", "planned", "look", "read", "journal", "context", "inbox", "plan", "apply", "updates", "backup", "note", "escalate", "propose", "wish", "aufgabe", "repair", "wahl", "restart", "exec", "write", "state"}
-
-// pflichtFor is a built-in Pflicht as the kernel lists it (name, trigger,
-// body, the hand's verbs) with its script's RULES read, as the runner does.
+// pflichtFor is a built-in Pflicht as the kernel lists it at ceiling apply
+// (name, trigger, body, its allowed-tools as granted: allowed-tools ∩ the
+// hand ops, which reaches them all) with its script's RULES read, as the
+// runner does.
 func pflichtFor(t *testing.T, name string, md []byte) Skill {
 	t.Helper()
 	_, rest, _ := strings.Cut(string(md), "---\n")
 	head, body, _ := strings.Cut(rest, "\n---\n")
 	var fm struct {
-		Description string
-		Metadata    map[string]string
+		Description  string
+		Metadata     map[string]string
+		AllowedTools string `yaml:"allowed-tools"`
 	}
 	if err := yaml.Unmarshal([]byte(head), &fm); err != nil {
 		t.Fatal(err)
 	}
 	sk := Skill{Name: name, Source: "builtin", Format: "pflicht", Status: "active", Description: fm.Description,
-		Trigger: SkillTrigger{Pflicht: fm.Metadata["trigger"]}, Prompt: strings.TrimSpace(body), Granted: vocabulary}
+		Trigger: SkillTrigger{Pflicht: fm.Metadata["trigger"]}, Prompt: strings.TrimSpace(body)}
+	for _, f := range strings.Fields(fm.AllowedTools) {
+		sk.Tools = append(sk.Tools, strings.TrimPrefix(f, "laib_"))
+	}
+	sk.Granted = slices.Clone(sk.Tools)
 	if _, err := os.Stat(filepath.Join("..", "skills", name, "run.py")); err == nil {
 		sk.Run = "run.py"
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/mdopp/laib/trigger"
@@ -14,11 +15,11 @@ import (
 // A Pflicht (ADR 0039) is a skill in the Agent Skills form: a folder with a
 // SKILL.md — frontmatter (name, description, license, compatibility,
 // metadata, allowed-tools) and the instructions — and, built in, its
-// run.py. The kernel reads two fields: name, which is the folder's, and
-// metadata.trigger, when it runs. The description is shown, the body is the
-// model's text; allowed-tools is description, never a grant: a Pflicht may
-// call the hand's verbs in policy.yml, within the Vocabulary. Its fixed
-// rules (a cap per tool, where the model decides) are its script's.
+// run.py. The kernel reads name (the folder's), metadata.trigger (when it
+// runs) and allowed-tools, which narrows and never grants: a Pflicht is
+// granted allowed-tools ∩ the hand's verbs in policy.yml, as a skill.yml's
+// tools were (ADR 0023). The description is shown, the body is the model's
+// text; the session's other rules are its script's RULES.
 
 // PflichtFile is the file that makes a folder a Pflicht.
 const PflichtFile = "SKILL.md"
@@ -72,6 +73,8 @@ func pflicht(name, source string, b []byte, err error, script, both bool) Skill 
 	}
 	tr, terr := trigger.Parse(fm.Metadata["trigger"])
 	s.Description, s.Trigger.Pflicht = strings.TrimSpace(fm.Description), strings.TrimSpace(fm.Metadata["trigger"])
+	tools, bad := allowed(fm.AllowedTools)
+	s.Tools = tools
 	if script {
 		s.Run = "run.py"
 	}
@@ -86,8 +89,26 @@ func pflicht(name, source string, b []byte, err error, script, both bool) Skill 
 		s.Refused = "description (höchstens 1024 Zeichen) und eine Anleitung unter dem Kopf sind Pflicht"
 	case terr != nil:
 		s.Refused = terr.Error()
+	case bad != "":
+		s.Refused = "allowed-tools: " + bad
+	case !slices.Contains(tools, "note"):
+		s.Refused = "allowed-tools braucht laib_note: es begrenzt, was die Pflicht darf, und jede Sitzung endet mit einer Notiz"
 	case tr.Ereignis != "":
 		s.Trigger.Event = "red" // today's one event, rot, as the old way names it
 	}
 	return s
+}
+
+// allowed reads allowed-tools (laib_<verb>, space-separated) into verbs of
+// the Vocabulary; bad says why one is none.
+func allowed(field string) ([]string, string) {
+	var out []string
+	for _, f := range strings.Fields(field) {
+		v, ok := strings.CutPrefix(f, "laib_")
+		if !ok || !slices.Contains(Vocabulary, v) {
+			return nil, fmt.Sprintf("%s gehört nicht zu den Werkzeugen einer Pflicht (laib_ und eines von %s)", f, strings.Join(Vocabulary, ", "))
+		}
+		out = append(out, v)
+	}
+	return out, ""
 }

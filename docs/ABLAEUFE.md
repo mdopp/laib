@@ -372,7 +372,7 @@ Und in der folgenden Woche liegt eine Karte „Protokoll-Funde der Woche“ in d
 ### L-108 Wann eine Pflicht des Operators läuft, entscheidet der Owner
 Wenn eine Pflicht des Operators neu dazukommt oder eine andere Zeit bekommen soll (ADR 0039),
 Dann liegt eine Karte in der Inbox, die die Zeit nennt: „ändert die Zeit der Pflicht aktualisierung: „0 10 * * 6“ → „0 9 * * 6““, und erst sein Ja ändert sie.
-Und öfter als alle zehn Minuten läuft keine Pflicht nach der Uhr; was sie tun darf, bestimmt die Hand in policy.yml, nicht die Datei der Pflicht.
+Und öfter als alle zehn Minuten läuft keine Pflicht nach der Uhr; mehr, als ihre Hand in policy.yml darf, gibt ihr keine Datei — die Datei kann sie nur kleiner machen.
 
 ### L-40 Was Menschen lesen, ist ein Satz, kein Fehlertext
 Wenn eine Mail, eine Karte oder die Status-Seite einen Fehler zeigt,

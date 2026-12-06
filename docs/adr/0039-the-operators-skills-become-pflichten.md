@@ -28,8 +28,15 @@ file's prose decide what an agent may do.
   only with an explicit yes, `destroy` never; Laib's part is store, list,
   bind, evaluate the trigger. The line caps lifted for this work: „Ja
   darfst du für die ganze Aktion“.
-- **Amends:** ADR 0023 (§§ on the skill file: a Pflicht is its second form,
-  and its grant is the hand's, see 3). **Builds on:** ADR 0001 (no LLM code
+- **One deliberate step beside „Laib reads only that field“** (the
+  coordinator, before the owner decides: the PR must make nothing weaker):
+  the kernel also reads `allowed-tools`, but only as a narrowing — a
+  skill's grant is `allowed-tools` ∩ the hand's verbs, as ADR 0023's
+  `tools` were, so a file narrows and never widens (3). Without it, moving
+  a skill would have dropped the kernel's per-skill limit until each skill
+  has its own hand. The owner decides this with the ADR.
+- **Amends:** ADR 0023 (§§ on the skill file: a Pflicht is its second form;
+  its grant stays the intersection with the hand, see 3). **Builds on:** ADR 0001 (no LLM code
   in the kernel), ADR 0019 (gates by effect), ADR 0027 (the Operator is a
   container of its own), ADR 0035 (what Laib holds).
 - **Pilot:** `aktualisierung`, moved in the same PR, behaviour unchanged.
@@ -65,9 +72,9 @@ What was there before (CLAUDE.md, „weigh a change against what worked
 before“): the `skill.yml` table, ADR 0023's kernel narrowing per skill, the
 Operator's `Due` for every/daily/weekly. What gets better: one format the
 agents already read, one place for a Pflicht's time that the owner sees on
-a card, the kernel reading two fields instead of thirteen. What gets worse,
-and is decided below with its remedy: the kernel no longer narrows a
-Pflicht below its hand (3).
+a card, the kernel reading three fields instead of thirteen. Nothing gets
+weaker: the kernel keeps narrowing each skill to the tools its file names
+(3), and the Operator's `RULES` are a second fence behind it.
 
 ## Decision
 
@@ -103,9 +110,10 @@ cron Pflicht sooner than ten minutes after its last run. A Pflicht seen
 for the first time waits for its next time. A slot a busy model skipped is
 tried again at the next step, as daily and weekly ones were (#550).
 
-**Laib reads two fields: `name` (which must be the folder's) and
-`metadata.trigger`.** `description` is shown by `laib skill list`; the body
-is handed to the model; nothing else of the file is interpreted.
+**Laib reads three fields: `name` (which must be the folder's),
+`metadata.trigger` (when) and `allowed-tools` (which narrows, 3).**
+`description` is shown by `laib skill list`; the body is handed to the
+model; nothing else of the file is interpreted.
 
 ### 3. Every skill runs under a hand; the binding is the owner's
 
@@ -120,24 +128,31 @@ Addendum of the owner, 2026-12-06: **no skill is hard-wired any more.**
   `allowed-tools`, not in its prose, not in its script.
 - **Each skill runs under a hand, and the binding skill → hand is in
   `policy.yml`**: the owner's decision, changed only through the Inbox like
-  every other line of `policy.yml`. The hand's verbs are what the skill can
-  do: the kernel grants a skill the verbs its hand reaches, within the skill
-  vocabulary (no `approve`, `rollback`, `restore`, `remove`, `token`,
-  whatever the hand's ceiling), and the per-call gate (`X-Laib-Skill`)
-  enforces it as before. „Privilegierte Skills“ are therefore skills bound
+  every other line of `policy.yml`. The hand's verbs are the most the skill
+  can do; within them the kernel keeps ADR 0023's per-skill narrowing (next
+  point). No verb outside the skill vocabulary (`approve`, `rollback`,
+  `restore`, `remove`, `token`, any of tier `destroy`) is ever granted,
+  whatever the hand's ceiling. „Privilegierte Skills“ are therefore skills bound
   to a stronger hand — for example a hand that reads and notes, one that
   proposes, and `ops`, which repairs and restarts. Until the binding
   exists every skill is bound to `ops`, as today.
-- `allowed-tools` — and any menu in the prose — is description for the
-  model and for the reader, **never a grant**: the kernel does not even
-  keep it, and a verb it names that the hand lacks stays denied.
+- **`allowed-tools` narrows and never widens.** The kernel grants a skill
+  `allowed-tools` ∩ the hand's verbs, exactly as a `skill.yml`'s `tools`
+  (ADR 0023, `internal/mcp/skill.go` `SkillsFor`), and its per-call gate
+  (`X-Laib-Skill`) refuses every other call in the skill's name. A verb the
+  file names that the hand lacks stays denied; a verb the hand has that the
+  file does not name is never granted; a name that is not `laib_<verb>` of
+  the vocabulary, or a list without `laib_note`, refuses the file. So a file
+  can make a skill smaller than its hand, never larger. Any menu in the
+  prose is only text.
 - A skill's script may **narrow** what its session is offered: its
   `RULES`, a Python dict beside `run()` with `skill.yml`'s old field names
   (`tools`, `limits`, `updates`, `lessons`, `modell`, `output`, `context`),
   read by the Operator through the scripts' door (`laibskill.py --rules`:
   the guard on, no token, no address). That keeps a judgement's menu short
-  and a session's calls counted; it never widens the hand's grant, and it is
-  **not where safety lives**.
+  and a session's calls counted — a **second fence** in the Operator behind
+  the kernel's; it never widens the grant, and it is **not where safety
+  lives**.
 - **Safety rules that must hold whatever the text says stay in verbs and
   kernel code** — `propose --routine`'s checks (ADR 0037), the backup's,
   the envelope's own-proposal rule for `apply`, the content review's class
@@ -145,16 +160,17 @@ Addendum of the owner, 2026-12-06: **no skill is hard-wired any more.**
   only a skill's script enforces is a convenience; if breaking it would
   hurt, it moves into the verb.
 
-Today's `granted` is the intersection of the skill's `tools` and the hand's
-verbs (`internal/mcp/skill.go` `SkillsFor`, `operator/skill.go` `menu`).
-For a Pflicht the kernel's side of that intersection is the hand alone; the
-script's `RULES` are the Operator's narrowing on top
-(`operator/pflicht.go`, tested in `operator/pflicht0039_test.go`). So what
-keeps `aktualisierung`'s session from restarting a service is, for the
-kernel, its hand — which is why the binding to a narrower hand is the next
-step of this ADR, not an option: `aktualisierung` belongs under a hand that
-proposes and notes. Until that binding lands the pilot runs under `ops`,
-narrowed by the Operator to its five tools.
+`granted` stays the intersection of the skill's tools and the hand's verbs
+(`internal/mcp/skill.go` `SkillsFor`), for a Pflicht with `allowed-tools`
+as its tools. **Until each skill is bound to its own hand, that per-skill
+narrowing is the in-kernel limit**: the pilot runs under `ops` (ceiling
+apply), and the kernel still refuses `restart`, `apply`, `exec` and `write`
+in `aktualisierung`'s name (`cmd/laib/pflicht0039_gate_test.go`, through
+the MCP handler with the ops token). The Operator's `RULES` narrow once
+more (`operator/pflicht.go`, `operator/pflicht0039_test.go`, which also
+shows they hold if the kernel's grant were wider). The binding to a
+narrower hand is the next step, and makes the hand itself as small as the
+work: `aktualisierung` belongs under a hand that proposes and notes.
 
 ### 4. A new or changed time is a box change, gated by effect
 
@@ -238,8 +254,9 @@ Addendum 2 of the owner, 2026-12-06:
 
 ## What stays out of Laib
 
-Laib parses one field and a name. It does not interpret the prose, the
-description, `allowed-tools`, `compatibility` or any other `metadata` key;
+Laib parses a name, one field for the time and `allowed-tools` as a
+narrowing (never a grant). It does not interpret the prose, the
+description, `compatibility` or any other `metadata` key;
 it runs no model to decide when or whether a Pflicht runs; it takes no
 privilege from a skill's file, only from the hand `policy.yml` binds it to;
 it holds no scheduler for the Werkstatt and no client of the Auftragsbrett. The
@@ -283,9 +300,9 @@ the minimum interval.
   Laib's Status page („Pflicht, Zeit „0 10 * * 6““), and can read it in the
   file; nothing about when or what is left to a model.
 - diag's „Fähigkeit x braucht y“ finding and the Inbox's grant card (#575)
-  read a skill's named tools; a Pflicht names none to the kernel, so they
-  do not apply to it — its grant is the hand's, changed in `policy.yml`.
-- The kernel reads less (two fields instead of thirteen); the Operator
+  read a skill's tools, for a Pflicht its `allowed-tools`, and work as
+  before.
+- The kernel reads less (three fields instead of thirteen); the Operator
   reads a script's `RULES` once per session (one short Python process).
 - No skill is special: Laib's ten are shipped defaults the box can
   override, and what a skill can do is the hand `policy.yml` binds it to,
@@ -293,10 +310,10 @@ the minimum interval.
   stronger hand, and that binding is always the owner's tap.
 - Safety that must hold whatever a skill says lives in verbs and kernel
   code; a skill's `RULES` only narrow.
-- Until the binding lands, a moved Pflicht's kernel line is the hand `ops`
-  (3): the kernel's per-skill narrowing of ADR 0023 goes for it, and the
-  Operator's narrowing to its `RULES` stands in. That gap is why the
-  binding is the next step.
+- Nothing gets weaker by moving: the kernel's per-skill narrowing of ADR
+  0023 holds for a Pflicht through its `allowed-tools`, and the Operator's
+  `RULES` are a second fence. The binding to its own hand then narrows the
+  hand itself (3).
 - The box grows its own skills without a Laib release: written on a card,
   one proposal with the folder and the binding, kept and backed up in the
   state repo; an override of a shipped skill is deliberate, and a release
@@ -306,7 +323,7 @@ the minimum interval.
 - Homes can list every skill — Laib's, the box's, the Werkstatt's guide
   skills — read-only; edits and trials go through cards, and a trial's
   proposals („Probe“) change nothing (6).
-- Lines: the kernel 24,756 → 24,904, the Operator 3,302 → 3,404, the leaf
+- Lines: the kernel 24,756 → 24,921, the Operator 3,302 → 3,405, the leaf
   `trigger/` 197 (its own cap, 220), each raised under the owner's yes for
   this work.
 - Open: the binding skill → hand and its hands (3); the report hour's form

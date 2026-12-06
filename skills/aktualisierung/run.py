@@ -20,7 +20,8 @@ import laibskill
 from laibskill import field, first_line
 
 # The rules (ADR 0039, formerly skill.yml's fields): the tools the Operator
-# offers of what the hand ops is granted (a narrowing, never a grant), at most
+# offers of what the kernel granted (allowed-tools ∩ the hand ops; this is a
+# second fence, it narrows, never grants), at most
 # three proposals from the model, only the patch values (#376: the runner
 # offers only those, refuses any other proposal and puts the minor versions
 # and the registry errors into the note for a human), the model judges what

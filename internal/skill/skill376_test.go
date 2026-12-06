@@ -26,7 +26,7 @@ func TestSkillMechanicsAreFields(t *testing.T) {
 			t.Errorf("%s: refused %q, want %s in %s", s.Name, s.Refused, w, b)
 		}
 	}
-	if s := Find(sks, "aktualisierung"); s == nil || s.Format != "pflicht" || s.Limits != nil || s.Updates != "" || s.Tools != nil {
+	if s := Find(sks, "aktualisierung"); s == nil || s.Format != "pflicht" || s.Limits != nil || s.Updates != "" {
 		t.Errorf("aktualisierung is a Pflicht whose rules the kernel does not read: %+v", s)
 	}
 	for yml, why := range map[string]string{

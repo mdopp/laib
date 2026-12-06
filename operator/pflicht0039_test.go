@@ -44,8 +44,7 @@ func TestTheRunnerRunsAPflichtAtItsTime(t *testing.T) {
 	clock := time.Date(2026, 12, 3, 12, 0, 0, 0, time.Local) // Thursday
 	op := &Operator{Skills: "../skills", MCP: &MCP{URL: mcp.URL, Token: "tok"}, LLM: &LLM{URL: llm.URL + "/v1", Model: "qwen"}, Home: t.TempDir(), Now: func() time.Time { return clock }}
 	sk := skillFor(t, Trigger{}, "aktualisierung")
-	sk.ruled, sk.Tools, sk.Limits, sk.Modell = false, nil, nil, "" // as the kernel lists it: the runner reads the rules
-	sk.Granted = vocabulary
+	sk.ruled, sk.Limits, sk.Modell = false, nil, "" // as the kernel lists it: the runner reads the rules
 	r := &Runner{Op: op}
 	r.LoadLast()
 	step := func(at time.Time) []Session {
@@ -74,12 +73,20 @@ func TestTheRunnerRunsAPflichtAtItsTime(t *testing.T) {
 	}
 }
 
-// ADR 0039: the kernel grants a Pflicht the hand's verbs; its script's
-// RULES narrow what the session is offered and what its script may call,
-// never widen it. aktualisierung's session keeps #287's guarantee: it
-// proposes, it never applies, restarts, executes or writes.
+// ADR 0039: the kernel grants a Pflicht allowed-tools ∩ the hand's verbs
+// (cmd/laib/pflicht0039_gate_test.go); its script's RULES are a second
+// fence in the Operator: they narrow what the session is offered and what
+// its script may call, never widen it — not even when the kernel's grant
+// were wider. aktualisierung's session keeps #287's guarantee: it proposes,
+// it never applies, restarts, executes or writes.
 func TestAPflichtsRulesNarrowTheHandsGrant(t *testing.T) {
 	sk := skillFor(t, Trigger{}, "aktualisierung")
+	wide := sk // as if the kernel had granted every verb the hand ops reaches
+	wide.ruled, wide.Granted = false, append(slices.Clone(sk.Granted), "apply", "restart", "exec", "write", "repair")
+	wide, err := (&Operator{Skills: "../skills"}).rules(context.Background(), wide)
+	if err != nil || !sameSet(wide.Granted, sk.Granted) {
+		t.Fatalf("RULES let a wider grant through: %v %v", wide.Granted, err)
+	}
 	if want := []string{"diag", "inbox", "updates", "note", "propose"}; !sameSet(sk.Granted, want) {
 		t.Fatalf("granted %v, want only the RULES' tools %v", sk.Granted, want)
 	}
@@ -102,7 +109,7 @@ func TestAPflichtsRulesNarrowTheHandsGrant(t *testing.T) {
 	}
 	wider := sk
 	wider.ruled, wider.Granted = false, []string{"note", "propose"} // a hand that lacks updates, inbox, diag
-	wider, err := (&Operator{Skills: "../skills"}).rules(context.Background(), wider)
+	wider, err = (&Operator{Skills: "../skills"}).rules(context.Background(), wider)
 	if err != nil || !sameSet(wider.Granted, []string{"note", "propose"}) {
 		t.Fatalf("RULES widened a grant: %v %v", wider.Granted, err)
 	}

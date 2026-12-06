@@ -13,12 +13,13 @@ import (
 )
 
 // A Pflicht (ADR 0039) is a skill in the Agent Skills form: the kernel
-// reads its name and its time, the body is the model's text, and its fixed
-// rules — the tools the session is offered, a cap per tool, where the model
-// decides, its output — are its script's RULES, code in its folder, never
-// prose. rules reads them once per session, through the same door as the
-// script (laibskill.py --rules: no token, no address, the guard on). The
-// tools narrow what the kernel granted the hand; they never widen it.
+// reads its name, its time and allowed-tools (its grant is allowed-tools ∩
+// the hand's verbs), the body is the model's text, and the session's rules
+// — the tools it is offered, a cap per tool, where the model decides, its
+// output — are its script's RULES, code in its folder, never prose. rules
+// reads them once per session, through the same door as the script
+// (laibskill.py --rules: no token, no address, the guard on). Their tools
+// are a second fence behind the kernel's: they narrow, never widen.
 type pflichtRules struct {
 	Tools   []string       `json:"tools"`
 	More    []string       `json:"more"`
@@ -54,7 +55,7 @@ func (o *Operator) rules(ctx context.Context, sk Skill) (Skill, error) {
 			return sk, fmt.Errorf("die Regeln der Pflicht %s sind nicht lesbar: %v %s", sk.Name, err, lastLine(errOut.String()))
 		}
 	}
-	if r.Tools == nil { // no script, no narrowing: what the hand may (it came in by a person's yes, ADR 0039)
+	if r.Tools == nil { // no script: the kernel's grant, allowed-tools ∩ the hand
 		r.Tools = sk.Granted
 	}
 	sk.Tools, sk.More, sk.Limits, sk.Updates, sk.Lessons = r.Tools, r.More, r.Limits, r.Updates, r.Lessons
