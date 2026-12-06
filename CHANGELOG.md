@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.57.2](https://github.com/mdopp/laib/compare/v2.57.1...v2.57.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* **werkstatt:** the model test scores a worker's answer in a sandbox as arbeiter, never as dev ([#1402](https://github.com/mdopp/laib/issues/1402)'s open point) ([#1410](https://github.com/mdopp/laib/issues/1410)) ([18fb796](https://github.com/mdopp/laib/commit/18fb7964a6c7f19ac444874909e391dcaf255377))
+
 ## [2.57.1](https://github.com/mdopp/laib/compare/v2.57.0...v2.57.1) (2026-12-06)
 
 
