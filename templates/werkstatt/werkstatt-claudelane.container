@@ -21,6 +21,10 @@ Volume=${DATA_DIR}/werkstatt/claudelane:/home/dev:z
 Volume=${DATA_DIR}/werkstatt/cache:/home/dev/.cache:z
 # the board (ADR 0038): the cards, their workspaces and attachments
 Volume=${DATA_DIR}/auftragsbrett:/auftragsbrett:z
+# the dev container's /workspace at the same path: the model test's card folders
+# (/workspace/modelltest/karten) are written there; without it a claim made an
+# empty folder in this container's own layer (field bug 2026-12-06)
+Volume=${DATA_DIR}/werkstatt/workspace:/workspace:z
 # this container's tokens, not a shared volume (#44)
 Tmpfs=/run/laib
 AutoUpdate=registry

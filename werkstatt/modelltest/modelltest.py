@@ -314,6 +314,9 @@ def lauf(env: dict, modell: str, suiten: list[str], think: bool | None, say=prin
                 (antworten / f"{stamm}.denken.md").write_text(denken)
             erg["aufgaben"].append({"suite": a["suite"], "id": a["id"], "art": a["art"], "probe": k, **rec})
             schreiben(datei, erg)
+            if brett and brett.abbruch:
+                say("  " + brett.abbruch)
+                break
     finally:
         if brett:
             brett.wegraeumen()
@@ -327,6 +330,8 @@ def lauf(env: dict, modell: str, suiten: list[str], think: bool | None, say=prin
         erg["ende"] = datetime.now().astimezone().isoformat(timespec="seconds")
         if lease and lease.verloren:
             erg["abbruch"] = lease.verloren
+        elif brett and brett.abbruch:
+            erg["abbruch"] = brett.abbruch
         elif len(erg["aufgaben"]) < len(liste):
             erg["abbruch"] = f"abgebrochen nach {len(erg['aufgaben'])} von {len(liste)} Aufgaben"
         if erg["aufgaben"]:

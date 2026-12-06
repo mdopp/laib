@@ -18,6 +18,9 @@ werkstatt modelltest spiel seite.html          # the game check alone
 
 Model names are llama's aliases (`GET $MODEL_URL/models`). Each task runs
 `--wiederholungen` times (default 3); the table shows mean and spread.
+When the first two cards of a run both block within a minute, the lane
+cannot work (it does not see the folder, a login, a model): the run stops
+there with what the lane said, instead of putting up every other card.
 Exit 0 every run complete, 1 a run incomplete, 3 refused (no key, no
 board, the GPU held by someone else: the sentence says who and until when).
 
