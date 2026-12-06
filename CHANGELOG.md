@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.52.1](https://github.com/mdopp/laib/compare/v2.52.0...v2.52.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **werkstatt:** the Claude lane sees /workspace, refuses an unseen card folder, and a model test stops after two quick blocks ([#1396](https://github.com/mdopp/laib/issues/1396)) ([a277c5d](https://github.com/mdopp/laib/commit/a277c5d3d7b18a542c21b9f9e969bc0bb27574f3))
+
 ## [2.52.0](https://github.com/mdopp/laib/compare/v2.51.2...v2.52.0) (2026-12-06)
 
 
