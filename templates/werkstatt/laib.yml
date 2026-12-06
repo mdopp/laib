@@ -56,9 +56,11 @@ data:
     backup: false
   - path: ${DATA_DIR}/werkstatt/status         # the entrypoint's status line, written on every start
     backup: false
-health: {none: "a dev box with no server to probe; the unit state is the check"}
-status:                          # the sessions' permission mode (#898): "Claude-Sitzungen ohne Rückfragen …"
+health: {none: "a dev box with no server to probe; the unit state and the sessions' status file are the check"}
+status:                          # the Claude sessions (#1420): "2 von 2 Claude-Sitzungen erreichbar · …", red for one unreachable past its grace; the permission mode (#898)
   file: ${DATA_DIR}/werkstatt/status/laib-status.json
+  check: werkstatt-sitzungen.service   # the container measures after every pass (5 min); laib starts this when the file is older, and it fails while the container cannot measure
+  stale: 15m
 ports:
   - {port: 2222, lan: true}      # the mobile app attaches over SSH; key or password
   - {port: 8791, lan: false}     # pi-web-ui, only through Caddy
