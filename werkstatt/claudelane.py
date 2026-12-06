@@ -59,6 +59,13 @@ What carries the design:
     (`sitzung`, `ergebnis` angehalten) for the next „Los“, which resumes it
     with the brief as it is then.
 
+  THE CARD NAMES ITS CLAUDE (owner 2026-12-06). A card's model field
+    (Hermes' `model_override`) is empty or `claude` for Claude Code's
+    default, `claude-sonnet` or `claude-opus` for `--model sonnet|opus`
+    (the CLI's aliases, the latest of each, never a dated id); any other
+    value runs the default. Which model answered is the run's `modell`
+    (the stream's init message), so a model test can say what it measured.
+
   THE BRIEF IS THE TASK. A card's body is its brief (Was · Fertig, wenn …
     · Grenzen), written in the Besprechung with the household model; its
     comments before the first run are that talk, for reference only.
@@ -85,6 +92,8 @@ import uuid
 from pathlib import Path
 
 LANE = "claude"
+# a card's model → `claude -p --model`; None: Claude Code's default (laib ADR 0038, owner 2026-12-06)
+MODELLE = {"claude": None, "claude-sonnet": "sonnet", "claude-opus": "opus"}
 PROFILE_ENV = "HERMES_PROFILE_NAME"  # the board's author of the runner's comments and blocks
 SCHEMA = {
     "type": "object",
@@ -300,9 +309,11 @@ def claude_env(cfg: dict, card: str) -> dict:
     return env
 
 
-def claude_argv(cfg: dict, session: str, resume: bool, attachments: str | None) -> list[str]:
+def claude_argv(cfg: dict, session: str, resume: bool, attachments: str | None, model: str | None = None) -> list[str]:
     argv = [cfg["claude"], "-p", "--output-format", "stream-json", "--verbose",
             "--json-schema", json.dumps(SCHEMA)]
+    if MODELLE.get(model or ""):
+        argv += ["--model", MODELLE[model]]
     argv += ["--resume", session] if resume else ["--session-id", session]
     # PERMISSION_MODE (#898) is the owner's: bypass runs every command; default
     # lets Claude edit in the workspace, and what it was refused is said on the card
@@ -312,9 +323,9 @@ def claude_argv(cfg: dict, session: str, resume: bool, attachments: str | None) 
     return argv
 
 
-def read_stream(path: str) -> tuple[dict | None, str | None, str]:
-    """The result line, the time of the last compaction, the session id."""
-    result, compacted, session = None, None, ""
+def read_stream(path: str) -> tuple[dict | None, str | None, str, str]:
+    """The result line, the time of the last compaction, the session id, the model that answered."""
+    result, compacted, session, model = None, None, "", ""
     try:
         lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
@@ -327,6 +338,8 @@ def read_stream(path: str) -> tuple[dict | None, str | None, str]:
         if not isinstance(msg, dict):
             continue
         session = msg.get("session_id") or session
+        if msg.get("type") == "system" and msg.get("subtype") == "init":
+            model = str(msg.get("model") or model)
         if msg.get("type") == "system" and msg.get("subtype") == "compact_boundary":
             compacted = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             stamp = msg.get("timestamp")
@@ -334,7 +347,7 @@ def read_stream(path: str) -> tuple[dict | None, str | None, str]:
                 compacted = stamp
         if msg.get("type") == "result":
             result = msg
-    return result, compacted, session
+    return result, compacted, session, model
 
 
 def kontext(result: dict | None, compacted: str | None) -> dict:
@@ -348,18 +361,18 @@ def kontext(result: dict | None, compacted: str | None) -> dict:
 
 
 def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, session: str, resume: bool,
-               attachments: str | None, budget: float) -> tuple[dict | None, str | None, str, bool, int]:
+               attachments: str | None, budget: float, model: str | None = None) -> tuple[dict | None, str | None, str, str, bool, int]:
     """Claude Code in the card's workspace, the heartbeat beside it, killed when the budget is spent."""
     with tempfile.TemporaryDirectory(prefix="claudelane-") as tmp:
         out = os.path.join(tmp, "stream.jsonl")
         with open(out, "w", encoding="utf-8") as sink:
             try:
-                p = subprocess.Popen(claude_argv(cfg, session, resume, attachments), cwd=workspace,
+                p = subprocess.Popen(claude_argv(cfg, session, resume, attachments, model), cwd=workspace,
                                      env=claude_env(cfg, card), stdin=subprocess.PIPE, stdout=sink,
                                      stderr=subprocess.DEVNULL, text=True, start_new_session=True)
             except OSError as e:
                 jlog("error", "claude did not start", card=card, error=str(e)[:200])
-                return None, None, session, False, 127
+                return None, None, session, "", False, 127
             try:
                 p.stdin.write(prompt)
                 p.stdin.close()
@@ -385,8 +398,8 @@ def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, sess
                 if time.monotonic() - beat >= cfg["heartbeat_s"]:
                     beat = time.monotonic()
                     hermes(cfg, "heartbeat", card, "--note", "Claude arbeitet", card=card, run=run)
-        result, compacted, seen = read_stream(out)
-    return result, compacted, seen or session, timed_out, p.returncode if p.returncode is not None else -1
+        result, compacted, seen, answered = read_stream(out)
+    return result, compacted, seen or session, answered, timed_out, p.returncode if p.returncode is not None else -1
 
 
 def stop(p: subprocess.Popen) -> None:
@@ -519,18 +532,19 @@ def work(cfg: dict, task: dict) -> str:
     resume = bool(session)
     session = session or str(uuid.uuid4())
     prompt = prompt_for(cfg, card, show, resume, since, attachments)
+    model = (show.get("task") or {}).get("model_override")
     start = time.monotonic()
-    result, compacted, session, timed_out, rc = run_claude(cfg, card, run, workspace, prompt, session, resume,
-                                                           attachments, cfg["max_run_s"])
+    result, compacted, session, answered, timed_out, rc = run_claude(cfg, card, run, workspace, prompt, session, resume,
+                                                                     attachments, cfg["max_run_s"], model)
     if resume and not timed_out and (result is None or result.get("subtype") != "success"):
         # the session did not resume (gone with a restored home, or it broke):
         # the card's whole context in a new one, in what is left of the run
         jlog("warn", "the card's session did not resume; starting a new one", card=card, rc=rc)
         session = str(uuid.uuid4())
         prompt = prompt_for(cfg, card, show, False, 0, attachments)
-        result, compacted, session, timed_out, rc = run_claude(cfg, card, run, workspace, prompt, session, False,
-                                                               attachments, cfg["max_run_s"] - (time.monotonic() - start))
-    meta = {"kontext": kontext(result, compacted), "sitzung": session, "arbeiter": LANE}
+        result, compacted, session, answered, timed_out, rc = run_claude(
+            cfg, card, run, workspace, prompt, session, False, attachments, cfg["max_run_s"] - (time.monotonic() - start), model)
+    meta = {"kontext": kontext(result, compacted), "sitzung": session, "arbeiter": LANE, "modell": answered or None}
     if not still_mine(cfg, card, run):
         # „Anhalten“ (or Hermes took the run back): nothing to end; the session stays for the next „Los“
         set_run_metadata(cfg, card, run, dict(meta, ergebnis="angehalten"))

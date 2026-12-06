@@ -146,7 +146,9 @@ if mode.get("sleep"):
     time.sleep(mode["sleep"])
 if mode.get("exit"):
     sys.exit(mode["exit"])
-print(json.dumps({"type": "system", "subtype": "init", "session_id": sid}))
+model = argv[argv.index("--model") + 1] if "--model" in argv else ""
+print(json.dumps({"type": "system", "subtype": "init", "session_id": sid,
+                  "model": {"sonnet": "claude-sonnet-5-5", "opus": "claude-opus-5-5"}.get(model, "claude-standard-1")}))
 if mode.get("compact"):
     print(json.dumps({"type": "system", "subtype": "compact_boundary", "session_id": sid, "timestamp": "2026-12-04T10:00:00Z"}))
 out = {k: v for k, v in mode.items() if k in ("ergebnis", "text", "wahl")}
@@ -182,7 +184,7 @@ class Board(unittest.TestCase):
         con.executescript("""
             CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, body TEXT, assignee TEXT, status TEXT,
                 workspace_kind TEXT DEFAULT 'scratch', workspace_path TEXT, block_kind TEXT, unblocked INTEGER DEFAULT 0,
-                result TEXT, claim_ttl INTEGER, current_run_id INTEGER);
+                result TEXT, claim_ttl INTEGER, current_run_id INTEGER, model_override TEXT);
             CREATE TABLE task_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT, status TEXT, outcome TEXT,
                 summary TEXT, metadata TEXT, started_at INTEGER, ended_at INTEGER);
             CREATE TABLE task_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT, author TEXT, body TEXT, created_at INTEGER);
@@ -204,8 +206,9 @@ class Board(unittest.TestCase):
     def card(self, tid="t_1", body="Baue ein Weltraumspiel.", status="ready", assignee="claude", **cols):
         con = sqlite3.connect(self.db)
         with con:
-            con.execute("INSERT INTO tasks (id, title, body, assignee, status, workspace_kind, workspace_path) VALUES (?,?,?,?,?,?,?)",
-                        (tid, "Weltraumspiel", body, assignee, status, cols.get("kind", "scratch"), cols.get("path")))
+            con.execute("INSERT INTO tasks (id, title, body, assignee, status, workspace_kind, workspace_path, model_override) "
+                        "VALUES (?,?,?,?,?,?,?,?)", (tid, "Weltraumspiel", body, assignee, status, cols.get("kind", "scratch"),
+                                                     cols.get("path"), cols.get("model")))
         con.close()
 
     def say(self, *answers):
@@ -264,6 +267,26 @@ class Lane(Board):
         self.assertEqual(meta["ergebnis"], "fertig")
         # the window at the last model call: 4 + 30000 + 500 + 30; the largest model window
         self.assertEqual(meta["kontext"], {"benutzt": 30534, "fenster": 200000, "verdichtet_um": None})
+
+    def test_the_cards_model_picks_claudes_model_and_the_run_says_which_answered(self):
+        # owner 2026-12-06: Sonnet and Opus as references in the model test; claude stays Claude Code's default
+        for tid, model, flag, answered in (("t_1", None, None, "claude-standard-1"), ("t_2", "claude", None, "claude-standard-1"),
+                                           ("t_3", "claude-sonnet", "sonnet", "claude-sonnet-5-5"),
+                                           ("t_4", "claude-opus", "opus", "claude-opus-5-5"),
+                                           ("t_5", "qwen4-35b-a3b", None, "claude-standard-1")):
+            self.card(tid, model=model)
+            self.assertEqual(lane.tick(self.cfg), "fertig", tid)
+            argv = self.claude_calls()[-1]["argv"]
+            self.assertEqual(argv[argv.index("--model") + 1] if "--model" in argv else None, flag, tid)
+            self.assertEqual(self.runs(tid)[0]["metadata"]["modell"], answered, tid)
+
+    def test_claude_argv_per_model(self):
+        for model, want in ((None, None), ("claude", None), ("claude-sonnet", ["--model", "sonnet"]),
+                            ("claude-opus", ["--model", "opus"]), ("claude-haiku", None)):
+            argv = lane.claude_argv(self.cfg, "s-1", False, None, model)
+            got = argv[argv.index("--model"):argv.index("--model") + 2] if "--model" in argv else None
+            self.assertEqual(got, want, model)
+            self.assertEqual(argv[:2], [self.cfg["claude"], "-p"])
 
     def test_a_question_blocks_with_its_choices_and_the_answer_resumes_the_same_session(self):
         # Ablauf L-92: chatting with the card

@@ -526,6 +526,72 @@ class FruehHalt(Base):
             self.assertIsNone(erg["abbruch"], enden)
 
 
+class AgentClaude(Base):
+    """claude, claude-sonnet, claude-opus (owner 2026-12-06): the Claude lane, no llama, no lease; the card names
+    the model for the lane's --model (claude: none, the lane's default), the run says which answered"""
+
+    def setUp(self):
+        super().setUp()
+        brett = Path(os.environ["HERMES_KANBAN_HOME"]) / "kanban" / "boards" / "haus"
+        brett.mkdir(parents=True)
+        (brett / "board.json").write_text("{}")
+        os.environ["WERKSTATT_MODELLTEST_TAKT"] = "0"
+        self.addCleanup(os.environ.pop, "WERKSTATT_MODELLTEST_TAKT", None)
+        self.created, self.answered = [], {}
+        test = self
+
+        def hermes(brett_, args, check=True, timeout=120):
+            if args[0] == "create":
+                test.created.append(args)
+                return json.dumps({"id": "t_%d" % len(test.created)})
+            if args[0] == "show":
+                run = {"started_at": 1, "ended_at": 2, "outcome": "completed",
+                       "metadata": {"sitzung": "s", "modell": test.answered.get(brett_.modell)}}
+                return json.dumps({"task": {"status": "done"}, "runs": [run], "comments": []})
+            return ""
+        for name, val in (("hermes", hermes),):
+            orig = getattr(mt.agent.Brett, name)
+            setattr(mt.agent.Brett, name, val)
+            self.addCleanup(setattr, mt.agent.Brett, name, orig)
+        for name in ("katalog", "Lease"):   # neither llama nor the GPU lease is asked
+            orig = getattr(mt, name)
+            setattr(mt, name, lambda *a, **k: self.fail("llama or the lease was asked for a Claude run"))
+            self.addCleanup(setattr, mt, name, orig)
+        pal, orig = task("basis", "pal"), mt.aufgaben
+        mt.aufgaben = lambda s: [pal] if s == "basis" else []
+        self.addCleanup(setattr, mt, "aufgaben", orig)
+
+    def run_claude(self, modell):
+        return mt.lauf({}, modell, ["basis"], None, say=self.out.append, sleep=lambda s: None, n=1, modus="agent")
+
+    def test_each_claude_model_is_the_claude_lane_with_its_model_and_its_own_row(self):
+        self.answered = {"claude": "claude-standard-1", "claude-sonnet": "claude-sonnet-5-5", "claude-opus": "claude-opus-5-5"}
+        for modell, karte in (("claude", None), ("claude-sonnet", "claude-sonnet"), ("claude-opus", "claude-opus")):
+            erg = self.run_claude(modell)
+            args = self.created[-1]
+            self.assertEqual(args[args.index("--assignee") + 1], "claude", modell)
+            self.assertEqual(args[args.index("--model") + 1] if "--model" in args else None, karte, modell)
+            t = erg["aufgaben"][0]
+            self.assertIsNone(t.get("fehler"), t)
+            self.assertEqual(t["served"], self.answered[modell])
+            self.assertIn(modell, erg["harness"])
+            self.assertIsNone(erg["lease"])
+        text = mt.vergleich("basis", say=self.out.append)
+        for modell in ("claude", "claude-sonnet", "claude-opus"):
+            self.assertRegex(text, r"\| \d \| %s \| [^|]+ \| agent \|" % re.escape(modell))
+
+    def test_another_claude_answering_is_an_error(self):
+        self.answered = {"claude-opus": "claude-sonnet-5-5"}
+        t = self.run_claude("claude-opus")["aufgaben"][0]
+        self.assertIn("geantwortet hat claude-sonnet-5-5, nicht claude-opus", t["fehler"])
+
+    def test_a_claude_model_is_refused_one_request_at_a_time(self):
+        mt.katalog = lambda env: [{"id": "haus-m"}]   # one request each goes to llama, which has no Claude
+        with self.assertRaises(mt.Abgelehnt) as e:
+            mt.lauf({}, "claude-sonnet", ["basis"], False, say=self.out.append, n=1, modus="einmal")
+        self.assertIn("nur agentisch", str(e.exception))
+
+
 class Judge(Base):
     def test_the_judge_sees_no_model_name_and_its_verdict_is_kept(self):
         erg = self.run_model(Fake(), "gross-m", suiten=("real",))

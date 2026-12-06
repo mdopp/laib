@@ -22,7 +22,8 @@ What it holds:
 - Erledigt (owner 2026-12-06): the board answers with done cards and with
   archived ones whose last change is at most 14 days old, never older ones;
 - a card's model (owner 2026-12-05): only one llama lists now, or claude
-  (the other lane); an unknown one, or any while llama is silent, is a
+  (the other lane), or claude-sonnet / claude-opus (that lane, the model
+  kept for its `--model`; owner 2026-12-06); an unknown one, or any while llama is silent, is a
   German sentence and changes nothing.
 
 BRETT_PROBEN=<dir> writes the answers of the round trip there: Homes pins
@@ -342,12 +343,18 @@ class Tuer(unittest.TestCase):
         self.assertEqual((r.json()["task"]["model_override"], r.json()["task"]["assignee"]), (None, "claude"))
         r = self.model(tid, "gemma-4-12b")   # a model of the box takes the card back from the claude lane
         self.assertEqual((r.json()["task"]["model_override"], r.json()["task"]["assignee"]), ("gemma-4-12b", "qwen"))
+        for m in ("claude-sonnet", "claude-opus"):   # the Claude lane, its model kept for `claude -p --model`
+            r = self.model(tid, m)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual((r.json()["task"]["model_override"], r.json()["task"]["assignee"]), (m, "claude"))
+        r = self.model(tid, "claude")        # back to Claude Code's default: the override cleared
+        self.assertEqual((r.json()["task"]["model_override"], r.json()["task"]["assignee"]), (None, "claude"))
 
     def test_a_model_llama_does_not_list_is_refused_in_words(self):
         # Ablauf L-97
         self.with_llama("qwen3.6-35b-a3b", "qwen4-35b-a3b")
         tid = self.card()
-        for m in ("gpt-5", "Qwen3.6-35B-A3B-UD-IQ3_XXS", "default", "qwen", " "):
+        for m in ("gpt-5", "Qwen3.6-35B-A3B-UD-IQ3_XXS", "default", "qwen", " ", "claude-haiku", "claude-sonnet-5-5", "Claude-Opus"):
             r = self.model(tid, m)
             self.assertEqual(r.status_code, 422, (m, r.text))
         r = self.model(tid, "gpt-5")

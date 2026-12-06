@@ -23,6 +23,7 @@ local models (owner 2026-12-05), which changes nothing on the box.
       the box's local models, tested the same way any time and compared
       (/opt/werkstatt/modelltest; guide/modelltest.md). agent (default):
       each task a card on the Auftragsbrett, worked by the model's lane;
+      claude, claude-sonnet, claude-opus: the Claude lane as a reference;
       einmal: one request per task, the test holds the GPU lease.
 
 The addresses and keys are in WERKSTATT_DIENSTE (/run/laib/dienste.json,
