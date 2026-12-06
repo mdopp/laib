@@ -6,7 +6,8 @@ a foreign preset refused without a lease, a named holder, 409 with the holder na
 catalogue marked, exclusive, release by holder). The pre-start hook
 writes the router's `presets.ini` from `presets.json` before every start
 (the router reads it only then, #512); the post-deploy hook fetches every
-preset's weights idempotently. The broker and the expiry unit of the
+preset's weights idempotently (`laden.py`), for eight of its ten minutes,
+and `llama-laden.timer` finishes what is left (see *Downloads* below). The broker and the expiry unit of the
 old script are gone: the sidecar is a long-running process and expires
 leases itself. What the GPU box must still confirm (issue #18): llama-server's
 router flags (`--models-preset`), speculative decoding active, the voice
@@ -17,7 +18,7 @@ units reading `voice-device.env`, and the 1.3 s turn.
 | solarisbay today | Laib |
 |---|---|
 | Pod YAML with `hostNetwork: true`, `nvidia.com/gpu` limit, GPU Quadlet fallback written by the hook | `llama.container` with `AddDevice=nvidia.com/gpu=all`; `hostNetwork: true` in laib.yml and the carve-out in `box.yml` |
-| `post-deploy.py download_model / ensure_preset_weights` | `post-deploy` hook: idempotent download of the preset files into `${DATA_DIR}/llama/models` |
+| `post-deploy.py download_model / ensure_preset_weights` | `laden.py`, from the `post-deploy` hook and `llama-laden.service`: idempotent, resumable download of the preset files into `${DATA_DIR}/llama/models` |
 | `write_presets`, `render_presets` | `presets.json` next to the units, rendered by the `pre-start` hook into the router's models directory before the router starts (#512) |
 | `proxy_run`, `make_proxy_server`, `allowed_presets`, `canonical_mode` | `laib-lease` in `llama-lease.container` (ADR 0027): the policy proxy on `PORT` |
 | `lease_acquire / lease_release / schedule_expiry`, the broker units and `gpu_lease_request.json` | the same `laib-lease`: `POST/GET/DELETE /api/model-lease` with Laib's lease contract (ADR 0011, amendment 2026-10-14); no broker, consumers speak HTTP |
@@ -127,6 +128,8 @@ foundry-chronicle. All address `127.0.0.1:<PORT>` from host services and
 | `gemma-4-12b` | `gemma-4-12B-it-Q4_0.gguf` (7.2 GB) + drafter + mmproj | `shared` | reads images |
 | `qwen3.8-27b` | `Qwen3.8-27B-UD-IQ3_XXS.gguf` + MTP drafter | `full` | the Werkstatt's coding model |
 | `qwen4-35b-a3b` | `UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-0000{1,2}-of-00002.gguf` (11.9 + 11.5 GB) | `full` | **test only**, to measure against the household model |
+| `qwen4-q3` | `UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-0000{1,2}-of-00002.gguf` (17.2 + 11.5 GB) | `full` | **test only**, `nCpuMoe 20`; measured half as fast as Q2 |
+| `qwen4-q4` | `UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-0000{1,2}-of-00002.gguf` (20.5 + 11.5 GB) | `full` | **test only**, `nCpuMoe 22`; not measured yet |
 
 `qwen4-35b-a3b` (Qwen 4 35B-A3B, Apache 2.0) is on the box to be compared,
 not to replace the household model: a holder takes the `full` window for
@@ -175,6 +178,42 @@ Whisper stops meanwhile), run `measure.py --model qwen4-35b-a3b --tokens
 90000 --runs 2 --gen 256 --label …`, and give the lease back (`DELETE`
 with `{"holder":"messung"}`). Where `journalctl` is missing (the
 Werkstatt) it prints the numbers without the log's buffer sizes.
+
+**Qwen 4 at Q3 and Q4 (owner 2026-12-05, 2026-12-06).** Qwen 4 is said
+to suffer from strong quantisation, and its experts can sit in RAM, so the
+larger quants are on the box to be measured against Q2. Every quant up to
+Q4_K_XL carries the same n-gram table as its second file (IQ4_NL, 11.5 GB,
+on the CPU); only the first file grows. Per expert layer (from the GGUF
+headers): Q2 0.216 GB, Q3 0.321 GB, Q4 (IQ4_XS) 0.436 GB. On the card
+there is room for about 11 GB of weights next to the 98304 window (Q2
+with `nCpuMoe 4`: 11.0 GB, Q3 with 20: 10.8 GB, both loaded and
+answered). Q4 with 22 leaves 10.9 GB on the card and 9.6 GB of experts
+in RAM; with the n-gram table that is about 21 GB of mapped weights,
+more than the ~17 GB the box's other services leave free. The experts are
+read for every token and stay in the page cache; the table is read a few
+rows per token, and what does not fit is read again from the NVMe on
+demand. So Q4 loads, but it is the tightest preset here: the estimate is
+20–25 tokens/s writing and 300–450 tokens/s reading while RAM holds, less
+under memory pressure (`laib auslastung`: swap). Not measured; `measure.py
+--model qwen4-q4` is the answer, and a lower `nCpuMoe` is faster if the
+card holds it.
+
+## Downloads
+
+A hook has ten minutes (`internal/apply` `runHook`), and a large preset
+does not come in that time: Qwen 4 Q4 is 32 GB, at the box's ~12 MB/s 45
+minutes (#733 and #734 were killed at ten minutes and rolled back).
+`laden.py` therefore runs twice: from `post-deploy` with
+`LLAMA_DOWNLOAD_BUDGET_SECONDS` (480), and from `llama-laden.service`, a
+oneshot its timer fires every 30 minutes, in llama's own pinned image, with
+no budget. A file is streamed to `.part`, renamed only when it has every
+byte the hub announced, and a `.part` left behind is resumed with a Range
+request. One run at a time (`models/.laden.lock`). The hook is red when a
+download fails or when the household model or the embedding model did not
+come in time; another preset simply waits for the timer, and until its last
+file is renamed the router refuses to load it (`laib logs llama --grep
+download` shows how far it is). Before a test with a new preset, wait for
+the line `weights for … presets complete: True`.
 
 ## Images (#697)
 

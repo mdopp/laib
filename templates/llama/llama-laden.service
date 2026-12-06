@@ -1,0 +1,17 @@
+# The weights that did not come within a hook's ten minutes: post-deploy
+# stops after its budget and leaves the rest here (a large preset, Qwen 4's
+# 32 GB at the box's ~12 MB/s, takes 45 minutes; #733, #734). The same
+# script, fed on stdin, in llama's own pinned image (it has python3), with
+# no budget: it resumes every .part where it stopped and renames a file only
+# when it has every byte. Its timer fires it every 30 minutes; with every
+# file there, a run is a few stats and no request. A failed download
+# fails this unit, which only helps llama: the router keeps running.
+[Unit]
+Description=Sprachmodell: fehlende Modelldateien fertig herunterladen
+After=network-online.target
+
+[Service]
+Type=oneshot
+StandardInput=file:%h/.config/containers/systemd/llama/laden.py
+ExecStart=/usr/bin/podman run --rm -i --name llama-laden --security-opt label=disable --entrypoint python3 -e LAIB_DATA_DIR=${DATA_DIR} -e LLAMA_DOWNLOAD_BUDGET_SECONDS=0 -e LLAMA_PRESETS=${DATA_DIR}/llama/presets/presets.json -v ${DATA_DIR}/llama:${DATA_DIR}/llama ${IMAGE} -
+TimeoutStartSec=6h
