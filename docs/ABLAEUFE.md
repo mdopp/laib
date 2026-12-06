@@ -556,3 +556,8 @@ Und das Hausmodell antwortet gleich, ohne auf die Grafikkarte zu warten: es frag
 Und erst „Los“ (in der App neben dem Eingabefeld, oder „Los“ als Antwort im Chat des Boten) gibt die Karte ihrem Arbeiter; sein Auftrag ist der Brief mit den Anhängen, das Gespräch bleibt zum Nachlesen.
 Und „Anhalten“ auf einer laufenden oder fragenden Karte holt sie in die Besprechung zurück: der Arbeiter hört auf, die Karte ist wieder frei, die Grafikkarte auch, und nichts wird als gescheitert vermerkt.
 Und wer sofort will, hält in der App den Senden-Knopf lange oder schreibt „Auftrag sofort: …“.
+
+### L-102 Erledigte Aufträge bleiben unter „Erledigt“ zu sehen
+Wenn eine Karte auf dem Auftragsbrett fertig ist oder archiviert wurde – auch eine Karte des Modelltests, den die Werkstatt nach der Bewertung archiviert –,
+Dann steht sie in der Homes-App unter der eingeklappten Zeile „Erledigt (n)“, die neueste zuerst.
+Und eine archivierte Karte bleibt dort, bis sich 14 Tage lang nichts mehr an ihr geändert hat; danach liefert die Tür des Boten sie nicht mehr, damit die Liste klein bleibt.
