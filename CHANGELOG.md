@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.56.0](https://github.com/mdopp/laib/compare/v2.55.0...v2.56.0) (2026-12-06)
+
+
+### Features
+
+* **inbox,werkstatt:** one wish, one card — approving a new page merges its PR and installs it, at home first ([#1332](https://github.com/mdopp/laib/issues/1332), [#1336](https://github.com/mdopp/laib/issues/1336)) ([#1382](https://github.com/mdopp/laib/issues/1382)) ([cc93286](https://github.com/mdopp/laib/commit/cc93286888e47423586ce71812bcdbde7eddee28))
+
 ## [2.55.0](https://github.com/mdopp/laib/compare/v2.54.0...v2.55.0) (2026-12-06)
 
 
