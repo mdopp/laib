@@ -22,6 +22,8 @@ jobs:
       - run: |
           podman --version
           loginctl enable-linger "$(id -un)" || sudo loginctl enable-linger "$(id -un)" || true
+      - name: unprivileged user namespaces, as on Fedora CoreOS (the model test's sandbox in the image)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - run: scripts/boot-werkstatt.sh
         env:
           XDG_RUNTIME_DIR: /run/user/1001

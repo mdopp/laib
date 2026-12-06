@@ -441,10 +441,41 @@ hand. Measured in the code, not in a prompt:
   hand's tools/list is refused in German before anything is called; the
   kernel refuses it too.
 
-What stays open, said plainly: `werkstatt modelltest` runs a worker's
-answer as dev to score it (the owner's own run, on test tasks); the
-board's folder is written by the Bote, the workers and dev alike (data,
-not code dev runs); a worker holds a GitHub token that can push branches
+- **A worker's answer is scored, never run as dev** (the open point of
+  the first cut, closed the same day): what `werkstatt modelltest`
+  executes of a worker's result — its Python (the code tasks and the
+  given programs to fix), its SQL, its game page in the headless Chromium
+  (`spiel.mjs`), alike for a new run, `bewerten` of stored runs, `import`
+  and `spiel <datei>` — goes through one helper, the sandbox
+  (`werkstatt/modelltest/sandkasten.py`). The entrypoint starts it as
+  arbeiter (emptied environment, no supplementary group, setpriv); dev
+  hands it a job on a socket in arbeiter's 0750 `/run/sandkasten`. Each
+  job gets a cell inside arbeiter's rights: new user, network, mount and
+  PID namespaces (no network, not even loopback), a root of its own with
+  `/usr`, `/etc`, `/opt` read-only, a fresh `/tmp`, the job's folder the
+  one place it writes, none of `/home`, `/workspace`, `/run`, the board;
+  every capability dropped, an empty environment, a time limit that kills
+  the namespace. No sandbox: „nicht gemessen“ (no score), never a
+  fallback to dev. dev only reads an answer as data (parsed, matched,
+  handed to the judge as text, which has no tools), and reads a card's
+  result file only as a regular file, never through a link a worker left
+  in the board's folder; the files dev writes there (the public check,
+  the card's frame) are created anew, a link in their place removed, not
+  followed. Proven in CI (`werkstatt/tests/test_modelltest.py`, class
+  `Sandbox`: an answer that reads a token file or writes the home scores
+  that case red, and the same code outside the cell does read it; no
+  network, no environment; SQL that ATTACHes a file; no sandbox → no
+  score and nothing ran) and in the image (`scripts/boot-werkstatt.sh`:
+  the sandbox runs as arbeiter, and dev's scorer, on an answer that reads
+  the werkstatt token, sees the cell's uid be arbeiter's and the token
+  not there). What the cell still sees: the container's `/proc` (podman's
+  masked paths forbid a new one), so the environment of another process
+  of arbeiter, as a worker sees it itself.
+
+What stays open, said plainly: the board's folder is written by the Bote,
+the workers and dev alike (data, not code dev runs; dev's own reads and
+writes there do not follow a link, but a worker that swaps a parent
+folder of a card between two of dev's steps is not ruled out); a worker holds a GitHub token that can push branches
 (a merge to main still needs green checks, and a release reaches the box
 only through a template update the owner approves). Proven in CI: the
 hand's tools/list and refusals (`cmd/laib/arbeiter1402_test.go`), the

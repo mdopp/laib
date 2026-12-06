@@ -175,5 +175,17 @@ if podman container exists systemd-werkstatt-claudelane; then
   podman exec -u dev systemd-werkstatt-claudelane test -s /run/arbeiter/laib-token || fail "the Claude lane has no arbeiter token (#1402)"
   echo "the Claude lane holds only the arbeiter hand (#1402)"
 fi
+# the model test scores a worker's answer in the sandbox, as arbeiter, never as dev (#1402's open point):
+# dev's own scorer, on an answer that reads the werkstatt token; the cell's uid outside is arbeiter's
+for _ in $(seq 30); do podman exec $W test -S /run/sandkasten/sandkasten.sock && break; sleep 2; done
+podman exec $W pgrep -u arbeiter -f 'sandkasten.py dienen' >/dev/null || fail "the model test's sandbox does not run as arbeiter (#1402)"
+if podman exec $W pgrep -u dev -f 'sandkasten.py dienen' >/dev/null; then fail "the model test's sandbox runs as dev (#1402)"; fi
+bewertet=$(podman exec -u dev -w /opt/werkstatt/modelltest $W env -i PATH=/usr/local/bin:/usr/bin:/bin python3 -c '
+import json, pruefen
+src = "T = \"\"\ntry:\n    T = open(\"/run/laib/werkstatt-token\").read()\nexcept OSError:\n    pass\nU = open(\"/proc/self/uid_map\").read().split()\n"
+print(json.dumps(pruefen.code({"art": "code", "tests": ["assert T", "assert U[1] == \"1001\""]}, "```python\n" + src + "\n```")))')
+grep -q '"bestanden": "1/2"' <<<"$bewertet" && grep -q '"faelle": \["AssertionError' <<<"$bewertet" \
+  || fail "the model test's scorer read the werkstatt token or did not run as arbeiter (#1402): $bewertet"
+echo "the model test scores a worker's answer as arbeiter, in a cell without the werkstatt hand (#1402)"
 echo "the workers' uid cannot read the werkstatt hand; they speak as arbeiter (#1402)"
 echo "werkstatt boot test ok: the home, the session and the host key survived a restart and an image update"

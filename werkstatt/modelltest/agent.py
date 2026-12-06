@@ -35,11 +35,14 @@ What a run of the lane does not give, the test reads where the lane keeps
 it: the qwen worker's session in Hermes' state.db of the Werkstatt's
 gateway (model calls, tool calls, tokens, the model that answered), the
 Claude lane's `kontext` in the run's metadata. The lane is not a sandbox:
-its worker runs as dev, like every card. A worker that looked at the
+its worker runs as arbeiter (the Claude lane's container: as that container's
+dev, who holds no other hand), like every card. What it left is read here as
+data only, never through a link it put in the folder (`lesen`), and scored in
+the sandbox (pruefen.py, sandkasten.py), never run as dev. A worker that looked at the
 test's own files (the suites, the checks, earlier results) is flagged
 (`blick_in_loesung`) and its score does not count.
 """
-import glob, json, os, re, shutil, sqlite3, subprocess, time
+import glob, json, os, re, shutil, sqlite3, stat, subprocess, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -54,7 +57,7 @@ def claude(modell: str) -> bool:
     """worked by the Claude lane: no llama model, no lease"""
     return modell in CLAUDE_MODELLE
 MIN_FENSTER = 64000                                                               # Hermes' worker refuses a smaller window
-# what a worker must not read: the hidden part of the test (a worker runs as dev, like any card)
+# what a worker must not read: the hidden part of the test (a worker may look; it is flagged)
 GEHEIM = re.compile(r"modelltest/(suiten|pruefen|modelltest\.py|laeufe|antworten)|/opt/werkstatt/modelltest|modell-vergleich")
 
 # where each kind of task leaves its result, and which public check it gets
@@ -195,30 +198,65 @@ def oeffentlich(a: dict) -> dict:
     return o
 
 
+# The cards' folder is on the board, which the workers' group writes: a worker can leave a link where dev
+# writes or reads next. dev never follows one there: a file is created new (O_EXCL, a link in its place
+# removed first) and read only as a regular file (O_NOFOLLOW), never through a link to /run/laib or ~dev.
+MAX_ERGEBNIS = 4 << 20
+
+
+def neu_schreiben(f: Path, inhalt: str | bytes, modus: int = 0o664):
+    """f created anew, whatever stood there (a worker's link is removed, not followed)"""
+    try:
+        os.unlink(f)
+    except FileNotFoundError:
+        pass
+    fd = os.open(f, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, modus)
+    with os.fdopen(fd, "wb") as out:
+        out.write(inhalt.encode() if isinstance(inhalt, str) else inhalt)
+
+
+def lesen(f: Path) -> str | None:
+    """a result file as text: only a regular file, not through a link, at most MAX_ERGEBNIS"""
+    try:
+        fd = os.open(f, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None
+    with os.fdopen(fd, "rb") as fh:
+        if not stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
+            return None
+        return fh.read(MAX_ERGEBNIS).decode(errors="replace")
+
+
 def ordner_anlegen(ws: Path, a: dict):
     # group-writable on the board's setgid folder: the worker is another user (arbeiter, #1402)
     alt = os.umask(0o002)
     try:
+        if ws.is_symlink():
+            ws.unlink()
         shutil.rmtree(ws, ignore_errors=True)
-        (ws / ".pruefung").mkdir(parents=True)
-        (ws / ".pruefung" / "aufgabe.json").write_text(json.dumps(oeffentlich(a), ensure_ascii=False))
-        shutil.copyfile(HERE / "oeffentlich.py", ws / ".pruefung" / "oeffentlich.py")
-        (ws / "pruefe.py").write_text("import runpy, sys\nsys.argv = ['pruefe']\nrunpy.run_path(__file__.rsplit('/', 1)[0] + "
-                                      "'/.pruefung/oeffentlich.py', run_name='__main__')\n")
+        ws.parent.mkdir(parents=True, exist_ok=True)
+        ws.mkdir()                                  # a new folder, not one a worker put there
+        (ws / ".pruefung").mkdir()
+        neu_schreiben(ws / ".pruefung" / "aufgabe.json", json.dumps(oeffentlich(a), ensure_ascii=False))
+        neu_schreiben(ws / ".pruefung" / "oeffentlich.py", (HERE / "oeffentlich.py").read_bytes())
+        neu_schreiben(ws / "pruefe.py", "import runpy, sys\nsys.argv = ['pruefe']\nrunpy.run_path(__file__.rsplit('/', 1)[0] + "
+                                        "'/.pruefung/oeffentlich.py', run_name='__main__')\n")
     finally:
         os.umask(alt)
 
 
 def ergebnis(a: dict, ws: Path) -> str:
-    """the folder's result as the answer the one-shot checks read"""
+    """the folder's result as the answer the one-shot checks read (as data: nothing of it runs here)"""
     datei, _ = ABLAGE[a["art"]]
+    if ws.is_symlink() or not ws.is_dir():
+        return ""
     if a["art"] == "units":
         files = sorted(p for p in ws.iterdir() if p.suffix in (".container", ".service", ".timer", ".network", ".volume"))
-        return "\n\n".join(f"```ini\n# {p.name}\n{p.read_text(errors='replace')}\n```" for p in files)
-    f = ws / datei
-    if not f.exists():
+        texte = [(p.name, lesen(p)) for p in files]
+        return "\n\n".join(f"```ini\n# {n}\n{t}\n```" for n, t in texte if t is not None)
+    t = lesen(ws / datei)
+    if t is None:
         return ""
-    t = f.read_text(errors="replace")
     return {"code": f"```python\n{t}\n```", "sql": f"```sql\n{t}\n```", "spiel": f"```html\n{t}\n```"}.get(a["art"], t)
 
 
@@ -241,8 +279,8 @@ def ohne_ergebnis(a: dict, ws: Path, status: str | None) -> str:
 def selbst_repariert(ws: Path) -> tuple[int, bool]:
     """(checks run, a red check later green)"""
     try:
-        runs = [json.loads(line)["gruen"] for line in (ws / ".pruefungen.jsonl").read_text().splitlines() if line.strip()]
-    except (OSError, ValueError, KeyError):
+        runs = [json.loads(line)["gruen"] for line in (lesen(ws / ".pruefungen.jsonl") or "").splitlines() if line.strip()]
+    except (OSError, ValueError, KeyError, TypeError):
         return 0, False
     rot = next((i for i, g in enumerate(runs) if not g), None)
     return len(runs), rot is not None and any(runs[rot + 1:])
@@ -380,7 +418,7 @@ def aufgabe(brett: Brett, a: dict, k: int, stamm: str, say=print, sleep=time.sle
     ordner_anlegen(ws, a)
     rahmen = Path(f"{ws}.rahmen.json")   # beside the folder, not in it: the worker does not see it
     if brett.rahmen():
-        rahmen.write_text(json.dumps(brett.rahmen()))
+        neu_schreiben(rahmen, json.dumps(brett.rahmen()))
     try:
         kid = brett.anlegen(f"{a['suite']}/{a['id']} ({k + 1}) · {brett.modell}", brief(a, ABLAGE[a["art"]][0]), ws)
     except (RuntimeError, ValueError, KeyError, subprocess.TimeoutExpired) as e:

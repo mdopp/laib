@@ -189,6 +189,21 @@ if [ -d /werkstatt-wissen ]; then
   chown dev:dev /werkstatt-wissen && chmod 755 /werkstatt-wissen
 fi
 wissen
+# The model test's sandbox (werkstatt-sandkasten, #1402's open point): what a worker wrote (its Python,
+# its SQL, its game page in Chromium) is scored there, as arbeiter, never as dev, who holds /run/laib.
+# Started as arbeiter like the gateway, its environment emptied and no supplementary group (not the
+# board's): each job then gets a cell of its own (no network, no /home, /workspace or /run, a time
+# limit). dev reaches it on a socket in arbeiter's 0750 folder (dev is in the group arbeiter); without
+# it the test says „nicht gemessen“ and runs nothing as dev.
+if [ "${WERKSTATT_ROLE:-ssh}" = ssh ] && [ -f /opt/werkstatt/modelltest/sandkasten.py ]; then
+  mkdir -p /run/sandkasten && chown arbeiter:arbeiter /run/sandkasten && chmod 750 /run/sandkasten
+  (while true; do
+    env -i HOME=/tmp USER=arbeiter LOGNAME=arbeiter PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8 \
+      setpriv --reuid=arbeiter --regid=arbeiter --clear-groups --no-new-privs -- python3 -I /opt/werkstatt/modelltest/sandkasten.py dienen \
+      || echo "werkstatt: WARNING: the model test's sandbox ended, starting it again in 10s" >&2
+    sleep 10
+  done) &
+fi
 # Claude Code's Remote Control sessions, one per checkout with a CLAUDE.md
 # (#383, werkstatt-sessions): a pass now, then every WERKSTATT_SESSIONS_EVERY
 # seconds (0: only now), so a new checkout gets its session without a
