@@ -9,7 +9,9 @@ does; no Laib door), straight to `ready` (no Besprechung), bound to the
 model under test (the card's model field) and assigned to its lane: `qwen`
 for llama's models, whose worker werkstatt-brett-arbeiter takes and waits
 for the GPU lease itself, or `claude` (werkstatt-claudelane) for a
-reference run. The Werkstatt's gateway dispatches it like any card: one at
+reference run: `claude` with Claude Code's default, `claude-sonnet` or
+`claude-opus` with that model (the card's model field, the lane's
+`--model`; owner 2026-12-06). The Werkstatt's gateway dispatches it like any card: one at
 a time per lane, the lane's profile, its turns, its window. So the test
 measures exactly what a card gets, and the board, the lease and the lanes
 with it.
@@ -36,6 +38,12 @@ HERMES = os.environ.get("WERKSTATT_MODELLTEST_HERMES") or shutil.which("hermes")
 PREFIX = "Modelltest: "
 AUTOR = "modelltest"
 CLAUDE = "claude"                                                                 # the reference lane, no llama model
+CLAUDE_MODELLE = (CLAUDE, "claude-sonnet", "claude-opus")                         # its models (claudelane.py MODELLE)
+
+
+def claude(modell: str) -> bool:
+    """worked by the Claude lane: no llama model, no lease"""
+    return modell in CLAUDE_MODELLE
 MIN_FENSTER = 64000                                                               # Hermes' worker refuses a smaller window
 # what a worker must not read: the hidden part of the test (a worker runs as dev, like any card)
 GEHEIM = re.compile(r"modelltest/(suiten|pruefen|modelltest\.py|laeufe|antworten)|/opt/werkstatt/modelltest|modell-vergleich")
@@ -74,7 +82,7 @@ def harness(modell: str) -> str:
         v = subprocess.run([HERMES, "--version"], capture_output=True, text=True, timeout=60).stdout.strip().splitlines()[0]
     except (OSError, IndexError, subprocess.TimeoutExpired):
         v = "Hermes ?"
-    lane = "werkstatt-claudelane (Claude Code)" if modell == CLAUDE else "Profil qwen, werkstatt-brett-arbeiter"
+    lane = f"werkstatt-claudelane (Claude Code, {modell})" if claude(modell) else "Profil qwen, werkstatt-brett-arbeiter"
     home, board = brett_ort()
     return f"Auftragsbrett {home} ({board}), {v}; Spur {lane}; je Aufgabe eine Karte"
 
@@ -84,7 +92,7 @@ class Brett:
 
     def __init__(self, ordner: Path, modell: str):
         self.ordner, self.modell = ordner, modell
-        self.spur = CLAUDE if modell == CLAUDE else "qwen"
+        self.spur = CLAUDE if claude(modell) else "qwen"
         home, self.board = brett_ort()
         if not (Path(home) / "kanban" / "boards" / self.board / "board.json").exists():
             raise RuntimeError(f"Kein Auftragsbrett {self.board} in {home} (werkstatt-brett einrichten legt es an).")
@@ -117,7 +125,7 @@ class Brett:
         g = grenzen()
         args = ["create", PREFIX + titel, "--body", text, "--assignee", self.spur, "--workspace", f"dir:{ws}",
                 "--max-retries", "1", "--max-runtime", str(g["zeit_s"] + g["laden_s"]), "--created-by", AUTOR, "--priority", "-1"]
-        if self.spur != CLAUDE:
+        if self.modell != CLAUDE:   # claude: the lane's default, no model on the card
             args += ["--model", self.modell]
         self.offen = json.loads(self.hermes(args + ["--json"]))["id"]
         return self.offen
@@ -274,6 +282,8 @@ def bewerten_lauf(brett: Brett, status: str, d: dict, ws: Path) -> dict:
     rec.update({k: v for k, v in s.items() if k != "blick"})
     if isinstance(meta.get("kontext"), dict):
         rec["kontext"] = meta["kontext"]
+    if brett.spur == CLAUDE and meta.get("modell"):
+        rec["served"] = meta["modell"]                                  # the model that answered, from the lane's run
     letzte = " ".join(c.get("body") or "" for c in (d.get("comments") or [])[-3:])
     if status == "nicht_genommen":
         g = grenzen()
@@ -286,6 +296,9 @@ def bewerten_lauf(brett: Brett, status: str, d: dict, ws: Path) -> dict:
         rec["fehler"] = f"Der Arbeiter brach ab ({r['outcome']}): {(r.get('error') or '')[:200]}"
     elif brett.spur != CLAUDE and s.get("served") and s["served"] != brett.modell:
         rec["fehler"] = f"geantwortet hat {s['served']}, nicht {brett.modell}"
+    elif brett.spur == CLAUDE and brett.modell != CLAUDE and rec.get("served") \
+            and brett.modell.removeprefix("claude-") not in rec["served"]:
+        rec["fehler"] = f"geantwortet hat {rec['served']}, nicht {brett.modell}"
     elif brett.spur != CLAUDE and not s and status == "done":
         rec["hinweis"] = "die Sitzung des Arbeiters war nicht lesbar: Züge und Tokens fehlen"
     if s.get("blick"):

@@ -30,7 +30,9 @@ Hermes' own per-card `model_override`, which its dispatcher passes to the
 worker as `-m`. The door sets it only to a model in llama's current list
 (GET MODEL_URL/models, the proxy's catalogue, asked at each change) or to
 `claude`, which is the other lane: the override cleared, the card
-reassigned to `claude`; a model of the box puts a card of the claude lane
+reassigned to `claude`; `claude-sonnet` and `claude-opus` go to that lane
+too, kept as the override, which the Claude lane turns into `--model
+sonnet|opus` (owner 2026-12-06: Sonnet and Opus as references); a model of the box puts a card of the claude lane
 back on `qwen`. Anything else is refused with a German sentence (422);
 when llama does not answer, nothing changes (503). A new card still names
 no model: its worker starts on the lane's own and writes it on the card.
@@ -57,7 +59,7 @@ scoring (werkstatt modelltest): without this a finished card vanished at once.
 Everything else is 404: no delete, no dispatch, no terminate, no boards,
 no config, no profiles, no WebSocket. The board is always `haus`; a
 request naming another is refused (403). A body field the route does not
-name is refused (422): no workspace path, no skills, no model but llama's or claude,
+name is refused (422): no workspace path, no skills, no model but llama's or claude(-sonnet|-opus),
 no author but „du“ (and „hausmodell“ in Besprechung). The bearer is BRETT_KEY (the template's secret
 BOTE_BRETT_KEY, generated on add). The door never dispatches: Hermes'
 dispatcher is the Werkstatt gateway's.
@@ -210,18 +212,22 @@ def patch(task_id: str, want: Union[Unblock, SetModel, Brief]):
     return unblock(task_id)
 
 
+CLAUDE_MODELS = ("claude", "claude-sonnet", "claude-opus")   # the Claude lane's (werkstatt/claudelane.py MODELLE)
+
+
 def set_model(task_id: str, model: str):
-    """The card's model: one of llama's, or claude (the other lane). Never a model llama does not list."""
+    """The card's model: one of llama's, or claude(-sonnet|-opus) (the other lane). Never a model llama does not list."""
     ids = box_models()
     if ids is None:
         raise HTTPException(status_code=503, detail="Die Modelle der Box sind gerade nicht zu sehen: das Sprachmodell "
                                                     "antwortet nicht. Es bleibt beim bisherigen; versuch es gleich noch einmal.")
-    if model != "claude" and model not in ids:
-        raise HTTPException(status_code=422, detail="Das Modell „%s“ hat die Box nicht. Sie hat: %s – oder Claude."
+    if model not in CLAUDE_MODELS and model not in ids:
+        raise HTTPException(status_code=422, detail="Das Modell „%s“ hat die Box nicht. Sie hat: %s – oder Claude "
+                                                    "(claude, claude-sonnet, claude-opus)."
                                                     % (model, ", ".join(ids) or "keines"))
     t = the_card(task_id)
-    lane = "claude" if model == "claude" else "qwen"
-    body = hermes.UpdateTaskBody(clear_model_override=True) if lane == "claude" else hermes.UpdateTaskBody(model_override=model)
+    lane = "claude" if model in CLAUDE_MODELS else "qwen"
+    body = hermes.UpdateTaskBody(clear_model_override=True) if model == "claude" else hermes.UpdateTaskBody(model_override=model)
     hermes.update_task(task_id, body, board=BOARD)
     if t.assignee != lane:
         hermes.reassign_task_endpoint(

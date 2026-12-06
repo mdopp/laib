@@ -534,7 +534,7 @@ Und Laib hat dabei nichts zu tun: Laib hat keinen Befehl für das Brett, und Hom
 Wenn ein Admin in der Homes-App oben auf einer Karte auf das Modell tippt,
 Dann sieht er jedes Modell, das das Sprachmodell der Box gerade anbietet, mit einer Zeile, wie viel es sich merken kann und ob es die Grafikkarte mit der Sprache teilt oder sie allein belegt, dazu Claude, das die Aufgabe aus dem Haus gibt; das jetzige ist abgehakt.
 Und ein Tipp stellt die Karte um, und die App sagt an Ort und Stelle, was das heißt.
-Und die Tür des Boten nimmt nur ein Modell an, das das Sprachmodell der Box gerade nennt, oder Claude, und nur auf dem Brett „haus“; alles andere lehnt sie mit einem deutschen Satz ab, und an der Karte ändert sich nichts.
+Und die Tür des Boten nimmt nur ein Modell an, das das Sprachmodell der Box gerade nennt, oder Claude (claude mit dem Standardmodell von Claude Code, claude-sonnet oder claude-opus mit diesem Modell, etwa für den Modelltest), und nur auf dem Brett „haus“; alles andere lehnt sie mit einem deutschen Satz ab, und an der Karte ändert sich nichts.
 Und hat die Box das Modell einer Karte nicht mehr, sagt die Karte das und fragt, mit welchem es weitergehen soll.
 Und das Gespräch mit dem Boten (Sprechen, Signal, die Stimme) bleibt beim Hausmodell: das Modell wählt man nur für eine Karte.
 

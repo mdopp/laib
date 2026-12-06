@@ -12,7 +12,7 @@ stays minimal (owner 2026-12-04), this changes nothing on the box.
       „Da wir agentisch arbeiten, sollte es den Modellen erlaubt sein zu
       testen und nachzubessern.“): each task is a card on the Auftragsbrett
       (agent.py), bound to the model and worked by its lane as any card
-      (`claude`: the Claude lane as a reference); the lane takes the GPU
+      (`claude`, `claude-sonnet`, `claude-opus`: the Claude lane as a reference); the lane takes the GPU
       lease itself. --modus einmal: one request per task to llama's OpenAI
       API (temperature 0.3, seeds 42, 43, …), --think an|aus; a model that
       is not the household's gets the GPU lease (holder modelltest) and
@@ -252,18 +252,19 @@ def lauf(env: dict, modell: str, suiten: list[str], think: bool | None, say=prin
          modus: str = "einmal") -> dict:
     """one model, every task n times, then the scores. einmal: one request per task, the test holds the GPU lease.
     agent: each task a card on the Auftragsbrett, worked by the model's lane, which takes the lease itself;
-    think is then the lane's (None), `claude` the Claude lane's reference run"""
-    alle = katalog(env) if modell != agent.CLAUDE or modus != "agent" else []
-    eintrag = {"id": modell, "lane": "claude"} if modell == agent.CLAUDE and modus == "agent" else \
+    think is then the lane's (None), `claude(-sonnet|-opus)` the Claude lane's reference run"""
+    ref = agent.claude(modell)
+    alle = katalog(env) if not ref or modus != "agent" else []
+    eintrag = {"id": modell, "lane": "claude"} if ref and modus == "agent" else \
         next((e for e in alle if e.get("id") == modell), None)
     if eintrag is None:
-        raise Abgelehnt(f"llama kennt kein Modell {modell}." + (" claude gibt es nur agentisch." if modell == agent.CLAUDE else ""))
+        raise Abgelehnt(f"llama kennt kein Modell {modell}." + (f" {modell} gibt es nur agentisch." if ref else ""))
     if modus == "agent" and think is not None:
         raise Abgelehnt("--think gibt es nur mit --modus einmal: agentisch denkt das Modell, wie die Spur es fragt.")
     if modus == "einmal" and think is None:
         think = False
     fenster = int(eintrag.get("ctx") or eintrag.get("context_length") or 0)
-    if modus == "agent" and modell != agent.CLAUDE and fenster < agent.MIN_FENSTER:
+    if modus == "agent" and not ref and fenster < agent.MIN_FENSTER:
         raise Abgelehnt(f"{modell} hat ein Fenster von {fenster} Tokens; Hermes' Arbeiter braucht mindestens "
                         f"{agent.MIN_FENSTER}. Agentisch nicht messbar, nur --modus einmal.")
     jetzt = datetime.now().astimezone()
@@ -281,7 +282,7 @@ def lauf(env: dict, modell: str, suiten: list[str], think: bool | None, say=prin
     lease = brett = None
     try:
         if modus == "agent":
-            say(f"{modell}: Karten auf dem Auftragsbrett, Spur {'claude' if modell == agent.CLAUDE else 'qwen'} "
+            say(f"{modell}: Karten auf dem Auftragsbrett, Spur {'claude' if ref else 'qwen'} "
                 "(sie nimmt die Grafikkarte selbst) …")
             try:
                 brett = agent.Brett(ablage() / "karten" / lid, modell)
@@ -320,7 +321,7 @@ def lauf(env: dict, modell: str, suiten: list[str], think: bool | None, say=prin
     finally:
         if brett:
             brett.wegraeumen()
-            if modell != agent.CLAUDE:   # the lane loaded it: the preset llama ran
+            if not ref:   # the lane loaded it: the preset llama ran
                 eintrag = next((e for e in katalog(env) if e.get("id") == modell), eintrag)
                 erg["preset"] = preset(eintrag)
         if lease:

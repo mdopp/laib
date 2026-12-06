@@ -9,6 +9,7 @@ changes nothing on the box.
 ```
 werkstatt modelltest run qwen4-35b-a3b gemma-4-12b --suite alle       # agentic, as cards
 werkstatt modelltest run claude --suite schwer --wiederholungen 1      # the Claude lane as a reference
+werkstatt modelltest run claude-sonnet claude-opus --suite schwer        # Sonnet and Opus as references
 werkstatt modelltest run qwen4-35b-a3b --modus einmal --think an       # one request per task
 werkstatt modelltest vergleich                 # table on screen, bericht.md + bericht.html
 werkstatt modelltest bewerten <lauf-id>        # score stored answers again with today's checks
@@ -33,7 +34,9 @@ real card on the Auftragsbrett (`/auftragsbrett`, board `haus`), put there
 with the Werkstatt's own `hermes kanban`, straight to work (no
 Besprechung), bound to the model under test (the card's model field) and
 assigned to its lane: `qwen` for llama's models, `claude` for the
-reference. The Werkstatt's gateway dispatches it like any card; the qwen
+reference (`claude` Claude Code's default, `claude-sonnet` and
+`claude-opus` that model via `claude -p --model`, each its own row in the
+table). The Werkstatt's gateway dispatches it like any card; the qwen
 lane's worker takes the GPU lease itself and waits while someone else
 holds it. So the test measures exactly what a card gets — the lane's
 profile, tools, turns and window — and the board, the lease and the lanes
