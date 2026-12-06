@@ -258,7 +258,8 @@ var NotifyHand = defaults.Hands["notify"] // inbox: the proposals it announces (
 // 0027): their containers call laib back with tokens of these hands.
 // Supplied like BoxHand to a policy.yml without them.
 // HaushaltHand and LeaseHand are the hands of Laib's own containers (ADR
-// 0027). They are fixed in code, never written to policy.yml: a policy.yml
+// 0027), ArbeiterHand the Werkstatt's workers' (#1402). They are fixed in
+// code, never written to policy.yml: a policy.yml
 // naming their newer verbs (pause, resume) would make a rollback to a laib
 // that does not know them refuse the whole policy. Load adds them.
 var (
@@ -267,6 +268,10 @@ var (
 	HaushaltHand = Hand{Ceiling: "propose", Verbs: []string{"propose", "aufgabe", "inbox"}, Paths: []string{"zuhause", "people.*.signal", "services/homes/values.yml:MODULE_AUS"}}
 	// laib-lease in its container: pauses and resumes the services a GPU window stops, notes a long one
 	LeaseHand = Hand{Ceiling: "apply", Verbs: []string{"status", "pause", "resume", "note"}}
+	// the Auftragsbrett's workers in the Werkstatt (ADR 0038, #1402): the lane qwen's and the Claude
+	// lane's. They read cards, repos and (#1400) the web, so they read the box and propose, nothing
+	// else: "wer ins Netz schaut, kann höchstens vorschlagen" (owner 2026-12-06)
+	ArbeiterHand = Hand{Ceiling: "propose", Verbs: []string{"status", "diag", "auslastung", "befunde", "plan", "inspect", "read", "look", "logs", "journal", "context", "state", "planned", "backups", "net", "inbox", "template", "version", "updates", "propose"}}
 )
 
 // Approval says who may approve a tier.

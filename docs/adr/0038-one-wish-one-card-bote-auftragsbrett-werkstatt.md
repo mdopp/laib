@@ -18,7 +18,9 @@ host the household's small pages live under.
   falling back (below, „Amendment 2026-12-05“). Amended 2026-12-05 again
   (Besprechung als Normalfall): every new card is first talked through
   with the household model and goes to work only on „Los“ (below,
-  „Amendment 2026-12-05: Besprechung“).
+  „Amendment 2026-12-05: Besprechung“). Amended 2026-12-06 (#1402): the
+  workers reach Laib only as the hand `arbeiter` (read and propose), the
+  lane qwen as its own user (below, „the workers read and propose“).
 - **Deciders:** the owner (mdopp), 2026-12-04: „Schlage vor, was wir
   anpassen müssen, damit solche Anforderungen einfach umzusetzen sind“
   (#1341), option „a“ for the Claude lane, one host with paths („kein
@@ -358,6 +360,69 @@ talked through before a worker takes the GPU or leaves the house with it.
   a comment's `author` „hausmodell“ on a triage card only. Laib gains
   nothing. Homes' unused `/napi/auftraege/{id}/arbeiter` went (the model
   switch covers it).
+
+### Amendment 2026-12-06: the workers read and propose, nothing else (#1402)
+
+The owner, 2026-12-06, before the workers get the web (#1400): „wer ins
+Netz schaut, kann höchstens vorschlagen“, and „Ja, leg los“. Until then a
+worker ran as dev, and dev could read `/run/laib/werkstatt-token`, whose
+hand gets a `claude` token per session: ceiling apply, no verb list. A
+card, a repo or a web page that steered a worker steered the box's big
+hand. Measured in the code, not in a prompt:
+
+- **A hand of its own, `arbeiter`**, ceiling propose, its verbs the reading
+  ones (status, diag, auslastung, befunde, plan, inspect, read, look,
+  logs, journal, context, state, planned, backups, net, inbox, template,
+  version, updates) and `propose` — no note, escalate or wish either. It
+  is fixed in code and supplied by Load (`state.ArbeiterHand`), as
+  haushalt's and lease's (ADR 0027): a box from before gets it with the
+  release, no policy.yml proposal, and a rollback to a laib without it
+  refuses the token (fail closed). Its token is the werkstatt template's
+  `LAIB_ARBEITER_TOKEN`, minted on apply (`mint: arbeiter`), never in a
+  repo, never printed. ADR 0032 holds for it as for pi: a private
+  service's inside only after a human's Einblick.
+- **The lane qwen runs as the user `arbeiter`** (uid 1001), not dev. Env
+  scrubbing alone is no boundary while the file is readable; a uid is.
+  The entrypoint empties the environment as root and switches with
+  `setpriv` (no new privileges), so no process of arbeiter ever held the
+  unit's variables. arbeiter is in the board's group (`brett`), not in
+  dev's; it cannot open `/run/laib` (dev's 0700 tmpfs: the werkstatt
+  hand, the sessions' claude tokens, the keys of `werkstatt messen` and
+  `automat`, the GitHub login), nor dev's home (0700). Its own tmpfs
+  `/run/arbeiter` holds its token, the model's values and the GitHub
+  token the Claude lane has too (for a worker's branch and pull request).
+  **What dev runs, a worker cannot write:** a git hook or config in a
+  checkout of `/workspace`, a go build cache or a pip wheel in `~/.cache`
+  would run in the owner's session with the werkstatt hand; so a worker
+  clones from `/workspace` (read only) into its card's folder, and a login
+  shell's caches are its user's own. dev is in arbeiter's group and reads
+  the workers' Hermes sessions (`werkstatt modelltest`).
+- **The Claude lane's container holds no werkstatt hand**: its unit hands
+  it `LAIB_ARBEITER_TOKEN` only, and the image writes the werkstatt token
+  only in the dev container's own role (an older unit's is ignored). Its
+  card's Claude reaches Laib through the same MCP entry and `laib`
+  command, as arbeiter. It no longer mounts dev's `/workspace` (the field
+  bug of 2026-12-06's mount for the model test: the model test's card
+  folders moved to the board, `/auftragsbrett/modelltest`) nor dev's cache
+  (its own `claudelane-cache`), for the reason above.
+- **`laib` picks the first token its user may read**: a hand file, then
+  the werkstatt hand's (the owner's sessions keep `claude`), then
+  `/run/arbeiter/laib-token`. As arbeiter, a verb that is not on the
+  hand's tools/list is refused in German before anything is called; the
+  kernel refuses it too.
+
+What stays open, said plainly: `werkstatt modelltest` runs a worker's
+answer as dev to score it (the owner's own run, on test tasks); the
+board's folder is written by the Bote, the workers and dev alike (data,
+not code dev runs); a worker holds a GitHub token that can push branches
+(a merge to main still needs green checks, and a release reaches the box
+only through a template update the owner approves). Proven in CI: the
+hand's tools/list and refusals (`cmd/laib/arbeiter1402_test.go`), the
+units, the entrypoint and the wrapper (`werkstatt/tests/test_arbeiter1402.py`),
+and in the image under systemd that the worker's uid cannot read the
+werkstatt token, dev's home or write a checkout, and that the gateway runs
+as arbeiter (`scripts/boot-werkstatt.sh`). On the box: after the release
+and the werkstatt template update.
 
 ## Consequences
 

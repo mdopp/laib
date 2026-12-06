@@ -437,7 +437,7 @@ class NotOnFamilyData(Board):
         self.assertEqual(lane.tick(self.cfg), "fertig")
         self.card("t_2", kind="dir", path=str(self.dir / "modelltest" / "laeufe"))
         self.assertEqual(lane.work(self.cfg, self.row("SELECT * FROM tasks WHERE id=?", "t_2")[0]), "abgelehnt")
-        self.assertEqual(lane.config_from_env({})["roots"][1], "/workspace/modelltest/karten")
+        self.assertEqual(lane.config_from_env({})["roots"][1], "/auftragsbrett/modelltest", "on the board, not dev's /workspace (#1402)")
 
     def test_a_model_test_folder_the_lane_does_not_see_is_refused_before_the_claim(self):
         # field bug 2026-12-06: the lane had no /workspace; the claim made an empty folder in its own layer and

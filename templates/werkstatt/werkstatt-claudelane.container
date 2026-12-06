@@ -9,24 +9,26 @@ Environment=CLAUDELANE_ENABLED=${CLAUDELANE_ENABLED}
 Environment=CLAUDELANE_MAX_RUN_S=${CLAUDELANE_MAX_RUN_S}
 Environment=HERMES_KANBAN_HOME=/auftragsbrett
 Environment=CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_TOKEN}
-# the werkstatt hand: each card's Claude session gets its own claude token with it (#380)
-Environment=LAIB_WERKSTATT_TOKEN=${WERKSTATT_TOKEN}
+# the workers' hand (#1402, owner 2026-12-06): a card's Claude reads the box and proposes, nothing
+# else. Never the werkstatt hand, which gets a claude token (apply): that is the owner's sessions'
+Environment=LAIB_ARBEITER_TOKEN=${ARBEITER_TOKEN}
 Environment=LAIB_MCP_URL=http://host.containers.internal:5900/mcp
 Environment=WERKSTATT_GIT_TOKEN=${GIT_TOKEN}
 # the owner's permission mode (#898): bypass runs every command, default only edits
 Environment=WERKSTATT_PERMISSION_MODE=${PERMISSION_MODE}
 # its own home: the cards' Claude sessions (resumed per card) and ~/.claude.json,
-# never the dev container's (one ~/.claude.json, one writer)
+# never the dev container's (one ~/.claude.json, one writer); its own caches too: a go build cache
+# or a pip wheel the lane wrote would run in the owner's sessions (#1402)
 Volume=${DATA_DIR}/werkstatt/claudelane:/home/dev:z
-Volume=${DATA_DIR}/werkstatt/cache:/home/dev/.cache:z
+Volume=${DATA_DIR}/werkstatt/claudelane-cache:/home/dev/.cache:z
 # the board (ADR 0038): the cards, their workspaces and attachments
 Volume=${DATA_DIR}/auftragsbrett:/auftragsbrett:z
-# the dev container's /workspace at the same path: the model test's card folders
-# (/workspace/modelltest/karten) are written there; without it a claim made an
-# empty folder in this container's own layer (field bug 2026-12-06)
-Volume=${DATA_DIR}/werkstatt/workspace:/workspace:z
-# this container's tokens, not a shared volume (#44)
+# not the dev container's /workspace (#1402): a hook or a config the lane wrote into a checkout
+# there would run as dev, with the werkstatt hand. The model test's card folders are on the board
+# (/auftragsbrett/modelltest), which this container mounts; a card clones what it works on
+# this container's tokens, not a shared volume (#44); the workers' hand in its own (#1402)
 Tmpfs=/run/laib
+Tmpfs=/run/arbeiter
 AutoUpdate=registry
 
 [Service]

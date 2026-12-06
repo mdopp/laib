@@ -315,7 +315,7 @@ def lauf(env: dict, modell: str, suiten: list[str], think: bool | None, say=prin
                 "(sie nimmt die Grafikkarte selbst)" + (f", Skill: {skill_name(skill)}" if skill else "")
                 + (f", Denken {denken_name(think)}" if think is not None else "") + " …")
             try:
-                brett = agent.Brett(ablage() / "karten" / lid, modell, skill=skill, denken=think)
+                brett = agent.Brett(agent.karten_ordner() / lid, modell, skill=skill, denken=think)
             except RuntimeError as e:
                 raise Abgelehnt(str(e)) from None
         elif not eintrag.get("household"):

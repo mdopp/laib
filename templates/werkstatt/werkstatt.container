@@ -21,6 +21,11 @@ Environment=MODEL_LEASE=${MODEL_LEASE}
 Environment=BRETT_PRESET=${BRETT_PRESET}
 Environment=HERMES_KANBAN_HOME=/auftragsbrett
 Environment=HERMES_KANBAN_BOARD=haus
+# the workers' hand (#1402): the lane qwen runs as arbeiter and reaches Laib only with this token
+# (read and propose), in arbeiter's own tmpfs; the werkstatt hand above stays dev's, the owner's
+# sessions'. The GitHub token is the one the Claude lane has, for a worker's branch and pull request
+Environment=LAIB_ARBEITER_TOKEN=${ARBEITER_TOKEN}
+Environment=WERKSTATT_ARBEITER_GIT_TOKEN=${GIT_TOKEN}
 # werkstatt messen and werkstatt automat (laib#1359, #1358): Homes' /intern/messen and the Bote's Automat
 # as this container reaches them, each with its own bearer; never through Laib. Empty without Homes or
 # the Bote, and then the command says so. This container's only: not the autoloop's, not the lane's
@@ -44,8 +49,9 @@ Volume=${DATA_DIR}/werkstatt/ssh-host-keys:/etc/ssh/keys:z
 Volume=${DATA_DIR}/auftragsbrett:/auftragsbrett:z
 # the entrypoint's status line for laib status werkstatt (#898)
 Volume=${DATA_DIR}/werkstatt/status:/var/lib/werkstatt-status:z
-# this container's tokens, not the shared volume (#44)
+# this container's tokens, not the shared volume (#44); the workers' apart from dev's (#1402)
 Tmpfs=/run/laib
+Tmpfs=/run/arbeiter
 AutoUpdate=registry
 
 [Service]

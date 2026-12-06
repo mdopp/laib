@@ -67,21 +67,22 @@ class TokensPerContainer(unittest.TestCase):
         # #217: the container's processes show in the host's ps, argv and all.
         # entrypoint.sh runs with its absolute paths moved into a temp root and
         # su, claude, chown, git and python3 as fakes that record their argv.
-        # #380: the dev container holds the werkstatt hand, the autoloop pi's.
+        # #380: the dev container holds the werkstatt hand, the autoloop pi's;
+        # #1402: the Claude lane the arbeiter hand (the werkstatt hand only in the dev container's role)
         tok, pi = "lb_argv217secret", "lb_argv217pi"
         with tempfile.TemporaryDirectory() as root:
             r, bin_, log = Path(root), Path(root) / "bin", Path(root) / "argv.log"
             bin_.mkdir()
-            for name, body in {"su": 'shift 2; exec bash -c "$1"', "claude": "", "chown": "", "git": "", "python3": ""}.items():
+            for name, body in {"su": 'shift 2; exec bash -c "$1"', "claude": "", "chown": "", "git": "", "python3": "", "werkstatt-brett": ""}.items():
                 (bin_ / name).write_text(f'#!/bin/bash\nprintf "%s\\n" "{name} $*" >> "$ARGV_LOG"\n{body}\n')
                 (bin_ / name).chmod(0o755)
             script = (HERE / "entrypoint.sh").read_text()
-            for p in ("/home/dev", "/run/laib", "/etc/profile.d"):
+            for p in ("/home/dev", "/run/laib", "/run/arbeiter", "/home/arbeiter", "/auftragsbrett", "/var/lib/werkstatt-status", "/etc/profile.d"):
                 script = script.replace(p, root + p)
             (r / "etc" / "profile.d").mkdir(parents=True)
             (r / "entrypoint.sh").write_text(script)
-            env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", ARGV_LOG=str(log), LAIB_WERKSTATT_TOKEN=tok, LAIB_TOKEN=pi,
-                       LAIB_MCP_URL="http://host.containers.internal:5900/mcp", WERKSTATT_ROLE="autoloop")
+            env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", ARGV_LOG=str(log), LAIB_ARBEITER_TOKEN=tok, LAIB_TOKEN=pi,
+                       LAIB_MCP_URL="http://host.containers.internal:5900/mcp", WERKSTATT_ROLE="claudelane")
             env.pop("WERKSTATT_GIT_TOKEN", None)
             p = subprocess.run(["bash", str(r / "entrypoint.sh")], env=env, capture_output=True, text=True, timeout=30)
             self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
@@ -96,8 +97,7 @@ class TokensPerContainer(unittest.TestCase):
             for f in (r / "etc" / "profile.d").iterdir():
                 for t in (tok, pi):
                     self.assertNotIn(t, f.read_text(), f"{f.name} is world-readable and carries a token")
-            for name, t in (("werkstatt-token", tok), ("token", pi)):
-                f = r / "run" / "laib" / name
+            for f, t in ((r / "run" / "arbeiter" / "laib-token", tok), (r / "run" / "laib" / "token", pi)):
                 self.assertEqual(f.read_text(), t)
                 self.assertEqual(stat.S_IMODE(f.stat().st_mode), 0o600)
 

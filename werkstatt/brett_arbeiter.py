@@ -353,7 +353,7 @@ def load_env(path, env):
 
 
 def main(argv, env=os.environ):
-    env = load_env(env.get("BRETT_ENV") or "/run/laib/brett.env", env)
+    env = load_env(env.get("BRETT_ENV") or "/run/arbeiter/brett.env", env)
     task_id = env.get("HERMES_KANBAN_TASK")
     if not task_id:
         os.execv(sys.executable, hermes_argv() + argv)

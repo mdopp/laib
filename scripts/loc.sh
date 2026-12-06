@@ -28,6 +28,10 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
+# 24,545: #1402, the Auftragsbrett's workers' hand arbeiter (owner 2026-12-06, „Ja, leg los“: „wer ins
+# Netz schaut, kann höchstens vorschlagen“; the caps lifted for this build: „Ja darfst du für die ganze
+# Aktion“, as relayed to this session): one hand fixed in code beside haushalt and lease, supplied by Load.
+# The kernel at 24,538 on main, 24,542 with it.
 # 24,539: everything operational on Laib's own page (ADR 0035 „Nothing operational exists only in Homes“;
 # owner 2026-12-06 „alle parallel“, the raise under „Ja darfst du für die ganze Aktion“, as relayed to this
 # session): the whole load (swap, uptime, the GPU and its holder, the temperatures), the Operator's skills
@@ -158,7 +162,7 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # operator 3,303: ADR 0036: a choice card sent back with „nachdenken“ gets three times the steps on the same model (3 lines), the
 # card's proposals count as the ones a session filed (2 lines); 3,299 before, 3,302 with it, the cap one
 # above; owner approved 2026-11-28 („1+2 ja jetzt“)
-budget kernel 24539 cmd internal
+budget kernel 24545 cmd internal
 budget operator 3303 operator
 # the skills' scripts (#839): the deterministic steps that left the Operator's Go, Python run by
 # its runner, their own line so they are counted and not hidden in the Operator's; laibskill.py,

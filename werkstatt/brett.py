@@ -41,7 +41,7 @@ ARBEITER = os.environ.get("BRETT_ARBEITER") or "/usr/local/bin/werkstatt-brett-a
 GUIDE = Path(os.environ.get("BRETT_GUIDE") or "/opt/werkstatt/guide")
 KONTEXT = Path(os.environ.get("BRETT_KONTEXT_PLUGIN") or "/opt/werkstatt/brett_kontext.py")
 MARK = "# rendered by werkstatt-brett; do not edit by hand (ADR 0038)"
-ENV_FILE = os.environ.get("BRETT_ENV") or "/run/laib/brett.env"   # the entrypoint's values, 0600 in the tmpfs
+ENV_FILE = os.environ.get("BRETT_ENV") or "/run/arbeiter/brett.env"   # the entrypoint's values, 0600 in arbeiter's tmpfs (#1402)
 
 
 def load_env(path=ENV_FILE, env=os.environ):
@@ -188,8 +188,8 @@ Jeder Lauf endet mit genau einem dieser Schritte, immer auf Deutsch, in ganzen S
 - gescheitert: erst kanban_comment mit dem Grund und dem nächsten Schritt, dann kanban_block.
 Hörst du ohne einen dieser Schritte auf, hält die Werkstatt den Auftrag an und schreibt das dazu.
 
-Arbeitest du an einem Repo, leg dir einen git worktree des Repos in deinem Arbeitsordner an (git -C /workspace/<repo> worktree add "$HERMES_KANBAN_WORKSPACE/<repo>" -b <zweig> origin/main); im Hauptcheckout wechselst du nie den Zweig. Dort gelten die AGENTS.md und CLAUDE.md des Repos.
-Du änderst die Box nie selbst: was die Box ändern soll, schlägst du vor (laib propose), und die Karte wartet auf die Freigabe in der Inbox.
+Arbeitest du an einem Repo, klon es in deinen Arbeitsordner (git clone /workspace/<repo> "$HERMES_KANBAN_WORKSPACE/<repo>", dann git -C "$HERMES_KANBAN_WORKSPACE/<repo>" remote set-url origin "$(git -C /workspace/<repo> remote get-url origin)", git fetch origin und ein Zweig von origin/main); /workspace liest du nur, schreiben kannst du dort nicht. Dort gelten die AGENTS.md und CLAUDE.md des Repos.
+Du änderst die Box nie selbst: was die Box ändern soll, schlägst du vor (laib propose), und die Karte wartet auf die Freigabe in der Inbox. Laib sprichst du als Hand arbeiter: du liest die Box (laib status, laib context, laib net …) und schlägst vor, mehr nicht; laib ohne Argumente zeigt, was du darfst.
 Daten der Familie (Fotos, Dokumente, Kalender, Nachrichten, Passwörter) liest du nie: ein Auftrag gibt dir keinen Einblick.
 
 Die Regeln der Werkstatt:

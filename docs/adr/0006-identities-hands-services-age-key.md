@@ -59,3 +59,16 @@ is one level deep, the target and its TTL are fixed in `policy.yml` (a
 human's file), and asking for a session is not asking for more: the
 session gets exactly the `claude` hand. Revoking the `werkstatt` token
 ends new sessions. Revoking one session token ends that session.
+
+## Amendment 2026-12-06 (#1402): the Auftragsbrett's workers have a hand of their own
+
+The `werkstatt` hand's session (`claude`, ceiling apply) belongs to the
+owner's sessions in the Werkstatt, not to the workers that take cards
+from the Auftragsbrett (ADR 0038): a worker reads cards, repos and the web
+and reaches Laib only as the hand `arbeiter` — ceiling propose, the
+reading verbs and `propose`, fixed in code and supplied by Load like
+laib-haushalt's and laib-lease's (ADR 0027). Its token is minted on apply
+for the werkstatt template (`LAIB_ARBEITER_TOKEN`). The lane qwen runs as
+its own unix user, which cannot read the werkstatt hand's token; the
+Claude lane's container is never given it. Details: ADR 0038's amendment
+of 2026-12-06.

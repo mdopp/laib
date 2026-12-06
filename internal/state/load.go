@@ -293,7 +293,7 @@ func (st *State) validate() []error {
 	if _, ok := st.Policy.Hands["notify"]; !ok && st.Policy.Hands != nil {
 		st.Policy.Hands["notify"] = NotifyHand // laib-notify (#443), the same way
 	}
-	for name, h := range map[string]Hand{"haushalt": HaushaltHand, "lease": LeaseHand} { // ADR 0027, the same way
+	for name, h := range map[string]Hand{"haushalt": HaushaltHand, "lease": LeaseHand, "arbeiter": ArbeiterHand} { // ADR 0027, #1402, the same way
 		if _, ok := st.Policy.Hands[name]; !ok && st.Policy.Hands != nil {
 			st.Policy.Hands[name] = h
 		}

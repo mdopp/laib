@@ -14,12 +14,17 @@ pi_servicebay.py). The token is read from a 0600 file, never from argv.
   laib --headers            the Authorization header as JSON: Claude Code's
                             headersHelper for the laib MCP server (#380)
 
-Which hand speaks (#380): a hand's own file wins (LAIB_TOKEN_FILE, the web
-pi's; /run/laib/token, the autoloop's pi). Otherwise this is a Claude
-session in the dev container: it holds only the werkstatt hand's token and
-asks Laib for a claude token for its session (laib_session <name>, the name
-from LAIB_SESSION, "shell" outside one), kept 0600 in the tmpfs until ten
-minutes before it runs out.
+Which hand speaks: the first token this user may read (#380, #1402).
+A hand's own file wins (LAIB_TOKEN_FILE, the web pi's; /run/laib/token,
+the autoloop's pi). Then the werkstatt hand's: a Claude session of the
+owner in the dev container asks Laib for a claude token for its session
+(laib_session <name>, the name from LAIB_SESSION, "shell" outside one),
+kept 0600 in the tmpfs until ten minutes before it runs out. Then the
+workers' (/run/arbeiter/laib-token, the hand arbeiter: the Auftragsbrett's
+lane qwen, which runs as the user arbeiter and cannot open /run/laib, and
+the Claude lane's container, which holds no other hand). arbeiter reads
+the box and proposes; a verb above that is refused here in German, before
+the call.
 """
 import json, os, select, sys, urllib.request
 from datetime import datetime, timedelta, timezone
@@ -29,6 +34,8 @@ MAX_WRITE = 8 << 20
 URL = (os.environ.get("LAIB_MCP_URL") or "http://host.containers.internal:5900/mcp").rstrip("/")
 RUN = os.environ.get("LAIB_RUN_DIR") or "/run/laib"   # this container's own tmpfs (#44)
 TOKEN_FILE = os.environ.get("LAIB_TOKEN_FILE") or RUN + "/token"
+# the Auftragsbrett's workers' hand (#1402), in a tmpfs of the worker's own
+ARBEITER_FILE = os.environ.get("LAIB_ARBEITER_FILE") or "/run/arbeiter/laib-token"
 MARGIN = timedelta(minutes=10)
 # input a flag carries: with one of these the command's input is given, so
 # stdin is not read (#1291: a --yaml call hung on an open stdin)
@@ -67,8 +74,26 @@ def session_token() -> str:
     os.replace(cache + ".tmp", cache)
     return got["token"]
 
+HAND = ""   # "arbeiter" once token() took the workers' token
+
 def token() -> str:
-    return read(TOKEN_FILE) or (session_token() if os.path.exists(RUN + "/werkstatt-token") else os.environ.get("LAIB_TOKEN", ""))
+    """the first token this user may read (#1402): a file another user owns is not readable, and
+    then the next one speaks; never the werkstatt hand's for a user who cannot open it"""
+    global HAND
+    if own := read(TOKEN_FILE):
+        return own
+    if read(RUN + "/werkstatt-token"):
+        return session_token()
+    if arbeiter := read(ARBEITER_FILE):
+        HAND = "arbeiter"
+        return arbeiter
+    return os.environ.get("LAIB_TOKEN", "")
+
+def refused(verb: str) -> str:
+    """the workers' refusal of a verb above reading and proposing, in German (#1402)"""
+    return (f"laib: „{verb}“ darf ein Arbeiter vom Auftragsbrett nicht. Er liest die Box und schlägt vor, "
+            "mehr nicht (Hand arbeiter, Besitzer 2026-12-06): was die Box ändern soll, geht als "
+            "laib propose „<Grund>“ … in die Inbox, und der Besitzer gibt es frei. Was du lesen darfst: laib\n")
 
 _id = 0
 def rpc(method: str, params: dict, bearer: str | None = None):
@@ -107,6 +132,10 @@ def main(argv: list[str]) -> int:
             print(f"{t['name'][5:]:<10} {t['description']}")
         return 0
     verb, rest = argv[0], argv[1:]
+    if HAND == "arbeiter" and "laib_" + verb not in {t["name"] for t in rpc("tools/list", {})["tools"]}:
+        # the kernel refuses it too (in English): said here in the worker's words, nothing is called
+        sys.stderr.write(refused(verb))
+        return 3
     args = {"args": " ".join(f'"{a}"' if " " in a else a for a in rest)}
     if verb == "propose" and "--patch" in rest:
         args["patch"] = piped()

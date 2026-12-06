@@ -18,6 +18,9 @@ if [ -d /home/dev/.claude ]; then find /home/dev/.claude -xdev ! -user dev -exec
 if [ -d /opt/werkstatt/home-seed ] && [ -z "$(ls -A /home/dev | grep -vx .cache || true)" ]; then
   su dev -c "cp -a /opt/werkstatt/home-seed/. /home/dev/"
 fi
+# dev's home is dev's alone (#1402): the Auftragsbrett's workers run as another user here (arbeiter) and read
+# nothing of the owner's sessions, logins or dotfiles; a file dev runs is never one they could write
+chmod 700 /home/dev
 # laib creates the workspace data path as core, which is root in here; dev
 # works in it (#262). The folder itself only, never -R over the checkouts.
 chown dev:dev /workspace
@@ -56,7 +59,20 @@ if [ -n "${LAIB_TOKEN:-}" ]; then
   # the autoloop's pi hand as a 0600 file: `laib` (laibctl) and pi read it from there, never from argv
   printf '%s' "$LAIB_TOKEN" > /run/laib/token && chmod 600 /run/laib/token && chown dev:dev /run/laib/token
 fi
-if [ -n "${LAIB_WERKSTATT_TOKEN:-}" ]; then
+# The Auftragsbrett's workers (#1402, owner 2026-12-06: „wer ins Netz schaut, kann höchstens
+# vorschlagen“) reach Laib only as the hand arbeiter (read and propose). Its token goes to a tmpfs of
+# its own, /run/arbeiter, the worker's: arbeiter's (uid 1001) in this container, where the lane qwen
+# runs as arbeiter beside dev, and dev's in the Claude lane's container, which holds no other hand.
+# /run/laib (the werkstatt hand, the sessions' claude tokens) is dev's 0700: arbeiter cannot open it.
+worker=arbeiter
+[ "${WERKSTATT_ROLE:-ssh}" = claudelane ] && worker=dev
+mkdir -p /run/arbeiter && chown "$worker:$worker" /run/arbeiter && chmod 700 /run/arbeiter
+if [ -n "${LAIB_ARBEITER_TOKEN:-}" ]; then
+  printf '%s' "$LAIB_ARBEITER_TOKEN" > /run/arbeiter/laib-token && chmod 600 /run/arbeiter/laib-token && chown "$worker:$worker" /run/arbeiter/laib-token
+fi
+if [ -n "${LAIB_WERKSTATT_TOKEN:-}" ] && [ "${WERKSTATT_ROLE:-ssh}" = ssh ]; then
+  # The werkstatt hand is the owner's sessions' alone (#1402): never in the Claude lane's or the
+  # autoloop's container, whatever their unit hands them (an older template did).
   # The dev container holds no claude token (#380): only the werkstatt hand's,
   # which can get one claude token per session. Every Claude session of dev
   # gets Laib as an MCP server whose header comes from `laib --headers`
@@ -65,9 +81,21 @@ if [ -n "${LAIB_WERKSTATT_TOKEN:-}" ]; then
   # with a token lands on argv (#217) or in ~/.claude.json.
   printf '%s' "$LAIB_WERKSTATT_TOKEN" > /run/laib/werkstatt-token && chmod 600 /run/laib/werkstatt-token && chown dev:dev /run/laib/werkstatt-token
   rm -f /etc/profile.d/laib.sh
-  # the home is kept: drop the entry a previous start wrote, so a new URL or form takes
+fi
+# Laib as Claude Code's MCP server: the owner's sessions with the werkstatt hand, the Claude lane's
+# runs with the arbeiter hand (#1402); `laib --headers` picks the token this user may read. The home
+# is kept: drop the entry a previous start wrote, so a new URL or form takes, and a lane without its
+# token keeps none.
+case "${WERKSTATT_ROLE:-ssh}" in
+  ssh) mcp_token=/run/laib/werkstatt-token ;;
+  claudelane) mcp_token=/run/arbeiter/laib-token ;;
+  *) mcp_token= ;;
+esac
+if [ -n "$mcp_token" ]; then
   su dev -c "claude mcp remove -s user laib >/dev/null 2>&1 || true"
-  su dev -c "claude mcp add-json -s user laib '{\"type\":\"http\",\"url\":\"${LAIB_MCP_URL:-http://host.containers.internal:5900/mcp}\",\"headersHelper\":\"laib --headers\"}' >/dev/null 2>&1 || true"
+  if [ -s "$mcp_token" ]; then
+    su dev -c "claude mcp add-json -s user laib '{\"type\":\"http\",\"url\":\"${LAIB_MCP_URL:-http://host.containers.internal:5900/mcp}\",\"headersHelper\":\"laib --headers\"}' >/dev/null 2>&1 || true"
+  fi
 fi
 # werkstatt messen and werkstatt automat (laib#1359, #1358): Homes' /intern/messen and the Bote's
 # Automat with this container's own keys, never through Laib; a 0600 file in this tmpfs, never on argv
@@ -110,15 +138,39 @@ if [ -n "${WERKSTATT_DOMAIN:-}" ] && [ -n "${LAIB_PI_TOKEN:-}" ]; then
   done) &
 fi
 # The Auftragsbrett (ADR 0038, werkstatt-brett): the board folder shared with the Bote's Hermes
-# (uid 10000) made the group 10000's again (dev is a member), then this container's Hermes gateway,
-# which owns the board's dispatcher and starts the lane qwen's workers. Its values go to a 0600 file
-# in this tmpfs, never on argv; the gateway runs as dev with umask 002, kept running like pi-web.
+# (uid 10000) made the group 10000's again (dev and arbeiter are members), then this container's
+# Hermes gateway, which owns the board's dispatcher and starts the lane qwen's workers. Since #1402
+# the gateway and its workers run as arbeiter (uid 1001), not dev: a worker reads cards, repos and
+# the web, and the user it runs as reaches Laib only as the hand arbeiter (read and propose). It
+# cannot open /run/laib (the werkstatt hand, the sessions' claude tokens, the GitHub login, the keys
+# of werkstatt messen and automat) nor dev's home, and it writes nothing dev runs: not /workspace
+# (it clones from there), not dev's dotfiles or caches. Its values go to 0600 files in its own tmpfs
+# (/run/arbeiter), never on argv; the environment is emptied as root before the switch (setpriv), so
+# no process of arbeiter ever held this container's variables. Kept running like pi-web.
 if [ -d /auftragsbrett ]; then
   werkstatt-brett teilen >/dev/null || echo "werkstatt: WARNING: the Auftragsbrett's folder is not shared with the Bote (werkstatt-brett teilen)" >&2
-  printf 'MODEL_URL=%s\nMODEL_KEY=%s\nMODEL_LEASE=%s\nBRETT_PRESET=%s\n' "${MODEL_URL:-}" "${MODEL_KEY:-}" "${MODEL_LEASE:-}" "${BRETT_PRESET:-}" > /run/laib/brett.env
-  chmod 600 /run/laib/brett.env && chown dev:dev /run/laib/brett.env
+  printf 'MODEL_URL=%s\nMODEL_KEY=%s\nMODEL_LEASE=%s\nBRETT_PRESET=%s\n' "${MODEL_URL:-}" "${MODEL_KEY:-}" "${MODEL_LEASE:-}" "${BRETT_PRESET:-}" > /run/arbeiter/brett.env
+  chmod 600 /run/arbeiter/brett.env && chown arbeiter:arbeiter /run/arbeiter/brett.env
+  # the same values for dev's own `werkstatt modelltest` (its one-shot mode asks the model itself)
+  cp /run/arbeiter/brett.env /run/laib/brett.env && chmod 600 /run/laib/brett.env && chown dev:dev /run/laib/brett.env
+  # arbeiter's home: the gateway's Hermes (its profile, the workers' sessions the model test reads:
+  # dev is in the group arbeiter), rebuilt at every start; git pushes with the Werkstatt's GitHub
+  # token when the template hands one, as the Claude lane does, and trusts dev's checkouts to clone
+  mkdir -p /home/arbeiter && chown arbeiter:arbeiter /home/arbeiter && chmod 2750 /home/arbeiter
+  : > /run/arbeiter/git-credentials
+  if [ -n "${WERKSTATT_ARBEITER_GIT_TOKEN:-}" ]; then
+    printf 'https://x-access-token:%s@github.com\n' "$WERKSTATT_ARBEITER_GIT_TOKEN" > /run/arbeiter/git-credentials
+  fi
+  chmod 600 /run/arbeiter/git-credentials && chown arbeiter:arbeiter /run/arbeiter/git-credentials
+  {
+    printf '[credential]\n\thelper = store --file /run/arbeiter/git-credentials\n[safe]\n\tdirectory = *\n'
+    printf '[user]\n\tname = %s\n\temail = %s\n' "$(git config -f /home/dev/.gitconfig user.name 2>/dev/null || echo Werkstatt)" \
+      "$(git config -f /home/dev/.gitconfig user.email 2>/dev/null || echo werkstatt@localhost)"
+  } > /home/arbeiter/.gitconfig
+  chown arbeiter:arbeiter /home/arbeiter/.gitconfig
   (while true; do
-    su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin bash -lc 'umask 002; exec werkstatt-brett gateway'" \
+    env -i HOME=/home/arbeiter USER=arbeiter LOGNAME=arbeiter SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin \
+      setpriv --reuid=arbeiter --regid=arbeiter --init-groups --no-new-privs -- bash -lc 'umask 002; exec werkstatt-brett gateway' \
       || echo "werkstatt: WARNING: the Auftragsbrett's gateway ended, starting it again in 10s" >&2
     sleep 10
   done) &
