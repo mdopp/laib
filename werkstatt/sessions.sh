@@ -11,6 +11,10 @@
 #
 # Before a checkout's first start its onboarding and folder trust are
 # answered in ~/.claude.json (#498, settle below): nobody is at the window.
+# So is Claude Code's question about external CLAUDE.md imports (#1419):
+# yes only when the one import outside the checkout is the Werkstatt's own
+# knowledge (/werkstatt-wissen/WISSEN.md, which the managed CLAUDE.md
+# imports), else no; werkstatt-sitzungen importe decides.
 #
 # The permission mode is the owner's value PERMISSION_MODE (#898):
 # `default` asks for a tool call that needs a permission in the app (#383);
@@ -45,6 +49,7 @@ S="${WERKSTATT_TMUX_SESSION:-claude}"
 CLAUDE="${WERKSTATT_CLAUDE:-claude}"
 CONF="${WERKSTATT_TMUX_CONF:-/etc/tmux.conf}"
 CLAUDE_JSON="${WERKSTATT_CLAUDE_JSON:-$HOME/.claude.json}"
+SITZUNGEN="${WERKSTATT_SITZUNGEN:-/usr/local/bin/werkstatt-sitzungen}"
 case "${WERKSTATT_PERMISSION_MODE:-default}" in
 bypass) MODE=--dangerously-skip-permissions ;;
 *) MODE="--permission-mode default" ;;
@@ -128,6 +133,8 @@ pass() {
     # a git worktree (.git is a file) is a branch of a checkout, not one: no session (#1053)
     valid "$name" && [ -f "$d/CLAUDE.md" ] && [ ! -f "$d/.git" ] && [ ! -e "$OFF/$name" ] || continue
     settle "$WS/$name"
+    WERKSTATT_CLAUDE_JSON="$CLAUDE_JSON" python3 -I "$SITZUNGEN" importe "$WS/$name" ||
+      echo "werkstatt: WARNING: $name's external imports not answered (werkstatt-sitzungen); it may wait at Claude Code's question" >&2
     idx=$(window "$name")
     if [ -z "$idx" ]; then
       start "$name"
