@@ -189,7 +189,7 @@ var pinnedHands = map[string]state.Hand{
 	"notify":    {Ceiling: "propose", Verbs: []string{"diag", "updates", "inbox", "note"}},
 	"pi":        {Ceiling: "propose", Verbs: []string{"status", "diag", "auslastung", "befunde", "plan", "inspect", "read", "look", "logs", "journal", "context", "state", "planned", "backups", "net", "inbox", "template", "version", "updates", "propose", "note", "escalate", "wish"}},
 	"bote":      {Ceiling: "propose", Verbs: []string{"status", "diag", "inbox", "journal", "note", "escalate", "propose", "wish", "aufgabe", "person_signal", "scan"}},
-	"homes":     {Ceiling: "apply", Verbs: []string{"status", "inbox", "journal", "restart", "person_invite", "person_pending", "person_signal", "calendar", "zuhause", "scan", "note", "aufgabe", "wish", "module", "auslastung", "befunde"}, Paths: []string{"zuhause", "people.*.signal"}},
+	"homes":     {Ceiling: "apply", Verbs: []string{"status", "inbox", "restart", "person_invite", "person_pending", "person_signal", "calendar", "zuhause", "scan", "note", "aufgabe", "wish", "module", "befunde"}, Paths: []string{"zuhause", "people.*.signal"}},
 	"claude":    {Ceiling: "apply", TTL: "8h"},
 	"werkstatt": {Ceiling: "read", Verbs: []string{"session"}, Session: "claude"},
 	"human":     {Ceiling: "destroy"},
