@@ -29,7 +29,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # never baked in: every box pulls this image, a key in it is everybody's.
 # Package caches go to ~/.cache, a data path that is not backed up.
 ENV NPM_CONFIG_CACHE=/home/dev/.cache/npm GOMODCACHE=/home/dev/.cache/go/mod GOCACHE=/home/dev/.cache/go/build PIP_CACHE_DIR=/home/dev/.cache/pip
-RUN printf 'export NPM_CONFIG_CACHE=%s GOMODCACHE=%s GOCACHE=%s PIP_CACHE_DIR=%s\n' "$NPM_CONFIG_CACHE" "$GOMODCACHE" "$GOCACHE" "$PIP_CACHE_DIR" > /etc/profile.d/werkstatt-cache.sh \
+# A login shell's caches are its user's own (#1402): the Auftragsbrett's workers run as arbeiter and
+# never write dev's ~/.cache (a go build cache or a pip wheel there would run in the owner's sessions)
+RUN printf 'export NPM_CONFIG_CACHE="$HOME/.cache/npm" GOMODCACHE="$HOME/.cache/go/mod" GOCACHE="$HOME/.cache/go/build" PIP_CACHE_DIR="$HOME/.cache/pip"\n' > /etc/profile.d/werkstatt-cache.sh \
     && mkdir -p /opt/werkstatt /etc/ssh/keys && cp -a /home/dev /opt/werkstatt/home-seed
 # podlet turns an upstream compose file into Quadlet units (docs/DESIGN.md "When there is no template")
 ARG PODLET_VERSION=v0.3.0
@@ -73,7 +75,10 @@ RUN mkdir -p /opt/werkstatt/laib && cd /opt/werkstatt/laib \
 # hermes-agent stops at 0.19. Its lock file wants Python 3.14, which uv brings (pinned by uv's own
 # checksums); the dependencies are the lock's, the source stays a checkout on the path (as in Hermes'
 # image: --no-install-project). The tests, the docs site and the git history are not needed to run.
-# dev joins the group 10000, Hermes' own, so both write the shared board (werkstatt-brett).
+# dev joins the group 10000, Hermes' own, so both write the shared board (werkstatt-brett). The
+# board's workers run as arbeiter (uid 1001, #1402): in the board's group, not in dev's, so they
+# cannot open /run/laib (the werkstatt hand) or dev's home; dev is in arbeiter's group and reads the
+# workers' Hermes sessions (werkstatt modelltest).
 ARG UV_VERSION=0.13.13
 ARG UV_SHA256=f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9
 ARG HERMES_VERSION=v0.22.2
@@ -90,7 +95,8 @@ RUN curl -fsSL -o /tmp/uv.tgz "https://github.com/astral-sh/uv/releases/download
     && echo /opt/hermes/src > "$(/opt/hermes/src/.venv/bin/python -c 'import site; print(site.getsitepackages()[0])')/hermes-src.pth" \
     && printf '#!/bin/sh\nexec /opt/hermes/src/.venv/bin/python -m hermes_cli.main "$@"\n' > /usr/local/bin/hermes && chmod 755 /usr/local/bin/hermes \
     && chmod -R a+rX /opt/hermes && cd / && HERMES_HOME=/tmp/hh hermes kanban --help >/dev/null && rm -rf /tmp/hh \
-    && groupadd -g 10000 brett && usermod -aG brett dev
+    && groupadd -g 10000 brett && usermod -aG brett dev \
+    && useradd -m -u 1001 -s /bin/bash -G brett arbeiter && usermod -aG arbeiter dev
 COPY brett.py /usr/local/bin/werkstatt-brett
 COPY brett_arbeiter.py /usr/local/bin/werkstatt-brett-arbeiter
 COPY brett_kontext.py /opt/werkstatt/brett_kontext.py

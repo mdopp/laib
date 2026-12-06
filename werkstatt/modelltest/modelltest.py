@@ -285,7 +285,7 @@ def lauf(env: dict, modell: str, suiten: list[str], think: bool | None, say=prin
             say(f"{modell}: Karten auf dem Auftragsbrett, Spur {'claude' if ref else 'qwen'} "
                 "(sie nimmt die Grafikkarte selbst) …")
             try:
-                brett = agent.Brett(ablage() / "karten" / lid, modell)
+                brett = agent.Brett(agent.karten_ordner() / lid, modell)
             except RuntimeError as e:
                 raise Abgelehnt(str(e)) from None
         elif not eintrag.get("household"):

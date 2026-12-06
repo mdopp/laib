@@ -73,8 +73,9 @@ What carries the design:
 Never on family data (ADR 0032): the Werkstatt mounts none, and a card whose
 workspace is outside the board's workspaces is refused before it is claimed.
 The one other folder a card may name is the model test's (`werkstatt
-modelltest run claude`: its cards work in throwaway folders under its
-results, /workspace/modelltest/karten, the Werkstatt's own workspace).
+modelltest run claude`: its cards work in throwaway folders on the board,
+/auftragsbrett/modelltest; not in the dev container's /workspace, which
+this container does not mount since #1402).
 """
 
 from __future__ import annotations
@@ -112,6 +113,9 @@ card above is your order; the folder you run in is the card's workspace.
 - The Werkstatt's guide is /opt/werkstatt/guide/ (apps.md: a small app or page
   under its own name; templates.md: a Laib template; skills/). Its rules hold:
   you propose, Laib changes the box (laib propose, then the owner decides).
+  You reach Laib as the hand arbeiter: read the box and propose, nothing
+  else (laib alone lists what you may call). A repo you work on you clone
+  into this folder from GitHub; the Werkstatt's /workspace is not here.
 - The card's attachments: {attachments}
 - Your task is the card's body, its brief (Was · Fertig, wenn … · Grenzen).
   Comments before your first run are the Besprechung that wrote it (the owner
@@ -160,7 +164,7 @@ def config_from_env(environ=os.environ) -> dict:
         "db": db,
         "workspaces": workspaces,
         # the board's workspaces, and the model test's throwaway folders
-        "roots": [workspaces, environ.get("CLAUDELANE_MODELLTEST") or "/workspace/modelltest/karten"],
+        "roots": [workspaces, environ.get("CLAUDELANE_MODELLTEST") or str(Path(home) / "modelltest")],
         "attachments": attachments,
         "max_run_s": max_run,
         "ttl_s": max_run + 600,  # the claim outlives the run: the runner ends it, never the TTL

@@ -9,7 +9,8 @@ HERE = Path(__file__).resolve().parent.parent          # werkstatt/
 ROOT = HERE.parent
 TPL = ROOT / "templates" / "werkstatt"
 # the entrypoint's absolute paths, moved under a temp root
-PATHS = ("/home/dev", "/run/laib", "/etc/profile.d", "/etc/ssh/keys", "/opt/werkstatt/home-seed", "/usr/sbin/sshd")
+PATHS = ("/home/dev", "/run/laib", "/run/arbeiter", "/home/arbeiter", "/auftragsbrett", "/var/lib/werkstatt-status",
+         "/etc/profile.d", "/etc/ssh/keys", "/opt/werkstatt/home-seed", "/usr/sbin/sshd")
 SECRETS = {"CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat01-canary241", "LAIB_TOKEN": "lb_canary241",
            "WERKSTATT_GIT_TOKEN": "github_pat_canary241", "WERKSTATT_SSH_PASSWORD": "pw-canary241"}
 
@@ -27,7 +28,7 @@ class Box:
         bin_.mkdir()
         keygen = shutil.which("ssh-keygen")
         fakes = {"su": 'shift 2; exec bash -c "$1"', "chown": "", "gh": "", "chpasswd": "cat >/dev/null", "claude": "", "git": "",
-                 "python3": "", "ssh-keygen": f'[ "$1" = -A ] && {{ echo "-A fills the image" >&2; exit 1; }}; exec {keygen} "$@"'}
+                 "python3": "", "werkstatt-brett": "", "setpriv": "", "ssh-keygen": f'[ "$1" = -A ] && {{ echo "-A fills the image" >&2; exit 1; }}; exec {keygen} "$@"'}
         for name, body in fakes.items():
             (bin_ / name).write_text(f'#!/bin/bash\nprintf "%s\\n" "{name} $*" >> "$ARGV_LOG"\n{body}\n')
             (bin_ / name).chmod(0o755)

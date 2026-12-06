@@ -461,7 +461,7 @@ class WorkspaceIsDevs(unittest.TestCase):
                 (bin_ / name).write_text("#!/bin/sh\nexit 0\n"); (bin_ / name).chmod(0o755)
             (bin_ / "chown").write_text(f'#!/bin/sh\necho "$@" >> {root}/chown.log\n'); (bin_ / "chown").chmod(0o755)
             script = (HERE / "entrypoint.sh").read_text().replace("/usr/sbin/sshd", "true")
-            for p in ("/home/dev", "/run/laib", "/etc/profile.d", "/etc/ssh", "/workspace"):
+            for p in ("/home/dev", "/run/laib", "/run/arbeiter", "/home/arbeiter", "/auftragsbrett", "/var/lib/werkstatt-status", "/etc/profile.d", "/etc/ssh", "/workspace"):
                 script = script.replace(p, root + p)
             (r / "etc" / "profile.d").mkdir(parents=True); (r / "workspace").mkdir()
             (r / "entrypoint.sh").write_text(script)

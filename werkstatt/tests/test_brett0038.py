@@ -111,7 +111,7 @@ class Einrichten(unittest.TestCase):
         self.assertIn("MODEL_API_KEY=k3y", (q / ".env").read_text())
         self.assertEqual((q / ".env").stat().st_mode & 0o777, 0o600)
         soul = (q / "SOUL.md").read_text()
-        for must in ("kanban_complete", "kanban_block", "kanban_comment", "wahl:", "worktree", "Daten der Familie", "laib propose"):
+        for must in ("kanban_complete", "kanban_block", "kanban_comment", "wahl:", "git clone /workspace/", "Daten der Familie", "laib propose"):
             self.assertIn(must, soul)
         self.assertIn((HERE / "guide" / "AGENTS.md").read_text().strip()[:200], soul, "the worker does not get the Werkstatt's guide")
         self.assertTrue((q / "skills" / "laib" / "a-probe-that-cannot-fail-is-not-a-check" / "SKILL.md").exists())

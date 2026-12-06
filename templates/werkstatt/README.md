@@ -70,11 +70,26 @@ session with only the new messages: the card keeps its conversation. A
 card whose workspace is outside the board's workspaces is refused before
 the claim (ADR 0032). The lane has its own home
 (`${DATA_DIR}/werkstatt/claudelane`: the cards' sessions, its
-`~/.claude.json`), the Claude token, the werkstatt hand and the dev
-GitHub token; Claude's run gets a clean environment with none of the
+`~/.claude.json`) and its own caches (`claudelane-cache`), the Claude
+token, the hand `arbeiter` (read and propose, #1402; never the werkstatt
+hand) and the dev GitHub token; it mounts neither dev's `/workspace` nor
+dev's caches (what it wrote there would run as dev); Claude's run gets a clean environment with none of the
 others, and `PERMISSION_MODE` decides whether it may run commands
 without asking (`bypass`) or only edit (`default`, what it was refused is
 said on the card).
+
+**The workers' hand (#1402).** Owner 2026-12-06: „wer ins Netz schaut,
+kann höchstens vorschlagen“. The Auftragsbrett's workers reach Laib only
+as the hand `arbeiter` (the reading verbs and `propose`, fixed in code),
+with `LAIB_ARBEITER_TOKEN`, minted on apply. In the dev container the
+Hermes gateway and its workers (the lane qwen) run as the user `arbeiter`
+(uid 1001, the board's group, not dev's), switched with an empty
+environment by `setpriv`; its token, the model's values and a GitHub
+token for branches are in its own tmpfs `/run/arbeiter`. It cannot open
+`/run/laib` or dev's home, and it clones from `/workspace` instead of
+writing into dev's checkouts. The owner's sessions keep the werkstatt
+hand. `laib` takes the first token its user may read; as arbeiter a verb
+above proposing is refused in German.
 
 **The guide and its skills (#394).** What ServiceBay's agent kit carried
 (an hourly git checkout in its data dir, mounted into claude-dev and

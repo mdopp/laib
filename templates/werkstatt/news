@@ -1,6 +1,7 @@
 # What each change of this template brings the household, newest first: one
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
+Wer in der Werkstatt Aufträge vom Auftragsbrett abarbeitet, kann die Box jetzt nur noch ansehen und Änderungen vorschlagen; ändern tut sie weiter nur, was du in der Inbox freigibst.
 Claude sieht bei einem Modelltest jetzt dieselben Dateien wie die Werkstatt; vorher arbeitete es in einem leeren Ordner daneben.
 Die Werkstatt fragt das Telefon einer Person und den Automaten des Boten jetzt selbst, mit eigenem Schlüssel statt über die Box-Steuerung; für dich ändert sich nichts: du sagst weiter erst Ja auf dem Telefon, und eine Automation ändert sich erst mit deinem Code.
 Die Werkstatt arbeitet einen Auftrag erst nach „Los“ ab, nach dem besprochenen Plan; „Anhalten“ holt ihn zurück in die Besprechung, und die Grafikkarte ist sofort wieder frei.

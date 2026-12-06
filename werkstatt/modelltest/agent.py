@@ -73,8 +73,15 @@ def brett_ort() -> tuple[str, str]:
 
 
 def hermes_home() -> Path:
-    """the Werkstatt gateway's Hermes home, where the qwen worker's sessions are"""
-    return Path(os.environ.get("WERKSTATT_MODELLTEST_HERMES_HOME") or Path.home() / ".hermes")
+    """the Werkstatt gateway's Hermes home, where the qwen worker's sessions are: arbeiter's since
+    #1402 (the lane runs as the user arbeiter; dev is in its group and reads them)"""
+    return Path(os.environ.get("WERKSTATT_MODELLTEST_HERMES_HOME") or "/home/arbeiter/.hermes")
+
+
+def karten_ordner() -> Path:
+    """where a run's cards work: on the board (#1402), which both lanes mount and the group brett
+    writes; not in dev's /workspace, which no worker may write"""
+    return Path(brett_ort()[0]) / "modelltest"
 
 
 def harness(modell: str) -> str:
@@ -168,12 +175,17 @@ def oeffentlich(a: dict) -> dict:
 
 
 def ordner_anlegen(ws: Path, a: dict):
-    shutil.rmtree(ws, ignore_errors=True)
-    (ws / ".pruefung").mkdir(parents=True)
-    (ws / ".pruefung" / "aufgabe.json").write_text(json.dumps(oeffentlich(a), ensure_ascii=False))
-    shutil.copyfile(HERE / "oeffentlich.py", ws / ".pruefung" / "oeffentlich.py")
-    (ws / "pruefe.py").write_text("import runpy, sys\nsys.argv = ['pruefe']\nrunpy.run_path(__file__.rsplit('/', 1)[0] + "
-                                  "'/.pruefung/oeffentlich.py', run_name='__main__')\n")
+    # group-writable on the board's setgid folder: the worker is another user (arbeiter, #1402)
+    alt = os.umask(0o002)
+    try:
+        shutil.rmtree(ws, ignore_errors=True)
+        (ws / ".pruefung").mkdir(parents=True)
+        (ws / ".pruefung" / "aufgabe.json").write_text(json.dumps(oeffentlich(a), ensure_ascii=False))
+        shutil.copyfile(HERE / "oeffentlich.py", ws / ".pruefung" / "oeffentlich.py")
+        (ws / "pruefe.py").write_text("import runpy, sys\nsys.argv = ['pruefe']\nrunpy.run_path(__file__.rsplit('/', 1)[0] + "
+                                      "'/.pruefung/oeffentlich.py', run_name='__main__')\n")
+    finally:
+        os.umask(alt)
 
 
 def ergebnis(a: dict, ws: Path) -> str:

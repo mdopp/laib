@@ -561,3 +561,9 @@ Und wer sofort will, hält in der App den Senden-Knopf lange oder schreibt „Au
 Wenn eine Karte auf dem Auftragsbrett fertig ist oder archiviert wurde – auch eine Karte des Modelltests, den die Werkstatt nach der Bewertung archiviert –,
 Dann steht sie in der Homes-App unter der eingeklappten Zeile „Erledigt (n)“, die neueste zuerst.
 Und eine archivierte Karte bleibt dort, bis sich 14 Tage lang nichts mehr an ihr geändert hat; danach liefert die Tür des Boten sie nicht mehr, damit die Liste klein bleibt.
+
+### L-104 Ein Arbeiter vom Auftragsbrett kann die Box nur ansehen und vorschlagen
+Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box oder Claude) bei einer Karte die Box ändern will – etwas anwenden, neu starten, eine Datei schreiben, einen Vorschlag freigeben –,
+Dann sagt ihm `laib` auf Deutsch, dass ein Arbeiter das nicht darf, und dass er es mit `laib propose` vorschlagen soll; ausgeführt wird nichts.
+Und sein Vorschlag landet in der Inbox und wartet auf den Owner, wie jeder andere.
+Und die Hand der Werkstatt-Sitzungen des Owners (die Box ändern, freigeben im Rahmen) erreicht ein Arbeiter nicht: er läuft als eigener Benutzer, der ihren Schlüssel nicht lesen kann, und die Claude-Spur bekommt ihn gar nicht erst.

@@ -42,8 +42,9 @@ holds it. So the test measures exactly what a card gets — the lane's
 profile, tools, turns and window — and the board, the lease and the lanes
 with it.
 
-The card's folder is a throwaway folder under the results
-(`karten/<lauf>/<aufgabe>`) with the task's public check: `python3
+The card's folder is a throwaway folder on the board
+(`/auftragsbrett/modelltest/<lauf>/<aufgabe>`, group-writable: the
+workers run as another user than dev, #1402) with the task's public check: `python3
 pruefe.py`, as often as the model likes. It knows only a public part (one
 visible test case of several, the shape of the answer, the SQL on sample
 data, the game page's console and a screenshot); the scoring cases, the
@@ -61,9 +62,11 @@ folder holds); a card no lane takes in 3 hours ends the run as an error.
 
 What the run measures besides the score: model calls (`Züge`) and tool
 calls, tokens and the model that answered, from the worker's session in
-the gateway's Hermes (`~/.hermes/profiles/qwen/state.db`), and the card's
-time. The lane is **not a sandbox**: the worker runs as dev like every
-card and could read the test's own files. One that did (the suites, the
+the gateway's Hermes (`/home/arbeiter/.hermes/profiles/qwen/state.db`;
+dev reads it as a member of the group `arbeiter`), and the card's
+time. The lane is **not a sandbox**: the worker (the user `arbeiter`
+since #1402, the Claude lane as its container's dev) can read the test's
+own files in `/workspace`, which it cannot write. One that did (the suites, the
 checks, earlier answers) is marked `blick_in_loesung` and scores 0.
 
 **einmal**: one request per task to llama's OpenAI API, the answer scored
@@ -108,7 +111,7 @@ zero.
 One JSON per model and run in `/workspace/modelltest/laeufe/` (the
 Werkstatt's workspace: a data path of the box, backed up), the answers
 beside it in `antworten/<lauf>/` (with the game's HTML and screenshot), the
-cards' folders in `karten/<lauf>/`: the mode and the harness, the suites'
+cards' folders on the board in `/auftragsbrett/modelltest/<lauf>/`: the mode and the harness, the suites'
 versions (hash of each suite file), the checks' version, date, the preset
 llama ran (file, quant, context, draft, CPU MoE, its text and hash), think,
 and per task and sample the score and how it was scored, the model that

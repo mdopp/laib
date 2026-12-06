@@ -80,6 +80,7 @@ Aus `internal/state` (die `policy.yml`, die `laib init` schreibt, und die Hände
 | `pi` | propose | `status`, `diag`, `auslastung`, `befunde`, `plan`, `inspect`, `read`, `look`, `logs`, `journal`, `context`, `state`, `planned`, `backups`, `net`, `inbox`, `template`, `version`, `updates`, `propose`, `note`, `escalate`, `wish` | — | — | policy.yml |
 | `resident` | read | `status` | — | — | policy.yml |
 | `werkstatt` | read | `session` | — | — | policy.yml |
+| `arbeiter` | propose | `status`, `diag`, `auslastung`, `befunde`, `plan`, `inspect`, `read`, `look`, `logs`, `journal`, `context`, `state`, `planned`, `backups`, `net`, `inbox`, `template`, `version`, `updates`, `propose` | — | — | fest im Code |
 | `haushalt` | propose | `propose`, `aufgabe`, `inbox` | `zuhause`, `people.*.signal`, `services/homes/values.yml:MODULE_AUS` | — | fest im Code |
 | `lease` | apply | `status`, `pause`, `resume`, `note` | — | — | fest im Code |
 
@@ -213,7 +214,7 @@ Nur die Namen, aus `secrets:` jeder `laib.yml`; die Werte liegen nur in `secrets
 | `stimme` | — | `STIMME_HA_TOKEN` (kann fehlen) |
 | `usage-metrics` | `USAGE_METRICS_TOKEN` | — |
 | `vaultwarden` | `VAULTWARDEN_ADMIN_TOKEN` | `VAULTWARDEN_LDAP_PASSWORD` |
-| `werkstatt` | `WERKSTATT_SSH_PASSWORD` | `CLAUDE_CODE_OAUTH_TOKEN` (trägt der Besitzer ein), `LAIB_WERKSTATT_TOKEN` (Token der Hand `werkstatt`), `LAIB_PI_TOKEN`, `WERKSTATT_GIT_TOKEN` (trägt der Besitzer ein), `WERKSTATT_PI_GIT_TOKEN` (trägt der Besitzer ein), `HOMES_MESSEN_TOKEN` (kann fehlen), `BOTE_AUTOMAT_TOKEN` (kann fehlen) |
+| `werkstatt` | `WERKSTATT_SSH_PASSWORD` | `CLAUDE_CODE_OAUTH_TOKEN` (trägt der Besitzer ein), `LAIB_WERKSTATT_TOKEN` (Token der Hand `werkstatt`), `LAIB_ARBEITER_TOKEN` (Token der Hand `arbeiter`), `LAIB_PI_TOKEN`, `WERKSTATT_GIT_TOKEN` (trägt der Besitzer ein), `WERKSTATT_PI_GIT_TOKEN` (trägt der Besitzer ein), `HOMES_MESSEN_TOKEN` (kann fehlen), `BOTE_AUTOMAT_TOKEN` (kann fehlen) |
 | `whoami` | `WHOAMI_TOKEN` | — |
 
 ## Pro Schicht: was gilt
@@ -363,6 +364,7 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 13, `kalender` 1, `scan` 7.
 | eine Registry oder ein Changelog ist manipuliert | der Updater liefert höchstens falsche Angaben; der Kern fragt nie selbst im Netz und prüft Prüfsumme und Signatur vor dem Vorschlag und noch einmal vor dem Einspielen selbst (#1233) |
 | laib-haushalt wird übernommen | es schlägt vor wie bisher; einen Kern-Teil erreicht es nur mit dem Auftrag eines echten Aufrufs, also höchstens, was dieser Aufrufer in diesem Aufruf durfte (ein Admin-Konto nur, wenn ein Mensch es anlegt); eine Kalender-Adresse sieht es, während sie abonniert wird (#1234); Schlüssel des Boten oder von Homes hält es keine mehr: Nachrichten, Automationen und Messungen am Telefon laufen nicht durch Laib (laib#1360, #1358, #1359) |
 | der Scanner in Home Assistant (scan-mqtt) wird übernommen | er meldet sich bei Mosquitto mit seiner eigenen Anmeldung `scan` an (Mosquitto erzeugt das Passwort, homes ADR 0004 §6); Mosquittos Regeln je Anmeldung (#1286) lassen ihn nur seine eigenen Themen lesen und senden, nicht die des Türschlosses oder der Sensoren; er kann Scan-Aufträge schreiben (Home Assistant bekommt nur den Knopf für den Haushalt, keinen je Person: laib#1287), aber nichts aus Paperless lesen; Home Assistants Schlüssel hat er nicht |
+| ein Arbeiter vom Auftragsbrett wird gelenkt (durch eine Karte, ein Repo oder eine Webseite) | er läuft in der Werkstatt als eigener Benutzer arbeiter, nicht als dev, und spricht Laib nur als Hand arbeiter: lesen und vorschlagen, kein Anwenden, Schreiben, Ausführen, Neustarten, Freigeben, keine Sitzung mit der Hand claude (#1402, Besitzer 2026-12-06: „wer ins Netz schaut, kann höchstens vorschlagen“). Die Hand der Sitzungen des Besitzers (/run/laib), dessen Zuhause und die Schlüssel von werkstatt messen und automat kann er nicht öffnen, und er schreibt nichts, was dev ausführt (keinen Checkout in /workspace, keinen Cache); die Claude-Spur hat in ihrem Container nur die Hand arbeiter. Was er vorschlägt, wartet in der Inbox auf den Besitzer |
 | ein Agent irrt sich | er kann nur vorschlagen oder im Budget anwenden; jede Änderung hat einen Snapshot und läuft zurück, wenn sie rot wird |
 | jemand stiehlt die Box | Tresore bleiben verschlüsselt; die übrigen Daten liegen unverschlüsselt auf der Platte (Lücke, |
 

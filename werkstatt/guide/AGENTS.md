@@ -30,7 +30,9 @@ git, gh, go, node/npm, python3 (+ venv, pip), gcc/make, jq, curl,
 ripgrep, dig, openssl, vi, nano, tmux, podlet, a headless Chromium
 (`laib-app look <url> --phone`: screenshot and console, `laib-app mermaid
 in.mmd out.svg`; a repo's own Playwright finds its libraries); `laib`
-(Laib's MCP as a command; `laib` alone lists what your token may call),
+(Laib's MCP as a command; `laib` alone lists what your token may call:
+the owner's sessions speak as `claude`, a worker of the Auftragsbrett as
+`arbeiter`, which reads the box and proposes, nothing else, #1402),
 `laib-app`, `werkstatt` (`messen`, `automat`: Homes and the Bote's Automat with this container's own keys), Claude Code and pi (pi talks to the box's own model; while somebody else holds
 the GPU, the model proxy answers who and until when).
 No podman: images are built by the repo's CI and published to ghcr.
