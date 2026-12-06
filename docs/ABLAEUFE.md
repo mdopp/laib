@@ -382,7 +382,8 @@ Und sie behält, was Freigeben, Schlüssel und Reparatur brauchen, und den Morge
 
 ### L-59 Laib steht ohne Homes
 Wenn auf der Box kein Homes läuft,
-Dann zeigt Laibs Status-Seite alles für den Betrieb: Bereitschaft, Befunde, Auslastung, den Morgenbericht und die Aufgaben der Admins.
+Dann zeigt Laibs Status-Seite alles für den Betrieb: Bereitschaft, Befunde, die ganze Auslastung (auch Temperaturen und wer die Grafikkarte hält), den Morgenbericht aus dem Journal, die Fähigkeiten des Operators und die Aufgaben der Admins.
+Und nichts davon steht nur in Homes (ADR 0035).
 Und jede Aufgabe lässt sich dort abhaken oder zurückstellen; eine Seite von Homes oder der Bote ist nur ein zusätzlicher Weg.
 Und Links aus Nachrichten und wartenden Karten führen auf Laibs Seite.
 

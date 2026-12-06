@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -72,7 +70,7 @@ func cmdJournal(_ context.Context, env *cliEnv, args []string) int {
 }
 
 // cmdNote: an agent writes what it concluded. `--kind report` is the morning
-// report (the Box page shows the latest), `incident` a repair story,
+// report (the Box page shows the journal's latest, its one source), `incident` a repair story,
 // `watch` a routine finding. Journaled as the hand; the webhook carries
 // reports and incidents.
 func cmdNote(_ context.Context, env *cliEnv, args []string) int {
@@ -110,11 +108,6 @@ func cmdNote(_ context.Context, env *cliEnv, args []string) int {
 		time.Sleep(50 * time.Millisecond)
 	}
 	on := onCards(env, karten, text)
-	if kind == "report" {
-		dir := filepath.Join(env.Paths.Home, "reports")
-		os.MkdirAll(dir, 0o755)
-		os.WriteFile(filepath.Join(dir, time.Now().Format("2006-01-02")+".md"), []byte(text+"\n"), 0o644)
-	}
 	if env.JSON {
 		return cli.Emit(env, struct {
 			journal.Entry

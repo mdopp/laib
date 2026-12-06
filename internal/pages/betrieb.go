@@ -1,13 +1,12 @@
 package pages
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"html"
 	"net/http"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +18,7 @@ import (
 	"github.com/mdopp/laib/internal/journal"
 	"github.com/mdopp/laib/internal/proposal"
 	"github.com/mdopp/laib/internal/render"
+	"github.com/mdopp/laib/internal/skill"
 	"github.com/mdopp/laib/internal/state"
 )
 
@@ -128,22 +128,35 @@ func befundePart(env *cli.Env) string {
 	return b.String()
 }
 
-// loadPart: what the box carries now, laib-disk's measure (laib auslastung).
+// loadPart: what the box carries now, laib-disk's measure (laib auslastung),
+// whole (ADR 0035: nothing operational only in Homes): CPU, memory, swap,
+// uptime, the disks, the GPU and who holds it, the temperatures; the
+// RAID's state is diag's probe, under Befunde.
 func loadPart(ctx context.Context, st *state.State) string {
 	raw, err := diag.Load(ctx, st)
 	var l struct {
-		CPU struct {
+		Uptime int64 `json:"uptime_s"`
+		CPU    struct {
 			Cores int
 			Load  [3]float64
 			Pct   float64
 		}
-		Mem   struct{ Total, Used uint64 }
-		Disks []struct {
+		Mem, Swap struct{ Total, Used uint64 }
+		Disks     []struct {
 			Role       string
 			Pct        float64
 			Free, Size uint64
 		}
-		GPU *struct{ Pct int }
+		GPU *struct {
+			Name, Holder, Window, Model string
+			Pct, Temp                   int
+			Power, PowerLimit           float64
+		}
+		Temps []struct {
+			Name string
+			C    float64
+		}
+		Missing []string
 	}
 	if err == nil {
 		err = json.Unmarshal(raw, &l)
@@ -154,6 +167,14 @@ func loadPart(ctx context.Context, st *state.State) string {
 	gb := func(n uint64) string { return strings.Replace(fmt.Sprintf("%.1f GB", float64(n)/1e9), ".", ",", 1) }
 	b := strings.Builder{}
 	fmt.Fprintf(&b, "<h2>Auslastung</h2><p>Prozessor %.0f %% · Last %.2f bei %d Kernen · Arbeitsspeicher %s von %s", l.CPU.Pct, l.CPU.Load[0], l.CPU.Cores, gb(l.Mem.Used), gb(l.Mem.Total))
+	if l.Swap.Total > 0 {
+		fmt.Fprintf(&b, " · Auslagerung %s von %s", gb(l.Swap.Used), gb(l.Swap.Total))
+	}
+	if l.Uptime >= 48*3600 {
+		fmt.Fprintf(&b, " · läuft seit %d Tagen", l.Uptime/86400)
+	} else if l.Uptime > 0 {
+		fmt.Fprintf(&b, " · läuft seit %d Stunden", l.Uptime/3600)
+	}
 	if l.GPU != nil {
 		fmt.Fprintf(&b, " · Grafikkarte %d %%", l.GPU.Pct)
 	}
@@ -161,28 +182,88 @@ func loadPart(ctx context.Context, st *state.State) string {
 	for _, d := range l.Disks {
 		fmt.Fprintf(&b, "<p class=%s>%s: %.0f %% belegt, %s von %s frei</p>", map[bool]string{true: "gelb", false: "muted"}[d.Pct >= 85], map[string]string{"system": "Systemplatte", "data": "Datenplatte", "boot": "Startbereich"}[d.Role], d.Pct, gb(d.Free), gb(d.Size))
 	}
+	b.WriteString("<p class=muted>Ob der Spiegel der Datenplatten heil ist, steht unter Befunde, sobald ihm etwas fehlt.</p>")
+	if g := l.GPU; g != nil {
+		who := "für den Haushalt, Modell " + g.Model
+		if g.Holder != "" {
+			who = "gehalten von " + g.Holder + " bis " + g.Window
+		}
+		fmt.Fprintf(&b, "<p>Grafikkarte %s · %.0f W von %.0f W · %s</p>", html.EscapeString(g.Name), g.Power, g.PowerLimit, html.EscapeString(who))
+		l.Temps = append(l.Temps, struct {
+			Name string
+			C    float64
+		}{"gpu", float64(g.Temp)})
+	}
+	for _, t := range l.Temps { // yellow from warm, red ten degrees above (as Homes' Auslastung had it)
+		name, warm := "Festplatte "+t.Name, 55.0
+		if t.Name == "cpu" || t.Name == "gpu" {
+			name, warm = map[string]string{"cpu": "Prozessor", "gpu": "Grafikkarte"}[t.Name], map[string]float64{"cpu": 80, "gpu": 83}[t.Name]
+		}
+		class := "muted"
+		if t.C >= warm+10 {
+			class = "rot"
+		} else if t.C >= warm {
+			class = "gelb"
+		}
+		fmt.Fprintf(&b, "<p class=%s>Temperatur %s: %.0f °C</p>", class, html.EscapeString(name), t.C)
+	}
+	for _, m := range l.Missing {
+		m, _, _ = strings.Cut(m, " (") // the reason is for an agent
+		b.WriteString("<p class=muted>Nicht gemessen: " + html.EscapeString(m) + "</p>")
+	}
 	return b.String()
 }
 
-// reportPart: the Operator's latest morning report (laib note --kind
-// report), also without Homes (#798 moved it there, #1236 back here too).
+// reportPart: the Operator's latest morning report, the journal's newest
+// note of kind report — the one source Homes read too (#798, #1236).
 func reportPart(env *cli.Env) string {
-	files, _ := filepath.Glob(filepath.Join(env.Paths.Home, "reports", "*.md"))
-	if len(files) == 0 {
+	es, err := journal.Newest(env.Paths.Journal, time.Time{}, 1, func(e journal.Entry) bool { return e.Verb == "note" && e.Reason == "report" })
+	if err != nil || len(es) == 0 {
 		return ""
 	}
-	last := slices.Max(files)
-	text, err := os.ReadFile(last)
-	if err != nil {
-		return ""
-	}
-	day := strings.TrimSuffix(filepath.Base(last), ".md")
-	if t, err := time.Parse(time.DateOnly, day); err == nil {
-		day = t.Format("02.01.2006")
-	}
-	s := strings.TrimSpace(string(text))
+	day, s := es[0].T.Local().Format("02.01.2006 15:04"), strings.TrimSpace(es[0].Detail)
 	if proposal.Technical(s) {
 		return "<h2>Morgenbericht</h2><p class=muted>Vom " + day + ": er nennt technische Angaben, sie stehen unter Details.</p>" + details(s)
 	}
 	return "<h2>Morgenbericht</h2><p class=muted>Vom " + day + "</p><p>" + html.EscapeString(s) + "</p>"
+}
+
+// skillsPart: the Operator's skills (ADR 0023, ADR 0035: no longer only in
+// Homes), each with its state and its last run; those that need nobody
+// folded under „Alle Fähigkeiten“. Switching one is `laib skill`.
+func skillsPart(sks []skill.Skill, w OperatorWork) string {
+	ended := map[string]string{"green": "lief, alles gut", "unchanged": "lief, nichts Neues", "skipped": "übersprungen", "escalated": "an dich weitergegeben", "rejected": "abgewiesen", "error": "schiefgegangen"}
+	word := map[string]string{"active": "aktiv", "paused": "ruht", "refused": "verweigert"}
+	said := func(s string) string { // a run's why in words, a technical one under Details (#855)
+		if s = strings.TrimSpace(s); proposal.Technical(s) {
+			return details(s)
+		}
+		return html.EscapeString(s)
+	}
+	var calm, look strings.Builder
+	for _, s := range sks {
+		run, ran := w.Skills[s.Name]
+		line := fmt.Sprintf("<b>%s</b> · %s<span class=note>%s</span>", html.EscapeString(s.Name), word[s.Status], html.EscapeString(s.Description))
+		if s.Refused != "" {
+			line += "<small class=muted>Laib lässt sie nicht laufen: " + said(s.Refused) + "</small>"
+		}
+		if ran && !run.At.IsZero() {
+			line += fmt.Sprintf("<small class=muted>zuletzt %s: %s", run.At.Local().Format("02.01. 15:04"), html.EscapeString(cmp.Or(ended[run.Outcome], run.Outcome)))
+			for _, x := range []string{run.Why, run.Caused} {
+				if strings.TrimSpace(x) != "" {
+					line += " — " + said(x)
+				}
+			}
+			line += "</small>"
+		}
+		if s.Status == "refused" || ran && run.Outcome != "" && !map[string]bool{"green": true, "unchanged": true, "skipped": true}[run.Outcome] {
+			look.WriteString(`<div class="card gelb" data-f>` + line + "</div>")
+		} else {
+			calm.WriteString(`<div class=card data-f>` + line + "</div>")
+		}
+	}
+	if len(sks) == 0 {
+		return "<h2>Fähigkeiten des Operators</h2><p class=muted>Der Operator hat noch keine Fähigkeit.</p>"
+	}
+	return "<h2>Fähigkeiten des Operators</h2>" + look.String() + "<details><summary>Alle Fähigkeiten, die gerade niemanden brauchen</summary>" + calm.String() + "</details><p class=muted>Ein- und ausschalten geht in der Werkstatt.</p>"
 }
