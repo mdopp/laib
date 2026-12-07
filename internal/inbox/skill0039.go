@@ -41,10 +41,10 @@ func skillEdit(st *state.State, name, hand, decke string, md []byte) (proposal.E
 		return proposal.Edit{}, fmt.Errorf("SKILL.md: %s", why)
 	}
 	h, ok := st.Policy.Hands[hand]
-	switch {
-	case !ok || policy.IsHuman(hand):
+	if !ok || policy.IsHuman(hand) {
 		return proposal.Edit{}, fmt.Errorf("%q ist keine Hand, unter der eine Pflicht laufen kann", hand)
-	case policy.Index(h.Ceiling) > policy.Index("propose") && decke != h.Ceiling:
+	}
+	if above := policy.Index(h.Ceiling) > policy.Index("propose"); above && decke != h.Ceiling {
 		return proposal.Edit{}, fmt.Errorf("die Hand %s darf mehr als vorschlagen (Decke %s): nenne die Decke ausdrücklich (--decke %s); ein Mensch gibt diese Bindung dann einzeln frei", hand, h.Ceiling, h.Ceiling)
 	}
 	files := map[string][]byte{"skills/" + name + "/" + skill.PflichtFile: md}

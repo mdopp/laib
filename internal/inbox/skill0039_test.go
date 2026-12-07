@@ -8,8 +8,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mdopp/laib/internal/cli"
+	"github.com/mdopp/laib/internal/journal"
 	"github.com/mdopp/laib/internal/proposal"
 	"github.com/mdopp/laib/internal/sysd"
 	"github.com/mdopp/laib/skills"
@@ -53,8 +55,11 @@ func TestABoxSkillIsOneCardWithItsFolderAndItsHand(t *testing.T) {
 	env := skillBox(t)
 	env.Actor = "arbeiter"
 	code, out := proposeSkill(t, env, gartenblickMD, "--skill", "gartenblick", "--hand", "pflicht-lesen", "Gartenblick, mit dem Besitzer geschrieben")
-	if code != cli.ExitOK {
+	if code != cli.ExitOK || !strings.Contains(out, "Nur ein Mensch kann ihn freigeben:\n  - ") {
 		t.Fatalf("exit %d: %s", code, out)
+	}
+	if es, _ := journal.Read(env.Paths.Journal, time.Time{}); len(es) == 0 || !strings.Contains(es[len(es)-1].Detail, "(human: ") {
+		t.Errorf("the journal line lacks the class and the reasons: %+v", es)
 	}
 	ps, _ := proposal.List(cli.InboxDir(env), true)
 	if len(ps) != 1 {
@@ -96,11 +101,15 @@ func TestABoxSkillsBounds(t *testing.T) {
 		{gartenblickMD, []string{"--skill", "gartenblick", "--hand", "ops"}, "darf mehr als vorschlagen (Decke apply): nenne die Decke ausdrücklich (--decke apply)"},
 		{gartenblickMD, []string{"--skill", "gartenblick", "--hand", "ops", "--decke", "propose"}, "nenne die Decke ausdrücklich"},
 		{gartenblickMD, []string{"--skill", "gartenblick", "--hand", "pflicht-lesen", "--set", "services/whoami/values.yml:X=1"}, "--skill steht allein"},
+		{gartenblickMD, []string{"--skill", "gartenblick", "--hand"}, "keine Hand"},
 	} {
-		code, out := proposeSkill(t, env, c.md, append(c.args, "Gartenblick")...)
+		code, out := proposeSkill(t, env, c.md, append([]string{"Gartenblick"}, c.args...)...)
 		if code == cli.ExitOK || !strings.Contains(out, c.want) {
 			t.Errorf("%v: exit %d, %q, want %q", c.args, code, out, c.want)
 		}
+	}
+	if code, out := proposeSkill(t, env, "", "Gartenblick", "--set"); code == cli.ExitOK || !strings.Contains(out, "--set wants path:KEY=VALUE") {
+		t.Errorf("--set without its value: exit %d, %q", code, out)
 	}
 	if ps, _ := proposal.List(cli.InboxDir(env), true); len(ps) != 0 {
 		t.Errorf("a refused skill left a card: %d", len(ps))
@@ -174,15 +183,19 @@ func TestAReleaseThatChangesAnOverriddenSkillMakesACardWithTheDiff(t *testing.T)
 	if b, _ := os.ReadFile(filepath.Join(dir, "SKILL.md")); string(b) != own {
 		t.Error("the box's own version changed")
 	}
-	if again, _ := ProposeOverrides(context.Background(), env, st); len(again) != 0 {
-		t.Errorf("asked again while #%d is open", p.ID)
+	if again, err := ProposeOverrides(context.Background(), env, st); len(again) != 0 || err != nil {
+		t.Errorf("asked again while #%d is open: %v", p.ID, err)
+	}
+	if err := proposal.Reject(context.Background(), env.Paths.State, cli.InboxDir(env), p, "human:test", "nein"); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := ProposeOverrides(context.Background(), env, st); len(again) != 0 || err != nil {
+		t.Errorf("asked again after the owner said no: %v", err)
 	}
 	os.WriteFile(filepath.Join(dir, ".laib", "SKILL.md"), shipped, 0o644)
 	gitT(t, env.Paths.State, "commit", "-qam", "seen")
-	if err := proposal.Reject(context.Background(), env.Paths.State, cli.InboxDir(env), p, "human:test", "schon gesehen"); err != nil {
-		t.Fatal(err)
-	}
-	if again, _ := ProposeOverrides(context.Background(), env, st); len(again) != 0 {
-		t.Errorf("a base equal to the shipped version made a card: %v", again)
+	os.RemoveAll(cli.InboxDir(env))
+	if again, err := ProposeOverrides(context.Background(), env, st); len(again) != 0 || err != nil {
+		t.Errorf("a base equal to the shipped version made a card: %v %v", again, err)
 	}
 }

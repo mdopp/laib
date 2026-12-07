@@ -725,7 +725,7 @@ func isHook(name string) bool { return name == "pre-start" || name == "post-depl
 
 // writeFiles: a box skill's folder as whole files (ADR 0039 §7), only
 // under skills/ and inside the worktree; then each value at its path (#598).
-func writeFiles(wt string, files map[string][]byte, at map[string]*yaml.Node) error {
+func writeFiles(wt string, files map[string][]byte, ats map[string]*yaml.Node) error {
 	for f, b := range files {
 		if !filepath.IsLocal(f) || !strings.HasPrefix(filepath.ToSlash(f), "skills/") {
 			return fmt.Errorf("%s: a proposal writes whole files only under skills/", f)
@@ -737,12 +737,12 @@ func writeFiles(wt string, files map[string][]byte, at map[string]*yaml.Node) er
 			return err
 		}
 	}
-	for key, v := range at {
-		file, path, ok := strings.Cut(key, ":")
+	for key, v := range ats {
+		file, at, ok := strings.Cut(key, ":")
 		if !ok {
 			return fmt.Errorf("--path wants file:path=VALUE, got %q", key)
 		}
-		if err := setAt(filepath.Join(wt, file), path, v); err != nil {
+		if err := setAt(filepath.Join(wt, file), at, v); err != nil {
 			return err
 		}
 	}

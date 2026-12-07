@@ -32,6 +32,14 @@ func TestWholeFilesAreWrittenOnlyUnderSkills(t *testing.T) {
 	if p.Intent != nil {
 		t.Errorf("whole files are recomputed: %+v", p.Intent)
 	}
+	// a file the worktree cannot write: a folder of that name on main
+	os.MkdirAll(filepath.Join(repo, "skills", "ordner"), 0o755)
+	os.WriteFile(filepath.Join(repo, "skills", "ordner", "x"), md, 0o644)
+	git(ctx, repo, "add", "-A")
+	git(ctx, repo, "commit", "-q", "-m", "a folder")
+	if _, err := CreateFromEdit(ctx, repo, inbox, "arbeiter", "x", Edit{Files: map[string][]byte{"skills/ordner": md}}, nil); err == nil || !strings.Contains(err.Error(), "is a directory") {
+		t.Errorf("a file over a folder: %v", err)
+	}
 	for _, f := range []string{"policy.yml", "../skills/x/SKILL.md", "/etc/passwd", "services/x/values.yml"} {
 		if _, err := CreateFromEdit(ctx, repo, inbox, "arbeiter", "x", Edit{Files: map[string][]byte{f: md}}, nil); err == nil || !strings.Contains(err.Error(), "only under skills/") {
 			t.Errorf("%s: %v", f, err)
