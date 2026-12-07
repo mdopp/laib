@@ -176,5 +176,62 @@ class Suche(unittest.TestCase):
         self.assertEqual(p.returncode, 1)
         self.assertIn("Die Suche der Box antwortet nicht", p.stdout)
 
+class LesenUeberProxy(unittest.TestCase):
+    """field report 2026-12-07: a worker (arbeiter) cannot read the key, so it reads Home Assistant
+    through dev's proxy, and only reads: a draft, a delete or a code is refused there and here."""
+
+    def setUp(self):
+        import sys
+        sys.path.insert(0, str(HERE))
+        import werkstattctl
+        self.w = werkstattctl
+        self.f = Fake()
+        self.addCleanup(self.f.srv.server_close)
+        self.addCleanup(self.f.srv.shutdown)
+        self.tmp = tempfile.mkdtemp()
+        self.dienste = os.path.join(self.tmp, "dienste.json")
+        with open(self.dienste, "w") as d:
+            json.dump({"automat": {"url": self.f.url, "token": "k-automat"}}, d)
+        self.sock = os.path.join(self.tmp, "automat.sock")
+        werkstattctl.DIENSTE = self.dienste
+        ready = threading.Event()
+        def bereit(srv):
+            self.srv = srv
+            ready.set()
+        threading.Thread(target=werkstattctl.automat_lesen, args=([self.sock], bereit), daemon=True).start()
+        self.assertTrue(ready.wait(5))
+        self.addCleanup(lambda: (self.srv.shutdown(), self.srv.server_close()))
+
+    def test_a_read_goes_through_with_devs_key(self):
+        code, r = self.w.ueber_proxy("entitaeten", {"suche": "flur", "domain": "light"}, self.sock)
+        self.assertEqual(code, 200)
+        self.assertEqual(r["result"]["content"][0]["text"], "entitaeten: ok")
+        self.assertEqual(self.f.calls[-1][2]["params"], {"name": "entitaeten", "arguments": {"suche": "flur", "domain": "light"}})
+        self.assertEqual(self.f.calls[-1][3], "Bearer k-automat")
+
+    def test_the_proxy_refuses_every_write_tool_and_odd_arguments(self):
+        for tool, args in [("automation_schreiben", {"yaml": "alias: Flur"}), ("automation_loeschen", {"id": "flur"}),
+                           ("automation_bestaetigen", {"code": "4711"}), ("automation_schalten", {"id": "flur", "an": True}),
+                           ("entitaeten", {"yaml": "x"}), ("automation_lesen", {"id": ["a"]})]:
+            code, r = self.w.ueber_proxy(tool, args, self.sock)
+            self.assertTrue(r["result"]["isError"], tool)
+        self.assertEqual(self.f.calls, [])   # nothing reached the Automat
+
+    def run_als_arbeiter(self, *args, code=0):
+        env = dict(os.environ, WERKSTATT_DIENSTE=os.path.join(self.tmp, "nicht-lesbar.json"), WERKSTATT_AUTOMAT_LESEN=self.sock)
+        p = subprocess.run(["python3", str(HERE / "werkstattctl.py"), "automat", *args], env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, code, p.stdout + p.stderr)
+        return p
+
+    def test_without_the_key_the_cli_reads_through_the_proxy_and_drafts_nothing(self):
+        p = self.run_als_arbeiter("entitaeten", "--suche", "flur")
+        self.assertIn("entitaeten: ok", p.stdout)
+        self.assertEqual(self.f.calls[-1][2]["params"]["name"], "entitaeten")
+        n = len(self.f.calls)
+        p = self.run_als_arbeiter("schreiben", "--yaml", "alias: Flur", code=3)
+        self.assertIn("merkt nur die Sitzung des Besitzers vor", p.stderr)
+        self.assertEqual(len(self.f.calls), n)
+
+
 if __name__ == "__main__":
     unittest.main()
