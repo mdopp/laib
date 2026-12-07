@@ -175,17 +175,19 @@ if [ -d /auftragsbrett ]; then
     sleep 10
   done) &
 fi
-# The Automat's read-only proxy (field report 2026-12-07: a worker asked the owner for device names
-# it could have looked up): the workers (arbeiter) cannot read dev's key in /run/laib, and must not
-# hold it, since it also drafts changes. dev serves the Automat's read tools only (entitaeten, tags,
-# automationen, automation_lesen; werkstatt automat-lesen) on a socket in a folder of dev's with the
-# group arbeiter (2750: the socket, 0660, is the group's), and `werkstatt automat <lesen>` as arbeiter
-# goes there. Without the Bote's key the proxy answers with the sentence why.
+# The Automat's proxy for the workers (field reports 2026-12-07: a worker asked the owner for device
+# names it could have looked up, and then handed him a YAML file to install himself): the workers
+# (arbeiter) cannot read dev's key in /run/laib and must not hold it. dev serves the tools of
+# `werkstatt automat` with their arguments checked (werkstatt automat-proxy) on a socket in a folder
+# of dev's with the group arbeiter (2750: the socket, 0660, is the group's), and `werkstatt automat`
+# as arbeiter goes there. Reading answers at once; a change is a draft whose code the Automat sends
+# the owner on Signal, never in an answer: it happens only when the owner types that code into the
+# card. Without the Bote's key the proxy answers with the sentence why.
 if [ "${WERKSTATT_ROLE:-ssh}" = ssh ] && [ -d /auftragsbrett ]; then
-  mkdir -p /run/automat-lesen && chown dev:arbeiter /run/automat-lesen && chmod 2750 /run/automat-lesen
+  mkdir -p /run/automat-proxy && chown dev:arbeiter /run/automat-proxy && chmod 2750 /run/automat-proxy
   (while true; do
-    su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 werkstatt automat-lesen" \
-      || echo "werkstatt: WARNING: the Automat's read proxy ended, starting it again in 10s" >&2
+    su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 werkstatt automat-proxy" \
+      || echo "werkstatt: WARNING: the Automat's proxy ended, starting it again in 10s" >&2
     sleep 10
   done) &
 fi

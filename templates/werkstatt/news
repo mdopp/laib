@@ -1,6 +1,7 @@
 # What each change of this template brings the household, newest first: one
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
+Beschreibst du der Werkstatt auf einer Karte eine Automation, legt sie sie jetzt selbst an, statt dir eine Datei zu geben: du bekommst einen Code auf Signal, schreibst ihn auf die Karte, und erst dann ist sie an.
 Startet die Werkstatt gerade neu, zeigt die Box sie nicht mehr rot und schlägt keinen weiteren Neustart vor, der deine Claude-Sitzungen beendet; erst wenn sie länger als fünf Minuten nicht zurück ist, fragt sie dich.
 Die Werkstatt kann für einen Auftrag im Internet suchen, über die Suche der Box selbst: die Suchwörter gehen von der Box an die Suchmaschinen, ohne Konto und ohne Daten der Familie, und was sie danach vorschlägt, gibst immer du frei.
 Du kannst der Werkstatt jetzt feste Zeiten geben („jeden Samstag um 10 Uhr: schau in den Garten“): zu jeder dieser Zeiten liegt genau eine Karte auf dem Auftragsbrett, nachdem du die Routine einmal in der Inbox freigegeben hast.
