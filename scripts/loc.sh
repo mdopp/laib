@@ -28,10 +28,10 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
-# 24,981: ADR 0039 §3, one hand per skill (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): policy.yml
+# 24,983: ADR 0039 §3, one hand per skill (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): policy.yml
 # skillHands binds each skill to a hand, the default policy ships pflicht-lesen and pflicht-vorschlagen and binds
 # the ten, the skill gate holds a call to bound hand ∩ caller ∩ allowed-tools, diag and the update run's grant
-# name the hand that lacks a verb. The kernel at 24,921 on main, 24,980 with it, the cap one above.
+# name the hand that lacks a verb, once. The kernel at 24,921 on main, 24,982 with it, the cap one above.
 # 24,922: ADR 0039, the Operator's skills become Pflichten (owner 2026-12-06, the caps lifted for the whole
 # action: „Ja darfst du für die ganze Aktion“): the registry reads a SKILL.md — name and metadata.trigger, the
 # body as the prompt, allowed-tools ∩ the hand's verbs as its grant (it narrows, never widens) —, the content review names a
@@ -175,7 +175,7 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # operator 3,303: ADR 0036: a choice card sent back with „nachdenken“ gets three times the steps on the same model (3 lines), the
 # card's proposals count as the ones a session filed (2 lines); 3,299 before, 3,302 with it, the cap one
 # above; owner approved 2026-11-28 („1+2 ja jetzt“)
-budget kernel 24981 cmd internal
+budget kernel 24983 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above
