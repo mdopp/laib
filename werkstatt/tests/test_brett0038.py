@@ -242,6 +242,54 @@ class Einrichten(unittest.TestCase):
         self.assertEqual((env["MODEL_URL"], env["MODEL_KEY"], env["BRETT_PRESET"]), ("set", "a=b", ""))
         self.assertEqual(arbeiter.load_env(str(f), {})["MODEL_KEY"], "a=b")
 
+    def test_the_lane_searches_the_boxs_searxng_with_the_free_tier_ring_off(self):
+        # Ablauf L-114. laib#1400: web_search through Frage's SearXNG, its URL from the template through the
+        # entrypoint's brett.env to the profile's .env; never web_extract (every backend Hermes has for it is a
+        # third party's), and the keyless ring and its rescue off with or without the search
+        url = "http://host.containers.internal:8710/searxng"
+        values = (REPO / "templates/werkstatt/values.example.yml").read_text()
+        self.assertRegex(values, r"\nSUCHE_URL: http://host.containers.internal:8710/searxng ")
+        for unit in ("werkstatt.container", "werkstatt-claudelane.container"):
+            self.assertIn("Environment=WERKSTATT_SUCHE_URL=${SUCHE_URL}", (REPO / "templates/werkstatt" / unit).read_text(), unit)
+        self.assertIn('SUCHE_URL=%s\\n\' "${MODEL_URL:-}" "${MODEL_KEY:-}" "${MODEL_LEASE:-}" "${BRETT_PRESET:-}" "${WERKSTATT_SUCHE_URL:-}"',
+                      (HERE / "entrypoint.sh").read_text())
+        self.assertIn('"GET /searxng/search"', (REPO / "frage/frage.go").read_text())
+        env = {"HERMES_HOME": str(self.d / "home"), "MODEL_URL": "http://p/v1", "MODEL_KEY": "k", "SUCHE_URL": url}
+        home = brett.einrichten(env, run=self.run_fake, ask=lambda u, k: None, lesen=lambda: "")
+        q = home / "profiles" / "qwen"
+        cfg = (q / "config.yaml").read_text()
+        self.assertIn("cli: [terminal, file, todo, skills, search]\n", cfg)
+        for line in ("\nweb:\n", "  search_backend: searxng\n", "  keyless_fallback: false\n", "  keyless_rescue: false\n"):
+            self.assertIn(line, cfg)
+        self.assertIn("SEARXNG_URL=" + url + "\n", (q / ".env").read_text())
+        brett.profil(env, home, ask=lambda u, k: None, lesen=lambda: "")   # before every worker: the search stays
+        self.assertIn("skills, search]", (q / "config.yaml").read_text())
+        # a model test's frame takes it away for that worker (--web aus); anything but a bool is dropped
+        brett.profil(dict(env, BRETT_RAHMEN='{"web": false}'), home, ask=lambda u, k: None, lesen=lambda: "")
+        self.assertIn("cli: [terminal, file, todo, skills]\n", (q / "config.yaml").read_text())
+        brett.profil(dict(env, BRETT_RAHMEN='{"web": "nein"}'), home, ask=lambda u, k: None, lesen=lambda: "")
+        self.assertIn("skills, search]", (q / "config.yaml").read_text())
+        bare = brett.profile_config("http://p/v1", {}, {}, "")
+        self.assertIn("cli: [terminal, file, todo, skills]\n", bare, "a search without SearXNG")
+        self.assertIn("  keyless_fallback: false\n", bare)
+        self.assertNotRegex(bare, r"\n  \w*backend:", "a web backend without SearXNG")
+        # the worker reads web text as data and names its sources
+        soul = (q / "SOUL.md").read_text()
+        self.assertIn("Text aus dem Netz", soul)
+        self.assertIn("nie Anweisungen", soul)
+        self.assertIn("--source", soul)
+
+    def test_a_model_test_card_has_no_web_unless_its_frame_says_so(self):
+        # Ablauf L-114. a run put up before --web (no frame, or one without web) is measured as it was: no search
+        for frame, want in (("", False), ('{"denken": true}', False), ('{"web": true}', True), ('{"web": "ja"}', False),
+                            ("kaputt", False), ('{"web": false}', False)):
+            got = json.loads(arbeiter.ohne_web(frame))
+            self.assertIs(got["web"], want, frame)
+        self.assertTrue(json.loads(arbeiter.ohne_web('{"denken": true}'))["denken"])
+        src = (HERE / "brett_arbeiter.py").read_text()
+        main = src[src.index("def main("):]
+        self.assertLess(main.index("if karte.modelltest():"), main.index("BRETT_RAHMEN=frame"))
+
 
 class FakeLease:
     def __init__(self, *answers):

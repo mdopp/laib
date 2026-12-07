@@ -79,7 +79,11 @@ What carries the design:
     (the stream's init message), so a model test can say what it measured.
     A model test's card may name its thinking level beside its folder
     (`<folder>.rahmen.json`, `aufwand`): Claude Code's `--effort` (low …
-    max), recorded as the run's `aufwand`. Every run also writes what it
+    max), recorded as the run's `aufwand`, and whether it gets the web
+    search (`web: true`, `--web an`; recorded as the run's `web`). Every
+    card has Claude Code's WebSearch and WebFetch off; it searches the web
+    with `werkstatt suche` on the box's SearXNG, as the lane qwen does
+    (laib#1400). Every run also writes what it
     used (`verbrauch`: tokens in with the cache, out, thinking, turns, cost,
     from Claude Code's result), so a model test can count tokens per point.
 
@@ -201,6 +205,8 @@ def config_from_env(environ=os.environ) -> dict:
         "oauth": environ.get("CLAUDE_CODE_OAUTH_TOKEN") or "",
         "git_token": environ.get("WERKSTATT_GIT_TOKEN") or "",
         "wissen": environ.get("CLAUDELANE_WISSEN") or "werkstatt-wissen",
+        # the box's own SearXNG (laib#1400): `werkstatt suche`, the lane qwen's search; empty: none
+        "suche": environ.get("WERKSTATT_SUCHE_URL") or "",
     }
 
 
@@ -415,7 +421,7 @@ def is_probe(task: dict | None) -> bool:
     return (task or {}).get("tenant") == PROBE
 
 
-def claude_env(cfg: dict, card: str, probe: bool = False) -> dict:
+def claude_env(cfg: dict, card: str, probe: bool = False, web: bool = False) -> dict:
     """A clean environment: none of the container's other secrets reach the run. A trial's card runs with
     LAIB_PROBE, so `laib` (and Claude Code's headersHelper `laib --headers`) marks each call X-Laib-Probe."""
     env = {"HOME": cfg["user_home"], "USER": "dev", "LOGNAME": "dev", "SHELL": "/bin/bash", "LANG": "C.UTF-8",
@@ -429,11 +435,19 @@ def claude_env(cfg: dict, card: str, probe: bool = False) -> dict:
         env["GH_TOKEN"] = cfg["git_token"]  # gh for issues and pull requests; git has the credential store
     if probe:
         env["LAIB_PROBE"] = "1"
+    if web and cfg.get("suche"):
+        env["WERKSTATT_SUCHE_URL"] = cfg["suche"]   # werkstatt suche: the same SearXNG the lane qwen asks
     return env
 
 
+# Claude Code's own web tools are off on every card (laib#1400): WebSearch asks a third party's search, and
+# WebFetch reads whole pages (ADR 0025 rejected fetching pages); the lane searches as the lane qwen does
+OHNE_WEB = ["WebSearch", "WebFetch"]
+SUCHE = "Bash(werkstatt suche:*)"
+
+
 def claude_argv(cfg: dict, session: str, resume: bool, attachments: str | None, model: str | None = None,
-                effort: str | None = None) -> list[str]:
+                effort: str | None = None, web: bool = False) -> list[str]:
     argv = [cfg["claude"], "-p", "--output-format", "stream-json", "--verbose",
             "--json-schema", json.dumps(SCHEMA)]
     if MODELLE.get(model or ""):
@@ -447,7 +461,9 @@ def claude_argv(cfg: dict, session: str, resume: bool, attachments: str | None, 
     if not cfg["bypass"]:
         # what every card may run in default mode too: propose a line for the knowledge (laib#1347), and file
         # an issue — the Laib review card's findings (laib#1357); an issue is a proposal, it changes nothing
-        argv += ["--allowedTools", "Bash(werkstatt-wissen:*)", "Bash(gh issue create:*)", "Bash(gh issue list:*)"]
+        argv += ["--allowedTools", "Bash(werkstatt-wissen:*)", "Bash(gh issue create:*)", "Bash(gh issue list:*)"] + ([SUCHE] if web else [])
+    # denied in bypass mode too; without the web (a model test's --web aus) also the box's search
+    argv += ["--disallowedTools", *OHNE_WEB, *([] if web else [SUCHE])]
     if attachments:
         argv += ["--add-dir", attachments]
     return argv
@@ -497,23 +513,38 @@ def verbrauch(result: dict | None) -> dict | None:
             "kosten_usd": result.get("total_cost_usd") if isinstance(result.get("total_cost_usd"), (int, float)) else None}
 
 
-def rahmen_aufwand(cfg: dict, workspace: str) -> str | None:
-    """A model test's card names its thinking level beside its folder (`<folder>.rahmen.json`, werkstatt
-    modelltest agent.py): Claude Code's --effort. Only in the model test's folder, only a regular file (the
-    board is the workers' to write: a link is not followed), only one of AUFWAND; anything else: none."""
+def rahmen(cfg: dict, workspace: str) -> dict | None:
+    """A model test's card's frame beside its folder (`<folder>.rahmen.json`, werkstatt modelltest agent.py);
+    None for a card outside the model test's folder. Only a regular file (the board is the workers' to
+    write: a link is not followed); unreadable: {}."""
     if not workspace or not inside(workspace, cfg["roots"][1:]):
         return None
     try:
         fd = os.open(workspace.rstrip("/") + ".rahmen.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except OSError:
-        return None
+        return {}
     with os.fdopen(fd, "rb") as f:
         try:
             r = json.loads(f.read(4096) or b"{}") if stat.S_ISREG(os.fstat(f.fileno()).st_mode) else {}
         except ValueError:
-            return None
-    a = r.get("aufwand") if isinstance(r, dict) else None
+            return {}
+    return r if isinstance(r, dict) else {}
+
+
+def rahmen_aufwand(cfg: dict, workspace: str) -> str | None:
+    """The thinking level a model test's card names: Claude Code's --effort, only one of AUFWAND; else none."""
+    a = (rahmen(cfg, workspace) or {}).get("aufwand")
     return a if a in AUFWAND else None
+
+
+def rahmen_web(cfg: dict, workspace: str) -> bool:
+    """Does this card get the box's web search (laib#1400)? Not without SearXNG; a model test's card only when
+    its frame says web: true (`--web an`), so a run without the setting is measured without the web; every
+    other card yes."""
+    if not cfg.get("suche"):
+        return False
+    r = rahmen(cfg, workspace)
+    return True if r is None else r.get("web") is True
 
 
 def kontext(result: dict | None, compacted: str | None) -> dict:
@@ -528,15 +559,16 @@ def kontext(result: dict | None, compacted: str | None) -> dict:
 
 def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, session: str, resume: bool,
                attachments: str | None, budget: float, model: str | None = None,
-               stand: Stand | None = None, effort: str | None = None, probe: bool = False) -> tuple[dict | None, str | None, str, str, bool, int]:
+               stand: Stand | None = None, effort: str | None = None, probe: bool = False,
+               web: bool = False) -> tuple[dict | None, str | None, str, str, bool, int]:
     """Claude Code in the card's workspace, the heartbeat and the live line beside it, killed when the budget is spent."""
     stand = stand or Stand()
     with tempfile.TemporaryDirectory(prefix="claudelane-") as tmp:
         out = os.path.join(tmp, "stream.jsonl")
         with open(out, "w", encoding="utf-8") as sink:
             try:
-                p = subprocess.Popen(claude_argv(cfg, session, resume, attachments, model, effort), cwd=workspace,
-                                     env=claude_env(cfg, card, probe), stdin=subprocess.PIPE, stdout=sink,
+                p = subprocess.Popen(claude_argv(cfg, session, resume, attachments, model, effort, web), cwd=workspace,
+                                     env=claude_env(cfg, card, probe, web), stdin=subprocess.PIPE, stdout=sink,
                                      stderr=subprocess.DEVNULL, text=True, start_new_session=True)
             except OSError as e:
                 jlog("error", "claude did not start", card=card, error=str(e)[:200])
@@ -714,11 +746,11 @@ def work(cfg: dict, task: dict) -> str:
     session = session or str(uuid.uuid4())
     prompt = prompt_for(cfg, card, show, resume, since, attachments)
     model = (show.get("task") or {}).get("model_override")
-    effort = rahmen_aufwand(cfg, workspace)
+    effort, web = rahmen_aufwand(cfg, workspace), rahmen_web(cfg, workspace)
     start, stand = time.monotonic(), Stand()
     result, compacted, session, answered, timed_out, rc = run_claude(cfg, card, run, workspace, prompt, session, resume,
                                                                      attachments, cfg["max_run_s"], model, stand, effort,
-                                                                     is_probe(show.get("task")))
+                                                                     is_probe(show.get("task")), web)
     if resume and not timed_out and (result is None or result.get("subtype") != "success"):
         # the session did not resume (gone with a restored home, or it broke):
         # the card's whole context in a new one, in what is left of the run
@@ -727,9 +759,9 @@ def work(cfg: dict, task: dict) -> str:
         prompt = prompt_for(cfg, card, show, False, 0, attachments)
         result, compacted, session, answered, timed_out, rc = run_claude(
             cfg, card, run, workspace, prompt, session, False, attachments, cfg["max_run_s"] - (time.monotonic() - start), model, stand,
-            effort, is_probe(show.get("task")))
+            effort, is_probe(show.get("task")), web)
     meta = {"kontext": kontext(result, compacted), "sitzung": session, "arbeiter": LANE, "modell": answered or None,
-            "verbrauch": verbrauch(result), "aufwand": effort}
+            "verbrauch": verbrauch(result), "aufwand": effort, "web": web}
     if not still_mine(cfg, card, run):
         # „Anhalten“ (or Hermes took the run back): nothing to end; the session stays for the next „Los“
         set_run_metadata(cfg, card, run, dict(meta, ergebnis="angehalten"))

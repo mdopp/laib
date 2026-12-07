@@ -199,7 +199,8 @@ func supersede(ctx context.Context, env *cli.Env, st *state.State, p *proposal.P
 	}
 	open, _ := proposal.List(cli.InboxDir(env), true)
 	for _, o := range open {
-		if o.ID >= p.ID || o.Kind != "values" || len(o.Changes) == 0 || slices.ContainsFunc(o.Changes, func(c proposal.Change) bool {
+		// a worker's proposal replaces only a worker's (#1400): a page it read never takes another's card away
+		if o.ID >= p.ID || o.Kind != "values" || len(o.Changes) == 0 || (proposal.Hand(p.Actor) == "arbeiter" && proposal.Hand(o.Actor) != "arbeiter") || slices.ContainsFunc(o.Changes, func(c proposal.Change) bool {
 			return !slices.ContainsFunc(p.Changes, func(d proposal.Change) bool { return d.Service == c.Service && d.Key == c.Key })
 		}) {
 			continue

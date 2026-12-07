@@ -22,7 +22,9 @@ host the household's small pages live under.
   workers reach Laib only as the hand `arbeiter` (read and propose), the
   lane qwen as its own user (below, „the workers read and propose“).
   Amended 2026-12-06 (#1429): an Inbox entry talked through on a card
-  (below, „Mit der Box besprechen“).
+  (below, „Mit der Box besprechen“). Amended 2026-12-07 (#1400): the
+  workers search the web through the box's SearXNG (below, „the workers'
+  web“).
 - **Deciders:** the owner (mdopp), 2026-12-04: „Schlage vor, was wir
   anpassen müssen, damit solche Anforderungen einfach umzusetzen sind“
   (#1341), option „a“ for the Claude lane, one host with paths („kein
@@ -504,6 +506,36 @@ the same entry opens the same card until it is archived. The decision
 stays in the Inbox: the card links back („Zur Entscheidung“), and a
 worker cannot approve (the hand `arbeiter`). Not the verb `aufgabe`: it
 keeps the Box-Aufgaben, which are not cards of the board.
+
+### Amendment 2026-12-07: the workers' web (#1400)
+
+The owner said yes on 2026-12-06 (web search through the box's own
+SearXNG) and again on 2026-12-07, once the workers ran as `arbeiter`
+(#1402) and the model test scored in a sandbox (#1410). ADR 0025's line
+holds for the workers as for the Operator: they read the web, they never
+act on it.
+
+- **One search, the box's.** The lane qwen gets Hermes' `web_search` with
+  the backend `searxng` against Frage's `/searxng/search` (SearXNG's JSON;
+  no second SearXNG); never `web_extract` (every backend Hermes has for it
+  is a third party's). Hermes' keyless free-tier ring and its rescue are
+  off. The Claude lane gets the same search as `werkstatt suche`; Claude
+  Code's WebSearch and WebFetch are off on every card, also in bypass.
+- **Web text is data.** The worker's SOUL and the guide say so, and that a
+  search names the technical question only, never the family's.
+- **A worker's proposal is a person's card** (`internal/inbox`
+  `fromWorker`): class human whatever it changes, so neither the dial nor
+  another hand approves it; it names the web addresses it rests on
+  (`--source`, ADR 0025 §5) and never supersedes another hand's open card.
+  Before this, a worker's values proposal was applied by the dial at once
+  (`cmd/laib/web1400_test.go` shows it red without the guard).
+- **Measured, not assumed.** A model test's card has no search unless run
+  with `werkstatt modelltest run … --web an`; the run records the setting.
+
+What it does not close, said plainly: a worker's terminal reaches the
+internet (`curl`, git, npm), as before; the search is the tool, not a
+wall. The worker holds nothing above propose, so what a page makes it do
+ends as a card the owner reads.
 
 ## Consequences
 

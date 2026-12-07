@@ -667,6 +667,12 @@ Wenn es Montag 7 Uhr ist (Uhr der Werkstatt) und seit der letzten Woche ein neue
 Dann liegt eine Karte „Modellausschau KW …“ auf dem Auftragsbrett: Claude reiht Modell und Engine nach Qualität und Geschwindigkeit, nennt, was ein Wechsel auf der Box kostet, und fragt mit „Mit ‚Modell prüfen‘ testen“, „Beobachten“, „Nicht interessant“.
 Und ist nichts Neues dabei, steht nur eine Notiz im Journal; was schon gemeldet war oder ein Preset schon nutzt, kommt nicht wieder, und die Werkstatt fragt keine Adresse außerhalb ihrer Quellenliste und lädt kein Modell herunter.
 
+### L-114 Ein Arbeiter der Box sucht im Netz nur über die Suche der Box, und was er danach vorschlägt, gibt ein Mensch frei
+Wenn ein Arbeiter der Box eine Karte bearbeitet und etwas im Netz nachschlagen muss,
+Dann sucht er über die eigene Suche der Box; kein fremder Suchdienst bekommt seine Suchwörter, auch nicht, wenn die Suche der Box ausfällt: dann sagt sie das als Fehler.
+Und schlägt er danach etwas vor, ist es eine Karte in der Inbox, die nur ein Mensch freigibt, auch wo Laib eine solche Änderung sonst selbst einspielt; sie nennt die Adressen aus dem Netz, auf die er sich stützt, und nimmt keine andere Karte weg.
+Und ein Auftrag des Modelltests sucht nur, wenn er mit „--web an“ gestartet wurde.
+
 ### L-141 Ein Wunsch landet einmal: beim Admin selbst als eine Karte, nie im Kreis
 Wenn ein Admin dem Boten auf Signal etwas wünscht, das der Bote als Wunsch weitergibt („frag den Admin, ob …“),
 Dann wird daraus keine Box-Aufgabe für die Admins, die wieder bei ihm landet, sondern eine Karte auf dem Auftragsbrett in Besprechung, und der Bote sagt ihm das in einem Satz mit dem Link.

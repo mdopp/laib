@@ -3,6 +3,7 @@ title: Werkstatt
 beschreibung: Arbeitsplatz der Agenten
 template: {registry: builtin, name: werkstatt, version: 1}
 needs: [mcp]                     # talks to laib over host.containers.internal: laib.listen 0.0.0.0 (ADR 0012 §4)
+uses: [frage]                    # the workers search through Frage's SearXNG (SUCHE_URL, laib#1400); a box without Frage still loads, the search then answers an error
 # pi in the browser (#384), as ServiceBay's pi-web: pi-web-ui has no login of its
 # own, so Authelia (admins, two factors) is the whole gate, as ServiceBay's admins-only rule was
 routes:
