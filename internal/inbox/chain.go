@@ -194,7 +194,7 @@ func printWaits(env *cli.Env, p *proposal.Proposal) {
 // supersede closes each older open values proposal whose every value p
 // sets again (#1194): approved after p, it would take p back.
 func supersede(ctx context.Context, env *cli.Env, st *state.State, p *proposal.Proposal) {
-	if p.Kind != "values" {
+	if p.Kind != "values" || p.Probe { // a trial's proposal replaces nothing real (ADR 0039 §6)
 		return
 	}
 	open, _ := proposal.List(cli.InboxDir(env), true)

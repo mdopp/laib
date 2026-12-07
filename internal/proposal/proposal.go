@@ -77,6 +77,9 @@ type Proposal struct {
 	// card shows; the approve merges exactly that head, a no closes it
 	PR     string `json:"pr,omitempty"`
 	PRHead string `json:"prHead,omitempty"`
+	// Probe: made during a trial (ADR 0039 §6, Homes' „Ausprobieren“): shown,
+	// never approved or applied — ApproveChecked refuses it, only a no ends it
+	Probe bool `json:"probe,omitempty"`
 }
 
 // Weg is one way of a choice card (ADR 0036): its label, what follows from it, the proposal whose approval is the choice.
@@ -195,6 +198,18 @@ func LockRepo(repo string) func() {
 
 // ErrOwnProposal: a hand never approves its own proposal (ADR 0006).
 var ErrOwnProposal = errors.New("a hand cannot approve its own proposal")
+
+// ErrProbe: a trial's proposal is never approved (ADR 0039 §6).
+var ErrProbe = errors.New("eine Probe aus einem Ausprobieren ändert nichts und kann nicht freigegeben werden; nur Ablehnen geht")
+
+type probeKey struct{}
+
+// WithProbe marks ctx as a trial's call (X-Laib-Probe, --probe): every
+// proposal it creates is a Probe.
+func WithProbe(ctx context.Context) context.Context { return context.WithValue(ctx, probeKey{}, true) }
+
+// IsProbe says whether ctx is a trial's call.
+func IsProbe(ctx context.Context) bool { b, _ := ctx.Value(probeKey{}).(bool); return b }
 
 // Own: by would approve its own proposal, which only a human and the box may.
 func Own(p *Proposal, by string) bool {
@@ -335,7 +350,7 @@ func Create(ctx context.Context, repo, inbox, actor, reason string, judge Judge)
 			return nil, err
 		}
 	}
-	p := &Proposal{ID: id, Actor: actor, Reason: reason, Branch: fmt.Sprintf("proposal/%d", id), Tier: "apply", Status: "open", Created: now(),
+	p := &Proposal{ID: id, Actor: actor, Reason: reason, Branch: fmt.Sprintf("proposal/%d", id), Tier: "apply", Status: "open", Created: now(), Probe: IsProbe(ctx),
 		Kind: "tree", Class: classOf("tree", verdict), Reasons: verdict.Human, Mints: verdict.Mints, Adds: verdict.Added, Removes: verdict.Removed, Facts: verdict.Facts, Changes: verdict.Changes, Lines: verdict.Lines}
 	for _, line := range strings.Split(strings.TrimSpace(status), "\n") {
 		// Run trims the output, so the two status columns may be gone; the
@@ -368,7 +383,7 @@ func Create(ctx context.Context, repo, inbox, actor, reason string, judge Judge)
 	if open, _ := List(inbox, true); len(open) > 0 {
 		mine := Diff(ctx, repo, p)
 		for _, o := range open {
-			if o.Branch != p.Branch && Diff(ctx, repo, o) == mine {
+			if o.Branch != p.Branch && o.Probe == p.Probe && Diff(ctx, repo, o) == mine {
 				git(ctx, repo, "branch", "-q", "-D", p.Branch)
 				return o, nil
 			}
@@ -400,6 +415,9 @@ func Diff(ctx context.Context, repo string, p *Proposal) string {
 func ApproveChecked(ctx context.Context, repo, inbox string, p *Proposal, by string, check func(dir string) error, re *Recompute) error {
 	if p.Status != "open" {
 		return fmt.Errorf("proposal %d is %s", p.ID, p.Status)
+	}
+	if p.Probe {
+		return ErrProbe
 	}
 	// A hand never approves its own proposal — except the human: on the
 	// shell a human is the authority, and --add is how they install.

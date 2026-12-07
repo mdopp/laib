@@ -393,6 +393,11 @@ Wenn die Box eine Pflicht, die Laib mitbringt, mit einer eigenen Fassung übersc
 Dann liegt eine Karte in der Inbox mit dem Unterschied zwischen der Fassung, die überschrieben wurde, und der neuen,
 Und die eigene Fassung der Box bleibt, bis der Owner sie ändert; dieselbe neue Fassung fragt Laib nur einmal.
 
+### L-120 Was beim Ausprobieren vorgeschlagen wird, ist eine Probe und ändert nichts
+Wenn der Owner in Homes einen Skill „Ausprobieren“ lässt und der Arbeiter dabei etwas vorschlägt (ADR 0039 §6),
+Dann steht der Vorschlag in der Inbox mit „Probe aus einem Ausprobieren — ändert nichts, kann nicht freigegeben werden“, ohne „Freigeben“, nur mit „Ablehnen“.
+Und weder ein Tipp noch „Alle freigeben“, noch eine Freigabe über `laib approve` oder die Automatik der Box wendet ihn an; Laib sagt auf Deutsch, dass eine Probe nichts ändert.
+
 ### L-40 Was Menschen lesen, ist ein Satz, kein Fehlertext
 Wenn eine Mail, eine Karte oder die Status-Seite einen Fehler zeigt,
 Dann steht dort ein deutscher Satz, der rohe Text nur unter „Details“.

@@ -239,7 +239,10 @@ source; no second registry). Homes never edits a skill: an edit or a trial
 becomes a card on the Auftragsbrett, and its change reaches the box as any
 change does, by a proposal. **A trial's proposals are marked „Probe“ and
 change nothing**: the Inbox shows them as a trial's, and no approval
-applies them. Serving the guide skills is reading files Laib ships, not a
+applies them (built: the inbox entry's `probe: true`, set by `laib propose
+--probe`, the MCP argument `probe` or the header `X-Laib-Probe` that the
+Werkstatt's `laib` sends in a session with `LAIB_PROBE`; `ApproveChecked`
+refuses it for every caller, Ablauf L-120). Serving the guide skills is reading files Laib ships, not a
 relay of another service (`does-this-belong-in-laib`); the Skills area,
 the „Probe“ mark and the verb's new source are their own PRs.
 **Built (2026-12-07), the contract for Homes:** `laib skill list` gives each

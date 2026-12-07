@@ -14,6 +14,10 @@ pi_servicebay.py). The token is read from a 0600 file, never from argv.
   laib --headers            the Authorization header as JSON: Claude Code's
                             headersHelper for the laib MCP server (#380)
 
+LAIB_PROBE set (a trial's session, Homes' „Ausprobieren“, laib ADR 0039 §6):
+every call, and --headers, carry X-Laib-Probe, so whatever the session
+proposes is a Probe that Laib shows and never approves.
+
 Which hand speaks: the first token this user may read (#380, #1402).
 A hand's own file wins (LAIB_TOKEN_FILE, the web pi's; /run/laib/token,
 the autoloop's pi). Then the werkstatt hand's: a Claude session of the
@@ -95,12 +99,19 @@ def refused(verb: str) -> str:
             "mehr nicht (Hand arbeiter, Besitzer 2026-12-06): was die Box ändern soll, geht als "
             "laib propose „<Grund>“ … in die Inbox, und der Besitzer gibt es frei. Was du lesen darfst: laib\n")
 
+def headers(bearer: str) -> dict:
+    """Authorization, and X-Laib-Probe in a trial's session (laib ADR 0039 §6)"""
+    h = {"Authorization": "Bearer " + bearer}
+    if os.environ.get("LAIB_PROBE"):
+        h["X-Laib-Probe"] = "1"
+    return h
+
 _id = 0
 def rpc(method: str, params: dict, bearer: str | None = None):
     global _id
     _id += 1
     body = json.dumps({"jsonrpc": "2.0", "id": _id, "method": method, "params": params}).encode()
-    req = urllib.request.Request(URL, data=body, headers={"Content-Type": "application/json", "Authorization": "Bearer " + (token() if bearer is None else bearer)})
+    req = urllib.request.Request(URL, data=body, headers={"Content-Type": "application/json", **headers(token() if bearer is None else bearer)})
     with urllib.request.urlopen(req, timeout=900) as r:
         env = json.load(r)
     if env.get("error"):
@@ -120,7 +131,7 @@ def piped() -> str:
 
 def main(argv: list[str]) -> int:
     if argv == ["--headers"]:
-        print(json.dumps({"Authorization": "Bearer " + token()}))
+        print(json.dumps(headers(token())))
         return 0
     if argv[:2] == ["template", "lint"]:
         # the contract check is pure and runs here, on the Werkstatt's own

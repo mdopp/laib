@@ -161,6 +161,7 @@ func CreateFromEdit(ctx context.Context, repo, inbox, actor, reason string, e Ed
 		return fail(err)
 	}
 	p.ID, p.Actor, p.Reason, p.Branch, p.Tier, p.Status, p.Created = id, actor, reason, branch, "apply", "open", now()
+	p.Probe = IsProbe(ctx)
 	p.Intent = intentOf(repo, e)
 	if err := Save(inbox, p); err != nil {
 		return fail(err) // no inbox entry, no branch (#1308)
