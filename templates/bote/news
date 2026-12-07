@@ -1,6 +1,7 @@
 # What each change of this template brings the household, newest first: one
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
+Hängt eine Claude-Sitzung der Werkstatt, kannst du als Admin dem Boten „Werkstatt-Sitzung homes“ schreiben: er sagt dir, worauf sie wartet, und „Werkstatt-Sitzung homes neu“ startet sie neu.
 Ein Gespräch mit dem Boten beginnt jetzt jeden Morgen und nach einer langen Pause neu, und sofort, wenn es zu lang geworden ist; was er sich gemerkt hat, bleibt. Mit „/new“ fängst du selbst neu an.
 Fragst du in der Inbox „Mit der Box besprechen“ zweimal zu derselben Entscheidung, landest du im selben Gespräch und nicht in einem neuen.
 Ein Auftrag kann jetzt auch gezielt mit Claude Sonnet oder Claude Opus arbeiten, etwa um die Modelle der Box mit ihnen zu vergleichen.

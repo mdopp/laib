@@ -517,6 +517,12 @@ Dann startet jede Claude-Sitzung ohne Rückfrage am Fenster und ist in der Claud
 Und ist eine Sitzung nach ein paar Minuten nicht erreichbar – sie wartet auf eine Frage, Remote Control ist nicht verbunden, sie ist beendet –, ist die Werkstatt in `laib status` rot, mit dem Namen der Sitzung und dem, was in ihrem Fenster steht (ohne Schlüssel), und der Owner erfährt es.
 Und eine Sitzung, die der Owner abgeschaltet hat (`werkstatt-sessions off`), zählt nicht.
 
+### L-131 Der Owner sieht und heilt eine Sitzung der Werkstatt von Signal aus
+Wenn ein Admin dem Boten auf Signal „Werkstatt-Sitzung homes“ schreibt (auch „… hängt“),
+Dann antwortet der Bote ohne Sprachmodell, ob die Sitzung erreichbar ist, und wenn nicht, worauf sie wartet und was in ihrem Fenster steht, ohne Schlüssel; „Werkstatt-Sitzungen“ zeigt alle.
+Und „Werkstatt-Sitzung homes neu“ startet genau diese eine Sitzung neu, ihr Gespräch geht weiter; der Bote sagt, wenn sie wieder in der Claude-App erreichbar ist, oder nach einer Minute, dass sie noch verbindet und wie man nachfragt.
+Und wer kein Admin ist, bekommt einen Satz und nichts geschieht; der Bote fragt dafür die Werkstatt mit ihrem eigenen Schlüssel, nicht Laib, und tippt nie etwas in ein Fenster.
+
 ### L-89 Eine kleine Seite des Haushalts liegt unter der einen Adresse der Seiten, ohne eigenen Strato-Eintrag
 Wenn die Werkstatt eine kleine Seite baut (ein Spiel, eine Einladung, Rezepte) und der Owner sie in der Inbox freigibt,
 Dann ist sie unter `https://apps.<domain>/<name>/` erreichbar – der Name `apps` steht in box.yml `sites.host` – ohne neuen Strato-Eintrag; den einen für `apps` legt der Owner einmal an.
