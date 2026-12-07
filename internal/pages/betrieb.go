@@ -247,6 +247,9 @@ func skillsPart(sks []skill.Skill, w OperatorWork) string {
 		if s.Trigger.Pflicht != "" { // a Pflicht says when it runs (ADR 0039)
 			line += "<small class=muted>Pflicht, Zeit „" + html.EscapeString(s.Trigger.Pflicht) + "“</small>"
 		}
+		if s.Hand != "" { // the hand it runs under, the owner's binding in policy.yml (ADR 0039 §3)
+			line += "<small class=muted>läuft unter der Hand " + html.EscapeString(s.Hand) + "</small>"
+		}
 		if s.Refused != "" {
 			line += "<small class=muted>Laib lässt sie nicht laufen: " + said(s.Refused) + "</small>"
 		}

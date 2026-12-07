@@ -18,7 +18,7 @@ func TestDiagNamesTheOpenGrantProposal(t *testing.T) {
 		}
 		return ""
 	}
-	sks := skill.Grant(skill.Load(skills.FS, t.TempDir()), nil, reach)
+	sks := skill.Grant(skill.Load(skills.FS, t.TempDir()), nil, func(string) string { return "ops" }, func(_, v string) string { return reach(v) })
 	open := []*proposal.Proposal{{ID: 286, Status: "open", Reason: "Neue Standard-Verben für eingebaute Hände: ops +state (Fähigkeit durchsicht)"}}
 	fs := skillFindings(sks, open...)
 	if len(fs) != 1 || !strings.Contains(fs[0].Detail, "durchsicht") {

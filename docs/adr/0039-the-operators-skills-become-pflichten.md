@@ -288,6 +288,16 @@ the minimum interval.
   that proposes), each binding a card for the owner; `aktualisierung` then
   moves from `ops` to the proposing hand. `builtin` becomes the source
   `laib` in `laib skill list`.
+  **Built (2026-12-07):** `policy.yml skillHands: {<skill>: <hand>}`, the
+  hands `pflicht-lesen` (status diag journal inbox note: `morgenbericht`) and
+  `pflicht-vorschlagen` (the union of the proposing Pflichten' tools: all
+  others but `vorfall`), `vorfall` under `ops`; in `state.DefaultPolicy`, so a
+  new box has them. The Operator keeps one token (ops): the binding is a
+  reach, not a caller — the kernel's skill gate holds a call in a skill's
+  name to bound hand ∩ caller's hand ∩ `allowed-tools`. Every built-in
+  Pflicht's grant is the same as under ops (`cmd/laib/hand0039_test.go`);
+  a running box gets the hands and the binding by one proposal of
+  `policy.yml`, the owner's.
 - When the last `skill.yml` is gone, the old trigger forms, `check()`'s
   fields and `Due`'s every/daily/weekly go with it.
 

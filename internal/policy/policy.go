@@ -74,10 +74,8 @@ func Validate(p state.Policy) error {
 	if b := p.Envelope.Budget; b < 0 || b > 1000 {
 		return fmt.Errorf("policy.yml: envelope.budget must be between 1 and 1000 (0: the default of %d)", DefaultBudget)
 	}
-	for name, v := range p.Skills {
-		if v != "active" && v != "paused" {
-			return fmt.Errorf("policy.yml: skills.%s must be active or paused", name)
-		}
+	if err := skillLines(p); err != nil {
+		return err
 	}
 	for name, h := range p.Hands {
 		// a verb this laib does not know is no error: a policy.yml a newer laib
@@ -144,6 +142,31 @@ func MayVerb(p state.Policy, hand, verb string) bool {
 		return false
 	}
 	return len(h.Verbs) == 0 || slices.Contains(h.Verbs, verb)
+}
+
+// skillLines: a skill is active or paused, and runs under a hand that
+// exists, never a human's (ADR 0039 §3).
+func skillLines(p state.Policy) error {
+	for name, v := range p.Skills {
+		if v != "active" && v != "paused" {
+			return fmt.Errorf("policy.yml: skills.%s must be active or paused", name)
+		}
+	}
+	for name, h := range p.SkillHands {
+		if _, ok := p.Hands[h]; !ok || IsHuman(h) {
+			return fmt.Errorf("policy.yml: skillHands.%s: %q ist keine Hand, unter der eine Pflicht laufen kann", name, h)
+		}
+	}
+	return nil
+}
+
+// SkillHand is the hand a skill runs under (ADR 0039 §3): its binding in
+// policy.yml, or ops, as before the binding existed.
+func SkillHand(p state.Policy, skill string) string {
+	if h := p.SkillHands[skill]; h != "" {
+		return h
+	}
+	return "ops"
 }
 
 // IsHuman reports whether a hand's verdicts count as a human's: only the

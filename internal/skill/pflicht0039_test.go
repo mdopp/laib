@@ -77,7 +77,7 @@ func TestAllowedToolsNarrowAndNeverGrant(t *testing.T) {
 		}
 		return ""
 	}
-	sks := Grant(Load(builtin, t.TempDir()), nil, reach)
+	sks := Grant(Load(builtin, t.TempDir()), nil, func(string) string { return "ops" }, func(_, v string) string { return reach(v) })
 	g, n := Find(sks, "gierig"), Find(sks, "schmal")
 	if !slices.Equal(g.Granted, []string{"note", "propose"}) || g.Denied["restart"] == "" || g.Denied["exec"] == "" {
 		t.Errorf("a verb the hand lacks was granted: %v, denied %v", g.Granted, g.Denied)

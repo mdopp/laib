@@ -24,7 +24,7 @@ func TestDiagSaysWhenThePolicyKeepsASkillFromItsJob(t *testing.T) {
 		}
 		return "policy.yml beschränkt ops auf " + strings.Join(verbs, ", ")
 	}
-	sks := skill.Grant(skill.Load(skills.FS, t.TempDir()), map[string]string{"nutzung": "paused"}, reach)
+	sks := skill.Grant(skill.Load(skills.FS, t.TempDir()), map[string]string{"nutzung": "paused"}, func(string) string { return "ops" }, func(_, v string) string { return reach(v) })
 	got := map[string]Finding{}
 	for _, f := range skillFindings(sks) {
 		name := strings.Fields(f.Detail)[1]
@@ -57,7 +57,7 @@ func TestDiagSaysWhenThePolicyKeepsASkillFromItsJob(t *testing.T) {
 		t.Errorf("routineblick without aufgabe: %+v", r)
 	}
 	// a box whose policy reaches everything: nothing to say
-	if f := skillFindings(skill.Grant(skill.Load(skills.FS, t.TempDir()), nil, func(string) string { return "" })); len(f) != 0 {
+	if f := skillFindings(skill.Grant(skill.Load(skills.FS, t.TempDir()), nil, func(string) string { return "ops" }, func(string, string) string { return "" })); len(f) != 0 {
 		t.Fatalf("an unrestricted ops hand got findings: %+v", f)
 	}
 }

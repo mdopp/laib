@@ -31,6 +31,7 @@ import (
 	"github.com/mdopp/laib/internal/proposal"
 	"github.com/mdopp/laib/internal/render"
 	"github.com/mdopp/laib/internal/review"
+	"github.com/mdopp/laib/internal/skill"
 	"github.com/mdopp/laib/internal/state"
 	"gopkg.in/yaml.v3"
 )
@@ -768,30 +769,35 @@ func ProposeDefaults(ctx context.Context, env *cli.Env, st *state.State) (*propo
 			}
 		}
 	}
-	// the built-in skills' own tools a narrowed ops lacks (#932): DefaultPolicy's
-	// ops has no verb list, so the comparison above never sees them; one filed
-	// by hand with diag's command (laib propose --grant) is not asked twice
+	// the built-in skills' own tools a narrowed hand lacks (#932) — ops, or the
+	// hand a skill is bound to (ADR 0039 §3): DefaultPolicy's ops has no verb
+	// list, so the comparison above never sees them; one filed by hand with
+	// diag's command (laib propose --grant) is not asked twice
 	all, _ := proposal.List(cli.InboxDir(env), false)
-	need, by := []string{}, map[string][]string{}
+	need, by := map[string][]string{}, map[string][]string{}
 	for _, sk := range mcp.SkillsFor(env, st, "ops") {
 		for _, t := range sk.Tools {
 			asked := slices.ContainsFunc(all, func(p *proposal.Proposal) bool {
 				return p.Status == "open" && strings.Contains(p.Reason, "Fähigkeit "+sk.Name+" braucht "+t)
 			})
-			if sk.Source == "builtin" && sk.Status == "active" && !asked && strings.HasPrefix(sk.Denied[t], "policy.yml beschränkt") {
-				need, by[t] = append(need, t), append(by[t], sk.Name)
+			granted := slices.ContainsFunc(grants, func(g proposal.Grant) bool {
+				return !g.Paths && slices.Contains(g.Items, t) && g.Hand == skill.Lacks(sk.Denied[t])
+			})
+			if h := skill.Lacks(sk.Denied[t]); sk.Source == "builtin" && sk.Status == "active" && !asked && !granted && h != "" {
+				need[h], by[h+" "+t] = append(need[h], t), append(by[h+" "+t], sk.Name)
 			}
 		}
 	}
-	slices.Sort(need)
-	if need = slices.Compact(need); len(need) > 0 {
-		if b, err := policy.Grant(text, "ops", false, need...); err == nil {
+	for _, h := range slices.Sorted(maps.Keys(need)) {
+		slices.Sort(need[h])
+		ts := slices.Compact(need[h])
+		if b, err := policy.Grant(text, h, false, ts...); err == nil {
 			var why []string
-			for _, t := range need {
-				why = append(why, "+"+t+" (Fähigkeit "+strings.Join(by[t], ", ")+")")
+			for _, t := range ts {
+				why = append(why, "+"+t+" (Fähigkeit "+strings.Join(by[h+" "+t], ", ")+")")
 			}
-			text, adds = b, append(adds, "ops "+strings.Join(why, " "))
-			grants = append(grants, proposal.Grant{Hand: "ops", Items: need})
+			text, adds = b, append(adds, h+" "+strings.Join(why, " "))
+			grants = append(grants, proposal.Grant{Hand: h, Items: ts})
 		}
 	}
 	reason := defaultsReason + strings.Join(adds, ", ")

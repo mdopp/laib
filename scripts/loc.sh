@@ -28,6 +28,10 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
+# 25,011: ADR 0039 §3, one hand per skill (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): policy.yml
+# skillHands binds each skill to a hand, the default policy ships pflicht-lesen and pflicht-vorschlagen and binds
+# the ten, the skill gate holds a call to bound hand ∩ caller ∩ allowed-tools, diag and the update run's grant
+# name the hand that lacks a verb, once. The kernel at 24,948 on main, 25,010 with it, the cap one above.
 # 24,922: ADR 0039, the Operator's skills become Pflichten (owner 2026-12-06, the caps lifted for the whole
 # action: „Ja darfst du für die ganze Aktion“): the registry reads a SKILL.md — name and metadata.trigger, the
 # body as the prompt, allowed-tools ∩ the hand's verbs as its grant (it narrows, never widens) —, the content review names a
@@ -173,7 +177,7 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # above; owner approved 2026-11-28 („1+2 ja jetzt“)
 # kernel 24,950: „Mit der Box besprechen“ (#1429, the owner's approved feature; caps lifted for it 2026-12-06):
 # the Inbox card's link to Homes, 26 lines, no verb, no connection; 24,948 with it, the cap two above
-budget kernel 24950 cmd internal
+budget kernel 25011 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above
