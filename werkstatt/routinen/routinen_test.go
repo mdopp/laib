@@ -232,3 +232,16 @@ func TestAScriptRoutineRunsItsScript(t *testing.T) {
 }
 
 func strconvQuote(s string) string { b, _ := json.Marshal(s); return string(b) }
+
+// The routines the image ships parse, and the Modellausschau runs its script (laib#1433).
+func TestTheImagesRoutinesParse(t *testing.T) {
+	rs, probleme := Load("eingebaut", nil)
+	if len(probleme) != 0 || len(rs) == 0 {
+		t.Fatalf("%v %v", rs, probleme)
+	}
+	for _, r := range rs {
+		if r.Name == "modellausschau" && (r.Zeit != "0 7 * * 1" || r.Skript == "" || r.Lane != "claude") {
+			t.Errorf("%+v", r)
+		}
+	}
+}
