@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.67.1](https://github.com/mdopp/laib/compare/v2.67.0...v2.67.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **diag:** a failed check is measured again, not answered with a restart ([#1472](https://github.com/mdopp/laib/issues/1472)) ([#1473](https://github.com/mdopp/laib/issues/1473)) ([062bebb](https://github.com/mdopp/laib/commit/062bebb21a8a30027bbb940541218318dd7c2488))
+
 ## [2.67.0](https://github.com/mdopp/laib/compare/v2.66.0...v2.67.0) (2026-12-07)
 
 
