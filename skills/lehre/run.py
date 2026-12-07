@@ -13,10 +13,18 @@ it in one short question (modell: urteil, s.ask): the cause, the sign, the
 fix, and when not to apply it. An answer without those four lines, or no
 answer, keeps the transcription, marked as not condensed: a lesson is
 never lost to the model.
+
+A Pflicht since ADR 0039: SKILL.md holds its name, its time (the report hour, berichtszeit) and the
+model's text; its fixed rules are RULES below.
 """
 
 import laibskill
 from laibskill import field, first_line, one_line
+
+# The rules (ADR 0039, formerly skill.yml's fields), the Operator's, never the kernel's or the model's:
+# the script picks what laib measured, the model condenses it, one short question (#861).
+RULES = {"tools": ["propose", "note"], "lessons": "vorfall", "modell": "urteil",
+         "output": "propose", "context": "none"}
 
 LINES = ("Ursache:", "Zeichen:", "Lösung:", "Nicht anwenden, wenn:")
 ASK = ("Verdichte diesen gelösten Vorfall zu einer Lehre für den nächsten, der ihn sieht. Antworte mit genau vier Zeilen, "
