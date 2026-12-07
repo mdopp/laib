@@ -213,19 +213,16 @@ fi
 # The permission mode (#898, PERMISSION_MODE default|bypass) is the one
 # variable passed on, and laib status werkstatt shows it.
 case "${WERKSTATT_PERMISSION_MODE:-default}" in bypass) mode=bypass ;; *) mode=default ;; esac
-if [ -d /var/lib/werkstatt-status ]; then
-  if [ "$mode" = bypass ]; then
-    detail="Claude-Sitzungen ohne Rückfragen: jeder Befehl läuft ohne Nachfrage (PERMISSION_MODE bypass)"
-  else
-    detail="Claude-Sitzungen fragen nach, bevor sie etwas ausführen (PERMISSION_MODE default)"
-  fi
-  findings='[]'   # bypass is the owner's choice, and laib diag names it, so nobody forgets it is on
-  [ "$mode" = default ] || findings="[{\"severity\":\"info\",\"detail\":\"$detail\"}]"
-  printf '{"at":"%s","detail":"%s","rueckfragen":"%s","findings":%s}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$detail" "$mode" "$findings" > /var/lib/werkstatt-status/laib-status.json
-fi
+# laib status werkstatt (#1420): after each pass werkstatt-sitzungen stand measures every expected
+# session (window, claude process, Remote Control connected, a dialog waiting) and writes the
+# status file, red for a session unreachable past its grace; the mode is in its line too. dev's
+# folder: the measuring runs as dev, whose tmux runs the windows.
+[ -d /var/lib/werkstatt-status ] && chown dev:dev /var/lib/werkstatt-status
 sessions() {
   su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash TERM=xterm-256color PATH=/usr/local/bin:/usr/bin:/bin WERKSTATT_PERMISSION_MODE=$mode bash -lc werkstatt-sessions" \
     || echo "werkstatt: WARNING: the Claude sessions did not start (werkstatt-sessions)" >&2
+  su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin WERKSTATT_PERMISSION_MODE=$mode bash -lc 'werkstatt-sitzungen stand'" >/dev/null \
+    || echo "werkstatt: WARNING: the sessions were not measured (werkstatt-sitzungen stand); laib status werkstatt shows the last measurement" >&2
 }
 # #867: once the box runs a newer release, the issues it closed that name a
 # box probe are checked and commented (werkstatt-boxcheck), about hourly on

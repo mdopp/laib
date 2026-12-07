@@ -511,6 +511,12 @@ Und erst nach Erlauben misst es, genau ein Ziel – im Heimnetz, die Box oder im
 Und lehnt die Person ab oder antwortet niemand in der Zeit, sagt die Werkstatt genau das; gemessen wird nichts.
 Und fragen kann nur die Werkstatt, mit ihrem eigenen Schlüssel bei Homes, nicht über Laib; höchstens 30 Messungen in 10 Minuten je Telefon; Homes hält Anfrage und Ergebnis fest (Box → Messungen), nie den Inhalt einer Seite.
 
+### L-130 Die Claude-Sitzungen der Werkstatt sind nach einem Update erreichbar, und sonst sagt es der Status
+Wenn die Werkstatt neu startet (ein Update, ein Neustart),
+Dann startet jede Claude-Sitzung ohne Rückfrage am Fenster und ist in der Claude-App zu sehen; das Wissen der Werkstatt darf jede Sitzung einbinden, eine andere Datei außerhalb ihres Repos nicht.
+Und ist eine Sitzung nach ein paar Minuten nicht erreichbar – sie wartet auf eine Frage, Remote Control ist nicht verbunden, sie ist beendet –, ist die Werkstatt in `laib status` rot, mit dem Namen der Sitzung und dem, was in ihrem Fenster steht (ohne Schlüssel), und der Owner erfährt es.
+Und eine Sitzung, die der Owner abgeschaltet hat (`werkstatt-sessions off`), zählt nicht.
+
 ### L-89 Eine kleine Seite des Haushalts liegt unter der einen Adresse der Seiten, ohne eigenen Strato-Eintrag
 Wenn die Werkstatt eine kleine Seite baut (ein Spiel, eine Einladung, Rezepte) und der Owner sie in der Inbox freigibt,
 Dann ist sie unter `https://apps.<domain>/<name>/` erreichbar – der Name `apps` steht in box.yml `sites.host` – ohne neuen Strato-Eintrag; den einen für `apps` legt der Owner einmal an.

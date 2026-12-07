@@ -3,6 +3,8 @@
 
   werkstatt-sitzungen importe <checkout>   answer Claude Code's question about
                                            external CLAUDE.md imports (#1419)
+  werkstatt-sitzungen stand                measure every expected session and
+                                           write laib's status file (#1420)
 
 **importe** (laib#1419). On 2026-12-06 after the image update every session
 stopped at Claude Code's start-up dialog „Allow external CLAUDE.md file
@@ -31,7 +33,7 @@ path, also one WISSEN.md itself imports — and nothing is approved:
 Stdlib only. ~/.claude.json is written only on a change, atomically, its mode
 kept; a file that is not JSON is left alone.
 """
-import json, os, re, sys
+import datetime, json, os, re, subprocess, sys, time
 from pathlib import Path
 
 WISSEN = os.environ.get("WERKSTATT_WISSEN", "/werkstatt-wissen/WISSEN.md")
@@ -166,13 +168,227 @@ def importe(checkout):
             "only %s is approved by the Werkstatt" % (name, ", ".join(foreign), WISSEN))
 
 
+# --- stand (laib#1420) -------------------------------------------------------
+#
+# From 21:08 to past 22:00 on 2026-12-06 no session was reachable, and laib
+# status showed the Werkstatt green: the status file said only the permission
+# mode, written once at start. Now every pass measures each expected session
+# (a checkout with a CLAUDE.md, no worktree, not switched off: the same rule as
+# werkstatt-sessions) and writes what it saw:
+#
+# - its window exists and has not ended,
+# - a claude process runs in it,
+# - Remote Control is connected: Claude Code's footer pill reads „/rc“ (its
+#   „/rc active“), not „/rc failed“, „/rc reconnecting“, „/rc connecting…“,
+#   and not missing — a start-up dialog covers the footer, and its text is what
+#   the finding quotes.
+#
+# Anything else is „nicht erreichbar“; once it has lasted GRACE (a session
+# needs a moment to connect after its start), it is a red finding, one per
+# reason with the sessions' names and the window's last lines, secrets
+# redacted. Red, not yellow: laib's verdict turns a service red only on a red
+# finding of its status file, and a session the owner cannot reach is the
+# whole job of this one. No expected session is no finding; tmux that does not
+# answer is every session unreachable, never „all fine“.
+
+OFF_DIR = os.environ.get("WERKSTATT_SESSIONS_OFF", "")
+TMUX_SESSION = os.environ.get("WERKSTATT_TMUX_SESSION", "claude")
+STATUS = os.environ.get("WERKSTATT_STATUS", "/var/lib/werkstatt-status/laib-status.json")
+GRACE = int(os.environ.get("WERKSTATT_SITZUNGEN_GNADE", "240"))
+CLAUDE_NAME = os.path.basename(os.environ.get("WERKSTATT_CLAUDE", "claude"))
+LINES = 12   # a window's last lines in a finding, frames and blank lines dropped
+PILL = re.compile(r"(?:^|\s)/rc(?: (failed|reconnecting|connecting\S*|active))?\s*$")
+DIALOG = ("Do you want", "Allow external CLAUDE.md", "trust this folder", "Enter to confirm", "Esc to cancel",
+          "Press Enter", "Yes, I accept", "No, exit")
+SECRET = [re.compile(r"(?s)-----BEGIN [A-Z0-9 ]+-----.*?(?:-----END [A-Z0-9 ]+-----|$)"),
+          re.compile(r"\b(?:sk-ant-[A-Za-z0-9_-]{8,}|laib_[a-z0-9-]+_[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}"
+                     r"|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|[A-Za-z0-9_+/=-]{32,})"),
+          re.compile(r"(?i)(?<=bearer )\S{8,}")]
+KEYVALUE = re.compile(r"(?i)((?:token|secret|password|passwd|api[_-]?key)[A-Za-z0-9_]*['\"]?\s*[:=]\s*['\"]?)\S+")
+
+
+def scrub(text):
+    """a window's text as a finding may carry it: the container's secret values and token shapes out"""
+    for k, v in os.environ.items():
+        if len(v) >= 12 and re.search(r"(?i)token|secret|password|key", k):
+            text = text.replace(v, "[geschwärzt]")
+    text = KEYVALUE.sub(lambda m: m.group(1) + "[geschwärzt]", text)
+    for r in SECRET:
+        text = r.sub("[geschwärzt]", text)
+    return text
+
+
+def tmux(*args):
+    try:
+        p = subprocess.run(["tmux", *args], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return p.stdout if p.returncode == 0 else None
+
+
+def valid(name):
+    return bool(name) and not name.startswith((".", "-")) and "/" not in name and ":" not in name
+
+
+def off_dir():
+    return Path(OFF_DIR) if OFF_DIR else home() / ".werkstatt" / "no-autostart"
+
+
+def expected():
+    """the checkouts werkstatt-sessions keeps a session for"""
+    ws = Path(os.environ.get("WERKSTATT_WORKSPACE", "/workspace"))
+    out = []
+    for d in sorted(ws.iterdir()) if ws.is_dir() else []:
+        if (d.is_dir() and valid(d.name) and (d / "CLAUDE.md").is_file() and not (d / ".git").is_file()
+                and not (off_dir() / d.name).exists()):
+            out.append(d.name)
+    return out
+
+
+def windows():
+    """{name: (index, dead, pane pid)} of the tmux session, or None when tmux does not answer"""
+    out = tmux("list-windows", "-t", "=" + TMUX_SESSION, "-F", "#{window_index}\t#{window_name}\t#{pane_dead}\t#{pane_pid}")
+    if out is None:
+        return None
+    w = {}
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 4:
+            w.setdefault(parts[1], (parts[0], parts[2] == "1", parts[3]))
+    return w
+
+
+def processes():
+    """{pid: (ppid, argv)} from /proc"""
+    out = {}
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        try:
+            stat = open("/proc/%s/stat" % d).read()
+            argv = open("/proc/%s/cmdline" % d, "rb").read().split(b"\0")
+        except OSError:
+            continue
+        out[d] = (stat[stat.rfind(")") + 2:].split()[1], [a.decode(errors="replace") for a in argv if a])
+    return out
+
+
+def claude_runs(pid, procs):
+    """whether a claude process runs under the pane's process"""
+    todo, seen = [pid], set()
+    while todo:
+        p = todo.pop()
+        if p in seen:
+            continue
+        seen.add(p)
+        argv = procs.get(p, (None, []))[1]
+        if any(os.path.basename(a) == CLAUDE_NAME for a in argv[:2]):
+            return True
+        todo += [c for c, (pp, _) in procs.items() if pp == p]
+    return False
+
+
+def screen(idx):
+    return tmux("capture-pane", "-p", "-t", "=%s:%s" % (TMUX_SESSION, idx)) or ""
+
+
+def look(name, wins, procs):
+    """(zustand, why, the window's last lines): zustand erreichbar or nicht erreichbar"""
+    if wins is None:
+        return "nicht erreichbar", "tmux antwortet nicht", ""
+    if name not in wins:
+        return "nicht erreichbar", "kein Fenster", ""
+    idx, dead, pid = wins[name]
+    text = screen(idx)
+    lines = [" ".join(line.strip(" │╭╮╰╯─").split()) for line in text.splitlines()]
+    tail = "\n".join([line for line in lines if line][-LINES:])
+    if dead:
+        return "nicht erreichbar", "beendet", tail
+    if not claude_runs(pid, procs):
+        return "nicht erreichbar", "kein claude im Fenster", tail
+    pill = None
+    for line in text.splitlines():
+        m = PILL.search(line.rstrip())
+        if m:
+            pill = m.group(1) or "active"
+    if pill == "active":
+        return "erreichbar", "", tail
+    for line in text.splitlines():
+        if any(d in line for d in DIALOG):
+            first = next((x.strip(" │╭╮╰╯─") for x in text.splitlines() if "?" in x), line.strip(" │╭╮╰╯─"))
+            return "nicht erreichbar", "wartet auf „%s“" % first.strip(), tail
+    if pill:
+        return "nicht erreichbar", "Remote Control: " + {"failed": "fehlgeschlagen", "reconnecting": "verbindet neu"}.get(pill, "verbindet"), tail
+    return "nicht erreichbar", "Remote Control nicht verbunden", tail
+
+
+def mode_line():
+    if os.environ.get("WERKSTATT_PERMISSION_MODE", "default") == "bypass":
+        return "bypass", "Claude-Sitzungen ohne Rückfragen: jeder Befehl läuft ohne Nachfrage (PERMISSION_MODE bypass)"
+    return "default", "Claude-Sitzungen fragen nach, bevor sie etwas ausführen (PERMISSION_MODE default)"
+
+
+def stand(now=None):
+    """measures every expected session and writes the status file; the status as written"""
+    now = now or time.time()
+    names, wins, procs = expected(), windows(), processes()
+    memo_path = home() / ".werkstatt" / "sitzungen-stand.json"
+    try:
+        memo = json.loads(memo_path.read_text())
+    except (OSError, ValueError):
+        memo = {}
+    rows, memo_new, by_why = [], {}, {}
+    for name in names:
+        zustand, why, tail = look(name, wins, procs)
+        row = {"name": name, "zustand": zustand}
+        if zustand != "erreichbar":
+            since = memo.get(name, {}).get("seit", now) if memo.get(name, {}).get("warum") == why else now
+            memo_new[name] = {"warum": why, "seit": since}
+            row.update(warum=why, seit=datetime.datetime.fromtimestamp(since, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+            if now - since >= GRACE:
+                by_why.setdefault(why, []).append((name, tail))
+        rows.append(row)
+    memo_path.parent.mkdir(parents=True, exist_ok=True)
+    memo_path.write_text(json.dumps(memo_new))
+    rueck, mode = mode_line()
+    findings = []
+    for why, items in by_why.items():
+        n = len(items)
+        who = ", ".join(n_ for n_, _ in items)
+        tail = next((t for _, t in items if t), "")
+        detail = ("Claude-Sitzung %s ist nicht erreichbar: %s" % (who, why) if n == 1 else
+                  "%d Claude-Sitzungen sind nicht erreichbar: %s (%s)" % (n, why, who))
+        if tail:
+            detail += ". Im Fenster: „%s“" % scrub(" ⏎ ".join(tail.splitlines()))[:400]
+        findings.append({"severity": "rot", "detail": detail,
+                         "fix": "laib diag werkstatt; in der Werkstatt: werkstatt-sitzungen zeigen <name>, neu starten mit werkstatt-sitzungen neu <name>"})
+    if rueck == "bypass":
+        findings.append({"severity": "info", "detail": mode})   # the owner's choice, named so nobody forgets it is on (#898)
+    ok = sum(r["zustand"] == "erreichbar" for r in rows)
+    detail = ("%d von %d Claude-Sitzungen erreichbar · %s" % (ok, len(rows), mode)) if rows else "keine Claude-Sitzung eingerichtet · " + mode
+    status = {"at": datetime.datetime.fromtimestamp(now, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "detail": detail, "rueckfragen": rueck, "sitzungen": rows, "findings": findings}
+    out = Path(STATUS)
+    if out.parent.is_dir():
+        tmp = out.with_name(out.name + ".tmp")
+        tmp.write_text(json.dumps(status, ensure_ascii=False, indent=1) + "\n")
+        os.replace(tmp, out)
+    return status
+
+
 def main(argv):
     if len(argv) == 2 and argv[0] == "importe":
         line = importe(argv[1])
         if line:
             print(line, file=sys.stderr if "WARNING" in line else sys.stdout)
         return 0
-    print("usage: werkstatt-sitzungen importe <checkout>", file=sys.stderr)
+    if argv == ["stand"]:
+        st = stand()
+        print(st["detail"])
+        for f in st["findings"]:
+            print("  %s: %s" % (f["severity"], f["detail"]))
+        return 0
+    print("usage: werkstatt-sitzungen importe <checkout> | stand", file=sys.stderr)
     return 2
 
 
