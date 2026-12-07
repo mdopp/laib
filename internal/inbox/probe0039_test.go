@@ -1,10 +1,14 @@
 package inbox
 
 import (
+	"bytes"
 	"context"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/mdopp/laib/internal/cli"
+	"github.com/mdopp/laib/internal/journal"
 	"github.com/mdopp/laib/internal/policy"
 	"github.com/mdopp/laib/internal/proposal"
 )
@@ -15,11 +19,25 @@ import (
 func TestAProbeIsFiledButNeverApproved(t *testing.T) {
 	ctx := context.Background()
 	env, st, _, _ := wahlBox(t)
+	var said bytes.Buffer
+	env.Out = &said
 	set := "services/whoami/values.yml:GRUSS=moin"
 	if code := Propose(ctx, env, []string{"--set", set, "--probe", "zum Ausprobieren"}); code != cli.ExitOK {
 		t.Fatalf("propose --probe: %d", code)
 	}
 	p := get(t, env, 1)
+	// it is an ordinary card in all but the mark: its change, its answer, its journal line
+	if len(p.Changes) != 1 || p.Changes[0].Key != "GRUSS" || !strings.Contains(said.String(), "Vorschlag #1 angelegt") || !strings.Contains(said.String(), "Braucht Freigabe") {
+		t.Fatalf("the probe's card: %+v, said %q", p.Changes, said.String())
+	}
+	es, _ := journal.Read(env.Paths.Journal, time.Time{})
+	if len(es) == 0 || es[len(es)-1].Verb != "propose" || !strings.HasSuffix(es[len(es)-1].Detail, "(values)") {
+		t.Fatalf("the journal line: %+v", es)
+	}
+	// a flag without its value is refused, nothing filed
+	if code := Propose(ctx, env, []string{"grund", "--probe", "--wartet"}); code == cli.ExitOK {
+		t.Fatal("--wartet without a value was taken")
+	}
 	if !p.Probe || p.Status != "open" {
 		t.Fatalf("the probe: probe %v, status %s; want an open Probe the dial left alone", p.Probe, p.Status)
 	}
