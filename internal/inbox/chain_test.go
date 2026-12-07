@@ -267,3 +267,42 @@ func TestDecideTakesOneIDAndProposeRefusesAWaitItCannotMeasure(t *testing.T) {
 		t.Errorf("a wait laib measures passes on to the proposal (none here: no repo): %d", code)
 	}
 }
+
+// #1400: a worker's values card takes only a worker's card away; anyone else's newer card supersedes a worker's.
+func TestAWorkersCardSupersedesOnlyAWorkers(t *testing.T) {
+	env, st, _ := chainBox(t)
+	img := []proposal.Change{{Service: "whoami", Key: "IMAGE"}}
+	save(t, env, &proposal.Proposal{ID: 1, Status: "open", Kind: "values", Actor: "claude", Changes: img})
+	save(t, env, &proposal.Proposal{ID: 2, Status: "open", Kind: "values", Actor: "arbeiter", Changes: img})
+	supersede(context.Background(), env, st, save(t, env, &proposal.Proposal{ID: 3, Status: "open", Kind: "values", Actor: "arbeiter", Changes: img}))
+	for id, want := range map[int]string{1: "open", 2: "stale", 3: "open"} {
+		if q, _ := proposal.Get(cli.InboxDir(env), id); q.Status != want {
+			t.Errorf("after the worker's #3: #%d is %s, want %s", id, q.Status, want)
+		}
+	}
+	supersede(context.Background(), env, st, save(t, env, &proposal.Proposal{ID: 4, Status: "open", Kind: "values", Actor: "claude", Changes: img}))
+	for id, want := range map[int]string{1: "stale", 3: "stale", 4: "open"} {
+		if q, _ := proposal.Get(cli.InboxDir(env), id); q.Status != want {
+			t.Errorf("after claude's #4: #%d is %s, want %s", id, q.Status, want)
+		}
+	}
+}
+
+// #1400: whatever its class, a worker's proposal is a person's card, said once; another hand's keeps its class.
+func TestAWorkersProposalIsAPersonsCard(t *testing.T) {
+	env, _, _ := chainBox(t)
+	for _, c := range []struct {
+		actor, class, want string
+		reasons            int
+	}{{"arbeiter", "values", "human", 1}, {"arbeiter", "human", "human", 0}, {"claude", "values", "values", 0}} {
+		p := &proposal.Proposal{ID: 1, Status: "open", Actor: c.actor, Class: c.class}
+		Anchor(cli.InboxDir(env), p, proposal.Anchor{})
+		if p.Class != c.want || len(p.Reasons) != c.reasons {
+			t.Errorf("%s's %s proposal: class %s with %v, want %s with %d reason(s)", c.actor, c.class, p.Class, p.Reasons, c.want, c.reasons)
+		}
+		if q, err := proposal.Get(cli.InboxDir(env), 1); (err == nil) != (c.actor == "arbeiter") || err == nil && q.Class != "human" {
+			t.Errorf("%s's proposal: saved %v (%+v), want saved as a person's card only for the worker", c.actor, err == nil, q)
+		}
+		os.Remove(filepath.Join(cli.InboxDir(env), "1.json"))
+	}
+}
