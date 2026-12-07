@@ -136,6 +136,20 @@ everything runs as today. The owner creates the token and the ruleset
 (the steps are in the pull request); nothing changes repository settings
 from here.
 
+**Amendment (owner, 2026-12-07): main only when green, for every author.**
+`PR_BOT_TOKEN` was never created, and the ruleset „main nur bei grün“
+(required `test`, `ratchet`, `quadlet`, `app`, `home`, `model`; no force
+push, no deletion; no bypass, which a personal repository cannot grant
+GitHub Actions anyway) comes first. So the bot PRs get their checks without
+the token: `scripts/pr-checks.sh` dispatches `ci`, `boot`, `werkstatt-boot`
+and `werkstatt-e2e` on the bot's branch (GITHUB_TOKEN may dispatch), whose
+check runs land on its head under the required names. `release-merge.yml`
+waits for them and merges exactly that head; `architektur.yml` dispatches
+them after its push. `werkstatt-boot` and `werkstatt-e2e` run on every PR
+now, their job skipped by a `changes` job when the Werkstatt is untouched,
+so a required check always reports. The token stays optional: with it the
+PR's own runs are there and nothing is dispatched.
+
 ## 9. Measured after it ran, back on a step back, the fix looked for (amendment, 2026-12-03)
 
 **Field bug 2026-12-03.** Proposal #696 „Neue Versionen: adguard,

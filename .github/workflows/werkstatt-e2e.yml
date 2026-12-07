@@ -7,11 +7,42 @@ on:
   push:
     branches: [main]
     paths: [werkstatt/**, templates/werkstatt/**, templates/caddy/**, templates/auth/**, scripts/werkstatt-*.sh, .github/workflows/werkstatt-e2e.yml]
-  pull_request:
-    paths: [werkstatt/**, templates/werkstatt/**, templates/caddy/**, templates/auth/**, scripts/werkstatt-*.sh, .github/workflows/werkstatt-e2e.yml]
+  pull_request:   # every PR, so the required check reports; `changes` decides whether it runs
   workflow_dispatch:
+    inputs:
+      changed-only:
+        description: run only when the branch changes the paths above against main (scripts/pr-checks.sh)
+        type: boolean
+        default: false
 jobs:
+  # A required check of main (ADR 0037 §8): it reports on every PR, run or
+  # skipped. A skipped job counts as passed; a failed `changes` runs it.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.c.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - id: c
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          ONLY: ${{ inputs.changed-only }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = pull_request ]; then base=$BASE
+          elif [ "$ONLY" = true ]; then base=$(git merge-base origin/main HEAD)
+          else echo run=true >>"$GITHUB_OUTPUT"; exit 0; fi
+          files=$(git diff --name-only "$base" HEAD)
+          if grep -Eq '^(werkstatt/|templates/(werkstatt|caddy|auth)/|scripts/werkstatt-[^/]*\.sh$|\.github/workflows/werkstatt-e2e\.yml$)' <<<"$files"; then echo run=true >>"$GITHUB_OUTPUT"; else echo "nothing of the Werkstatt changed: skipped"; echo run=false >>"$GITHUB_OUTPUT"; fi
   model:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -19,6 +50,8 @@ jobs:
       - run: podman --version
       - run: scripts/werkstatt-model.sh
   app:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     # podman 5 as on Fedora CoreOS: the auth template is a Quadlet .pod, which 24.04's podman 4.9 does not know
     runs-on: ubuntu-26.04
     timeout-minutes: 45
