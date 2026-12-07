@@ -652,11 +652,13 @@ Und die Karte stellt ihm immer nur eine Frage, mit „3 von 25“ und Knöpfen w
 Und nach jeder Antwort sagt sie in einer Zeile, was sich geändert hat, und „Später weiter“ hält die Stelle, bis er „weiter“ schreibt.
 Und am Ende sagt sie in höchstens drei Zeilen, was jetzt im Wissen steht.
 
-### L-107 Nach jeder Laib-Version prüft die Werkstatt, ob das Neue in Laib gehört
-Wenn eine neue Laib-Version erscheint oder ein Pull Request in Laibs Kern (cmd/laib, haushalt) gemergt ist,
-Dann legt die Werkstatt innerhalb einer Stunde eine Karte „Laib-Prüfung: …“ für Claude an, mit der Änderung als Anhang.
-Und Claude prüft sie nach dem Skill does-this-belong-in-laib: nichts gefunden, schließt die Karte mit einem Satz; sonst ein Issue je Befund, und die Karte wartet mit der Liste auf den Owner.
-Und die Prüfung ändert keinen Code und nicht die Box, und jede Version und jeder Pull Request bekommt höchstens eine Karte.
+### L-107 Einmal am Tag prüft die Werkstatt, ob das Neue in Laib gehört
+Wenn seit der letzten Prüfung neue Laib-Versionen erschienen oder Pull Requests in Laibs Kern (cmd/laib, haushalt) gemergt sind,
+Dann legt die Werkstatt höchstens eine Karte am Tag „Laib-Prüfung: <Datum> · …“ für Claude an, die alles seit der letzten Prüfung umfasst, mit der ganzen Änderung als ein Anhang; was am selben Tag noch erscheint, kommt in die Karte des nächsten Tages.
+Und Claude prüft sie nach dem Skill does-this-belong-in-laib: jeder Befund wird ein Issue (eins, das es schon gibt, nicht noch einmal), und muss der Owner nichts entscheiden, schließt die Karte mit einem Satz und den Links zu den Issues.
+Und nur wenn der Owner entscheiden muss, wartet die Karte auf ihn und fragt ihn eine Frage auf einmal, mit Knöpfen, so dass eine Chefin oder ein Technikchef sie in einer halben Minute entscheidet.
+Und wartet eine Prüfung noch, wenn die nächste kommt, umfasst die neue auch deren Änderung und ihre offenen Fragen, und die alte wird mit einem Hinweis auf die neue weggeräumt; eine laufende bleibt.
+Und die Prüfung ändert keinen Code und nicht die Box.
 
 ### L-111 Eine laufende Karte sagt in einer Zeile, was ihr Arbeiter gerade tut
 Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box oder Claude) an einer Karte arbeitet,
