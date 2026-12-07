@@ -97,7 +97,13 @@ func TestFrageIsAnMCPTool(t *testing.T) {
 	if len(tools) != 1 || tools[0].(map[string]any)["name"] != "frage" {
 		t.Fatalf("one tool, frage: %v", list)
 	}
-	out := call(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"frage","arguments":{"frage":"was ist einslive"}}}`)
+	// the argument is query (2026-12-07): Hermes labels a running MCP call with the value of its first
+	// argument named query, text, … (agent/display.py), so Homes can show what Frage searches for
+	schema, _ := json.Marshal(tools[0].(map[string]any)["inputSchema"])
+	if !strings.Contains(string(schema), `"properties":{"query":`) || !strings.Contains(string(schema), `"required":["query"]`) {
+		t.Fatalf("the argument is query, required: %s", schema)
+	}
+	out := call(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"frage","arguments":{"query":"was ist einslive"}}}`)
 	text, _ := json.Marshal(out["result"])
 	if !strings.Contains(string(text), "WDR") || !strings.Contains(string(text), "www1.wdr.de") {
 		t.Fatalf("the answer with its sources: %s", text)

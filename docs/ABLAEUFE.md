@@ -455,6 +455,11 @@ Wenn die Zeitleiste (Reitti) auf der Box eingerichtet ist,
 Dann schaltet Homes den Standortverlauf ein, ohne dass jemand eine Adresse einträgt.
 Und wird sie entfernt, ist der Standortverlauf wieder aus; eine von Hand eingetragene Adresse gilt weiter.
 
+### L-157 Dauert eine Antwort auf Signal länger, sagt der Bote es einmal
+Wenn jemand dem Boten auf Signal schreibt und die Antwort nach 20 Sekunden noch nicht fertig ist (eine Suche im Netz, ein Sprachmodell, das erst lädt),
+Dann schreibt der Bote einmal „Das dauert etwas länger, etwa 1–2 Minuten. Ich schreibe dir, sobald ich die Antwort habe.“ und danach die Antwort.
+Und keine weitere Zwischenzeile, auch nicht alle 30 Sekunden; eine schnelle Antwort, ein Befehl mit „/“ und eine Nachricht, die kommt, während er noch an der vorigen arbeitet, bekommen keine.
+
 ## Haus
 
 ### L-45 Musik per Sprache läuft auf dem Standard-Lautsprecher des Raums

@@ -114,6 +114,15 @@ with open(path, "w") as f:
     json.dump({"stunde": int(stunde) if stunde else None, "ruhe_stunden": int(ruhe) if ruhe else None, "zeitzone": zone or None}, f)
 PY
 ENABLED="$ENABLED, laib-sitzung"
+# A long answer on Signal (owner, 2026-12-07): one line after 20 s, then the answer (laib-zwischenruf);
+# Signal cannot edit, so Hermes' repeating heartbeat stays off there (display below)
+ZW="$H/plugins/laib-zwischenruf"
+if [ -n "${SIGNAL_ACCOUNT:-}" ]; then
+  mkdir -p "$ZW"
+  cp "$(dirname "$0")/zwischenruf_plugin.py" "$ZW/__init__.py"
+  printf 'name: laib-zwischenruf\nversion: "1"\ndescription: one line on Signal when an answer takes long (owner, 2026-12-07)\n' > "$ZW/plugin.yaml"
+  ENABLED="$ENABLED, laib-zwischenruf"
+else rm -rf "$ZW"; fi
 # The welcome (owner, 2026-11-09): laib-directory puts this line in front of the Bote's first answer
 # to each person in box.yml people, once per person (laib-willkommen-gesendet.json notes who had it);
 # {name} is theirs. A sender who is nobody's gets no answer from Hermes, and no welcome.
@@ -301,6 +310,12 @@ tools:
 compression:
   threshold_tokens: ${COMPACT_TOKENS}
 non_interactive_hard_stop_enabled: true
+# Signal cannot edit a message: Hermes' heartbeat there would be one more line every interval (v0.22.2's own
+# Signal default is off, said here so a new default cannot bring it back); the one line on Signal is a plugin's
+display:
+  platforms:
+    signal:
+      long_running_notifications: false
 # The Auftragsbrett (ADR 0038): the Werkstatt's gateway owns the board's dispatcher; this one only delivers
 # the nudges of the cards filed from its own chats (laib-auftrag subscribes them, notify only)
 kanban:
