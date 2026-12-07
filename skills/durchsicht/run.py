@@ -4,6 +4,9 @@ Groups every service's warnings and errors of a day by pattern, by content, neve
 journal's priority, and checks each as a person would (#975, laib planned #978): planned
 stops, over, resolved. The model sees what is left; its wishes come once a week, as one
 card with a row per pattern (#1241). docs/SKILLS.md.
+
+A Pflicht since ADR 0039: SKILL.md holds its name, its time (daily 06:30) and the
+model's text; its fixed rules are RULES below.
 """
 
 import re
@@ -13,6 +16,11 @@ from datetime import datetime, timedelta, timezone
 import laibskill
 from laibskill import field, hm, when
 from lib import logzeilen
+
+# The rules (ADR 0039, formerly skill.yml's fields), the Operator's, never the kernel's or the model's:
+# the script read the logs, the model judges the patterns; one wish a week (#1241).
+RULES = {"tools": ["status", "logs", "state", "planned", "wish", "note"], "limits": {"wish": 1}, "modell": "urteil",
+         "output": "note", "context": "none"}
 
 REVIEW_LINES, QUIET = 5000, timedelta(hours=6)  # lines per unit and day ("mindestens" when reached); a new pattern this quiet is over
 IDENT, OBTAINED = re.compile(r'"identifier":"([^"]+)"'), "certificate obtained successfully"
