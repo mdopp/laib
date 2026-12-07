@@ -71,6 +71,7 @@ MIN_FENSTER = 64000                                                             
 ABLAGE = {"code": ("loesung.py", "code"), "zahl": ("antwort.md", "zahl"), "scan": ("antwort.json", "json"),
           "json": ("antwort.json", "json"), "termine": ("antwort.json", "json"), "units": ("", "units"),
           "sql": ("abfrage.sql", "sql"), "fakten": ("antwort.md", "text"), "rubrik": ("antwort.md", "text"),
+          "menschen": ("antwort.md", "text"),
           "spiel": ("spiel.html", "spiel")}
 
 

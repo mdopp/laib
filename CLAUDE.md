@@ -166,3 +166,12 @@ is the box's, not CI's.
 
 Docs and commit messages in English. The operator speaks German; user-facing
 strings in the pages and the Solaris cards are German.
+
+What the owner or the family reads — an Inbox reason (`laib propose
+--reason`, `undo`), a card, a note, a report, a message — is written by the
+Werkstatt's guide skill `werkstatt/guide/skills/schreib-fuer-menschen`: the
+effect in the house first, „du“, no internal terms, one decision with its
+choices, what happens if he does nothing, a few short lines (owner,
+2026-12-07: „Ich sterbe vor Langeweile und genervtheit wenn ich so etwas
+sehe.“). A guideline; `werkstatt/modelltest/lesbar.py` checks a worker's
+text by machine.

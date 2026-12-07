@@ -15,6 +15,7 @@ import json, os, re, shlex, subprocess, tempfile
 from datetime import date
 from pathlib import Path
 
+import lesbar
 from sandkasten import NichtGemessen, ausfuehren
 
 MASCHINE, RICHTER = "maschine", "richter"
@@ -330,6 +331,15 @@ def fakten(a: dict, antwort: str, **_) -> dict:
     return bewertung(sum(erg.values()) / len(erg), MASCHINE, pruefungen=erg, woerter=woerter)
 
 
+def menschen(a: dict, antwort: str, **_) -> dict:
+    """a message for the owner (#1478): the rules of the skill schreib-fuer-menschen a machine can check
+    (lesbar.py), and the facts it must still carry; each one point"""
+    text = (antwort or "").strip()
+    erg = lesbar.befunde(text, frage=a.get("frage", False))
+    erg.update({name: re.search(m, text, re.I | re.S) is not None for name, m in a["fakten"]})
+    return bewertung(sum(erg.values()) / len(erg), MASCHINE, pruefungen=erg)
+
+
 # --- the game, in the headless browser -------------------------------------
 
 def spiel_pruefen(html: Path, png: Path) -> dict:
@@ -455,7 +465,7 @@ def rubrik(a: dict, antwort: str, namen=(), **_) -> dict:
 
 
 ARTEN = {"code": code, "zahl": zahl, "scan": scan, "units": units, "sql": sql, "json": json_felder, "termine": termine,
-         "fakten": fakten, "spiel": spiel, "rubrik": rubrik}
+         "fakten": fakten, "spiel": spiel, "rubrik": rubrik, "menschen": menschen}
 
 
 def pruefen(a: dict, antwort: str, **kw) -> dict:

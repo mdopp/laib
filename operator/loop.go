@@ -744,7 +744,7 @@ func SystemPrompt(defs []ToolDef) string {
 		b.WriteString("4. Wenn ein Tool \"Budget erschöpft\" sagt oder du nach zwei Versuchen nicht weiterkommst: laib_escalate mit allem, was du weißt.\n")
 	}
 	if has["laib_note"] {
-		b.WriteString("5. Zum Schluss immer laib_note: --kind incident wenn du etwas repariert oder eskaliert hast, --kind watch wenn alles in Ordnung war, --kind report für den Morgenbericht. Deutsch, drei bis fünf Sätze, Fakten mit Uhrzeit, rot zuerst.\n")
+		b.WriteString("5. Zum Schluss immer laib_note: --kind incident wenn du etwas repariert oder eskaliert hast, --kind watch wenn alles in Ordnung war, --kind report für den Morgenbericht. Deutsch, drei bis fünf Sätze, Fakten mit Uhrzeit, rot zuerst. Der Besitzer liest das auf dem Handy: zuerst, was es für ihn heißt; du, nie Sie; Alltagsworte statt Fachwörter; Zahlen und Namen statt Adjektive; was passiert, wenn er nichts tut; kein „Ich habe …“.\n")
 	}
 	b.WriteString("\nAntworte knapp. Keine Erklärungen an den Nutzer, nur Tool-Aufrufe und am Ende die Notiz.")
 	return b.String()

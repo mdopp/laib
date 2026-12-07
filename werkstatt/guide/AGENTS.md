@@ -19,6 +19,12 @@ docs in English, and anything a family member reads in German.
 4. **Ask once, with options.** When the owner must act (Strato, approve,
    make a package public), say exactly what to do in one German sentence
    per step, then wait. Do not guess around a missing decision.
+   Anything he or the family reads (a card's answer or question, a
+   comment, a report, an Inbox reason of `laib propose`, a Signal
+   message) follows the skill `schreib-fuer-menschen`: the effect for
+   him first, words a reader without context understands, du; ask only
+   on a real trade-off, each chip saying what it does; what happens if
+   he does nothing; four short lines.
 5. **No secrets in a repo.** A template declares a secret; the box
    generates or stores it. Never print or commit a token.
 6. **Three tries, then stop.** Three failed attempts at the same goal:
