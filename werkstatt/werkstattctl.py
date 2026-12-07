@@ -18,9 +18,9 @@ local models (owner 2026-12-05), which changes nothing on the box.
       code goes to the owner (box.yml notify.person) on their channel, never
       here; it happens only on bestaetigen with the code the owner says.
       A worker of the Auftragsbrett (user arbeiter, which cannot read the
-      key) reads entitaeten, tags, automationen and lesen through dev's
-      read-only proxy (/run/automat-lesen, `werkstatt automat-lesen`); it
-      drafts nothing.
+      key) does the same through dev's proxy (/run/automat-proxy,
+      `werkstatt automat-proxy`): it reads, drafts and confirms with the
+      code the owner types into its card; the code reaches it no other way.
   werkstatt modelltest run <modell>… [--suite basis|real|schwer|offen|alle] [--modus agent|einmal]
                    [--denken aus|niedrig|mittel|hoch|maximal] [--wiederholungen N] [--web an|aus]
                    | vergleich [--suite …] | bewerten <lauf>… | import <ordner> | spiel <datei>
@@ -37,9 +37,12 @@ local models (owner 2026-12-05), which changes nothing on the box.
       goes to a third party's search API; what you search for goes from the
       box to the search engines, so search the technical question only.
 
-`werkstatt automat-lesen [<socket>]` is that proxy (the entrypoint runs it
+`werkstatt automat-proxy [<socket>]` is that proxy (the entrypoint runs it
 as dev): one JSON request per connection, {"tool", "arguments"}, only the
-Automat's read tools, with dev's key; anything else is refused there.
+tools of `werkstatt automat` with their own arguments, checked, and dev's
+key; anything else is refused there. Every change still waits for the
+owner's code on Signal (the Automat's effect gate, three wrong codes drop
+every draft), so a worker's draft changes nothing by itself.
 
 The addresses and keys are in WERKSTATT_DIENSTE (/run/laib/dienste.json,
 0600, written by the entrypoint), never on argv. Exit 0 done, 1 failed, 3
@@ -59,12 +62,18 @@ DANACH = int(os.environ.get("WERKSTATT_MESSEN_DANACH") or 70)    # the phone's m
 AUTOMAT = {"entitaeten": "entitaeten", "tags": "tags", "automationen": "automationen", "lesen": "automation_lesen",
            "schreiben": "automation_schreiben", "loeschen": "automation_loeschen", "wiederherstellen": "automation_wiederherstellen",
            "einschalten": "automation_schalten", "ausschalten": "automation_schalten", "bestaetigen": "automation_bestaetigen"}
-# the Automat's read tools and the arguments each takes: all a worker reaches through the proxy
-LESEN = {"entitaeten": ("domain", "suche"), "tags": (), "automationen": (), "automation_lesen": ("id",)}
-LESEN_SOCKET = os.environ.get("WERKSTATT_AUTOMAT_LESEN") or "/run/automat-lesen/automat.sock"
-NUR_LESEN = ("Als Arbeiter liest du Home Assistant nur (entitaeten, tags, automationen, lesen). Eine Automation "
-             "anlegen, ändern oder löschen merkt nur die Sitzung des Besitzers vor: schreib das YAML auf die Karte "
-             "und sag in einem Satz, was es tut.")
+# the Automat's tools a worker reaches through dev's proxy, and the arguments each takes (name: type,
+# longest text). Reading answers at once; every change is only drafted and waits for the owner's code
+# on Signal, which the Automat never puts in an answer (laib#1358): the effect gate, not this list.
+# automation_verwerfen is not here: `werkstatt automat` has no verb for it.
+PROXY = {"entitaeten": {"domain": (str, 200), "suche": (str, 200)}, "tags": {}, "automationen": {},
+         "automation_lesen": {"id": (str, 200)},
+         "automation_schreiben": {"id": (str, 200), "yaml": (str, 48 << 10)},
+         "automation_loeschen": {"id": (str, 200)}, "automation_wiederherstellen": {"id": (str, 200)},
+         "automation_schalten": {"id": (str, 200), "an": (bool, 0)},
+         "automation_bestaetigen": {"code": (str, 4)}}
+PROXY_SOCKET = os.environ.get("WERKSTATT_AUTOMAT_PROXY") or "/run/automat-proxy/automat.sock"
+NUR_DIESE = "Über die Werkstatt erreichst du vom Automaten nur: " + ", ".join(PROXY) + "."
 
 
 class Refused(Exception):
@@ -219,10 +228,8 @@ def automat(args: list[str]) -> int:
         a["yaml"] = piped()
     if act in ("einschalten", "ausschalten"):
         a["an"] = act == "einschalten"
-    if not os.access(DIENSTE, os.R_OK) and os.path.exists(LESEN_SOCKET):
-        # a worker (arbeiter) cannot read the key: it reads through dev's proxy, and only reads
-        if AUTOMAT[act] not in LESEN:
-            raise Refused(NUR_LESEN)
+    if not os.access(DIENSTE, os.R_OK) and os.path.exists(PROXY_SOCKET):
+        # a worker (arbeiter) cannot read the key: it goes through dev's proxy; a change waits for the code
         try:
             code, r = ueber_proxy(AUTOMAT[act], a)
         except (OSError, ValueError) as e:
@@ -266,24 +273,28 @@ def _alles(s: socket.socket, grenze: int = 4 << 20) -> bytes:
 
 
 def ueber_proxy(tool: str, args: dict, pfad: str | None = None) -> tuple[int, dict]:
-    """one read through dev's proxy: (HTTP code, the Automat's JSON-RPC answer) as automat_rufen gives it"""
+    """one call through dev's proxy: (HTTP code, the Automat's JSON-RPC answer) as automat_rufen gives it"""
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
         s.settimeout(80)
-        s.connect(pfad or LESEN_SOCKET)
+        s.connect(pfad or PROXY_SOCKET)
         s.sendall(json.dumps({"tool": tool, "arguments": args}).encode())
         s.shutdown(socket.SHUT_WR)
         out = json.loads(_alles(s))
     return int(out.get("code") or 0), out.get("antwort") or {}
 
 
-def lesen_pruefen(job) -> tuple[str, dict]:
-    """a proxy request, or ValueError: a read tool of LESEN, its own arguments only, each a short string"""
-    if not isinstance(job, dict) or job.get("tool") not in LESEN:
-        raise ValueError(NUR_LESEN)
+def proxy_pruefen(job) -> tuple[str, dict]:
+    """a proxy request, or ValueError: a tool of PROXY, its own arguments only, each of its type and length;
+    a code is four digits"""
+    if not isinstance(job, dict) or job.get("tool") not in PROXY:
+        raise ValueError(NUR_DIESE)
     args = job.get("arguments") or {}
-    erlaubt = LESEN[job["tool"]]
-    if not isinstance(args, dict) or any(k not in erlaubt or not isinstance(v, str) or len(v) > 200 for k, v in args.items()):
-        raise ValueError(f"{job['tool']} nimmt nur {', '.join(erlaubt) or 'nichts'}, je einen kurzen Text.")
+    erlaubt = PROXY[job["tool"]]
+    if not isinstance(args, dict) or any(k not in erlaubt or type(v) is not erlaubt[k][0]
+                                         or (isinstance(v, str) and len(v) > erlaubt[k][1]) for k, v in args.items()):
+        raise ValueError(f"{job['tool']} nimmt nur {', '.join(erlaubt) or 'nichts'}, jedes in seiner Form.")
+    if "code" in args and not re.fullmatch(r"[0-9]{4}", args["code"]):
+        raise ValueError("Der Code hat vier Ziffern, so wie er auf Signal steht.")
     return job["tool"], args
 
 
@@ -291,10 +302,10 @@ class _Vermittler(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     daemon_threads = True
 
 
-class _Lesen(socketserver.BaseRequestHandler):
+class _Proxy(socketserver.BaseRequestHandler):
     def handle(self):
         try:
-            tool, args = lesen_pruefen(json.loads(_alles(self.request, 64 << 10)))
+            tool, args = proxy_pruefen(json.loads(_alles(self.request, 64 << 10)))
             url, token = dienst("automat", "In dieser Werkstatt ist kein Automat des Boten (WERKSTATT_AUTOMAT_TOKEN fehlt).")
             code, r = automat_rufen(url, token, tool, args)
             antwort = {"code": code, "antwort": r}
@@ -308,16 +319,16 @@ class _Lesen(socketserver.BaseRequestHandler):
             pass
 
 
-def automat_lesen(args: list[str], bereit=None) -> int:
+def automat_proxy(args: list[str], bereit=None) -> int:
     """the proxy, as dev: its socket 0660 in the setgid folder of the group arbeiter (the entrypoint makes it)"""
-    pfad = args[0] if args else LESEN_SOCKET
+    pfad = args[0] if args else PROXY_SOCKET
     try:
         os.unlink(pfad)
     except FileNotFoundError:
         pass
     alt = os.umask(0o117)
     try:
-        srv = _Vermittler(pfad, _Lesen)
+        srv = _Vermittler(pfad, _Proxy)
     finally:
         os.umask(alt)
     if bereit:
@@ -374,7 +385,7 @@ def modelltest(args: list[str]) -> int:
 
 
 def main(argv: list[str]) -> int:
-    cmds = {"messen": messen, "automat": automat, "automat-lesen": automat_lesen, "modelltest": modelltest, "suche": suche}
+    cmds = {"messen": messen, "automat": automat, "automat-proxy": automat_proxy, "modelltest": modelltest, "suche": suche}
     if not argv or argv[0] not in cmds:
         print(__doc__.split("\n\n", 2)[1])
         return 0 if argv in ([], ["--help"], ["-h"]) else 1

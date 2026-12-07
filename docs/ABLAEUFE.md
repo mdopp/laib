@@ -633,6 +633,13 @@ Und die Karte ist nicht gelöscht: sie steht unter „Erledigt“ (L-102), mit a
 Und eine laufende Karte räumt die Tür nicht weg, sondern sagt, dass man sie erst anhält: ihr Arbeiter läuft in der Werkstatt.
 Und eine Karte „Besprechen: #n“ räumt Homes selbst weg, sobald der Eintrag #n in Laibs Inbox entschieden ist.
 
+### L-155 Ein Arbeiter legt eine Automation selbst an, mit dem Code des Owners
+Wenn der Owner auf einer Karte eine Automation beschreibt („Geht das Licht im Kinderzimmer nach 20 Uhr an, soll die Lampe im Wohnzimmer rot werden, danach wieder wie vorher“),
+Dann sucht der Arbeiter die Geräte selbst, merkt die Automation beim Automaten des Boten vor und sagt in einem Satz, was sie tut; der Owner bekommt den vierstelligen Code auf Signal, nicht der Arbeiter.
+Und der Arbeiter fragt auf der Karte nach dem Code; schreibt der Owner ihn dort hin, bestätigt der Arbeiter mit genau diesem Code, und die Automation ist an. Eine Datei zum Selbst-Einspielen bekommt der Owner nicht.
+Und ohne den Code ändert sich in Home Assistant nichts; nach drei falschen Codes hintereinander ist alles Vorgemerkte verworfen, wie in L-63.
+Und der Arbeiter hat dafür keinen Schlüssel: er fragt über die Werkstatt, die nur die Befehle von `werkstatt automat` weiterreicht.
+
 ### L-104 Ein Arbeiter vom Auftragsbrett kann die Box nur ansehen und vorschlagen
 Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box oder Claude) bei einer Karte die Box ändern will – etwas anwenden, neu starten, eine Datei schreiben, einen Vorschlag freigeben –,
 Dann sagt ihm `laib` auf Deutsch, dass ein Arbeiter das nicht darf, und dass er es mit `laib propose` vorschlagen soll; ausgeführt wird nichts.

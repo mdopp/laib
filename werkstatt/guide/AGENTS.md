@@ -82,10 +82,12 @@ the search is the tool, not a wall.
   Three wrong codes in a row drop every draft. The phone's triggers: a
   touched tag is `tag_scanned {tag_id, person}` (ids from `tags`), the
   charger is `homes_laden {person, zustand: an|aus, ladeart}`.
-  A worker of the Auftragsbrett (`arbeiter`) holds no key: it reads the
-  same four (`entitaeten`, `tags`, `automationen`, `lesen`) through dev's
-  read-only proxy (`/run/automat-lesen`) and drafts nothing. Look the
-  devices up before you ask him for a name; the skill `geraete-im-haus`.
+  A worker of the Auftragsbrett (`arbeiter`) holds no key: the same
+  command goes through dev's proxy (`/run/automat-proxy`), reads, drafts
+  and confirms with the code the owner types into its card; the code
+  reaches it no other way. Look the devices up before you ask him for a
+  name, and put the automation in yourself — never hand him a YAML file
+  to install: the skill `geraete-im-haus`.
 - **How the network looks** (names, who logs in where, ports, what reaches
   what): `laib net`, and answer with the flowchart of `laib net --mermaid`.
   It is computed from the rendered config; never reconstruct it from

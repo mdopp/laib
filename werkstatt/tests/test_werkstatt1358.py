@@ -176,16 +176,60 @@ class Suche(unittest.TestCase):
         self.assertEqual(p.returncode, 1)
         self.assertIn("Die Suche der Box antwortet nicht", p.stdout)
 
-class LesenUeberProxy(unittest.TestCase):
-    """field report 2026-12-07: a worker (arbeiter) cannot read the key, so it reads Home Assistant
-    through dev's proxy, and only reads: a draft, a delete or a code is refused there and here."""
+class EntwurfAutomat:
+    """the Automat's Werkstatt listener as far as the proxy sees it (laib automat/automat.go): reading
+    answers at once, a change is only drafted and its code goes to the owner (here: self.code, never in
+    an answer), bestaetigen with that code saves every draft, three wrong codes in a row drop them all"""
+
+    def __init__(self):
+        self.calls, self.pending, self.saved, self.wrong, self.code, fake = [], [], [], 0, "4711", self
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                fake.calls.append(("POST", self.path, body, self.headers.get("Authorization")))
+                name, a = body["params"]["name"], body["params"]["arguments"]
+                err = False
+                if self.headers.get("Authorization") != "Bearer k-automat":
+                    b = b"{}"
+                    self.send_response(401); self.send_header("Content-Length", "2"); self.end_headers(); self.wfile.write(b)
+                    return
+                if name in ("automation_schreiben", "automation_loeschen", "automation_wiederherstellen", "automation_schalten"):
+                    fake.pending.append((name, a))
+                    text = "Vorgemerkt, noch nicht geschrieben. Ich habe dem Besitzer den Code auf Signal geschickt."
+                elif name == "automation_bestaetigen":
+                    if fake.pending and a.get("code") == fake.code:
+                        fake.saved += fake.pending
+                        fake.pending, fake.wrong, text = [], 0, "Ausgeführt."
+                    else:
+                        fake.wrong += 1
+                        err, text = True, "kein vorgemerkter Vorgang mit diesem Code"
+                        if fake.wrong >= 3:
+                            fake.pending, fake.wrong = [], 0
+                            text = "Drei falsche Codes hintereinander: alle vorgemerkten Änderungen sind verworfen."
+                else:
+                    text = f"{name}: ok"
+                out = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": text}], "isError": err}}).encode()
+                self.send_response(200); self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
+
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.srv.server_address[1]}"
+
+
+class UeberProxy(unittest.TestCase):
+    """field reports 2026-12-07: a worker (arbeiter) cannot read the key, so it reaches the Automat through
+    dev's proxy: it reads, it drafts, and it confirms with the code the owner types into the card. The
+    owner's code on Signal is the gate: nothing is saved without it, and a wrong code counts."""
 
     def setUp(self):
         import sys
         sys.path.insert(0, str(HERE))
         import werkstattctl
         self.w = werkstattctl
-        self.f = Fake()
+        self.f = EntwurfAutomat()
         self.addCleanup(self.f.srv.server_close)
         self.addCleanup(self.f.srv.shutdown)
         self.tmp = tempfile.mkdtemp()
@@ -198,7 +242,7 @@ class LesenUeberProxy(unittest.TestCase):
         def bereit(srv):
             self.srv = srv
             ready.set()
-        threading.Thread(target=werkstattctl.automat_lesen, args=([self.sock], bereit), daemon=True).start()
+        threading.Thread(target=werkstattctl.automat_proxy, args=([self.sock], bereit), daemon=True).start()
         self.assertTrue(ready.wait(5))
         self.addCleanup(lambda: (self.srv.shutdown(), self.srv.server_close()))
 
@@ -209,28 +253,54 @@ class LesenUeberProxy(unittest.TestCase):
         self.assertEqual(self.f.calls[-1][2]["params"], {"name": "entitaeten", "arguments": {"suche": "flur", "domain": "light"}})
         self.assertEqual(self.f.calls[-1][3], "Bearer k-automat")
 
-    def test_the_proxy_refuses_every_write_tool_and_odd_arguments(self):
-        for tool, args in [("automation_schreiben", {"yaml": "alias: Flur"}), ("automation_loeschen", {"id": "flur"}),
-                           ("automation_bestaetigen", {"code": "4711"}), ("automation_schalten", {"id": "flur", "an": True}),
-                           ("entitaeten", {"yaml": "x"}), ("automation_lesen", {"id": ["a"]})]:
+    def test_the_proxy_refuses_other_tools_and_odd_arguments(self):
+        for tool, args in [("automation_verwerfen", {"code": "4711"}), ("laib_apply", {}),
+                           ("entitaeten", {"yaml": "x"}), ("automation_lesen", {"id": ["a"]}),
+                           ("automation_schalten", {"id": "flur", "an": "ja"}), ("automation_schreiben", {"yaml": "x" * (49 << 10)}),
+                           ("automation_bestaetigen", {"code": "47111"}), ("automation_bestaetigen", {"code": "abcd"})]:
             code, r = self.w.ueber_proxy(tool, args, self.sock)
-            self.assertTrue(r["result"]["isError"], tool)
+            self.assertTrue(r["result"]["isError"], (tool, args))
         self.assertEqual(self.f.calls, [])   # nothing reached the Automat
 
-    def run_als_arbeiter(self, *args, code=0):
-        env = dict(os.environ, WERKSTATT_DIENSTE=os.path.join(self.tmp, "nicht-lesbar.json"), WERKSTATT_AUTOMAT_LESEN=self.sock)
-        p = subprocess.run(["python3", str(HERE / "werkstattctl.py"), "automat", *args], env=env, capture_output=True, text=True, timeout=60)
+    def run_als_arbeiter(self, *args, stdin="", code=0):
+        env = dict(os.environ, WERKSTATT_DIENSTE=os.path.join(self.tmp, "nicht-lesbar.json"), WERKSTATT_AUTOMAT_PROXY=self.sock)
+        p = subprocess.run(["python3", str(HERE / "werkstattctl.py"), "automat", *args], input=stdin, env=env,
+                           capture_output=True, text=True, timeout=60)
         self.assertEqual(p.returncode, code, p.stdout + p.stderr)
         return p
 
-    def test_without_the_key_the_cli_reads_through_the_proxy_and_drafts_nothing(self):
-        p = self.run_als_arbeiter("entitaeten", "--suche", "flur")
-        self.assertIn("entitaeten: ok", p.stdout)
-        self.assertEqual(self.f.calls[-1][2]["params"]["name"], "entitaeten")
-        n = len(self.f.calls)
-        p = self.run_als_arbeiter("schreiben", "--yaml", "alias: Flur", code=3)
-        self.assertIn("merkt nur die Sitzung des Besitzers vor", p.stderr)
-        self.assertEqual(len(self.f.calls), n)
+    def test_a_workers_draft_goes_through_and_nothing_is_saved_without_the_code(self):
+        # Ablauf L-155
+        yaml = "alias: Flur\ntriggers: []\nactions: []\n"
+        p = self.run_als_arbeiter("schreiben", stdin=yaml)
+        self.assertIn("Code auf Signal geschickt", p.stdout)
+        self.assertNotIn(self.f.code, p.stdout + p.stderr)          # the code never reaches the worker
+        self.assertEqual(self.f.calls[-1][2]["params"], {"name": "automation_schreiben", "arguments": {"yaml": yaml}})
+        self.assertEqual(self.f.calls[-1][3], "Bearer k-automat")
+        self.run_als_arbeiter("ausschalten", "--id", "flur_aus")
+        self.assertEqual(self.f.calls[-1][2]["params"]["arguments"], {"id": "flur_aus", "an": False})
+        self.run_als_arbeiter("loeschen", "--id", "alt")
+        self.run_als_arbeiter("wiederherstellen", "--id", "alt")
+        self.assertEqual(self.f.saved, [])                          # drafts, nothing saved
+        self.assertEqual(len(self.f.pending), 4)
+        p = self.run_als_arbeiter("bestaetigen", "--code", "4711")   # what the owner typed into the card
+        self.assertIn("Ausgeführt", p.stdout)
+        self.assertEqual([n for n, _ in self.f.saved], ["automation_schreiben", "automation_schalten",
+                                                         "automation_loeschen", "automation_wiederherstellen"])
+
+    def test_a_wrong_code_counts_and_three_drop_every_draft(self):
+        # Ablauf L-155: three wrong codes, as in L-63
+        self.run_als_arbeiter("schreiben", "--yaml", "alias: Flur")
+        for i, falsch in enumerate(("0000", "1234", "9999")):
+            p = self.run_als_arbeiter("bestaetigen", "--code", falsch, code=3)
+            self.assertEqual(self.f.calls[-1][2]["params"], {"name": "automation_bestaetigen", "arguments": {"code": falsch}})
+        self.assertIn("Drei falsche Codes", p.stderr)
+        self.assertEqual(self.f.pending, [])
+        p = self.run_als_arbeiter("bestaetigen", "--code", "4711", code=3)   # the dropped draft is gone for good
+        self.assertEqual(self.f.saved, [])
+        p = self.run_als_arbeiter("bestaetigen", "--code", "47", code=3)     # not a code: refused before the Automat
+        self.assertIn("vier Ziffern", p.stderr)
+        self.assertEqual(self.f.calls[-1][2]["params"]["arguments"], {"code": "4711"})
 
 
 if __name__ == "__main__":
