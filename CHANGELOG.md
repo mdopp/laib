@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.58.0](https://github.com/mdopp/laib/compare/v2.57.2...v2.58.0) (2026-12-06)
+
+
+### Features
+
+* **operator:** Pflichten — the Operator's skills as Agent Skills, their time in metadata.trigger (ADR 0039, vorgeschlagen; pilot aktualisierung) ([#1424](https://github.com/mdopp/laib/issues/1424)) ([ce62880](https://github.com/mdopp/laib/commit/ce62880b2dbefce6fe591ecf4855212e5bca51e0))
+
+
+### Bug Fixes
+
+* **werkstatt:** a worker comments once per line of the owner, no progress reports ([#1416](https://github.com/mdopp/laib/issues/1416)) ([2b9c517](https://github.com/mdopp/laib/commit/2b9c51780d60e2414006ea35e161ad5b32691571))
+* **werkstatt:** the model test gets a qwen card's session facts from the run, never from arbeiter's state.db ([#1407](https://github.com/mdopp/laib/issues/1407)) ([#1417](https://github.com/mdopp/laib/issues/1417)) ([3d2b1f6](https://github.com/mdopp/laib/commit/3d2b1f67d56deff934f63cafa8b5a0e284b89977))
+
 ## [2.57.2](https://github.com/mdopp/laib/compare/v2.57.1...v2.57.2) (2026-12-06)
 
 
