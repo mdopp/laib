@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.69.0](https://github.com/mdopp/laib/compare/v2.68.1...v2.69.0) (2026-12-07)
+
+
+### Features
+
+* **werkstatt:** workers look up the home's devices themselves, read-only ([#1482](https://github.com/mdopp/laib/issues/1482)) ([df91760](https://github.com/mdopp/laib/commit/df9176060fead507e9b9f35fcdde243ec7cfb96e))
+
 ## [2.68.1](https://github.com/mdopp/laib/compare/v2.68.0...v2.68.1) (2026-12-07)
 
 
