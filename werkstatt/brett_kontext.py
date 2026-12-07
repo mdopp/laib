@@ -333,6 +333,46 @@ def schritt(tool_name, args):
     return "arbeitet mit einem Werkzeug"
 
 
+# The Claude lane's tools (claudelane.py reads them from Claude Code's stream): the same words, the same rule.
+CLAUDE = {
+    "Read": "liest eine Datei", "Grep": "durchsucht Dateien", "Glob": "durchsucht Dateien", "LS": DATEIEN,
+    "Edit": "ändert eine Datei", "MultiEdit": "ändert eine Datei", "NotebookEdit": "ändert eine Datei",
+    "Write": "schreibt eine Datei", "WebSearch": "sucht im Netz", "Task": "gibt eine Teilaufgabe ab",
+    "Agent": "gibt eine Teilaufgabe ab", "TodoWrite": "plant die nächsten Schritte",
+    "BashOutput": "wartet auf einen Befehl", "KillShell": "beendet einen Befehl", "KillBash": "beendet einen Befehl",
+    "StructuredOutput": "schreibt die Antwort",
+}
+HOST = re.compile(r"^(?=.{1,63}$)[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
+
+
+def _host(url):
+    """A URL's host and nothing else of it; "" when it has none that looks like one."""
+    try:
+        from urllib.parse import urlsplit
+        h = (urlsplit(str(url or "").strip()).hostname or "").lower()
+    except ValueError:
+        return ""
+    return h if HOST.match(h) else ""
+
+
+def schritt_claude(tool_name, args):
+    """The step of one of Claude Code's tool calls, as schritt for Hermes' tools."""
+    args = args if isinstance(args, dict) else {}
+    tool_name = str(tool_name or "")
+    if tool_name == "Bash":
+        return befehl(args.get("command"))
+    if tool_name == "WebFetch":
+        return _einsetzen(("liest die Seite %s", "liest eine Seite"), _host(args.get("url")))
+    if tool_name == "Skill":
+        return _einsetzen(("lädt den Skill %s", "lädt einen Skill"), _name(args.get("skill") or args.get("command")))
+    if tool_name in CLAUDE:
+        return CLAUDE[tool_name]
+    if tool_name.startswith("mcp__laib__laib_"):
+        verb = tool_name[len("mcp__laib__laib_"):]
+        return _einsetzen(LAIB[verb], "") if verb in LAIB else "fragt Laib"
+    return "arbeitet mit einem Werkzeug"
+
+
 _stand = {"run": None, "schritte": 0}
 
 

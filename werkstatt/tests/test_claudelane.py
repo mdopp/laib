@@ -144,6 +144,17 @@ if mode.get("missing") and "--resume" in argv:
     print("No conversation found with session ID", file=sys.stderr); sys.exit(1)
 if mode.get("sleep"):
     time.sleep(mode["sleep"])
+for i, (name, inp) in enumerate(mode.get("tools", [])):   # tool calls, each a message of the stream, as Claude Code writes them
+    print(json.dumps({"type": "assistant", "session_id": sid, "message": {"content": [
+        {"type": "text", "text": "Ich sehe nach."}, {"type": "tool_use", "id": "tu_%d" % i, "name": name, "input": inp}]}}), flush=True)
+    time.sleep(mode.get("pause", 0))
+    if mode.get("spy"):   # what the card's run says while Claude works: the test's eyes on the board
+        import sqlite3
+        con = sqlite3.connect(mode["spy"])
+        row = con.execute("SELECT metadata FROM task_runs WHERE ended_at IS NULL").fetchone()
+        con.close()
+        with open(here / "spy.log", "a") as f:
+            f.write((row[0] if row and row[0] else "{}") + "\n")
 if mode.get("exit"):
     sys.exit(mode["exit"])
 model = argv[argv.index("--model") + 1] if "--model" in argv else ""
@@ -343,6 +354,79 @@ class Lane(Board):
         self.assertIn("angehalten", comment)
         self.assertIn("Nächster Schritt", comment)
         self.assertTrue([c for c in self.calls() if c["argv"][0] == "heartbeat" and c["run"]], "the run beats while it works")
+
+    def test_the_card_says_what_claude_does_now_and_the_line_ends_with_the_run(self):
+        # Ablauf L-111
+        self.cfg.update(stand_s=0.2, watch_s=5)
+        spy = self.answers.parent / "spy.log"
+        tools = [["Bash", {"command": "laib logs werkstatt"}], ["Read", {"file_path": "/home/dev/.claude/.credentials.json"}],
+                 ["WebFetch", {"url": "https://docs.example.org/pfad?token=geheim"}], ["Task", {"prompt": "Prüf alles"}]]
+        for ergebnis in ("fertig", "gescheitert"):
+            spy.unlink(missing_ok=True)
+            self.card("t_" + ergebnis)
+            self.say({"ergebnis": ergebnis, "text": "Erledigt. Nächster Schritt: nichts.", "tools": tools, "pause": 0.8, "spy": str(self.db)})
+            self.assertEqual(lane.tick(self.cfg), ergebnis)
+            seen = [json.loads(l).get("stand") for l in spy.read_text().splitlines()]
+            self.assertEqual([x and x["text"] for x in seen],
+                             ["liest die Logs von werkstatt", "liest eine Datei", "liest die Seite docs.example.org", "gibt eine Teilaufgabe ab"],
+                             "running: each step on the card while Claude works")
+            self.assertEqual([x["schritte"] for x in seen], [1, 2, 3, 4])
+            self.assertRegex(seen[0]["seit"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+            self.assertNotIn("credentials", json.dumps(seen))
+            self.assertNotIn("geheim", json.dumps(seen))
+            run = self.runs("t_" + ergebnis)[0]
+            self.assertNotIn("stand", run["metadata"], "%s: the line ends with the run" % ergebnis)
+            self.assertEqual(run["metadata"]["ergebnis"], ergebnis)
+            self.assertFalse([c for c in self.row("SELECT body FROM task_comments WHERE task_id=?", "t_" + ergebnis)
+                              if "werkstatt" in c["body"] or "Datei" in c["body"]], "the line is never a comment")
+
+    def test_the_live_line_reads_only_whole_lines_of_the_stream_and_names_the_newest_step(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "stream.jsonl")
+            st = lane.Stand()
+            self.assertIsNone(st.lesen(path), "idle: no stream yet")
+
+            def tool(name, inp):
+                return json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name, "input": inp}]}})
+            with open(path, "w") as f:
+                f.write(json.dumps({"type": "system", "subtype": "init"}) + "\n" + tool("Grep", {"pattern": "x"}) + "\n")
+                f.write(tool("Bash", {"command": "go test ./..."}) + "\n" + tool("Edit", {"file_path": "/a"})[:20])
+            self.assertEqual(st.lesen(path), "lässt die Tests laufen", "the newest whole call")
+            self.assertEqual(st.schritte, 2)
+            self.assertIsNone(st.lesen(path), "a half-written line waits")
+            with open(path, "a") as f:
+                f.write(tool("Edit", {"file_path": "/a"})[20:] + "\n" + json.dumps({"type": "user"}) + "\nkein json\n")
+            self.assertEqual(st.lesen(path), "ändert eine Datei")
+            self.assertEqual(st.schritte, 3)
+            self.assertIsNone(lane.Stand(schritt=lambda *_: None).lesen(path), "no step from the table: no line")
+
+    def test_claudes_tools_have_the_same_fixed_words_never_a_path_or_a_value(self):
+        k = lane._schritte_modul()
+        cases = {
+            ("Bash", "command", "laib journal --since 1h"): "sieht im Tagebuch nach",
+            ("Bash", "command", "cat /run/laib/token"): "sieht sich Dateien an",
+            ("Read", "file_path", "/etc/shadow"): "liest eine Datei",
+            ("Grep", "pattern", "TOKEN=.*"): "durchsucht Dateien",
+            ("Edit", "file_path", "/x"): "ändert eine Datei",
+            ("Write", "file_path", "/x"): "schreibt eine Datei",
+            ("WebFetch", "url", "https://User:pw@Docs.Example.org:8443/a?b=c"): "liest die Seite docs.example.org",
+            ("WebFetch", "url", "file:///etc/passwd"): "liest eine Seite",
+            ("WebFetch", "url", "http://localhost/x"): "liest eine Seite",
+            ("WebSearch", "query", "geheime Frage"): "sucht im Netz",
+            ("Task", "prompt", "x"): "gibt eine Teilaufgabe ab",
+            ("Agent", "prompt", "x"): "gibt eine Teilaufgabe ab",
+            ("Skill", "skill", "am-i-right-and-am-i-done"): "lädt den Skill am-i-right-and-am-i-done",
+            ("Skill", "skill", "../x"): "lädt einen Skill",
+            ("TodoWrite", "todos", "x"): "plant die nächsten Schritte",
+            ("StructuredOutput", "text", "x"): "schreibt die Antwort",
+            ("mcp__laib__laib_logs", "service", "werkstatt"): "liest die Logs",
+            ("mcp__laib__laib_apply", "x", "y"): "fragt Laib",
+            ("mcp__other__thing", "x", "y"): "arbeitet mit einem Werkzeug",
+            ("Neu", "x", "y"): "arbeitet mit einem Werkzeug",
+        }
+        for (tool, key, value), want in cases.items():
+            self.assertEqual(k.schritt_claude(tool, {key: value}), want, (tool, value))
+        self.assertEqual(k.schritt_claude("Bash", None), "führt einen Befehl aus")
 
     def test_anhalten_stops_claude_and_keeps_the_session_for_the_next_los(self):
         # Ablauf L-100: the owner puts the running card back into Besprechung (Hermes' triage)

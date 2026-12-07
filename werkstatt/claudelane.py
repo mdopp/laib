@@ -39,6 +39,18 @@ What carries the design:
     with a plain German reason. Every run writes `kontext` (tokens used,
     the window, when Claude Code compacted) into the run's metadata.
 
+  THE CARD SAYS WHAT CLAUDE DOES NOW (laib Ablauf L-111, owner 2026-12-06:
+    „nicht 20 Minuten auf einen Zwischenstand warten“). Claude Code's stream
+    (stream-json) names every tool call before it runs; while Claude works
+    the runner reads the stream every CLAUDELANE_STAND_S and writes the
+    newest call's step into the run's metadata as `stand` {text, seit,
+    schritte}, the same words as the qwen lane's (brett_kontext.py's
+    schritt_claude: a fixed table, Bash by its command, WebFetch by host
+    only, no path or value). Nothing runs inside Claude for it, and Claude
+    still never touches the board; complete and block replace the
+    metadata, so the line ends with the run. The lane comments only at the
+    end of a run, so the interim-comment schedule has nothing to hold here.
+
   BLOCK CARRIES NO METADATA IN THE CLI. `hermes kanban block` has no
     `--metadata`; the runner writes the blocked run's metadata row itself
     (task_runs.metadata, the column `complete --metadata` fills).
@@ -80,6 +92,7 @@ this container does not mount since #1402).
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -173,6 +186,7 @@ def config_from_env(environ=os.environ) -> dict:
         "ttl_s": max_run + 600,  # the claim outlives the run: the runner ends it, never the TTL
         "heartbeat_s": int(environ.get("CLAUDELANE_HEARTBEAT_S") or 300),
         "watch_s": int(environ.get("CLAUDELANE_WATCH_S") or 20),
+        "stand_s": float(environ.get("CLAUDELANE_STAND_S") or 3),
         "interval_s": int(environ.get("CLAUDELANE_INTERVAL_S") or 60),
         "owner": environ.get("CLAUDELANE_OWNER_AUTHOR") or "du",
         "bypass": (environ.get("WERKSTATT_PERMISSION_MODE") or "default") == "bypass",
@@ -302,6 +316,87 @@ def set_run_metadata(cfg: dict, card: str, run: int, meta: dict) -> bool:
         return False
 
 
+def merge_run_metadata(cfg: dict, card: str, run: int, key: str, value) -> bool:
+    """One key of the running run's metadata, the rest kept (as laib-kontext writes `kontext` and `stand`)."""
+    try:
+        con = sqlite3.connect(cfg["db"], timeout=5)   # a busy board costs the line a beat, never the run
+        try:
+            with con:
+                row = con.execute("SELECT metadata FROM task_runs WHERE id = ? AND task_id = ?", (run, card)).fetchone()
+                if row is None:
+                    return False
+                try:
+                    meta = json.loads(row[0]) if row[0] else {}
+                except ValueError:
+                    meta = {}
+                meta = meta if isinstance(meta, dict) else {}
+                meta[key] = value
+                con.execute("UPDATE task_runs SET metadata = ? WHERE id = ? AND task_id = ?",
+                            (json.dumps(meta, ensure_ascii=False), run, card))
+            return True
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return False
+
+
+def _schritte_modul():
+    """brett_kontext.py beside this file (the repo's werkstatt/, the image's /opt/werkstatt): its step table."""
+    try:
+        spec = importlib.util.spec_from_file_location("brett_kontext", os.path.join(os.path.dirname(os.path.realpath(__file__)), "brett_kontext.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    except Exception:   # noqa: BLE001 — without it the card shows no line, the run goes on
+        return None
+
+
+class Stand:
+    """The run's live line from Claude Code's stream: the newest tool call's step, the calls so far."""
+
+    def __init__(self, schritt=None):
+        mod = None if schritt else _schritte_modul()
+        self.schritt = schritt or (mod.schritt_claude if mod else None)
+        self.ab, self.schritte = 0, 0
+
+    def lesen(self, path: str) -> str | None:
+        """The step of the newest tool call written since the last look; None when there is none."""
+        if not self.schritt:
+            return None
+        try:
+            with open(path, "rb") as f:
+                f.seek(self.ab)
+                neu = f.read()
+        except OSError:
+            return None
+        ende = neu.rfind(b"\n") + 1   # a line still being written waits for the next look
+        self.ab += ende
+        text = None
+        for line in neu[:ende].decode("utf-8", errors="replace").splitlines():
+            try:
+                msg = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(msg, dict) or msg.get("type") != "assistant":
+                continue
+            for block in (msg.get("message") or {}).get("content") or []:
+                if isinstance(block, dict) and block.get("type") == "tool_use":
+                    try:
+                        text = self.schritt(block.get("name"), block.get("input"))
+                    except Exception:   # noqa: BLE001
+                        text = None
+                    if text:
+                        self.schritte += 1
+        return text
+
+    def schreiben(self, cfg: dict, card: str, run: int, path: str) -> bool:
+        text = self.lesen(path)
+        if not text:
+            return False
+        return merge_run_metadata(cfg, card, run, "stand", {
+            "text": text, "seit": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "schritte": self.schritte})
+
+
 # ── Claude Code ──────────────────────────────────────────────────────────────
 
 
@@ -375,8 +470,10 @@ def kontext(result: dict | None, compacted: str | None) -> dict:
 
 
 def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, session: str, resume: bool,
-               attachments: str | None, budget: float, model: str | None = None) -> tuple[dict | None, str | None, str, str, bool, int]:
-    """Claude Code in the card's workspace, the heartbeat beside it, killed when the budget is spent."""
+               attachments: str | None, budget: float, model: str | None = None,
+               stand: Stand | None = None) -> tuple[dict | None, str | None, str, str, bool, int]:
+    """Claude Code in the card's workspace, the heartbeat and the live line beside it, killed when the budget is spent."""
+    stand = stand or Stand()
     with tempfile.TemporaryDirectory(prefix="claudelane-") as tmp:
         out = os.path.join(tmp, "stream.jsonl")
         with open(out, "w", encoding="utf-8") as sink:
@@ -393,7 +490,7 @@ def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, sess
             except OSError:
                 pass
             start, timed_out = time.monotonic(), False
-            beat = start
+            beat = geschaut = start
             while True:
                 left = budget - (time.monotonic() - start)
                 if left <= 0:
@@ -401,14 +498,17 @@ def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, sess
                     stop(p)
                     break
                 try:
-                    p.wait(timeout=min(cfg["watch_s"], cfg["heartbeat_s"], left))
+                    p.wait(timeout=min(cfg["stand_s"], cfg["watch_s"], cfg["heartbeat_s"], left))
                     break
                 except subprocess.TimeoutExpired:
                     pass
-                if not still_mine(cfg, card, run):   # „Anhalten“: back in Besprechung
-                    jlog("info", "the card left this run; Claude stopped", card=card, run=run)
-                    stop(p)
-                    break
+                stand.schreiben(cfg, card, run, out)
+                if time.monotonic() - geschaut >= cfg["watch_s"]:
+                    geschaut = time.monotonic()
+                    if not still_mine(cfg, card, run):   # „Anhalten“: back in Besprechung
+                        jlog("info", "the card left this run; Claude stopped", card=card, run=run)
+                        stop(p)
+                        break
                 if time.monotonic() - beat >= cfg["heartbeat_s"]:
                     beat = time.monotonic()
                     hermes(cfg, "heartbeat", card, "--note", "Claude arbeitet", card=card, run=run)
@@ -557,9 +657,9 @@ def work(cfg: dict, task: dict) -> str:
     session = session or str(uuid.uuid4())
     prompt = prompt_for(cfg, card, show, resume, since, attachments)
     model = (show.get("task") or {}).get("model_override")
-    start = time.monotonic()
+    start, stand = time.monotonic(), Stand()
     result, compacted, session, answered, timed_out, rc = run_claude(cfg, card, run, workspace, prompt, session, resume,
-                                                                     attachments, cfg["max_run_s"], model)
+                                                                     attachments, cfg["max_run_s"], model, stand)
     if resume and not timed_out and (result is None or result.get("subtype") != "success"):
         # the session did not resume (gone with a restored home, or it broke):
         # the card's whole context in a new one, in what is left of the run
@@ -567,7 +667,7 @@ def work(cfg: dict, task: dict) -> str:
         session = str(uuid.uuid4())
         prompt = prompt_for(cfg, card, show, False, 0, attachments)
         result, compacted, session, answered, timed_out, rc = run_claude(
-            cfg, card, run, workspace, prompt, session, False, attachments, cfg["max_run_s"] - (time.monotonic() - start), model)
+            cfg, card, run, workspace, prompt, session, False, attachments, cfg["max_run_s"] - (time.monotonic() - start), model, stand)
     meta = {"kontext": kontext(result, compacted), "sitzung": session, "arbeiter": LANE, "modell": answered or None}
     if not still_mine(cfg, card, run):
         # „Anhalten“ (or Hermes took the run back): nothing to end; the session stays for the next „Los“

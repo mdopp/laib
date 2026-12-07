@@ -615,7 +615,7 @@ Und Claude prüft sie nach dem Skill does-this-belong-in-laib: nichts gefunden, 
 Und die Prüfung ändert keinen Code und nicht die Box, und jede Version und jeder Pull Request bekommt höchstens eine Karte.
 
 ### L-111 Eine laufende Karte sagt in einer Zeile, was ihr Arbeiter gerade tut
-Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box) an einer Karte arbeitet,
+Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box oder Claude) an einer Karte arbeitet,
 Dann steht in der Homes-App am Ende der Karte eine Zeile wie „Qwen 4 arbeitet · liest die Logs von werkstatt · 6 min“, die sich mit jedem Schritt erneuert, ohne dass ein Kommentar auf der Karte entsteht.
-Und die Zeile sagt nur, was für ein Schritt es ist (Logs, Tagebuch, Vorschlag, Tests, ein Skill), nie einen Pfad, ein Geheimnis oder einen Inhalt.
-Und schreibt der Arbeiter lange nichts, darf er einen kurzen „Zwischenstand: …“ auf die Karte schreiben, frühestens 1, 3, 6, 10 und dann alle 5 Minuten nach der letzten Zeile des Owners; jede neue Zeile des Owners fängt die Zählung neu an, und was schon auf der Karte steht, nimmt die Werkstatt nicht noch einmal an.
+Und die Zeile sagt nur, was für ein Schritt es ist (Logs, Tagebuch, Vorschlag, Tests, ein Skill, bei einer Webseite nur ihr Host), nie einen Pfad, ein Geheimnis oder einen Inhalt.
+Und schreibt Qwen lange nichts, darf es einen kurzen „Zwischenstand: …“ auf die Karte schreiben, frühestens 1, 3, 6, 10 und dann alle 5 Minuten nach der letzten Zeile des Owners; jede neue Zeile des Owners fängt die Zählung neu an, und was schon auf der Karte steht, nimmt die Werkstatt nicht noch einmal an.
