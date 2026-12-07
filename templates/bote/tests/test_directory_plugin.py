@@ -263,6 +263,19 @@ class HomeAssistantFirst(Base):
         self.assertEqual(len(ASKED), 2)
         self.assertEqual(self.notes, [])
 
+    def test_the_model_is_told_has_answer_and_saying_it_is_no_rewrite(self):
+        # Homes' field report 2026-12-07: the model's streamed „OK“, rewritten into HA's answer, reached the
+        # phone as „OK [Response transformed after streaming] Licht ausgeschaltet“. Told HA's words, the
+        # model says them and nothing is rewritten; a model that says something else is still overruled.
+        ctx, out = self.turn("Bambi aus", "Ausgeschaltet")
+        self.assertIn("genau diesem Text", ctx["context"])
+        self.assertTrue(ctx["context"].endswith("\nAusgeschaltet"), ctx["context"])
+        self.assertIsNone(out, "the model's words are HA's: left as they are")
+        _, out = self.turn("Bambi aus", " Ausgeschaltet\n", turn="t2")
+        self.assertIsNone(out)
+        _, out = self.turn("Bambi aus", "OK", turn="t3")
+        self.assertEqual(out, "Ausgeschaltet")
+
     def test_a_state_question_is_has_answer_and_notes_nothing(self):
         ctx, out = self.turn("Ist Bambi an?", "OK")
         self.assertEqual(out, "Nein, Bambi ist aus")

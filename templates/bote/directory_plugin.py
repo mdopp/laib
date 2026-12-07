@@ -27,7 +27,12 @@ rewritten or dropped. Here the directory sees each message before the model:
   is only told to say OK. Everything else, an error such as no_intent_match
   ("not understood") or HA not answering, is the model's turn as before. A
   switch HA executed is noted with laib-journal's note (#591): no tool ran,
-  so its post_tool_call never sees it.
+  so its post_tool_call never sees it. The model is told HA's answer word
+  for word and to say just that (Homes' field report 2026-12-07): when it
+  does, the answer is left as it is, so a streaming client (Homes' Sprechen,
+  Hermes' API server) never gets the streamed „OK“ plus Hermes' notice
+  „[Response transformed after streaming]“ plus the rewrite; a chat stream
+  can only append, and a rewrite that is no append carries that notice.
 - the welcome (owner, 2026-11-09): the first answer a person of the household
   (personen.json, box.yml people) gets, once per person ever, starts with
   post-deploy's line: who the Bote is, Homes's address, the app's download.
@@ -217,7 +222,8 @@ def _route(session_id=None, turn_id=None, user_message=None, sender_id=None, pla
                 _turns[key] = ("ha", (prompt + "\n" if prompt else "") + speech, session)
             _journal(platform, sender_id, switched)
             return {"context": "Verzeichnis: Home Assistant hat das schon erledigt, die Person bekommt seine Antwort. "
-                               "Ruf kein Werkzeug auf und antworte nur mit OK."}
+                               "Ruf kein Werkzeug auf und antworte nur mit genau diesem Text, ohne etwas davor oder danach:\n"
+                               + _turns[key][1]}
     if answer is None:
         return None
     if answer.startswith("WEITER:"):
@@ -285,6 +291,8 @@ def _answer(response_text=None, session_id=None, turn_id=None, **_):
     if turn is None:
         return _unframed(response_text)
     kind, payload, session = turn
+    if kind == "ha" and isinstance(response_text, str) and response_text.strip() == payload.strip():
+        return None   # the model said HA's answer: no rewrite, no notice in a stream (field report 2026-12-07)
     if kind in ("ha", "text"):
         return payload
     if kind == "screen":
