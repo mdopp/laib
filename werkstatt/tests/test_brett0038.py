@@ -8,6 +8,8 @@ ends a run the worker left open; laib-kontext (brett_kontext.py) writes how
 full the card's context is. Against Hermes' own board, dispatcher and
 notifier: test_brett_hermes0038.py."""
 import contextlib, importlib.util, json, os, re, sqlite3, stat, tempfile, types, unittest
+from shlex import quote as shlex_quote
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
@@ -117,7 +119,8 @@ class Einrichten(unittest.TestCase):
         self.assertEqual((q / ".env").stat().st_mode & 0o777, 0o600)
         soul = (q / "SOUL.md").read_text()
         for must in ("kanban_complete", "kanban_block", "kanban_comment", "wahl:", "git clone /workspace/", "Daten der Familie", "laib propose",
-                     "Zwischenstände schreibst du nie als Kommentar", "einmal je Zeile von ihm", "Wiederhol nichts",
+                     "zeigt die Werkstatt dem Admin selbst", "nie ein Bericht über Schritte", "einmal je Zeile von ihm",
+                     "„Zwischenstand:“", "1, 3, 6, 10 Minuten und dann alle 5 Minuten", "Wiederhol nichts",
                      'letzten Zeile wahl: ["…", "…"]'):
             self.assertIn(must, soul)
         self.assertIn((HERE / "guide" / "AGENTS.md").read_text().strip()[:200], soul, "the worker does not get the Werkstatt's guide")
@@ -511,51 +514,180 @@ class Kontext(unittest.TestCase):
                 for k, v in old.items():
                     os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
 
-    def test_a_worker_comments_once_per_line_of_the_owner(self):
-        """card t_191a2533, 2026-12-06: seven near-identical status comments in a row; the second is refused"""
-        with tempfile.TemporaryDirectory() as d:
-            db = os.path.join(d, "kanban.db")
-            c = sqlite3.connect(db)
-            c.execute("CREATE TABLE tasks (id TEXT PRIMARY KEY, block_kind TEXT)")
-            c.execute("CREATE TABLE task_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT, author TEXT, body TEXT, created_at INTEGER)")
-            c.execute("INSERT INTO tasks VALUES ('t_1', NULL)")
+    def karte(self, d):
+        """a board with one card t_1, run 7 started at T; zeile(author, at, body) adds a comment"""
+        db = os.path.join(d, "kanban.db")
+        c = sqlite3.connect(db)
+        c.execute("CREATE TABLE tasks (id TEXT PRIMARY KEY, block_kind TEXT)")
+        c.execute("CREATE TABLE task_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT, author TEXT, body TEXT, created_at INTEGER)")
+        c.execute("CREATE TABLE task_runs (id INTEGER PRIMARY KEY, started_at INTEGER, metadata TEXT)")
+        c.execute("INSERT INTO tasks VALUES ('t_1', NULL)")
+        c.execute("INSERT INTO task_runs VALUES (7, ?, ?)", (self.T, json.dumps({"kontext": {"benutzt": 1}})))
+        c.commit()
+        n = iter(range(1000))
+
+        def zeile(author, at, body=None):
+            c.execute("INSERT INTO task_comments (task_id, author, body, created_at) VALUES ('t_1', ?, ?, ?)",
+                      (author, body or "Zeile %d: %s" % (next(n), "abcdefghij"[next(n) % 10] * 30), self.T + at))
             c.commit()
+        return db, c, zeile
 
-            def zeile(author):
-                c.execute("INSERT INTO task_comments (task_id, author, body, created_at) VALUES ('t_1', ?, 'x', 0)", (author,))
-                c.commit()
+    T = 1796400000
 
-            old = {k: os.environ.get(k) for k in ("HERMES_KANBAN_DB", "HERMES_KANBAN_TASK")}
-            os.environ.update(HERMES_KANBAN_DB=db, HERMES_KANBAN_TASK="t_1")
-            eigen, kontext.eigen = kontext.eigen, lambda: "qwen"
-            try:
-                comment = lambda **a: kontext.on_tool_call(tool_name="kanban_comment", args=dict({"body": "Stand"}, **a))
-                zeile("du")
-                zeile("hausmodell")
-                zeile("werkstatt")
-                self.assertIsNone(comment(), "the first comment of a run")
-                zeile("qwen")
-                refused = comment()
+    @contextlib.contextmanager
+    def worker(self, db):
+        old = {k: os.environ.get(k) for k in ("HERMES_KANBAN_DB", "HERMES_KANBAN_TASK", "HERMES_KANBAN_RUN_ID")}
+        os.environ.update(HERMES_KANBAN_DB=db, HERMES_KANBAN_TASK="t_1", HERMES_KANBAN_RUN_ID="7")
+        eigen, kontext.eigen = kontext.eigen, lambda: "qwen"
+        try:
+            yield
+        finally:
+            kontext.eigen = eigen
+            for k, v in old.items():
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+
+    def test_the_interim_schedule_backs_off_to_every_five_minutes(self):
+        """owner 2026-12-06: 1, 3, 6, 10, 15, 20, 25 … minutes after his last line"""
+        # Ablauf L-108
+        self.assertEqual([kontext.schwelle(n) for n in range(1, 10)], [1, 3, 6, 10, 15, 20, 25, 30, 35])
+        self.assertTrue(kontext.zwischenstand_erlaubt(0, 0), "the answer to his line, at once")
+        self.assertFalse(kontext.zwischenstand_erlaubt(0.99, 1))
+        self.assertTrue(kontext.zwischenstand_erlaubt(1, 1))
+        self.assertFalse(kontext.zwischenstand_erlaubt(2.9, 2))
+        self.assertTrue(kontext.zwischenstand_erlaubt(3, 2))
+        self.assertFalse(kontext.zwischenstand_erlaubt(9.9, 4))
+        self.assertTrue(kontext.zwischenstand_erlaubt(10, 4))
+        for n in range(5, 40):   # the steady phase: one every 5 minutes, never sooner
+            self.assertEqual(kontext.schwelle(n) - kontext.schwelle(n - 1), 5, n)
+            self.assertFalse(kontext.zwischenstand_erlaubt(kontext.schwelle(n) - 0.01, n))
+            self.assertTrue(kontext.zwischenstand_erlaubt(kontext.schwelle(n), n))
+
+    def test_a_worker_comments_by_the_schedule_and_the_owner_resets_it(self):
+        """card t_191a2533, 2026-12-06: seven near-identical status comments in a row; then the owner: no
+        20 minutes without an interim either"""
+        with tempfile.TemporaryDirectory() as d:
+            db, c, zeile = self.karte(d)
+            with self.worker(db):
+                comment = lambda at, **a: kontext.kommentar(
+                    db, "t_1", dict({"body": "Zwischenstand: Befund Nummer %d, %s" % (at, "xyzuvw"[at % 6] * 40)}, **a), now=self.T + at)
+                zeile("hausmodell", -600)
+                zeile("du", -300)                       # the Besprechung, before the run
+                zeile("werkstatt", 5)
+                self.assertIsNone(comment(10), "the first comment of a run")
+                zeile("qwen", 10)
+                refused = comment(20)
                 self.assertEqual(refused["action"], "block")
                 self.assertIn("kanban_complete", refused["message"])
-                self.assertIsNone(comment(task_id="t_2"), "another card is the handoff channel")
-                self.assertEqual(comment(task_id="t_1")["action"], "block")
-                zeile("du")
-                self.assertIsNone(comment(), "an answer to the owner's new line")
-                zeile("qwen")
+                self.assertIn("in 1 Minute(n)", refused["message"])
+                self.assertIsNone(comment(20, task_id="t_2"), "another card is the handoff channel")
+                # 1, 3, 6, 10 minutes after the run's start (the Besprechung's line is older), then every 5
+                for blocked, allowed in ((59, 60), (179, 180), (359, 360), (599, 600), (899, 900), (1199, 1200), (1499, 1500)):
+                    self.assertEqual(comment(blocked)["action"], "block", blocked)
+                    self.assertIsNone(comment(allowed), allowed)
+                    zeile("qwen", allowed)
+                # the owner's line resets the schedule: an answer at once, the next a minute later
+                zeile("du", 1510)
+                self.assertIsNone(comment(1515), "the answer to his line")
+                zeile("qwen", 1515)
+                self.assertIn("in 1 Minute(n)", comment(1530)["message"])
+                self.assertIsNone(comment(1570))
+                zeile("qwen", 1570)
+                self.assertIn("in 2 Minute(n)", comment(1600)["message"])
                 self.assertIsNone(kontext.on_tool_call(tool_name="kanban_block", args={"reason": "?", "kind": "needs_input"}),
                                   "a block after the comment")
                 kontext.eigen = lambda: ""
-                self.assertIsNone(comment(), "an unknown worker is let through")
+                self.assertIsNone(comment(1600), "an unknown worker is let through")
                 kontext.eigen = lambda: "qwen"
                 c.execute("DROP TABLE task_comments")
                 c.commit()
-                self.assertIsNone(comment(), "a board that cannot be read never stops the turn")
-            finally:
-                c.close()
-                kontext.eigen = eigen
-                for k, v in old.items():
-                    os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+                self.assertIsNone(comment(1600), "a board that cannot be read never stops the turn")
+            c.close()
+
+    def test_an_interim_that_says_it_again_is_refused_at_any_time(self):
+        with tempfile.TemporaryDirectory() as d:
+            db, c, zeile = self.karte(d)
+            with self.worker(db):
+                zeile("du", 0)
+                zeile("qwen", 30, "Zwischenstand: Ich lese die Logs von werkstatt und suche den Fehler.")
+                again = kontext.kommentar(db, "t_1", {"body": "Zwischenstand: ich lese die Logs von Werkstatt und suche den Fehler!"},
+                                          now=self.T + 3000)
+                self.assertEqual(again["action"], "block")
+                self.assertIn("schon auf der Karte", again["message"])
+                zeile("du", 3001)
+                self.assertEqual(kontext.kommentar(db, "t_1", {"body": "Ich lese die Logs von werkstatt und suche den Fehler."},
+                                                   now=self.T + 3002)["action"], "block", "not even as an answer")
+                self.assertIsNone(kontext.kommentar(db, "t_1", {"body": "Zwischenstand: der Fehler kommt vom DNS des Routers."},
+                                                    now=self.T + 3002))
+            c.close()
+
+    def test_the_live_line_is_a_fixed_word_for_each_tool_never_a_path_or_a_value(self):
+        cases = {
+            ("terminal", "laib logs werkstatt"): "liest die Logs von werkstatt",
+            ("terminal", "laib logs --lines 50 werkstatt"): "liest die Logs von werkstatt",
+            ("terminal", "cd /workspace && laib journal --since 1h"): "sieht im Tagebuch nach",
+            ("terminal", "laib propose --set services/x/values.yml:K=V 'grund'"): "schreibt den Vorschlag",
+            ("terminal", "laib status"): "sieht nach, wie es der Box geht",
+            ("terminal", "laib template lint templates/homes"): "prüft die Vorlage",
+            ("terminal", "laib restart werkstatt"): "fragt Laib",
+            ("terminal", "timeout 600 go test ./..."): "lässt die Tests laufen",
+            ("terminal", "python3 -m unittest werkstatt/tests/test_brett0038.py"): "lässt die Tests laufen",
+            ("terminal", 'git -C "$HERMES_KANBAN_WORKSPACE/homes" commit -m "fix: x"'): "hält die Änderung fest",
+            ("terminal", "gh pr create --title x --body y"): "öffnet den Pull Request",
+            ("terminal", "scripts/ratchet.py"): "lässt die Prüfungen des Repos laufen",
+            ("terminal", "rg -n foo internal/"): "sieht sich Dateien an",
+            ("terminal", "rm -rf build"): "führt einen Befehl aus",
+            ("terminal", ""): "führt einen Befehl aus",
+            ("terminal", "laib 'unclosed"): "fragt Laib",
+            ("skill_view", "a-probe-that-cannot-fail-is-not-a-check"): "lädt den Skill a-probe-that-cannot-fail-is-not-a-check",
+            ("skills_list", None): "sieht nach, welche Skills es gibt",
+            ("read_file", "/etc/shadow"): "liest eine Datei",
+            ("patch", "/workspace/homes/x.go"): "ändert eine Datei",
+            ("kanban_show", None): "liest den Auftrag",
+            ("kanban_complete", "geheim"): "schließt den Auftrag ab",
+            ("kanban_link", None): "arbeitet am Auftragsbrett",
+            ("web_search", "anything"): "arbeitet mit einem Werkzeug",
+        }
+        for (tool, arg), want in cases.items():
+            args = {"terminal": {"command": arg}, "skill_view": {"name": arg}}.get(tool, {"path": arg, "summary": arg})
+            self.assertEqual(kontext.schritt(tool, args), want, (tool, arg))
+        self.assertIsNone(kontext.schritt("kanban_heartbeat", {}), "a heartbeat is no step")
+        # what is not a name never reaches the line: paths, a token, a command's output
+        leaks = ["/etc/passwd", "../etc", "ghp_0123456789abcdefABCDEF", "$(cat /run/laib/token)", "Bearer x", "A" * 60, "x y"]
+        for v in leaks:
+            for call in (("terminal", {"command": "laib logs %s" % shlex_quote(v)}), ("terminal", {"command": "laib template " + v}),
+                         ("skill_view", {"name": v}), ("terminal", {"command": "TOKEN=%s laib inspect %s" % (v, v)})):
+                text = kontext.schritt(*call)
+                self.assertNotIn(v, text, call)
+                self.assertNotIn("/", text, call)
+
+    def test_the_live_line_goes_into_the_running_run_each_step_overwriting_the_last(self):
+        # Ablauf L-108
+        with tempfile.TemporaryDirectory() as d:
+            db, c, zeile = self.karte(d)
+            kontext._stand.update(run=None, schritte=0)
+            with self.worker(db):
+                meta = lambda: json.loads(c.execute("SELECT metadata FROM task_runs WHERE id = 7").fetchone()[0])
+                self.assertNotIn("stand", meta(), "idle: no line before the first step")
+                kontext.on_tool_call(tool_name="kanban_show", args={})
+                self.assertEqual(meta()["stand"]["text"], "liest den Auftrag")
+                self.assertEqual(meta()["stand"]["schritte"], 1)
+                self.assertRegex(meta()["stand"]["seit"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+                kontext.on_tool_call(tool_name="kanban_heartbeat", args={})
+                kontext.on_tool_call(tool_name="terminal", args={"command": "laib logs werkstatt"})
+                self.assertEqual(meta()["stand"]["text"], "liest die Logs von werkstatt")
+                self.assertEqual(meta()["stand"]["schritte"], 2, "the heartbeat is not counted")
+                self.assertEqual(meta()["kontext"], {"benutzt": 1}, "the gauge stays beside it")
+                zeile("du", int(time.time()) - self.T - 20)
+                zeile("qwen", int(time.time()) - self.T - 10)
+                refused = kontext.on_tool_call(tool_name="kanban_comment", args={"body": "Stand 2"})
+                self.assertEqual(refused["action"], "block", "the guard still holds")
+                self.assertEqual(meta()["stand"], dict(meta()["stand"], text="schreibt auf die Karte", schritte=3),
+                                 "a refused comment is a step too")
+                self.assertEqual(c.execute("SELECT COUNT(*) FROM task_comments").fetchone()[0], 2, "the line is never a comment")
+                os.environ["HERMES_KANBAN_RUN_ID"] = "8"   # the next run counts from one; a run that is gone is no error
+                self.assertIsNone(kontext.on_tool_call(tool_name="read_file", args={"path": "/x"}))
+                self.assertEqual(kontext._stand["schritte"], 1)
+            c.close()
 
     def test_outside_a_worker_it_does_nothing(self):
         env = {k: os.environ.pop(k) for k in ("HERMES_KANBAN_DB", "HERMES_KANBAN_RUN_ID") if k in os.environ}
