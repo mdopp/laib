@@ -76,6 +76,7 @@ LAIB_LISTEN=0.0.0.0:5900 L serve >"$WORK/serve.log" 2>&1 & PIDS+=($!)
 for _ in $(seq 30); do curl -fsS http://127.0.0.1:5900/ready >/dev/null 2>&1 && break; sleep 1; done
 
 say "the Werkstatt, installed by laib with this commit's image"
+(cd "$ROOT" && CGO_ENABLED=0 go build -o werkstatt/werkstatt-routinen ./werkstatt/routinen)   # the routines' runner the image copies (ADR 0039 §5)
 podman build -q -t "$REG/laib-werkstatt:e2e" "$ROOT/werkstatt" >/dev/null
 podman push -q "$REG/laib-werkstatt:e2e"
 tok() { L token mint "$1" --note "e2e #262" --json | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])'; }

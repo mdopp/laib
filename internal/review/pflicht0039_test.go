@@ -38,3 +38,31 @@ func TestAChangedPflichtTimeIsAHumansProposal(t *testing.T) {
 		})
 	}
 }
+
+// Ablauf L-112 (ADR 0039 §5): a Werkstatt routine the owner sets on the box
+// enters routinen/ only by a human's proposal, its time on the card as a
+// Pflicht's; a file there that is no routine says so.
+func TestARoutineOfTheWerkstattIsAHumansProposalWithItsTime(t *testing.T) {
+	for _, c := range []struct {
+		name, path    string
+		before, after string
+		want          string
+	}{
+		{"new", "routinen/gartenblick/SKILL.md", "", pflichtMD("0 10 * * 6", "Schau."), "gibt der Werkstatt die Routine gartenblick, Zeit „0 10 * * 6“"},
+		{"its time", "routinen/gartenblick/SKILL.md", pflichtMD("0 10 * * 6", "Schau."), pflichtMD("0 9 * * 1", "Schau."), "ändert die Zeit der Routine gartenblick: „0 10 * * 6“ → „0 9 * * 1“"},
+		{"its text", "routinen/gartenblick/SKILL.md", pflichtMD("0 10 * * 6", "Schau."), pflichtMD("0 10 * * 6", "Schau genauer."), "ändert den Text der Routine gartenblick, nicht ihre Zeit"},
+		{"no routine", "routinen/notiz.txt", "", "x", "bei den Routinen der Werkstatt, die keine Routine ist (routinen/notiz.txt)"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			base, changed := copyTree(t, golden), copyTree(t, golden)
+			if c.before != "" {
+				write(t, base, c.path, c.before, 0o644)
+			}
+			write(t, changed, c.path, c.after, 0o644)
+			r := Dirs(base, changed)
+			if got := strings.Join(r.Human, " | "); !strings.Contains(got, c.want) {
+				t.Errorf("want a human's reason with %q, got: %q", c.want, got)
+			}
+		})
+	}
+}

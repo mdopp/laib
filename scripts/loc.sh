@@ -181,7 +181,9 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # above; owner approved 2026-11-28 („1+2 ja jetzt“)
 # kernel 24,950: „Mit der Box besprechen“ (#1429, the owner's approved feature; caps lifted for it 2026-12-06):
 # the Inbox card's link to Homes, 26 lines, no verb, no connection; 24,948 with it, the cap two above
-budget kernel 25266 cmd internal
+# 25,278: ADR 0039 §5, the same approval („Ja darfst du für die ganze Aktion“): the content review names a
+# Werkstatt routine's time on its card (routinen/<name>/SKILL.md, class human) as it does a Pflicht's; +11 lines, 25276 with it, the cap two above.
+budget kernel 25278 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above
@@ -276,6 +278,11 @@ budget atomicfile 115 atomicfile # the durable write (#148): the kernel's boxfs,
 # du für die ganze Aktion“): a Pflicht's time, metadata.trigger — cron, takt, ereignis — and the minimum interval, read by
 # the kernel when it lists a skill and by the Operator when it runs one, one parser for both; its size then, plus a quarter
 budget trigger 220 trigger       # a Pflicht's time (ADR 0039)
+# routinen 280: ADR 0039 §5 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): the Werkstatt's routines'
+# runner, built into the Werkstatt's image — a routine's SKILL.md read and checked, its time by the leaf trigger,
+# one card per slot on the Auftragsbrett; not the kernel's (Laib runs no routine and holds no board client).
+# 252 lines at the move, plus a quarter
+budget routinen 315 werkstatt/routinen
 # c4 2,100: the owner, 2026-11-15 („Die sollten Teil der Dokumentation sein. Und die Aktualisierung Teil
 # der Pipeline. Sie muss erfolgen!“): the generator of docs/C4.md, docs/SICHERHEIT.md and README.md's c4
 # section, their --check and the judgment gate; it reads the kernel's types (internal/state) so the pages
@@ -301,6 +308,11 @@ for prog in stick frage automat directory mcpserver disk notify haushalt lease u
 done
 down=$(grep -rlE '"github.com/mdopp/laib/scripts/' --include='*.go' cmd internal || true)
 [ -z "$down" ] || { echo "the kernel imports the pages' generator: $down"; bad=1; }
+# the Werkstatt's routines' runner imports of laib only the leaf trigger, and nothing imports it
+up=$(grep -rhoE '"github.com/mdopp/laib/[^"]*"' --include='*.go' werkstatt/routinen | grep -v '"github.com/mdopp/laib/trigger"' || true)
+[ -z "$up" ] || { echo "werkstatt/routinen imports more of laib than the leaf trigger: $up"; bad=1; }
+down=$(grep -rlE '"github.com/mdopp/laib/werkstatt/routinen' --include='*.go' cmd internal operator || true)
+[ -z "$down" ] || { echo "the kernel or the Operator imports the Werkstatt's routines: $down"; bad=1; }
 for leaf in atomicfile trigger; do
   up=$(grep -rlE '"github.com/mdopp/laib/' --include='*.go' "$leaf" || true)
   [ -z "$up" ] || { echo "the leaf $leaf imports laib: $up"; bad=1; }

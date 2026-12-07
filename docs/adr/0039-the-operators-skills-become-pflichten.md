@@ -206,6 +206,27 @@ routines (boxcheck, docprobe, laib-pruefung) move out of the shell loop
 into that form in the Werkstatt's own PR. This ADR fixes the format and the
 grammar; the Werkstatt's runner is its own issue.
 
+**Built (2026-12-07):** the runner is `werkstatt-routinen`, Go in
+`werkstatt/routinen` (its own line cap; of laib it imports only the leaf
+`trigger/`, and nothing imports it), built from this repo before every
+Werkstatt image and copied into it. The Werkstatt's five-minute loop
+(`werkstatt/entrypoint.sh`) calls it on every pass, as dev, on the box's
+clock (`WERKSTATT_TZ`): a slot fires within five minutes of its time. A
+routine is a cron time only (`takt` and the events stay the Operator's),
+`metadata.lane` names the lane (`claude` by default); its card has the
+description as the title, the body as the text, and the key
+`routine:<name>:<slot>`, so a pass that died after the card files it once.
+The same rules as a Pflicht: at most every ten minutes after its last run,
+seen first it waits for its next time, a failed card keeps the slot for the
+next pass. It reads the image's `/opt/werkstatt/routinen` and the box's
+`routinen/` (`laib state`), the box's winning by name; the content review
+names a routine's time on its card (L-112). Why the Werkstatt and not the
+kernel: Laib would need a client of the Auftragsbrett and a scheduler for
+another program's work — a relay; Laib keeps only the file and the gate.
+boxcheck, docprobe and laib-pruefung stay in the hourly pass: they run
+checks and attach diffs rather than lay a card at a time, so they are not
+routines of this form; no routine is built in yet.
+
 ### 6. Laib serves the Werkstatt's guide skills too, so Homes can list them
 
 The owner, 2026-12-06: Homes' Aufträge screen gets a Skills area, read-only
@@ -354,6 +375,6 @@ the minimum interval.
   `trigger/` 197 (its own cap, 220), each raised under the owner's yes for
   this work.
 - Open: the binding skill → hand and its hands (3); a time-only override of a shipped Pflicht; the Werkstatt's
-  runner (5); the Skills area and „Probe“ (6); „Neuer Skill“, the
+  runner (5, built 2026-12-07); the Skills area and „Probe“ (6); „Neuer Skill“, the
   release-diff card for an override and the bounds on binding (7) — in that
   order after the binding (3).

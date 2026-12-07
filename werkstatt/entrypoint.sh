@@ -240,12 +240,22 @@ boxcheck() {
       || echo "werkstatt: WARNING: werkstatt-laib-pruefung did not finish, the next hour tries again" >&2
   fi
 }
+# ADR 0039 §5: the Werkstatt's routines — a SKILL.md whose metadata.trigger
+# (cron, the box's clock: WERKSTATT_TZ) has come lays one card on the
+# Auftragsbrett (werkstatt-routinen, the leaf trigger's parser, no model),
+# on every pass of the loop below: a slot fires within five minutes of its time
+routinen() {
+  [ -d /auftragsbrett ] || return 0
+  su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin TZ=${WERKSTATT_TZ:-UTC} LAIB_SESSION=routinen bash -lc 'umask 002; werkstatt-routinen'" >/dev/null \
+    || echo "werkstatt: WARNING: werkstatt-routinen did not finish, the next pass tries the same slot again" >&2
+}
 sessions
 every="${WERKSTATT_SESSIONS_EVERY:-300}"
 if [ "$every" -gt 0 ] 2>/dev/null; then
   (waited=0; while sleep "$every"; do
     sessions
     wissen
+    routinen
     waited=$((waited + every))
     if [ "$waited" -ge 3600 ]; then waited=0; boxcheck; fi
   done) &

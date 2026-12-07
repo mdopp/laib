@@ -126,11 +126,12 @@ programme:
   updater: {ring: helfer, titel: Updater, text: "fragt Register und Änderungsnotizen, ohne Schlüssel und Token; der Kern prüft selbst"}
   disk: {ring: host, titel: laib-disk, text: "Platten, RAID, Auslastung"}
   frage: {ring: vorlage, vorlage: frage, titel: Frage}
+  routinen: {ring: vorlage, vorlage: werkstatt, titel: Routinen, text: "legt zur Zeit einer Routine eine Karte aufs Auftragsbrett (ADR 0039)"}
   automat: {ring: vorlage, vorlage: bote, titel: Automat}
   directory: {ring: vorlage, vorlage: bote, titel: Verzeichnis}
   mcpserver: {ring: blatt, titel: MCP-Server}
   atomicfile: {ring: blatt, titel: atomicfile}
-  trigger: {ring: blatt, titel: trigger, text: "die Zeit einer Pflicht (ADR 0039), für Kern und Operator"}
+  trigger: {ring: blatt, titel: trigger, text: "die Zeit einer Pflicht oder Routine (ADR 0039), für Kern, Operator und Werkstatt"}
   stick: {ring: laptop, titel: laib-stick}
   c4: {ring: werkzeug, titel: c4, text: "erzeugt diese Seiten, in CI"}
 

@@ -5,6 +5,7 @@
 /laib-notify
 /laib-haushalt
 /laib-updater
+/werkstatt/werkstatt-routinen
 /frage/frage
 /dist/
 *.test
