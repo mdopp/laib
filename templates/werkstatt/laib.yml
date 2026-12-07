@@ -56,7 +56,9 @@ data:
     backup: false
   - path: ${DATA_DIR}/werkstatt/claudelane-cache   # the Claude lane's own ~/.cache, never dev's (#1402)
     backup: false
-  - path: ${DATA_DIR}/werkstatt/status         # the entrypoint's status line, written on every start
+  - path: ${DATA_DIR}/werkstatt/status         # the entrypoint's status line, written on every start; each lane's capabilities (laib#1489)
+    backup: false
+  - path: ${DATA_DIR}/werkstatt/proxy          # dev's proxy socket for the workers, both containers (laib#1489)
     backup: false
 health: {none: "a dev box with no server to probe; the unit state and the sessions' status file are the check"}
 status:                          # the Claude sessions (#1420): "2 von 2 Claude-Sitzungen erreichbar · …", red for one unreachable past its grace; the permission mode (#898)

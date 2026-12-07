@@ -40,8 +40,8 @@ func TestTheWorkersHandReadsAndProposesNothingElse(t *testing.T) {
 	for _, tl := range mcp.Tools(st, "arbeiter") {
 		name := strings.TrimPrefix(tl["name"].(string), "laib_")
 		names = append(names, name)
-		if tiers[name] != "read" && name != "propose" {
-			t.Errorf("arbeiter's tools/list holds laib_%s (tier %s): only reading verbs and propose", name, tiers[name])
+		if tiers[name] != "read" && name != "propose" && name != "repair" {
+			t.Errorf("arbeiter's tools/list holds laib_%s (tier %s): only reading verbs, propose and repair (#1489)", name, tiers[name])
 		}
 	}
 	for _, want := range []string{"propose", "status", "context", "net", "inbox"} {
@@ -51,7 +51,7 @@ func TestTheWorkersHandReadsAndProposesNothingElse(t *testing.T) {
 	}
 	ctx := context.Background()
 	for _, verb := range []string{"apply", "write", "exec", "restart", "start", "stop", "rollback", "approve", "reject", "restore", "converge",
-		"person_invite", "calendar", "pause", "resume", "session", "note", "escalate", "wish", "repair", "ignore", "backup", "messen"} {
+		"person_invite", "calendar", "pause", "resume", "session", "note", "escalate", "wish", "ignore", "backup", "messen"} {
 		if out, code := mcp.Call(ctx, env, st, "arbeiter", "laib_"+verb, map[string]any{"args": "werkstatt"}); code != cli.ExitRefused && code != cli.ExitUsage {
 			t.Errorf("arbeiter calling laib_%s: exit %d (%s), want refused", verb, code, out)
 		}

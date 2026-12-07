@@ -274,8 +274,8 @@ var (
 	LeaseHand = Hand{Ceiling: "apply", Verbs: []string{"status", "pause", "resume", "note"}}
 	// the Auftragsbrett's workers in the Werkstatt (ADR 0038, #1402): the lane qwen's and the Claude
 	// lane's. They read cards, repos and (#1400) the web, so they read the box and propose, nothing
-	// else: "wer ins Netz schaut, kann höchstens vorschlagen" (owner 2026-12-06)
-	ArbeiterHand = Hand{Ceiling: "propose", Verbs: []string{"status", "diag", "auslastung", "befunde", "plan", "inspect", "read", "look", "logs", "journal", "context", "state", "planned", "backups", "net", "inbox", "template", "version", "updates", "propose"}}
+	// else: "wer ins Netz schaut, kann höchstens vorschlagen" (owner 2026-12-06); repair is a proposal too, run once a human approves it (#441, #1489)
+	ArbeiterHand = Hand{Ceiling: "propose", Verbs: []string{"status", "diag", "auslastung", "befunde", "plan", "inspect", "read", "look", "logs", "journal", "context", "state", "planned", "backups", "net", "inbox", "template", "version", "updates", "propose", "repair"}}
 )
 
 // Approval says who may approve a tier.

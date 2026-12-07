@@ -332,6 +332,20 @@ def mode_line():
     return "default", "Claude-Sitzungen fragen nach, bevor sie etwas ausführen (PERMISSION_MODE default)"
 
 
+FAEHIG = os.environ.get("WERKSTATT_FAEHIG") or "werkstatt-faehig"
+
+
+def faehig_befunde(run=subprocess.run) -> list:
+    """what each lane can no longer do of what the matrix promises it (werkstatt-faehig, laib#1489), from
+    the lanes' hourly runs beside this status file; a read that fails is said, never green"""
+    try:
+        p = run([FAEHIG, "befunde", "--ordner", str(Path(STATUS).parent)], capture_output=True, text=True, timeout=30)
+        out = json.loads(p.stdout)
+        return [f for f in out if isinstance(f, dict) and f.get("detail")]
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+        return [{"severity": "gelb", "unmeasured": True, "detail": "Fähigkeiten der Werkstatt: nicht gelesen (werkstatt-faehig befunde)"}]
+
+
 def stand(now=None):
     """measures every expected session and writes the status file; the status as written"""
     now = now or time.time()
@@ -375,8 +389,11 @@ def stand(now=None):
         findings.append(finding)
     if rueck == "bypass":
         findings.append({"severity": "info", "detail": mode})   # the owner's choice, named so nobody forgets it is on (#898)
+    faehig = faehig_befunde()
+    findings += faehig
     ok = sum(r["zustand"] == "erreichbar" for r in rows)
     detail = ("%d von %d Claude-Sitzungen erreichbar · %s" % (ok, len(rows), mode)) if rows else "keine Claude-Sitzung eingerichtet · " + mode
+    detail += " · Fähigkeiten " + ("wie versprochen" if not faehig else "mit %d Befund%s" % (len(faehig), "" if len(faehig) == 1 else "en"))
     status = {"at": datetime.datetime.fromtimestamp(now, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "detail": detail, "rueckfragen": rueck, "sitzungen": rows, "findings": findings}
     out = Path(STATUS)

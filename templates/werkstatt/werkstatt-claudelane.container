@@ -32,6 +32,12 @@ Volume=${DATA_DIR}/auftragsbrett:/auftragsbrett:z
 # the Werkstatt's knowledge (laib#1347), read-only (#1402): the lane reads it; a proposal goes to the card
 # „Wissen“ as a comment, never into the repository, whose hooks and config dev runs
 Volume=${DATA_DIR}/werkstatt/wissen:/werkstatt-wissen:ro,z
+# the Werkstatt's status folder (laib#1489): the lane writes what it can do (faehig-claude.json, hourly), dev's
+# status pass reads it and laib status werkstatt shows a promised capability that stopped working
+Volume=${DATA_DIR}/werkstatt/status:/var/lib/werkstatt-status:z
+# dev's proxy (laib#1489): `werkstatt automat` and `werkstatt messen` reach Homes and the Automat through dev's keys,
+# each effect behind its gate (the owner's code, the person's yes); this container holds neither key
+Volume=${DATA_DIR}/werkstatt/proxy:/run/werkstatt-proxy:z
 # this container's tokens, not a shared volume (#44); the workers' hand in its own (#1402)
 Tmpfs=/run/laib
 Tmpfs=/run/arbeiter

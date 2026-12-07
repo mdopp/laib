@@ -66,7 +66,7 @@ The `werkstatt` hand's session (`claude`, ceiling apply) belongs to the
 owner's sessions in the Werkstatt, not to the workers that take cards
 from the Auftragsbrett (ADR 0038): a worker reads cards, repos and the web
 and reaches Laib only as the hand `arbeiter` — ceiling propose, the
-reading verbs and `propose`, fixed in code and supplied by Load like
+reading verbs, `propose` and (#1489) `repair`, fixed in code and supplied by Load like
 laib-haushalt's and laib-lease's (ADR 0027). Its token is minted on apply
 for the werkstatt template (`LAIB_ARBEITER_TOKEN`). The lane qwen runs as
 its own unix user, which cannot read the werkstatt hand's token; the

@@ -168,6 +168,16 @@ if [ -d /auftragsbrett ]; then
       "$(git config -f /home/dev/.gitconfig user.email 2>/dev/null || echo werkstatt@localhost)"
   } > /home/arbeiter/.gitconfig
   chown arbeiter:arbeiter /home/arbeiter/.gitconfig
+  # gh with the same token (laib#1489): a worker opens its pull request and files an issue as the Claude lane
+  # does (gh reads GH_TOKEN there; Hermes' worker environment drops what looks like a secret, so here gh's own
+  # file, 0600 in a 0700 folder of arbeiter's). Without the token: no file, and gh says it is not logged in.
+  rm -rf /home/arbeiter/.config/gh
+  if [ -n "${WERKSTATT_ARBEITER_GIT_TOKEN:-}" ]; then
+    mkdir -p /home/arbeiter/.config/gh && chmod 700 /home/arbeiter/.config/gh
+    printf 'github.com:\n    oauth_token: %s\n    git_protocol: https\n' "$WERKSTATT_ARBEITER_GIT_TOKEN" > /home/arbeiter/.config/gh/hosts.yml
+    chmod 600 /home/arbeiter/.config/gh/hosts.yml
+    chown -R arbeiter:arbeiter /home/arbeiter/.config
+  fi
   (while true; do
     env -i HOME=/home/arbeiter USER=arbeiter LOGNAME=arbeiter SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin \
       setpriv --reuid=arbeiter --regid=arbeiter --init-groups --no-new-privs -- bash -lc 'umask 002; exec werkstatt-brett gateway' \
@@ -175,19 +185,21 @@ if [ -d /auftragsbrett ]; then
     sleep 10
   done) &
 fi
-# The Automat's proxy for the workers (field reports 2026-12-07: a worker asked the owner for device
-# names it could have looked up, and then handed him a YAML file to install himself): the workers
-# (arbeiter) cannot read dev's key in /run/laib and must not hold it. dev serves the tools of
-# `werkstatt automat` with their arguments checked (werkstatt automat-proxy) on a socket in a folder
-# of dev's with the group arbeiter (2750: the socket, 0660, is the group's), and `werkstatt automat`
-# as arbeiter goes there. Reading answers at once; a change is a draft whose code the Automat sends
-# the owner on Signal, never in an answer: it happens only when the owner types that code into the
-# card. Without the Bote's key the proxy answers with the sentence why.
+# dev's proxy for the workers (field reports 2026-12-07: a worker asked the owner for device names it
+# could have looked up, then handed him a YAML file to install himself; laib#1489: neither worker lane
+# could ask a phone): the workers (arbeiter, and the Claude lane in its own container) cannot read dev's
+# keys in /run/laib and must not hold them. dev serves the tools of `werkstatt automat` and a
+# measurement's filing and reading, their arguments checked (werkstatt dienste-proxy), on a socket in a
+# folder of dev's with the group arbeiter (2750: the socket, 0660, is the group's). The folder is a data
+# path both containers mount (/run/werkstatt-proxy), so the Claude lane's commands reach it too (its
+# processes are dev's uid). Each effect keeps its own gate: a change to an automation waits for the code
+# the Automat sends the owner on Signal, a measurement for the person's yes on her phone; reading
+# answers at once. Without a key the proxy answers with the sentence why.
 if [ "${WERKSTATT_ROLE:-ssh}" = ssh ] && [ -d /auftragsbrett ]; then
-  mkdir -p /run/automat-proxy && chown dev:arbeiter /run/automat-proxy && chmod 2750 /run/automat-proxy
+  mkdir -p /run/werkstatt-proxy && chown dev:arbeiter /run/werkstatt-proxy && chmod 2750 /run/werkstatt-proxy
   (while true; do
-    su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 werkstatt automat-proxy" \
-      || echo "werkstatt: WARNING: the Automat's proxy ended, starting it again in 10s" >&2
+    su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 werkstatt dienste-proxy" \
+      || echo "werkstatt: WARNING: the workers' proxy to Homes and the Automat ended, starting it again in 10s" >&2
     sleep 10
   done) &
 fi
@@ -265,15 +277,32 @@ routinen() {
   su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin TZ=${WERKSTATT_TZ:-UTC} LAIB_SESSION=routinen bash -lc 'umask 002; werkstatt-routinen'" >/dev/null \
     || echo "werkstatt: WARNING: werkstatt-routinen did not finish, the next pass tries the same slot again" >&2
 }
+# What each lane can do of what guide/faehigkeiten.md promises it (werkstatt-faehig, laib#1489): the matrix's
+# read-only probes, as dev and as arbeiter (the user the lane qwen's workers are, its environment emptied as the
+# gateway's), hourly; the Claude lane measures itself in its own container. The runs go beside the status file,
+# where werkstatt-sitzungen stand turns a promised capability that stopped working yellow, after two hours red.
+# A run that measured nothing is not written: the status then says „nicht gemessen“.
+faehig() {
+  [ -d /var/lib/werkstatt-status ] || return 0
+  # (pruefen exits 1 when a capability fails: the run is written all the same, so its exit is not the pipe's)
+  { su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin WERKSTATT_SPUR=dev LAIB_SESSION=faehig bash -lc 'cd /tmp && werkstatt-faehig pruefen --json'" 2>/dev/null || true; } \
+    | werkstatt-faehig ablegen --spur dev || echo "werkstatt: WARNING: the owner's sessions' capabilities were not measured" >&2
+  if [ -d /auftragsbrett ]; then
+    { env -i HOME=/home/arbeiter USER=arbeiter LOGNAME=arbeiter SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin WERKSTATT_SPUR=qwen \
+      setpriv --reuid=arbeiter --regid=arbeiter --init-groups --no-new-privs -- bash -lc 'cd /tmp && werkstatt-faehig pruefen --json' 2>/dev/null || true; } \
+      | werkstatt-faehig ablegen --spur qwen || echo "werkstatt: WARNING: the workers' capabilities were not measured" >&2
+  fi
+}
 sessions
 every="${WERKSTATT_SESSIONS_EVERY:-300}"
 if [ "$every" -gt 0 ] 2>/dev/null; then
-  (waited=0; while sleep "$every"; do
+  (waited=0; gemessen=; while sleep "$every"; do
     sessions
     wissen
     routinen
+    if [ -z "$gemessen" ]; then gemessen=1; faehig; fi
     waited=$((waited + every))
-    if [ "$waited" -ge 3600 ]; then waited=0; boxcheck; fi
+    if [ "$waited" -ge 3600 ]; then waited=0; boxcheck; faehig; fi
   done) &
 fi
 # The Bote's door to the sessions (#1421, werkstatt-sitzungen dienen): the owner sees and restarts one

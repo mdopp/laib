@@ -17,7 +17,7 @@ func TestTheHaushaltAndLeaseHandsAreBuiltInAndSupplied(t *testing.T) {
 		"haushalt": {Ceiling: "propose", Verbs: []string{"propose", "aufgabe", "inbox"}, Paths: []string{"zuhause", "people.*.signal", "services/homes/values.yml:MODULE_AUS"}}, // #677, #883: the Bote's wish as a Box-Aufgabe; #1038: the Inbox read back for wish stand; #1036: Homes' switch
 		"lease":    {Ceiling: "apply", Verbs: []string{"status", "pause", "resume", "note"}},
 		// #1402: the Auftragsbrett's workers read the box and propose, nothing else
-		"arbeiter": {Ceiling: "propose", Verbs: []string{"status", "diag", "auslastung", "befunde", "plan", "inspect", "read", "look", "logs", "journal", "context", "state", "planned", "backups", "net", "inbox", "template", "version", "updates", "propose"}},
+		"arbeiter": {Ceiling: "propose", Verbs: []string{"status", "diag", "auslastung", "befunde", "plan", "inspect", "read", "look", "logs", "journal", "context", "state", "planned", "backups", "net", "inbox", "template", "version", "updates", "propose", "repair"}},
 	}
 	for name := range want {
 		// fixed in code, never written: a rollback's older laib must load what init wrote

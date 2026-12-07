@@ -24,7 +24,8 @@ host the household's small pages live under.
   Amended 2026-12-06 (#1429): an Inbox entry talked through on a card
   (below, „Mit der Box besprechen“). Amended 2026-12-07 (#1400): the
   workers search the web through the box's SearXNG (below, „the workers'
-  web“).
+  web“). Amended 2026-12-07 again (#1489): what the workers can do, per
+  lane, behind which gate (below, „what the Werkstatt can do“).
 - **Deciders:** the owner (mdopp), 2026-12-04: „Schlage vor, was wir
   anpassen müssen, damit solche Anforderungen einfach umzusetzen sind“
   (#1341), option „a“ for the Claude lane, one host with paths („kein
@@ -546,6 +547,53 @@ What it does not close, said plainly: a worker's terminal reaches the
 internet (`curl`, git, npm), as before; the search is the tool, not a
 wall. The worker holds nothing above propose, so what a page makes it do
 ends as a card the owner reads.
+
+### Amendment 2026-12-07: what the Werkstatt can do, per lane (#1489)
+
+The owner, 2026-12-07, after a day of gaps found one by one (device names,
+automation drafts, the web): „Ich habe ehrlich keinen Bock jetzt jede Lücke
+zu suchen … Das ist dein Job. Die Werkstatt ist das Tool für das Haus und
+für die Box. Sorge dafür dass sie das Werkzeug hat!“ #1402 narrowed the
+workers by place (who runs the command); the gate that matters is the
+effect (skill `does-this-gate-separate-by-place-or-by-effect`).
+
+- **One matrix**, `werkstatt/faehig.py`, rendered as
+  `werkstatt/guide/faehigkeiten.md`: every capability the household and the
+  box ask the Werkstatt for (from the guide, ServiceBay's assists and the
+  board's cards), per lane (dev, qwen, claude) yes or no, the gate, how to
+  use it. **A worker gets a capability when an effect gate already protects
+  it** — only reading, the Inbox, the owner's Signal code, the person's yes
+  on her phone, a pull request — and keeps a no only where none exists:
+  changing the box at once, the family's data (ADR 0032), secrets, the model
+  test (it holds the GPU), restarting the owner's sessions, the household's
+  people and address, escalate/note/wish (the owner, #1402).
+- **What it closed**: the hand `arbeiter` may `repair` (a diag finding's
+  repair, which runs once a human approves it, #441; a worker's proposal is
+  a person's anyway, #1400); `werkstatt messen` and the Automat reach the
+  workers through dev's proxy, the Claude lane's too (its socket in a folder
+  both containers mount), dev's key never leaves dev; the lane qwen gets
+  `gh` with the token its git already had; the Claude lane hands the owner a
+  file (`anhaenge` in its answer, the runner attaches it) and, in
+  permission mode default, may run the matrix's commands (never `gh pr
+  merge`); `werkstatt suche` works in the owner's sessions and a worker's
+  shell (their emptied environment had lost its address).
+- **A worker's standing instructions carry it**: the lane qwen's SOUL its
+  two lines (`werkstatt-faehig zeigen --kurz`), the Claude lane's protocol
+  and the guide the page: what a worker can do, it does, and never tells
+  the owner to do it himself.
+- **Measured, not assumed**: `werkstatt-faehig pruefen` runs each lane's
+  read-only probes as that lane — the entrypoint as dev and as arbeiter
+  (the gateway's environment), the Claude lane in its own container with a
+  card's environment — hourly; a promised capability that fails is yellow
+  in `laib status werkstatt`, after two hours red, a withheld one that
+  works is red too, and a lane not measured for three hours is „nicht
+  gemessen“, never green.
+
+What stays open: the workers' GitHub token can merge (GitHub grants pull
+requests and merges together; homes' `:latest` reaches the box with the
+nightly update) — a narrower token or a ruleset is the owner's decision; the
+Claude lane's container is dev's uid, so what it may write in a shared
+folder (the board, the status folder, the proxy's socket) dev may too.
 
 ## Consequences
 
