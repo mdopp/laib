@@ -250,6 +250,18 @@ if [ "$every" -gt 0 ] 2>/dev/null; then
     if [ "$waited" -ge 3600 ]; then waited=0; boxcheck; fi
   done) &
 fi
+# The Bote's door to the sessions (#1421, werkstatt-sitzungen dienen): the owner sees and restarts one
+# from Signal, the Bote's plugin laib-werkstatt-sitzung asks with WERKSTATT_SITZUNGEN_TOKEN; never through Laib.
+# As dev (whose tmux runs the windows), in a login shell as the sessions, its token a 0600 file in
+# dev's /run/laib, never in its environment. No token: no door.
+if [ -n "${WERKSTATT_SITZUNGEN_TOKEN:-}" ]; then
+  printf '%s' "$WERKSTATT_SITZUNGEN_TOKEN" > /run/laib/sitzungen-token && chmod 600 /run/laib/sitzungen-token && chown dev:dev /run/laib/sitzungen-token
+  (while true; do
+    su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash TERM=xterm-256color PATH=/usr/local/bin:/usr/bin:/bin WERKSTATT_PERMISSION_MODE=$mode bash -lc 'werkstatt-sitzungen dienen'" \
+      || echo "werkstatt: WARNING: the sessions' door for the Bote ended, starting it again in 10s" >&2
+    sleep 10
+  done) &
+fi
 # sshd's host keys live in their own data path (${DATA_DIR}/werkstatt/ssh-host-keys),
 # root's and 0600: made on the first start, then kept — the app trusts this key
 mkdir -p /etc/ssh/keys && chmod 700 /etc/ssh/keys
