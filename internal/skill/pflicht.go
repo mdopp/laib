@@ -53,14 +53,10 @@ func split(b []byte) (frontmatter, string, error) {
 	return fm, strings.TrimSpace(string(body)), nil
 }
 
-// TriggerOf is a SKILL.md's metadata.trigger as written, "" when it has
-// none or does not parse: what the content review names on a card.
-func TriggerOf(b []byte) string {
+// HeadOf is a SKILL.md's metadata.trigger and allowed-tools as written, ok false when its head does not parse: what the content review names on a card (#1442).
+func HeadOf(b []byte) (trigger, tools string, ok bool) {
 	fm, _, err := split(b)
-	if err != nil {
-		return ""
-	}
-	return fm.Metadata["trigger"]
+	return fm.Metadata["trigger"], fm.AllowedTools, err == nil
 }
 
 // pflicht reads one SKILL.md; script says the folder brings a run.py, both
