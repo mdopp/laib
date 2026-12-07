@@ -27,9 +27,27 @@ handled by code, before the model and without it.
   overlay); the conversation itself is in the Homes app.
 
 The board itself is the Werkstatt's: without it (no board.json yet) the
-person hears that and nothing is filed. Stdlib and Hermes only.
+person hears that and nothing is filed.
+
+**A wish the model passes on** (`laib_wish`, the SOUL's „gib den Wunsch an
+den Admin weiter“) lands once (laib#1422, ADR 0038 „one wish, one card“):
+
+- from an admin (the same check as „Auftrag:“, on the sender of the turn
+  that pre_llm_call saw) it is not a Box-Aufgabe „für die Admins“, which
+  went in a circle to the admin who asked: `pre_tool_call` blocks the call
+  and files the wish as one card in Besprechung instead, and the block's
+  message, which Hermes hands the model as the tool's result, is the
+  sentence the person gets;
+- from anyone else it goes to Laib as before (a Box-Aufgabe for the
+  admins), and `post_tool_call` tells each admin on their channel through
+  bote-notify: one line with who wished and the Box-Aufgaben page, never
+  the words;
+- a second laib_wish in the same turn, or with the same words in the same
+  conversation, is blocked with what the first one became.
+
+Stdlib and Hermes only.
 """
-import asyncio, json, os, re
+import asyncio, json, os, re, threading, time, urllib.request
 
 BOARD = os.environ.get("HERMES_KANBAN_BOARD") or "haus"
 LANE = "qwen"
@@ -197,5 +215,114 @@ async def on_admitted(text="", source=None, **_):
     return {"action": "handled", "reply": reply}
 
 
+# --- a wish the model passes on (laib#1422) ---
+WISH_TOOL = "mcp__laib__laib_wish"
+SAME = 30 * 60                     # seconds: the same words again in a conversation are the same wish
+_lock = threading.Lock()
+_senders = {}                      # session id -> the turn's source, as on_admitted gets it
+_wishes = {}                       # session id -> [(turn id, words, when, what it became)]
+
+
+def on_pre(session_id=None, sender_id=None, platform="", **_):
+    """who wrote this turn: Hermes hands pre_llm_call the sender, pre_tool_call only the session"""
+    if session_id:
+        with _lock:
+            if len(_senders) > 1000:
+                _senders.clear()
+            _senders[session_id] = {"platform": platform, "user_id": sender_id or "", "chat_id": sender_id or "", "chat_type": "dm"} \
+                if sender_id and platform != "cron" else {}
+    return None
+
+
+def _words(args):
+    return " ".join(str((args or {}).get("text") or "").lower().split())
+
+
+def _earlier(session_id, turn_id, words, now):
+    """what an earlier laib_wish of this conversation became, when this one is the same wish"""
+    for t, w, when, became in _wishes.get(session_id or "", []):
+        if (turn_id and t == turn_id) or (words and w == words and now - when < SAME):
+            return became
+    return None
+
+
+def _remember(session_id, turn_id, words, became):
+    with _lock:
+        if len(_wishes) > 1000:
+            _wishes.clear()
+        _wishes.setdefault(session_id or "", []).append((turn_id, words, time.time(), became))
+
+
+def on_tool_pre(tool_name="", args=None, session_id=None, turn_id=None, **_):
+    if tool_name != WISH_TOOL:
+        return None
+    words = _words(args)
+    with _lock:
+        source = dict(_senders.get(session_id or "") or {})
+        earlier = _earlier(session_id, turn_id, words, time.time())
+    if earlier:
+        return {"action": "block", "message": "Dieser Wunsch ist schon weitergegeben: %s Ruf laib_wish dafür nicht noch einmal auf; "
+                                              "sag der Person das in einem Satz." % earlier}
+    if not source or refusal(source) is not None:
+        return None   # not an admin on Signal: Laib makes it a Box-Aufgabe for the admins
+    text = str((args or {}).get("text") or "").strip()
+    if not text:
+        return None
+    try:
+        reply = file_card(text, source)
+    except Exception as e:   # the board locked or unreadable: say so, never a Box-Aufgabe back to the same admin
+        reply = "Das Auftragsbrett nimmt gerade nichts an (%s). Versuch es in ein paar Minuten noch einmal mit „Auftrag: …“." % type(e).__name__
+    if not reply.startswith("Auftrag t_"):   # no board yet, or it failed: the sentence says so, nothing was filed
+        return {"action": "block", "message": "Nicht weitergegeben, und nicht als Box-Aufgabe, denn die Person ist selbst Admin: "
+                                              + reply + " Sag der Person genau das."}
+    _remember(session_id, turn_id, words, reply)
+    return {"action": "block", "message": "Erledigt, und zwar nicht als Box-Aufgabe: die Person ist selbst Admin, ein Wunsch an die "
+                                          "Admins käme bei ihr selbst an. Er ist jetzt eine Karte auf dem Auftragsbrett. Sag der Person "
+                                          "genau diesen Satz und ruf laib_wish dafür nicht noch einmal auf: " + reply}
+
+
+def _admin_logins():
+    who = personen()
+    return sorted({who[ch] for ch in admins() if who.get(ch)})
+
+
+def tell_admins(nummer, person):
+    """one line per admin through bote-notify (their preferred channel), in a thread; never fails"""
+    page = link("").rstrip("/")
+    page = page[:-len("/auftraege")] + "/box/aufgaben" if page.endswith("/auftraege") else ""
+    text = "Wunsch aus dem Boten von %s: Box-Aufgabe #%s%s" % (person or "jemandem", nummer, " · " + page if page else "")
+    url = os.environ.get("MITTEILUNG_URL", "http://127.0.0.1:8645/mitteilung")
+    token = os.environ.get("NOTIFY_TOKEN", "")
+
+    def send():
+        for login in _admin_logins():
+            if login == person:
+                continue   # the admin who wished knows
+            req = urllib.request.Request(url, data=json.dumps({"an": login, "text": text}).encode(), headers={
+                "Content-Type": "application/json", "Authorization": "Bearer " + token})
+            try:
+                urllib.request.urlopen(req, timeout=60).close()
+            except Exception as e:
+                print("[laib-auftrag] Mitteilung an %s nicht zugestellt (%s): Box-Aufgabe #%s" % (login, type(e).__name__, nummer), flush=True)
+    threading.Thread(target=send, name="laib-auftrag", daemon=True).start()
+
+
+def on_tool_post(tool_name="", args=None, result=None, session_id=None, turn_id=None, status=None, **_):
+    if tool_name != WISH_TOOL or status not in (None, "ok"):
+        return None
+    m = re.search(r"Box-Aufgabe #(\d+)", str(result or ""))
+    if not m:
+        return None
+    _remember(session_id, turn_id, _words(args), "Box-Aufgabe #%s bei den Admins." % m.group(1))
+    with _lock:
+        source = dict(_senders.get(session_id or "") or {})
+    person = personen().get("%s:%s" % (source.get("platform", ""), source.get("user_id", ""))) or str((args or {}).get("von") or "")
+    tell_admins(m.group(1), person)
+    return None
+
+
 def register(ctx):
     ctx.register_hook("post_gateway_admission", on_admitted)
+    ctx.register_hook("pre_llm_call", on_pre)
+    ctx.register_hook("pre_tool_call", on_tool_pre)
+    ctx.register_hook("post_tool_call", on_tool_post)

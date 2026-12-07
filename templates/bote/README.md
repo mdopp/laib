@@ -46,6 +46,33 @@ Boten: …“, `von: bote:<login>`) with the person's words in its `warum`. The
 owner decides what goes on to the Werkstatt. Wishes from other hands (ops,
 claude, Homes) are unchanged.
 
+**A wish lands once (#1422, ADR 0038 „one wish, one card“).** On 2026-12-06
+the owner asked the Bote to have „the admin“ restart the Werkstatt: the
+Bote filed `laib_wish`, a Box-Aufgabe „für die Admins“, which is the owner,
+with no message; before that it tried `laib_propose` without content until
+Hermes' guard stopped it, and on „weiter“ started again. The SOUL had told
+it that a restart is a proposal. Now:
+
+- `laib-auftrag` sees each turn's sender (`pre_llm_call`). An admin's
+  `laib_wish` on Signal (the same check as „Auftrag:“) is blocked in
+  `pre_tool_call` and filed as one card in Besprechung; the block's text,
+  which the model gets as the tool's result, is the sentence for the
+  person. No board, or a board that fails: the sentence says so, and
+  nothing goes to Laib. A second `laib_wish` in the same turn, or with the
+  same words within 30 minutes, gets what the first became.
+- Anyone else's wish goes to Laib as before, and `post_tool_call` tells
+  each admin (LLDAP `admins` with a Signal id) through bote-notify: „Wunsch
+  aus dem Boten von <login>: Box-Aufgabe #N · <Homes' Box-Aufgaben>“,
+  never the words, and never the admin who wished.
+- `laib-sitzung` blocks a tool that was refused three times in a row in a
+  conversation, until 30 minutes after the last try, with a sentence that
+  tells the model to say what does not work and who can. Hermes' own guard
+  counts identical calls within one turn only.
+- The SOUL says what a proposal is (a change to a file, `set` or `patch`):
+  restarting, stopping, deleting are not proposals; it names who can (an
+  admin, `laib restart <dienst>` in the box's terminal; no Werkstatt, as
+  #863 keeps the SOUL free of it).
+
 `bote-signal` runs only with Signal. `laib plan` refuses, before anything
 restarts: a person in box.yml `people` with a target on a channel the Bote
 does not have, `ADMIN_NUMBER` without Signal, and Matrix, Telegram or

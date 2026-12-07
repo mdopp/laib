@@ -439,7 +439,7 @@ grep -q "Laibs Verzeichnis sieht jede Nachricht vor dir" "$HOOKDIR/bote/hermes/S
 test -s "$HOOKDIR/bote/hermes/plugins/laib-directory/__init__.py" && grep -q "enabled: \[laib-directory" "$HOOKDIR/bote/hermes/config.yaml" || fail "the directory is the plugin laib-directory in front of the model (#471)"
 grep -q "Klartext" "$HOOKDIR/bote/hermes/SOUL.md" || fail "approvals and warnings stay plain words (#122)"
 grep -q "Freigaben kannst du nicht erteilen" "$HOOKDIR/bote/hermes/SOUL.md" || fail "the SOUL dropped the approval rule"
-grep -q "Löschen, Neustart der Box, öffentliche Routen: nie" "$HOOKDIR/bote/hermes/SOUL.md" || fail "the SOUL dropped the never-list"
+grep -q "Neu starten, stoppen, löschen, einen Befehl ausführen: das kannst du nicht" "$HOOKDIR/bote/hermes/SOUL.md" && grep -q "Öffentliche Routen entscheidet der Admin in der Inbox" "$HOOKDIR/bote/hermes/SOUL.md" || fail "the SOUL dropped the never-list (#1422: no restart, no deletion, no command, no public route)"
 grep -q "Laib schreibt dem Admin hierher" "$HOOKDIR/bote/hermes/SOUL.md" || fail "the SOUL does not say Laib's messages arrive in the chat (#441)"
 grep -q "nur in der Inbox, mit dem zweiten Faktor" "$HOOKDIR/bote/hermes/SOUL.md" || fail "the SOUL lets the chat decide what only the Inbox may (#441)"
 grep -qx "laib" "$HOOKDIR/bote/directory/faehigkeiten.txt" || fail "the directory lists the Bote's tools (#121, #133)"
@@ -488,7 +488,7 @@ if grep -q "999\|Direktchat\|Relais" "$HOOKDIR/bote/hermes/SOUL.md"; then fail "
   SIGNAL_ACCOUNT=+491 SIGNAL_ALLOWED_USERS=+492 ADMIN_NUMBER=+492 MODEL_NAME=gemma-4-e4b THINKING_MODEL=qwen \
   LAIB_SECRET_BOTE_LAIB_TOKEN=laib_bote_x LAIB_SECRET_BOTE_MODEL_KEY= HAUSHALT_MCP_URL= ./post-deploy >/dev/null ) || fail "bote hook with a name"
 grep -q "Du bist Jarvis" "$HOOKDIR/bote/hermes/SOUL.md" || fail "the SOUL speaks in box.yml's assistant name (ADR 0030)"
-for rule in "Klartext" "Freigaben kannst du nicht erteilen" "Löschen, Neustart der Box, öffentliche Routen: nie" "Laibs Verzeichnis sieht jede Nachricht vor dir"; do
+for rule in "Klartext" "Freigaben kannst du nicht erteilen" "Neu starten, stoppen, löschen, einen Befehl ausführen: das kannst du nicht" "Öffentliche Routen entscheidet der Admin in der Inbox" "Laibs Verzeichnis sieht jede Nachricht vor dir"; do
   grep -q "$rule" "$HOOKDIR/bote/hermes/SOUL.md" || fail "the rules are in the SOUL whatever the name: $rule (ADR 0030)"
 done
 # a Frage that answers is wired as MCP; a Haushalt that does not answer is left out and named

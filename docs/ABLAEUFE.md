@@ -189,6 +189,7 @@ Und kann Laib es nicht messen, sagt die Aufgabe, dass ein Mensch sie abhakt.
 ### L-21 Ein Wunsch an den Boten wird eine Aufgabe für die Admins
 Wenn ein Familienmitglied dem Boten einen Wunsch an die Box sagt,
 Dann steht er als Box-Aufgabe bei den Admins, mit der Person, die gefragt hat.
+Und jeder Admin bekommt dazu eine Zeile auf seinem Kanal: von wem, welche Box-Aufgabe, der Link, ohne die Worte (L-141).
 
 ### L-22 „Gemeinsam mit Homes“ führt durch eine Aufgabe
 Wenn jemand bei einer Aufgabe „Gemeinsam mit Homes“ tippt,
@@ -660,3 +661,9 @@ Und danach liegt zu jeder dieser Zeiten genau eine Karte auf dem Auftragsbrett, 
 Wenn es Montag 7 Uhr ist (Uhr der Werkstatt) und seit der letzten Woche ein neues Modell der Familien der Box (Qwen, Gemma, das Einbettungsmodell) oder ein Release einer Engine mit MTP oder Ada-Unterstützung erschienen ist, das auf die RTX 2000 Ada passt (ganz im VRAM oder mit Experten im RAM, geschätzt),
 Dann liegt eine Karte „Modellausschau KW …“ auf dem Auftragsbrett: Claude reiht Modell und Engine nach Qualität und Geschwindigkeit, nennt, was ein Wechsel auf der Box kostet, und fragt mit „Mit ‚Modell prüfen‘ testen“, „Beobachten“, „Nicht interessant“.
 Und ist nichts Neues dabei, steht nur eine Notiz im Journal; was schon gemeldet war oder ein Preset schon nutzt, kommt nicht wieder, und die Werkstatt fragt keine Adresse außerhalb ihrer Quellenliste und lädt kein Modell herunter.
+
+### L-141 Ein Wunsch landet einmal: beim Admin selbst als eine Karte, nie im Kreis
+Wenn ein Admin dem Boten auf Signal etwas wünscht, das der Bote als Wunsch weitergibt („frag den Admin, ob …“),
+Dann wird daraus keine Box-Aufgabe für die Admins, die wieder bei ihm landet, sondern eine Karte auf dem Auftragsbrett in Besprechung, und der Bote sagt ihm das in einem Satz mit dem Link.
+Und ruft der Bote den Wunsch noch einmal auf, in derselben Antwort oder mit denselben Worten, bleibt es bei der einen Karte.
+Und lehnt Laib dreimal hintereinander denselben Aufruf ab (etwa einen Neustart als Vorschlag), versucht der Bote ihn in diesem Gespräch nicht noch einmal, auch nicht nach „weiter“, und sagt, was nicht geht und wer es kann.
