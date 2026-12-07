@@ -5,7 +5,7 @@ enabling both plugins, plugins/laib-*). argv[1]: Hermes' source dir
 (/opt/hermes in the image). The CI job runs it in the Hermes image the
 template pins (values.example.yml), so a hook Hermes renames shows up here
 before counts stop or the directory's screens stop reaching the person."""
-import json, logging, os, sys, threading, types
+import dataclasses, json, logging, os, sys, threading, types
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 SEEN = []
@@ -318,4 +318,48 @@ for _ in range(50):
         break
     time.sleep(0.1)
 assert [(p, a, b["an"]) for p, a, b in FILED] == [("/mitteilung", "Bearer notify-proof", "anna")] and "Rezept" not in FILED[0][2]["text"], FILED
+# Owner, 2026-12-07: laib-zwischenruf under Hermes' own pre_gateway_dispatch and a bare GatewayRunner: a Signal turn
+# Hermes claimed after the message and still running after the delay gets the plugin's one line, through the adapter
+# Hermes would answer with, marked as Hermes marks an interim send; a turn that ended first gets nothing. Hermes'
+# heartbeat, as post-deploy rendered it, is off for Signal and on for Homes' Sprechen field (api_server).
+from gateway.display_config import resolve_display_setting  # noqa: E402
+from gateway.run import _interim_metadata  # noqa: E402
+from gateway.session_state import TurnState  # noqa: E402
+
+assert {"agent", "started_ts"} <= {f.name for f in dataclasses.fields(TurnState)}, "TurnState no longer has agent / started_ts"
+assert _interim_metadata() == {"_interim_send": True}, _interim_metadata()
+assert resolve_display_setting(conf, "signal", "long_running_notifications", True) is False, conf.get("display")
+assert resolve_display_setting(conf, "api_server", "long_running_notifications", True) is True, conf.get("display")
+assert conf["agent"]["gateway_notify_interval"] == 30, conf["agent"]
+zw = next((m for m in list(sys.modules.values()) if getattr(m, "TEXT", "").startswith("Das dauert etwas länger")), None)
+assert zw is not None, "Hermes did not load laib-zwischenruf (plugins.enabled, plugins/laib-zwischenruf)"
+zw.DELAY = 0.3
+SIGNAL_SENT = []
+
+
+class FakeSignal:
+    async def send(self, chat_id, content, reply_to=None, metadata=None):
+        SIGNAL_SENT.append((chat_id, content, metadata))
+        return types.SimpleNamespace(success=True, message_id=None)
+
+
+runner = object.__new__(GatewayRunner)
+runner.adapters, runner.config = {Platform.SIGNAL: FakeSignal()}, GatewayConfig()
+assert runner._delivery_adapter_for(source) is runner.adapters[Platform.SIGNAL]
+zkey = runner._session_key_for_source(source)
+
+
+async def lange(text, dauert):
+    await GatewayInboundMixin._hm_pre_gateway_dispatch_hook(runner, MessageEvent(text=text, source=source), source)
+    turn = runner._session_state(zkey).turn   # Hermes claims the turn after the hook (run_inbound.py)
+    turn.agent, turn.started_ts = object(), time.time()
+    await asyncio.sleep(dauert)
+    turn.clear()
+    await asyncio.sleep(0.6)
+
+
+asyncio.run(lange("Bambi an", 0.05))
+assert SIGNAL_SENT == [], SIGNAL_SENT
+asyncio.run(lange("Wie hoch ist der K2?", 0.6))
+assert SIGNAL_SENT == [("+4917000", zw.TEXT, {"_interim_send": True})], SIGNAL_SENT
 print("hermes plugin proof ok")

@@ -459,6 +459,29 @@ CI runs the plugin under the pinned Hermes' own gateway hooks
 download (Hermes' adapter) and Paperless consuming the file, which only the
 box shows.
 
+## A long answer on Signal: one line, then the answer (2026-12-07)
+
+A research question through Frage can take minutes, and the person saw
+nothing but waiting (owner, 2026-12-07). Signal cannot edit a message, so
+Hermes' long-running heartbeat (`agent.gateway_notify_interval`, 30 s,
+„Moment … ich bin noch dran.“ from pre-start's locales overlay) would be
+one more line every 30 s: config.yaml keeps it off for Signal
+(`display.platforms.signal.long_running_notifications: false`, also
+v0.22.2's own Signal default, written out so a new default cannot bring
+it back) and on for every other platform, Homes' Sprechen field included.
+
+Instead the plugin `laib-zwischenruf` (`zwischenruf_plugin.py`, placed
+while Signal is on) looks once, 20 s after a person's message
+(`pre_gateway_dispatch`): if the turn Hermes started for that message
+still runs, she gets one line, „Das dauert etwas länger, etwa 1–2
+Minuten. Ich schreibe dir, sobald ich die Antwort habe.“, then the answer.
+Nothing for a turn that ended first, a slash command, another platform,
+or a message that arrives while an earlier turn runs. It is true for a
+model that is still loading too, not only for research. Tests:
+`tests/test_zwischenruf.py` (a fake gateway) and
+`tests/hermes_plugin_proof.py` (Hermes' own dispatch hook, session state
+and adapter lookup in the pinned image).
+
 ## „Auftrag: …“: a card on the Auftragsbrett (ADR 0038)
 
 A direct Signal message that starts with „Auftrag:“ becomes a card on the

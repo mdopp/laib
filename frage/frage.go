@@ -224,9 +224,9 @@ func Handler(c Config) http.Handler {
 		Tools: []mcpserver.Tool{{
 			Name:        "frage",
 			Description: "Beantwortet eine Sachfrage mit einer Websuche (SearXNG) und fasst die Treffer mit Quellen zusammen.",
-			Schema:      map[string]any{"type": "object", "properties": map[string]any{"frage": map[string]any{"type": "string", "description": "die Frage, z. B. „was ist ein Kolibri?“"}}, "required": []string{"frage"}},
+			Schema:      map[string]any{"type": "object", "properties": map[string]any{"query": map[string]any{"type": "string", "description": "die Frage, z. B. „was ist ein Kolibri?“"}}, "required": []string{"query"}},
 			Call: func(ctx context.Context, args map[string]any) (string, error) {
-				a, err := c.Ask(ctx, mcpserver.Str(args, "frage"))
+				a, err := c.Ask(ctx, mcpserver.Str(args, "query"))
 				if err != nil {
 					return "", err
 				}
