@@ -19,7 +19,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 HOOK = HERE.parent / "post-deploy"
-CAP = 8000                 # measured 7,621 with the tokenizer on 2026-12-07; was 19,262
+CAP = 8000                 # measured 7,695 with the tokenizer on 2026-12-07; was 19,262
 JSON_CHARS, TEXT_CHARS = 3.35, 3.8
 
 
