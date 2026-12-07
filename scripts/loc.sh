@@ -195,7 +195,11 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # rot by its own name (durchgang-rot); 25,520 with it, the cap one above
 # kernel 25,539: laib#1400 (owner 2026-12-07, caps lifted for the web search): a worker's proposal is a person's
 # card whatever its class, and never supersedes another hand's (internal/inbox fromWorker, supersede); kernel at 25,521 before, 25,538 with it, the cap one above.
-budget kernel 25539 cmd internal
+# kernel 25,599: the Werkstatt's restart loop (owner 2026-12-07, „Wenn die Werkstatt nach x Minuten nicht
+# zurück ist … dann auch“, the request counts as the owner's yes): a failed check is measured again and red
+# with its restart only past CheckGrace (diag.CheckFailed, on diag and the status page), and a repair that
+# did not help is not filed again; kernel at 25,538 before, 25,598 with it, the cap one above.
+budget kernel 25599 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above

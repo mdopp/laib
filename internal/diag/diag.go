@@ -140,14 +140,17 @@ func Service(ctx context.Context, env *cli.Env, st *state.State, name string) []
 			own = append(own, unitFinding(ctx, svc, u, a))
 		}
 	}
+	rep := ReadStatus(st, svc)
 	for _, u := range svc.Oneshots() {
-		if sysd.Active(ctx, u) == "failed" { // a timer's run failed (#195)
+		if s := svc.Contract.Status; (s == nil || u != s.Check) && sysd.Active(ctx, u) == "failed" { // a timer's run failed (#195); the check's: checkFinding
 			own = append(own, unitFinding(ctx, svc, u, "failed"))
 		}
 	}
+	if f := checkFinding(ctx, svc, rep); f != nil {
+		own = append(own, *f)
+	}
 	// what the service says about itself (#309); a stale one is re-checked
 	// in the background, the next look shows the result
-	rep := ReadStatus(st, svc)
 	if Stale(svc, rep, time.Now()) {
 		Refresh(ctx, svc)
 	}
@@ -164,6 +167,21 @@ func unitFinding(ctx context.Context, svc *state.Service, u, a string) Finding {
 	f := Finding{Severity: "rot", Probe: "unit", Service: svc.Name, Detail: u + " ist " + a, Fix: "laib logs " + svc.Name, Repair: []string{"restart", svc.Name}}
 	if f.Helfer = Helper(ctx, svc, u); f.Helfer != "" {
 		f.Severity = "gelb"
+	}
+	return f
+}
+
+// checkFinding is a failed run of the service's check (2026-12-07): no
+// restart while it is measured again within CheckGrace; past it, it is.
+func checkFinding(ctx context.Context, svc *state.Service, rep Report) *Finding {
+	f := &Finding{Severity: CheckFailed(ctx, svc, rep, time.Now()), Probe: "messung", Service: svc.Name, Fix: "laib logs " + svc.Name}
+	switch f.Severity {
+	case "gelb":
+		f.Detail, f.Wartet = svc.Contract.Status.Check+" ist fehlgeschlagen; laib misst neu", "die Messung läuft noch einmal"
+	case "rot":
+		f.Detail, f.Repair = fmt.Sprintf("%s ist fehlgeschlagen, seit über %d Minuten keine Messung", svc.Contract.Status.Check, int(CheckGrace.Minutes())), []string{"restart", svc.Name}
+	default:
+		return nil
 	}
 	return f
 }

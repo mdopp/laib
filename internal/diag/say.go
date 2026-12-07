@@ -14,6 +14,7 @@ import (
 var says = map[string]string{
 	"unit":         "%s läuft nicht.",
 	"health":       "%s antwortet nicht.",
+	"messung":      "%s lässt sich gerade nicht messen.",
 	"status":       "%s meldet ein Problem.",
 	"drift":        "Auf der Box weicht etwas von ihren Einstellungen ab; Laib gleicht es beim Aufräumen an.",
 	"disk":         "Eine Festplatte der Box wird voll.",
