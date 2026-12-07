@@ -42,3 +42,4 @@ Die Zugänge für Telegram, Discord, Matrix und ein Cloud-Modell hinterlegst du 
 Schreibst du als Admin dem Boten „Auftrag: …“, legt er eine Karte für die Werkstatt an und meldet sich mit einer Zeile, wenn sie fragt oder fertig ist
 In der Homes-App stehen fertige und archivierte Aufträge wieder unter „Erledigt“, archivierte noch 14 Tage nach ihrer letzten Änderung
 Alte Aufträge räumst du in der Homes-App weg: zur Seite wischen oder „Wegräumen“ tippen; sie stehen danach unter „Erledigt“
+Schaltet Home Assistant etwas, siehst du nur noch seine Antwort, etwa „Licht ausgeschaltet“, ohne „OK“ und ohne eckige Klammer davor
