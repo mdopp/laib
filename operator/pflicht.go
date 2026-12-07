@@ -55,8 +55,8 @@ func (o *Operator) rules(ctx context.Context, sk Skill) (Skill, error) {
 			return sk, fmt.Errorf("die Regeln der Pflicht %s sind nicht lesbar: %v %s", sk.Name, err, lastLine(errOut.String()))
 		}
 	}
-	if r.Tools == nil { // no script: the kernel's grant, allowed-tools ∩ the hand
-		r.Tools = sk.Granted
+	if r.Tools == nil { // no script (a box's Pflicht): the kernel's grant, allowed-tools ∩ the hand, three proposals of each kind a run (#1443)
+		r.Tools, r.Limits = sk.Granted, map[string]int{"propose": 3, "repair": 3, "wish": 3}
 	}
 	sk.Tools, sk.More, sk.Limits, sk.Updates, sk.Lessons = r.Tools, r.More, r.Limits, r.Updates, r.Lessons
 	sk.Modell, sk.Output, sk.Context = cmp.Or(r.Modell, "frei"), cmp.Or(r.Output, "note"), r.Context

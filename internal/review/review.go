@@ -188,18 +188,23 @@ func skillReason(p, base, changed string, existed bool) string {
 	}
 	b, _ := os.ReadFile(filepath.Join(base, p))
 	a, _ := os.ReadFile(filepath.Join(changed, p))
-	was, is := skill.TriggerOf(b), skill.TriggerOf(a)
+	was, wt, _ := skill.HeadOf(b)
+	is, it, ok := skill.HeadOf(a)
 	over := ""
 	if _, err := fs.Stat(skills.FS, name); err == nil && !existed && !routine {
 		over = "; sie ersetzt die Pflicht gleichen Namens, die Laib mitbringt, mit ihrem Skript (ADR 0039 §7)"
 	}
 	switch {
+	case !ok:
+		return fmt.Sprintf("ändert die %s %s so, dass ihr Kopf (Zeit, Werkzeuge) nicht mehr lesbar ist: so läuft sie nicht (ADR 0039)", what, name)
 	case !existed:
-		return fmt.Sprintf("gibt %s die %s %s, Zeit „%s“: wann sie läuft und was sie tun darf, entscheidet ein Mensch (ADR 0039)%s", to, what, name, is, over)
+		return fmt.Sprintf("gibt %s die %s %s, Zeit „%s“, Werkzeuge „%s“: wann sie läuft und was sie tun darf, entscheidet ein Mensch (ADR 0039)%s", to, what, name, is, it, over)
+	case wt != it: // what it may do (#1442), before its time
+		return fmt.Sprintf("ändert, was die %s %s tun darf: Werkzeuge „%s“ → „%s“, Zeit „%s“ → „%s“ (ADR 0039)", what, name, wt, it, was, is)
 	case was != is:
 		return fmt.Sprintf("ändert die Zeit der %s %s: „%s“ → „%s“ (ADR 0039)", what, name, was, is)
 	}
-	return fmt.Sprintf("ändert den Text der %s %s, nicht ihre Zeit (ADR 0039)", what, name)
+	return fmt.Sprintf("ändert den Text der %s %s, nicht ihre Zeit und nicht ihre Werkzeuge (ADR 0039)", what, name)
 }
 
 func dirs(base, changed string) Result {

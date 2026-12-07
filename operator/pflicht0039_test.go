@@ -115,6 +115,30 @@ func TestAPflichtsRulesNarrowTheHandsGrant(t *testing.T) {
 	}
 }
 
+// #1443: a Pflicht the owner set on the box has no script and so no RULES;
+// it still files at most three proposals of each kind a session, as
+// aktualisierung's RULES say for it.
+func TestABoxPflichtProposesAtMostThreeTimes(t *testing.T) {
+	sk := Skill{Name: "gartenblick", Format: "pflicht", Granted: []string{"note", "propose", "repair", "wish"}}
+	sk, err := (&Operator{}).rules(context.Background(), sk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mcp, calls := fakeMCP(t, map[string]string{"laib_propose": "Vorschlag #1", "laib_repair": "Vorschlag #2", "laib_wish": "Vorschlag #3"})
+	g := &gate{sk: sk, mcp: &MCP{URL: mcp.URL, Token: "tok", Skill: sk.Name}, s: &Session{}, used: map[string]int{}}
+	for _, tool := range []string{"laib_propose", "laib_repair", "laib_wish"} {
+		for i := 1; i <= 4; i++ {
+			_, _, why := g.call(context.Background(), tool, nil)
+			if (i <= 3) != (why == "") || i == 4 && !strings.Contains(why, "höchstens 3 Mal") {
+				t.Errorf("%s, call %d: %q", tool, i, why)
+			}
+		}
+	}
+	if len(*calls) != 9 {
+		t.Errorf("%d calls reached laib, want 9", len(*calls))
+	}
+}
+
 func sameSet(a, b []string) bool {
 	a, b = slices.Clone(a), slices.Clone(b)
 	slices.Sort(a)

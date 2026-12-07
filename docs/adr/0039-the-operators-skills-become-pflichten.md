@@ -173,6 +173,19 @@ shows they hold if the kernel's grant were wider). The binding to a
 narrower hand is the next step, and makes the hand itself as small as the
 work: `aktualisierung` belongs under a hand that proposes and notes.
 
+**Counts and patch-only are the Operator's, on purpose** (#1443). A
+`skill.yml`'s `limits` and `updates: patch` were checked by the kernel
+(#376); a Pflicht's are its `RULES`, held by the Operator
+(`operator/bounds376_test.go`: `aktualisierung` files at most three
+proposals, patches only). The kernel does not repeat them: the hand's
+ceiling is `propose`, and every proposal still waits for a person's yes, so
+what the kernel would add is a refused fourth card, not a refused change.
+A Pflicht the owner sets on the box has no script and so no `RULES`; the
+Operator gives it three proposals of each kind (`propose`, `repair`,
+`wish`) a session (`operator/pflicht.go`, `TestABoxPflichtProposesAtMostThreeTimes`),
+and the card that brings it or changes it names its tools before and after,
+or says its head no longer parses (#1442, `internal/review`).
+
 ### 4. A new or changed time is a box change, gated by effect
 
 - A Pflicht in the state repo (`skills/<name>/SKILL.md`) is added or
