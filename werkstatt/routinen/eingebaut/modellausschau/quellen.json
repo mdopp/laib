@@ -6,8 +6,7 @@
     "unsloth": "the household model's GGUF (UD dynamic quants) and their guides",
     "bartowski": "imatrix GGUF of many families",
     "ggml-org": "llama.cpp's own GGUF and the MTP drafters the presets use",
-    "turboderp": "ExLlamaV3's own EXL3 quants (engine-neutral, owner 2026-12-07)",
-    "strata-engine": "Strata's packs of the families (a newcomer engine, measured by a friend of the owner on Qwen 4)"
+    "turboderp": "ExLlamaV3's own EXL3 quants (engine-neutral, owner 2026-12-07)"
   },
   "trend": {
     "url": "https://huggingface.co/api/models?sort=trendingScore&direction=-1&limit=30&pipeline_tag=text-generation",
@@ -102,16 +101,6 @@
       "ada": "ja",
       "openai": true,
       "hinweis": "FP8 auf Ada; jedes Modell wird für die GPU gebaut (Engine-Datei), trtllm-serve"
-    },
-    {
-      "name": "Strata",
-      "repo": "Niko1221/Strata",
-      "formate": [
-        "gguf (eigene Packs)"
-      ],
-      "ada": "unbekannt: prüfen",
-      "openai": null,
-      "hinweis": "neu; hält die aktiven Teile eines MoE auf der GPU, den Rest im RAM oder auf der Platte; Packs auf Hugging Face (strata-engine); ob es einen OpenAI-kompatiblen Server hat, ist offen"
     },
     {
       "name": "Basalt",
