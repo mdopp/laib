@@ -1,7 +1,6 @@
 package skill
 
 import (
-	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -13,21 +12,10 @@ import (
 // (ADR 0039) keeps them in its script's RULES: the kernel reads none.
 func TestSkillMechanicsAreFields(t *testing.T) {
 	sks := Load(os.DirFS("../../skills"), t.TempDir())
-	want := map[string]string{
-		"nutzung": `"limits":{"wish":3}`,
-	}
-	for _, s := range sks {
-		w, ok := want[s.Name]
-		if !ok {
-			continue
+	for _, name := range []string{"aktualisierung", "nutzung"} { // nutzung's limits {wish: 3} are its RULES
+		if s := Find(sks, name); s == nil || s.Format != "pflicht" || s.Limits != nil || s.Updates != "" {
+			t.Errorf("%s is a Pflicht whose rules the kernel does not read: %+v", name, s)
 		}
-		b, _ := json.Marshal(s)
-		if s.Refused != "" || !strings.Contains(string(b), w) {
-			t.Errorf("%s: refused %q, want %s in %s", s.Name, s.Refused, w, b)
-		}
-	}
-	if s := Find(sks, "aktualisierung"); s == nil || s.Format != "pflicht" || s.Limits != nil || s.Updates != "" {
-		t.Errorf("aktualisierung is a Pflicht whose rules the kernel does not read: %+v", s)
 	}
 	for yml, why := range map[string]string{
 		"description: x\ntrigger: {every: 10m}\ntools: [note]\nlimits: {propose: 3}\nprompt: p\n":             "propose",

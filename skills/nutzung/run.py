@@ -6,12 +6,20 @@ usage-metrics with its own token and hands the answers as they came
 model makes: a suggestion becomes a ticket, and an intake repo may be
 public, so it never quotes one of the family's unanswered sentences word for
 word (owner, 2026-10-16). The model decides what is worth suggesting.
+
+A Pflicht since ADR 0039: SKILL.md holds its name, its time (Monday 08:00) and the
+model's text; its fixed rules are RULES below.
 """
 
 import json
 
 import laibskill
 from laibskill import field
+
+# The rules (ADR 0039, formerly skill.yml's fields), the Operator's, never the kernel's or the model's:
+# the script renders the week, the model judges what to suggest; the runner refuses a fourth wish (#376).
+RULES = {"tools": ["wish", "note"], "limits": {"wish": 3}, "modell": "urteil",
+         "output": "propose", "context": "usage"}
 
 
 def render(usage):
