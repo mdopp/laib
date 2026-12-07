@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.68.0](https://github.com/mdopp/laib/compare/v2.67.1...v2.68.0) (2026-12-07)
+
+
+### Features
+
+* **bote:** the board door archives a card for Homes' „Wegräumen“ ([#1476](https://github.com/mdopp/laib/issues/1476)) ([8ad4199](https://github.com/mdopp/laib/commit/8ad41992e15e2a72fc597adb50565c6e3ec2ebd7))
+* **werkstatt:** one Laib review card a day, for all that is new since the last ([#1477](https://github.com/mdopp/laib/issues/1477)) ([69be293](https://github.com/mdopp/laib/commit/69be29325afa24be7e7c8e15f669f7c9e24dd587))
+* **werkstatt:** workers write for people — the skill schreib-fuer-menschen and its check ([#1479](https://github.com/mdopp/laib/issues/1479)) ([c8e77cc](https://github.com/mdopp/laib/commit/c8e77ccdf7acebbef0c158c3014a03f0576c2ad4)), closes [#1478](https://github.com/mdopp/laib/issues/1478)
+
 ## [2.67.1](https://github.com/mdopp/laib/compare/v2.67.0...v2.67.1) (2026-12-07)
 
 
