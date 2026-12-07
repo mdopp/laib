@@ -204,8 +204,11 @@ func InputSchema(verb string) map[string]any {
 }
 
 // readActions are the actions of a writing verb that only read (#1030):
-// Homes' list of Box-Aufgaben waited for every running call.
-var readActions = map[string][]string{"aufgabe_kern": {"list"}}
+// Homes' list of Box-Aufgaben waited for every running call. skill list
+// ("" is list too) is Homes' Skills tab: behind a running laib diag it
+// waited 3.5 s instead of 0.14 s, and every read after it waited with it
+// (owner 2026-12-07: „Skills … dauert fast 10 Sekunden“).
+var readActions = map[string][]string{"aufgabe_kern": {"list"}, "skill": {"list", ""}}
 
 // Call runs one verb as the hand, capturing stdout.
 func Call(ctx context.Context, env *cli.Env, st *state.State, hand, name string, args map[string]any) (string, int) {
