@@ -167,29 +167,39 @@ var boxlessSays = map[string]string{
 // Pflicht's time is a box change (ADR 0039), so the card names it — a new
 // Pflicht's, a changed one's before and after; a change of its text alone
 // says so.
+// A Werkstatt routine (routinen/<name>/SKILL.md, ADR 0039 §5) is said the
+// same way: its time lays a card on the Auftragsbrett.
+var agentFolders = map[string]bool{"skills": true, "routinen": true}
+
 func skillReason(p, base, changed string, existed bool) string {
 	parts := strings.Split(p, "/")
-	if len(parts) == 4 && parts[2] == ".laib" { // the shipped version a box skill overrides (ADR 0039 §7)
+	routine := parts[0] == "routinen"
+	switch {
+	case !routine && len(parts) == 4 && parts[2] == ".laib": // the shipped version a box skill overrides (ADR 0039 §7)
 		return fmt.Sprintf("hält fest, welche Fassung der Pflicht %s Laib mitbringt; die eigene Fassung der Box bleibt, bis du sie änderst (ADR 0039 §7)", parts[1])
-	}
-	if len(parts) != 3 || parts[2] != skill.PflichtFile {
+	case routine && (len(parts) != 3 || parts[2] != skill.PflichtFile):
+		return fmt.Sprintf("ändert eine Datei bei den Routinen der Werkstatt, die keine Routine ist (%s): eine Routine ist routinen/<name>/SKILL.md (ADR 0039)", p)
+	case len(parts) != 3 || parts[2] != skill.PflichtFile:
 		return fmt.Sprintf("gibt dem Operator eine Fähigkeit oder ändert eine (%s): was er tun darf, entscheidet ein Mensch (ADR 0023)", p)
 	}
-	name := parts[1]
+	name, what, to := parts[1], "Pflicht", "dem Operator"
+	if routine {
+		what, to = "Routine", "der Werkstatt"
+	}
 	b, _ := os.ReadFile(filepath.Join(base, p))
 	a, _ := os.ReadFile(filepath.Join(changed, p))
 	was, is := skill.TriggerOf(b), skill.TriggerOf(a)
 	over := ""
-	if _, err := fs.Stat(skills.FS, name); err == nil && !existed {
+	if _, err := fs.Stat(skills.FS, name); err == nil && !existed && !routine {
 		over = "; sie ersetzt die Pflicht gleichen Namens, die Laib mitbringt, mit ihrem Skript (ADR 0039 §7)"
 	}
 	switch {
 	case !existed:
-		return fmt.Sprintf("gibt dem Operator die Pflicht %s, Zeit „%s“: wann sie läuft und was sie tun darf, entscheidet ein Mensch (ADR 0039)%s", name, is, over)
+		return fmt.Sprintf("gibt %s die %s %s, Zeit „%s“: wann sie läuft und was sie tun darf, entscheidet ein Mensch (ADR 0039)%s", to, what, name, is, over)
 	case was != is:
-		return fmt.Sprintf("ändert die Zeit der Pflicht %s: „%s“ → „%s“ (ADR 0039)", name, was, is)
+		return fmt.Sprintf("ändert die Zeit der %s %s: „%s“ → „%s“ (ADR 0039)", what, name, was, is)
 	}
-	return fmt.Sprintf("ändert den Text der Pflicht %s, nicht ihre Zeit (ADR 0039)", name)
+	return fmt.Sprintf("ändert den Text der %s %s, nicht ihre Zeit (ADR 0039)", what, name)
 }
 
 func dirs(base, changed string) Result {
@@ -262,7 +272,7 @@ func dirs(base, changed string) Result {
 			say(boxlessSays[parts[0]], p)
 		case p == "host/image":
 			say("das Betriebssystem der Box (%s): nach der Freigabe wird das Image bereitgestellt, der Neustart kommt im Update-Fenster (#368)", p)
-		case parts[0] == "skills":
+		case agentFolders[parts[0]]:
 			say("%s", skillReason(p, base, changed, inBase))
 		default:
 			say("ändert eine Datei, die Laib nicht kennt: %s", p)

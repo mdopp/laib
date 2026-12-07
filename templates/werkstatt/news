@@ -1,6 +1,7 @@
 # What each change of this template brings the household, newest first: one
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
+Du kannst der Werkstatt jetzt feste Zeiten geben („jeden Samstag um 10 Uhr: schau in den Garten“): zu jeder dieser Zeiten liegt genau eine Karte auf dem Auftragsbrett, nachdem du die Routine einmal in der Inbox freigegeben hast.
 Der Bote kann dir als Admin auf Signal zeigen, wie es den Claude-Sitzungen der Werkstatt geht, und eine hängende neu starten.
 Ist eine Claude-Sitzung der Werkstatt nicht erreichbar, weil sie auf eine Frage wartet oder die Verbindung zur Claude-App fehlt, zeigt die Box die Werkstatt jetzt rot und sagt dir, welche Sitzung es ist und was in ihrem Fenster steht.
 Wer in der Werkstatt Aufträge vom Auftragsbrett abarbeitet, kann die Box jetzt nur noch ansehen und Änderungen vorschlagen; ändern tut sie weiter nur, was du in der Inbox freigibst.
