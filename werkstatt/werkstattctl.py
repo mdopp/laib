@@ -18,13 +18,14 @@ local models (owner 2026-12-05), which changes nothing on the box.
       code goes to the owner (box.yml notify.person) on their channel, never
       here; it happens only on bestaetigen with the code the owner says.
   werkstatt modelltest run <modell>… [--suite basis|real|schwer|alle] [--modus agent|einmal]
-                   [--think an|aus] [--wiederholungen N]
+                   [--denken aus|niedrig|mittel|hoch|maximal] [--wiederholungen N]
                    | vergleich [--suite …] | bewerten <lauf>… | import <ordner> | spiel <datei>
       the box's local models, tested the same way any time and compared
       (/opt/werkstatt/modelltest; guide/modelltest.md). agent (default):
       each task a card on the Auftragsbrett, worked by the model's lane;
       claude, claude-sonnet, claude-opus: the Claude lane as a reference;
       einmal: one request per task, the test holds the GPU lease.
+      The skill modell-pruefen walks a new model through it.
 
 The addresses and keys are in WERKSTATT_DIENSTE (/run/laib/dienste.json,
 0600, written by the entrypoint), never on argv. Exit 0 done, 1 failed, 3

@@ -205,8 +205,15 @@ class Einrichten(unittest.TestCase):
         self.assertRegex(text, r'models:\n      "m": \{context_length: 65536\}\n    extra_body: \{chat_template_kwargs: \{enable_thinking: true\}\}\n')
         self.assertNotIn("rm -rf", text)
         self.assertNotIn("anderes", text)
-        brett.profil(dict(env, BRETT_RAHMEN=json.dumps({"denken": False})), ask=lambda u, k: {"m": 65536})
+        # a thinking level: on, with its budget per answer as llama's reasoning_budget_tokens
+        brett.profil(dict(env, BRETT_RAHMEN=json.dumps({"denken": True, "budget": 4096})), ask=lambda u, k: {"m": 65536})
+        self.assertIn("    extra_body: {chat_template_kwargs: {enable_thinking: true}, reasoning_budget_tokens: 4096}\n", cfg.read_text())
+        for budget in ("4096; rm", -1, True, 1 << 30):   # only a plain positive number passes
+            brett.profil(dict(env, BRETT_RAHMEN=json.dumps({"denken": True, "budget": budget})), ask=lambda u, k: {"m": 65536})
+            self.assertNotIn("reasoning_budget_tokens", cfg.read_text(), budget)
+        brett.profil(dict(env, BRETT_RAHMEN=json.dumps({"denken": False, "budget": 4096})), ask=lambda u, k: {"m": 65536})
         self.assertIn("enable_thinking: false", cfg.read_text())
+        self.assertNotIn("reasoning_budget_tokens", cfg.read_text(), "a budget without thinking")
         self.assertNotIn("skills:", cfg.read_text())
         for kaputt in ("", "nicht json", "[1]"):
             brett.profil(dict(env, BRETT_RAHMEN=kaputt), ask=lambda u, k: {"m": 65536})

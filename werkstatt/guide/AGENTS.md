@@ -80,11 +80,13 @@ No podman: images are built by the repo's CI and published to ghcr.
   change that adds an account model, such a key or such a flow updates
   it in the same PR.
 - **How good the box's local models are** (compare models, a new preset,
-  think on or off): `werkstatt modelltest run <modell>…` (each task a card
+  thinking levels): `werkstatt modelltest run <modell>…` (each task a card
   on the Auftragsbrett, worked by the model's lane; `--modus einmal` one
   request each), then `werkstatt modelltest vergleich`;
-  `/opt/werkstatt/guide/modelltest.md`. A model that is not the
-  household's holds the GPU lease and slows the voice while it runs.
+  `/opt/werkstatt/guide/modelltest.md`. A new model or quant: the skill
+  `modell-pruefen` (fit, the owner's yes on the preset, the tests, the
+  report). A model that is not the household's holds the GPU lease and
+  slows the voice while it runs.
 - **How to check, measure and ask:** the skills in
   `/opt/werkstatt/guide/skills/` (pi and Claude Code load them by their
   description): a probe that cannot fail, a deployment you have looked at,

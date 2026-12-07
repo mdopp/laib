@@ -24,19 +24,22 @@ the card, so the owner's Aufträge show at most one of them. A card that
 ended without its result file in the folder scores 0 with the reason (where
 the file went instead, if it is anywhere below), never „offen“.
 
-The A/B of a skill (`--skill <name>` / `--ohne-skill <name>`) and thinking
-(`--think an|aus`) for llama's models: a skill to load is Hermes' own card
+The A/B of a skill (`--skill <name>` / `--ohne-skill <name>`) and the
+thinking level (`--denken <stufe>`): a skill to load is Hermes' own card
 field (`--skill`, preloaded into the worker); a skill taken away and the
 thinking are the card's frame, `<folder>.rahmen.json` beside the folder,
 which werkstatt-brett-arbeiter renders into the lane's config for that one
-worker (Hermes' skills.disabled; chat_template_kwargs.enable_thinking).
+worker (Hermes' skills.disabled; chat_template_kwargs.enable_thinking and
+llama's reasoning_budget_tokens). On the Claude lane the frame names only
+the level as Claude Code's `--effort` (`aufwand`), which claudelane.py reads.
 
 What a run of the lane does not give, the test reads where the lane keeps
 it, in the run's metadata: for the qwen worker the facts of its session
 (model calls, tool calls, tokens, the model that answered), which
 werkstatt-brett-arbeiter sums up as arbeiter from Hermes' state.db at the
 card's end (sitzung.py: dev cannot open that file since #1407); the Claude
-lane's `kontext`. Without them the card is still scored, the facts
+lane's `kontext`, its `verbrauch` (tokens, thinking, turns) and the `aufwand`
+it ran with. Without them the card is still scored, the facts
 „unknown“. The lane is not a sandbox:
 its worker runs as arbeiter (the Claude lane's container: as that container's
 dev, who holds no other hand), like every card. What it left is read here as
@@ -106,11 +109,14 @@ def harness(modell: str) -> str:
 
 
 class Brett:
-    """the board through the Werkstatt's own hermes CLI; skill {"name", "wie": "geladen"|"aus"} and denken
-    (None: the lane's) are the run's A/B frame"""
+    """the board through the Werkstatt's own hermes CLI; skill {"name", "wie": "geladen"|"aus"}, denken (None:
+    the lane's) with its budget in tokens (llama's lane), and aufwand (the Claude lane's --effort) are the
+    run's frame"""
 
-    def __init__(self, ordner: Path, modell: str, skill: dict | None = None, denken: bool | None = None):
+    def __init__(self, ordner: Path, modell: str, skill: dict | None = None, denken: bool | None = None,
+                 budget: int | None = None, aufwand: str | None = None):
         self.ordner, self.modell, self.skill, self.denken = ordner, modell, skill, denken
+        self.budget, self.aufwand = budget, aufwand
         self.spur = CLAUDE if claude(modell) else "qwen"
         home, self.board = brett_ort()
         if not (Path(home) / "kanban" / "boards" / self.board / "board.json").exists():
@@ -152,12 +158,17 @@ class Brett:
         return self.offen
 
     def rahmen(self) -> dict:
-        """what the arbeiter renders for this card's worker (werkstatt-brett rahmen_lesen)"""
+        """what the arbeiter renders for this card's worker (werkstatt-brett rahmen_lesen), or the Claude lane
+        reads (claudelane.py rahmen: only aufwand)"""
         r: dict = {}
         if self.skill and self.skill["wie"] == "aus":
             r["ohne_skills"] = [self.skill["name"]]
         if self.denken is not None:
             r["denken"] = self.denken
+            if self.denken and self.budget is not None and self.budget > 0:
+                r["budget"] = self.budget
+        if self.aufwand:
+            r["aufwand"] = self.aufwand
         return r
 
     def wegraeumen(self):
@@ -291,6 +302,23 @@ def sitzung_qwen(meta: dict) -> tuple[dict, str | None]:
     return sitzung.gelesen(meta.get("sitzung_auszug"))
 
 
+def verbrauch_claude(v) -> dict:
+    """the Claude lane's tokens and turns as its run reports them (claudelane.py verbrauch, from Claude Code's
+    result); {} when the run has none (an older lane): then they are unknown, never 0"""
+    if not isinstance(v, dict):
+        return {}
+    ganz = lambda x: x if isinstance(x, int) and not isinstance(x, bool) and x >= 0 else None   # noqa: E731
+    tok = {k: ganz(v.get(k)) for k in ("prompt", "antwort", "denken", "cache")}
+    if tok["prompt"] is None or tok["antwort"] is None:
+        return {}
+    out: dict = {"tokens": tok}
+    if ganz(v.get("zuege")) is not None:
+        out["zuege"] = v["zuege"]
+    if isinstance(v.get("kosten_usd"), (int, float)) and not isinstance(v.get("kosten_usd"), bool):
+        out["kosten_usd"] = round(float(v["kosten_usd"]), 4)
+    return out
+
+
 def sitzung_claude(sitzung: str | None) -> dict:
     """the Claude lane's session file, only to see whether it looked where it must not"""
     for f in glob.glob(str(Path.home() / ".claude" / "projects" / "*" / f"{sitzung}.jsonl")) if sitzung else []:
@@ -368,6 +396,9 @@ def bewerten_lauf(brett: Brett, status: str, d: dict, ws: Path) -> dict:
         rec["kontext"] = meta["kontext"]
     if brett.spur == CLAUDE and meta.get("modell"):
         rec["served"] = meta["modell"]                                  # the model that answered, from the lane's run
+    if brett.spur == CLAUDE:
+        rec.update(verbrauch_claude(meta.get("verbrauch")))
+        rec["aufwand"] = meta.get("aufwand") if isinstance(meta.get("aufwand"), str) else None
     letzte = " ".join(c.get("body") or "" for c in (d.get("comments") or [])[-3:])
     if status == "nicht_genommen":
         g = grenzen()
@@ -385,6 +416,9 @@ def bewerten_lauf(brett: Brett, status: str, d: dict, ws: Path) -> dict:
         rec["fehler"] = f"geantwortet hat {rec['served']}, nicht {brett.modell}"
     elif brett.spur != CLAUDE and not s and status == "done":
         rec["hinweis"] = f"die Sitzung des Arbeiters war nicht lesbar ({warum or '?'}): Züge und Tokens fehlen"
+    elif brett.aufwand and rec.get("aufwand") != brett.aufwand:
+        rec["hinweis"] = (f"bestellt war --effort {brett.aufwand}, die Claude-Spur meldete "
+                          f"{rec.get('aufwand') or 'keinen Aufwand'}: die Denkstufe dieser Karte ist nicht belegt")
     elif brett.denken and s and not s.get("gedacht"):
         rec["hinweis"] = "Denken war an, aber keine Antwort des Modells enthielt Gedanken (das Preset kann es abschalten)"
     if s.get("blick"):

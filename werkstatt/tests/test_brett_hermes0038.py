@@ -135,6 +135,8 @@ class Brett(unittest.TestCase):
         self.assertTrue(ohne["andere"], "the other skills went with it")
         self.assertEqual(ohne["geladen"], [], "a skill taken away was loaded anyway")
         self.assertEqual(ohne["extra"], {"chat_template_kwargs": {"enable_thinking": True}})
+        stufe = hermes_sieht({"denken": True, "budget": 1024})   # a thinking level: its budget reaches llama too
+        self.assertEqual(stufe["extra"], {"chat_template_kwargs": {"enable_thinking": True}, "reasoning_budget_tokens": 1024})
         mit = hermes_sieht(None)   # the lane as it is: offered, and a card's --skill preloads it
         self.assertEqual(mit["aus"], [])
         self.assertTrue(mit["angeboten"], "the guide's skill is not offered to the worker")
