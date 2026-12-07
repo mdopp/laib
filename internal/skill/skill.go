@@ -65,7 +65,10 @@ type Skill struct {
 	// write it; nein: the script alone, no model
 	Modell string `yaml:"modell" json:"modell"`
 
-	Status  string            `yaml:"-" json:"status"` // active | paused | refused
+	Status string `yaml:"-" json:"status"` // active | paused | refused
+	// Hand: the hand it runs under, its binding in policy.yml (ADR 0039 §3);
+	// its ceiling and verbs are the most Granted can be
+	Hand    string            `yaml:"-" json:"hand"`
 	Granted []string          `yaml:"-" json:"granted"`
 	Denied  map[string]string `yaml:"-" json:"denied,omitempty"` // tool → why it is not granted
 	Refused string            `yaml:"-" json:"refused,omitempty"`
@@ -235,13 +238,13 @@ func check(s *Skill) string {
 	return ""
 }
 
-// Grant sets each skill's status from policy.yml's skills switch and its
-// granted tools from reach, which says why a verb is out of the hand's
-// reach ("" = in reach).
-func Grant(sks []Skill, switches map[string]string, reach func(verb string) string) []Skill {
+// Grant sets each skill's status from policy.yml's skills switch, its hand
+// from handOf (its binding, ADR 0039 §3) and its granted tools from reach,
+// which says why a verb is out of that hand's reach ("" = in reach).
+func Grant(sks []Skill, switches map[string]string, handOf func(skill string) string, reach func(hand, verb string) string) []Skill {
 	for i := range sks {
 		s := &sks[i]
-		s.Granted, s.Denied = nil, nil
+		s.Granted, s.Denied, s.Hand = nil, nil, handOf(s.Name)
 		switch {
 		case s.Refused != "":
 			s.Status = "refused"
@@ -252,7 +255,7 @@ func Grant(sks []Skill, switches map[string]string, reach func(verb string) stri
 			s.Status = "active"
 		}
 		for _, tool := range append(slices.Clone(s.Tools), s.More...) {
-			if why := reach(tool); why != "" {
+			if why := reach(s.Hand, tool); why != "" {
 				if s.Denied == nil {
 					s.Denied = map[string]string{}
 				}
@@ -263,6 +266,17 @@ func Grant(sks []Skill, switches map[string]string, reach func(verb string) stri
 		}
 	}
 	return sks
+}
+
+// Lacks is the hand a denial names when its verb list in policy.yml keeps
+// the verb from it (the skill's own hand or the caller's), or "".
+func Lacks(why string) string {
+	rest, ok := strings.CutPrefix(why, "policy.yml beschränkt ")
+	h, _, _ := strings.Cut(rest, " ")
+	if !ok {
+		return ""
+	}
+	return h
 }
 
 // Find returns the named skill, or nil.

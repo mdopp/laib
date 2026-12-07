@@ -219,7 +219,13 @@ hands:
   bote:     { ceiling: propose, verbs: [status, diag, inbox, journal, note, escalate, propose, wish, aufgabe, person_signal, scan] }  # what the Bote's SOUL and plugins call (#1365)
   homes:    { ceiling: apply, verbs: [status, inbox, zuhause, person_signal, …], paths: [zuhause, people.*.signal] }  # the family's pages
   claude:   { ceiling: apply, ttl: 8h }
+  pflicht-lesen:       { ceiling: propose, verbs: [status, diag, journal, inbox, note] }  # ADR 0039 §3: a Pflicht that reads and notes
+  pflicht-vorschlagen: { ceiling: propose, verbs: [status, diag, logs, journal, inbox, state, planned, updates, note, propose, repair, wish, aufgabe, backup] }  # one that also proposes
   human:    { ceiling: destroy }
+skillHands:                     # ADR 0039 §3: the hand each skill runs under; absent = ops
+  morgenbericht: pflicht-lesen
+  aktualisierung: pflicht-vorschlagen   # and the other Pflichten that propose
+  vorfall: ops                  # restarts, applies its own proposal
 approvals:
   destroy: { by: human, snapshot: required }
 envelope:                       # the class-2 envelope (docs/DESIGN.md "The envelope fails closed")
@@ -248,6 +254,18 @@ a ceiling of at least `propose` (claude, pi, the Bote) may propose a value
 at any path. A path grant is a policy.yml change, so the owner decides it,
 like a verb grant; what the proposal changes is still reviewed and
 classed as any other (a box.yml change waits for a human).
+
+`skillHands` (ADR 0039 §3) binds each skill to the hand it runs under, the
+owner's decision like every line here. The Operator still calls with its own
+token (ops), so the journal names ops; the kernel holds a call in the skill's
+name (`X-Laib-Skill`) to what the bound hand reaches, the caller's hand
+reaches and the skill's `allowed-tools` name — the three intersected, so a
+binding narrows and never widens. A skill not named runs under ops, as before
+the binding. A binding to a hand that does not exist or to `human` refuses
+the policy. No token is minted for `pflicht-lesen` or `pflicht-vorschlagen`:
+they are reaches, not callers. A box gets them, like any new hand, only by a
+proposal of its own (they are not in the update run's proposal, which adds
+verbs to hands the box has).
 
 A hand never approves its own proposal. What only a human may approve —
 `destroy`, a `human` or `remove` class, a tier with `approvals … by: human` —
@@ -326,8 +344,8 @@ not the folder's, a trigger that is none, one that fires more often than
 every ten minutes, a folder with both `SKILL.md` and `skill.yml`, a state
 repo's `run.py`, an `allowed-tools` without `laib_note` or naming anything
 but `laib_<verb>` of the skill vocabulary. `allowed-tools` narrows, never
-grants: a Pflicht is granted `allowed-tools` ∩ the hand's verbs in
-`policy.yml`, as a `skill.yml`'s `tools` are, and the kernel refuses every
+grants: a Pflicht is granted `allowed-tools` ∩ the verbs of its hand in
+`policy.yml` (`skillHands`, above), as a `skill.yml`'s `tools` are, and the kernel refuses every
 other call in its name. A built-in one's script narrows its session once
 more by its `RULES` (`tools`, `limits`, `updates`, `modell`, `output`,
 `context`, `lessons`, as `skill.yml`'s fields were), a second fence in the

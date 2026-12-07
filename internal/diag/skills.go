@@ -1,6 +1,7 @@
 package diag
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -42,10 +43,11 @@ func skillFindings(sks []skill.Skill, open ...*proposal.Proposal) []Finding {
 		// the command that proposes it and grants nothing itself
 		var grants []string
 		for _, t := range tools {
-			cmd := fmt.Sprintf("laib propose --grant ops %s \"Fähigkeit %s braucht %s\"", t, s.Name, t)
+			h := cmp.Or(skill.Lacks(s.Denied[t]), s.Hand, "ops") // the hand whose list lacks it (ADR 0039 §3)
+			cmd := fmt.Sprintf("laib propose --grant %s %s \"Fähigkeit %s braucht %s\"", h, t, s.Name, t)
 			for _, p := range open {
 				if p.Status == "open" && (strings.Contains(p.Reason, "+"+t+" (Fähigkeit ") || strings.Contains(p.Reason, "Fähigkeit "+s.Name+" braucht "+t)) {
-					cmd = fmt.Sprintf("#%d gibt ops %s, wartet auf deine Freigabe in der Inbox", p.ID, t)
+					cmd = fmt.Sprintf("#%d gibt %s %s, wartet auf deine Freigabe in der Inbox", p.ID, h, t)
 				}
 			}
 			grants = append(grants, cmd)

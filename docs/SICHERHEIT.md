@@ -77,6 +77,8 @@ Aus `internal/state` (die `policy.yml`, die `laib init` schreibt, und die Hände
 | `laib` | propose | `backup`, `diag` | — | — | policy.yml |
 | `notify` | propose | `diag`, `updates`, `inbox`, `note` | — | — | policy.yml |
 | `ops` | apply | alle bis zur Stufe | — | — | policy.yml |
+| `pflicht-lesen` | propose | `status`, `diag`, `journal`, `inbox`, `note` | — | — | policy.yml |
+| `pflicht-vorschlagen` | propose | `status`, `diag`, `logs`, `journal`, `inbox`, `state`, `planned`, `updates`, `note`, `propose`, `repair`, `wish`, `aufgabe`, `backup` | — | — | policy.yml |
 | `pi` | propose | `status`, `diag`, `auslastung`, `befunde`, `plan`, `inspect`, `read`, `look`, `logs`, `journal`, `context`, `state`, `planned`, `backups`, `net`, `inbox`, `template`, `version`, `updates`, `propose`, `note`, `escalate`, `wish` | — | — | policy.yml |
 | `resident` | read | `status` | — | — | policy.yml |
 | `werkstatt` | read | `session` | — | — | policy.yml |
@@ -263,6 +265,7 @@ Nur die Namen, aus `secrets:` jeder `laib.yml`; die Werte liegen nur in `secrets
 - Tresor: nie
 - Automationen in Home Assistant (Werkstatt): `werkstatt automat` fragt den Automaten des Boten selbst, mit dem eigenen Schlüssel der Werkstatt, nie über Laib und nie mit Home Assistants Schlüssel (homes ADR 0004 §3, laib#1358). Jede Änderung erst mit dem Code, den der Automat selbst über den Boten an den Besitzer schickt (notify.person), nie in die Antwort: das Modell sieht ihn nicht und kann sich nicht selbst bestätigen; geht er nicht hinaus, wird nichts vorgemerkt (#1284); drei falsche Codes hintereinander verwerfen alles Vorgemerkte. Das Protokoll des Automaten nennt jeden Code und jede bestätigte Änderung
 - geplant: Auftrag mit Rahmen statt Einblick plus Budget (#1237)
+- die Pflichten des Operators (ADR 0039 §3): jede läuft unter einer Hand, die policy.yml ihr zuweist (skillHands, die Entscheidung des Besitzers): pflicht-lesen liest und notiert, pflicht-vorschlagen schlägt auch vor, nur vorfall bleibt bei ops (Neustart, die eigene Freigabe im Rahmen). Für beide Hände entsteht kein Token: der Operator ruft mit seinem eigenen, und Laib hält jeden Aufruf im Namen einer Pflicht auf ihre Hand ∩ ops ∩ allowed-tools; eine Bindung verengt, nie erweitert. Was die Datei einer Pflicht sagt, macht nichts mächtiger
 
 ### Ausnahmen: Host-Netz und Label aus (#1166)
 

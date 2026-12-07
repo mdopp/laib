@@ -193,6 +193,10 @@ var pinnedHands = map[string]state.Hand{
 	"claude":    {Ceiling: "apply", TTL: "8h"},
 	"werkstatt": {Ceiling: "read", Verbs: []string{"session"}, Session: "claude"},
 	"human":     {Ceiling: "destroy"},
+	// ADR 0039 §3: the hands the Pflichten run under; no token is minted for them, the Operator
+	// calls as ops and the kernel's skill gate holds each Pflicht to its hand
+	"pflicht-lesen":       {Ceiling: "propose", Verbs: []string{"status", "diag", "journal", "inbox", "note"}},
+	"pflicht-vorschlagen": {Ceiling: "propose", Verbs: []string{"status", "diag", "logs", "journal", "inbox", "state", "planned", "updates", "note", "propose", "repair", "wish", "aufgabe", "backup"}},
 }
 
 func defaultPolicy(t *testing.T) *state.State {

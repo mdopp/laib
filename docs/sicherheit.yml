@@ -204,6 +204,7 @@ schichtregeln:
       - "Tresor: nie"
       - "Automationen in Home Assistant (Werkstatt): `werkstatt automat` fragt den Automaten des Boten selbst, mit dem eigenen Schlüssel der Werkstatt, nie über Laib und nie mit Home Assistants Schlüssel (homes ADR 0004 §3, laib#1358). Jede Änderung erst mit dem Code, den der Automat selbst über den Boten an den Besitzer schickt (notify.person), nie in die Antwort: das Modell sieht ihn nicht und kann sich nicht selbst bestätigen; geht er nicht hinaus, wird nichts vorgemerkt (#1284); drei falsche Codes hintereinander verwerfen alles Vorgemerkte. Das Protokoll des Automaten nennt jeden Code und jede bestätigte Änderung"
       - "geplant: Auftrag mit Rahmen statt Einblick plus Budget (#1237)"
+      - "die Pflichten des Operators (ADR 0039 §3): jede läuft unter einer Hand, die policy.yml ihr zuweist (skillHands, die Entscheidung des Besitzers): pflicht-lesen liest und notiert, pflicht-vorschlagen schlägt auch vor, nur vorfall bleibt bei ops (Neustart, die eigene Freigabe im Rahmen). Für beide Hände entsteht kein Token: der Operator ruft mit seinem eigenen, und Laib hält jeden Aufruf im Namen einer Pflicht auf ihre Hand ∩ ops ∩ allowed-tools; eine Bindung verengt, nie erweitert. Was die Datei einer Pflicht sagt, macht nichts mächtiger"
 
 wasPassiert:
   - fall: ein Baustein hat eine Sicherheitslücke

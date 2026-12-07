@@ -19,10 +19,12 @@ import (
 // The Operator's skills (ADR 0023): the kernel holds the registry and
 // decides what a skill may call; the Operator runs them.
 
-// SkillsFor is the registry as hand sees it: a tool is granted when it is
-// an MCP verb and the hand's ceiling and verb list reach it.
+// SkillsFor is the registry as hand, the caller, sees it: a tool is
+// granted when it is an MCP verb that the skill's own hand (its binding in
+// policy.yml, ADR 0039 §3) and the caller's both reach. The Operator calls
+// as ops, so a skill bound to a narrower hand gets that hand's reach.
 func SkillsFor(env *cli.Env, st *state.State, hand string) []skill.Skill {
-	return skill.Grant(skill.Load(skills.FS, env.Paths.State), st.Policy.Skills, func(v string) string {
+	one := func(h, v string) string {
 		tier, exposed := "", false
 		for _, x := range Verbs {
 			if x.Name == v {
@@ -32,12 +34,19 @@ func SkillsFor(env *cli.Env, st *state.State, hand string) []skill.Skill {
 		switch {
 		case !exposed:
 			return "kein MCP-Werkzeug"
-		case !policy.Allowed(st.Policy, hand, tier):
-			return fmt.Sprintf("Stufe %s über der Decke %s von %s", tier, st.Policy.Hands[hand].Ceiling, hand)
-		case !policy.MayVerb(st.Policy, hand, v):
-			return "policy.yml beschränkt " + hand + " auf " + strings.Join(st.Policy.Hands[hand].Verbs, ", ")
+		case !policy.Allowed(st.Policy, h, tier):
+			return fmt.Sprintf("Stufe %s über der Decke %s von %s", tier, st.Policy.Hands[h].Ceiling, h)
+		case !policy.MayVerb(st.Policy, h, v):
+			return "policy.yml beschränkt " + h + " auf " + strings.Join(st.Policy.Hands[h].Verbs, ", ")
 		}
 		return ""
+	}
+	handOf := func(name string) string { return policy.SkillHand(st.Policy, name) }
+	return skill.Grant(skill.Load(skills.FS, env.Paths.State), st.Policy.Skills, handOf, func(h, v string) string {
+		if why := one(h, v); why != "" || h == hand {
+			return why
+		}
+		return one(hand, v)
 	})
 }
 
@@ -97,6 +106,7 @@ func Skill(ctx context.Context, env *cli.Env, args []string) int {
 		word := map[string]string{"active": "aktiv", "paused": "ruht", "refused": "verweigert"}
 		for _, s := range sks {
 			fmt.Fprintf(env.W(), "%-10s %-14s %s\n", word[s.Status], s.Name, s.Description)
+			fmt.Fprintf(env.W(), "           unter der Hand %s\n", s.Hand)
 			if s.Refused != "" {
 				fmt.Fprintf(env.W(), "           %s\n", s.Refused)
 			}

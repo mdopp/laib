@@ -311,7 +311,10 @@ call of a paused, refused or unknown skill — is answered `nicht
 ausgeführt: …` and never runs. A skill is granted a verb when it names it,
 the verb is in the skill vocabulary (`status diag logs inspect look read
 journal context inbox note escalate propose wish restart exec write`) and
-the hand's ceiling and verb list reach it. `laib skill enable|pause
+the ceiling and verb list of both its own hand and the caller's reach it.
+Its own hand is its binding in `policy.yml skillHands` (ADR 0039 §3; `ops`
+when unbound), listed as `hand`; the Operator calls as `ops`, so a skill
+bound to `pflicht-lesen` gets no `propose` even though ops has it. `laib skill enable|pause
 <name>` (humans only) writes `policy.yml skills` and commits.
 
 ## Box-Aufgaben for Homes (#878, haus#188)
