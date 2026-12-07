@@ -15,6 +15,8 @@ import (
 	"github.com/mdopp/laib/internal/inbox"
 	"github.com/mdopp/laib/internal/policy"
 	"github.com/mdopp/laib/internal/proposal"
+	"github.com/mdopp/laib/internal/render"
+	"github.com/mdopp/laib/internal/state"
 )
 
 // Inbox is the Inbox page: the open decision cards oldest first, each
@@ -61,9 +63,9 @@ func InboxStand(env *cli.Env) http.HandlerFunc {
 // ones in their places, for the live script. taps: the taps on their way,
 // read before all, so a tap done between the two reads still runs.
 func placed(r *http.Request, env *cli.Env, all []*proposal.Proposal, taps map[int]string) (cards, live, bottom string, open []*proposal.Proposal) {
-	domain, box := "", []string(nil)
+	domain, box, homes := "", []string(nil), ""
 	if st, err := cli.LoadState(env); err == nil {
-		domain, box = st.Box.Domain, st.Warnings
+		domain, box, homes = st.Box.Domain, st.Warnings, talkTo(st)
 	}
 	dir, locked := cli.InboxDir(env), apply.LockHolder(env.Paths) != ""
 	all = proposal.Fold(all) // the box's template updates as one card (#1239)
@@ -88,7 +90,7 @@ func placed(r *http.Request, env *cli.Env, all []*proposal.Proposal, taps map[in
 			if failed {
 				red = failure(f.say, f.raw)
 			}
-			c := card(r, env, all, p, domain, box, red)
+			c := card(r, env, all, p, domain, box, red, homes)
 			top.WriteString(heads[p.ID] + c)
 			if failed {
 				ended.WriteString(c)
@@ -248,7 +250,9 @@ func progress(p *proposal.Proposal, decision string, locked bool) (text, class s
 // else. One button row on every card (#941): Freigeben (or its ways, ADR
 // 0036) left, Ablehnen right; a no takes a second tap, with its reason. A
 // „hoch“ card's Freigeben is in its details, named for what it does.
-func card(r *http.Request, env *cli.Env, all []*proposal.Proposal, p *proposal.Proposal, domain string, box []string, red string) string {
+// homes: Homes' address while the box has the Bote's board, for „Mit der
+// Box besprechen“ ("" leaves it out).
+func card(r *http.Request, env *cli.Env, all []*proposal.Proposal, p *proposal.Proposal, domain string, box []string, red, homes string) string {
 	c := proposal.Card(p, domain, box...)
 	b := &strings.Builder{}
 	fmt.Fprintf(b, "<section class=\"card %s\" id=%d data-f><h2>#%d · %s</h2>%s", c.Risk, p.ID, p.ID, html.EscapeString(c.Summary), red) // /inbox#N, where a message links (#857)
@@ -288,6 +292,7 @@ func card(r *http.Request, env *cli.Env, all []*proposal.Proposal, p *proposal.P
 	}
 	fmt.Fprintf(b, `<div class=knoepfe>%s<button type=button aria-expanded=false onclick="const f=this.parentNode.nextElementSibling;f.hidden=false;this.setAttribute('aria-expanded','true');f.querySelector('input').focus()">Ablehnen</button></div>`, approve)
 	fmt.Fprintf(b, `<form class=nein method=post action=/inbox/%d/reject hidden onsubmit="%s"><input name=grund maxlength=200 placeholder="Warum nicht? (optional)" aria-label="Warum nicht? (optional)"><span class=knoepfe><button>Ablehnen bestätigen</button><button type=button onclick="this.form.hidden=true;this.form.previousElementSibling.lastChild.setAttribute('aria-expanded','false')">Abbrechen</button></span></form>`, p.ID, tap("wird abgelehnt …"))
+	b.WriteString(besprechen(homes, p.ID))
 	fmt.Fprintf(b, "<details><summary>Details</summary><p>%s</p>", html.EscapeString(c.RiskWhy))
 	if len(c.Changes) > 0 {
 		b.WriteString("<h3>Was sich ändert</h3><ul class=changes>")
@@ -321,6 +326,28 @@ func card(r *http.Request, env *cli.Env, all []*proposal.Proposal, p *proposal.P
 	fmt.Fprintf(b, "%s<details><summary>Technische Details</summary><p class=muted>%s</p><pre>%s</pre></details></details>",
 		inside, html.EscapeString(c.Details), html.EscapeString(proposal.Diff(r.Context(), env.Paths.State, p)))
 	return b.String() + "</section>"
+}
+
+// talkTo is Homes' address while the box has the Bote, whose board the
+// talk is on (ADR 0038); "" without either.
+func talkTo(st *state.State) string {
+	if _, bote := st.Services["bote"]; !bote {
+		return ""
+	}
+	return render.HomesURL(st)
+}
+
+// besprechen is „Mit der Box besprechen“ (Ablauf L-110): a link to Homes,
+// whose app opens a card on the Auftragsbrett with this entry and its
+// worker explains it; the same entry opens the same card. Only a link:
+// Laib reaches no board and holds no key to one (ADR 0038), and the
+// decision stays on this card — a worker cannot approve (#1402).
+func besprechen(homes string, id int) string {
+	if homes == "" {
+		return ""
+	}
+	return fmt.Sprintf(`<p class=besprechen><a href="%s">Mit der Box besprechen ›</a></p>`,
+		html.EscapeString(strings.TrimSuffix(homes, "/")+"/auftraege/besprechen/"+strconv.Itoa(id)))
 }
 
 // onCard: p is a way of a choice card (ADR 0036), tapped there: no card of its own while both are open, or once the card closed it.

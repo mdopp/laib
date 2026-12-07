@@ -75,6 +75,14 @@ Wenn ein Agent oder der Chat etwas freigeben will, das nur ein Mensch darf,
 Dann lehnt Laib ab, mit dem Grund.
 Und ein Agent darf nie seinen eigenen Vorschlag freigeben.
 
+### L-110 „Mit der Box besprechen“: eine Karte erklärt, was zu entscheiden ist
+Wenn der Owner auf einer offenen Karte der Inbox „Mit der Box besprechen“ tippt,
+Dann öffnet sich in der Homes-App ein Auftrag mit allem, was die Inbox-Karte weiß (worum es geht, wer es will und warum, was sich ändert, die Wege, die Quellen), und ein Arbeiter der Werkstatt erklärt ihn so, dass ihn jemand versteht, der zum ersten Mal davon hört: was entschieden wird, warum, und wohin jede Wahl führt; dann beantwortet er Fragen.
+Und ein zweiter Tipp auf dieselbe Karte öffnet denselben Auftrag, keinen neuen.
+Und entschieden wird nur in der Inbox: der Auftrag führt mit „Zur Entscheidung“ zurück, und der Arbeiter kann nicht freigeben oder ablehnen (L-104).
+Und Nummern, Adressen und Konten einer Person kommen nicht auf den Auftrag; die stehen nur in der Inbox.
+Und ohne Homes oder ohne den Boten (kein Auftragsbrett) fehlt der Knopf.
+
 ### L-8 Eine Freigabe antwortet sofort, auch wenn die Box arbeitet
 Wenn der Owner freigibt, während die Box noch etwas anwendet,
 Dann antwortet die Karte sofort mit „wartet, bis die Box mit der Arbeit davor fertig ist“.
@@ -593,7 +601,7 @@ Dann steht dort immer die Karte „Wissen“ mit allem, was die Werkstatt über 
 Und korrigiert er einen Arbeiter auf einer anderen Karte, schlägt der am Ende eine Zeile vor, nach der ihn die Karte „Wissen“ fragt; erst sein „Übernehmen“ (oder „ja“) nimmt sie auf, „Weglassen“ verwirft sie, und ein Ja eines Arbeiters zählt nicht.
 Und der nächste Arbeiter, auf der Box wie Claude, hat die Zeile in seinem Kontext; Daten einer Person (Adressen, Nummern, Konten) nimmt das Wissen nicht an.
 
-### L-108 Die Karte „Wissen“ führt den Owner Frage für Frage, statt ihm eine lange Liste hinzulegen
+### L-109 Die Karte „Wissen“ führt den Owner Frage für Frage, statt ihm eine lange Liste hinzulegen
 Wenn viele Vorschläge auf einmal kommen (etwa die Einträge aus Claudes Gedächtnis),
 Dann fasst ein Arbeiter sie erst zu wenigen Themen in kurzen deutschen Sätzen zusammen und lässt Veraltetes und alles über Familienmitglieder weg; eine Zeile sagt, wie viele und warum.
 Und die Karte stellt ihm immer nur eine Frage, mit „3 von 25“ und Knöpfen wie „Übernehmen“, „Weglassen“, „Ändern …“ und „Später weiter“; was ohne Bedenken zusammengehört, fragt sie als eine Gruppe („Alle übernehmen“).
@@ -606,7 +614,7 @@ Dann legt die Werkstatt innerhalb einer Stunde eine Karte „Laib-Prüfung: …�
 Und Claude prüft sie nach dem Skill does-this-belong-in-laib: nichts gefunden, schließt die Karte mit einem Satz; sonst ein Issue je Befund, und die Karte wartet mit der Liste auf den Owner.
 Und die Prüfung ändert keinen Code und nicht die Box, und jede Version und jeder Pull Request bekommt höchstens eine Karte.
 
-### L-108 Eine laufende Karte sagt in einer Zeile, was ihr Arbeiter gerade tut
+### L-111 Eine laufende Karte sagt in einer Zeile, was ihr Arbeiter gerade tut
 Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box) an einer Karte arbeitet,
 Dann steht in der Homes-App am Ende der Karte eine Zeile wie „Qwen 4 arbeitet · liest die Logs von werkstatt · 6 min“, die sich mit jedem Schritt erneuert, ohne dass ein Kommentar auf der Karte entsteht.
 Und die Zeile sagt nur, was für ein Schritt es ist (Logs, Tagebuch, Vorschlag, Tests, ein Skill), nie einen Pfad, ein Geheimnis oder einen Inhalt.

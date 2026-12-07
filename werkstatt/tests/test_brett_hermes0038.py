@@ -316,7 +316,7 @@ class Brett(unittest.TestCase):
         """werkstatt-wissen against Hermes' CLI: dev unblocks the card for its worker, the worker (scoped to the card,
         the repository read-only) attaches its ordering, dev's pass reads it from the board's folder, takes it off the
         card and asks the first question (laib#1347, owner 2026-12-06)"""
-        # Ablauf L-108
+        # Ablauf L-109
         wissen = load("wissen", HERE / "wissen.py")
         wissen.DIR, wissen.BRETT, wissen.HERMES = self.d / "wissen", str(self.d / "brett"), str(self.d / "hermes")
         os.environ.update(MODEL_URL="http://127.0.0.1:1/v1", BRETT_ENV=str(self.d / "none"))
