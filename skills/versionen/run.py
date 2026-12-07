@@ -27,6 +27,9 @@ reports hold it, its fix is one card with the image; a step back's fix is looked
 And once while open, „Images festhalten“: each floating value pinned to the
 digest the box runs. Our own image whose signature does not hold is not
 proposed (laib's review refuses it too) and goes into the note.
+
+A Pflicht since ADR 0039: SKILL.md holds its name, its time (nightly 05:30) and the
+model's text; its fixed rules are RULES below.
 """
 
 import re
@@ -34,6 +37,11 @@ from datetime import datetime
 
 import laibskill
 from laibskill import field, first_line
+
+# The rules (ADR 0039, formerly skill.yml's fields), the Operator's, never the kernel's or the model's:
+# the script's asks only, no tools; a busy model leaves the image for the next night.
+RULES = {"tools": ["updates", "propose", "note", "inbox"], "limits": {"propose": 14},
+         "modell": "kurz", "output": "propose"}
 
 NEW = "Neue Versionen"
 PIN = "Images festhalten"
