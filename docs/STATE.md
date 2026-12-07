@@ -336,6 +336,7 @@ model's text. Laib reads three of them: `name`, `allowed-tools` (below) and
 metadata:
   trigger: "30 5 * * *"     # cron: minute hour day month weekday, the box's clock, at most every 10 minutes
   # trigger: takt           # every tick of the Operator (box.yml operator.tick)
+  # trigger: berichtszeit   # daily at the box's report hour (box.yml operator.reportAt, 07:00 by default)
   # trigger: "ereignis: rot" # a red journal line or a red a look sees first
 ```
 

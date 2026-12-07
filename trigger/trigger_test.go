@@ -16,7 +16,7 @@ func at(s string) time.Time {
 
 // ADR 0039: the three forms, and what is refused with its reason.
 func TestParseTheThreeFormsAndRefusesTheRest(t *testing.T) {
-	for _, ok := range []string{"30 5 * * *", "0 10 * * 6", "0 10 * * 7", "*/10 * * * *", "0 6-22/2 * * 1-5", "15 3 1,15 * *", "takt", "ereignis: rot", " ereignis:rot "} {
+	for _, ok := range []string{"30 5 * * *", "0 10 * * 6", "0 10 * * 7", "*/10 * * * *", "0 6-22/2 * * 1-5", "15 3 1,15 * *", "takt", "berichtszeit", "ereignis: rot", " ereignis:rot "} {
 		if _, err := Parse(ok); err != nil {
 			t.Errorf("%q: %v", ok, err)
 		}
@@ -94,5 +94,35 @@ func TestNextReadsTheDayFieldsAsCronDoes(t *testing.T) {
 	leap, _ := Parse("0 0 29 2 *")
 	if n := leap.Next(at("2026-03-01 00:00")); !n.Equal(at("2028-02-29 00:00")) {
 		t.Errorf("the next 29 February: %s", n)
+	}
+}
+
+// ADR 0039: berichtszeit is the box's report hour, a box setting: the word in
+// the file, the hour from OPERATOR_REPORT_AT; morgenbericht and lehre run then.
+func TestBerichtszeitRunsAtTheReportHour(t *testing.T) {
+	b, err := Parse("berichtszeit")
+	if err != nil || !b.Berichtszeit {
+		t.Fatalf("berichtszeit: %v %+v", err, b)
+	}
+	if b.Due(at("2026-12-06 07:00"), at("2026-12-05 07:00"), 10*time.Minute) {
+		t.Error("an unresolved berichtszeit fired: it has no hour of its own")
+	}
+	for _, c := range []struct {
+		reportAt, now, last string
+		want                bool
+	}{
+		{"07:00", "2026-12-06 07:00", "2026-12-05 07:00", true},
+		{"07:00", "2026-12-06 06:59", "2026-12-05 07:00", false},
+		{"07:00", "2026-12-06 09:00", "2026-12-06 07:01", false},
+		{"06:15", "2026-12-06 06:15", "2026-12-05 06:15", true},
+		{"06:15", "2026-12-06 06:14", "2026-12-05 06:15", false},
+		{"kaputt", "2026-12-06 07:00", "2026-12-05 07:00", false},
+	} {
+		if got := b.At(c.reportAt).Due(at(c.now), at(c.last), 10*time.Minute); got != c.want {
+			t.Errorf("report hour %s: Due(%s, last %s) = %v", c.reportAt, c.now, c.last, got)
+		}
+	}
+	if sat, _ := Parse("0 10 * * 6"); sat.At("07:00").Next(at("2026-12-01 00:00")) != sat.Next(at("2026-12-01 00:00")) {
+		t.Error("At changed a cron trigger")
 	}
 }

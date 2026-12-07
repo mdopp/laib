@@ -100,7 +100,7 @@ func Due(t SkillTrigger, now, last time.Time, tick, reportAt string) bool {
 	case t.Pflicht != "":
 		tr, err := trigger.Parse(t.Pflicht)
 		d, _ := time.ParseDuration(tick)
-		return err == nil && tr.Due(now, last, d)
+		return err == nil && tr.At(reportAt).Due(now, last, d) // berichtszeit: the box's report hour
 	case t.Every != "":
 		d, err := time.ParseDuration(expand(t.Every))
 		return err == nil && d > 0 && now.Sub(last) >= d
