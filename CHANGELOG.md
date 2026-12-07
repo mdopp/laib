@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.71.0](https://github.com/mdopp/laib/compare/v2.70.0...v2.71.0) (2026-12-07)
+
+
+### Features
+
+* **modelltest:** decode and prefill tok/s and the kept share of MTP drafts, also agentically ([#1486](https://github.com/mdopp/laib/issues/1486)) ([f5ea62e](https://github.com/mdopp/laib/commit/f5ea62e18aededbd4d862d26abf05887564ad9bc))
+
+
+### Bug Fixes
+
+* **bote:** no nightly probes while another window holds the GPU ([#1487](https://github.com/mdopp/laib/issues/1487)) ([7ea1e50](https://github.com/mdopp/laib/commit/7ea1e50be2e2a4d69a04426703cdaeecf9a98213))
+
 ## [2.70.0](https://github.com/mdopp/laib/compare/v2.69.0...v2.70.0) (2026-12-07)
 
 
