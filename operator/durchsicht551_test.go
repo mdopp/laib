@@ -135,7 +135,7 @@ func TestDurchsichtShowsOnlyNewRecurringOrGrowingRealErrors(t *testing.T) {
 	})
 	op := &Operator{Skills: "../skills", MCP: &MCP{URL: mcp.URL, Token: "tok"}, LLM: &LLM{URL: llm.URL, Model: "test"}, Home: t.TempDir(), Typed: true}
 	sk := skillFor(t, Trigger{Kind: "tick"}, "durchsicht")
-	if sk.Trigger.Daily == "" || sk.Run != "run.py" {
+	if sk.Trigger.Pflicht != "30 6 * * *" || sk.Run != "run.py" {
 		t.Fatalf("durchsicht is a daily skill whose script reads the logs (#839): %+v", sk)
 	}
 	run := func() (Session, string) {
