@@ -78,7 +78,8 @@ var mcpParams = map[string][]mcpParam{
 		{name: "hand", typ: "string", desc: "mit verb: die Hand in policy.yml, deren Verbliste ein Verb dazubekommt (#575); ein Mensch entscheidet"},
 		{name: "verb", typ: "string", desc: "mit hand: das Verb, z. B. scan"},
 		{name: "skill", typ: "string", desc: "ein Skill der Box (ADR 0039 §7): sein Name; die SKILL.md in stdin, mit hand die Hand, unter der er läuft; ein Mensch gibt beides in einer Karte frei"},
-		{name: "decke", typ: "string", enum: []string{"apply"}, desc: "mit skill: die Decke der Hand, wenn sie mehr als vorschlagen darf — ausdrücklich, sonst lehnt Laib ab"}},
+		{name: "decke", typ: "string", enum: []string{"apply"}, desc: "mit skill: die Decke der Hand, wenn sie mehr als vorschlagen darf — ausdrücklich, sonst lehnt Laib ab"},
+		{name: "probe", typ: "boolean", desc: "ein Vorschlag aus einem Ausprobieren: er wird gezeigt, aber nie freigegeben oder angewendet (ADR 0039 §6)"}},
 	"wish": {{name: "text", typ: "string", desc: "der Vorschlag, ein bis zwei Sätze; mit modul der Titel des Moduls; Pflicht, außer mit stand"},
 		{name: "saw", typ: "string", desc: "was du gesehen hast, mit Zahlen"},
 		{name: "better", typ: "string", enum: []string{"wartung", "familie", "beides"}, desc: "was besser wird: die Wartung, der Komfort der Familie oder beides"},
@@ -275,11 +276,7 @@ func Argv(st *state.State, verb string, a map[string]any) ([]string, string, err
 		if err != nil {
 			return nil, "", err
 		}
-		argv = append(argv, more...)
-		if a["patch"] != nil {
-			argv = append([]string{"--patch"}, argv...)
-		}
-		return argv, stdin, nil
+		return proposeFlags(append(argv, more...), a["patch"] != nil, val["probe"] != ""), stdin, nil
 	case "backup":
 		if val["action"] == "check" {
 			return []string{"check"}, stdin, nil
@@ -380,4 +377,16 @@ func handArgv(val map[string]string) ([]string, error) {
 		return []string{"--grant", val["hand"], val["verb"]}, nil
 	}
 	return nil, nil
+}
+
+// proposeFlags: --patch first when the patch property came, --probe when a
+// trial proposes (ADR 0039 §6).
+func proposeFlags(argv []string, patch, probe bool) []string {
+	if patch {
+		argv = append([]string{"--patch"}, argv...)
+	}
+	if probe {
+		argv = append(argv, "--probe")
+	}
+	return argv
 }

@@ -61,6 +61,8 @@ func Propose(ctx context.Context, env *cli.Env, args []string) int {
 		case "--skill", "--hand", "--decke": // a missing value is refused by skillEdit
 			box[args[i]] = strings.Join(args[i+1:min(i+2, len(args))], "")
 			i++
+		case "--probe": // a trial's proposal (ADR 0039 §6): shown, never approved
+			ctx = proposal.WithProbe(ctx)
 		case "--finding", "--evidence", "--undo", "--source", "--note", "--wartet", "--routine": // the anchor (#544); a note, ADR 0034's summary; what it waits for (#1194); ADR 0037
 			if i+1 >= len(args) {
 				return env.Fail(fmt.Errorf("%s wants a value", args[i]))
@@ -224,6 +226,9 @@ func Propose(ctx context.Context, env *cli.Env, args []string) int {
 // on a red verify. A warning (a second service for one purpose) and
 // anything the judge named always go to a human, but a routine's image.
 func itself(ctx context.Context, env *cli.Env, st *state.State, p *proposal.Proposal, word string) (bool, int) {
+	if p.Probe { // a trial changes nothing (ADR 0039 §6)
+		return false, cli.ExitOK
+	}
 	if word != "" {
 		return routine(ctx, env, st, p, word)
 	}
@@ -454,6 +459,10 @@ func Decide(ctx context.Context, env *cli.Env, args []string, approve bool) int 
 func decide(ctx context.Context, env *cli.Env, st *state.State, p *proposal.Proposal, args []string, approve bool) int {
 	if !policy.Allowed(st.Policy, proposal.Hand(env.Actor), p.Tier) {
 		return cli.Refused(env, fmt.Sprintf("%s may not decide a %s-tier proposal", env.Actor, p.Tier))
+	}
+	if approve && p.Probe { // ADR 0039 §6: a trial's proposal is shown, never approved
+		cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "approve", Reason: p.Reason, Result: "info", Detail: fmt.Sprintf("#%d nicht freigegeben: eine Probe", p.ID)})
+		return cli.Refused(env, fmt.Sprintf("#%d: %s", p.ID, proposal.ErrProbe))
 	}
 	if approve && !policy.IsHuman(proposal.Hand(env.Actor)) && policy.NeedsHuman(st.Policy, p.Tier, p.Class) {
 		why := strings.Join(p.Reasons, "; ")

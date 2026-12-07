@@ -283,6 +283,9 @@ func card(r *http.Request, env *cli.Env, all []*proposal.Proposal, p *proposal.P
 	// a no asks for its reason (#544), optional, only after the first tap (#941)
 	approve, inside := DecisionForm(p.ID, "approve", "Freigeben", accent), ""
 	switch {
+	case p.Probe: // ADR 0039 §6: shown, never approved
+		approve = ""
+		b.WriteString("<p class=gelb><strong>Probe</strong> aus einem Ausprobieren — ändert nichts, kann nicht freigegeben werden.</p>")
 	case p.Freigabe != "" && len(waits) > 0:
 		approve = ""
 	case len(p.Wahl) > 0:
@@ -377,7 +380,7 @@ func approvable(env *cli.Env, open []*proposal.Proposal) []*proposal.Proposal {
 		return nil
 	}
 	return slices.DeleteFunc(slices.Clone(open), func(p *proposal.Proposal) bool {
-		return p.Status != "open" || p.Freigabe != "" || DecisionState(p.ID) != "" || !policy.Allowed(st.Policy, "human", p.Tier) ||
+		return p.Status != "open" || p.Probe || p.Freigabe != "" || DecisionState(p.ID) != "" || !policy.Allowed(st.Policy, "human", p.Tier) ||
 			len(p.Wahl) > 0 || proposal.WayOf(open, p) != nil // a choice card's ways exclude each other (ADR 0036)
 	})
 }

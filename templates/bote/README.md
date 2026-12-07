@@ -504,12 +504,23 @@ own Kanban routes at Hermes' paths, calling the handlers of
 |---|---|
 | `GET /api/plugins/kanban/board` | the list |
 | `GET …/tasks/{id}` | a card, its comments, runs (`metadata.wahl`, `ergebnis`, `kontext`) and files |
-| `POST …/tasks` | a new card: `title`, `body`, `assignee` `qwen` (default) or `claude`, `triage` (true: in Besprechung) |
+| `POST …/tasks` | a new card: `title`, `body`, `assignee` `qwen` (default) or `claude`, `triage` (true: in Besprechung), `idempotency_key` `inbox-<n>` (Mit der Box besprechen), `metadata` `{"probe": true}` (a trial's card, below) |
 | `PATCH …/tasks/{id}` | `{"status":"ready"}` on a `blocked` card (a question answered) or a `triage` one („Los“); `{"status":"triage"}` on a ready, todo, running or blocked card („Anhalten“); `{"body": …}` (the brief) on a `triage` card only; `{"model_override": m}`; anything else 409 or 422 |
 | `POST …/tasks/{id}/comments` | a line, author `du`, or `hausmodell` (the household model in Besprechung) on a `triage` card only |
 | `GET`, `POST …/tasks/{id}/attachments` | the files; an upload's `uploaded_by` is always `du`, Hermes' 25 MB cap |
 | `GET …/attachments/{id}` | a file's bytes |
 | `POST …/tasks/{id}/reassign` | `qwen` or `claude`, a running card reclaimed first |
+
+**Probe** (laib ADR 0039 §6): Homes' „Ausprobieren“ files its card with
+`metadata: {"probe": true}`. Hermes' card has no metadata of its own, so
+the door keeps the mark as the card's Hermes `tenant`, `probe` — a field
+nothing else here sets and both lanes read back (a card a worker files
+under it inherits it, Hermes' own rule). A lane runs such a card with
+`LAIB_PROBE=1` (werkstatt `claudelane.py`, `brett_arbeiter.py`), so the
+Werkstatt's `laib` sends `X-Laib-Probe` and every proposal the session
+files is a Probe in Laib's Inbox: shown, never approved. `metadata` takes
+`probe` as a JSON boolean and nothing else (422); a body's own `tenant`
+is refused like any field the route does not name.
 
 Every other path is 404 — delete, dispatch, terminate, reclaim, boards,
 links, bulk, profiles, config, the WebSocket, Hermes' dashboard itself;

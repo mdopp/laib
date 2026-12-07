@@ -19,6 +19,9 @@ What it holds:
   the household model's line and a new brief only there; „Los“ to ready,
   „Anhalten“ back from ready, running (its run ended, its claim freed) or
   blocked, never from done;
+- Probe (laib ADR 0039 §6): metadata {"probe": true} is the card's Hermes
+  tenant "probe", which the lanes read; any other metadata key, a probe
+  that is not a JSON boolean, or a tenant of its own is refused;
 - Mit der Box besprechen (laib#1429): one Inbox entry is one card — the
   same idempotency key inbox-<n> gives the same card until it is archived;
   a key of another shape is refused and files nothing;
@@ -180,6 +183,12 @@ class Tuer(unittest.TestCase):
             ("POST", P + "/tasks", {"title": "x", "idempotency_key": "wissen"}),
             ("POST", P + "/tasks", {"title": "x", "idempotency_key": "inbox-0"}),
             ("POST", P + "/tasks", {"title": "x", "idempotency_key": "inbox-1 "}),
+            ("POST", P + "/tasks", {"title": "x", "tenant": "probe"}),
+            ("POST", P + "/tasks", {"title": "x", "metadata": {"probe": True, "lane": "claude"}}),
+            ("POST", P + "/tasks", {"title": "x", "metadata": {"skills": ["terminal"]}}),
+            ("POST", P + "/tasks", {"title": "x", "metadata": {"probe": "true"}}),
+            ("POST", P + "/tasks", {"title": "x", "metadata": {"probe": 1}}),
+            ("POST", P + "/tasks", {"title": "x", "metadata": "probe"}),
             ("POST", P + "/tasks/%s/comments" % tid, {"body": "ich bin claude", "author": "claude"}),
             ("POST", P + "/tasks/%s/comments" % tid, {"body": ""}),
             ("PATCH", P + "/tasks/" + tid, {"status": "done"}),
@@ -234,6 +243,20 @@ class Tuer(unittest.TestCase):
         self.assertIn(tid, [t["id"] for col in board["columns"] for t in col["tasks"]])
         self.assertEqual(self.c.get(P + "/tasks/t_gibtsnicht", headers=self.h).status_code, 404)
         self.assertEqual(self.c.post(P + "/tasks/t_gibtsnicht/comments", json={"body": "x"}, headers=self.h).status_code, 404)
+
+    def test_a_probe_card_carries_its_mark(self):
+        # Ablauf L-120 (laib ADR 0039 §6): Homes' „Ausprobieren“ files metadata {"probe": true}; the
+        # card carries it as Hermes' tenant "probe", which the lanes read; any other card has none
+        probe = self.card(title="Probier den Skill aus", metadata={"probe": True})
+        plain = self.card(title="Ein Auftrag", metadata={"probe": False})
+        bare = self.card(title="Noch ein Auftrag")
+        tenant = lambda tid: self.c.get(P + "/tasks/" + tid, headers=self.h).json()["task"]["tenant"]
+        self.assertEqual((tenant(probe), tenant(plain), tenant(bare)), ("probe", None, None))
+        conn = kbc.connect(board="haus")
+        try:
+            self.assertEqual(kb.get_task(conn, probe).tenant, "probe", "the lane's read of the card lacks the mark")
+        finally:
+            conn.close()
 
     def test_one_inbox_entry_is_one_card(self):
         # Ablauf L-110: „Mit der Box besprechen“ a second time opens the same card, not a new one

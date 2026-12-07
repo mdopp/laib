@@ -199,7 +199,7 @@ class Board(unittest.TestCase):
         con.executescript("""
             CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, body TEXT, assignee TEXT, status TEXT,
                 workspace_kind TEXT DEFAULT 'scratch', workspace_path TEXT, block_kind TEXT, unblocked INTEGER DEFAULT 0,
-                result TEXT, claim_ttl INTEGER, current_run_id INTEGER, model_override TEXT);
+                result TEXT, claim_ttl INTEGER, current_run_id INTEGER, model_override TEXT, tenant TEXT);
             CREATE TABLE task_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT, status TEXT, outcome TEXT,
                 summary TEXT, metadata TEXT, started_at INTEGER, ended_at INTEGER);
             CREATE TABLE task_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT, author TEXT, body TEXT, created_at INTEGER);
@@ -221,9 +221,9 @@ class Board(unittest.TestCase):
     def card(self, tid="t_1", body="Baue ein Weltraumspiel.", status="ready", assignee="claude", **cols):
         con = sqlite3.connect(self.db)
         with con:
-            con.execute("INSERT INTO tasks (id, title, body, assignee, status, workspace_kind, workspace_path, model_override) "
-                        "VALUES (?,?,?,?,?,?,?,?)", (tid, "Weltraumspiel", body, assignee, status, cols.get("kind", "scratch"),
-                                                     cols.get("path"), cols.get("model")))
+            con.execute("INSERT INTO tasks (id, title, body, assignee, status, workspace_kind, workspace_path, model_override, tenant) "
+                        "VALUES (?,?,?,?,?,?,?,?,?)", (tid, "Weltraumspiel", body, assignee, status, cols.get("kind", "scratch"),
+                                                       cols.get("path"), cols.get("model"), cols.get("tenant")))
         con.close()
 
     def say(self, *answers):
@@ -584,6 +584,18 @@ class NotOnFamilyData(Board):
         for c in self.claude_calls() + self.calls():
             self.assertNotIn("sk-ant-oat-test", json.dumps(c["argv"]), "a token on argv shows in ps")
             self.assertNotIn("github_pat_test", json.dumps(c["argv"]))
+
+
+    def test_a_probe_cards_session_marks_what_it_proposes(self):
+        # laib ADR 0039 §6, Ablauf L-120: a card Homes' „Ausprobieren“ filed (the door's metadata.probe, Hermes'
+        # tenant "probe") runs with LAIB_PROBE, so laib marks each call X-Laib-Probe; no other card does
+        self.card("t_1", tenant="probe")
+        self.card("t_2", body="Ausprobieren steht nur im Text, die Karte ist keine Probe.")
+        self.say({"ergebnis": "fertig", "text": "Fertig."}, {"ergebnis": "fertig", "text": "Fertig."})
+        lane.tick(self.cfg)
+        lane.tick(self.cfg)
+        envs = [c["env"] for c in self.claude_calls()]
+        self.assertEqual(["LAIB_PROBE" in e for e in envs], [True, False], envs)
 
 
 class Restart(Board):

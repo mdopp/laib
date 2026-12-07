@@ -729,7 +729,10 @@ An approve of a proposal that still waits (#1194, inbox entry
 freigegeben, wartet auf …`, the entry stays `open` with `freigabe: <who
 approved>`, and the run that finds nothing missing any more approves it
 as that person (a second `approve` line, the merge). A held one that
-then does not merge is a red `approve` line by `laib`. A values proposal
+then does not merge is a red `approve` line by `laib`. An inbox entry with
+`probe: true` is a trial's Probe (ADR 0039 §6): it never merges — its
+`approve` line reads `#N nicht freigegeben: eine Probe` —, it supersedes
+nothing, the dial leaves it, and only a `reject` ends it. A values proposal
 superseded by a newer one for the same values is `stale` with
 `refiled: <newer>` and a `reject` line by `laib`, `#N abgelöst durch #M`.
 

@@ -116,6 +116,9 @@ func handler(env *cli.Env) http.HandlerFunc {
 		// a call in a skill's name (ADR 0023): only the skill's granted tools
 		inSkill := r.Header.Get("X-Laib-Skill")
 		ctx = InSkill(ctx, inSkill)
+		if r.Header.Get("X-Laib-Probe") != "" { // a trial's session (ADR 0039 §6): every proposal it makes is a Probe
+			ctx = proposal.WithProbe(ctx)
+		}
 		switch req.Method {
 		case "initialize":
 			rpcReply(w, req.ID, map[string]any{
