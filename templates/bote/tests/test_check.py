@@ -187,9 +187,32 @@ class Proben(unittest.TestCase):
         self.assertTrue(st["findings"][0]["unmeasured"])
         self.assertEqual(st["findings"][0]["severity"], "info")
 
+    def test_while_a_model_test_holds_the_gpu_no_probe_is_sent_and_the_night_says_why(self):
+        """2026-12-07 05:30-06:04: the ten probes swapped the household model and a model test's preset 17 times
+        (llama holds one model): every probe measured a cold load, the test lost its cache each time"""
+        asked = []
+        lent = serve(handler(lambda h: (200, {"state": "ready", "holder": "werkstatt", "mode": "full", "expires_at": 1796680000})))
+        home = serve(handler(lambda h: (200, {"state": "none", "holder": "", "mode": "household", "expires_at": None})))
+
+        class Zaehler(dict):
+            def get(self, k, d=None):
+                asked.append(k)
+                return dict.get(self, k, d)
+        r, st = probe(hermes(Zaehler(GOOD)), LEASE_URL=lent + "/api/model-lease")
+        self.assertEqual(asked, [], "a probe went out while the GPU was lent")
+        self.assertIn("Proben nicht gemessen", st["detail"])
+        self.assertIn("an werkstatt verliehen", st["findings"][0]["detail"])
+        self.assertEqual(st["findings"][0]["severity"], "info")
+        # red proof: the household window, and a lease that does not answer, probe as before
+        r, st = probe(hermes(Zaehler(GOOD)), LEASE_URL=home + "/api/model-lease")
+        self.assertIn("Proben 10 von 10", st["detail"])
+        r, st = probe(hermes(GOOD), LEASE_URL="http://127.0.0.1:9/api/model-lease")
+        self.assertIn("Proben 10 von 10", st["detail"])
+
     def test_the_unit_runs_nightly_with_the_key_in_the_environment(self):
         unit = (SCRIPT.parent / "bote-proben.service").read_text()
         self.assertIn("-e PROBEN=1 -e BOTE_API_KEY ", unit)
+        self.assertIn("-e LEASE_URL=${MODEL_LEASE} ", unit)                 # the lease's open GET: who holds the GPU
         self.assertIn("Environment=BOTE_API_KEY=${PROBE_KEY}", unit)
         self.assertIn("OnCalendar=*-*-* 05:30", (SCRIPT.parent / "bote-proben.timer").read_text())
 

@@ -22,9 +22,12 @@ nobody can know must be said to be unknown, every reply comes within
 PROBE_LIMIT seconds and carries no error text. One line goes to the unit's
 journal, the result to proben.json.
 
+While another window than the household's holds the GPU (a model test), the
+probes are not sent and the night says so: each would swap the model.
+
 Environment: CH_SIGNAL, CH_MATRIX, CH_TELEGRAM, CH_DISCORD (set or empty),
 SIGNAL_URL, USAGE_URL, USAGE_TOKEN, STATUS_DIR; for the probes PROBEN,
-API_URL, BOTE_API_KEY, PROBE_LIMIT.
+API_URL, BOTE_API_KEY, PROBE_LIMIT, LEASE_URL.
 """
 import datetime, json, os, re, statistics, time, urllib.error, urllib.request, uuid
 
@@ -34,6 +37,7 @@ TOKEN = os.environ.get("USAGE_TOKEN", "")
 STATUS = os.path.join(os.environ.get("STATUS_DIR", "/data"), "laib-status.json")
 PROBEN = os.path.join(os.path.dirname(STATUS), "proben.json")
 API = os.environ.get("API_URL", "http://127.0.0.1:8642/v1").rstrip("/")
+LEASE = os.environ.get("LEASE_URL", "")   # laib-lease's GET (MODEL_LEASE): the probes wait for a night the GPU is home
 LIMIT = float(os.environ.get("PROBE_LIMIT") or 30)
 
 
@@ -99,10 +103,32 @@ def ask(key, sentence):
     return "".join(text).strip(), tools
 
 
+def verliehen():
+    """who holds the GPU, when another window than the household's stands (laib-lease's open GET, ADR 0011):
+    a sentence, else "". Every probe asks the household model, and llama holds one model at a time: on 2026-12-07
+    the ten probes swapped Qwen 3.6 and a model test's preset 17 times between 05:30 and 06:04, each probe
+    measured a cold load and the test lost its cache each time. Unreachable or unset: the probes run as before."""
+    if not LEASE:
+        return ""
+    try:
+        with urllib.request.urlopen(LEASE, timeout=10) as f:
+            l = json.load(f)
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(l, dict) or not l.get("holder"):
+        return ""
+    bis = l.get("expires_at")
+    bis = datetime.datetime.fromtimestamp(bis).strftime(" bis %H:%M") if isinstance(bis, (int, float)) else ""
+    return f"die Grafikkarte ist an {l['holder']} verliehen{bis}, die Proben hätten das Modell gewechselt"
+
+
 def proben(key):
     """the nightly probes: one journal line, the result in proben.json"""
     at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     failed, secs = [], []
+    if weg := verliehen():
+        print("Bote-Proben: nicht gemessen, " + weg, flush=True)
+        return ablegen({"at": at, "n": 0, "unmeasured": weg})
     for name, sentence, check in PROBES:
         t0 = time.monotonic()
         try:
@@ -122,6 +148,10 @@ def proben(key):
              "max": round(max(secs), 1), "failed": failed}
         print(f"Bote-Proben: {r['ok']} von {r['n']} · Antwort Median {r['median']} s, längste {r['max']} s"
               + ("".join(f" · {f['name']}: {f['why']}" for f in failed)), flush=True)
+    ablegen(r)
+
+
+def ablegen(r):
     with open(PROBEN + ".tmp", "w") as f:
         json.dump(r, f, ensure_ascii=False)
     os.replace(PROBEN + ".tmp", PROBEN)
