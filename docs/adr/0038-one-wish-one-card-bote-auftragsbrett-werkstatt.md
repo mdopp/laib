@@ -21,6 +21,8 @@ host the household's small pages live under.
   „Amendment 2026-12-05: Besprechung“). Amended 2026-12-06 (#1402): the
   workers reach Laib only as the hand `arbeiter` (read and propose), the
   lane qwen as its own user (below, „the workers read and propose“).
+  Amended 2026-12-06 (#1429): an Inbox entry talked through on a card
+  (below, „Mit der Box besprechen“).
 - **Deciders:** the owner (mdopp), 2026-12-04: „Schlage vor, was wir
   anpassen müssen, damit solche Anforderungen einfach umzusetzen sind“
   (#1341), option „a“ for the Claude lane, one host with paths („kein
@@ -484,6 +486,24 @@ and in the image under systemd that the worker's uid cannot read the
 werkstatt token, dev's home or write a checkout, and that the gateway runs
 as arbeiter (`scripts/boot-werkstatt.sh`). On the box: after the release
 and the werkstatt template update.
+
+### Amendment 2026-12-06: Mit der Box besprechen (#1429)
+
+The owner approved: an Inbox entry can be talked through before it is
+decided. Laib's Inbox card links „Mit der Box besprechen“ to Homes
+(`<homes>/auftraege/besprechen/<n>`, an App Link into the Aufträge
+screen) while the box has Homes and the Bote; Laib gains a link, no verb,
+no connection. Homes reads the entry with its `homes` hand (`inbox <n>`,
+which it has) and files one card through the door, ready for the lane
+`qwen`: its brief asks the worker to explain what is decided, why and
+what each choice leads to, for someone who sees it for the first time
+(the guide's skill `fuehre-mich` when the Werkstatt has it), then to
+answer questions and end each answer with a question, never „fertig“.
+The door gains Hermes' own `idempotency_key`, only as `inbox-<n>`:
+the same entry opens the same card until it is archived. The decision
+stays in the Inbox: the card links back („Zur Entscheidung“), and a
+worker cannot approve (the hand `arbeiter`). Not the verb `aufgabe`: it
+keeps the Box-Aufgaben, which are not cards of the board.
 
 ## Consequences
 

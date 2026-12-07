@@ -75,6 +75,14 @@ Wenn ein Agent oder der Chat etwas freigeben will, das nur ein Mensch darf,
 Dann lehnt Laib ab, mit dem Grund.
 Und ein Agent darf nie seinen eigenen Vorschlag freigeben.
 
+### L-110 „Mit der Box besprechen“: eine Karte erklärt, was zu entscheiden ist
+Wenn der Owner auf einer offenen Karte der Inbox „Mit der Box besprechen“ tippt,
+Dann öffnet sich in der Homes-App ein Auftrag mit allem, was die Inbox-Karte weiß (worum es geht, wer es will und warum, was sich ändert, die Wege, die Quellen), und ein Arbeiter der Werkstatt erklärt ihn so, dass ihn jemand versteht, der zum ersten Mal davon hört: was entschieden wird, warum, und wohin jede Wahl führt; dann beantwortet er Fragen.
+Und ein zweiter Tipp auf dieselbe Karte öffnet denselben Auftrag, keinen neuen.
+Und entschieden wird nur in der Inbox: der Auftrag führt mit „Zur Entscheidung“ zurück, und der Arbeiter kann nicht freigeben oder ablehnen (L-104).
+Und Nummern, Adressen und Konten einer Person kommen nicht auf den Auftrag; die stehen nur in der Inbox.
+Und ohne Homes oder ohne den Boten (kein Auftragsbrett) fehlt der Knopf.
+
 ### L-8 Eine Freigabe antwortet sofort, auch wenn die Box arbeitet
 Wenn der Owner freigibt, während die Box noch etwas anwendet,
 Dann antwortet die Karte sofort mit „wartet, bis die Box mit der Arbeit davor fertig ist“.

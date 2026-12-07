@@ -19,6 +19,9 @@ What it holds:
   the household model's line and a new brief only there; „Los“ to ready,
   „Anhalten“ back from ready, running (its run ended, its claim freed) or
   blocked, never from done;
+- Mit der Box besprechen (laib#1429): one Inbox entry is one card — the
+  same idempotency key inbox-<n> gives the same card until it is archived;
+  a key of another shape is refused and files nothing;
 - Erledigt (owner 2026-12-06): the board answers with done cards and with
   archived ones whose last change is at most 14 days old, never older ones;
 - a card's model (owner 2026-12-05): only one llama lists now, or claude
@@ -174,6 +177,9 @@ class Tuer(unittest.TestCase):
             ("POST", P + "/tasks", {"title": "x", "model_override": "gpt"}),
             ("POST", P + "/tasks", {"title": "x", "assignee": "default"}),
             ("POST", P + "/tasks", {"title": ""}),
+            ("POST", P + "/tasks", {"title": "x", "idempotency_key": "wissen"}),
+            ("POST", P + "/tasks", {"title": "x", "idempotency_key": "inbox-0"}),
+            ("POST", P + "/tasks", {"title": "x", "idempotency_key": "inbox-1 "}),
             ("POST", P + "/tasks/%s/comments" % tid, {"body": "ich bin claude", "author": "claude"}),
             ("POST", P + "/tasks/%s/comments" % tid, {"body": ""}),
             ("PATCH", P + "/tasks/" + tid, {"status": "done"}),
@@ -228,6 +234,24 @@ class Tuer(unittest.TestCase):
         self.assertIn(tid, [t["id"] for col in board["columns"] for t in col["tasks"]])
         self.assertEqual(self.c.get(P + "/tasks/t_gibtsnicht", headers=self.h).status_code, 404)
         self.assertEqual(self.c.post(P + "/tasks/t_gibtsnicht/comments", json={"body": "x"}, headers=self.h).status_code, 404)
+
+    def test_one_inbox_entry_is_one_card(self):
+        # Ablauf L-110: „Mit der Box besprechen“ a second time opens the same card, not a new one
+        first = self.card(title="Besprechen: #12", idempotency_key="inbox-12", body="Was: erkläre #12")
+        again = self.card(title="Besprechen: #12 (anders)", idempotency_key="inbox-12")
+        other = self.card(title="Besprechen: #13", idempotency_key="inbox-13")
+        self.assertEqual(again, first, "a second tap filed a second card")
+        self.assertNotEqual(other, first)
+        self.assertEqual(self.count("haus"), 2)
+        show = self.c.get(P + "/tasks/" + first, headers=self.h).json()["task"]
+        self.assertEqual((show["title"], show["body"]), ("Besprechen: #12", "Was: erkläre #12"), "the second tap rewrote the card")
+        conn = kbc.connect(board="haus")
+        try:
+            self.assertTrue(kb.archive_task(conn, first))
+        finally:
+            conn.close()
+        self.assertNotEqual(self.card(title="Besprechen: #12", idempotency_key="inbox-12"), first,
+                            "an archived card came back instead of a fresh one")
 
     def test_done_and_lately_archived_cards_are_on_the_board(self):
         # Ablauf L-102: the model test archives its cards after scoring; „Erledigt (n)“ shows them for 14 days
