@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.72.0](https://github.com/mdopp/laib/compare/v2.71.1...v2.72.0) (2026-12-07)
+
+
+### Features
+
+* **werkstatt:** what the Werkstatt can do, per lane — the matrix, the gaps closed, an hourly check ([#1489](https://github.com/mdopp/laib/issues/1489)) ([#1492](https://github.com/mdopp/laib/issues/1492)) ([f890711](https://github.com/mdopp/laib/commit/f8907116fb499d55605bd7e2041e1e5fdae3e1aa))
+
 ## [2.71.1](https://github.com/mdopp/laib/compare/v2.71.0...v2.71.1) (2026-12-07)
 
 
