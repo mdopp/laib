@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.67.0](https://github.com/mdopp/laib/compare/v2.66.0...v2.67.0) (2026-12-07)
+
+
+### Features
+
+* **modelltest:** agentically with the web by default, and the suite offen of current public facts ([#1471](https://github.com/mdopp/laib/issues/1471)) ([0c8d9c8](https://github.com/mdopp/laib/commit/0c8d9c82bcb0169468c0201d2d16301348680e1c))
+* **werkstatt:** the Auftragsbrett's workers search the web through the box's SearXNG ([#1401](https://github.com/mdopp/laib/issues/1401)) ([cad64e9](https://github.com/mdopp/laib/commit/cad64e9db53cf6b6da7c73a8c832000ba8c26fb8))
+
 ## [2.66.0](https://github.com/mdopp/laib/compare/v2.65.0...v2.66.0) (2026-12-07)
 
 
