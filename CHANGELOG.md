@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.64.0](https://github.com/mdopp/laib/compare/v2.63.0...v2.64.0) (2026-12-07)
+
+
+### Features
+
+* **operator:** vorfall becomes a Pflicht (ADR 0039) ([#1456](https://github.com/mdopp/laib/issues/1456)) ([e228f9d](https://github.com/mdopp/laib/commit/e228f9dc9a88bb69fcd9e01fe3d535fb95fcb823))
+
 ## [2.63.0](https://github.com/mdopp/laib/compare/v2.62.0...v2.63.0) (2026-12-07)
 
 
