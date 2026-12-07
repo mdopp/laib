@@ -1356,7 +1356,7 @@ class Comparison(Base):
         self.assertRegex(verbrauch, r"haus-m \(einmal\)</span><span class=bw><svg[^>]*><rect width='100.0'")   # the one bar
         self.assertIn("haus-m (agent, ohne am-i-right-and-am-i-done)</span><span class=bw><span class=m>– nicht gemessen", verbrauch)
         alt = verbrauch[verbrauch.index("<td>ohne am-i-right-and-am-i-done</td>"):]
-        self.assertTrue(alt.startswith("<td>ohne am-i-right-and-am-i-done</td><td>aus</td>" + "<td>–</td>" * 6 + "<td>3</td><td>26</td>"),
+        self.assertTrue(alt.startswith("<td>ohne am-i-right-and-am-i-done</td><td>aus</td>" + "<td>–</td>" * 7 + "<td>3</td><td>26</td>"),   # tok/s and the kept drafts too
                         "an old run's unknown tokens became 0")
         self.assertIn("<td>aus</td><td>–</td><td>aus</td><td>150 ± 0</td><td>50</td><td>0</td><td>150</td>", verbrauch)   # 0 thought: measured
         self.assertIn("nicht gemessen, nie 0", verbrauch)
