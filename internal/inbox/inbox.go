@@ -780,7 +780,8 @@ func ProposeDefaults(ctx context.Context, env *cli.Env, st *state.State) (*propo
 			asked := slices.ContainsFunc(all, func(p *proposal.Proposal) bool {
 				return p.Status == "open" && strings.Contains(p.Reason, "Fähigkeit "+sk.Name+" braucht "+t)
 			})
-			if h := skill.Lacks(sk.Denied[t]); sk.Source == "builtin" && sk.Status == "active" && !asked && h != "" {
+			granted := slices.ContainsFunc(grants, func(g proposal.Grant) bool { return !g.Paths && slices.Contains(g.Items, t) && g.Hand == skill.Lacks(sk.Denied[t]) })
+			if h := skill.Lacks(sk.Denied[t]); sk.Source == "builtin" && sk.Status == "active" && !asked && !granted && h != "" {
 				need[h], by[h+" "+t] = append(need[h], t), append(by[h+" "+t], sk.Name)
 			}
 		}
