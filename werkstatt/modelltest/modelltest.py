@@ -6,7 +6,7 @@ Ergebnisse verglichen werden können.“). In the Werkstatt, not in Laib: Laib
 stays minimal (owner 2026-12-04), this changes nothing on the box.
 
   werkstatt modelltest run <modell>… [--suite basis|real|schwer|alle] [--modus agent|einmal]
-                   [--think an|aus] [--wiederholungen N] [--skill <name> | --ohne-skill <name>]
+                   [--denken aus|niedrig|mittel|hoch|maximal] [--wiederholungen N] [--skill <name> | --ohne-skill <name>]
       one model after the other, each task N times (default 3); the table
       shows mean and spread. --modus agent (the default, owner 2026-12-05:
       „Da wir agentisch arbeiten, sollte es den Modellen erlaubt sein zu
@@ -14,18 +14,24 @@ stays minimal (owner 2026-12-04), this changes nothing on the box.
       (agent.py), bound to the model and worked by its lane as any card
       (`claude`, `claude-sonnet`, `claude-opus`: the Claude lane as a reference); the lane takes the GPU
       lease itself. --modus einmal: one request per task to llama's OpenAI
-      API (temperature 0.3, seeds 42, 43, …), --think an|aus; a model that
+      API (temperature 0.3, seeds 42, 43, …); a model that
       is not the household's gets the GPU lease (holder modelltest) and
       gives it back at the end, always. One result file per model; answers
       kept beside it. The A/B of a guide skill, agentically on llama's
       models: --skill <name> preloads it into every card's worker,
       --ohne-skill <name> takes it away (not offered, not loadable); without
-      either the worker sees every skill and decides itself. --think an|aus
-      agentically: llama's chat_template_kwargs for every request of the
-      worker. Each setting is recorded in the run and is its own row.
+      either the worker sees every skill and decides itself. --denken <stufe>
+      (--think is the same): llama's thinking off, or on with a budget per
+      answer (niedrig 1024, mittel 4096, hoch 16384 tokens, maximal none:
+      reasoning_budget_tokens), one-shot per request and agentically for every
+      request of the worker; the Claude lane's --effort low, medium, high, max.
+      Each setting is recorded in the run and is its own row; vergleich sets a
+      model's levels side by side. Tokens, model calls, time and llama's tok/s
+      are recorded per task (metriken.py) and shown per model.
   werkstatt modelltest vergleich [--suite …]
-      the table across all stored runs (the latest per model, preset and
-      think and mode), and bericht.md / bericht.html beside them.
+      the table across all stored runs (the latest per model, preset,
+      thinking level, mode and skill), the cost per model (tokens per task and
+      per point, tok/s, minutes) and bericht.md / bericht.html beside them.
   werkstatt modelltest bewerten <lauf-id>…
       scores stored answers again with today's checks (the judge too).
   werkstatt modelltest import <ordner>
@@ -45,7 +51,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import agent, pruefen  # noqa: E402
+import agent, metriken, pruefen  # noqa: E402
 
 SUITEN = ("basis", "real", "schwer")
 HOLDER = "modelltest"
@@ -53,7 +59,11 @@ LEASE_TTL_S = 3600
 SEED = 42                      # sample k is asked with seed SEED + k
 TEMPERATUR = 0.3               # samples differ by seed; one sample was too noisy (owner's real-case run, 2026-12-05)
 WIEDERHOLUNGEN = 3
-DENKEN_EXTRA = 8000            # with think on, the reasoning gets this many tokens on top of the task's own
+# the thinking levels (owner 2026-12-06: „unterschiedliche Denkstufen“): llama's thinking switch plus a budget in
+# tokens per answer (b12973's per-request reasoning_budget_tokens; -1 none), and the Claude lane's effort
+DENKSTUFEN = {"aus": 0, "niedrig": 1024, "mittel": 4096, "hoch": 16384, "maximal": -1}
+CLAUDE_AUFWAND = {"niedrig": "low", "mittel": "medium", "hoch": "high", "maximal": "max"}   # Claude Code's --effort
+DENKEN_OFFEN = 32768           # one-shot, maximal: the reasoning gets this many tokens on top of the task's own
 SKILLS = HERE.parent / "guide" / "skills"   # the guide's skills, as the lanes get them (/opt/werkstatt/guide/skills)
 
 
@@ -223,11 +233,21 @@ def schreiben(p: Path, data: dict):
 
 # --- one run ----------------------------------------------------------------
 
-def fragen(env: dict, modell: str, a: dict, think: bool, timeout: float, seed: int = SEED) -> tuple[dict, str, str]:
-    """(record, answer, reasoning); a request that failed is an error in the record, never a wrong answer"""
+def denk_extra(stufe: str) -> int:
+    """the tokens a one-shot answer gets on top of the task's own for its thinking"""
+    b = DENKSTUFEN[stufe]
+    return DENKEN_OFFEN if b < 0 else b
+
+
+def fragen(env: dict, modell: str, a: dict, stufe: str, timeout: float, seed: int = SEED) -> tuple[dict, str, str]:
+    """(record, answer, reasoning); a request that failed is an error in the record, never a wrong answer.
+    stufe: a thinking level; on, llama gets enable_thinking and the level's budget (reasoning_budget_tokens)"""
+    think = stufe != "aus"
     body = {"model": modell, "messages": [{"role": "user", "content": a["prompt"]}],
-            "max_tokens": a["max_tokens"] + (DENKEN_EXTRA if think else 0), "temperature": TEMPERATUR,
+            "max_tokens": a["max_tokens"] + denk_extra(stufe), "temperature": TEMPERATUR,
             "seed": seed, "cache_prompt": False, "chat_template_kwargs": {"enable_thinking": think}}
+    if think and DENKSTUFEN[stufe] > 0:
+        body["reasoning_budget_tokens"] = DENKSTUFEN[stufe]
     t0 = time.monotonic()
     st, r = http(env["MODEL_URL"] + "/chat/completions", "POST", env["MODEL_KEY"], body, timeout)
     rec = {"zeit_s": round(time.monotonic() - t0, 1), "max_tokens": body["max_tokens"], "seed": seed}
@@ -241,17 +261,32 @@ def fragen(env: dict, modell: str, a: dict, think: bool, timeout: float, seed: i
         rec["fehler"] = "Antwort ohne choices"
         return rec, "", ""
     tm, us = r.get("timings") or {}, r.get("usage") or {}
-    rec.update(served=r.get("model"), finish=ch.get("finish_reason"),
-               tokens={"prompt": us.get("prompt_tokens", tm.get("prompt_n")), "antwort": us.get("completion_tokens", tm.get("predicted_n"))},
+    gedacht = (msg.get("reasoning_content") or "").strip()
+    denk = ((us.get("completion_tokens_details") or {}).get("reasoning_tokens")
+            if isinstance(us.get("completion_tokens_details"), dict) else None)
+    rec.update(served=r.get("model"), finish=ch.get("finish_reason"), zuege=1,
+               tokens={"prompt": us.get("prompt_tokens", tm.get("prompt_n")), "antwort": us.get("completion_tokens", tm.get("predicted_n")),
+                       # llama counts no thinking apart (b12973): with thoughts it is unknown, without them 0
+                       "denken": denk if denk is not None else (None if gedacht else 0),
+                       "cache": (us.get("prompt_tokens_details") or {}).get("cached_tokens", tm.get("cache_n"))
+                       if isinstance(us.get("prompt_tokens_details") or {}, dict) else tm.get("cache_n")},
                gen_ms=tm.get("predicted_ms"), prompt_ms=tm.get("prompt_ms"),
-               tok_s=round(tm["predicted_n"] / tm["predicted_ms"] * 1000, 1) if tm.get("predicted_ms") else None)
+               tok_s=round(tm["predicted_n"] / tm["predicted_ms"] * 1000, 1) if tm.get("predicted_ms") else None,
+               prefill_tok_s=round(tm["prompt_n"] / tm["prompt_ms"] * 1000, 1) if tm.get("prompt_ms") and tm.get("prompt_n") else None)
     if r.get("model") and r["model"] != modell:
         rec["fehler"] = f"geantwortet hat {r['model']}, nicht {modell}"
     return rec, msg.get("content") or "", msg.get("reasoning_content") or ""
 
 
-def denken_name(think) -> str:
-    return "wie die Arbeiter" if think is None else "an" if think else "aus"
+def stufe_von(e: dict) -> str | None:
+    """a run's thinking level (None: the lane's own); runs before the levels said only an or aus"""
+    if e.get("denken") in DENKSTUFEN:
+        return e["denken"]
+    return None if e.get("think") is None else "an" if e["think"] else "aus"
+
+
+def denken_name(stufe: str | None) -> str:
+    return "wie die Arbeiter" if stufe is None else stufe
 
 
 def skill_name(skill) -> str:
@@ -274,11 +309,12 @@ def skill_pruefen(skill: dict | None, modus: str, ref: bool):
         raise Abgelehnt(f"Den Skill {skill['name']} hat der Leitfaden nicht ({SKILLS}). Es gibt: {da}.")
 
 
-def lauf(env: dict, modell: str, suiten: list[str], think: bool | None, say=print, sleep=time.sleep, n: int = WIEDERHOLUNGEN,
+def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=print, sleep=time.sleep, n: int = WIEDERHOLUNGEN,
          modus: str = "einmal", skill: dict | None = None) -> dict:
     """one model, every task n times, then the scores. einmal: one request per task, the test holds the GPU lease.
     agent: each task a card on the Auftragsbrett, worked by the model's lane, which takes the lease itself;
-    think None is then the lane's own, `claude(-sonnet|-opus)` the Claude lane's reference run.
+    `claude(-sonnet|-opus)` the Claude lane's reference run. denken: a level of DENKSTUFEN, None the lane's own
+    (einmal: aus); llama gets thinking on or off and the level's budget, the Claude lane its effort.
     skill {"name", "wie": "geladen"|"aus"}: the A/B of one guide skill (agentically, llama's lane)"""
     ref = agent.claude(modell)
     alle = katalog(env) if not ref or modus != "agent" else []
@@ -286,36 +322,44 @@ def lauf(env: dict, modell: str, suiten: list[str], think: bool | None, say=prin
         next((e for e in alle if e.get("id") == modell), None)
     if eintrag is None:
         raise Abgelehnt(f"llama kennt kein Modell {modell}." + (f" {modell} gibt es nur agentisch." if ref else ""))
-    if modus == "agent" and ref and think is not None:
-        raise Abgelehnt("--think gibt es für llamas Modelle; die Claude-Spur denkt, wie Claude Code es tut.")
+    if denken is not None and denken not in DENKSTUFEN:
+        raise Abgelehnt(f"Die Denkstufe {denken} gibt es nicht ({', '.join(DENKSTUFEN)}).")
+    if ref and denken == "aus":
+        raise Abgelehnt("Claude Code denkt immer etwas: für die Claude-Spur gibt es --denken niedrig, mittel, hoch "
+                        "und maximal (sein --effort low bis max), nicht aus.")
     skill_pruefen(skill, modus, ref)
-    if modus == "einmal" and think is None:
-        think = False
+    if modus == "einmal" and denken is None:
+        denken = "aus"
+    think = None if denken is None else denken != "aus"
     fenster = int(eintrag.get("ctx") or eintrag.get("context_length") or 0)
     if modus == "agent" and not ref and fenster < agent.MIN_FENSTER:
         raise Abgelehnt(f"{modell} hat ein Fenster von {fenster} Tokens; Hermes' Arbeiter braucht mindestens "
                         f"{agent.MIN_FENSTER}. Agentisch nicht messbar, nur --modus einmal.")
     jetzt = datetime.now().astimezone()
-    lid = f"{jetzt:%Y%m%d-%H%M%S}-{re.sub(r'[^A-Za-z0-9.-]+', '_', modell)}-{modus}-{'denken' if think else 'direkt' if think is False else 'arbeiter'}" \
+    lid = f"{jetzt:%Y%m%d-%H%M%S}-{re.sub(r'[^A-Za-z0-9.-]+', '_', modell)}-{modus}-" \
+        + ('arbeiter' if denken is None else 'direkt' if denken == 'aus' else f'denken-{denken}') \
         + (f"-{'mit' if skill['wie'] == 'geladen' else 'ohne'}-{skill['name']}" if skill else "")
     datei, antworten = ablage() / "laeufe" / f"{lid}.json", ablage() / "antworten" / lid
     antworten.mkdir(parents=True, exist_ok=True)
     liste = [(a, k) for s in suiten for a in aufgaben(s) for k in range(n)]
     erg = {"format": 1, "id": lid, "datum": jetzt.isoformat(timespec="seconds"), "ende": None, "modell": modell, "think": think,
+           "denken": denken, "denkbudget": None if denken is None or ref else DENKSTUFEN[denken],
+           "aufwand": CLAUDE_AUFWAND.get(denken or "") if ref else None,
            "skill": skill, "modus": modus, "harness": agent.harness(modell) if modus == "agent" else "eine Anfrage je Aufgabe (chat/completions)",
            "budget": agent.grenzen() if modus == "agent" else None,
            "suiten": {s: {"version": version(s)} for s in suiten}, "pruefer": pruefer_version(),
            "anfrage": {"wiederholungen": n, "temperature": TEMPERATUR, "seeds": [SEED + k for k in range(n)], "cache_prompt": False,
-                       "denken_extra_tokens": DENKEN_EXTRA if think else 0},
+                       "denken_extra_tokens": denk_extra(denken) if modus == "einmal" else None},
            "preset": preset(eintrag), "lease": None, "vollstaendig": False, "abbruch": None, "aufgaben": []}
     lease = brett = None
     try:
         if modus == "agent":
             say(f"{modell}: Karten auf dem Auftragsbrett, Spur {'claude' if ref else 'qwen'} "
                 "(sie nimmt die Grafikkarte selbst)" + (f", Skill: {skill_name(skill)}" if skill else "")
-                + (f", Denken {denken_name(think)}" if think is not None else "") + " …")
+                + (f", Denken {denken_name(denken)}" if denken is not None else "") + " …")
             try:
-                brett = agent.Brett(agent.karten_ordner() / lid, modell, skill=skill, denken=think)
+                brett = agent.Brett(agent.karten_ordner() / lid, modell, skill=skill, denken=None if ref else think,
+                                    budget=erg["denkbudget"], aufwand=erg["aufwand"])
             except RuntimeError as e:
                 raise Abgelehnt(str(e)) from None
         elif not eintrag.get("household"):
@@ -328,21 +372,21 @@ def lauf(env: dict, modell: str, suiten: list[str], think: bool | None, say=prin
         for i, (a, k) in enumerate(liste, 1):
             stamm = f"{a['suite']}-{a['id']}-{k + 1}"
             if lease and lease.verloren:
-                rec, text, denken = {"fehler": lease.verloren}, "", ""
+                rec, text, gedanken = {"fehler": lease.verloren}, "", ""
             elif brett:
                 say(f"  [{i}/{len(liste)}] {a['suite']}/{a['id']} ({k + 1}/{n}) als Karte …")
                 rec, text = agent.aufgabe(brett, a, k, stamm, say=say, sleep=sleep)
-                denken = ""
+                gedanken = ""
             else:
                 say(f"  [{i}/{len(liste)}] {a['suite']}/{a['id']} ({k + 1}/{n}) …")
-                rec, text, denken = fragen(env, modell, a, think, timeout, SEED + k)
+                rec, text, gedanken = fragen(env, modell, a, denken, timeout, SEED + k)
                 if lease and lease.verloren and not rec.get("fehler"):
                     rec["fehler"] = lease.verloren + " Diese Antwort zählt nicht."
             if text:
                 (antworten / f"{stamm}.md").write_text(text)
                 rec["antwort"] = f"antworten/{lid}/{stamm}.md"
-            if denken:
-                (antworten / f"{stamm}.denken.md").write_text(denken)
+            if gedanken:
+                (antworten / f"{stamm}.denken.md").write_text(gedanken)
             erg["aufgaben"].append({"suite": a["suite"], "id": a["id"], "art": a["art"], "probe": k, **rec})
             schreiben(datei, erg)
             if brett and brett.abbruch:
@@ -448,7 +492,9 @@ def summe(erg: dict, suite: str) -> dict:
             "fehler": sum(1 for t in ts if t.get("fehler")),
             "offen": sum(1 for t in ts if not t.get("fehler") and (t.get("bewertung") or {}).get("punkte") is None),
             "tok_s": round(tok / ms * 1000, 1) if ms else erg.get("tok_s_gesamt"),
-            "zuege": round(sum(t.get("zuege") or 0 for t in ts) / len(ts), 1) if ts and erg.get("modus") == "agent" else None,
+            "agentisch": erg.get("modus") == "agent",   # model calls are counted only where they were (never 0 for unknown)
+            "zuege": round(mittel(zuege), 1) if (zuege := [t.get("zuege") for t in ts if t.get("zuege") is not None])
+            and erg.get("modus") == "agent" else None,
             "repariert": sum(1 for t in ts if t.get("selbst_repariert")), "geprueft": sum(1 for t in ts if t.get("pruefungen")),
             "zeit_min": round(sum(t.get("zeit_s") or 0 for t in ts) / 60, 1) or erg.get("minuten")}
 
@@ -476,15 +522,20 @@ def preset_kurz(p: dict) -> str:
     return " · ".join(t for t in teile if t) + f" ({p.get('hash', '?')})"
 
 
+def schluessel(e: dict) -> tuple:
+    """what makes a run its own row: model, preset, thinking level, mode, skill"""
+    return e["modell"], (e.get("preset") or {}).get("hash", "?"), stufe_von(e), e.get("modus", "einmal"), skill_name(e.get("skill"))
+
+
 def tabelle(suite: str, alle: list[dict]) -> tuple[list[dict], list[dict]]:
-    """(the latest run per model, preset and think at today's version, ranked; the latest at older versions).
+    """(the latest run per model, preset, mode, thinking level and skill at today's version, ranked; the latest at older versions).
     A complete run wins over a later incomplete one; an incomplete one stands only where nothing complete does."""
     v = version(suite)
     neu, alt = {}, {}
     for e in alle:
         if suite not in e.get("suiten", {}) or not any(t["suite"] == suite for t in e["aufgaben"]):
             continue
-        key = (e["modell"], (e.get("preset") or {}).get("hash", "?"), e.get("think"), e.get("modus", "einmal"), skill_name(e.get("skill")))
+        key = schluessel(e)
         ziel = neu if e["suiten"][suite]["version"] == v else alt
         if key not in ziel or (bool(e.get("vollstaendig")), e["datum"]) > (bool(ziel[key].get("vollstaendig")), ziel[key]["datum"]):
             ziel[key] = e
@@ -499,18 +550,19 @@ KOPF = ["Modell", "Preset", "Modus", "Denken", "Skill", "Punkte (Mittel ± Streu
 
 def zellen(z: dict, alt: str = "") -> list[str]:
     e, s = z["lauf"], z["s"]
-    return [e["modell"], preset_kurz(e.get("preset")), e.get("modus", "einmal"), denken_name(e.get("think")), skill_name(e.get("skill")),
+    return [e["modell"], preset_kurz(e.get("preset")), e.get("modus", "einmal"), denken_name(stufe_von(e)), skill_name(e.get("skill")),
             f"{s['punkte']:g} ± {s['streuung']:g} / {s['von']}", str(s["proben"]),
             f"{s['maschine']:g} / {s['n_maschine']}", f"{s['richter']:g} / {s['n_richter']}" if s["n_richter"] else "–",
             f"{s['fehler']} / {s['offen']}", f"{s['zuege']:g}" if s["zuege"] is not None else "–",
-            f"{s['repariert']} von {s['geprueft']}" if s["zuege"] is not None else "–", f"{s['tok_s']:g}" if s["tok_s"] else "–", f"{s['zeit_min']:g}" if s["zeit_min"] else "–",
+            f"{s['repariert']} von {s['geprueft']}" if s["agentisch"] else "–", f"{s['tok_s']:g}" if s["tok_s"] else "–", f"{s['zeit_min']:g}" if s["zeit_min"] else "–",
             e["datum"][:16].replace("T", " "), ("ja" if e.get("vollstaendig") else "nein") + (f" ⚠ ältere Version {e['suiten'][alt]['version']}"
                                                                                 if alt else "") + (" (importiert)" if e.get("importiert") else "")]
 
 
 def spalte(e: dict) -> str:
     """a run as a column head: the model and what set it apart"""
-    extra = [e.get("modus", "einmal")] + (["denken"] if e.get("think") else []) + \
+    st = stufe_von(e)
+    extra = [e.get("modus", "einmal")] + ([f"denken {st}"] if st and not (st == "aus" and e.get("modus", "einmal") == "einmal") else []) + \
         ([skill_name(e["skill"])] if e.get("skill") else [])
     return f"{e['modell']} ({', '.join(extra)})"
 
@@ -572,7 +624,7 @@ def zusammenfassung(raenge: dict) -> tuple[list[str], list[list[str]], list[list
     for s, rang in raenge.items():
         for z in rang:
             e = z["lauf"]
-            key = (e["modell"], (e.get("preset") or {}).get("hash", "?"), e.get("think"), e.get("modus", "einmal"), skill_name(e.get("skill")))
+            key = schluessel(e)
             c = spalten.setdefault(key, {"name": spalte(e), "s": {}})
             c["s"][s] = z["s"]
             if not e.get("vollstaendig") and "unvollständig" not in c["name"]:
@@ -585,16 +637,71 @@ def zusammenfassung(raenge: dict) -> tuple[list[str], list[list[str]], list[list
         best, worst = (max(da), min(da)) if hoch_gut and da else (min(da), max(da)) if da else (None, None)
         rows.append([name] + [text(w) if w is not None else "–" for w in werte])
         klassen.append([""] + ["" if w is None or best == worst else "g" if w == best else "r" if w == worst else "" for w in werte])
-    for s in raenge:
+    for s in (s for s in raenge if any(s in c["s"] for c in cols)):   # a suite nothing ran: no row
         von = max((c["s"][s]["von"] for c in cols if s in c["s"]), default=0)
         zeile(f"{SUITE_NAME.get(s, s)} (von {von})", [c["s"][s]["punkte"] if s in c["s"] else None for c in cols], lambda w: f"{w:g}")
     zeile("Zeit", [round(sum(x["zeit_min"] or 0 for x in c["s"].values())) or None for c in cols], lambda w: f"{w:g} min", False)
-    agentisch = [c for c in cols if any(x["zuege"] is not None for x in c["s"].values())]
+    agentisch = [c for c in cols if any(x["agentisch"] for x in c["s"].values())]
     if agentisch:
         zeile("selbst repariert", [sum(x["repariert"] for x in c["s"].values()) if c in agentisch else None for c in cols],
               lambda w: str(w), False)
         klassen[-1] = [""] * len(klassen[-1])   # a repair is neither good nor bad: it says the model checked
     return ["", *(c["name"] for c in cols)], rows, klassen
+
+
+def laeufe_je_spalte(raenge: dict) -> dict:
+    """the runs the tables rank, one entry per model and setting (schluessel): its runs' tasks of every suite"""
+    out: dict = {}
+    for s, rang in raenge.items():
+        for z in rang:
+            e = z["lauf"]
+            c = out.setdefault(schluessel(e), {"lauf": e, "aufgaben": [], "s": {}})
+            c["aufgaben"] += [t for t in e["aufgaben"] if t["suite"] == s]
+            c["s"][s] = z["s"]
+    return out
+
+
+def verbrauch_zeilen(spalten: dict) -> tuple[list[str], list[list[str]], list[tuple[str, int | None, str]]]:
+    """the cost per model and setting over every suite it ran: the table and the chart's bars (tokens per point)"""
+    rows, bars = [], []
+    for c in spalten.values():
+        e = c["lauf"]
+        v = metriken.summe(c["aufgaben"], e.get("modus", "einmal"))
+        rows.append(metriken.zeile((e["modell"], e.get("modus", "einmal"), denken_name(stufe_von(e)), skill_name(e.get("skill"))), v))
+        bars.append((spalte(e), v["je_punkt"], metriken.je_punkt_text(v)))
+    return metriken.KOPF, rows, bars
+
+
+HYPOTHESE = ("Was die Denkstufen zeigen sollen (eine Annahme, die der Lauf prüft, kein Ergebnis): mehr Denken heißt oft "
+             "weniger Irrwege und Nachbesserungen, aber mehr Tokens je Schritt. Ob eine Stufe insgesamt schneller fertig "
+             "wird oder mehr Punkte holt, sagen nur die Zahlen unten, und bei wenigen Proben (n) liegt ein Unterschied "
+             "oft noch in der Streuung.")
+
+
+def denkstufen(spalten: dict, alle_suiten: list[str]) -> list[tuple[str, list[str], list[list[str]]]]:
+    """per model (preset, mode, skill) that ran at two or more thinking levels: one row per level — points per
+    suite, tokens per task, its thinking, model calls, minutes, tokens per point"""
+    gruppen: dict = {}
+    for k, c in spalten.items():
+        gruppen.setdefault((k[0], k[1], k[3], k[4]), []).append(c)
+    ordnung = {None: -1, **{st: i for i, st in enumerate(DENKSTUFEN)}, "an": len(DENKSTUFEN)}
+    out = []
+    for (modell, _, modus, sk), cs in gruppen.items():
+        if len({stufe_von(c["lauf"]) for c in cs}) < 2:
+            continue
+        suiten = [s for s in alle_suiten if any(s in c["s"] for c in cs)]
+        kopf = ["Denken", *(f"{SUITE_NAME.get(s, s)} Punkte" for s in suiten), "Tokens je Aufgabe", "davon Denken Ø",
+                "Züge Ø", "Minuten", "Tokens je Punkt"]
+        rows = []
+        for c in sorted(cs, key=lambda c: ordnung.get(stufe_von(c["lauf"]), 99)):
+            v = metriken.summe(c["aufgaben"], modus)
+            rows.append([denken_name(stufe_von(c["lauf"]))]
+                        + [f"{c['s'][s]['punkte']:g} ± {c['s'][s]['streuung']:g} / {c['s'][s]['von']} (n={c['s'][s]['proben']})"
+                           if s in c["s"] else "–" for s in suiten]
+                        + [metriken.tokens_text(v), metriken.zahl(v["denken"]), metriken.zahl(v["zuege"]),
+                           metriken.zahl(v["minuten"]), metriken.je_punkt_text(v)])
+        out.append((f"{modell} ({modus}" + (f", {sk}" if sk != "–" else "") + ")", kopf, rows))
+    return out
 
 
 STIL = ("<style>:root{color-scheme:light dark;--bg:#fff;--fg:#1a1a1a;--mute:#5f6368;--line:#d0d4d9;--head:#f1f3f5;"
@@ -608,7 +715,7 @@ STIL = ("<style>:root{color-scheme:light dark;--bg:#fff;--fg:#1a1a1a;--mute:#5f6
         "td,th{border:1px solid var(--line);padding:.3em .45em;text-align:left;vertical-align:top;color:var(--fg)}"
         "th{background:var(--head);font-weight:600}.kurz td{text-align:right}.kurz td:first-child{text-align:left}"
         ".g{color:var(--gut);font-weight:600}.r{color:var(--schlecht);font-weight:600}"
-        "details{margin:.6em 0}summary{cursor:pointer;color:var(--mute)}</style>")
+        "details{margin:.6em 0}summary{cursor:pointer;color:var(--mute)}" + metriken.STIL + "</style>")
 
 
 def vergleich(suite: str, say=print) -> str:
@@ -618,6 +725,21 @@ def vergleich(suite: str, say=print) -> str:
     zk, zr, zc = zusammenfassung(raenge)
     if zr and len(zk) > 1:
         md_teile.append("## Auf einen Blick\n\n" + md(zk, zr))
+    spalten = laeufe_je_spalte(raenge)
+    vk, vr, bars = verbrauch_zeilen(spalten)
+    stufen = denkstufen(spalten, list(raenge))
+    vteil, vhtml = [], ""
+    if vr:
+        vteil = ["## Verbrauch (alle Suiten)", md(vk, vr), metriken.FUSSNOTE]
+        vhtml = ("<h2>Verbrauch <small>alle Suiten</small></h2>"
+                 + metriken.balken(bars, "Tokens je Punkt (weniger ist sparsamer)") + htm(vk, vr)
+                 + f"<p class=m>{html.escape(metriken.FUSSNOTE)}</p>")
+    for name, kopf, rows in stufen:
+        vteil += [f"## Denkstufen: {name}", HYPOTHESE, md(kopf, rows)]
+        vhtml += f"<h2>Denkstufen: {html.escape(name)}</h2><p>{html.escape(HYPOTHESE)}</p>" + htm(kopf, rows)
+    md_teile += vteil
+    if vteil:
+        say("\n\n".join(vteil) + "\n")
     for s in gewaehlt(suite):
         rang, alt = tabelle(s, alle)
         kopf = ["#"] + KOPF
@@ -628,6 +750,9 @@ def vergleich(suite: str, say=print) -> str:
             mk, mr = matrix(s, rang)
             teil += [f"### {s}: je Aufgabe", md(mk, mr)]
             hteil += [f"<h3>{html.escape(s)}: je Aufgabe</h3>", htm(mk, mr)]
+            sk, sr, _ = verbrauch_zeilen(laeufe_je_spalte({s: rang}))
+            teil += [f"### {s}: Verbrauch", md(sk, sr)]
+            hteil += [f"<h3>{html.escape(s)}: Verbrauch</h3>", htm(sk, sr)]
         if alt:
             ar = [zellen(z, alt=s) for z in alt]
             teil += [f"### {s}: ältere Versionen (nicht direkt vergleichbar)", md(KOPF, ar)]
@@ -647,7 +772,7 @@ def vergleich(suite: str, say=print) -> str:
     (ablage() / "bericht.html").write_text(
         "<!DOCTYPE html><html lang=de><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
         f"<meta name=color-scheme content='light dark'><title>Modelltest</title>{STIL}"
-        f"<h1>Modelltest — Vergleich <small>{datetime.now():%Y-%m-%d %H:%M}</small></h1>{oben}"
+        f"<h1>Modelltest — Vergleich <small>{datetime.now():%Y-%m-%d %H:%M}</small></h1>{oben}{vhtml}"
         f"<details><summary>Wie gezählt wird</summary><p>{html.escape(ERKLAERUNG)}</p></details>"
         + "".join(html_teile) + "</html>\n")
     say(f"Bericht: {ablage() / 'bericht.md'} und bericht.html")
@@ -738,7 +863,9 @@ def kurz(erg: dict) -> str:
     for s in erg["suiten"]:
         z = summe(erg, s)
         teile.append(f"{s} {z['punkte']:g} ± {z['streuung']:g}/{z['von']}" + (f" ({z['fehler']} Fehler)" if z["fehler"] else ""))
-    return f"{erg['modell']} ({erg.get('modus', 'einmal')}, denken {denken_name(erg['think'])}" + \
+    v = metriken.summe(erg["aufgaben"], erg.get("modus", "einmal"))
+    teile.append(f"Tokens je Aufgabe {metriken.tokens_text(v)}, je Punkt {metriken.je_punkt_text(v)}")
+    return f"{erg['modell']} ({erg.get('modus', 'einmal')}, denken {denken_name(stufe_von(erg))}" + \
         (f", {skill_name(erg['skill'])}" if erg.get("skill") else "") + "): " + ", ".join(teile) + \
         ("" if erg["vollstaendig"] else " — UNVOLLSTÄNDIG" + (f": {erg['abbruch']}" if erg.get("abbruch") else ""))
 
@@ -751,8 +878,9 @@ def main(argv: list[str]) -> int:
     r.add_argument("--suite", choices=SUITEN + ("alle",), default="alle")
     r.add_argument("--modus", choices=("agent", "einmal"), default="agent",
                    help="agent: jede Aufgabe als Karte für den Hermes-Arbeiter (Standard); einmal: eine Anfrage je Aufgabe")
-    r.add_argument("--think", choices=("an", "aus"), default=None,
-                   help="Standard: einmal aus; agent wie die Arbeiter der Spur (nichts hinzugefügt); agentisch nur für llamas Modelle")
+    r.add_argument("--denken", "--think", dest="denken", choices=tuple(DENKSTUFEN), default=None,
+                   help="Denkstufe: llama Denken aus oder an mit Budget (niedrig 1k, mittel 4k, hoch 16k, maximal ohne "
+                        "Grenze), die Claude-Spur --effort low bis max. Standard: einmal aus; agent wie die Spur")
     r.add_argument("--wiederholungen", type=int, default=WIEDERHOLUNGEN, help="Proben je Aufgabe (Standard 3)")
     sk = r.add_mutually_exclusive_group()
     sk.add_argument("--skill", metavar="NAME", help="agentisch: diesen Skill des Leitfadens jedem Arbeiter vorab laden")
@@ -775,7 +903,7 @@ def main(argv: list[str]) -> int:
                 try:
                     skill = {"name": a.skill, "wie": "geladen"} if a.skill else \
                         {"name": a.ohne_skill, "wie": "aus"} if a.ohne_skill else None
-                    erg = lauf(env, m, gewaehlt(a.suite), None if a.think is None else a.think == "an", say=say,
+                    erg = lauf(env, m, gewaehlt(a.suite), a.denken, say=say,
                                n=max(1, a.wiederholungen), modus=a.modus, skill=skill)
                 except Abgelehnt as e:
                     say(f"{m}: {e}")

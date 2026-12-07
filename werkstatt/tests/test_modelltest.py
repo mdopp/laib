@@ -5,7 +5,7 @@ ready, renewed, taken away by a 409), the judge is a stub, and every check is
 shown once with the right answer (full score) and once with a wrong one (less):
 a check that cannot fail is no check. With the image's browser at
 /opt/werkstatt/browser the game check runs on two small pages too."""
-import importlib.util, json, os, re, shutil, sqlite3, subprocess, sys, tempfile, threading, time, unittest
+import importlib.util, json, os, re, shutil, sqlite3, struct, subprocess, sys, tempfile, threading, time, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -255,7 +255,7 @@ class Base(unittest.TestCase):
             os.environ.pop(k, None)
 
     def run_model(self, fake, modell, suiten=("basis",), n=1):
-        return mt.lauf(fake.env, modell, list(suiten), False, say=self.out.append, sleep=lambda s: None, n=n)
+        return mt.lauf(fake.env, modell, list(suiten), "aus", say=self.out.append, sleep=lambda s: None, n=n)
 
     def files(self) -> str:
         return "\n".join(p.read_text(errors="replace") for p in Path(self.dir).rglob("*") if p.is_file() and p.suffix in (".json", ".md", ".html", ".log"))
@@ -273,6 +273,11 @@ class Runs(Base):
         self.assertEqual(erg["preset"]["ctx"], 131072)
         t = erg["aufgaben"][0]
         self.assertEqual((t["served"], t["tokens"]["antwort"], t["tok_s"], t["bewertung"]["wie"]), ("haus-m", 50, 100.0, "maschine"))
+        self.assertEqual((t["tokens"]["prompt"], t["tokens"]["denken"], t["zuege"]), (100, 0, 1))   # no thoughts: 0 thought
+        v = mt.metriken.summe(erg["aufgaben"], "einmal")
+        self.assertEqual((v["tokens"], v["tokens_streuung"], v["je_punkt"], v["decode"], v["prefill"], v["zuege"]),
+                         (150, 0, 150, 100.0, 5000, 1))                    # 26 × 150 tokens for 26 points
+        self.assertEqual((erg["denken"], erg["anfrage"]["denken_extra_tokens"]), ("aus", 0))
         self.assertTrue((Path(self.dir) / t["antwort"]).exists())
         stored = json.loads((Path(self.dir) / "laeufe" / f"{erg['id']}.json").read_text())
         self.assertEqual(stored["aufgaben"][0]["bewertung"]["punkte"], 1.0)
@@ -291,6 +296,25 @@ class Runs(Base):
         self.assertTrue((Path(self.dir) / "antworten" / erg["id"] / "basis-pal-3.md").exists())
         kopf, rows = mt.matrix("basis", mt.tabelle("basis", mt.laeufe())[0])
         self.assertEqual(rows[0][2], "0.67 (0.00–1.00)")
+
+    def test_a_thinking_level_is_thinking_on_with_its_budget_and_room_for_it(self):
+        fake = Fake()
+        erg = mt.lauf(fake.env, "haus-m", ["basis"], "niedrig", say=self.out.append, sleep=lambda s: None, n=1)
+        posts = [c[2] for c in fake.calls if c[0] == "POST" and c[1].endswith("/chat/completions")]
+        a = {x["id"]: x for x in mt.aufgaben("basis")}
+        self.assertTrue(all(b["chat_template_kwargs"] == {"enable_thinking": True} and b["reasoning_budget_tokens"] == 1024
+                            for b in posts))
+        self.assertEqual(posts[0]["max_tokens"], a["pal"]["max_tokens"] + 1024)
+        self.assertEqual((erg["denken"], erg["denkbudget"]), ("niedrig", 1024))
+        self.assertIn("-einmal-denken-niedrig", erg["id"])
+        mt.lauf(fake.env, "haus-m", ["basis"], "maximal", say=self.out.append, sleep=lambda s: None, n=1)
+        posts = [c[2] for c in fake.calls if c[0] == "POST" and c[1].endswith("/chat/completions")][26:]
+        self.assertFalse(any("reasoning_budget_tokens" in b for b in posts))                 # maximal: no budget
+        self.assertEqual(posts[0]["max_tokens"], a["pal"]["max_tokens"] + mt.DENKEN_OFFEN)
+        p = subprocess.run([sys.executable, str(MT / "modelltest.py"), "run", "haus-m", "--think", "hoch", "--suite", "gibt-es-nicht"],
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 2)                                  # --think is --denken, with the levels
+        self.assertNotIn("--think: invalid choice", p.stderr)
 
     def test_the_lease_is_taken_waited_for_renewed_and_given_back(self):
         fake = Fake(renew_after=1, prepare_gets=2, delay=0.12)
@@ -497,7 +521,7 @@ class Agent(Base):
         self.assertEqual(mt.summe(erg, "basis")["offen"], 0)
 
     def frame_lauf(self, **kw):
-        erg = mt.lauf(self.fake.env, "haus-m", ["basis"], kw.pop("think", None), say=self.out.append, sleep=time.sleep, n=1,
+        erg = mt.lauf(self.fake.env, "haus-m", ["basis"], kw.pop("denken", None), say=self.out.append, sleep=time.sleep, n=1,
                       modus="agent", **kw)
         t = erg["aufgaben"][0]
         self.assertIsNone(t.get("fehler"), self.log(t))
@@ -529,16 +553,27 @@ class Agent(Base):
             self.assertIn(zeile, bericht)
 
     def test_thinking_reaches_every_request_of_the_worker_and_is_recorded(self):
-        erg, _, _, cfg = self.frame_lauf(think=True)
+        erg, _, _, cfg = self.frame_lauf(denken="maximal")
         self.assertNotIn("extra_body", cfg)
-        self.assertEqual(erg["think"], True)
-        self.assertIn("-agent-denken", erg["id"])
+        self.assertEqual((erg["think"], erg["denken"], erg["denkbudget"]), (True, "maximal", -1))
+        self.assertIn("-agent-denken-maximal", erg["id"])
         self.assertIn("keine Antwort des Modells enthielt Gedanken", erg["aufgaben"][0].get("hinweis", ""))
         self.assertTrue(all(b.get("chat_template_kwargs") == {"enable_thinking": True} for b in self.reqs), self.reqs[0].keys())
-        self.frame_lauf()   # without --think nothing is sent: the preset decides
-        self.assertFalse(any("chat_template_kwargs" in b for b in self.reqs))
-        self.frame_lauf(think=False)
-        self.assertTrue(all(b.get("chat_template_kwargs") == {"enable_thinking": False} for b in self.reqs))
+        self.assertFalse(any("reasoning_budget_tokens" in b for b in self.reqs))     # maximal: no budget
+        erg, _, _, _ = self.frame_lauf(denken="mittel")   # a level is thinking on with its budget, on every request
+        self.assertTrue(all(b.get("chat_template_kwargs") == {"enable_thinking": True} and b.get("reasoning_budget_tokens") == 4096
+                            for b in self.reqs), self.reqs[0].keys())
+        self.assertEqual((erg["denken"], erg["denkbudget"]), ("mittel", 4096))
+        self.frame_lauf()   # without --denken nothing is sent: the preset decides
+        self.assertFalse(any("chat_template_kwargs" in b or "reasoning_budget_tokens" in b for b in self.reqs))
+        self.frame_lauf(denken="aus")
+        self.assertTrue(all(b.get("chat_template_kwargs") == {"enable_thinking": False} and "reasoning_budget_tokens" not in b
+                            for b in self.reqs))
+        mt.vergleich("basis", say=self.out.append)                       # each level its own row, and side by side
+        bericht = (Path(self.dir) / "bericht.md").read_text()
+        self.assertIn("## Denkstufen: haus-m (agent)", bericht)
+        for st in ("| maximal |", "| mittel |", "| aus |", "| wie die Arbeiter |"):
+            self.assertIn(st, bericht)
 
     def test_a_lane_that_never_takes_the_card_is_an_error_not_a_wrong_answer(self):
         self.stop.set()
@@ -582,12 +617,36 @@ class Sitzung(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             a = mt.agent.sitzung.auszug(self.db(Path(d)), "s1")
         self.assertEqual(a, {"skills_gelesen": ["am-i-right-and-am-i-done", "a-probe-that-cannot-fail-is-not-a-check"],
-                             "gedacht": 2, "zuege": 7, "werkzeuge": 4, "tokens": {"prompt": 12000, "antwort": 500},
+                             "gedacht": 2, "zuege": 7, "werkzeuge": 4,
+                             # this state.db has no reasoning or cache column, and the worker thought: unknown, not 0
+                             "tokens": {"prompt": 12000, "antwort": 500, "denken": None, "cache": None},
                              "served": "haus-m", "max_zuege": 90, "verdichtet": 1, "arbeit_s": 130.5,
                              "blick": "modelltest/suiten"})
         self.assertNotIn("Ich lese", json.dumps(a))
         gelesen, warum = mt.agent.sitzung_qwen({"sitzung_auszug": json.loads(json.dumps(a))})   # through the board's JSON
         self.assertEqual((gelesen, warum), (a, None))
+
+    def test_thinking_and_cache_tokens_where_hermes_counts_them_and_unknown_where_llama_does_not(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self.db(Path(d))
+            c = sqlite3.connect(p)
+            c.executescript("ALTER TABLE sessions ADD COLUMN reasoning_tokens INTEGER; ALTER TABLE sessions ADD COLUMN cache_read_tokens INTEGER;"
+                            "UPDATE sessions SET reasoning_tokens = 0, cache_read_tokens = 700;")
+            c.commit()
+            self.assertEqual(mt.agent.sitzung.auszug(p, "s1")["tokens"], {"prompt": 12000, "antwort": 500, "denken": None, "cache": 1400})
+            c.execute("UPDATE sessions SET reasoning_tokens = 150")
+            c.commit()
+            self.assertEqual(mt.agent.sitzung.auszug(p, "s1")["tokens"]["denken"], 300)    # counted: counted
+            c.execute("UPDATE sessions SET reasoning_tokens = 0")
+            c.execute("UPDATE messages SET reasoning = NULL, reasoning_content = NULL")
+            c.commit()
+            c.close()
+            a = mt.agent.sitzung.auszug(p, "s1")
+        self.assertEqual((a["gedacht"], a["tokens"]["denken"]), (0, 0))                     # no thoughts: 0 is measured
+        gelesen, warum = mt.agent.sitzung_qwen({"sitzung_auszug": a})
+        self.assertEqual((gelesen["tokens"], warum), (a["tokens"], None))
+        _, warum = mt.agent.sitzung_qwen({"sitzung_auszug": dict(a, tokens=dict(a["tokens"], denken="viel"))})
+        self.assertIn("erwartete Form", warum)
 
     def test_anything_unreadable_is_unknown_never_an_exception(self):
         with tempfile.TemporaryDirectory() as d:
@@ -629,9 +688,12 @@ class AgentOhneBrett(Base):
         with self.assertRaises(mt.Abgelehnt) as e:
             mt.lauf(fake.env, "haus-m", ["basis"], None, say=self.out.append, n=1, modus="agent")
         self.assertIn("64000", str(e.exception))
-        with self.assertRaises(mt.Abgelehnt) as e:   # the Claude lane thinks as Claude Code does
-            mt.lauf(fake.env, "claude", ["basis"], True, say=self.out.append, n=1, modus="agent")
-        self.assertIn("--think", str(e.exception))
+        with self.assertRaises(mt.Abgelehnt) as e:   # Claude Code has no level without thinking
+            mt.lauf(fake.env, "claude", ["basis"], "aus", say=self.out.append, n=1, modus="agent")
+        self.assertIn("nicht aus", str(e.exception))
+        with self.assertRaises(mt.Abgelehnt) as e:
+            mt.lauf(fake.env, "haus-m", ["basis"], "sehr", say=self.out.append, n=1, modus="agent")
+        self.assertIn("gibt es nicht", str(e.exception))
         self.assertFalse(list(Path(self.dir).rglob("*.json")))
 
     def test_a_skill_ab_is_agentic_on_llamas_lane_with_a_skill_the_guide_has(self):
@@ -642,7 +704,7 @@ class AgentOhneBrett(Base):
                 ("claude-sonnet", "agent", {"name": name, "wie": "aus"}, "nicht für die Claude-Spur"),
                 ("gross-m", "agent", {"name": "gibt-es-nicht", "wie": "aus"}, name)):   # the refusal names what there is
             with self.assertRaises(mt.Abgelehnt) as e:
-                mt.lauf(fake.env, modell, ["basis"], None if modus == "agent" else False, say=self.out.append, n=1,
+                mt.lauf(fake.env, modell, ["basis"], None if modus == "agent" else "aus", say=self.out.append, n=1,
                         modus=modus, skill=skill)
             self.assertIn(satz, str(e.exception))
         self.assertFalse(list(Path(self.dir).rglob("*.json")))
@@ -716,16 +778,21 @@ class AgentClaude(Base):
         (brett / "board.json").write_text("{}")
         os.environ["WERKSTATT_MODELLTEST_TAKT"] = "0"
         self.addCleanup(os.environ.pop, "WERKSTATT_MODELLTEST_TAKT", None)
-        self.created, self.answered = [], {}
+        self.created, self.answered, self.meta, self.rahmen = [], {}, {}, []
         test = self
 
         def hermes(brett_, args, check=True, timeout=120):
             if args[0] == "create":
                 test.created.append(args)
+                ws = args[args.index("--workspace") + 1].removeprefix("dir:")
+                f = Path(ws + ".rahmen.json")
+                test.rahmen.append(json.loads(f.read_text()) if f.exists() else None)
+                if test.meta:
+                    (Path(ws) / "loesung.py").write_text(BASIS["pal"] + "\n")   # the lane solved it
                 return json.dumps({"id": "t_%d" % len(test.created)})
             if args[0] == "show":
                 run = {"started_at": 1, "ended_at": 2, "outcome": "completed",
-                       "metadata": {"sitzung": "s", "modell": test.answered.get(brett_.modell)}}
+                       "metadata": {"sitzung": "s", "modell": test.answered.get(brett_.modell), **test.meta}}
                 return json.dumps({"task": {"status": "done"}, "runs": [run], "comments": []})
             return ""
         for name, val in (("hermes", hermes),):
@@ -759,6 +826,32 @@ class AgentClaude(Base):
         for modell in ("claude", "claude-sonnet", "claude-opus"):
             self.assertRegex(text, r"\| \d \| %s \| [^|]+ \| agent \|" % re.escape(modell))
 
+    def test_the_lanes_tokens_and_effort_are_recorded_and_a_run_without_them_is_unknown_not_zero(self):
+        self.answered = {"claude-opus": "claude-opus-5-5"}
+        alt = self.run_claude("claude-opus")                              # a lane that reports no usage (before this)
+        self.assertNotIn("tokens", alt["aufgaben"][0])
+        self.assertIsNone(self.rahmen[-1])                                # no level: no frame
+        self.meta = {"verbrauch": {"prompt": 40000, "antwort": 3000, "denken": 2000, "cache": 30000, "zuege": 6,
+                                   "kosten_usd": 0.4}, "aufwand": "high"}
+        erg = mt.lauf({}, "claude-opus", ["basis"], "hoch", say=self.out.append, sleep=lambda s: None, n=1, modus="agent")
+        self.assertEqual(self.rahmen[-1], {"aufwand": "high"})            # the lane's --effort, beside the folder
+        self.assertEqual((erg["denken"], erg["aufwand"], erg["denkbudget"]), ("hoch", "high", None))
+        t = erg["aufgaben"][0]
+        self.assertEqual((t["tokens"], t["zuege"], t["aufwand"]), (
+            {"prompt": 40000, "antwort": 3000, "denken": 2000, "cache": 30000}, 6, "high"))
+        self.assertNotIn("hinweis", t)
+        self.meta = {"verbrauch": self.meta["verbrauch"]}                  # an older lane: the level is not belegt
+        t = mt.lauf({}, "claude-opus", ["basis"], "mittel", say=self.out.append, sleep=lambda s: None, n=1, modus="agent")["aufgaben"][0]
+        self.assertIn("--effort medium", t["hinweis"])
+        text = mt.vergleich("basis", say=self.out.append)
+        zeilen = {z.split("|")[3].strip(): z for z in text.splitlines()
+                  if z.startswith("| claude-opus | agent |") and "Tokens" not in z}
+        self.assertIn("43 000 ± 0", zeilen["hoch"])                  # tokens per task
+        self.assertIn("| 43 000 |", zeilen["hoch"])                  # per point (the stub solution scores 1)
+        self.assertRegex(zeilen["wie die Arbeiter"], r"\| – \| – \| – \| – \| – \| – \| – \|")   # unknown, never 0
+        self.assertIn("„–“ heißt nicht gemessen, nie 0", text)
+        self.assertIn("## Denkstufen: claude-opus (agent)", text)
+
     def test_another_claude_answering_is_an_error(self):
         self.answered = {"claude-opus": "claude-sonnet-5-5"}
         t = self.run_claude("claude-opus")["aufgaben"][0]
@@ -767,7 +860,7 @@ class AgentClaude(Base):
     def test_a_claude_model_is_refused_one_request_at_a_time(self):
         mt.katalog = lambda env: [{"id": "haus-m"}]   # one request each goes to llama, which has no Claude
         with self.assertRaises(mt.Abgelehnt) as e:
-            mt.lauf({}, "claude-sonnet", ["basis"], False, say=self.out.append, n=1, modus="einmal")
+            mt.lauf({}, "claude-sonnet", ["basis"], "aus", say=self.out.append, n=1, modus="einmal")
         self.assertIn("nur agentisch", str(e.exception))
 
 
@@ -1034,9 +1127,11 @@ class Comparison(Base):
     def test_the_report_reads_in_dark_and_light_with_a_summary_on_top(self):
         a = self.run_model(Fake(), "haus-m")
         b = json.loads(json.dumps(a))
-        b.update(id="b", skill={"name": "am-i-right-and-am-i-done", "wie": "aus"}, modus="agent", think=None)
+        b.update(id="b", skill={"name": "am-i-right-and-am-i-done", "wie": "aus"}, modus="agent", think=None, denken=None)
         for t in b["aufgaben"]:
             t.update(zeit_s=60, selbst_repariert=t["id"] == "pal", pruefungen=1, zuege=3)
+            for k in ("tokens", "gen_ms", "prompt_ms", "tok_s", "prefill_tok_s"):   # a run from before the tokens
+                t.pop(k, None)
         b["aufgaben"][0]["bewertung"]["punkte"] = 0.0
         mt.schreiben(Path(self.dir) / "laeufe" / "b.json", b)
         mt.vergleich("basis", say=self.out.append)
@@ -1052,9 +1147,125 @@ class Comparison(Base):
         self.assertIn("selbst repariert", oben)
         self.assertIn("<td>26 min</td>", oben)               # 26 cards of a minute
         self.assertLess(h.index("Auf einen Blick"), h.index("basis: je Aufgabe"), "the details went above the summary")
+        verbrauch = h[h.index("<h2>Verbrauch"):h.index("Suite basis")]
+        self.assertIn("Tokens je Punkt", verbrauch)
+        self.assertRegex(verbrauch, r"haus-m \(einmal\)</span><span class=bw><svg[^>]*><rect width='100.0'")   # the one bar
+        self.assertIn("haus-m (agent, ohne am-i-right-and-am-i-done)</span><span class=bw><span class=m>– nicht gemessen", verbrauch)
+        alt = verbrauch[verbrauch.index("<td>ohne am-i-right-and-am-i-done</td>"):]
+        self.assertTrue(alt.startswith("<td>ohne am-i-right-and-am-i-done</td>" + "<td>–</td>" * 6 + "<td>3</td><td>26</td>"),
+                        "an old run's unknown tokens became 0")
+        self.assertIn("<td>aus</td><td>–</td><td>150 ± 0</td><td>50</td><td>0</td><td>150</td>", verbrauch)   # 0 thought: measured
+        self.assertIn("nicht gemessen, nie 0", verbrauch)
         for farbe in re.findall(r"#[0-9a-fA-F]{3,6}\b", h.split("@media")[0].split("<style>")[1]):
             self.assertIn(farbe, mt.STIL)   # every colour a variable of the two schemes, none in the tables
         self.assertNotRegex(h.split("</style>")[1], r"#[0-9a-fA-F]{3,6}\b|style=")
+
+
+def gguf(pfad: Path, meta: dict, tensoren: list[tuple[str, int]], align: int = 32):
+    """a GGUF with this header and tensors of these sizes (a sparse file: the weights are holes)"""
+    def text(t):
+        b = t.encode()
+        return struct.pack("<Q", len(b)) + b
+
+    def wert(v):
+        if isinstance(v, bool):
+            return struct.pack("<I?", 7, v)
+        if isinstance(v, int):
+            return struct.pack("<II", 4, v)
+        if isinstance(v, str):
+            return struct.pack("<I", 8) + text(v)
+        if isinstance(v, list):
+            et = 7 if isinstance(v[0], bool) else 8 if isinstance(v[0], str) else 4
+            return struct.pack("<IIQ", 9, et, len(v)) + b"".join(
+                text(x) if et == 8 else struct.pack("<?" if et == 7 else "<I", x) for x in v)
+        raise TypeError(v)
+    kopf = b"GGUF" + struct.pack("<IQQ", 3, len(tensoren), len(meta))
+    kopf += b"".join(text(k) + wert(v) for k, v in meta.items())
+    off = 0
+    for name, n in tensoren:
+        kopf += text(name) + struct.pack("<IQIQ", 1, n, 0, off)
+        off += (n + align - 1) // align * align
+    start = (len(kopf) + align - 1) // align * align
+    with open(pfad, "wb") as f:
+        f.write(kopf)
+        f.truncate(start + off)
+
+
+class Passt(unittest.TestCase):
+    """passt.py (the skill modell-pruefen, step a): does a model fit the 16 GB card, from its GGUF header only"""
+    MB = 1 << 20
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("passt", MT / "passt.py")
+        self.p = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.p)
+        self.d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.d, True)
+        meta = {"general.architecture": "testmoe", "testmoe.block_count": 4, "testmoe.attention.head_count": 8,
+                "testmoe.attention.head_count_kv": 2, "testmoe.attention.key_length": 128, "testmoe.attention.value_length": 128,
+                "testmoe.attention.recurrent_layers": [True, False, True, False], "tokenizer.ggml.tokens": ["a", "b"]}
+        tensoren = [("token_embd.weight", 32 * self.MB), ("output.weight", 128 * self.MB)] + \
+            [(f"blk.{i}.ffn_{w}_exps.weight", (16 + 8 * i) * self.MB) for i in range(4) for w in ("up", "down")]
+        gguf(self.d / "m.gguf", meta, tensoren)
+
+    def lauf(self, *args):
+        p = subprocess.run([sys.executable, str(MT / "passt.py"), *args, "--json"], capture_output=True, text=True, timeout=60)
+        return p.returncode, (json.loads(p.stdout) if p.stdout.strip() else p.stderr)
+
+    def test_experts_of_the_first_layers_go_to_ram_until_the_rest_fits_and_a_model_too_big_says_so(self):
+        gb = lambda mb: str(mb / 1024)   # noqa: E731
+        kv_mb = 2 * 2 * 256 * 34 / 32 * 4096 / self.MB   # two attention layers of four, q8_0, 4096 tokens
+        code, r = self.lauf("--lokal", str(self.d / "m.gguf"), "--ctx", "4096", "--reserve", "0", "--vram", gb(128 + 224 + kv_mb + 1))
+        self.assertEqual((code, r["passt"], r["n_cpu_moe"], r["kv_lagen"]), (0, True, 0, 2), r)   # everything on the card
+        self.assertAlmostEqual(r["kv_gb"], kv_mb / 1024, places=2)
+        code, r = self.lauf("--lokal", str(self.d / "m.gguf"), "--ctx", "4096", "--reserve", "0", "--vram", gb(128 + 100 + kv_mb + 1))
+        # layers' experts 32, 48, 64, 80 MB: two layers in RAM leave 128 + 144 — too much; three leave 128 + 80
+        self.assertEqual((code, r["n_cpu_moe"]), (0, 3), r)
+        self.assertAlmostEqual(r["im_ram_gb"], (32 + 32 + 48 + 64) / 1024, places=2)     # with the token embedding
+        self.assertAlmostEqual(r["auf_karte_gb"], (128 + 80) / 1024, places=2)
+        code, r = self.lauf("--lokal", str(self.d / "m.gguf"), "--ctx", "4096", "--reserve", "0", "--vram", gb(100))
+        self.assertEqual((code, r["passt"], r["n_cpu_moe"]), (1, False, None), r)          # not even with all experts out
+        self.assertIn("kein Laden", r["nicht_belegt"])
+
+    def test_the_hub_is_read_by_range_and_never_whole_and_an_unreadable_file_is_exit_3(self):
+        groesse = (self.d / "m.gguf").stat().st_size
+        gelesen = []
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+
+            def do_GET(self):
+                m = re.match(r"bytes=(\d+)-(\d+)", self.headers.get("Range", ""))
+                if not m or not self.path.endswith("/resolve/main/m.gguf"):
+                    self.send_response(404); self.end_headers(); return
+                a, b = int(m.group(1)), min(int(m.group(2)), groesse - 1)
+                with open(Path(tmp) / "m.gguf", "rb") as f:
+                    f.seek(a)
+                    data = f.read(b - a + 1)
+                gelesen.append(len(data))
+                self.send_response(206)
+                self.send_header("Content-Range", f"bytes {a}-{b}/{groesse}")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+        tmp = str(self.d)
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        alt = os.environ.get("HF_ENDPOINT")
+        os.environ["HF_ENDPOINT"] = f"http://127.0.0.1:{srv.server_address[1]}"
+        self.addCleanup(lambda: os.environ.pop("HF_ENDPOINT") if alt is None else os.environ.update(HF_ENDPOINT=alt))
+        code, r = self.lauf("org/modell", "m.gguf", "--ctx", "4096")
+        self.assertEqual(code, 0, r)
+        self.assertEqual(r["gewichte_gb"], round((32 + 128 + 2 * (16 + 24 + 32 + 40)) / 1024, 2))
+        self.assertLess(sum(gelesen), 8 * self.MB, "more than the header was read")
+        code, err = self.lauf("org/modell", "fehlt.gguf")
+        self.assertEqual(code, 3)
+        self.assertIn("nicht lesbar", err)
+        (self.d / "kaputt.gguf").write_bytes(b"nope" * 100)
+        code, err = self.lauf("--lokal", str(self.d / "kaputt.gguf"))
+        self.assertEqual((code, "keine GGUF-Datei" in err), (3, True))
+        self.assertEqual(self.p.shards("UD/x-00001-of-00002.gguf"), ["UD/x-00001-of-00002.gguf", "UD/x-00002-of-00002.gguf"])
 
 
 if __name__ == "__main__":

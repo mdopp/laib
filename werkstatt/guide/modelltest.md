@@ -4,13 +4,18 @@ The box's local models, tested the same way any time and compared (owner
 2026-12-05: „Baue die Tests für die Modelle bitte so, dass wir diese
 jederzeit mit anderen Modellen wiederholen können und die Ergebnisse
 verglichen werden können.“). It lives in the Werkstatt, not in Laib, and
-changes nothing on the box.
+changes nothing on the box. To bring in a new model, follow the skill
+`modell-pruefen` (`guide/skills/modell-pruefen/`): it finds the quant that
+fits, stops for the owner's yes on the preset, runs these tests and writes
+the report.
 
 ```
 werkstatt modelltest run qwen4-35b-a3b gemma-4-12b --suite alle       # agentic, as cards
 werkstatt modelltest run claude --suite schwer --wiederholungen 1      # the Claude lane as a reference
 werkstatt modelltest run claude-sonnet claude-opus --suite schwer        # Sonnet and Opus as references
-werkstatt modelltest run qwen4-35b-a3b --modus einmal --think an       # one request per task
+werkstatt modelltest run qwen4-35b-a3b --modus einmal --denken mittel  # one request per task
+werkstatt modelltest run qwen4-35b-a3b --suite schwer --denken hoch     # a thinking level, agentically
+python3 /opt/werkstatt/modelltest/passt.py <repo> <datei> --ctx 98304   # does it fit the card? (GGUF header only)
 werkstatt modelltest run qwen4-35b-a3b --suite schwer --skill am-i-right-and-am-i-done      # A/B of a skill: loaded …
 werkstatt modelltest run qwen4-35b-a3b --suite schwer --ohne-skill am-i-right-and-am-i-done # … and taken away
 werkstatt modelltest vergleich                 # table on screen, bericht.md + bericht.html
@@ -81,28 +86,37 @@ instead (2026-12-06: Gemma wrote into a folder literally named
 `$HERMES_KANBAN_WORKSPACE`); `bewerten <lauf>` applies this to a stored
 run too. Only a lane's error stays an error.
 
-**A skill's effect, and thinking** (llama's models, agentically). Without
+**A skill's effect, and the thinking level** (agentically). Without
 a flag the worker is offered every guide skill (Hermes' skill index) and
 decides itself whether to open one; the run records which it opened
 (`skills_gelesen`; on 2026-12-06 no worker opened any, and Hermes'
 index tells a one-shot worker not to load general process skills). `--skill <name>`
 puts the skill on every card (Hermes' own `--skill`), preloaded into the
 worker's prompt; `--ohne-skill <name>` takes it away: not in the index,
-refused when asked for. `--think an|aus` sends llama
-`chat_template_kwargs.enable_thinking` with every request of the worker;
+refused when asked for. `--denken aus|niedrig|mittel|hoch|maximal` (`--think`
+is the same option; owner 2026-12-06: „unterschiedliche Denkstufen“) sends
+llama `chat_template_kwargs.enable_thinking` (off for `aus`, on otherwise)
+and, for niedrig, mittel and hoch, a budget of 1024, 4096 or 16384
+thinking tokens per answer (`reasoning_budget_tokens`, per request in
+llama.cpp b12973; `maximal` sets none) with every request of the worker;
 the run records how many answers carried thoughts (`gedacht`) and says so
 when thinking was on and none did (a preset with `--reasoning off` may
-ignore it). Taking away and thinking are the card's frame,
+ignore it). On the Claude lane the level is Claude Code's `--effort`
+(niedrig low, mittel medium, hoch high, maximal max; `aus` does not exist
+there and is refused): the frame names it, claudelane.py passes it and
+records it as the run's `aufwand`; a lane that does not report it leaves a
+`hinweis` that the level is not established. Taking away and thinking are the card's frame,
 `<folder>.rahmen.json` beside the card's folder (the worker does not see
 it): werkstatt-brett-arbeiter renders it into the lane's config before
 that worker and renders the config without it after, so the next card
 gets the lane as it is. Each setting is recorded (`skill`, `think`) and is
 its own row and its own column. Not for the Claude lane, not with
-`--modus einmal`.
+`--modus einmal` (there the level goes into the one request).
 
 **einmal**: one request per task to llama's OpenAI API, the answer scored
-as it is (temperature 0.3, seeds 42, 43, …). `--think an|aus` switches
-the model's thinking per request (agentically the lane decides). A model
+as it is (temperature 0.3, seeds 42, 43, …). `--denken` sets the level per
+request (default `aus`; a level's budget is added to the answer's
+`max_tokens`, `maximal` gets 32768 more). A model
 that is not the household's gets the GPU lease as holder `modelltest`,
 renewed while it runs and given back at the end, also on an error or
 Ctrl-C.
@@ -136,6 +150,35 @@ task, the owner's reference and a rubric (must / must not); the model's
 own names in the answer become „Modell A“; the verdict and its reasons are
 stored. A judge that answers out of form leaves the answer „offen“, never
 zero.
+
+## What a task cost (tokens, time, speed)
+
+Per task and sample the run records, where they were measured
+(`metriken.py`): prompt tokens, completion tokens (the thinking is part of
+them), thinking tokens, prompt tokens from the cache, model calls
+(`zuege`), wall time, and llama's prefill and decode tok/s. Where each
+comes from: one-shot, llama's own `usage` and `timings`; agentically on
+llama's lane, the worker's Hermes session (`sitzung.py`: tokens and calls
+over every request; Hermes keeps no timings per request, so no tok/s); on
+the Claude lane, Claude Code's result (`claudelane.py` `verbrauch`: input
+with cache read and written, output, thinking, turns, cost). llama counts
+no thinking tokens apart (b12973's `usage` has no such field): with
+thoughts the thinking is unknown, without thoughts it is 0. **What was
+not measured is `–`, never 0** — runs from before the tokens, a lane that
+did not report them — and the report says so under the table.
+
+`vergleich` shows per model and setting: tokens per task (mean ± spread),
+of them answer and thinking, tokens per point (the tokens of the measured,
+scored samples over their points; „kein Punkt“ when they scored none),
+prefill and decode tok/s, model calls and minutes — over all suites
+(`Verbrauch`) and per suite. `bericht.html` draws tokens per point as
+bars. A model run at two or more thinking levels gets a table of its own
+(`Denkstufen`): points per suite with n, tokens, thinking, calls, minutes,
+tokens per point, side by side. What it is to show is a hypothesis, said
+as one: more thinking often means fewer wrong turns and repairs but more
+tokens per step; whether a level ends faster or scores more is what the
+run shows, and with few samples a difference often lies within the
+spread.
 
 ## What a result says
 

@@ -77,6 +77,11 @@ What carries the design:
     (the CLI's aliases, the latest of each, never a dated id); any other
     value runs the default. Which model answered is the run's `modell`
     (the stream's init message), so a model test can say what it measured.
+    A model test's card may name its thinking level beside its folder
+    (`<folder>.rahmen.json`, `aufwand`): Claude Code's `--effort` (low …
+    max), recorded as the run's `aufwand`. Every run also writes what it
+    used (`verbrauch`: tokens in with the cache, out, thinking, turns, cost,
+    from Claude Code's result), so a model test can count tokens per point.
 
   THE BRIEF IS THE TASK. A card's body is its brief (Was · Fertig, wenn …
     · Grenzen), written in the Besprechung with the household model; its
@@ -98,6 +103,7 @@ import os
 import re
 import signal
 import sqlite3
+import stat
 import subprocess
 import sys
 import tempfile
@@ -108,6 +114,7 @@ from pathlib import Path
 LANE = "claude"
 # a card's model → `claude -p --model`; None: Claude Code's default (laib ADR 0038, owner 2026-12-06)
 MODELLE = {"claude": None, "claude-sonnet": "sonnet", "claude-opus": "opus"}
+AUFWAND = ("low", "medium", "high", "xhigh", "max")   # Claude Code's --effort, a model test's thinking level
 PROFILE_ENV = "HERMES_PROFILE_NAME"  # the board's author of the runner's comments and blocks
 SCHEMA = {
     "type": "object",
@@ -414,11 +421,14 @@ def claude_env(cfg: dict, card: str) -> dict:
     return env
 
 
-def claude_argv(cfg: dict, session: str, resume: bool, attachments: str | None, model: str | None = None) -> list[str]:
+def claude_argv(cfg: dict, session: str, resume: bool, attachments: str | None, model: str | None = None,
+                effort: str | None = None) -> list[str]:
     argv = [cfg["claude"], "-p", "--output-format", "stream-json", "--verbose",
             "--json-schema", json.dumps(SCHEMA)]
     if MODELLE.get(model or ""):
         argv += ["--model", MODELLE[model]]
+    if effort in AUFWAND:
+        argv += ["--effort", effort]
     argv += ["--resume", session] if resume else ["--session-id", session]
     # PERMISSION_MODE (#898) is the owner's: bypass runs every command; default
     # lets Claude edit in the workspace, and what it was refused is said on the card
@@ -459,6 +469,42 @@ def read_stream(path: str) -> tuple[dict | None, str | None, str, str]:
     return result, compacted, session, model
 
 
+def verbrauch(result: dict | None) -> dict | None:
+    """What the whole run used, from Claude Code's result (its modelUsage, every model of the run summed):
+    input with the cache read and written (prompt), output with the thinking in it (antwort), the thinking,
+    the cache read, turns, cost. None when the run gave no result: unknown, never 0 (werkstatt modelltest)."""
+    usage = (result or {}).get("modelUsage")
+    modelle = [m for m in (usage.values() if isinstance(usage, dict) else []) if isinstance(m, dict)
+               and isinstance(m.get("outputTokens"), int)]
+    if not modelle:   # a result without counts says nothing: not 0
+        return None
+    n = lambda k: sum(int(m.get(k) or 0) for m in modelle)   # noqa: E731
+    denken = [m["thinkingTokens"] for m in modelle if isinstance(m.get("thinkingTokens"), int)]
+    return {"prompt": n("inputTokens") + n("cacheReadInputTokens") + n("cacheCreationInputTokens"),
+            "antwort": n("outputTokens"), "denken": sum(denken) if denken else None, "cache": n("cacheReadInputTokens"),
+            "zuege": result.get("num_turns") if isinstance(result.get("num_turns"), int) else None,
+            "kosten_usd": result.get("total_cost_usd") if isinstance(result.get("total_cost_usd"), (int, float)) else None}
+
+
+def rahmen_aufwand(cfg: dict, workspace: str) -> str | None:
+    """A model test's card names its thinking level beside its folder (`<folder>.rahmen.json`, werkstatt
+    modelltest agent.py): Claude Code's --effort. Only in the model test's folder, only a regular file (the
+    board is the workers' to write: a link is not followed), only one of AUFWAND; anything else: none."""
+    if not workspace or not inside(workspace, cfg["roots"][1:]):
+        return None
+    try:
+        fd = os.open(workspace.rstrip("/") + ".rahmen.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None
+    with os.fdopen(fd, "rb") as f:
+        try:
+            r = json.loads(f.read(4096) or b"{}") if stat.S_ISREG(os.fstat(f.fileno()).st_mode) else {}
+        except ValueError:
+            return None
+    a = r.get("aufwand") if isinstance(r, dict) else None
+    return a if a in AUFWAND else None
+
+
 def kontext(result: dict | None, compacted: str | None) -> dict:
     """Tokens in the window at the run's last model call, the window, the compaction."""
     usage = (result or {}).get("usage") or {}
@@ -471,14 +517,14 @@ def kontext(result: dict | None, compacted: str | None) -> dict:
 
 def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, session: str, resume: bool,
                attachments: str | None, budget: float, model: str | None = None,
-               stand: Stand | None = None) -> tuple[dict | None, str | None, str, str, bool, int]:
+               stand: Stand | None = None, effort: str | None = None) -> tuple[dict | None, str | None, str, str, bool, int]:
     """Claude Code in the card's workspace, the heartbeat and the live line beside it, killed when the budget is spent."""
     stand = stand or Stand()
     with tempfile.TemporaryDirectory(prefix="claudelane-") as tmp:
         out = os.path.join(tmp, "stream.jsonl")
         with open(out, "w", encoding="utf-8") as sink:
             try:
-                p = subprocess.Popen(claude_argv(cfg, session, resume, attachments, model), cwd=workspace,
+                p = subprocess.Popen(claude_argv(cfg, session, resume, attachments, model, effort), cwd=workspace,
                                      env=claude_env(cfg, card), stdin=subprocess.PIPE, stdout=sink,
                                      stderr=subprocess.DEVNULL, text=True, start_new_session=True)
             except OSError as e:
@@ -657,9 +703,10 @@ def work(cfg: dict, task: dict) -> str:
     session = session or str(uuid.uuid4())
     prompt = prompt_for(cfg, card, show, resume, since, attachments)
     model = (show.get("task") or {}).get("model_override")
+    effort = rahmen_aufwand(cfg, workspace)
     start, stand = time.monotonic(), Stand()
     result, compacted, session, answered, timed_out, rc = run_claude(cfg, card, run, workspace, prompt, session, resume,
-                                                                     attachments, cfg["max_run_s"], model, stand)
+                                                                     attachments, cfg["max_run_s"], model, stand, effort)
     if resume and not timed_out and (result is None or result.get("subtype") != "success"):
         # the session did not resume (gone with a restored home, or it broke):
         # the card's whole context in a new one, in what is left of the run
@@ -667,8 +714,10 @@ def work(cfg: dict, task: dict) -> str:
         session = str(uuid.uuid4())
         prompt = prompt_for(cfg, card, show, False, 0, attachments)
         result, compacted, session, answered, timed_out, rc = run_claude(
-            cfg, card, run, workspace, prompt, session, False, attachments, cfg["max_run_s"] - (time.monotonic() - start), model, stand)
-    meta = {"kontext": kontext(result, compacted), "sitzung": session, "arbeiter": LANE, "modell": answered or None}
+            cfg, card, run, workspace, prompt, session, False, attachments, cfg["max_run_s"] - (time.monotonic() - start), model, stand,
+            effort)
+    meta = {"kontext": kontext(result, compacted), "sitzung": session, "arbeiter": LANE, "modell": answered or None,
+            "verbrauch": verbrauch(result), "aufwand": effort}
     if not still_mine(cfg, card, run):
         # „Anhalten“ (or Hermes took the run back): nothing to end; the session stays for the next „Los“
         set_run_metadata(cfg, card, run, dict(meta, ergebnis="angehalten"))

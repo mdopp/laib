@@ -168,7 +168,11 @@ print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "se
                   "usage": {"input_tokens": 9, "output_tokens": 50, "iterations": [
                       {"input_tokens": 5, "cache_read_input_tokens": 1000, "cache_creation_input_tokens": 200, "output_tokens": 20},
                       {"input_tokens": 4, "cache_read_input_tokens": 30000, "cache_creation_input_tokens": 500, "output_tokens": 30}]},
-                  "modelUsage": {"claude-opus": {"contextWindow": 200000}, "claude-haiku": {"contextWindow": 100000}}}))
+                  "num_turns": 2, "total_cost_usd": 0.25,
+                  "modelUsage": {"claude-opus": {"contextWindow": 200000, "inputTokens": 9, "outputTokens": 50, "thinkingTokens": 20,
+                                                 "cacheReadInputTokens": 31000, "cacheCreationInputTokens": 700},
+                                 "claude-haiku": {"contextWindow": 100000, "inputTokens": 1, "outputTokens": 5,
+                                                  "cacheReadInputTokens": 0, "cacheCreationInputTokens": 0}}}))
 '''
 
 
@@ -522,6 +526,32 @@ class NotOnFamilyData(Board):
         self.card("t_2", kind="dir", path=str(self.dir / "modelltest" / "laeufe"))
         self.assertEqual(lane.work(self.cfg, self.row("SELECT * FROM tasks WHERE id=?", "t_2")[0]), "abgelehnt")
         self.assertEqual(lane.config_from_env({})["roots"][1], "/auftragsbrett/modelltest", "on the board, not dev's /workspace (#1402)")
+
+    def test_a_model_tests_level_is_claudes_effort_and_every_run_says_what_it_used(self):
+        # owner 2026-12-06: the same model at different thinking levels; the frame beside the card's folder names
+        # Claude Code's --effort, the run records it and its tokens (Claude Code's result, every model summed)
+        karten = self.dir / "modelltest" / "karten" / "lauf"
+        for stamm, rahmen in (("a", {"aufwand": "max"}), ("b", {"aufwand": "sehr"}), ("c", None)):
+            (karten / stamm).mkdir(parents=True)
+            if rahmen:
+                (karten / f"{stamm}.rahmen.json").write_text(json.dumps(rahmen))
+        (karten / "d").mkdir()
+        os.symlink(karten / "a.rahmen.json", karten / "d.rahmen.json")    # a worker's link is not followed
+        for tid, stamm, effort in (("t_1", "a", "max"), ("t_2", "b", None), ("t_3", "c", None), ("t_4", "d", None)):
+            self.card(tid, kind="dir", path=str(karten / stamm))
+            self.assertEqual(lane.tick(self.cfg), "fertig", tid)
+            argv = self.claude_calls()[-1]["argv"]
+            self.assertEqual(argv[argv.index("--effort") + 1] if "--effort" in argv else None, effort, tid)
+            meta = self.runs(tid)[0]["metadata"]
+            self.assertEqual(meta["aufwand"], effort, tid)
+            self.assertEqual(meta["verbrauch"], {"prompt": 9 + 31000 + 700 + 1, "antwort": 55, "denken": 20, "cache": 31000,
+                                                 "zuege": 2, "kosten_usd": 0.25}, tid)
+        ws = self.root / "workspaces" / "t_5"   # a household card: no frame is read beside it
+        ws.mkdir(parents=True)
+        Path(str(ws) + ".rahmen.json").write_text(json.dumps({"aufwand": "max"}))
+        self.assertIsNone(lane.rahmen_aufwand(self.cfg, str(ws)))
+        self.assertIsNone(lane.verbrauch({"type": "result", "modelUsage": {"x": {"contextWindow": 1}}}), "no counts became 0")
+        self.assertIsNone(lane.verbrauch(None))
 
     def test_a_model_test_folder_the_lane_does_not_see_is_refused_before_the_claim(self):
         # field bug 2026-12-06: the lane had no /workspace; the claim made an empty folder in its own layer and
