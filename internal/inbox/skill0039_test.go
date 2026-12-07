@@ -48,7 +48,7 @@ func proposeSkill(t *testing.T, env *cli.Env, md string, args ...string) (int, s
 	return code, out.String()
 }
 
-// ADR 0039 §7, Ablauf L-140: a skill written with the owner on a card is
+// ADR 0039 §7, Ablauf L-150: a skill written with the owner on a card is
 // one proposal — its folder in the state repo and its binding in
 // policy.yml — that only a human frees; main is untouched until then.
 func TestABoxSkillIsOneCardWithItsFolderAndItsHand(t *testing.T) {
@@ -145,7 +145,7 @@ func TestOverridingAShippedSkillKeepsWhatItOverrides(t *testing.T) {
 	}
 }
 
-// ADR 0039 §7, Ablauf L-141: a release that changes a skill the box
+// ADR 0039 §7, Ablauf L-151: a release that changes a skill the box
 // overrides makes one card with the diff between the shipped version the
 // box overrode and the new one; the box's own version stays; asked once.
 func TestAReleaseThatChangesAnOverriddenSkillMakesACardWithTheDiff(t *testing.T) {

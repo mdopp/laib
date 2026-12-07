@@ -368,7 +368,7 @@ skill with the name of one Laib ships overrides it (and loses its script);
 the proposal keeps the shipped version beside it, `skills/<name>/.laib/SKILL.md`.
 When a release changes that shipped skill, `laib updates --run` files one
 card whose diff is the shipped version the box overrode → the new one; its
-approval records the new one as seen, the box's version stays (Ablauf L-141).
+approval records the new one as seen, the box's version stays (Ablauf L-151).
 
 ## services/<name>/laib.yml
 
