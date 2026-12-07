@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Durchgang rot (owner, 2026-11-14): the red apply event runs the skill's
@@ -22,7 +23,7 @@ func TestARedRunIsReadAndItsInnocentApprovalProposedAgain(t *testing.T) {
 	llm, asked := fakeLease(t, &lease, &catalogue, []Message{{Role: "assistant", Content: "Ursache: Home Assistant hat die Erweiterungen abgelehnt.\nBesitzer: nein"}})
 	op := &Operator{Skills: "../skills", MCP: &MCP{URL: mcp.URL, Token: "tok"}, LLM: &LLM{URL: llm.URL + "/v1", Model: "qwen"}, Home: t.TempDir(), Typed: true}
 	r := &Runner{Op: op}
-	ss := r.Event(context.Background(), []Skill{skillFor(t, Trigger{}, "durchgang")}, Trigger{Kind: "event", Detail: ": apply: home-assistant: post-deploy exit status 1"})
+	ss := r.Event(context.Background(), []Skill{skillFor(t, Trigger{}, "durchgang")}, Trigger{Kind: "event", Detail: ": apply: home-assistant: post-deploy exit status 1", Ereignisse: Ereignisse("apply", "Freigaben "+run)})
 	if len(ss) != 1 || ss[0].Outcome != "green" || *asked != 1 {
 		t.Fatalf("one session, green, after one question to the model: %+v", ss)
 	}
@@ -37,5 +38,41 @@ func TestARedRunIsReadAndItsInnocentApprovalProposedAgain(t *testing.T) {
 		if strings.Contains(all, never) {
 			t.Errorf("the session called %q or proposed the red approval again:\n%s", never, all)
 		}
+	}
+}
+
+// ADR 0039: durchgang listens to what its name says, „wenn ein Durchgang rot
+// endet“: the red line of Laib's run of approvals („Freigaben #…“) raises
+// durchgang-rot besides rot, through the Gatherer as a cascade; vorfall's rot
+// comes with every red, as before; any other red runs no durchgang.
+func TestADurchgangRedRunsDurchgangAndVorfallAPlainRedOnlyVorfall(t *testing.T) {
+	durchgang, vorfall := skillFor(t, Trigger{}, "durchgang"), skillFor(t, Trigger{}, "vorfall")
+	if durchgang.Trigger.Event != "durchgang-rot" || vorfall.Trigger.Event != "red" {
+		t.Fatalf("the events: durchgang %+v, vorfall %+v", durchgang.Trigger, vorfall.Trigger)
+	}
+	fired := make(chan Trigger, 3)
+	g := &Gatherer{Wait: 10 * time.Millisecond, Fire: func(tr Trigger) { fired <- tr }}
+	for _, c := range []struct {
+		name, verb, reason string
+		durchgang          bool
+	}{
+		{"a Durchgang ends red", "apply", "Freigaben #542, #543 (f548fec..7fc9485)", true},
+		{"one service's apply ends red", "apply", "bote", false},
+		{"a unit fails", "restart", "", false},
+		{"one approval alone after the run", "apply", "Freigabe #542 allein, aus dem Lauf #542, #543 (f548fec..7fc9485)", false},
+	} {
+		g.Add("home-assistant", c.verb+": exit status 1", Ereignisse(c.verb, c.reason)...)
+		tr := <-fired
+		if got := durchgang.Trigger.raisedBy(tr); got != c.durchgang {
+			t.Errorf("%s: durchgang runs %v, want %v", c.name, got, c.durchgang)
+		}
+		if !vorfall.Trigger.raisedBy(tr) {
+			t.Errorf("%s: vorfall does not run", c.name)
+		}
+	}
+	g.Add("lldap", "restart: failed")
+	g.Add("", "apply: auth: red", Ereignisse("apply", "Freigaben #7 (a..b)")...)
+	if tr := <-fired; !durchgang.Trigger.raisedBy(tr) || !vorfall.Trigger.raisedBy(tr) {
+		t.Errorf("a cascade with a red Durchgang runs both: %+v", tr)
 	}
 }

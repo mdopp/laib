@@ -128,6 +128,7 @@ func main() {
 			Result  string `json:"result"`
 			Detail  string `json:"detail"`
 			Actor   string `json:"actor"`
+			Reason  string `json:"reason"`
 		}
 		body, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
 		if err := json.Unmarshal(body, &e); err != nil {
@@ -151,7 +152,7 @@ func main() {
 		if recent {
 			return
 		}
-		gather.Add(e.Service, e.Verb+": "+e.Detail)
+		gather.Add(e.Service, e.Verb+": "+e.Detail, operator.Ereignisse(e.Verb, e.Reason)...)
 	})
 	mux.HandleFunc("GET /ready", func(w http.ResponseWriter, r *http.Request) {
 		// looked: the last look that ended without an error, the heartbeat

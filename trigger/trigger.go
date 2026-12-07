@@ -7,8 +7,9 @@
 //   - „takt“: every tick of the Operator (OPERATOR_TICK);
 //   - „berichtszeit“: daily at the box's report hour (box.yml
 //     operator.reportAt, OPERATOR_REPORT_AT), a box setting, not the file's;
-//   - „ereignis: <name>“: when Laib raises that event (today rot: a red
-//     journal line or a red a look sees first).
+//   - „ereignis: <name>“: when Laib raises that event (rot: a red journal
+//     line or a red a look sees first; durchgang-rot: a Durchgang of
+//     approvals ended red).
 //
 // A shared leaf: the kernel checks the field when it lists a skill, the
 // Operator decides when a Pflicht is due. It imports nothing of laib.
@@ -30,7 +31,7 @@ const MinGap = 10 * time.Minute
 
 // Events are the events Laib raises; a new one comes with the code that
 // raises it.
-var Events = []string{"rot"}
+var Events = []string{"rot", "durchgang-rot"}
 
 // T is a parsed trigger: exactly one of a cron expression, takt,
 // berichtszeit or an event.

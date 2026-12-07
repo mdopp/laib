@@ -268,7 +268,7 @@ text, d, ss = open(sys.argv[1]).read().strip(), json.JSONDecoder(), {}
 while text:  # one session per event skill, one JSON object each
     s, n = d.raw_decode(text); ss[s["skill"]] = s; text = text[n:].strip()
 assert ss["vorfall"]["outcome"] == "green" and len(ss["vorfall"]["calls"]) == 4, ss["vorfall"]
-assert ss["durchgang"]["outcome"] == "idle" and ss["durchgang"]["why"] == "kein roter Durchgang", ss["durchgang"]  # a unit's red is no run's
+assert "durchgang" not in ss, ss["durchgang"]  # a unit's red is no run's: durchgang listens to durchgang-rot (ADR 0039)
 PY4
 # the switch: listed for everyone, set by a human, a commit to policy.yml
 grep -qE "^aktiv +morgenbericht" <<<"$("$BIN" skill list)" || fail "skill list"

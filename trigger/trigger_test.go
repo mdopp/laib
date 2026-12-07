@@ -16,7 +16,7 @@ func at(s string) time.Time {
 
 // ADR 0039: the three forms, and what is refused with its reason.
 func TestParseTheThreeFormsAndRefusesTheRest(t *testing.T) {
-	for _, ok := range []string{"30 5 * * *", "0 10 * * 6", "0 10 * * 7", "*/10 * * * *", "0 6-22/2 * * 1-5", "15 3 1,15 * *", "takt", "berichtszeit", "ereignis: rot", " ereignis:rot "} {
+	for _, ok := range []string{"30 5 * * *", "0 10 * * 6", "0 10 * * 7", "*/10 * * * *", "0 6-22/2 * * 1-5", "15 3 1,15 * *", "takt", "berichtszeit", "ereignis: rot", " ereignis:rot ", "ereignis: durchgang-rot"} {
 		if _, err := Parse(ok); err != nil {
 			t.Errorf("%q: %v", ok, err)
 		}

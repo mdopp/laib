@@ -339,6 +339,7 @@ metadata:
   # trigger: takt           # every tick of the Operator (box.yml operator.tick)
   # trigger: berichtszeit   # daily at the box's report hour (box.yml operator.reportAt, 07:00 by default)
   # trigger: "ereignis: rot" # a red journal line or a red a look sees first
+  # trigger: "ereignis: durchgang-rot" # the red line of a Durchgang, Laib's run of approvals („Freigaben #…“)
 ```
 
 Anything else is refused with its reason: an unknown field, a name that is

@@ -100,7 +100,7 @@ the Pflicht runs, in one of four forms (`berichtszeit` added by the Migration's 
 | cron, five fields | `"30 5 * * *"`, `"0 10 * * 6"` | minute hour day-of-month month day-of-week on the box's clock; lists, ranges, steps; both day fields restricted means either, as cron reads it |
 | `takt` | `takt` | every tick of the Operator (`box.yml operator.tick`), as `every: ${TICK}` was |
 | `berichtszeit` | `berichtszeit` | daily at the box's report hour (`box.yml operator.reportAt`, 07:00 by default), as `daily: ${REPORT_AT}` was; the hour is a box setting, not the file's (Migration) |
-| `ereignis: <name>` | `"ereignis: rot"` | when Laib raises the event; today the one event is `rot` (a red journal line, or a red a look sees first), what `event: red` was; a new event comes with the code that raises it (`durchgang-rot` would be one when `durchgang` moves) |
+| `ereignis: <name>` | `"ereignis: rot"` | when Laib raises the event: `rot` (a red journal line, or a red a look sees first), what `event: red` was; `durchgang-rot`, raised besides `rot` by the red line of a Durchgang — an `apply` whose reason is Laib's run of approvals („Freigaben #3, #4 (…)“) — which `durchgang` listens to (before, it ran on every red and its script ended idle on any other); a new event comes with the code that raises it |
 
 One parser for both sides, the shared leaf `trigger/` (it imports nothing
 of laib, like `atomicfile/`): the kernel checks the field when it lists a
@@ -386,7 +386,8 @@ the minimum interval.
 - Lines: the kernel 24,756 → 24,921, the Operator 3,302 → 3,405, the leaf
   `trigger/` 197 (its own cap, 220), each raised under the owner's yes for
   this work.
-- Open: the binding skill → hand and its hands (3); a time-only override of a shipped Pflicht; the Werkstatt's
-  runner (5, built 2026-12-07); the Skills area and „Probe“ (6); „Neuer Skill“, the
-  release-diff card for an override and the bounds on binding (7) — in that
-  order after the binding (3).
+- Open: a time-only override of a shipped Pflicht. Built (2026-12-07): the binding
+  skill → hand and its hands (3), the Werkstatt's runner (5), Laib's side of the
+  Skills area and „Probe“ (6), „Neuer Skill“ as one card, the release-diff card for
+  an override and the bound on binding above propose (7); `durchgang` listens to
+  its own event, `durchgang-rot`.

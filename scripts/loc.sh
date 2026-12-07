@@ -191,13 +191,17 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # für die ganze Aktion“): a trial's proposal is marked at creation (propose --probe, the MCP argument probe, the
 # request header X-Laib-Probe) and refused by ApproveChecked for every caller; the Inbox shows it without
 # Freigeben, and „Alle freigeben“, the dial and supersede leave it. 25,475 on main, 25,518 with it, the cap one above.
-budget kernel 25519 cmd internal
+# kernel 25,521: ADR 0039, durchgang becomes a Pflicht (the same yes): the registry names an ereignis other than
+# rot by its own name (durchgang-rot); 25,520 with it, the cap one above
+budget kernel 25521 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above
 # operator 3,410: ADR 0039 §6, the kernel names a shipped skill's source laib (was builtin): the Operator runs a
 # script for either word, so neither the image nor the kernel waits for the other (3,409)
-budget operator 3410 operator
+# operator 3,431: ADR 0039, durchgang on durchgang-rot (same yes): the journal event's reason carries the event a
+# red Durchgang raises, the trigger lists it, a Pflicht runs only on the events it names; 3,430 with it
+budget operator 3431 operator
 # the skills' scripts (#839): the deterministic steps that left the Operator's Go, Python run by
 # its runner, their own line so they are counted and not hidden in the Operator's; laibskill.py,
 # their one door, with them. The owner, 2026-10-27, #839: no more than 50 skills, each of a

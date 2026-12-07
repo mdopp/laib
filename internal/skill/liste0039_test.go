@@ -1,6 +1,7 @@
 package skill
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -92,5 +93,27 @@ func TestAGuideSkillIsListedReadOnly(t *testing.T) {
 	s := g[0]
 	if s.Name != "am-i-done" || s.Kind != "grundsatz" || s.Source != "laib" || s.Status != "read" || s.Description != "Am I done?" || !strings.HasPrefix(s.Body, "# Done") || s.Hand != "" || len(s.Granted) != 0 {
 		t.Errorf("guide skill: %+v", s)
+	}
+}
+
+// The two Pflichten on a red say different things, and each what it listens
+// to: vorfall every red (ereignis rot), durchgang only a red Durchgang
+// (ereignis durchgang-rot), as the Operator's runner fires them.
+func TestTheShippedRedPflichtenSayWhatTheyListenTo(t *testing.T) {
+	sks := Load(os.DirFS("../../skills"), t.TempDir())
+	for name, want := range map[string][2]string{
+		"vorfall":   {"ereignis: rot", "wenn etwas rot wird"},
+		"durchgang": {"ereignis: durchgang-rot", "wenn ein Durchgang rot endet"},
+	} {
+		s := Find(sks, name)
+		if s == nil || s.Refused != "" {
+			t.Fatalf("%s: %+v", name, s)
+		}
+		if got := Text(s.Trigger, 10*time.Minute, "07:00"); s.Trigger.Pflicht != want[0] || got != want[1] {
+			t.Errorf("%s: %q says %q, want %q: %q", name, s.Trigger.Pflicht, got, want[0], want[1])
+		}
+		if !strings.HasPrefix(s.Description, strings.ToUpper(want[1][:1])+want[1][1:]) {
+			t.Errorf("%s: its description %q does not start with its time %q", name, s.Description, want[1])
+		}
 	}
 }
