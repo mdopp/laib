@@ -626,6 +626,13 @@ Wenn eine Karte auf dem Auftragsbrett fertig ist oder archiviert wurde – auch 
 Dann steht sie in der Homes-App unter der eingeklappten Zeile „Erledigt (n)“, die neueste zuerst.
 Und eine archivierte Karte bleibt dort, bis sich 14 Tage lang nichts mehr an ihr geändert hat; danach liefert die Tür des Boten sie nicht mehr, damit die Liste klein bleibt.
 
+### L-154 Alte Aufträge räumt der Admin weg, und ein besprochener Eintrag räumt sich selbst weg
+Wenn ein Admin in der Homes-App eine Karte zur Seite wischt, lange drückt oder in ihr „Wegräumen“ tippt,
+Dann verschwindet sie sofort aus der Liste, und ein paar Sekunden lang steht „Weggeräumt · Rückgängig“; erst danach archiviert die Tür des Boten sie.
+Und die Karte ist nicht gelöscht: sie steht unter „Erledigt“ (L-102), mit allem, was auf ihr stand.
+Und eine laufende Karte räumt die Tür nicht weg, sondern sagt, dass man sie erst anhält: ihr Arbeiter läuft in der Werkstatt.
+Und eine Karte „Besprechen: #n“ räumt Homes selbst weg, sobald der Eintrag #n in Laibs Inbox entschieden ist.
+
 ### L-104 Ein Arbeiter vom Auftragsbrett kann die Box nur ansehen und vorschlagen
 Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box oder Claude) bei einer Karte die Box ändern will – etwas anwenden, neu starten, eine Datei schreiben, einen Vorschlag freigeben –,
 Dann sagt ihm `laib` auf Deutsch, dass ein Arbeiter das nicht darf, und dass er es mit `laib propose` vorschlagen soll; ausgeführt wird nichts.

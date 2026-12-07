@@ -505,7 +505,7 @@ own Kanban routes at Hermes' paths, calling the handlers of
 | `GET /api/plugins/kanban/board` | the list |
 | `GET …/tasks/{id}` | a card, its comments, runs (`metadata.wahl`, `ergebnis`, `kontext`) and files |
 | `POST …/tasks` | a new card: `title`, `body`, `assignee` `qwen` (default) or `claude`, `triage` (true: in Besprechung), `idempotency_key` `inbox-<n>` (Mit der Box besprechen), `metadata` `{"probe": true}` (a trial's card, below) |
-| `PATCH …/tasks/{id}` | `{"status":"ready"}` on a `blocked` card (a question answered) or a `triage` one („Los“); `{"status":"triage"}` on a ready, todo, running or blocked card („Anhalten“); `{"body": …}` (the brief) on a `triage` card only; `{"model_override": m}`; anything else 409 or 422 |
+| `PATCH …/tasks/{id}` | `{"status":"ready"}` on a `blocked` card (a question answered) or a `triage` one („Los“); `{"status":"triage"}` on a ready, todo, running or blocked card („Anhalten“); `{"body": …}` (the brief) on a `triage` card only; `{"status":"archived"}` on any card but a running one („Wegräumen“: Hermes' archive, never a delete; a second time changes nothing); `{"model_override": m}`; anything else 409 or 422 |
 | `POST …/tasks/{id}/comments` | a line, author `du`, or `hausmodell` (the household model in Besprechung) on a `triage` card only |
 | `GET`, `POST …/tasks/{id}/attachments` | the files; an upload's `uploaded_by` is always `du`, Hermes' 25 MB cap |
 | `GET …/attachments/{id}` | a file's bytes |

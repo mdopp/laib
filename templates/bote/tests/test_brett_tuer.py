@@ -25,6 +25,10 @@ What it holds:
 - Mit der Box besprechen (laib#1429): one Inbox entry is one card — the
   same idempotency key inbox-<n> gives the same card until it is archived;
   a key of another shape is refused and files nothing;
+- Wegräumen (owner 2026-12-07): {"status": "archived"} archives any card
+  but a running one (its worker is the Werkstatt's, never signalled from
+  here), a second time changes nothing, and the card is still there,
+  archived, never deleted;
 - Erledigt (owner 2026-12-06): the board answers with done cards and with
   archived ones whose last change is at most 14 days old, never older ones;
 - a card's model (owner 2026-12-05): only one llama lists now, or claude
@@ -275,6 +279,31 @@ class Tuer(unittest.TestCase):
             conn.close()
         self.assertNotEqual(self.card(title="Besprechen: #12", idempotency_key="inbox-12"), first,
                             "an archived card came back instead of a fresh one")
+
+    def test_a_card_is_cleared_away_never_deleted(self):
+        # Ablauf L-154: „Wegräumen“ archives a card; a running one stays until it is stopped
+        conn = kbc.connect(board="haus")
+        try:
+            blockiert, laeuft = self.card(title="Alt"), self.card(title="Läuft")
+            self.ask(blockiert)
+            kb.claim_task(conn, laeuft, ttl_seconds=600)
+        finally:
+            conn.close()
+        weg = lambda tid: self.c.patch(P + "/tasks/" + tid, json={"status": "archived"}, headers=self.h)
+        r = weg(blockiert)
+        self.assertEqual((r.status_code, r.json()["task"]["status"]), (200, "archived"), r.text)
+        events = [e["kind"] for e in r.json()["events"]]
+        r = weg(blockiert)
+        self.assertEqual((r.status_code, r.json()["task"]["status"]), (200, "archived"), "a second tap is no error")
+        self.assertEqual([e["kind"] for e in r.json()["events"]], events, "a second tap archived it again")
+        r = weg(laeuft)
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertEqual(self.c.get(P + "/tasks/" + laeuft, headers=self.h).json()["task"]["status"], "running",
+                         "a running card was archived under its worker")
+        self.assertEqual(weg("t_gibtsnicht").status_code, 404)
+        self.assertEqual(self.count("haus"), 2, "a card was deleted")
+        cols = {c["name"]: [t["id"] for t in c["tasks"]] for c in self.c.get(P + "/board", headers=self.h).json()["columns"]}
+        self.assertEqual(cols["archived"], [blockiert], "the cleared card is not under Erledigt")
 
     def test_done_and_lately_archived_cards_are_on_the_board(self):
         # Ablauf L-102: the model test archives its cards after scoring; „Erledigt (n)“ shows them for 14 days
