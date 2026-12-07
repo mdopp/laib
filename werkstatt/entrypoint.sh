@@ -175,6 +175,20 @@ if [ -d /auftragsbrett ]; then
     sleep 10
   done) &
 fi
+# The Automat's read-only proxy (field report 2026-12-07: a worker asked the owner for device names
+# it could have looked up): the workers (arbeiter) cannot read dev's key in /run/laib, and must not
+# hold it, since it also drafts changes. dev serves the Automat's read tools only (entitaeten, tags,
+# automationen, automation_lesen; werkstatt automat-lesen) on a socket in a folder of dev's with the
+# group arbeiter (2750: the socket, 0660, is the group's), and `werkstatt automat <lesen>` as arbeiter
+# goes there. Without the Bote's key the proxy answers with the sentence why.
+if [ "${WERKSTATT_ROLE:-ssh}" = ssh ] && [ -d /auftragsbrett ]; then
+  mkdir -p /run/automat-lesen && chown dev:arbeiter /run/automat-lesen && chmod 2750 /run/automat-lesen
+  (while true; do
+    su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 werkstatt automat-lesen" \
+      || echo "werkstatt: WARNING: the Automat's read proxy ended, starting it again in 10s" >&2
+    sleep 10
+  done) &
+fi
 # The Werkstatt's knowledge (laib#1347, werkstatt-wissen): dev's folder and dev's alone to write
 # (#1402: the workers, arbeiter and the Claude lane, read it and propose on the card „Wissen“; a hook
 # they wrote into the repository would run when dev commits). dev's pass, now and every few minutes:

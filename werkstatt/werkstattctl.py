@@ -17,6 +17,10 @@ local models (owner 2026-12-05), which changes nothing on the box.
       0004 §3). Reading answers at once; every change is drafted, and its
       code goes to the owner (box.yml notify.person) on their channel, never
       here; it happens only on bestaetigen with the code the owner says.
+      A worker of the Auftragsbrett (user arbeiter, which cannot read the
+      key) reads entitaeten, tags, automationen and lesen through dev's
+      read-only proxy (/run/automat-lesen, `werkstatt automat-lesen`); it
+      drafts nothing.
   werkstatt modelltest run <modell>… [--suite basis|real|schwer|offen|alle] [--modus agent|einmal]
                    [--denken aus|niedrig|mittel|hoch|maximal] [--wiederholungen N] [--web an|aus]
                    | vergleich [--suite …] | bewerten <lauf>… | import <ordner> | spiel <datei>
@@ -33,11 +37,15 @@ local models (owner 2026-12-05), which changes nothing on the box.
       goes to a third party's search API; what you search for goes from the
       box to the search engines, so search the technical question only.
 
+`werkstatt automat-lesen [<socket>]` is that proxy (the entrypoint runs it
+as dev): one JSON request per connection, {"tool", "arguments"}, only the
+Automat's read tools, with dev's key; anything else is refused there.
+
 The addresses and keys are in WERKSTATT_DIENSTE (/run/laib/dienste.json,
 0600, written by the entrypoint), never on argv. Exit 0 done, 1 failed, 3
 refused — as `laib`'s.
 """
-import json, os, re, select, sys, time, urllib.error, urllib.parse, urllib.request
+import json, os, re, select, socket, socketserver, sys, time, urllib.error, urllib.parse, urllib.request
 
 DIENSTE = os.environ.get("WERKSTATT_DIENSTE") or "/run/laib/dienste.json"
 ARTEN = ["ping", "tcp", "dns", "mdns", "http", "ipp", "netinfo"]
@@ -51,6 +59,12 @@ DANACH = int(os.environ.get("WERKSTATT_MESSEN_DANACH") or 70)    # the phone's m
 AUTOMAT = {"entitaeten": "entitaeten", "tags": "tags", "automationen": "automationen", "lesen": "automation_lesen",
            "schreiben": "automation_schreiben", "loeschen": "automation_loeschen", "wiederherstellen": "automation_wiederherstellen",
            "einschalten": "automation_schalten", "ausschalten": "automation_schalten", "bestaetigen": "automation_bestaetigen"}
+# the Automat's read tools and the arguments each takes: all a worker reaches through the proxy
+LESEN = {"entitaeten": ("domain", "suche"), "tags": (), "automationen": (), "automation_lesen": ("id",)}
+LESEN_SOCKET = os.environ.get("WERKSTATT_AUTOMAT_LESEN") or "/run/automat-lesen/automat.sock"
+NUR_LESEN = ("Als Arbeiter liest du Home Assistant nur (entitaeten, tags, automationen, lesen). Eine Automation "
+             "anlegen, ändern oder löschen merkt nur die Sitzung des Besitzers vor: schreib das YAML auf die Karte "
+             "und sag in einem Satz, was es tut.")
 
 
 class Refused(Exception):
@@ -205,13 +219,22 @@ def automat(args: list[str]) -> int:
         a["yaml"] = piped()
     if act in ("einschalten", "ausschalten"):
         a["an"] = act == "einschalten"
-    url, token = dienst("automat", "In dieser Werkstatt ist kein Automat des Boten, der die Automationen von Home Assistant schreibt (WERKSTATT_AUTOMAT_TOKEN fehlt).")
-    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": AUTOMAT[act], "arguments": a}}
-    try:
-        code, r = http("POST", url + "/mcp", token, body)
-    except OSError as e:
-        print(f"Der Automat antwortet nicht ({e}).")
-        return 1
+    if not os.access(DIENSTE, os.R_OK) and os.path.exists(LESEN_SOCKET):
+        # a worker (arbeiter) cannot read the key: it reads through dev's proxy, and only reads
+        if AUTOMAT[act] not in LESEN:
+            raise Refused(NUR_LESEN)
+        try:
+            code, r = ueber_proxy(AUTOMAT[act], a)
+        except (OSError, ValueError) as e:
+            print(f"Der Automat antwortet nicht ({e}).")
+            return 1
+    else:
+        url, token = dienst("automat", "In dieser Werkstatt ist kein Automat des Boten, der die Automationen von Home Assistant schreibt (WERKSTATT_AUTOMAT_TOKEN fehlt).")
+        try:
+            code, r = automat_rufen(url, token, AUTOMAT[act], a)
+        except OSError as e:
+            print(f"Der Automat antwortet nicht ({e}).")
+            return 1
     if code == 401:
         raise Refused("Der Automat nimmt den Schlüssel der Werkstatt nicht an; nichts wurde gelesen oder vorgemerkt.")
     res = r.get("result") or {}
@@ -222,6 +245,84 @@ def automat(args: list[str]) -> int:
     if res.get("isError"):
         raise Refused(text)
     print(text)
+    return 0
+
+
+def automat_rufen(url: str, token: str, tool: str, args: dict) -> tuple[int, dict]:
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}}
+    return http("POST", url + "/mcp", token, body)
+
+
+def _alles(s: socket.socket, grenze: int = 4 << 20) -> bytes:
+    teile, n = [], 0
+    while True:
+        b = s.recv(65536)
+        if not b:
+            return b"".join(teile)
+        n += len(b)
+        if n > grenze:
+            raise ValueError("zu groß")
+        teile.append(b)
+
+
+def ueber_proxy(tool: str, args: dict, pfad: str | None = None) -> tuple[int, dict]:
+    """one read through dev's proxy: (HTTP code, the Automat's JSON-RPC answer) as automat_rufen gives it"""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.settimeout(80)
+        s.connect(pfad or LESEN_SOCKET)
+        s.sendall(json.dumps({"tool": tool, "arguments": args}).encode())
+        s.shutdown(socket.SHUT_WR)
+        out = json.loads(_alles(s))
+    return int(out.get("code") or 0), out.get("antwort") or {}
+
+
+def lesen_pruefen(job) -> tuple[str, dict]:
+    """a proxy request, or ValueError: a read tool of LESEN, its own arguments only, each a short string"""
+    if not isinstance(job, dict) or job.get("tool") not in LESEN:
+        raise ValueError(NUR_LESEN)
+    args = job.get("arguments") or {}
+    erlaubt = LESEN[job["tool"]]
+    if not isinstance(args, dict) or any(k not in erlaubt or not isinstance(v, str) or len(v) > 200 for k, v in args.items()):
+        raise ValueError(f"{job['tool']} nimmt nur {', '.join(erlaubt) or 'nichts'}, je einen kurzen Text.")
+    return job["tool"], args
+
+
+class _Vermittler(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+    daemon_threads = True
+
+
+class _Lesen(socketserver.BaseRequestHandler):
+    def handle(self):
+        try:
+            tool, args = lesen_pruefen(json.loads(_alles(self.request, 64 << 10)))
+            url, token = dienst("automat", "In dieser Werkstatt ist kein Automat des Boten (WERKSTATT_AUTOMAT_TOKEN fehlt).")
+            code, r = automat_rufen(url, token, tool, args)
+            antwort = {"code": code, "antwort": r}
+        except (ValueError, Refused) as e:   # a refusal is the Automat's shape, so the worker reads one sentence
+            antwort = {"code": 200, "antwort": {"result": {"content": [{"type": "text", "text": str(e)}], "isError": True}}}
+        except Exception as e:   # every failure is an answer, never a dropped connection
+            antwort = {"code": 502, "antwort": {"fehler": f"{type(e).__name__}: {e}"}}
+        try:
+            self.request.sendall(json.dumps(antwort).encode())
+        except OSError:
+            pass
+
+
+def automat_lesen(args: list[str], bereit=None) -> int:
+    """the proxy, as dev: its socket 0660 in the setgid folder of the group arbeiter (the entrypoint makes it)"""
+    pfad = args[0] if args else LESEN_SOCKET
+    try:
+        os.unlink(pfad)
+    except FileNotFoundError:
+        pass
+    alt = os.umask(0o117)
+    try:
+        srv = _Vermittler(pfad, _Lesen)
+    finally:
+        os.umask(alt)
+    if bereit:
+        bereit(srv)
+    srv.serve_forever()
     return 0
 
 
@@ -273,7 +374,7 @@ def modelltest(args: list[str]) -> int:
 
 
 def main(argv: list[str]) -> int:
-    cmds = {"messen": messen, "automat": automat, "modelltest": modelltest, "suche": suche}
+    cmds = {"messen": messen, "automat": automat, "automat-lesen": automat_lesen, "modelltest": modelltest, "suche": suche}
     if not argv or argv[0] not in cmds:
         print(__doc__.split("\n\n", 2)[1])
         return 0 if argv in ([], ["--help"], ["-h"]) else 1
