@@ -2,17 +2,19 @@ package skill
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
 
-// #544: lehre declares its mechanics as a field the kernel checks — the
-// runner proposes lessons from incident sessions; nothing else is a
-// lessons skill.
+// #544: lehre declares its mechanics — the runner proposes lessons from
+// incident sessions; nothing else is a lessons skill. A Pflicht since ADR
+// 0039: its lessons: vorfall is its script's RULES, the Operator's
+// (operator/lessons544_test.go); the kernel reads its time and allowed-tools.
 func TestTheLessonsSkillIsChecked(t *testing.T) {
 	var lehre *Skill
 	sks := Load(os.DirFS("../../skills"), t.TempDir())
-	if lehre = Find(sks, "lehre"); lehre == nil || lehre.Refused != "" || lehre.Lessons != "vorfall" {
+	if lehre = Find(sks, "lehre"); lehre == nil || lehre.Refused != "" || lehre.Format != "pflicht" || lehre.Trigger.Pflicht != "berichtszeit" || lehre.Lessons != "" || !slices.Equal(lehre.Tools, []string{"propose", "note"}) {
 		t.Fatalf("the built-in lehre: %+v", lehre)
 	}
 	for yml, why := range map[string]string{
