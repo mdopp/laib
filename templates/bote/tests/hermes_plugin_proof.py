@@ -249,4 +249,47 @@ h = turn("t11", "Hallo", "Hallo! Was kann ich tun?")
 assert h.startswith("Hallo Ben, ich bin ") and h.endswith("\n\nHallo! Was kann ich tun?"), repr(h)
 pre("t12", "Hallo", user="+4917001")
 assert turn("t12", "Hallo", "Hallo! Was kann ich tun?") == "Hallo! Was kann ich tun?", "ben was welcomed twice"
+# #1423: laib-sitzung under Hermes' own pre_gateway_dispatch, session store and state.db: a route whose compression
+# breaker is latched (two ineffective strikes in state.db) starts afresh through the gateway's /new funnel, the
+# old session stays in state.db, ended; a route that is fine keeps its session and gets the plugin's clock
+import inspect  # noqa: E402
+from pathlib import Path  # noqa: E402
+from gateway.config import GatewayConfig  # noqa: E402
+from gateway.run import GatewayRunner  # noqa: E402
+from gateway.session import SessionStore  # noqa: E402
+
+# importing the gateway loads HERMES_HOME/.env, whose LAIB_MCP_URL is the box's: the note goes to the fake again
+os.environ.update(LAIB_MCP_URL="http://127.0.0.1:%d/mcp" % lsrv.server_port, LAIB_TOKEN="bote-proof")
+assert inspect.iscoroutinefunction(GatewayRunner._handle_reset_command), "the /new funnel laib-sitzung calls is gone or no longer async"
+assert list(inspect.signature(GatewayRunner._handle_reset_command).parameters)[1:] == ["event"], inspect.signature(GatewayRunner._handle_reset_command)
+store = SessionStore(Path(os.environ["HERMES_HOME"]) / "sessions", GatewayConfig())
+RESETS = []
+
+
+async def reset_funnel(event):
+    RESETS.append(event.text)
+    store.reset_session(GatewayRunner._session_key_for_source(gw, event.source))
+
+
+gw = types.SimpleNamespace(session_store=store, _handle_reset_command=reset_funnel)
+gw._session_key_for_source = types.MethodType(GatewayRunner._session_key_for_source, gw)
+old = store.get_or_create_session(source)
+key = GatewayRunner._session_key_for_source(gw, source)
+assert store.lookup_by_session_key(key).session_id == old.session_id, (key, old.session_key)
+assert store._db.get_compression_ineffective_count(old.session_id) == 0
+asyncio.run(GatewayInboundMixin._hm_pre_gateway_dispatch_hook(gw, MessageEvent(text="Und morgen?", source=source), source))
+assert RESETS == [] and store.lookup_by_session_key(key).session_id == old.session_id, "a talk that goes on was cut"
+assert isinstance(store.lookup_by_session_key(key).metadata.get("laib_letzte_nachricht"), float), store.lookup_by_session_key(key).metadata
+store._db.set_compression_ineffective_count(old.session_id, 2)
+asyncio.run(GatewayInboundMixin._hm_pre_gateway_dispatch_hook(gw, MessageEvent(text="Hallo?", source=source), source))
+assert RESETS == [""], RESETS
+new = store.lookup_by_session_key(key).session_id
+assert new != old.session_id, "the latched session was not replaced"
+assert (store._db.get_session(old.session_id) or {}).get("ended_at") is not None, "the old session is not ended in state.db"
+for _ in range(50):
+    if any("laib#1423" in n[1]["arguments"]["text"] for n in NOTES if n[1].get("name") == "laib_note"):
+        break
+    time.sleep(0.1)
+said = [n[1]["arguments"]["text"] for n in NOTES if n[1].get("name") == "laib_note" and "laib#1423" in n[1]["arguments"]["text"]]
+assert len(said) == 1 and "anna" in said[0] and old.session_id in said[0] and "Hallo" not in said[0], NOTES
 print("hermes plugin proof ok")

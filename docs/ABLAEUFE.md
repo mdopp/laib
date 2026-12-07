@@ -619,3 +619,12 @@ Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box oder Claude) an einer Kart
 Dann steht in der Homes-App am Ende der Karte eine Zeile wie „Qwen 4 arbeitet · liest die Logs von werkstatt · 6 min“, die sich mit jedem Schritt erneuert, ohne dass ein Kommentar auf der Karte entsteht.
 Und die Zeile sagt nur, was für ein Schritt es ist (Logs, Tagebuch, Vorschlag, Tests, ein Skill, bei einer Webseite nur ihr Host), nie einen Pfad, ein Geheimnis oder einen Inhalt.
 Und schreibt Qwen lange nichts, darf es einen kurzen „Zwischenstand: …“ auf die Karte schreiben, frühestens 1, 3, 6, 10 und dann alle 5 Minuten nach der letzten Zeile des Owners; jede neue Zeile des Owners fängt die Zählung neu an, und was schon auf der Karte steht, nimmt die Werkstatt nicht noch einmal an.
+
+Und die Zeile sagt nur, was für ein Schritt es ist (Logs, Tagebuch, Vorschlag, Tests, ein Skill), nie einen Pfad, ein Geheimnis oder einen Inhalt.
+Und schreibt der Arbeiter lange nichts, darf er einen kurzen „Zwischenstand: …“ auf die Karte schreiben, frühestens 1, 3, 6, 10 und dann alle 5 Minuten nach der letzten Zeile des Owners; jede neue Zeile des Owners fängt die Zählung neu an, und was schon auf der Karte steht, nimmt die Werkstatt nicht noch einmal an.
+
+### L-140 Ein Gespräch mit dem Boten beginnt jeden Morgen neu, und sofort, wenn es nicht mehr zu verdichten ist
+Wenn jemand dem Boten nach 4 Uhr zum ersten Mal schreibt, nach sechs Stunden Pause oder nachdem Hermes das Gespräch nicht mehr verdichten konnte,
+Dann beantwortet der Bote die Nachricht in einem neuen Gespräch: was er sich gemerkt hat, bleibt, das alte Gespräch liegt beendet in seiner Datenbank.
+Und konnte Hermes nicht mehr verdichten, steht im Journal eine Zeile mit dem Login der Person, ohne ihre Worte.
+Und „/new“ beginnt jederzeit ein neues Gespräch.

@@ -95,7 +95,7 @@ jobs:
           LAIB_DATA_DIR=$d LAIB_RENDER_DIR=$d/none SIGNAL_ACCOUNT=+490 MODEL_URL=http://127.0.0.1:1/v1 MODEL_NAME=m THINKING_MODEL=t \
             PAPERLESS_URL=http://127.0.0.1:18731 LAIB_SECRET_BOTE_LAIB_TOKEN=x LAIB_SECRET_USAGE_METRICS_TOKEN=proof LAIB_SECRET_BOTE_HA_TOKEN=x templates/bote/post-deploy
           kill $fake
-          grep -q 'enabled: \[laib-directory, laib-journal, laib-nutzung, laib-ablage, laib-auftrag\]' $d/bote/hermes/config.yaml
+          grep -q 'enabled: \[laib-directory, laib-sitzung, laib-journal, laib-nutzung, laib-ablage, laib-auftrag\]' $d/bote/hermes/config.yaml
           docker run --rm --user "$(id -u)" --entrypoint python -e HOME=/tmp -e HERMES_HOME=/data/bote/hermes -e USAGE_METRICS_TOKEN=proof \
             -v "$d:/data" -v "$PWD/templates/bote/tests:/t:ro" "$(sed -n 's/^HERMES_IMAGE: *//p' templates/bote/values.example.yml)" /t/hermes_plugin_proof.py /opt/hermes
       - name: the Auftragsbrett against Hermes itself (ADR 0038) — the shared board, the Bote's card, its one-line nudge, a run left open
