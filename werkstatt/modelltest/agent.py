@@ -388,7 +388,9 @@ def bewerten_lauf(brett: Brett, status: str, d: dict, ws: Path) -> dict:
     n_pr, gruen = selbst_repariert(ws)
     rec = {"status": status, "ausgang": r.get("outcome"), "abschluss": (r.get("summary") or d.get("latest_summary") or "")[:500],
            "laeufe": len(runs), "zeit_s": (r["ended_at"] - r["started_at"]) if r.get("ended_at") else None,
-           "pruefungen": n_pr, "selbst_repariert": gruen, "modell_karte": t.get("model_override")}
+           "pruefungen": n_pr, "selbst_repariert": gruen, "modell_karte": t.get("model_override"),
+           # the card's window (epoch s), for llama's own timings of its requests (llamalog.py)
+           "von": runs[0]["started_at"] if runs else None, "bis": r.get("ended_at")}
     try:   # the session's facts are extra: without them the card is still scored (field bug 2026-12-06)
         s, warum = (sitzung_claude(meta.get("sitzung")), None) if brett.spur == CLAUDE else sitzung_qwen(meta)
     except Exception as e:   # noqa: BLE001
