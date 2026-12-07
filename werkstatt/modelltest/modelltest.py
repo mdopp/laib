@@ -221,7 +221,7 @@ def version(suite: str) -> str:
 
 
 def pruefer_version() -> str:
-    return hashlib.sha256((HERE / "pruefen.py").read_bytes() + (HERE / "spiel.mjs").read_bytes()).hexdigest()[:12]
+    return hashlib.sha256((HERE / "pruefen.py").read_bytes() + (HERE / "lesbar.py").read_bytes() + (HERE / "spiel.mjs").read_bytes()).hexdigest()[:12]
 
 
 def aufgaben(suite: str) -> list[dict]:

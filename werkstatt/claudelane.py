@@ -149,10 +149,14 @@ card above is your order; the folder you run in is the card's workspace.
 - When the owner corrected you on this card, propose one line for the
   Werkstatt's knowledge before you end: werkstatt-wissen vorschlagen "…"
   --karte <this card's id>. You never write the knowledge yourself.
-- End with the structured answer, its text in German for the owner:
+- End with the structured answer, its text in German for the owner, written
+  by the guide's skill schreib-fuer-menschen (load it first): the effect for
+  him first, words a reader without context understands, du; ask only on a
+  real trade-off, each choice saying what it does; what happens if he does
+  nothing, about four short lines, no „Ich habe …“:
   ergebnis "fertig": one sentence, what is done and where to see it;
   ergebnis "frage": one question; when it is a choice, the choices in "wahl"
-  (two to four short answers);
+  (two to three short answers, the recommended one first);
   ergebnis "gescheitert": the reason and the next step, two sentences.
 """
 RESUME = """\

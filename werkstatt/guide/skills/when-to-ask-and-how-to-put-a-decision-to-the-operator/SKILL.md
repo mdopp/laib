@@ -101,6 +101,11 @@ a piece of manual work, or an approval alike:
   paths or file names, unless the same sentence explains them. Self-check:
   **„Versteht das jemand, der heute zum ersten Mal zuhört?“** Several
   decisions in a row: one at a time, as the skill `fuehre-mich` says.
+- **Short, and in his words.** The three parts fit into about four short
+  lines on his phone: the effect for him first, „du“ (never „Sie“), what
+  happens if he does nothing, the choices as chips that each say what they
+  do, details behind „Mehr?“ or a link; no word a reader without context
+  cannot decode. How to write that is the skill `schreib-fuer-menschen`.
 - **Answer first, reasoning after.**
 - **No self-congratulation.** Defects that trace back to your own work are
   reported plainly, never sold as a find. Verbatim: *„ALLES WAS DU FINDEST SIND

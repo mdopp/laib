@@ -43,6 +43,10 @@ be guided. He answers on his phone, between other things, with a word or a tap.
     holds (on „Wissen“: how many lines WISSEN.md has, about him and about the
     box, and what this round took and left out).
 
+How each question is worded (du, the effect first, no internal terms, what
+happens if he does nothing, four short lines) is the skill
+`schreib-fuer-menschen`; this one is how to go through several.
+
 ## Examples
 
 Good — one question, its consequence, chips, recommended first:

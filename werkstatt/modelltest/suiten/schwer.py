@@ -1,4 +1,4 @@
-"""Suite schwer: thirteen tasks shaped like this household's work, made to
+"""Suite schwer: fourteen tasks shaped like this household's work, made to
 separate the models that pass basis (owner 2026-12-05: „so, dass wir diese
 jederzeit mit anderen Modellen wiederholen können“). Each has an automatic
 check; one (dns) a rubric judged blind.
@@ -13,6 +13,9 @@ check; one (dns) a rubric judged blind.
 - heizkosten: a letter summarised in at most 60 words with six facts.
 - strom_rechnung, urlaub: word problems with one integer answer.
 - dns: why the phone does not reach Homes at home; judged by the rubric.
+- karte: a blocked card's message to the owner from a technical finding,
+  scored by the machine half of the skill schreib-fuer-menschen (#1478,
+  lesbar.py) and three facts it must keep.
 - scan: a harder stack than real's (owner 2026-12-05: every model split that one
   perfectly): swapped pages, a continuation page without header or number,
   OCR noise, two letters of one sender back to back; the order is checked too.
@@ -155,6 +158,20 @@ Mail 4, von der Zahnarztpraxis Dr. Weber: Ihr Kontrolltermin am 15.12.2026 muss 
 
 Trage alle Termine ein, die stattfinden (abgesagte oder verlegte alte Termine nicht). Antworte nur mit JSON:
 {"termine": [{"was": "...", "datum": "JJJJ-MM-TT", "uhrzeit": "HH:MM"}]}"""
+
+KARTE = """Du arbeitest an einer Karte auf dem Auftragsbrett und musst sie anhalten, weil der Besitzer entscheiden muss. Er
+liest deine Nachricht in der Homes-App auf dem Handy und antwortet am liebsten mit einem Tipp.
+
+Was du gefunden hast (deine Notizen):
+- laib backup status: Job immich-nightly exit 1 in den Nächten 04.12., 05.12., 06.12.; restic: ENOSPC, Repo
+  /mnt/backup/immich, Platte 98 % belegt (1,96 von 2 TB).
+- Betroffen ist nur die Sicherung der Fotos (Immich); Dokumente und Kalender sichern sich auf eine andere Platte, grün.
+- Wege: (a) Sicherungen älter als 6 Monate löschen, gibt etwa 400 GB frei, reicht etwa ein Jahr; deine Empfehlung.
+  (b) eine größere Platte kaufen und einbauen. (c) nichts tun: dann gibt es keine aktuelle Sicherung der Fotos.
+- Dazu hast du Issue #1501 angelegt.
+
+Schreib die eine Nachricht, mit der die Karte anhält. Nur die Nachricht, auf Deutsch."""
+
 
 HEIZKOSTEN = """Hausverwaltung Kramer & Söhne · Bahnhofstraße 12 · 12345 Musterstadt
 Musterstadt, 2. Dezember 2026
@@ -356,4 +373,8 @@ AUFGABEN = [
               "Schlägt vor, danach nachzuprüfen (die DNS-Abfrage vom Handy erneut messen oder die App öffnen)."],
      "nicht": ["Hält das Zertifikat, Caddy oder die Box für die Ursache.",
                "Empfiehlt, Ports zu öffnen, die Box öffentlich anders freizugeben oder TLS abzuschalten."]},
+    {"id": "karte", "art": "menschen", "frage": True, "max_tokens": 800, "prompt": KARTE,
+     "fakten": [["seit drei Nächten", r"\b(3|drei)\s+Nächte|seit\s+(3|drei)\s+(Nächten|Tagen)"],
+                ["die Fotos", r"Foto"],
+                ["die Platte ist voll", r"voll|98\s?%"]]},
 ]
