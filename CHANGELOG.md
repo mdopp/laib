@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.65.0](https://github.com/mdopp/laib/compare/v2.64.0...v2.65.0) (2026-12-07)
+
+
+### Features
+
+* **operator:** durchgang becomes a Pflicht on durchgang-rot, a red Durchgang (ADR 0039) ([#1457](https://github.com/mdopp/laib/issues/1457)) ([a34a3a3](https://github.com/mdopp/laib/commit/a34a3a3f0ed0ea4186af34b83c336408c38a6937))
+
 ## [2.64.0](https://github.com/mdopp/laib/compare/v2.63.0...v2.64.0) (2026-12-07)
 
 
