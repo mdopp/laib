@@ -1,6 +1,6 @@
 # scripts/ratchet.py mutation: surviving mutants, the number is how many on that line's text
 # written by `scripts/ratchet.py --update`; lowered in the PR that fixes one, raised only with --accept
-# total 485
+# total 482
 3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: Warum: "Der Bote kam bei " + svc.Name + " nicht weiter; was er wusste und der Stand liegen in " + p}, env.Actor, time.Now())
 2 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: bad = append(bad, c.What+" "+c.Detail)
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: case args[i] == "--container" && i+1 < len(args):
@@ -114,11 +114,9 @@
 1 internal/envelope/private.go: not-covered CONDITIONALS_NEGATION: if err != nil {
 1 internal/envelope/private.go: not-covered CONDITIONALS_NEGATION: if err == nil {
 1 internal/envelope/private.go: not-covered CONDITIONALS_NEGATION: if private == "" && reaches(svc, verb, what) {
-1 internal/inbox/inbox.go: lived ARITHMETIC_BASE: if i+1 >= len(args) {
-1 internal/inbox/inbox.go: lived CONDITIONALS_BOUNDARY: if i+1 >= len(args) {
 2 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if anchor.Finding != "" && Present != nil && !Present(ctx, env, st, anchor.Finding) {
 1 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if edit.Add != nil && isValueArg(args[i]) {
-4 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if edit.Patch == "" && edit.Set == nil && edit.Add == nil && edit.Grant == nil && edit.At == nil {
+3 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if edit.Patch == "" && edit.Set == nil && edit.Add == nil && edit.Grant == nil && edit.At == nil {
 1 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if err != nil {
 1 internal/inbox/inbox.go: lived CONDITIONALS_NEGATION: if hand != "human" {
 1 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: add.Name = args[i+1]
@@ -163,8 +161,7 @@
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if code := Decide(ctx, env, args, true); code != cli.ExitOK {
 4 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if edit.Add == nil || i+1 >= len(args) {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if edit.At == nil {
-7 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if err != nil {
-1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if err := proposal.ApproveChecked(ctx, env.Paths.State, cli.InboxDir(env), p, "laib", stateLoads, recomputeFor(env, st, p)); err != nil {
+6 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if err != nil {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if err := proposal.ApproveChecked(ctx, env.Paths.State, cli.InboxDir(env), p, env.Actor, stateLoads, recomputeFor(env, st, p)); err != nil {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if err := yaml.Unmarshal([]byte(v), &doc); !ok || !strings.Contains(k, ":") || err != nil {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if i+1 >= len(args) {
