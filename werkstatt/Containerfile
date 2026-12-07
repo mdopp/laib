@@ -127,6 +127,8 @@ COPY laibapp.py /usr/local/bin/laib-app
 COPY browser/browser.mjs /opt/werkstatt/browser/browser.mjs
 # one Claude Code Remote Control session per checkout (#383), in the tmux session `claude`
 COPY sessions.sh /usr/local/bin/werkstatt-sessions
+# what the sessions are asked at start and how they are (#1419)
+COPY sitzungen.py /usr/local/bin/werkstatt-sitzungen
 # after a release on the box, its closed issues' box probes (#867)
 COPY boxcheck.py /usr/local/bin/werkstatt-boxcheck
 # the docs' box probes, answered and dated in one PR a week (#1169)
@@ -134,7 +136,7 @@ COPY docprobe.py /usr/local/bin/werkstatt-docprobe
 COPY tmux.conf /etc/tmux.conf
 # pi in the browser (#384): pi-web-ui with the Werkstatt's provider, guide and hand
 COPY piweb.sh /usr/local/bin/werkstatt-pi-web
-RUN chmod +x /usr/local/bin/werkstatt-brett /usr/local/bin/werkstatt-brett-arbeiter /usr/local/bin/werkstatt-wissen /usr/local/bin/werkstatt-laib-pruefung /usr/local/bin/werkstatt-skills /usr/local/bin/entrypoint.sh /usr/local/bin/laib /usr/local/bin/werkstatt /usr/local/bin/pi /usr/local/bin/laib-app /usr/local/bin/werkstatt-sessions /usr/local/bin/werkstatt-boxcheck /usr/local/bin/werkstatt-docprobe /usr/local/bin/werkstatt-pi-web
+RUN chmod +x /usr/local/bin/werkstatt-brett /usr/local/bin/werkstatt-brett-arbeiter /usr/local/bin/werkstatt-wissen /usr/local/bin/werkstatt-laib-pruefung /usr/local/bin/werkstatt-skills /usr/local/bin/entrypoint.sh /usr/local/bin/laib /usr/local/bin/werkstatt /usr/local/bin/pi /usr/local/bin/laib-app /usr/local/bin/werkstatt-sessions /usr/local/bin/werkstatt-sitzungen /usr/local/bin/werkstatt-boxcheck /usr/local/bin/werkstatt-docprobe /usr/local/bin/werkstatt-pi-web
 EXPOSE 22
 VOLUME /workspace
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
