@@ -43,10 +43,10 @@ type intentConflict string
 
 func (c intentConflict) Error() string { return string(c) }
 
-// intentOf is the edit's intent; nil for a patch or a new service, whose
+// intentOf is the edit's intent; nil for a patch, whole files or a new service, whose
 // conflict is the owner's to read.
 func intentOf(repo string, e Edit) *Intent {
-	if e.Patch != "" || e.Add != nil || e.Update != nil && e.Update.From == "" {
+	if e.Patch != "" || len(e.Files) > 0 || e.Add != nil || e.Update != nil && e.Update.From == "" {
 		return nil
 	}
 	in := &Intent{Set: e.Set, Grant: e.Grant, Was: map[string]string{}}

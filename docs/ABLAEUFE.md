@@ -382,6 +382,16 @@ Wenn eine Pflicht des Operators neu dazukommt oder eine andere Zeit bekommen sol
 Dann liegt eine Karte in der Inbox, die die Zeit nennt: „ändert die Zeit der Pflicht aktualisierung: „0 10 * * 6“ → „0 9 * * 6““, und erst sein Ja ändert sie.
 Und öfter als alle zehn Minuten läuft keine Pflicht nach der Uhr; mehr, als ihre Hand in policy.yml darf, gibt ihr keine Datei — die Datei kann sie nur kleiner machen.
 
+### L-150 Ein eigener Skill der Box ist eine Karte: der Text und die Hand, unter der er läuft
+Wenn der Owner mit der Werkstatt einen eigenen Skill schreibt und eine Hand dafür wählt (ADR 0039 §7),
+Dann liegt eine Karte in der Inbox mit dem Text, seiner Zeit und der Hand, und erst sein Ja legt beides in den Zustand der Box, versioniert und gesichert.
+Und eine Hand, die mehr als vorschlagen darf, nimmt Laib nur, wenn ihre Decke ausdrücklich genannt ist; die Karte sagt es, und sie wird einzeln freigegeben, nie mit „Alle freigeben“.
+
+### L-151 Bringt Laib eine neue Fassung eines Skills, den die Box überschreibt, zeigt eine Karte den Unterschied
+Wenn die Box eine Pflicht, die Laib mitbringt, mit einer eigenen Fassung überschreibt und ein Laib-Update diese Pflicht ändert,
+Dann liegt eine Karte in der Inbox mit dem Unterschied zwischen der Fassung, die überschrieben wurde, und der neuen,
+Und die eigene Fassung der Box bleibt, bis der Owner sie ändert; dieselbe neue Fassung fragt Laib nur einmal.
+
 ### L-40 Was Menschen lesen, ist ein Satz, kein Fehlertext
 Wenn eine Mail, eine Karte oder die Status-Seite einen Fehler zeigt,
 Dann steht dort ein deutscher Satz, der rohe Text nur unter „Details“.

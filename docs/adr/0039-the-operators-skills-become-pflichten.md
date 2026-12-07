@@ -277,6 +277,13 @@ Addendum 2 of the owner, 2026-12-06:
   (`cmd/laib/pflicht0039_test.go` holds that today), and a proposal of
   class `destroy` stays a human's (ADR 0019). Both bounds are kernel code:
   the vocabulary now, the ceiling check when the binding is built.
+- **Built (2026-12-07):** `laib propose --skill <name> --hand <hand>
+  [--decke apply]`, the `SKILL.md` on stdin, is the one card (folder +
+  `policy.yml skillHands`, a new `proposal.Edit.Files` that writes whole
+  files only under `skills/`); a hand above propose needs `--decke` and the
+  card says so; an override keeps the shipped version in
+  `skills/<name>/.laib/`, and `laib updates --run` files the release's diff
+  card (`inbox.ProposeOverrides`), once per shipped version.
 - **Laib's part stays minimal: store, list, bind, evaluate the trigger.**
   Laib stores the folder (the state repo), lists every skill with its
   source, time and hand, holds the binding in `policy.yml`, evaluates

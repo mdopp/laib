@@ -22,10 +22,12 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/mdopp/laib/internal/policy"
 	"github.com/mdopp/laib/internal/proposal"
 	"github.com/mdopp/laib/internal/render"
 	"github.com/mdopp/laib/internal/skill"
 	"github.com/mdopp/laib/internal/state"
+	"github.com/mdopp/laib/skills"
 )
 
 // Result is what a change does that the autonomy dial alone may not decide.
@@ -173,6 +175,8 @@ func skillReason(p, base, changed string, existed bool) string {
 	parts := strings.Split(p, "/")
 	routine := parts[0] == "routinen"
 	switch {
+	case !routine && len(parts) == 4 && parts[2] == ".laib": // the shipped version a box skill overrides (ADR 0039 §7)
+		return fmt.Sprintf("hält fest, welche Fassung der Pflicht %s Laib mitbringt; die eigene Fassung der Box bleibt, bis du sie änderst (ADR 0039 §7)", parts[1])
 	case routine && (len(parts) != 3 || parts[2] != skill.PflichtFile):
 		return fmt.Sprintf("ändert eine Datei bei den Routinen der Werkstatt, die keine Routine ist (%s): eine Routine ist routinen/<name>/SKILL.md (ADR 0039)", p)
 	case len(parts) != 3 || parts[2] != skill.PflichtFile:
@@ -185,9 +189,13 @@ func skillReason(p, base, changed string, existed bool) string {
 	b, _ := os.ReadFile(filepath.Join(base, p))
 	a, _ := os.ReadFile(filepath.Join(changed, p))
 	was, is := skill.TriggerOf(b), skill.TriggerOf(a)
+	over := ""
+	if _, err := fs.Stat(skills.FS, name); err == nil && !existed && !routine {
+		over = "; sie ersetzt die Pflicht gleichen Namens, die Laib mitbringt, mit ihrem Skript (ADR 0039 §7)"
+	}
 	switch {
 	case !existed:
-		return fmt.Sprintf("gibt %s die %s %s, Zeit „%s“: wann sie läuft und was sie tun darf, entscheidet ein Mensch (ADR 0039)", to, what, name, is)
+		return fmt.Sprintf("gibt %s die %s %s, Zeit „%s“: wann sie läuft und was sie tun darf, entscheidet ein Mensch (ADR 0039)%s", to, what, name, is, over)
 	case was != is:
 		return fmt.Sprintf("ändert die Zeit der %s %s: „%s“ → „%s“ (ADR 0039)", what, name, was, is)
 	}
@@ -292,6 +300,7 @@ func dirs(base, changed string) Result {
 		}
 	}
 	r.Changes = policyChanges(bst.Policy, ast.Policy)
+	r.Human = append(r.Human, bindings(bst.Policy, ast.Policy)...)
 	mints := map[string]bool{}
 	for _, name := range ast.ServiceNames() {
 		a := ast.Services[name]
@@ -355,6 +364,26 @@ func dirs(base, changed string) Result {
 		}
 	}
 	return r
+}
+
+// bindings: each skill the change binds to a hand, or to another one (ADR
+// 0039 §3, §7), with what that hand may do; a hand above propose is said
+// so, and its card is one the owner frees on its own (class human, never
+// one of „Alle freigeben“).
+func bindings(b, a state.Policy) []string {
+	var out []string
+	for _, name := range slices.Sorted(maps.Keys(a.SkillHands)) {
+		h := a.SkillHands[name]
+		if b.SkillHands[name] == h {
+			continue
+		}
+		line := fmt.Sprintf("lässt die Pflicht %s unter der Hand %s laufen (Decke %s)", name, h, a.Hands[h].Ceiling)
+		if policy.Index(a.Hands[h].Ceiling) > policy.Index("propose") {
+			line += ": sie darf mehr als vorschlagen, etwa neu starten oder anwenden — gib diese Karte einzeln frei"
+		}
+		out = append(out, line)
+	}
+	return out
 }
 
 // policyChanges: what policy.yml grants before and after (#616), hand by

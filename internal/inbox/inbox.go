@@ -53,10 +53,14 @@ func Propose(ctx context.Context, env *cli.Env, args []string) int {
 	var words, waits []string
 	args, pr := cutPR(args) // a new page from a pull request (#1332): its head's template, merged on the approve
 	usePatch, word, tplName := false, "", ""
+	box := map[string]string{} // --skill, --hand, --decke: a box skill and its binding (ADR 0039 §7)
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--patch":
 			usePatch = true
+		case "--skill", "--hand", "--decke": // a missing value is refused by skillEdit
+			box[args[i]] = strings.Join(args[i+1:min(i+2, len(args))], "")
+			i++
 		case "--finding", "--evidence", "--undo", "--source", "--note", "--wartet", "--routine": // the anchor (#544); a note, ADR 0034's summary; what it waits for (#1194); ADR 0037
 			if i+1 >= len(args) {
 				return env.Fail(fmt.Errorf("%s wants a value", args[i]))
@@ -163,12 +167,14 @@ func Propose(ctx context.Context, env *cli.Env, args []string) int {
 		return env.Fail(err)
 	}
 	defer cleanup()
-	if err := errors.Join(MayPaths(st, env.Actor, edit.At), checkWaits(st, waits)); err != nil {
+	withSkill, skillErr := boxSkill(env, st, box, edit) // the paths a caller may name are its own; a skill's binding is the card's
+	if err := errors.Join(MayPaths(st, env.Actor, edit.At), checkWaits(st, waits), skillErr); err != nil {
 		return cli.Refused(env, err.Error())
 	}
+	edit = withSkill
 	reason := strings.Join(words, " ")
 	if reason == "" {
-		return env.Fail(errors.New("usage: laib propose [--patch|--set path:KEY=VALUE|--path file:a.b=VALUE|--add <template> [--name n] [--person p] [KEY=VALUE…]|--grant <hand> <verb>] \"<grund>\""))
+		return env.Fail(errors.New("usage: laib propose [--patch|--set path:KEY=VALUE|--path file:a.b=VALUE|--add <template> [--name n] [--person p] [KEY=VALUE…]|--grant <hand> <verb>|--skill <name> --hand <hand> [--decke apply] (SKILL.md on stdin)] \"<grund>\""))
 	}
 	// the finding a proposal answers is one diag shows now, or laib measures nothing (#544)
 	if anchor.Finding != "" && Present != nil && !Present(ctx, env, st, anchor.Finding) {

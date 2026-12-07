@@ -28,6 +28,10 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
+# 25,476: ADR 0039 §7, the box's own skills (owner 2026-12-06, Addendum 2; „Ja darfst du für die ganze Aktion“):
+# laib propose --skill, one card with the folder and its binding, a hand above propose only with its ceiling named,
+# whole files written only under skills/, the shipped version an override replaces kept beside it, and the
+# release's diff card for an overridden skill. The kernel at 25,265 with the list (25,276 with §5's routines), 25,475 with it, the cap one above.
 # 25,266: ADR 0039 §6, the contract of laib skill list for Homes' Skills area (owner 2026-12-06, „Ja darfst du für
 # die ganze Aktion“): each entry's kind, source laib|box, hand, body, its time in German words, its last run from the
 # Operator's /ready and its next; the Werkstatt's guide skills Laib ships (embedded) and its knowledge, read inside
@@ -183,7 +187,7 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # the Inbox card's link to Homes, 26 lines, no verb, no connection; 24,948 with it, the cap two above
 # 25,278: ADR 0039 §5, the same approval („Ja darfst du für die ganze Aktion“): the content review names a
 # Werkstatt routine's time on its card (routinen/<name>/SKILL.md, class human) as it does a Pflicht's; +11 lines, 25276 with it, the cap two above.
-budget kernel 25278 cmd internal
+budget kernel 25476 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above
