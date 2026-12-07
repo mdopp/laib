@@ -19,8 +19,9 @@ with fixed arguments, and only these routes exist:
     PATCH /api/plugins/kanban/tasks/{id}                {"status": "ready"} on a blocked card (unblock) or a
                                                         triage card („Los“); {"status": "triage"} on a ready,
                                                         running or blocked card („Anhalten“); {"body": brief}
-                                                        on a triage card only; or {"model_override": m}: the
-                                                        card's model (below)
+                                                        on a triage card only; {"status": "archived"} on any
+                                                        card but a running one („Wegräumen“, below); or
+                                                        {"model_override": m}: the card's model (below)
     POST  /api/plugins/kanban/tasks/{id}/comments       a line from „du“, or from „hausmodell“ on a triage card
     GET   /api/plugins/kanban/tasks/{id}/attachments    its files
     POST  /api/plugins/kanban/tasks/{id}/attachments    a file, always from „du“
@@ -65,6 +66,16 @@ one field a card carries that the lanes read back and nothing else here
 sets. A lane runs such a card's session with LAIB_PROBE=1, so every
 proposal it files is a Probe in Laib's Inbox, shown and never approved.
 `metadata` takes `probe` (a JSON boolean) and nothing else.
+
+**Wegräumen** (owner 2026-12-07: „Wie werde ich alte wieder los?“):
+`{"status": "archived"}` is Hermes' own archive of a card, which Homes asks
+for an admin's „Wegräumen“ (and for a „Besprechen: #n“ card once Inbox
+entry n is decided). Not a running card (409): Hermes' archive would kill
+the worker's pid on the host it runs on, and that is the Werkstatt, not
+this container — „Anhalten“ first. An archived card is archived again
+without a change (200): a second tap, or the app's undo window ending
+twice, is no error. Nothing is deleted: the card stays in Hermes'
+`archived` column (below), and Hermes' delete stays outside the door.
 
 **Erledigt** (owner 2026-12-06: the app's „Erledigt (n)“ row was never
 there): the board answers with Hermes' `archived` column too, but only the
@@ -144,7 +155,7 @@ class NewCard(Strict):
 
 
 class Unblock(Strict):
-    status: Literal["ready", "triage"]
+    status: Literal["ready", "triage", "archived"]
 
 
 class Brief(Strict):
@@ -235,6 +246,8 @@ def patch(task_id: str, want: Union[Unblock, SetModel, Brief]):
         return brief(task_id, want.body)
     if want.status == "triage":
         return anhalten(task_id)
+    if want.status == "archived":
+        return wegraeumen(task_id)
     return unblock(task_id)
 
 
@@ -277,6 +290,17 @@ def anhalten(task_id: str):
     if t.status not in ("ready", "todo", "running", "blocked"):
         raise HTTPException(status_code=409, detail=f"task {task_id} is {t.status}, nothing to stop")
     return hermes.update_task(task_id, hermes.UpdateTaskBody(status="triage"), board=BOARD)
+
+
+def wegraeumen(task_id: str):
+    """„Wegräumen“: Hermes' archive, never of a running card (its worker is the Werkstatt's, not this
+    container's: Hermes would signal a pid here). Archived already: the card as it is."""
+    t = the_card(task_id)
+    if t.status == "running":
+        raise HTTPException(status_code=409, detail=f"task {task_id} is running: stop it first")
+    if t.status != "archived":
+        hermes.update_task(task_id, hermes.UpdateTaskBody(status="archived"), board=BOARD)
+    return hermes.get_task(task_id, board=BOARD, run_state_type=None, run_state_name=None)
 
 
 def brief(task_id: str, body: str):
