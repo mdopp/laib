@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.63.0](https://github.com/mdopp/laib/compare/v2.62.0...v2.63.0) (2026-12-07)
+
+
+### Features
+
+* **inbox:** a trial's proposal is a Probe — shown, never approved or applied (ADR 0039 §6) ([#1445](https://github.com/mdopp/laib/issues/1445)) ([3dd8b4a](https://github.com/mdopp/laib/commit/3dd8b4aea672952e3aae38699f32cb4f57f6bb71))
+
 ## [2.62.0](https://github.com/mdopp/laib/compare/v2.61.0...v2.62.0) (2026-12-07)
 
 
