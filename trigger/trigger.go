@@ -1,10 +1,12 @@
 // Package trigger is when a Pflicht runs (ADR 0039): the one field of a
 // skill's SKILL.md that Laib reads, metadata.trigger, parsed and evaluated
-// without a model. Three forms:
+// without a model. Four forms:
 //
 //   - a cron expression of five fields, minute hour day-of-month month
 //     day-of-week („30 5 * * *“, „0 10 * * 6“), on the box's clock;
 //   - „takt“: every tick of the Operator (OPERATOR_TICK);
+//   - „berichtszeit“: daily at the box's report hour (box.yml
+//     operator.reportAt, OPERATOR_REPORT_AT), a box setting, not the file's;
 //   - „ereignis: <name>“: when Laib raises that event (today rot: a red
 //     journal line or a red a look sees first).
 //
@@ -30,11 +32,13 @@ const MinGap = 10 * time.Minute
 // raises it.
 var Events = []string{"rot"}
 
-// T is a parsed trigger: exactly one of a cron expression, takt or an event.
+// T is a parsed trigger: exactly one of a cron expression, takt,
+// berichtszeit or an event.
 type T struct {
-	Takt     bool
-	Ereignis string
-	cron     *spec
+	Takt         bool
+	Berichtszeit bool
+	Ereignis     string
+	cron         *spec
 }
 
 type spec struct {
@@ -47,9 +51,11 @@ func Parse(s string) (T, error) {
 	s = strings.TrimSpace(s)
 	switch {
 	case s == "":
-		return T{}, errors.New("metadata.trigger fehlt: ein Cron-Ausdruck wie „30 5 * * *“, takt oder „ereignis: rot“")
+		return T{}, errors.New("metadata.trigger fehlt: ein Cron-Ausdruck wie „30 5 * * *“, takt, berichtszeit oder „ereignis: rot“")
 	case s == "takt":
 		return T{Takt: true}, nil
+	case s == "berichtszeit":
+		return T{Berichtszeit: true}, nil
 	case strings.HasPrefix(s, "ereignis:"):
 		e := strings.TrimSpace(strings.TrimPrefix(s, "ereignis:"))
 		if !slices.Contains(Events, e) {
@@ -59,7 +65,7 @@ func Parse(s string) (T, error) {
 	}
 	f := strings.Fields(s)
 	if len(f) != 5 {
-		return T{}, fmt.Errorf("trigger %q: ein Cron-Ausdruck hat fünf Felder (Minute Stunde Tag Monat Wochentag), dazu gibt es takt und „ereignis: rot“", s)
+		return T{}, fmt.Errorf("trigger %q: ein Cron-Ausdruck hat fünf Felder (Minute Stunde Tag Monat Wochentag), dazu gibt es takt, berichtszeit und „ereignis: rot“", s)
 	}
 	var c spec
 	var err error
@@ -134,6 +140,18 @@ func (c *spec) day(t time.Time) bool {
 		return dom && dow
 	}
 	return dom || dow // both restricted: either matches, as cron reads it
+}
+
+// At is t with berichtszeit resolved to the report hour reportAt ("07:00"):
+// daily at that minute; one that is no time never fires. Every other
+// trigger stays as it is.
+func (t T) At(reportAt string) T {
+	c, err := time.Parse("15:04", reportAt)
+	if !t.Berichtszeit || err != nil {
+		return t
+	}
+	r, _ := Parse(fmt.Sprintf("%d %d * * *", c.Minute(), c.Hour()))
+	return r
 }
 
 // Next is the first time after after that the expression matches, on

@@ -15,6 +15,9 @@ back. #975: and the log review's sentence of what became no wish, and why;
 #978: and which wishes were closed, erledigt or verworfen, and why.
 ADR 0037: first, what applied itself last night, one line per service with
 its way back („Zurücknehmen“ on its card), and what laib took back on red.
+
+A Pflicht since ADR 0039: SKILL.md holds its name, its time (the report hour, berichtszeit) and the
+model's text; its fixed rules are RULES below.
 """
 
 import json
@@ -23,6 +26,10 @@ from datetime import datetime, timedelta, timezone
 
 import laibskill
 from laibskill import field
+
+# The rules (ADR 0039, formerly skill.yml's fields), the Operator's, never the kernel's or the model's:
+# the agentic loop with the granted tools: the model diagnoses and writes the report.
+RULES = {"tools": ["status", "diag", "journal", "note", "inbox"], "modell": "frei", "output": "report"}
 
 COUNTED = ["effective", "no-effect", "rolled-back", "rejected"]  # "later" and "applied" are neither
 RESULT = {"green": "grün", "red": "rot"}

@@ -93,12 +93,13 @@ skills.
 ### 2. The time is in the file, one field, and Laib evaluates it without a model
 
 `metadata.trigger` (the standard's `metadata` is a string map) holds when
-the Pflicht runs, in one of three forms:
+the Pflicht runs, in one of four forms (`berichtszeit` added by the Migration's decision):
 
 | Form | Example | Means |
 |---|---|---|
 | cron, five fields | `"30 5 * * *"`, `"0 10 * * 6"` | minute hour day-of-month month day-of-week on the box's clock; lists, ranges, steps; both day fields restricted means either, as cron reads it |
 | `takt` | `takt` | every tick of the Operator (`box.yml operator.tick`), as `every: ${TICK}` was |
+| `berichtszeit` | `berichtszeit` | daily at the box's report hour (`box.yml operator.reportAt`, 07:00 by default), as `daily: ${REPORT_AT}` was; the hour is a box setting, not the file's (Migration) |
 | `ereignis: <name>` | `"ereignis: rot"` | when Laib raises the event; today the one event is `rot` (a red journal line, or a red a look sees first), what `event: red` was; a new event comes with the code that raises it (`durchgang-rot` would be one when `durchgang` moves) |
 
 One parser for both sides, the shared leaf `trigger/` (it imports nothing
@@ -273,11 +274,18 @@ the minimum interval.
   its `skill.yml` stays and the kernel reads it as before; a folder with
   both is refused.
 - Mapping of the old triggers: `every: ${TICK}` → `takt`; `daily: "05:30"`
-  → `"30 5 * * *"`; `daily: ${REPORT_AT}` → the report hour is a box
-  setting (`operator.reportAt`) and has no cron form yet: `morgenbericht`
-  and `lehre` move last, with a decision then (a fixed time in the file, or
-  a `metadata` placeholder); `weekly: "Sa 10:00"` → `"0 10 * * 6"`;
+  → `"30 5 * * *"`; `daily: ${REPORT_AT}` → `berichtszeit` (decided
+  2026-12-07, below); `weekly: "Sa 10:00"` → `"0 10 * * 6"`;
   `event: red` → `"ereignis: rot"`.
+- **The report hour's form, decided:** a word in the file, the hour stays a
+  box setting. `metadata.trigger: berichtszeit` means daily at
+  `box.yml operator.reportAt` (`OPERATOR_REPORT_AT`, 07:00 by default); the
+  leaf resolves it to a daily cron at that hour (`trigger.T.At`), the
+  Operator does so before `Due`, and the minimum interval holds as for any
+  cron. A fixed time in the file would have dropped the box's setting, and
+  changing it would then have meant overriding the Pflicht — which today
+  loses its script; a placeholder inside a cron expression would have been
+  a second grammar. `morgenbericht` and `lehre` take it.
 - The pilot, `aktualisierung`: `"0 10 * * 6"`, its `RULES` as its fields
   were (tools `updates propose note inbox diag`, `limits {propose: 3}`,
   `updates: patch`, `modell: urteil`, `output: propose`); its runner tests
@@ -336,8 +344,7 @@ the minimum interval.
 - Lines: the kernel 24,756 → 24,921, the Operator 3,302 → 3,405, the leaf
   `trigger/` 197 (its own cap, 220), each raised under the owner's yes for
   this work.
-- Open: the binding skill → hand and its hands (3); the report hour's form
-  (Migration); a time-only override of a shipped Pflicht; the Werkstatt's
+- Open: the binding skill → hand and its hands (3); a time-only override of a shipped Pflicht; the Werkstatt's
   runner (5); the Skills area and „Probe“ (6); „Neuer Skill“, the
   release-diff card for an override and the bounds on binding (7) — in that
   order after the binding (3).
