@@ -38,7 +38,7 @@ func (o *Operator) rules(ctx context.Context, sk Skill) (Skill, error) {
 	sk.ruled = true
 	var r pflichtRules
 	if sk.Run != "" {
-		if sk.Source != "builtin" || sk.Run != "run.py" || o.Skills == "" {
+		if !sk.shipped() || sk.Run != "run.py" || o.Skills == "" {
 			return sk, fmt.Errorf("die Regeln der Pflicht %s stehen in ihrem Skript, und ein Skript kommt nur aus dem Image", sk.Name)
 		}
 		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)

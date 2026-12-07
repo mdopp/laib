@@ -30,6 +30,7 @@ import (
 	"github.com/mdopp/laib/internal/proposal"
 	"github.com/mdopp/laib/internal/registry"
 	"github.com/mdopp/laib/internal/secrets"
+	"github.com/mdopp/laib/internal/skill"
 )
 
 // Version is set by the release build.
@@ -40,6 +41,14 @@ type cliEnv = cli.Env
 
 func init() {
 	cli.Version = Version
+	mcp.Runs = func() map[string]skill.Run { // the Operator's last runs for laib skill list (ADR 0039 §6)
+		_, _, w := diag.OperatorReady()
+		runs := map[string]skill.Run{}
+		for name, r := range w.Skills {
+			runs[name] = skill.Run{At: r.At, Result: r.Outcome}
+		}
+		return runs
+	}
 	mcp.Verbs = []cli.Verb{
 		{Name: "status", Tier: "read", MCP: true, Help: "[service] [--fresh]: one line per service; first line is the readiness state", Run: pages.Status},
 		{Name: "diag", Tier: "read", MCP: true, Help: "findings with severity and a fix verb each: units, health, drift, disk", Run: diag.Cmd},

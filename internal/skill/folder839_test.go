@@ -41,10 +41,10 @@ func TestASkillIsAFolderAndOnlyABuiltinHasAScript(t *testing.T) {
 			t.Errorf("%s: %+v, want refused %q", name, s, why)
 		}
 	}
-	if s := Find(sks, "garten"); s.Source != "state" {
+	if s := Find(sks, "garten"); s.Source != "box" {
 		t.Errorf("garten is the state repo's: %+v", s)
 	}
-	if s := Find(sks, "probe"); s.Source != "builtin" || s.Run != "run.py" {
+	if s := Find(sks, "probe"); s.Source != "laib" || s.Run != "run.py" {
 		t.Errorf("probe is a built-in with its script: %+v", s)
 	}
 }

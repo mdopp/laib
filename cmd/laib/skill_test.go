@@ -50,7 +50,7 @@ prompt: Schau nach.
 func TestASkillNeverGetsAToolAboveTheCeiling(t *testing.T) {
 	env, st := skillBox(t, "propose", map[string]string{"probe": probeSkill}, nil)
 	sk := findSkill(mcp.SkillsFor(env, st, "ops"), "probe")
-	if sk == nil || sk.Status != "active" || sk.Source != "state" {
+	if sk == nil || sk.Status != "active" || sk.Source != "box" {
 		t.Fatalf("the added skill is not active: %+v", sk)
 	}
 	if slices.Contains(sk.Granted, "restart") || sk.Denied["restart"] == "" || !slices.Contains(sk.Granted, "status") {
@@ -119,7 +119,7 @@ func TestAPausedSkillsCallsAreRefused(t *testing.T) {
 	if why := mcp.SkillGate(env, st, "ops", "gibtsnicht", "status"); why == "" {
 		t.Fatal("a call for an unknown skill ran")
 	}
-	if v := findSkill(sks, "vorfall"); v.Source != "builtin" || !slices.Contains(v.Granted, "restart") || v.Trigger.Event != "red" {
+	if v := findSkill(sks, "vorfall"); v.Source != "laib" || !slices.Contains(v.Granted, "restart") || v.Trigger.Event != "red" {
 		t.Fatalf("vorfall: %+v", v)
 	}
 }

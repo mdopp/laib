@@ -312,6 +312,42 @@ ausgeführt: …` and never runs. A skill is granted a verb when it names it,
 the verb is in the skill vocabulary (`status diag logs inspect look read
 journal context inbox note escalate propose wish restart exec write`) and
 the ceiling and verb list of both its own hand and the caller's reach it.
+
+**For Homes' Skills area (ADR 0039 §6).** Asked by any hand but ops (the
+Operator reads the Pflichten alone, every minute), `laib skill list --json`
+answers one list, the Pflichten first, then the Werkstatt's guide skills
+Laib ships (`werkstatt/guide/skills`, embedded in `laib`), then the
+Werkstatt's knowledge. Each entry, beside the fields above:
+
+```json
+{"name": "aktualisierung", "kind": "pflicht", "source": "laib", "hand": "pflicht-vorschlagen",
+ "status": "active", "description": "Einmal pro Woche — …", "body": "Auslöser: Wochenblick …",
+ "trigger": {"pflicht": "0 10 * * 6"}, "trigger_text": "samstags 10:00",
+ "last_run": {"at": "2026-12-05T10:00:03Z", "result": "green"}, "next_run": "2026-12-12T10:00:00+01:00",
+ "granted": ["updates", "propose", "note", "inbox", "diag"]}
+```
+
+- `kind`: `pflicht` (the Operator runs it), `grundsatz` (a guide skill of the
+  Werkstatt), `wissen` (the Werkstatt's knowledge, `/werkstatt-wissen/WISSEN.md`,
+  read from its data path; absent while the box has none). The last two
+  have `status: read`, no hand, no trigger, no grant.
+- `source`: `laib` (shipped with Laib; was `builtin`) or `box` (the state
+  repo's; was `state`).
+- `hand`: the hand it runs under (above); `body`: the SKILL.md's body,
+  Markdown (a `skill.yml`'s prompt; the knowledge's whole file).
+- `trigger_text`: its time in German words — „samstags 10:00“, „täglich
+  05:30“, „alle 10 Minuten“, „jeden Morgen zur Berichtszeit (07:00)“,
+  „wenn etwas rot wird“, „wenn ein Durchgang rot endet“; an unusual cron
+  „nach dem Zeitplan „…““.
+- `last_run` `{at, result}`: the Operator's last run as its `/ready` says
+  (`result` as a session's outcome: green, unchanged, idle, skipped, red,
+  escalated, error); absent while it has none or does not answer.
+- `next_run`: when the Operator runs it next by its time — now when the
+  time has passed and it waits (a busy model, the next step); absent for an
+  event, a paused or refused one.
+
+Homes never edits a skill: an edit or a trial becomes a card on the
+Auftragsbrett, and its change reaches the box by a proposal.
 Its own hand is its binding in `policy.yml skillHands` (ADR 0039 §3; `ops`
 when unbound), listed as `hand`; the Operator calls as `ops`, so a skill
 bound to `pflicht-lesen` gets no `propose` even though ops has it. `laib skill enable|pause

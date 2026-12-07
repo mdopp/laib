@@ -28,6 +28,10 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
+# 25,266: ADR 0039 §6, the contract of laib skill list for Homes' Skills area (owner 2026-12-06, „Ja darfst du für
+# die ganze Aktion“): each entry's kind, source laib|box, hand, body, its time in German words, its last run from the
+# Operator's /ready and its next; the Werkstatt's guide skills Laib ships (embedded) and its knowledge, read inside
+# its data path. The kernel at 25,010 with the binding, 25,265 with it, the cap one above.
 # 25,011: ADR 0039 §3, one hand per skill (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): policy.yml
 # skillHands binds each skill to a hand, the default policy ships pflicht-lesen and pflicht-vorschlagen and binds
 # the ten, the skill gate holds a call to bound hand ∩ caller ∩ allowed-tools, diag and the update run's grant
@@ -177,11 +181,13 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # above; owner approved 2026-11-28 („1+2 ja jetzt“)
 # kernel 24,950: „Mit der Box besprechen“ (#1429, the owner's approved feature; caps lifted for it 2026-12-06):
 # the Inbox card's link to Homes, 26 lines, no verb, no connection; 24,948 with it, the cap two above
-budget kernel 25011 cmd internal
+budget kernel 25266 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above
-budget operator 3406 operator
+# operator 3,410: ADR 0039 §6, the kernel names a shipped skill's source laib (was builtin): the Operator runs a
+# script for either word, so neither the image nor the kernel waits for the other (3,409)
+budget operator 3410 operator
 # the skills' scripts (#839): the deterministic steps that left the Operator's Go, Python run by
 # its runner, their own line so they are counted and not hidden in the Operator's; laibskill.py,
 # their one door, with them. The owner, 2026-10-27, #839: no more than 50 skills, each of a

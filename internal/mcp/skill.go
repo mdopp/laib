@@ -1,19 +1,25 @@
 package mcp
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/mdopp/laib/internal/cli"
 	"github.com/mdopp/laib/internal/journal"
 	"github.com/mdopp/laib/internal/policy"
 	"github.com/mdopp/laib/internal/proposal"
+	"github.com/mdopp/laib/internal/secrets"
 	"github.com/mdopp/laib/internal/skill"
 	"github.com/mdopp/laib/internal/state"
 	"github.com/mdopp/laib/skills"
+	"github.com/mdopp/laib/werkstatt/guide"
 )
 
 // The Operator's skills (ADR 0023): the kernel holds the registry and
@@ -101,7 +107,7 @@ func Skill(ctx context.Context, env *cli.Env, args []string) int {
 	sks := SkillsFor(env, st, "ops")
 	if len(args) == 0 || args[0] == "list" {
 		if env.JSON {
-			return cli.Emit(env, sks)
+			return cli.Emit(env, listed(env, st, sks))
 		}
 		word := map[string]string{"active": "aktiv", "paused": "ruht", "refused": "verweigert"}
 		for _, s := range sks {
@@ -135,4 +141,56 @@ func Skill(ctx context.Context, env *cli.Env, args []string) int {
 	journal.Append(env.Paths.Journal, journal.Entry{Actor: env.Actor, Verb: "skill", Result: "info", Detail: args[0] + " " + args[1]})
 	fmt.Fprintf(env.W(), "%s: %s\n", args[1], map[string]string{"active": "aktiv", "paused": "ruht"}[value])
 	return cli.ExitOK
+}
+
+// Runs is each skill's last run as the Operator reports it on /ready, nil
+// when it does not answer; cmd/laib wires it (diag reads /ready).
+var Runs = func() map[string]skill.Run { return nil }
+
+// listed is laib skill list for Homes' Skills area (ADR 0039 §6): the
+// Pflichten with their time in words and their last and next run, then the
+// Werkstatt's guide skills Laib ships and its knowledge, read only. The
+// Operator (ops) reads the list every minute and needs none of that: it
+// gets the Pflichten alone and /ready is not asked for its own runs.
+func listed(env *cli.Env, st *state.State, sks []skill.Skill) []skill.Skill {
+	if proposal.Hand(env.Actor) == "ops" {
+		return sks
+	}
+	tick, _ := time.ParseDuration(st.Box.Operator.Tick)
+	skill.Times(sks, time.Now(), cmp.Or(tick, 10*time.Minute), cmp.Or(st.Box.Operator.ReportAt, "07:00"), Runs())
+	sks = append(sks, skill.Guide(guide.Skills)...)
+	if text := wissen(env, st); text != "" {
+		sks = append(sks, skill.Wissen(text))
+	}
+	return sks
+}
+
+// wissen is the Werkstatt's knowledge (laib#1347), WISSEN.md in its
+// declared data path …/werkstatt/wissen, read inside that folder as laib
+// read reads (os.Root), at most 1 MiB, the box's secrets scrubbed; "" when
+// the box has no Werkstatt or no knowledge yet.
+func wissen(env *cli.Env, st *state.State) string {
+	svc := st.Services["werkstatt"]
+	if svc == nil {
+		return ""
+	}
+	for _, p := range state.DataPaths(st, svc) {
+		if filepath.Base(p) != "wissen" {
+			continue
+		}
+		root, err := os.OpenRoot(p)
+		if err != nil {
+			return ""
+		}
+		defer root.Close()
+		f, err := root.Open("WISSEN.md")
+		if err != nil {
+			return ""
+		}
+		defer f.Close()
+		b, _ := io.ReadAll(io.LimitReader(f, 1<<20))
+		sec, _ := secrets.Load(env.Paths.Secrets, env.Paths.Key)
+		return journal.Scrub(string(b), sec)
+	}
+	return ""
 }

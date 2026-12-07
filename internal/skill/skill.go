@@ -15,6 +15,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -32,8 +33,12 @@ type Trigger struct {
 
 // Skill is one file plus the kernel's verdict on it.
 type Skill struct {
-	Name   string `yaml:"-" json:"name"`
-	Source string `yaml:"-" json:"source"` // builtin | state
+	Name string `yaml:"-" json:"name"`
+	// Kind: pflicht, what the Operator runs; grundsatz, a guide skill of the
+	// Werkstatt; wissen, the Werkstatt's knowledge — the last two read only
+	// (ADR 0039 §6)
+	Kind   string `yaml:"-" json:"kind"`
+	Source string `yaml:"-" json:"source"` // laib: shipped with Laib | box: the state repo's (ADR 0039 §7)
 	// Format: "pflicht" for a SKILL.md (ADR 0039) — the kernel reads its
 	// name, metadata.trigger and allowed-tools (its Tools, which narrow the
 	// hand's verbs), the body is the prompt; "" for a skill.yml, the old way
@@ -72,6 +77,13 @@ type Skill struct {
 	Granted []string          `yaml:"-" json:"granted"`
 	Denied  map[string]string `yaml:"-" json:"denied,omitempty"` // tool → why it is not granted
 	Refused string            `yaml:"-" json:"refused,omitempty"`
+	// for Homes' Skills area (ADR 0039 §6): the SKILL.md's body as Markdown,
+	// its time in German words, its last run as the Operator reported it and
+	// its next; set by laib skill list
+	Body        string     `yaml:"-" json:"body"`
+	TriggerText string     `yaml:"-" json:"trigger_text,omitempty"`
+	LastRun     *Run       `yaml:"-" json:"last_run,omitempty"`
+	NextRun     *time.Time `yaml:"-" json:"next_run,omitempty"`
 }
 
 // Vocabulary is every kernel verb a skill may name. approve, rollback,
@@ -99,7 +111,7 @@ func Load(builtin fs.FS, stateDir string) []Skill {
 	for _, f := range files {
 		name := path.Dir(f)
 		b, err := fs.ReadFile(builtin, f)
-		s := parse(name, "builtin", b, err)
+		s := parse(name, "laib", b, err)
 		if _, err := fs.Stat(builtin, name+"/run.py"); s.Run != "" && err != nil && s.Refused == "" {
 			s.Refused = "run: " + s.Run + " fehlt im Ordner der Fähigkeit"
 		}
@@ -110,13 +122,13 @@ func Load(builtin fs.FS, stateDir string) []Skill {
 		name := path.Dir(f)
 		b, err := fs.ReadFile(builtin, f)
 		_, script := fs.Stat(builtin, name+"/run.py")
-		byName[name] = pflicht(name, "builtin", b, err, script == nil, byName[name].Name != "")
+		byName[name] = pflicht(name, "laib", b, err, script == nil, byName[name].Name != "")
 	}
 	local, _ := filepath.Glob(filepath.Join(stateDir, "skills", "*", "skill.yml"))
 	for _, f := range local {
 		b, err := os.ReadFile(f)
 		name := filepath.Base(filepath.Dir(f))
-		s := parse(name, "state", b, err)
+		s := parse(name, "box", b, err)
 		if _, err := os.Stat(filepath.Join(filepath.Dir(f), "run.py")); (s.Run != "" || err == nil) && s.Refused == "" {
 			s.Refused = "ein Skript (run.py) bringt nur eine eingebaute Fähigkeit mit, im Image des Operators (#839)"
 		}
@@ -127,7 +139,7 @@ func Load(builtin fs.FS, stateDir string) []Skill {
 		b, err := os.ReadFile(f)
 		name := filepath.Base(filepath.Dir(f))
 		_, yml := os.Stat(filepath.Join(filepath.Dir(f), "skill.yml"))
-		s := pflicht(name, "state", b, err, false, yml == nil)
+		s := pflicht(name, "box", b, err, false, yml == nil)
 		if _, err := os.Stat(filepath.Join(filepath.Dir(f), "run.py")); err == nil && s.Refused == "" {
 			s.Refused = "ein Skript (run.py) bringt nur eine eingebaute Pflicht mit, im Image des Operators (#839)"
 		}
@@ -136,10 +148,11 @@ func Load(builtin fs.FS, stateDir string) []Skill {
 	flat, _ := filepath.Glob(filepath.Join(stateDir, "skills", "*.yml"))
 	for _, f := range flat {
 		name := strings.TrimSuffix(filepath.Base(f), ".yml")
-		byName[name] = Skill{Name: name, Source: "state", Refused: "eine Fähigkeit ist ein Ordner: skills/" + name + "/skill.yml statt skills/" + name + ".yml (#839)"}
+		byName[name] = Skill{Name: name, Source: "box", Refused: "eine Fähigkeit ist ein Ordner: skills/" + name + "/skill.yml statt skills/" + name + ".yml (#839)"}
 	}
 	out := make([]Skill, 0, len(byName))
 	for _, s := range byName {
+		s.Kind, s.Body = "pflicht", s.Prompt
 		out = append(out, s)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
