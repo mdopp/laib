@@ -1,6 +1,7 @@
 # What each change of this template brings the household, newest first: one
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
+Testet die Werkstatt nachts ein Sprachmodell, lässt der Bote seine nächtliche Selbstprüfung aus, statt den Test zu stören und dabei falsch langsame Antworten zu messen; auf der Box-Seite steht dann, warum.
 Probierst du in der Homes-App etwas aus, bleibt alles, was der Auftrag dabei vorschlägt, eine Probe: du siehst es in der Inbox, aber es ändert nichts an der Box.
 Wünschst du dir als Admin beim Boten etwas, wird daraus gleich eine Karte für die Werkstatt statt einer Aufgabe, die wieder bei dir landet; wünscht sich jemand anderes etwas, bekommst du eine Zeile dazu. Lehnt die Box etwas dreimal ab, versucht der Bote es nicht immer wieder.
 Hängt eine Claude-Sitzung der Werkstatt, kannst du als Admin dem Boten „Werkstatt-Sitzung homes“ schreiben: er sagt dir, worauf sie wartet, und „Werkstatt-Sitzung homes neu“ startet sie neu.
