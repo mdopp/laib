@@ -645,3 +645,8 @@ Und „/new“ beginnt jederzeit ein neues Gespräch.
 Wenn der Owner der Werkstatt eine Routine gibt („jeden Samstag um 10 Uhr: schau in den Garten“, ADR 0039),
 Dann liegt dafür zuerst eine Karte in der Inbox, die die Zeit nennt: „gibt der Werkstatt die Routine gartenblick, Zeit „0 10 * * 6““, und erst sein Ja legt sie in den Zustand der Box.
 Und danach liegt zu jeder dieser Zeiten genau eine Karte auf dem Auftragsbrett, auch wenn die Werkstatt dazwischen neu startet; öfter als alle zehn Minuten nie, und kein Modell entscheidet, wann.
+
+### L-113 Montags sieht die Werkstatt nach neuen Modellen und Engines, und nur Neues, das passt, wird eine Karte
+Wenn es Montag 7 Uhr ist (Uhr der Werkstatt) und seit der letzten Woche ein neues Modell der Familien der Box (Qwen, Gemma, das Einbettungsmodell) oder ein Release einer Engine mit MTP oder Ada-Unterstützung erschienen ist, das auf die RTX 2000 Ada passt (ganz im VRAM oder mit Experten im RAM, geschätzt),
+Dann liegt eine Karte „Modellausschau KW …“ auf dem Auftragsbrett: Claude reiht Modell und Engine nach Qualität und Geschwindigkeit, nennt, was ein Wechsel auf der Box kostet, und fragt mit „Mit ‚Modell prüfen‘ testen“, „Beobachten“, „Nicht interessant“.
+Und ist nichts Neues dabei, steht nur eine Notiz im Journal; was schon gemeldet war oder ein Preset schon nutzt, kommt nicht wieder, und die Werkstatt fragt keine Adresse außerhalb ihrer Quellenliste und lädt kein Modell herunter.

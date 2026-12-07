@@ -1,0 +1,162 @@
+{
+  "_": "The Modellausschau's sources and facts (laib#1433): data, not prompt. run.py fetches nothing outside this list: Hugging Face's API and raw files of the orgs below, its trending list, and the releases of the engines' repos. A new source is a line here, in a pull request.",
+  "orgs": {
+    "Qwen": "the Qwen family itself: model cards, configs, FP8/AWQ/GPTQ and GGUF of its own",
+    "google": "Gemma and EmbeddingGemma, their cards and configs",
+    "unsloth": "the household model's GGUF (UD dynamic quants) and their guides",
+    "bartowski": "imatrix GGUF of many families",
+    "ggml-org": "llama.cpp's own GGUF and the MTP drafters the presets use",
+    "turboderp": "ExLlamaV3's own EXL3 quants (engine-neutral, owner 2026-12-07)",
+    "strata-engine": "Strata's packs of the families (a newcomer engine, measured by a friend of the owner on Qwen 4)"
+  },
+  "trend": {
+    "url": "https://huggingface.co/api/models?sort=trendingScore&direction=-1&limit=30&pipeline_tag=text-generation",
+    "zeigen": 8,
+    "tage": 45
+  },
+  "familien": {
+    "qwen": "(?i)^qwen[-_]?(3\\.[6-9]|[4-9])",
+    "gemma": "(?i)^gemma-?[4-9]",
+    "einbettung": "(?i)(embeddinggemma|^qwen[\\w.]*-embedding)"
+  },
+  "tage": 14,
+  "box": {
+    "gpu": "NVIDIA RTX 2000 Ada Generation",
+    "cc": "8.9",
+    "vram_mib": 16380,
+    "reserve_mib": 1100,
+    "puffer_mib": 700,
+    "ram_gib": 31,
+    "ram_fuer_offload_gib": 14,
+    "_": "reserve: the CUDA context, the embedding model (embeddinggemma Q8, ~0.4 GiB) and whisper's share; puffer: llama's compute buffers at the presets' batch; ram_fuer_offload: what the box (32 GB, laib auslastung 2026-12-07) can give a model's experts beside its services — all estimates, measured on the box by ‚Modell prüfen‘"
+  },
+  "engines": [
+    {
+      "name": "llama.cpp",
+      "repo": "ggml-org/llama.cpp",
+      "formate": [
+        "gguf"
+      ],
+      "ada": "ja",
+      "openai": true,
+      "heute": true,
+      "hinweis": "läuft heute (Template llama, llama-server im Router-Modus hinter dem Lease-Proxy); CPU-MoE-Offload, MTP-Drafter"
+    },
+    {
+      "name": "ik_llama.cpp",
+      "repo": "ikawrakow/ik_llama.cpp",
+      "formate": [
+        "gguf"
+      ],
+      "ada": "ja",
+      "openai": true,
+      "hinweis": "Fork von llama.cpp mit eigenen IQ_K-Quants und schnellerem CPU/MoE-Offload; llama-server-kompatibel"
+    },
+    {
+      "name": "vLLM",
+      "repo": "vllm-project/vllm",
+      "formate": [
+        "safetensors",
+        "gguf (experimentell)"
+      ],
+      "ada": "ja",
+      "openai": true,
+      "hinweis": "FP8 auf CC 8.9; reserviert den VRAM vorab; kein Experten-Offload wie llama.cpp (cpu-offload-gb ist langsam)"
+    },
+    {
+      "name": "SGLang",
+      "repo": "sgl-project/sglang",
+      "formate": [
+        "safetensors"
+      ],
+      "ada": "ja",
+      "openai": true,
+      "hinweis": "stark bei vielen gleichzeitigen Anfragen; reserviert den VRAM vorab"
+    },
+    {
+      "name": "ExLlamaV3",
+      "repo": "turboderp-org/exllamav3",
+      "formate": [
+        "exl3"
+      ],
+      "ada": "ja",
+      "openai": false,
+      "hinweis": "EXL3-Quants mit freier Bitrate; OpenAI-kompatibel erst über TabbyAPI"
+    },
+    {
+      "name": "TabbyAPI",
+      "repo": "theroyallab/tabbyAPI",
+      "formate": [
+        "exl3"
+      ],
+      "ada": "ja",
+      "openai": true,
+      "hinweis": "der OpenAI-kompatible Server vor ExLlamaV3"
+    },
+    {
+      "name": "TensorRT-LLM",
+      "repo": "NVIDIA/TensorRT-LLM",
+      "formate": [
+        "trt-engine aus safetensors"
+      ],
+      "ada": "ja",
+      "openai": true,
+      "hinweis": "FP8 auf Ada; jedes Modell wird für die GPU gebaut (Engine-Datei), trtllm-serve"
+    },
+    {
+      "name": "Strata",
+      "repo": "Niko1221/Strata",
+      "formate": [
+        "gguf (eigene Packs)"
+      ],
+      "ada": "unbekannt: prüfen",
+      "openai": null,
+      "hinweis": "neu; hält die aktiven Teile eines MoE auf der GPU, den Rest im RAM oder auf der Platte; Packs auf Hugging Face (strata-engine); ob es einen OpenAI-kompatiblen Server hat, ist offen"
+    },
+    {
+      "name": "Basalt",
+      "repo": null,
+      "formate": [],
+      "ada": "nein",
+      "openai": null,
+      "hinweis": "nur Blackwell (FP4-Tensorkerne); die RTX 2000 Ada (CC 8.9) hat keine"
+    }
+  ],
+  "quants": [
+    {
+      "muster": "(?i)nvfp4|mxfp4|fp4",
+      "ada": "nicht nativ: FP4-Tensorkerne erst ab Blackwell; auf Ada höchstens emuliert (langsamer, wenn die Engine es kann)"
+    },
+    {
+      "muster": "(?i)fp8",
+      "ada": "ja: Ada (CC 8.9) hat FP8-Tensorkerne (vLLM, SGLang, TensorRT-LLM)"
+    },
+    {
+      "muster": "(?i)awq|gptq|int4|w4a16",
+      "ada": "ja: 4-Bit-Gewichte über Marlin-Kernel (vLLM, SGLang)"
+    },
+    {
+      "muster": "(?i)exl3",
+      "ada": "ja: ExLlamaV3 läuft ab Ampere"
+    },
+    {
+      "muster": "(?i)(^|[-_.])(ud-)?(i?q\\d|bf16|f16|tq\\d)",
+      "ada": "ja: GGUF über llama.cpps CUDA-Kernel"
+    }
+  ],
+  "techniken": {
+    "MTP": "(?i)\\bmtp\\b|multi[- ]token",
+    "Spekulatives Dekodieren": "(?i)specul|draft|eagle|medusa|lookahead",
+    "Neue Quant-Typen": "(?i)nvfp4|mxfp4|fp8|\\biq\\d|exl3|dynamic quant|ud-",
+    "Ada/sm_89": "(?i)sm_?89|\\bada\\b|rtx 40|cc 8\\.9",
+    "Nur Blackwell": "(?i)sm_?1[02]0|blackwell",
+    "KV-Cache": "(?i)kv[- ]cache|paged attention|flash ?attn"
+  },
+  "techniken_karte": [
+    "MTP",
+    "Ada/sm_89"
+  ],
+  "_techniken_karte": "an engine release alone lays a card only with one of these (the rest ride along on a model's card): every vLLM release names FP8 and drafters",
+  "auslassen": "(?i)mlx",
+  "_auslassen": "repos in a format no engine on this box runs (MLX is Apple's)"
+}
