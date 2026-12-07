@@ -386,7 +386,8 @@ the minimum interval.
 - Lines: the kernel 24,756 → 24,921, the Operator 3,302 → 3,405, the leaf
   `trigger/` 197 (its own cap, 220), each raised under the owner's yes for
   this work.
-- Open: the binding skill → hand and its hands (3); a time-only override of a shipped Pflicht; the Werkstatt's
-  runner (5, built 2026-12-07); the Skills area and „Probe“ (6); „Neuer Skill“, the
-  release-diff card for an override and the bounds on binding (7) — in that
-  order after the binding (3).
+- Open: a time-only override of a shipped Pflicht. Built (2026-12-07): the binding
+  skill → hand and its hands (3), the Werkstatt's runner (5), Laib's side of the
+  Skills area and „Probe“ (6), „Neuer Skill“ as one card, the release-diff card for
+  an override and the bound on binding above propose (7); `durchgang` listens to
+  its own event, `durchgang-rot`.
