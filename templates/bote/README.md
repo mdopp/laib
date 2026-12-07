@@ -789,6 +789,28 @@ token count of the first call), keep `COMPACT_TOKENS` at least that plus
 12 000, then `laib apply bote`. A value that is no positive integer fails
 the hook (Hermes would drop it in silence).
 
+**A conversation ends (#1423).** Hermes v0.22 stopped rotating a chat's
+session on a timer (core reads nothing under `session_reset` any more), so
+the owner's Signal chat ran in one session from 2026-10-29 to 2026-12-06.
+That evening Hermes' compression was refused („compressed transcript would
+be larger than the original“: ~8k tokens of conversation against a lean
+tail of at least 10k, beside a fixed prompt of ~19k under a 27k trigger)
+and then blocked as ineffective, and every later turn carried the whole
+tail over the threshold. The plugin `laib-sitzung` (`sitzung_plugin.py`,
+always on) starts a person's next message afresh, through Hermes' own /new
+funnel, when her last message was before `SESSION_RESET_HOUR` (values,
+default 4, box time), `SESSION_IDLE_HOURS` ago or more (default 6), or
+when Hermes' compression breaker for the session is latched (two
+ineffective strikes in `state.db`; Laib's journal gets a line with the
+person's login, never her words). An empty value switches that rule off.
+The old session stays in `state.db`, ended, where `session_search` finds it
+(#884); Hermes' memory carries over, the transcript does not. A slash
+command and a running turn are left alone. Anyone can start afresh with
+„/new“; the SOUL says so. CI runs the plugin against Hermes' own
+`pre_gateway_dispatch`, session store and `state.db` in the pinned image
+(`tests/hermes_plugin_proof.py`). Not covered: Homes' Sprechen field, whose
+sessions Hermes' API server keeps per `X-Hermes-Session-Key`.
+
 Not changed yet, to measure first: the directory round per message (#471
 redesigns it), a narrower tool list per MCP server, and the model's prompt
 cache and slots.

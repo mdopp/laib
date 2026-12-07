@@ -97,6 +97,23 @@ cp "$(dirname "$0")/directory_plugin.py" "$DIR/__init__.py"
 printf 'name: laib-directory\nversion: "1"\ndescription: the Bote'"'"'s directory in front of the model, its screens verbatim (laib#471)\n' > "$DIR/plugin.yaml"
 rm -rf "$H/plugins/laib-persona"   # its name until ADR 0030
 ENABLED="laib-directory"
+# A conversation ends (#1423): Hermes no longer rotates a chat's session on a timer, and one Signal session ran
+# for five weeks until compression could not shrink it. laib-sitzung starts a person's next message afresh
+# after SESSION_RESET_HOUR (box time), after SESSION_IDLE_HOURS without a message, and when Hermes' compression
+# breaker is latched; the old session stays in state.db (#884). An empty value switches that rule off.
+SESSION_RESET_HOUR="${SESSION_RESET_HOUR-4}" SESSION_IDLE_HOURS="${SESSION_IDLE_HOURS-6}"
+case "$SESSION_RESET_HOUR" in ''|[0-9]|1[0-9]|2[0-3]) ;; *) echo "bote: SESSION_RESET_HOUR ist eine Stunde von 0 bis 23 oder leer, nicht: $SESSION_RESET_HOUR" >&2; exit 1;; esac
+case "$SESSION_IDLE_HOURS" in ''|[1-9]|[1-9][0-9]) ;; *) echo "bote: SESSION_IDLE_HOURS ist eine Zahl von Stunden (1 bis 99) oder leer, nicht: $SESSION_IDLE_HOURS" >&2; exit 1;; esac
+SIT="$H/plugins/laib-sitzung"; mkdir -p "$SIT"
+cp "$(dirname "$0")/sitzung_plugin.py" "$SIT/__init__.py"
+printf 'name: laib-sitzung\nversion: "1"\ndescription: a conversation starts afresh daily, after a pause, or when it cannot be compressed (laib#1423)\n' > "$SIT/plugin.yaml"
+python3 - "$H/laib-sitzung.json" "$SESSION_RESET_HOUR" "$SESSION_IDLE_HOURS" "${LAIB_TZ:-}" <<'PY'
+import json, sys
+path, stunde, ruhe, zone = sys.argv[1:]
+with open(path, "w") as f:
+    json.dump({"stunde": int(stunde) if stunde else None, "ruhe_stunden": int(ruhe) if ruhe else None, "zeitzone": zone or None}, f)
+PY
+ENABLED="$ENABLED, laib-sitzung"
 # The welcome (owner, 2026-11-09): laib-directory puts this line in front of the Bote's first answer
 # to each person in box.yml people, once per person (laib-willkommen-gesendet.json notes who had it);
 # {name} is theirs. A sender who is nobody's gets no answer from Hermes, and no welcome.
@@ -266,8 +283,9 @@ tools:
 # Signal conversations run for days, and the box trail went into every call (#502). Hermes compresses
 # once a prompt passes the lower of this and its ratio threshold (75 % of the window below 512K,
 # agent/context_compressor.py). The gateway never runs Hermes' idle compaction (it resets the
-# idle clock each turn), so the count decides. 32000 by default: above the ~14k first prompt plus
-# Hermes' 10k lean tail, so a compressed conversation does not compress again on the next turn.
+# idle clock each turn), so the count decides. 32000 by default: meant to sit above the first prompt plus
+# Hermes' 10k lean tail; measured 2026-12-06 the fixed prompt was ~19k under a 27k trigger, so compression
+# could not shrink anything and latched. laib-sitzung starts such a conversation afresh (#1423).
 compression:
   threshold_tokens: ${COMPACT_TOKENS}
 non_interactive_hard_stop_enabled: true
@@ -302,6 +320,7 @@ Wer etwas sagt oder fragt, bekommt eine Antwort zur Sache. Antwortet jemand auf 
 Du kennst: $TOOLS. Werkzeuge, die hier nicht stehen, hast du nicht; sag das, statt so zu tun.${HA_RULE}${FRAGE_RULE}${MITTEILUNG}
 Was du dir merkst und frühere Gespräche teilst du mit allen, die mit dir sprechen: alle in diesem Zuhause sehen dasselbe. Merke dir nichts, was nur eine Person betrifft, und erzähle niemandem, was eine andere Person dir gesagt hat; bittet dich jemand, etwas Persönliches zu behalten, sag das offen${HAUSHALT_HINT}.
 Für lange Aufgaben mit vielen Schritten nimm /model denken.
+Jedes Gespräch beginnt jeden Morgen und nach einer langen Pause neu; was du dir gemerkt hast, bleibt. Will jemand vorher neu anfangen (du verstehst ihn nicht mehr, du wiederholst dich), sag ihm: „/new“ schicken.
 Wünscht sich jemand etwas, das die Box noch nicht kann (einen Dienst, eine Funktion), gib den Wunsch mit laib_wish an den Admin weiter (text: in den Worten der Person; von: der Login der Person, die dir schreibt): Laib legt ihn ihm als Box-Aufgabe hin, und er entscheidet, was daraus wird.
 Freigaben kannst du nicht erteilen und sollst es nicht versuchen: im Chat gibt es keine Freigaben, der Admin entscheidet nur in der Inbox; du erklärst nur, was im Vorschlag steht (laib inbox).
 Löschen, Neustart der Box, öffentliche Routen: nie. Das sind Vorschläge, die der Admin auf der Box-Seite entscheidet.

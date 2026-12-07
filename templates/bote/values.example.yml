@@ -22,6 +22,8 @@ ADMIN_ROOM: ""                            # the admin's unencrypted Matrix room 
 MODEL_NAME: qwen3.6-35b-a3b
 THINKING_MODEL: qwen3.6-35b-a3b
 COMPACT_TOKENS: 32000                     # Hermes compresses a conversation once a prompt passes this many tokens (#502, README "Speed")
+SESSION_RESET_HOUR: 4                     # a person's first message after this hour (box time) starts a new conversation (#1423); empty: no daily start
+SESSION_IDLE_HOURS: 6                     # and after this many hours without a message (#1423); empty: no start after a pause
 LAIB_TOKEN: !secret BOTE_LAIB_TOKEN
 MODEL_KEY: !secret BOTE_MODEL_KEY
 HAUSHALT_MCP_URL: http://host.containers.internal:8650/mcp/haushalt   # Homes's Haushalt (haus#11): calendar, notes, reminders; left out until Homes answers with the token (#170)
