@@ -6,7 +6,7 @@ account, their numbers from box.yml people) and the gateway that does not
 dispatch; pre-start's locales turning Hermes' kanban pings into one line and
 the card's link. The same plugin against Hermes' own board and notifier is
 werkstatt/tests/test_brett_hermes0038.py."""
-import asyncio, importlib.util, json, os, re, subprocess, tempfile, threading, unittest
+import asyncio, importlib.util, json, os, re, subprocess, tempfile, threading, time, unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -177,6 +177,113 @@ class Plugin(unittest.TestCase):
     def test_a_long_first_line_is_cut_for_the_title(self):
         self.assertEqual(len(auftrag.title_of("x" * 200)), 80)
         self.assertEqual(auftrag.wish("  AUFTRAG : Seite bauen"), "Seite bauen")
+
+
+TOLD = []
+
+
+class FakeNotify(BaseHTTPRequestHandler):
+    """bote-notify's /mitteilung: who was told what"""
+    def log_message(self, *a):
+        pass
+
+    def do_POST(self):
+        TOLD.append((self.path, self.headers.get("Authorization"), json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+        self.send_response(200)
+        self.send_header("Content-Length", "2")
+        self.end_headers()
+        self.wfile.write(b"{}")
+
+
+class Wish(Plugin):
+    """laib#1422: a wish the model passes on with laib_wish lands once — an admin's as one card, anyone
+    else's as Laib's Box-Aufgabe for the admins, and the admins hear of it on their channel"""
+
+    def setUp(self):
+        super().setUp()
+        srv = HTTPServer(("127.0.0.1", 0), FakeNotify)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        os.environ.update(MITTEILUNG_URL="http://127.0.0.1:%d/mitteilung" % srv.server_port, NOTIFY_TOKEN="notify-tok")
+        TOLD.clear()
+        auftrag._wishes.clear()
+
+    def turn(self, session, user, platform="signal"):
+        auftrag.on_pre(session_id=session, sender_id=user, platform=platform)
+
+    def wish(self, session, turn, text="Bitte die Werkstatt neu starten"):
+        return auftrag.on_tool_pre(tool_name="mcp__laib__laib_wish", args={"text": text, "von": "x"}, session_id=session, turn_id=turn)
+
+    def told(self, n):
+        for _ in range(50):
+            if len(TOLD) >= n:
+                break
+            time.sleep(0.05)
+        time.sleep(0.1)
+        return TOLD
+
+    def test_an_admins_wish_is_one_card_not_a_box_aufgabe_for_herself(self):
+        # Ablauf L-141
+        self.turn("s1", ADMIN)
+        res = self.wish("s1", "t1")
+        self.assertEqual(res["action"], "block", "the wish reached Laib as a Box-Aufgabe for the admins: the admin asking gets it back")
+        self.assertEqual(len(self.board.tasks), 1)
+        self.assertEqual(self.board.tasks[0]["title"], "Bitte die Werkstatt neu starten")
+        self.assertTrue(self.board.tasks[0]["triage"], "a card from a wish starts in Besprechung")
+        self.assertIn("Auftrag t_0001 ist in Besprechung", res["message"])
+        # the model, guarded or not, calls again in the same turn, and in the next with the same words: one card
+        again = self.wish("s1", "t1", "Werkstatt neu starten bitte")
+        self.assertEqual(again["action"], "block")
+        self.assertIn("schon weitergegeben", again["message"])
+        self.assertIn("t_0001", again["message"])
+        self.assertIn("schon weitergegeben", self.wish("s1", "t2")["message"])
+        self.assertEqual(len(self.board.tasks), 1, "one wish, one card (ADR 0038)")
+        self.assertEqual(self.told(0), [], "the admin who wished is not told of her own card")
+
+    def test_anyone_elses_wish_goes_to_laib_and_the_admins_hear_of_it_without_the_words(self):
+        # Ablauf L-141
+        self.turn("s2", OTHER)
+        self.assertIsNone(self.wish("s2", "t1", "Ich hätte gern einen Rezeptdienst"), "a family member's wish is Laib's Box-Aufgabe")
+        self.assertEqual(self.board.tasks, [])
+        result = json.dumps({"result": json.dumps({"aufgabe": 41, "message": "Der Wunsch liegt beim Admin als Box-Aufgabe #41; er entscheidet, was daraus wird."})})
+        auftrag.on_tool_post(tool_name="mcp__laib__laib_wish", args={"text": "Ich hätte gern einen Rezeptdienst"}, result=result,
+                             session_id="s2", turn_id="t1", status="ok")
+        got = self.told(1)
+        self.assertEqual(len(got), 1, got)
+        path, auth, body = got[0]
+        self.assertEqual((path, auth, body["an"]), ("/mitteilung", "Bearer notify-tok", "michael"))
+        self.assertEqual(body["text"], "Wunsch aus dem Boten von mama: Box-Aufgabe #41 · https://www.example.org/box/aufgaben")
+        self.assertNotIn("Rezept", body["text"], "the family's words stay on the Box-Aufgabe")
+        # the same wish again: blocked with what it became, no second Box-Aufgabe
+        self.assertIn("Box-Aufgabe #41", self.wish("s2", "t2", "Ich hätte gern  einen Rezeptdienst")["message"])
+
+    def test_a_refused_wish_tells_nobody(self):
+        self.turn("s3", OTHER)
+        auftrag.on_tool_post(tool_name="mcp__laib__laib_wish", args={"text": "x"}, result='{"error": "Box-Aufgabe #7 gibt es schon"}', session_id="s3", status="error")
+        auftrag.on_tool_post(tool_name="mcp__laib__laib_status", args={}, result="Box-Aufgabe #3", session_id="s3", status="ok")
+        self.assertEqual(self.told(1), [])
+
+    def test_an_admin_on_another_channel_or_unknown_goes_to_laib(self):
+        self.turn("s4", ADMIN, platform="telegram")
+        self.assertIsNone(self.wish("s4", "t1"))
+        self.assertIsNone(self.wish("unseen", "t1"))
+        self.assertEqual(self.board.tasks, [])
+        # her wish became a Box-Aufgabe after all: the other admins hear of it, she does not
+        auftrag.on_tool_post(tool_name="mcp__laib__laib_wish", args={"text": "x", "von": "michael"}, session_id="s4", status="ok",
+                             result="Der Wunsch liegt beim Admin als Box-Aufgabe #42; er entscheidet, was daraus wird.")
+        self.assertEqual(self.told(1), [], "the admin who wished is told of her own wish")
+
+    def test_a_board_that_fails_is_a_sentence_and_no_box_aufgabe(self):
+        self.turn("s5", ADMIN)
+        self.board.create_task = lambda *a, **k: (_ for _ in ()).throw(OSError("locked"))
+        res = self.wish("s5", "t1")
+        self.assertEqual(res["action"], "block")
+        self.assertIn("nimmt gerade nichts an", res["message"])
+        self.assertTrue(res["message"].startswith("Nicht weitergegeben"), res["message"])
+        self.board.exists = False
+        res = self.wish("s5", "t2", "etwas anderes")
+        self.assertTrue(res["message"].startswith("Nicht weitergegeben") and "gibt es noch nicht" in res["message"], res["message"])
+        self.assertNotIn("schon weitergegeben", self.wish("s5", "t3", "etwas anderes")["message"], "a wish nothing was filed for is no earlier wish")
 
 
 class FakeLLDAP(BaseHTTPRequestHandler):

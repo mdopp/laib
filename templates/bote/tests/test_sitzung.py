@@ -5,7 +5,7 @@ shapes of Hermes' own (`_session_key_for_source`, `_handle_reset_command`,
 `lookup_by_session_key`, `set_session_metadata`, state.db's
 `get_compression_ineffective_count`); the same plugin against Hermes' own
 classes is in hermes_plugin_proof.py. post-deploy writing its policy is here too."""
-import asyncio, dataclasses, datetime, importlib.util, json, os, subprocess, tempfile, threading, time, types, unittest
+import asyncio, dataclasses, datetime, importlib.util, json, os, subprocess, tempfile, threading, time, types, unittest, unittest.mock
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -142,11 +142,25 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(NOTES, [], "a daily start is no news for the journal")
 
     def test_a_talk_that_goes_on_keeps_its_session_and_moves_the_clock(self):
-        last = time.time() - 600
+        # at noon, so the morning's hour cannot fall between the two messages (it did at 04:09 once)
+        noon = at(2026, 12, 7, 12)
+        last = noon - 600
         store, gw = self.route(last)
-        self.send(gw, store, "Und morgen?")
+        with unittest.mock.patch.object(sitzung.time, "time", return_value=noon):
+            self.send(gw, store, "Und morgen?")
         self.assertEqual(gw.resets, [])
         self.assertGreater(store.entry.metadata[sitzung.META], last)
+
+    def test_the_morning_hour_between_two_messages_starts_afresh_and_only_then(self):
+        # the clock is pinned around 04:00 in the box's zone: the boundary itself, not the hour the suite runs at
+        for last, now, reset in ((at(2026, 12, 7, 3, 59), at(2026, 12, 7, 4, 1), True),
+                                 (at(2026, 12, 7, 4, 0), at(2026, 12, 7, 4, 9), False),
+                                 (at(2026, 12, 7, 3, 50), at(2026, 12, 7, 3, 59), False)):
+            with self.subTest(last=last, now=now):
+                store, gw = self.route(last)
+                with unittest.mock.patch.object(sitzung.time, "time", return_value=now):
+                    self.send(gw, store, "Und morgen?")
+                self.assertEqual(gw.resets, [""] if reset else [])
 
     def test_a_latched_breaker_starts_afresh_and_says_so_in_the_journal_without_her_words(self):
         # Ablauf L-140
@@ -181,6 +195,51 @@ class Dispatch(unittest.TestCase):
         store.entry.updated_at = datetime.datetime.now() - datetime.timedelta(days=2)
         self.send(gw, store, "Hallo")
         self.assertEqual(gw.resets, [""], "the October session ends on the first message after the update")
+
+
+class Repeat(unittest.TestCase):
+    """laib#1422: after Hermes' guard halted laib_propose and the person wrote „weiter“, the Bote started the same
+    refused calls again. A tool refused three times in a row in a conversation is blocked there."""
+
+    def setUp(self):
+        sitzung._refused.clear()
+
+    def refuse(self, session="s1", tool="mcp__laib__laib_propose", error_type="tool_error"):
+        sitzung.on_tool_post(tool_name=tool, session_id=session, status="error", error_type=error_type,
+                             error_message="laib: over MCP a proposal needs content: --patch …")
+
+    def test_the_third_refusal_blocks_the_tool_for_the_rest_of_the_conversation(self):
+        # Ablauf L-141
+        for _ in range(2):
+            self.refuse()
+            self.assertIsNone(sitzung.on_tool_pre(tool_name="mcp__laib__laib_propose", session_id="s1"))
+        self.refuse()
+        res = sitzung.on_tool_pre(tool_name="mcp__laib__laib_propose", session_id="s1")
+        self.assertEqual(res["action"], "block")
+        self.assertIn("laib_propose ist in diesem Gespräch 3-mal", res["message"])
+        self.assertIn("needs content", res["message"], "the model is told why it was refused")
+        self.assertIn("„weiter“", res["message"])
+        # the next turn („weiter“) is the same conversation: still blocked; another tool and another conversation are not
+        self.assertEqual(sitzung.on_tool_pre(tool_name="mcp__laib__laib_propose", session_id="s1")["action"], "block")
+        self.assertIsNone(sitzung.on_tool_pre(tool_name="mcp__laib__laib_status", session_id="s1"))
+        self.assertIsNone(sitzung.on_tool_pre(tool_name="mcp__laib__laib_propose", session_id="s2"))
+
+    def test_a_success_forgets_and_a_plugins_own_block_is_no_refusal(self):
+        self.refuse()
+        self.refuse()
+        sitzung.on_tool_post(tool_name="mcp__laib__laib_propose", session_id="s1", status="ok")
+        self.refuse()
+        self.assertIsNone(sitzung.on_tool_pre(tool_name="mcp__laib__laib_propose", session_id="s1"))
+        for _ in range(3):
+            self.refuse(tool="mcp__laib__laib_wish", error_type="plugin_block")
+        self.assertIsNone(sitzung.on_tool_pre(tool_name="mcp__laib__laib_wish", session_id="s1"),
+                          "laib-auftrag's card for an admin's wish is a block too, and no refusal")
+
+    def test_the_block_ends_half_an_hour_after_the_last_try(self):
+        for _ in range(3):
+            self.refuse()
+        sitzung._refused[("s1", "mcp__laib__laib_propose")][1] -= sitzung.FORGET + 1
+        self.assertIsNone(sitzung.on_tool_pre(tool_name="mcp__laib__laib_propose", session_id="s1"))
 
 
 class PostDeploy(unittest.TestCase):

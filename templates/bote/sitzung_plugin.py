@@ -33,6 +33,16 @@ moves with every internal turn). Without the gateway's helpers (a Hermes
 that renamed them) nothing is reset and one line says so: the
 `hermes_plugin_proof` in CI holds the names against the pinned image.
 
+**What a conversation must not repeat (laib#1422).** Hermes' own tool guard
+counts identical failing calls within one turn; after it halted
+`laib_propose` (five refusals: a restart is no proposal) the person wrote
+„weiter“, and the next turn started the same calls again. Here a tool that
+Laib (or Hermes' guard, or the MCP breaker) refused three times in a row in
+this conversation is blocked for the rest of it, until 30 minutes after the
+last try: `post_tool_call` counts, `pre_tool_call` blocks with a sentence
+that tells the model to stop and say what did not work and who can. A
+success of that tool forgets the count; a plugin's own block is no refusal.
+
 The policy is laib-sitzung.json in HERMES_HOME, written by post-deploy:
 {"stunde": 4, "ruhe_stunden": 6, "zeitzone": "Europe/Berlin"}; a missing
 or null field switches that rule off. Stdlib and Hermes only.
@@ -210,5 +220,46 @@ async def on_dispatch(event=None, gateway=None, session_store=None, **_):
     return None
 
 
+# --- what a conversation must not repeat (laib#1422) ---
+REFUSED = 3          # refusals in a row of one tool in one conversation
+FORGET = 30 * 60     # seconds after the last try
+_lock = threading.Lock()
+_refused = {}        # (session id, tool) -> [count, last try, last refusal's text]
+
+
+def on_tool_post(tool_name="", session_id=None, status=None, error_type=None, error_message=None, result=None, **_):
+    if not session_id or not tool_name or error_type == "plugin_block":
+        return None
+    key = (session_id, tool_name)
+    with _lock:
+        if status != "error":
+            _refused.pop(key, None)
+            return None
+        if len(_refused) > 1000:
+            _refused.clear()
+        n = _refused.setdefault(key, [0, 0.0, ""])
+        n[0], n[1], n[2] = n[0] + 1, time.time(), " ".join(str(error_message or result or "")[:200].split())
+    return None
+
+
+def on_tool_pre(tool_name="", session_id=None, **_):
+    with _lock:
+        n = _refused.get((session_id, tool_name))
+        if not n or n[0] < REFUSED:
+            return None
+        if time.time() - n[1] > FORGET:
+            _refused.pop((session_id, tool_name), None)
+            return None
+        n[1] = time.time()
+        count, last = n[0], n[2]
+    name = tool_name.removeprefix("mcp__laib__").removeprefix("mcp__")
+    return {"action": "block", "message": (
+        "%s ist in diesem Gespräch %d-mal hintereinander abgelehnt worden (zuletzt: %s). Ruf es nicht noch einmal auf, auch nicht, "
+        "wenn die Person „weiter“ schreibt. Sag ihr in einer Nachricht, was nicht geht, was du stattdessen tun kannst und wer es "
+        "kann." % (name, count, last or "ohne Grund"))}
+
+
 def register(ctx):
     ctx.register_hook("pre_gateway_dispatch", on_dispatch)
+    ctx.register_hook("pre_tool_call", on_tool_pre)
+    ctx.register_hook("post_tool_call", on_tool_post)

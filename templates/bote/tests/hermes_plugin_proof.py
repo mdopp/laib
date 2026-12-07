@@ -292,4 +292,30 @@ for _ in range(50):
     time.sleep(0.1)
 said = [n[1]["arguments"]["text"] for n in NOTES if n[1].get("name") == "laib_note" and "laib#1423" in n[1]["arguments"]["text"]]
 assert len(said) == 1 and "anna" in said[0] and old.session_id in said[0] and "Hallo" not in said[0], NOTES
+# #1422 under Hermes' own pre_tool_call and post_tool_call: a tool Laib refused three times in a row is blocked
+# in the next turn too (laib-sitzung); an admin's laib_wish never reaches Laib as a Box-Aufgabe for the admins
+# (laib-auftrag: a card, or the board's sentence), a family member's does, and the admins hear of it
+for _ in range(3):
+    _emit_post_tool_call_hook(function_name="mcp__laib__laib_propose", function_args={"reason": "Neustart"}, session_id="s-9", turn_id="t20",
+                              result=json.dumps({"error": "laib: over MCP a proposal needs content: --patch"}))
+directive, said = plugins.get_pre_tool_call_directive("mcp__laib__laib_propose", {"reason": "Neustart"}, session_id="s-9", turn_id="t21")
+assert directive == "block" and "laib_propose" in said and "weiter" in said, (directive, said)
+assert plugins.get_pre_tool_call_directive("mcp__laib__laib_status", {}, session_id="s-9", turn_id="t21")[0] is None
+with open(os.path.join(os.environ["HERMES_HOME"], "auftrag-admins.json"), "w") as f:
+    f.write('{"admins": ["signal:+4917000"]}')
+pre("t22", "Frag den Admin, ob er die Werkstatt neu startet", user="+4917000")
+directive, said = plugins.get_pre_tool_call_directive("mcp__laib__laib_wish", {"text": "Werkstatt neu starten", "von": "anna"}, session_id="s-9", turn_id="t22")
+# the proof has no Werkstatt board: the admin hears that, and nothing goes to Laib (the card itself: test_brett_hermes0038)
+assert directive == "block" and said.startswith("Nicht weitergegeben") and "Auftragsbrett" in said, (directive, said)
+FILED.clear()
+os.environ.update(MITTEILUNG_URL="http://127.0.0.1:%d/mitteilung" % asrv.server_port, NOTIFY_TOKEN="notify-proof")
+pre("t23", "Ich wünsche mir einen Rezeptdienst", user="+4917001")
+assert plugins.get_pre_tool_call_directive("mcp__laib__laib_wish", {"text": "Rezeptdienst", "von": "ben"}, session_id="s-9", turn_id="t23")[0] is None
+_emit_post_tool_call_hook(function_name="mcp__laib__laib_wish", function_args={"text": "Rezeptdienst", "von": "ben"}, session_id="s-9", turn_id="t23",
+                          result=json.dumps({"result": json.dumps({"aufgabe": 41, "message": "Der Wunsch liegt beim Admin als Box-Aufgabe #41."})}))
+for _ in range(50):
+    if FILED:
+        break
+    time.sleep(0.1)
+assert [(p, a, b["an"]) for p, a, b in FILED] == [("/mitteilung", "Bearer notify-proof", "anna")] and "Rezept" not in FILED[0][2]["text"], FILED
 print("hermes plugin proof ok")
