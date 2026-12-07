@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:   # a bot's PR (release-please, architektur) gets its checks this way: scripts/pr-checks.sh
 jobs:
   ratchet:
     # dead code, staticcheck, duplicates and complexity only go down; the

@@ -21,6 +21,7 @@ jobs:
     permissions:
       contents: write      # push bot/architektur
       pull-requests: write # open, update or close its PR
+      actions: write       # dispatch its PR's required checks (scripts/pr-checks.sh, ADR 0037 §8)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
