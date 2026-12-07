@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.61.0](https://github.com/mdopp/laib/compare/v2.60.0...v2.61.0) (2026-12-07)
+
+
+### Features
+
+* **operator:** durchsicht becomes a Pflicht (ADR 0039) ([#1454](https://github.com/mdopp/laib/issues/1454)) ([75d5fd8](https://github.com/mdopp/laib/commit/75d5fd88057f08c90698c83395aff504f7088ac7))
+* **werkstatt:** the Werkstatt's routines take the Pflicht's form — a SKILL.md whose time lays one card (ADR 0039 §5) ([#1437](https://github.com/mdopp/laib/issues/1437)) ([a357b06](https://github.com/mdopp/laib/commit/a357b06ed02ea318a5258b3101e04ce36287db7e))
+
 ## [2.60.0](https://github.com/mdopp/laib/compare/v2.59.0...v2.60.0) (2026-12-07)
 
 
