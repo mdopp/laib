@@ -17,8 +17,8 @@ local models (owner 2026-12-05), which changes nothing on the box.
       0004 §3). Reading answers at once; every change is drafted, and its
       code goes to the owner (box.yml notify.person) on their channel, never
       here; it happens only on bestaetigen with the code the owner says.
-  werkstatt modelltest run <modell>… [--suite basis|real|schwer|alle] [--modus agent|einmal]
-                   [--denken aus|niedrig|mittel|hoch|maximal] [--wiederholungen N]
+  werkstatt modelltest run <modell>… [--suite basis|real|schwer|offen|alle] [--modus agent|einmal]
+                   [--denken aus|niedrig|mittel|hoch|maximal] [--wiederholungen N] [--web an|aus]
                    | vergleich [--suite …] | bewerten <lauf>… | import <ordner> | spiel <datei>
       the box's local models, tested the same way any time and compared
       (/opt/werkstatt/modelltest; guide/modelltest.md). agent (default):

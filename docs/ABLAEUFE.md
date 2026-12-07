@@ -671,7 +671,7 @@ Und ist nichts Neues dabei, steht nur eine Notiz im Journal; was schon gemeldet 
 Wenn ein Arbeiter der Box eine Karte bearbeitet und etwas im Netz nachschlagen muss,
 Dann sucht er über die eigene Suche der Box; kein fremder Suchdienst bekommt seine Suchwörter, auch nicht, wenn die Suche der Box ausfällt: dann sagt sie das als Fehler.
 Und schlägt er danach etwas vor, ist es eine Karte in der Inbox, die nur ein Mensch freigibt, auch wo Laib eine solche Änderung sonst selbst einspielt; sie nennt die Adressen aus dem Netz, auf die er sich stützt, und nimmt keine andere Karte weg.
-Und ein Auftrag des Modelltests sucht nur, wenn er mit „--web an“ gestartet wurde.
+Und ein Auftrag des Modelltests sucht, wie sein Lauf es bestellt: agentisch immer mit der Suche der Box, nur mit „--web aus“ ohne; hat die Box keine Suche, beginnt der Lauf gar nicht und sagt das in einem Satz.
 
 ### L-141 Ein Wunsch landet einmal: beim Admin selbst als eine Karte, nie im Kreis
 Wenn ein Admin dem Boten auf Signal etwas wünscht, das der Bote als Wunsch weitergibt („frag den Admin, ob …“),

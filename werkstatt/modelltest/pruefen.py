@@ -277,7 +277,7 @@ def json_felder(a: dict, antwort: str, **_) -> dict:
     erg = {}
     for p in a["pruefungen"]:
         v = j.get(p["feld"])
-        text = norm(" ".join(map(str, v)) if isinstance(v, list) else v)
+        text = norm(" ".join(map(wert, v)) if isinstance(v, list) else v)   # a list's dates as ISO days
         if "in" in p:
             try:
                 erg[p["name"]] = int(v) in p["in"]
@@ -287,9 +287,26 @@ def json_felder(a: dict, antwort: str, **_) -> dict:
             erg[p["name"]] = bool(v) and re.search(p["muster"], str(v), re.I) is not None
         elif "enthaelt" in p:
             erg[p["name"]] = all(norm(w) in text for w in p["enthaelt"])
+        elif "gleich" in p:
+            erg[p["name"]] = gleich(v, p["gleich"], p.get("oder") or [])
+        elif "zahl" in p:
+            got = betrag(v)
+            erg[p["name"]] = got is not None and abs(got - p["zahl"]) < 0.005
         else:
             erg[p["name"]] = bool(v) and not any(norm(w) in text for w in p["enthaelt_keins"])
     return bewertung(sum(erg.values()) / len(erg), MASCHINE, pruefungen=erg)
+
+
+def wert(v) -> str:
+    """one value as it is compared: a date as its ISO day, anything else normalized (case, dots, dashes)"""
+    return datum(v) or norm(v)
+
+
+def gleich(v, soll, oder: list) -> bool:
+    """a list: the same set of values, nothing missing and nothing more; one value: it, or one of oder"""
+    if isinstance(soll, list):
+        return isinstance(v, list) and {wert(x) for x in v} == {wert(x) for x in soll}
+    return v is not None and not isinstance(v, (list, dict)) and wert(v) in {wert(x) for x in [soll, *oder]}
 
 
 def termine(a: dict, antwort: str, **_) -> dict:

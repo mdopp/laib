@@ -461,8 +461,11 @@ def main(argv, env=os.environ):
     os.close(fd)
     code = 1
     frame = rahmen(env)
-    if karte.modelltest():
+    test = karte.modelltest()
+    if test:
         frame = ohne_web(frame)
+    # what the worker had, for the model test's record: the search only with SearXNG and a frame that allows it
+    web = bool(env.get("SUCHE_URL")) and json.loads(frame).get("web") is True if test else None
     try:
         profil(dict(env, BRETT_RAHMEN=frame) if frame else env)
         code = run_worker(hermes_argv() + with_model(argv, model), worker_env(env, datei, karte.probe()), karte.noch)
@@ -476,7 +479,7 @@ def main(argv, env=os.environ):
         except (OSError, ValueError):
             kontext = None
         os.unlink(datei)
-        finish(kb, connect, task_id, run_id, code, kontext, lambda sid: auszug_lesen(env, sid))
+        finish(kb, connect, task_id, run_id, code, kontext, lambda sid: dict(auszug_lesen(env, sid), web=web))
     return code
 
 

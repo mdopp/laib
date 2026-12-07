@@ -84,6 +84,19 @@ werkstatt modelltest run <alias> --modus einmal --suite basis --wiederholungen 1
 Agentically llama's lane gives tokens and calls but no tok/s (Hermes keeps
 no timings per request); the short one-shot run measures the speed.
 
+- **With the tools, the web search included** (owner 2026-12-07): the
+  agentic runs above have the box's web search by default (`--web an`);
+  never add `--web aus` to a new test. A run is refused at its start when
+  the box has no search yet (the werkstatt template without `SUCHE_URL`,
+  a Frage without `/searxng`): tell the owner that in one German sentence
+  and wait, do not fall back to `--web aus`. `--web aus` is only for
+  measuring an old comparison again; older runs show as „aus“ in
+  `vergleich`, so compare a new run with the web against a reference run
+  with the web, not against one from before.
+- **What a model finds on the web**, when asked: `--suite offen` (current
+  public facts; a task past its `ablauf` is refused until its truth is
+  captured again, guide/modelltest.md).
+
 - **The reference.** The household model is the baseline, Claude the top
   line: `werkstatt modelltest run qwen3.6-35b-a3b claude-opus claude-sonnet
   --suite real` (and `schwer`), **only** where `vergleich` has no complete

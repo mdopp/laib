@@ -529,8 +529,11 @@ act on it.
   (`--source`, ADR 0025 §5) and never supersedes another hand's open card.
   Before this, a worker's values proposal was applied by the dial at once
   (`cmd/laib/web1400_test.go` shows it red without the guard).
-- **Measured, not assumed.** A model test's card has no search unless run
-  with `werkstatt modelltest run … --web an`; the run records the setting.
+- **Measured, not assumed.** A model test's card has the search only when
+  its frame says `web: true`; `werkstatt modelltest run` orders it
+  agentically by default (owner 2026-12-07: a model is tested with its
+  tools), refuses to start when the box has no search, and `--web aus`
+  measures an old comparison again without it; the run records the setting.
 
 What it does not close, said plainly: a worker's terminal reaches the
 internet (`curl`, git, npm), as before; the search is the tool, not a

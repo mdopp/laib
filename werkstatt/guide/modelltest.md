@@ -15,6 +15,9 @@ werkstatt modelltest run claude --suite schwer --wiederholungen 1      # the Cla
 werkstatt modelltest run claude-sonnet claude-opus --suite schwer        # Sonnet and Opus as references
 werkstatt modelltest run qwen4-35b-a3b --modus einmal --denken mittel  # one request per task
 werkstatt modelltest run qwen4-35b-a3b --suite schwer --denken hoch     # a thinking level, agentically
+werkstatt modelltest run qwen4-35b-a3b claude --suite offen             # agentically always with the box's web search
+werkstatt modelltest run qwen4-35b-a3b --suite schwer --web aus          # only to measure an old comparison again
+werkstatt modelltest run qwen4-35b-a3b --suite offen --modus einmal      # what a model guesses with no tool at all
 python3 /opt/werkstatt/modelltest/passt.py <repo> <datei> --ctx 98304   # does it fit the card? (GGUF header only)
 werkstatt modelltest run qwen4-35b-a3b --suite schwer --skill am-i-right-and-am-i-done      # A/B of a skill: loaded …
 werkstatt modelltest run qwen4-35b-a3b --suite schwer --ohne-skill am-i-right-and-am-i-done # … and taken away
@@ -128,6 +131,8 @@ Ctrl-C.
 - **real** — four cases from this household: the printer field bug and two
   journal excerpts told to the operator (judged), splitting a scanned stack
   (machine), a phone game (machine, in the browser).
+- **offen** — eight current public facts, to be looked up (below, „The
+  suite offen“); only when named.
 - **schwer** — 13 tasks made to separate: two buggy programs to fix
   (hidden test cases), a bank CSV, one SQLite query, a Quadlet unit and a
   systemd timer (read line by line), a 98-line journal to triage,
@@ -203,6 +208,83 @@ flagged. `bericht.html` starts with a summary, one column per model and
 setting (leicht, echt, schwer, time, self-repairs; best of a row green,
 weakest red), the detailed tables below it; it follows the phone's light
 or dark mode and scrolls sideways where a table is wider than the screen.
+
+## The web (`--web an|aus`)
+
+Since laib#1400 the Auftragsbrett's workers search the web through the
+box's own SearXNG (Frage): the lane qwen with Hermes' `web_search`, the
+Claude lane with `werkstatt suche` (Claude Code's WebSearch and WebFetch
+are off). **Agentically a model is tested with its tools, the web search
+included: `--web an` is the default** (owner 2026-12-07). `--web aus`
+stays only as an explicit flag, to measure an old comparison again under
+its old conditions. A run with the web asks the box's search before its
+first card (`WERKSTATT_SUCHE_URL`, Frage's `/searxng/search`) and is
+refused at its start (exit 3, in one German sentence) when the box has
+none — the template not yet updated, or a Frage without `/searxng` —
+never run quietly without it. One request each (`--modus einmal`) has no
+tool at all: its default is `aus`, and `--modus einmal --web an` is
+refused. A run in progress when this came (started before the setting
+existed) stays without the web: both lanes take a model test's card
+without `web: true` in its frame as web off.
+
+The setting is the card's frame (`"web": true|false` in
+`<folder>.rahmen.json`, always written): werkstatt-brett-arbeiter renders
+the lane's toolset with or without `search`, the Claude lane passes
+`werkstatt suche` or denies it. Each lane reports what the card really had
+(the run's `web`; the qwen worker's also how often it searched,
+`websuchen`). A card ordered with the web whose lane had no search (no
+`SUCHE_URL` in its container) is an error and does not count, as is a
+card ordered without it whose lane had it; a lane that does not say (an
+older one) keeps the score with a `hinweis` that the card's web is not
+established. The run records `web` (`an`/`aus`; a run from before has
+none and shows as `aus`), its id ends in `-web`, and the
+setting is its own row and its own column (`Web`, and `Websuchen Ø` where
+the lane counted them) in `vergleich`, `bericht.md` and `bericht.html`.
+
+What `--web aus` does **not** mean: no network. A worker's terminal still
+reaches the internet (`curl`, `dig`, git) as on every card; `aus` takes the
+search tool away, not the wire. So `offen` without the web measures what a
+model finds without a search engine, and `--modus einmal` what it knows or
+guesses with nothing at all.
+
+## The suite offen (current public facts)
+
+Eight goals of a household's kind whose answer is current public
+information (`suiten/offen.py`): the base rate of § 247 BGB, the ECB's key
+rates, the newest Podman and Python, the MX of duesseldorf.de, the issuer
+and end of www.duesseldorf.de's certificate, the weekly residual-waste
+days at Aachen's town hall over Christmas (shifted by the holidays), and
+the opening hours of Aachen's central library. Nothing of the family's.
+Every answer is JSON, scored by machine only against a fixed truth
+(`wahr`): a date as its day, a number to two decimals, a list as a set.
+Each task names its `quelle`, the day it was captured (`erfasst`), the
+command or place to capture it again (`erfassen`) and its expiry
+(`ablauf`). `--suite alle` stays basis, real and schwer; offen runs only
+when named, and `vergleich` shows it once a run has it.
+
+**After its `ablauf` a task's truth must be captured again**: `run --suite
+offen` refuses (exit 3, the tasks named) while any task is past it, rather
+than score against the past. The rates and versions expire within weeks;
+DNS, the certificate and the opening hours in months.
+
+### Die Wahrheiten von offen auffrischen
+
+1. For each task in `werkstatt/modelltest/suiten/offen.py`, run its
+   `erfassen` (or open its `quelle`) and read the current value. Take the
+   source named, not a search hit about it.
+2. Write the new truth into `wahr` and into the checks (`pruefungen`: the
+   numbers, days, versions, hosts; a question naming a window of days, as
+   `muell`, moves its window forward), today into `erfasst`, and a new
+   `ablauf`: the day the source will change (the next ECB decision, the
+   next half-year of the base rate) or, where nobody knows, a short guess
+   (two weeks for a release, three months for DNS and opening hours, a
+   month before a certificate's end).
+3. `python3 -m unittest werkstatt/tests/test_modelltest.py -k Offen`: the
+   new truth scores 1, the old guesses 0. Add a guess to `RATEN` when the
+   old truth is now a plausible guess.
+4. A PR in mdopp/laib. The file's hash is the suite's version: runs against
+   the old truths are listed apart as an older version, never ranked with
+   the new ones.
 
 ## How long it takes, and what the household notices
 

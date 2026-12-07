@@ -288,7 +288,7 @@ class Einrichten(unittest.TestCase):
         self.assertTrue(json.loads(arbeiter.ohne_web('{"denken": true}'))["denken"])
         src = (HERE / "brett_arbeiter.py").read_text()
         main = src[src.index("def main("):]
-        self.assertLess(main.index("if karte.modelltest():"), main.index("BRETT_RAHMEN=frame"))
+        self.assertLess(main.index("frame = ohne_web(frame)"), main.index("BRETT_RAHMEN=frame"))
 
 
 class FakeLease:

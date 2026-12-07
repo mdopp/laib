@@ -5,8 +5,9 @@ so, dass wir diese jederzeit mit anderen Modellen wiederholen können und die
 Ergebnisse verglichen werden können.“). In the Werkstatt, not in Laib: Laib
 stays minimal (owner 2026-12-04), this changes nothing on the box.
 
-  werkstatt modelltest run <modell>… [--suite basis|real|schwer|alle] [--modus agent|einmal]
+  werkstatt modelltest run <modell>… [--suite basis|real|schwer|offen|alle] [--modus agent|einmal]
                    [--denken aus|niedrig|mittel|hoch|maximal] [--wiederholungen N] [--skill <name> | --ohne-skill <name>]
+                   [--web an|aus]
       one model after the other, each task N times (default 3); the table
       shows mean and spread. --modus agent (the default, owner 2026-12-05:
       „Da wir agentisch arbeiten, sollte es den Modellen erlaubt sein zu
@@ -26,7 +27,13 @@ stays minimal (owner 2026-12-04), this changes nothing on the box.
       reasoning_budget_tokens), one-shot per request and agentically for every
       request of the worker; the Claude lane's --effort low, medium, high, max.
       Each setting is recorded in the run and is its own row; vergleich sets a
-      model's levels side by side. Tokens, model calls, time and llama's tok/s
+      model's levels side by side. --web an, agentically the default (owner
+      2026-12-07: a model is tested with its tools): the card's worker gets
+      the box's web search (SearXNG through Frage), and a run is refused at
+      its start when the box has none; --web aus only to measure again as
+      before laib#1400 (runs without the setting count as aus); its own
+      column. alle is basis, real and schwer; offen (current public facts,
+      suiten/offen.py) runs only when named, and not past a task's expiry. Tokens, model calls, time and llama's tok/s
       are recorded per task (metriken.py) and shown per model.
   werkstatt modelltest vergleich [--suite …]
       the table across all stored runs (the latest per model, preset,
@@ -53,7 +60,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import agent, metriken, pruefen  # noqa: E402
 
-SUITEN = ("basis", "real", "schwer")
+SUITEN = ("basis", "real", "schwer", "offen")
+ALLE = ("basis", "real", "schwer")      # `run --suite alle`: offen only when named (its truths expire, it wants the web)
+WEB = ("aus", "an")
 HOLDER = "modelltest"
 LEASE_TTL_S = 3600
 SEED = 42                      # sample k is asked with seed SEED + k
@@ -76,8 +85,9 @@ def ablage() -> Path:
 
 
 def umgebung() -> dict:
-    """MODEL_URL, MODEL_KEY, MODEL_LEASE: the environment, else the entrypoint's 0600 file"""
+    """MODEL_URL, MODEL_KEY, MODEL_LEASE, SUCHE_URL: the environment, else the entrypoint's 0600 file"""
     env = {k: os.environ.get(k, "") for k in ("MODEL_URL", "MODEL_KEY", "MODEL_LEASE")}
+    env["SUCHE_URL"] = os.environ.get("WERKSTATT_SUCHE_URL", "")
     datei = Path(os.environ.get("WERKSTATT_MODELLTEST_ENV") or "/run/laib/brett.env")
     if not all(env.values()) and datei.exists():
         try:
@@ -220,8 +230,20 @@ def aufgaben(suite: str) -> list[dict]:
     return [dict(a, suite=suite) for a in ns["AUFGABEN"]]
 
 
-def gewaehlt(s: str) -> list[str]:
-    return list(SUITEN) if s == "alle" else [s]
+def gewaehlt(s: str, zum_lauf: bool = False) -> list[str]:
+    """the suites of a choice: alle to run is ALLE, alle to compare every suite"""
+    return list(ALLE if zum_lauf else SUITEN) if s == "alle" else [s]
+
+
+def abgelaufen(suiten: list[str], heute: str | None = None) -> list[str]:
+    """the tasks whose truth expired (`ablauf`, offen): scored against it they would measure the past"""
+    heute = heute or datetime.now().date().isoformat()
+    return [f"{a['suite']}/{a['id']} (bis {a['ablauf']})" for s in suiten for a in aufgaben(s) if a.get("ablauf") and a["ablauf"] < heute]
+
+
+def web_von(e: dict) -> str:
+    """a run's web setting; runs before laib#1400 had none: aus"""
+    return e.get("web") if e.get("web") in WEB else "aus"
 
 
 def schreiben(p: Path, data: dict):
@@ -309,13 +331,33 @@ def skill_pruefen(skill: dict | None, modus: str, ref: bool):
         raise Abgelehnt(f"Den Skill {skill['name']} hat der Leitfaden nicht ({SKILLS}). Es gibt: {da}.")
 
 
+SUCHE_FEHLT = ("Agentisch wird mit Websuche getestet, aber {grund}. Erst die Websuche der Box einschalten (Vorlage "
+               "werkstatt mit SUCHE_URL, Frage mit /searxng), oder ausdrücklich --web aus, nur um alte Vergleiche "
+               "nachzumessen.")
+
+
+def suche_pruefen(env: dict, timeout: float = 15):
+    """the box's search answers, before a card goes up (laib#1400): a run ordered with the web never runs without it"""
+    url = (env.get("SUCHE_URL") or "").rstrip("/")
+    if not url:
+        raise Abgelehnt(SUCHE_FEHLT.format(grund="diese Werkstatt hat keine Suche (WERKSTATT_SUCHE_URL fehlt)"))
+    try:
+        with urllib.request.urlopen(f"{url}/search?q=laib&format=json", timeout=timeout) as r:
+            json.loads(r.read() or b"null")["results"]
+    except Exception as e:   # noqa: BLE001 — any way of not answering is the same sentence
+        raise Abgelehnt(SUCHE_FEHLT.format(grund=f"die Suche der Box unter {url} antwortet nicht ({type(e).__name__})")) from None
+
+
 def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=print, sleep=time.sleep, n: int = WIEDERHOLUNGEN,
-         modus: str = "einmal", skill: dict | None = None) -> dict:
+         modus: str = "einmal", skill: dict | None = None, web: str | None = None) -> dict:
     """one model, every task n times, then the scores. einmal: one request per task, the test holds the GPU lease.
     agent: each task a card on the Auftragsbrett, worked by the model's lane, which takes the lease itself;
     `claude(-sonnet|-opus)` the Claude lane's reference run. denken: a level of DENKSTUFEN, None the lane's own
     (einmal: aus); llama gets thinking on or off and the level's budget, the Claude lane its effort.
-    skill {"name", "wie": "geladen"|"aus"}: the A/B of one guide skill (agentically, llama's lane)"""
+    skill {"name", "wie": "geladen"|"aus"}: the A/B of one guide skill (agentically, llama's lane). web an: the
+    card's worker gets the box's web search (either lane); the default agentically (owner 2026-12-07: a model is
+    tested with its tools), refused at the start when the box has no search; aus only to measure again as before
+    (and always one request each, which has no tool)"""
     ref = agent.claude(modell)
     alle = katalog(env) if not ref or modus != "agent" else []
     eintrag = {"id": modell, "lane": "claude"} if ref and modus == "agent" else \
@@ -328,6 +370,17 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
         raise Abgelehnt("Claude Code denkt immer etwas: für die Claude-Spur gibt es --denken niedrig, mittel, hoch "
                         "und maximal (sein --effort low bis max), nicht aus.")
     skill_pruefen(skill, modus, ref)
+    if web is None:
+        web = "an" if modus == "agent" else "aus"
+    if web not in WEB:
+        raise Abgelehnt(f"--web {web} gibt es nicht (an, aus).")
+    if web == "an" and modus != "agent":
+        raise Abgelehnt("--web an gibt es nur agentisch: eine einzelne Anfrage hat kein Werkzeug, auch keine Suche.")
+    if web == "an":
+        suche_pruefen(env)
+    if alt := abgelaufen(suiten):
+        raise Abgelehnt("Die Wahrheit dieser Aufgaben ist abgelaufen und muss neu erfasst werden (guide/modelltest.md, "
+                        "„Die Wahrheiten von offen auffrischen“): " + ", ".join(alt) + ".")
     if modus == "einmal" and denken is None:
         denken = "aus"
     think = None if denken is None else denken != "aus"
@@ -338,14 +391,14 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     jetzt = datetime.now().astimezone()
     lid = f"{jetzt:%Y%m%d-%H%M%S}-{re.sub(r'[^A-Za-z0-9.-]+', '_', modell)}-{modus}-" \
         + ('arbeiter' if denken is None else 'direkt' if denken == 'aus' else f'denken-{denken}') \
-        + (f"-{'mit' if skill['wie'] == 'geladen' else 'ohne'}-{skill['name']}" if skill else "")
+        + (f"-{'mit' if skill['wie'] == 'geladen' else 'ohne'}-{skill['name']}" if skill else "") + ("-web" if web == "an" else "")
     datei, antworten = ablage() / "laeufe" / f"{lid}.json", ablage() / "antworten" / lid
     antworten.mkdir(parents=True, exist_ok=True)
     liste = [(a, k) for s in suiten for a in aufgaben(s) for k in range(n)]
     erg = {"format": 1, "id": lid, "datum": jetzt.isoformat(timespec="seconds"), "ende": None, "modell": modell, "think": think,
            "denken": denken, "denkbudget": None if denken is None or ref else DENKSTUFEN[denken],
            "aufwand": CLAUDE_AUFWAND.get(denken or "") if ref else None,
-           "skill": skill, "modus": modus, "harness": agent.harness(modell) if modus == "agent" else "eine Anfrage je Aufgabe (chat/completions)",
+           "skill": skill, "web": web, "modus": modus, "harness": agent.harness(modell) if modus == "agent" else "eine Anfrage je Aufgabe (chat/completions)",
            "budget": agent.grenzen() if modus == "agent" else None,
            "suiten": {s: {"version": version(s)} for s in suiten}, "pruefer": pruefer_version(),
            "anfrage": {"wiederholungen": n, "temperature": TEMPERATUR, "seeds": [SEED + k for k in range(n)], "cache_prompt": False,
@@ -356,10 +409,10 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
         if modus == "agent":
             say(f"{modell}: Karten auf dem Auftragsbrett, Spur {'claude' if ref else 'qwen'} "
                 "(sie nimmt die Grafikkarte selbst)" + (f", Skill: {skill_name(skill)}" if skill else "")
-                + (f", Denken {denken_name(denken)}" if denken is not None else "") + " …")
+                + (f", Denken {denken_name(denken)}" if denken is not None else "") + (", mit Websuche" if web == "an" else "") + " …")
             try:
                 brett = agent.Brett(agent.karten_ordner() / lid, modell, skill=skill, denken=None if ref else think,
-                                    budget=erg["denkbudget"], aufwand=erg["aufwand"])
+                                    budget=erg["denkbudget"], aufwand=erg["aufwand"], web=web == "an")
             except RuntimeError as e:
                 raise Abgelehnt(str(e)) from None
         elif not eintrag.get("household"):
@@ -496,6 +549,8 @@ def summe(erg: dict, suite: str) -> dict:
             "zuege": round(mittel(zuege), 1) if (zuege := [t.get("zuege") for t in ts if t.get("zuege") is not None])
             and erg.get("modus") == "agent" else None,
             "repariert": sum(1 for t in ts if t.get("selbst_repariert")), "geprueft": sum(1 for t in ts if t.get("pruefungen")),
+            # web searches per task where the lane counted them (the qwen worker's web_search); None: not counted
+            "websuchen": round(mittel(ws), 1) if (ws := [t.get("websuchen") for t in ts if t.get("websuchen") is not None]) else None,
             "zeit_min": round(sum(t.get("zeit_s") or 0 for t in ts) / 60, 1) or erg.get("minuten")}
 
 
@@ -523,12 +578,13 @@ def preset_kurz(p: dict) -> str:
 
 
 def schluessel(e: dict) -> tuple:
-    """what makes a run its own row: model, preset, thinking level, mode, skill"""
-    return e["modell"], (e.get("preset") or {}).get("hash", "?"), stufe_von(e), e.get("modus", "einmal"), skill_name(e.get("skill"))
+    """what makes a run its own row: model, preset, thinking level, mode, skill, web"""
+    return e["modell"], (e.get("preset") or {}).get("hash", "?"), stufe_von(e), e.get("modus", "einmal"), skill_name(e.get("skill")), \
+        web_von(e)
 
 
 def tabelle(suite: str, alle: list[dict]) -> tuple[list[dict], list[dict]]:
-    """(the latest run per model, preset, mode, thinking level and skill at today's version, ranked; the latest at older versions).
+    """(the latest run per model, preset, mode, thinking level, skill and web at today's version, ranked; the latest at older versions).
     A complete run wins over a later incomplete one; an incomplete one stands only where nothing complete does."""
     v = version(suite)
     neu, alt = {}, {}
@@ -544,16 +600,17 @@ def tabelle(suite: str, alle: list[dict]) -> tuple[list[dict], list[dict]]:
     return rang, sorted(map(zeile, alt.values()), key=lambda z: z["lauf"]["datum"], reverse=True)
 
 
-KOPF = ["Modell", "Preset", "Modus", "Denken", "Skill", "Punkte (Mittel ± Streuung)", "Proben", "Maschine", "Richter", "Fehler / offen",
-        "Züge Ø", "selbst repariert", "Tok/s", "Minuten", "Datum", "vollständig"]
+KOPF = ["Modell", "Preset", "Modus", "Denken", "Skill", "Web", "Punkte (Mittel ± Streuung)", "Proben", "Maschine", "Richter",
+        "Fehler / offen", "Züge Ø", "Websuchen Ø", "selbst repariert", "Tok/s", "Minuten", "Datum", "vollständig"]
 
 
 def zellen(z: dict, alt: str = "") -> list[str]:
     e, s = z["lauf"], z["s"]
     return [e["modell"], preset_kurz(e.get("preset")), e.get("modus", "einmal"), denken_name(stufe_von(e)), skill_name(e.get("skill")),
-            f"{s['punkte']:g} ± {s['streuung']:g} / {s['von']}", str(s["proben"]),
+            web_von(e), f"{s['punkte']:g} ± {s['streuung']:g} / {s['von']}", str(s["proben"]),
             f"{s['maschine']:g} / {s['n_maschine']}", f"{s['richter']:g} / {s['n_richter']}" if s["n_richter"] else "–",
             f"{s['fehler']} / {s['offen']}", f"{s['zuege']:g}" if s["zuege"] is not None else "–",
+            f"{s['websuchen']:g}" if s["websuchen"] is not None else "–",
             f"{s['repariert']} von {s['geprueft']}" if s["agentisch"] else "–", f"{s['tok_s']:g}" if s["tok_s"] else "–", f"{s['zeit_min']:g}" if s["zeit_min"] else "–",
             e["datum"][:16].replace("T", " "), ("ja" if e.get("vollstaendig") else "nein") + (f" ⚠ ältere Version {e['suiten'][alt]['version']}"
                                                                                 if alt else "") + (" (importiert)" if e.get("importiert") else "")]
@@ -563,7 +620,7 @@ def spalte(e: dict) -> str:
     """a run as a column head: the model and what set it apart"""
     st = stufe_von(e)
     extra = [e.get("modus", "einmal")] + ([f"denken {st}"] if st and not (st == "aus" and e.get("modus", "einmal") == "einmal") else []) + \
-        ([skill_name(e["skill"])] if e.get("skill") else [])
+        ([skill_name(e["skill"])] if e.get("skill") else []) + (["web an"] if web_von(e) == "an" else [])
     return f"{e['modell']} ({', '.join(extra)})"
 
 
@@ -610,11 +667,13 @@ ERKLAERUNG = ("Punkte: je Aufgabe 0 bis 1, gemittelt über die Proben (Temperatu
               "„offen“ sind Antworten, die nicht bewertet werden konnten (eine Karte, die ohne ihre Datei endete, zählt 0 mit dem Grund). Modus „agent“: jede Aufgabe als Karte für den "
               "Hermes-Arbeiter der Werkstatt (Werkzeuge, eigene Prüfung, Budget Züge und Zeit); „Züge Ø“ sind seine Anfragen an "
               "llama je Aufgabe, „selbst repariert“ zählt Proben, deren eigene Prüfung erst rot, später grün war (von denen, die "
-              "geprüft haben). Je Modell, Preset, Denken und Skill steht der neueste vollständige "
+              "geprüft haben). „Web“: ob der Arbeiter die Suche der Box hatte (agentisch seit dem "
+              "7.12.2026 der Standard; „aus“ sind Läufe davor und ausdrücklich mit --web aus nachgemessene), „Websuchen Ø“ seine Suchen je Aufgabe, wo die Spur sie zählt (die Claude-Spur zählt sie nicht); auch "
+              "ohne Suche erreicht sein Terminal das Netz. Je Modell, Preset, Denken, Skill und Web steht der neueste vollständige "
               "Lauf (ein unvollständiger nur, wo es keinen vollständigen gibt). Direkt verglichen wird nur dieselbe Version einer Suite.")
 
 
-SUITE_NAME = {"basis": "leicht", "real": "echt", "schwer": "schwer"}
+SUITE_NAME = {"basis": "leicht", "real": "echt", "schwer": "schwer", "offen": "offen (Netz)"}
 
 
 def zusammenfassung(raenge: dict) -> tuple[list[str], list[list[str]], list[list[str]]]:
@@ -667,7 +726,8 @@ def verbrauch_zeilen(spalten: dict) -> tuple[list[str], list[list[str]], list[tu
     for c in spalten.values():
         e = c["lauf"]
         v = metriken.summe(c["aufgaben"], e.get("modus", "einmal"))
-        rows.append(metriken.zeile((e["modell"], e.get("modus", "einmal"), denken_name(stufe_von(e)), skill_name(e.get("skill"))), v))
+        rows.append(metriken.zeile((e["modell"], e.get("modus", "einmal"), denken_name(stufe_von(e)), skill_name(e.get("skill")),
+                                    web_von(e)), v))
         bars.append((spalte(e), v["je_punkt"], metriken.je_punkt_text(v)))
     return metriken.KOPF, rows, bars
 
@@ -683,10 +743,10 @@ def denkstufen(spalten: dict, alle_suiten: list[str]) -> list[tuple[str, list[st
     suite, tokens per task, its thinking, model calls, minutes, tokens per point"""
     gruppen: dict = {}
     for k, c in spalten.items():
-        gruppen.setdefault((k[0], k[1], k[3], k[4]), []).append(c)
+        gruppen.setdefault((k[0], k[1], k[3], k[4], k[5]), []).append(c)
     ordnung = {None: -1, **{st: i for i, st in enumerate(DENKSTUFEN)}, "an": len(DENKSTUFEN)}
     out = []
-    for (modell, _, modus, sk), cs in gruppen.items():
+    for (modell, _, modus, sk, web), cs in gruppen.items():
         if len({stufe_von(c["lauf"]) for c in cs}) < 2:
             continue
         suiten = [s for s in alle_suiten if any(s in c["s"] for c in cs)]
@@ -700,7 +760,7 @@ def denkstufen(spalten: dict, alle_suiten: list[str]) -> list[tuple[str, list[st
                            if s in c["s"] else "–" for s in suiten]
                         + [metriken.tokens_text(v), metriken.zahl(v["denken"]), metriken.zahl(v["zuege"]),
                            metriken.zahl(v["minuten"]), metriken.je_punkt_text(v)])
-        out.append((f"{modell} ({modus}" + (f", {sk}" if sk != "–" else "") + ")", kopf, rows))
+        out.append((f"{modell} ({modus}" + (f", {sk}" if sk != "–" else "") + (", web an" if web == "an" else "") + ")", kopf, rows))
     return out
 
 
@@ -721,7 +781,9 @@ STIL = ("<style>:root{color-scheme:light dark;--bg:#fff;--fg:#1a1a1a;--mute:#5f6
 def vergleich(suite: str, say=print) -> str:
     alle = laeufe()
     md_teile, html_teile = [f"# Modelltest — Vergleich ({datetime.now():%Y-%m-%d %H:%M})", ERKLAERUNG], []
-    raenge = {s: tabelle(s, alle)[0] for s in gewaehlt(suite)}
+    # offen only once a run has it: a suite named only when wanted has no empty section in every report
+    suiten = [s for s in gewaehlt(suite) if s in ALLE or s == suite or any(s in e.get("suiten", {}) for e in alle)]
+    raenge = {s: tabelle(s, alle)[0] for s in suiten}
     zk, zr, zc = zusammenfassung(raenge)
     if zr and len(zk) > 1:
         md_teile.append("## Auf einen Blick\n\n" + md(zk, zr))
@@ -740,7 +802,7 @@ def vergleich(suite: str, say=print) -> str:
     md_teile += vteil
     if vteil:
         say("\n\n".join(vteil) + "\n")
-    for s in gewaehlt(suite):
+    for s in suiten:
         rang, alt = tabelle(s, alle)
         kopf = ["#"] + KOPF
         rows = [[str(i)] + zellen(z) for i, z in enumerate(rang, 1)]
@@ -767,7 +829,7 @@ def vergleich(suite: str, say=print) -> str:
     (ablage()).mkdir(parents=True, exist_ok=True)
     (ablage() / "bericht.md").write_text(text)
     oben = (f"<h2>Auf einen Blick</h2>{htm(zk, zr, zc, 'kurz')}<p class=m>Je Spalte der Lauf, den die Tabellen unten "
-            "werten (Modell und was ihn unterscheidet: Modus, Denken, Skill). Grün das Beste der Zeile, rot das Schwächste; "
+            "werten (Modell und was ihn unterscheidet: Modus, Denken, Skill, Web). Grün das Beste der Zeile, rot das Schwächste; "
             "„selbst repariert“ zählt Proben, deren eigene Prüfung erst rot, dann grün war.</p>") if zr and len(zk) > 1 else ""
     (ablage() / "bericht.html").write_text(
         "<!DOCTYPE html><html lang=de><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
@@ -866,7 +928,7 @@ def kurz(erg: dict) -> str:
     v = metriken.summe(erg["aufgaben"], erg.get("modus", "einmal"))
     teile.append(f"Tokens je Aufgabe {metriken.tokens_text(v)}, je Punkt {metriken.je_punkt_text(v)}")
     return f"{erg['modell']} ({erg.get('modus', 'einmal')}, denken {denken_name(stufe_von(erg))}" + \
-        (f", {skill_name(erg['skill'])}" if erg.get("skill") else "") + "): " + ", ".join(teile) + \
+        (f", {skill_name(erg['skill'])}" if erg.get("skill") else "") + (", web an" if web_von(erg) == "an" else "") + "): " + ", ".join(teile) + \
         ("" if erg["vollstaendig"] else " — UNVOLLSTÄNDIG" + (f": {erg['abbruch']}" if erg.get("abbruch") else ""))
 
 
@@ -875,7 +937,11 @@ def main(argv: list[str]) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("modelle", nargs="+")
-    r.add_argument("--suite", choices=SUITEN + ("alle",), default="alle")
+    r.add_argument("--suite", choices=SUITEN + ("alle",), default="alle",
+                   help="alle: basis, real und schwer; offen (aktuelle öffentliche Fakten) nur, wenn genannt")
+    r.add_argument("--web", choices=WEB, default=None,
+                   help="agentisch Standard an: der Arbeiter hat die Websuche der Box (SearXNG); aus nur, um alte "
+                        "Vergleiche nachzumessen. Eine Anfrage je Aufgabe (einmal) hat nie ein Werkzeug")
     r.add_argument("--modus", choices=("agent", "einmal"), default="agent",
                    help="agent: jede Aufgabe als Karte für den Hermes-Arbeiter (Standard); einmal: eine Anfrage je Aufgabe")
     r.add_argument("--denken", "--think", dest="denken", choices=tuple(DENKSTUFEN), default=None,
@@ -903,8 +969,8 @@ def main(argv: list[str]) -> int:
                 try:
                     skill = {"name": a.skill, "wie": "geladen"} if a.skill else \
                         {"name": a.ohne_skill, "wie": "aus"} if a.ohne_skill else None
-                    erg = lauf(env, m, gewaehlt(a.suite), a.denken, say=say,
-                               n=max(1, a.wiederholungen), modus=a.modus, skill=skill)
+                    erg = lauf(env, m, gewaehlt(a.suite, zum_lauf=True), a.denken, say=say,
+                               n=max(1, a.wiederholungen), modus=a.modus, skill=skill, web=a.web)
                 except Abgelehnt as e:
                     say(f"{m}: {e}")
                     code = 3 if code == 0 else code
