@@ -252,7 +252,7 @@ class Themen(Grund):
         self.assertEqual(self.b.files, {}, "the ordering stays on the card")
 
     def test_the_55_become_one_question_at_a_time_in_german(self):
-        # Ablauf L-108
+        # Ablauf L-133
         tid = self.alte_karte()
         self.geordnet(tid)
         bodies = [c["body"] for c in self.b.comments[tid]]
@@ -289,7 +289,7 @@ class Themen(Grund):
         self.assertNotIn("Offen:", self.b.tasks[tid]["body"])
 
     def test_a_group_answer_takes_exactly_that_group(self):
-        # Ablauf L-108
+        # Ablauf L-133
         tid = self.alte_karte()
         self.geordnet(tid)
         for _ in range(10):   # the first two topics, one by one
@@ -312,7 +312,7 @@ class Themen(Grund):
         self.assertTrue(self.letzte(tid).startswith("Weggelassen.\n17 von 25 · Die Box\n"), self.letzte(tid))
 
     def test_spaeter_weiter_keeps_the_place_and_aendern_takes_his_words(self):
-        # Ablauf L-108
+        # Ablauf L-133
         tid = self.alte_karte()
         self.geordnet(tid)
         self.b.sagt(tid, "Übernehmen")

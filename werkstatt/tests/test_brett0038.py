@@ -548,7 +548,7 @@ class Kontext(unittest.TestCase):
 
     def test_the_interim_schedule_backs_off_to_every_five_minutes(self):
         """owner 2026-12-06: 1, 3, 6, 10, 15, 20, 25 … minutes after his last line"""
-        # Ablauf L-108
+        # Ablauf L-134
         self.assertEqual([kontext.schwelle(n) for n in range(1, 10)], [1, 3, 6, 10, 15, 20, 25, 30, 35])
         self.assertTrue(kontext.zwischenstand_erlaubt(0, 0), "the answer to his line, at once")
         self.assertFalse(kontext.zwischenstand_erlaubt(0.99, 1))
@@ -661,7 +661,7 @@ class Kontext(unittest.TestCase):
                 self.assertNotIn("/", text, call)
 
     def test_the_live_line_goes_into_the_running_run_each_step_overwriting_the_last(self):
-        # Ablauf L-108
+        # Ablauf L-134
         with tempfile.TemporaryDirectory() as d:
             db, c, zeile = self.karte(d)
             kontext._stand.update(run=None, schritte=0)
