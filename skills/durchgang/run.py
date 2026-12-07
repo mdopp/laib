@@ -13,6 +13,9 @@ follow-ups (laib note --karten); a red card that touches no failing service
 and what only the owner can do becomes one Box-Aufgabe, unless laib filed
 one for the card already. It proposes; it never approves, rolls back or
 skips a consent: a proposal waits for whatever its class asks.
+
+A Pflicht since ADR 0039: SKILL.md holds its name, its time (the event durchgang-rot) and the
+model's text; its fixed rules are RULES below.
 """
 
 import re
@@ -22,6 +25,11 @@ from datetime import datetime, timedelta, timezone
 import laibskill
 from laibskill import field, first_line, hm, when
 from lib import logzeilen
+
+# The rules (ADR 0039, formerly skill.yml's fields), the Operator's, never the kernel's or the model's:
+# it proposes at most five again and files at most two Box-Aufgaben; the script reads and waits, the model judges the cause in two lines.
+RULES = {"tools": ["journal", "inbox", "logs", "propose", "aufgabe", "note"], "limits": {"propose": 5, "aufgabe": 2}, "modell": "urteil",
+         "output": "note", "context": "none"}
 
 LOOKS, POLL = 48, 15  # laib's rollback may take twelve minutes: looks, and seconds between them
 BEFORE = timedelta(minutes=5)  # the error lines read: from this long before the red line to a minute after

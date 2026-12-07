@@ -18,15 +18,16 @@ type Gatherer struct {
 	open *Trigger
 }
 
-// Add takes one red.
-func (g *Gatherer) Add(service, detail string) {
+// Add takes one red and the events it raised besides rot (ADR 0039).
+func (g *Gatherer) Add(service, detail string, ereignisse ...string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.open != nil {
 		g.open.Detail += "; " + service + ": " + detail
+		g.open.Ereignisse = append(g.open.Ereignisse, ereignisse...)
 		return
 	}
-	g.open = &Trigger{Kind: "event", Service: service, Detail: service + ": " + detail}
+	g.open = &Trigger{Kind: "event", Service: service, Detail: service + ": " + detail, Ereignisse: ereignisse}
 	time.AfterFunc(g.Wait, func() {
 		g.mu.Lock()
 		tr := *g.open
@@ -37,6 +38,16 @@ func (g *Gatherer) Add(service, detail string) {
 		}
 		g.Fire(tr)
 	})
+}
+
+// Ereignisse are the events a red raises besides rot (ADR 0039):
+// durchgang-rot for the red line of a Durchgang, Laib's run of approvals
+// („Freigaben #3, #4 (…)“, internal/inbox).
+func Ereignisse(verb, reason string) []string {
+	if verb == "apply" && strings.HasPrefix(reason, "Freigaben #") {
+		return []string{"durchgang-rot"}
+	}
+	return nil
 }
 
 // Opens: a red the kernel posts opens an incident unless it is ours, an

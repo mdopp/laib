@@ -253,11 +253,18 @@ func (r *Runner) trace(ctx context.Context, sk Skill, s Session) {
 	mcp.Call(ctx, "laib_note", map[string]any{"kind": "watch", "text": text})
 }
 
-// Event runs every active event skill for a red.
+// raisedBy: an event skill of rot („red“) runs on every red, one of another
+// event (durchgang-rot) when the red raised it (ADR 0039).
+func (t SkillTrigger) raisedBy(tr Trigger) bool {
+	return t.Event == "red" || t.Event != "" && slices.Contains(tr.Ereignisse, t.Event)
+}
+
+// Event runs every active event skill for a red: one of rot's on every red,
+// one of another event (durchgang-rot) when the red raised it.
 func (r *Runner) Event(ctx context.Context, skills []Skill, tr Trigger) []Session {
 	var out []Session
 	for _, sk := range skills {
-		if sk.Status == "active" && sk.Trigger.Event == "red" {
+		if sk.Status == "active" && sk.Trigger.raisedBy(tr) {
 			out = append(out, r.RunNow(ctx, sk, tr))
 		}
 	}

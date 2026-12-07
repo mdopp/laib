@@ -93,8 +93,10 @@ func pflicht(name, source string, b []byte, err error, script, both bool) Skill 
 		s.Refused = "allowed-tools: " + bad
 	case !slices.Contains(tools, "note"):
 		s.Refused = "allowed-tools braucht laib_note: es begrenzt, was die Pflicht darf, und jede Sitzung endet mit einer Notiz"
+	case tr.Ereignis == "rot":
+		s.Trigger.Event = "red" // rot, as the old way names it
 	case tr.Ereignis != "":
-		s.Trigger.Event = "red" // today's one event, rot, as the old way names it
+		s.Trigger.Event = tr.Ereignis // durchgang-rot
 	}
 	return s
 }

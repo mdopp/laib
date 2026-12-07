@@ -37,6 +37,8 @@ type Trigger struct {
 	Saw       string   `json:"saw,omitempty"`
 	Done      string   `json:"done,omitempty"`
 	Finding   []string `json:"finding,omitempty"` // its findings, probe and service: their recurrence (#861)
+	// the events besides rot this red raised (ADR 0039): durchgang-rot
+	Ereignisse []string `json:"ereignisse,omitempty"`
 }
 
 // Session is one run of a skill: trigger in, tool calls, a note out.

@@ -100,7 +100,7 @@ the Pflicht runs, in one of four forms (`berichtszeit` added by the Migration's 
 | cron, five fields | `"30 5 * * *"`, `"0 10 * * 6"` | minute hour day-of-month month day-of-week on the box's clock; lists, ranges, steps; both day fields restricted means either, as cron reads it |
 | `takt` | `takt` | every tick of the Operator (`box.yml operator.tick`), as `every: ${TICK}` was |
 | `berichtszeit` | `berichtszeit` | daily at the box's report hour (`box.yml operator.reportAt`, 07:00 by default), as `daily: ${REPORT_AT}` was; the hour is a box setting, not the file's (Migration) |
-| `ereignis: <name>` | `"ereignis: rot"` | when Laib raises the event; today the one event is `rot` (a red journal line, or a red a look sees first), what `event: red` was; a new event comes with the code that raises it (`durchgang-rot` would be one when `durchgang` moves) |
+| `ereignis: <name>` | `"ereignis: rot"` | when Laib raises the event: `rot` (a red journal line, or a red a look sees first), what `event: red` was; `durchgang-rot`, raised besides `rot` by the red line of a Durchgang — an `apply` whose reason is Laib's run of approvals („Freigaben #3, #4 (…)“) — which `durchgang` listens to (before, it ran on every red and its script ended idle on any other); a new event comes with the code that raises it |
 
 One parser for both sides, the shared leaf `trigger/` (it imports nothing
 of laib, like `atomicfile/`): the kernel checks the field when it lists a
