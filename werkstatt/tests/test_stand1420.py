@@ -80,7 +80,7 @@ class Stand(unittest.TestCase):
         return [f for f in st["findings"] if f["severity"] == "rot"]
 
     def test_a_session_waiting_at_the_import_dialog_is_red_with_the_window_text(self):
-        # Ablauf L-110
+        # Ablauf L-130
         self.session("homes", DIALOG)
         st = self.stand()
         red = self.red(st)
