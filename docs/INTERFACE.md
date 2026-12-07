@@ -347,7 +347,10 @@ Werkstatt's knowledge. Each entry, beside the fields above:
   event, a paused or refused one.
 
 Homes never edits a skill: an edit or a trial becomes a card on the
-Auftragsbrett, and its change reaches the box by a proposal.
+Auftragsbrett, and its change reaches the box by a proposal — for a new or
+changed skill of the box, `laib_propose` with `skill`, `hand`, `decke?` and
+the `SKILL.md` as `stdin` (ADR 0039 §7, docs/STATE.md): one card with the
+folder and the binding.
 Its own hand is its binding in `policy.yml skillHands` (ADR 0039 §3; `ops`
 when unbound), listed as `hand`; the Operator calls as `ops`, so a skill
 bound to `pflicht-lesen` gets no `propose` even though ops has it. `laib skill enable|pause

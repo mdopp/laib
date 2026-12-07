@@ -353,6 +353,23 @@ more by its `RULES` (`tools`, `limits`, `updates`, `modell`, `output`,
 Operator. Adding one or changing it is class `human`; the card names its
 time, before and after (Ablauf L-108).
 
+**The box's own skills (ADR 0039 §7).** A skill written with the owner on a
+card enters by one proposal, `laib propose --skill <name> --hand <hand>
+[--decke apply] "<grund>"` with its `SKILL.md` on stdin (MCP: `skill`,
+`hand`, `decke`, `stdin`): `skills/<name>/SKILL.md` and `policy.yml
+skillHands.<name>: <hand>` in one card, class human, freed only on its own
+(never by „Alle freigeben“). Laib refuses before any card a file it would
+not run, a hand that does not exist or is `human`'s, a hand above `propose`
+whose ceiling the proposer did not name (`--decke`), and `--skill` mixed
+with another edit; no skill ever gets a verb of tier `destroy` (none is in
+the vocabulary). It lives in the state repo — versioned like `box.yml` and
+the values, in the nightly backup — and no Laib release touches it. A box
+skill with the name of one Laib ships overrides it (and loses its script);
+the proposal keeps the shipped version beside it, `skills/<name>/.laib/SKILL.md`.
+When a release changes that shipped skill, `laib updates --run` files one
+card whose diff is the shipped version the box overrode → the new one; its
+approval records the new one as seen, the box's version stays (Ablauf L-141).
+
 ## services/<name>/laib.yml
 
 ```yaml

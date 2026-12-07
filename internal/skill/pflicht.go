@@ -112,3 +112,9 @@ func allowed(field string) ([]string, string) {
 	}
 	return out, ""
 }
+
+// Check says why a SKILL.md may not be the box's Pflicht name (ADR 0039
+// §7), as the registry would refuse it, or "".
+func Check(name string, b []byte) string {
+	return pflicht(name, "box", b, nil, false, false).Refused
+}

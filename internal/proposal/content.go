@@ -28,6 +28,7 @@ type Edit struct {
 	Update *UpdateService        // replace a service's template files, keep values.yml and add the new keys (#14, #215)
 	Grant  []Grant               // verbs or path grants added to a hand's policy.yml line (laib propose --grant, #575)
 	At     map[string]*yaml.Node // "box.yml:people.mama.signal" → its value, nil removes it (state.WithPath, #598)
+	Files  map[string][]byte     // whole files under skills/, written as given: a box skill's folder (ADR 0039 §7)
 }
 
 // UpdateService refreshes services/<name> from a newer template folder.
@@ -207,14 +208,8 @@ func prepare(ctx context.Context, repo, wt string, e Edit, judge Judge) (*Propos
 			return nil, err
 		}
 	}
-	for key, v := range e.At {
-		file, at, ok := strings.Cut(key, ":")
-		if !ok {
-			return nil, fmt.Errorf("--path wants file:path=VALUE, got %q", key)
-		}
-		if err := setAt(filepath.Join(wt, file), at, v); err != nil {
-			return nil, err
-		}
+	if err := writeFiles(wt, e.Files, e.At); err != nil {
+		return nil, err
 	}
 	if e.Add != nil {
 		if err := addService(wt, e.Add); err != nil {
@@ -727,3 +722,29 @@ func dropped(name string) bool {
 }
 
 func isHook(name string) bool { return name == "pre-start" || name == "post-deploy" }
+
+// writeFiles: a box skill's folder as whole files (ADR 0039 §7), only
+// under skills/ and inside the worktree; then each value at its path (#598).
+func writeFiles(wt string, files map[string][]byte, at map[string]*yaml.Node) error {
+	for f, b := range files {
+		if !filepath.IsLocal(f) || !strings.HasPrefix(filepath.ToSlash(f), "skills/") {
+			return fmt.Errorf("%s: a proposal writes whole files only under skills/", f)
+		}
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(wt, f)), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(wt, f), b, 0o644); err != nil {
+			return err
+		}
+	}
+	for key, v := range at {
+		file, path, ok := strings.Cut(key, ":")
+		if !ok {
+			return fmt.Errorf("--path wants file:path=VALUE, got %q", key)
+		}
+		if err := setAt(filepath.Join(wt, file), path, v); err != nil {
+			return err
+		}
+	}
+	return nil
+}

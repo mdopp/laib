@@ -76,7 +76,9 @@ var mcpParams = map[string][]mcpParam{
 		{name: "routine", typ: "string", enum: []string{"normal", "sicherheit"}, desc: "nur versionen: neue Images, die das Modell als normal einstuft; Laib spielt sie selbst ein, wenn sich nur Images ändern (ADR 0037)"},
 		{name: "wartet", typ: "array", desc: "worauf der Vorschlag wartet, bevor Laib ihn anwendet: vorschlag:<nr>, aufgabe:<nr>, version:<x.y.z>, schluessel:<NAME>; freigegeben wird er vorher, angewendet erst danach"},
 		{name: "hand", typ: "string", desc: "mit verb: die Hand in policy.yml, deren Verbliste ein Verb dazubekommt (#575); ein Mensch entscheidet"},
-		{name: "verb", typ: "string", desc: "mit hand: das Verb, z. B. scan"}},
+		{name: "verb", typ: "string", desc: "mit hand: das Verb, z. B. scan"},
+		{name: "skill", typ: "string", desc: "ein Skill der Box (ADR 0039 §7): sein Name; die SKILL.md in stdin, mit hand die Hand, unter der er läuft; ein Mensch gibt beides in einer Karte frei"},
+		{name: "decke", typ: "string", enum: []string{"apply"}, desc: "mit skill: die Decke der Hand, wenn sie mehr als vorschlagen darf — ausdrücklich, sonst lehnt Laib ab"}},
 	"wish": {{name: "text", typ: "string", desc: "der Vorschlag, ein bis zwei Sätze; mit modul der Titel des Moduls; Pflicht, außer mit stand"},
 		{name: "saw", typ: "string", desc: "was du gesehen hast, mit Zahlen"},
 		{name: "better", typ: "string", enum: []string{"wartung", "familie", "beides"}, desc: "was besser wird: die Wartung, der Komfort der Familie oder beides"},
@@ -259,11 +261,11 @@ func Argv(st *state.State, verb string, a map[string]any) ([]string, string, err
 			}
 			argv = append(argv, "--set", "services/"+val["service"]+"/values.yml:"+val["key"]+"="+val["value"])
 		}
-		if (val["hand"] == "") != (val["verb"] == "") {
-			return nil, "", fmt.Errorf("hand und verb gehören zusammen")
-		} else if val["hand"] != "" {
-			argv = append(argv, "--grant", val["hand"], val["verb"])
+		hv, err := handArgv(val)
+		if err != nil {
+			return nil, "", err
 		}
+		argv = append(argv, hv...)
 		for _, k := range []string{"finding", "evidence", "undo", "routine"} {
 			if val[k] != "" {
 				argv = append(argv, "--"+k, val[k])
@@ -360,4 +362,22 @@ func names(ps []mcpParam) string {
 		out = append(out, p.name)
 	}
 	return strings.Join(out, ", ")
+}
+
+// handArgv: propose's hand — with verb a grant (#575), with skill the hand a
+// box skill runs under and, above propose, its ceiling named (ADR 0039 §7).
+func handArgv(val map[string]string) ([]string, error) {
+	switch {
+	case val["skill"] != "":
+		argv := []string{"--skill", val["skill"], "--hand", val["hand"]}
+		if val["decke"] != "" {
+			argv = append(argv, "--decke", val["decke"])
+		}
+		return argv, nil
+	case (val["hand"] == "") != (val["verb"] == ""):
+		return nil, fmt.Errorf("hand und verb gehören zusammen")
+	case val["hand"] != "":
+		return []string{"--grant", val["hand"], val["verb"]}, nil
+	}
+	return nil, nil
 }

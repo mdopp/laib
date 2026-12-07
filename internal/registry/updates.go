@@ -245,9 +245,7 @@ func Updates(ctx context.Context, env *cli.Env, args []string) int {
 	code := cli.ExitOK
 	if slices.Contains(args, "--run") && !env.MCP {
 		// after Laib's own update (the unit's ExecStartPre): the new release's default verbs as one proposal (#575)
-		if _, err := inbox.ProposeDefaults(ctx, env, st); err != nil {
-			cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "updates", Result: "red", Detail: "Standard-Verben: " + err.Error()})
-		}
+		afterRelease(ctx, env, st)
 		code = apply.ImageRun(ctx, env, st, backup.RcloneImage) // laib-images.timer's nightly run (#528)
 	}
 	ups, err := ImageUpdates(ctx, env, st, slices.Contains(args, "--notes")) // --notes: the nightly versionen's (ADR 0034)
@@ -383,5 +381,17 @@ func routineLines(env *cli.Env, st *state.State, now time.Time) {
 		case p.Status == "open" && images:
 			fmt.Fprintf(env.W(), "angehalten     #%d %s: %s\n", p.ID, p.Reason, strings.Join(slices.Sorted(maps.Values(p.Notes)), " · "))
 		}
+	}
+}
+
+// afterRelease: the new release's default verbs as one proposal (#575), and
+// for each shipped skill the box overrides and this release changed, a
+// card with the diff (ADR 0039 §7).
+func afterRelease(ctx context.Context, env *cli.Env, st *state.State) {
+	if _, err := inbox.ProposeDefaults(ctx, env, st); err != nil {
+		cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "updates", Result: "red", Detail: "Standard-Verben: " + err.Error()})
+	}
+	if _, err := inbox.ProposeOverrides(ctx, env, st); err != nil {
+		cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "updates", Result: "red", Detail: "Überschriebene Pflichten: " + err.Error()})
 	}
 }
