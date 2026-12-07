@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.71.1](https://github.com/mdopp/laib/compare/v2.71.0...v2.71.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **mcp:** skill list runs beside other reads ([#1488](https://github.com/mdopp/laib/issues/1488)) ([e0b074b](https://github.com/mdopp/laib/commit/e0b074b86128230261bc82913dbe0a860654f7fb))
+
 ## [2.71.0](https://github.com/mdopp/laib/compare/v2.70.0...v2.71.0) (2026-12-07)
 
 
