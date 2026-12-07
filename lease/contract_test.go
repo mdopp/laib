@@ -9,6 +9,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -122,7 +124,10 @@ func TestTheLeaseContract(t *testing.T) {
 	if code != 200 || out["state"] != "none" || out["holder"] != "" || out["model"] != "" || out["alias"] != "qwen3.6-35b-a3b" || out["expires_at"] != nil {
 		t.Fatalf("idle GET: %d %v", code, out)
 	}
-	has(t, "idle GET", out, "state", "model", "alias", "expires_at", "holder", "last_renewed_at", "renew_after", "retry_after", "last_human_at")
+	has(t, "idle GET", out, "state", "model", "alias", "expires_at", "holder", "last_renewed_at", "renew_after", "retry_after", "last_human_at", "loading")
+	if out["loading"] != false {
+		t.Fatalf("idle GET, the router reports nothing loading: %v", out)
+	}
 
 	// a consumer asks for a model; the lease picks the narrowest window
 	code, out = call(t, "POST", api, "lease-secret", `{"model":"gemma-4-12b","ttl_s":900,"holder":"chronicle"}`)
@@ -141,7 +146,7 @@ func TestTheLeaseContract(t *testing.T) {
 	if code != 200 || out["state"] != "ready" || out["model"] != "shared" || out["holder"] != "chronicle" || out["alias"] != "gemma-4-12b" {
 		t.Fatalf("held GET: %d %v", code, out)
 	}
-	has(t, "held GET", out, "expires_at", "last_renewed_at", "renew_after", "retry_after")
+	has(t, "held GET", out, "expires_at", "last_renewed_at", "renew_after", "retry_after", "loading")
 
 	// the same POST renews
 	if code, out = call(t, "POST", api, "lease-secret", `{"model":"gemma-4-12b","ttl_s":900,"holder":"chronicle"}`); code != 200 || out["state"] != "ready" || out["model"] != "shared" {
@@ -186,7 +191,113 @@ func TestAPreparingWindowSaysWhenToAskAgain(t *testing.T) {
 	if code != 202 || out["ok"] != true || out["state"] != "preparing" || out["model"] != "shared" || out["retry_after"] != float64(30) || out["expires_at"] != nil {
 		t.Fatalf("preparing POST: %d %v", code, out)
 	}
-	if _, out = call(t, "GET", srv.URL+"/api/model-lease", "", ""); out["state"] != "preparing" || out["holder"] != "chronicle" || out["retry_after"] != float64(30) {
+	if _, out = call(t, "GET", srv.URL+"/api/model-lease", "", ""); out["state"] != "preparing" || out["holder"] != "chronicle" || out["retry_after"] != float64(30) || out["loading"] != true {
 		t.Fatalf("preparing GET: %v", out)
+	}
+}
+
+// GET's loading (2026-12-07): Homes says „Lädt das Sprachmodell …“ only
+// while the model that answers really loads. Without a window that is the
+// household model as the router reports it; in a window the window's
+// model, and preparing is loading. GET stays cheap for its many readers:
+// the router is asked at most every few seconds, briefly, and silence is
+// false.
+func TestGETSaysWhetherTheAnsweringModelIsLoading(t *testing.T) {
+	var asked atomic.Int32
+	var mu sync.Mutex
+	states := map[string]string{"qwen3.6-35b-a3b": "loading", "gemma-4-12b": "unloaded"}
+	router := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/models" {
+			w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"}}]}`))
+			return
+		}
+		asked.Add(1)
+		mu.Lock()
+		defer mu.Unlock()
+		var data []map[string]any
+		for id, v := range states {
+			data = append(data, map[string]any{"id": id, "status": map[string]string{"value": v}})
+		}
+		json.NewEncoder(w).Encode(map[string]any{"object": "list", "data": data})
+	}))
+	t.Cleanup(router.Close)
+	set := func(id, v string) {
+		mu.Lock()
+		states[id] = v
+		mu.Unlock()
+	}
+	s, err := New(shippedConfig(t, router.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked.Store(0) // New measured the router once, for the status line
+	srv := httptest.NewServer(s.Handler())
+	t.Cleanup(srv.Close)
+	api := srv.URL + "/api/model-lease"
+	fresh := func() { s.seen.mu.Lock(); s.seen.at = time.Time{}; s.seen.mu.Unlock() }
+
+	// no window: the household model, as the router reports it
+	if _, out := call(t, "GET", api, "", ""); out["state"] != "none" || out["loading"] != true {
+		t.Fatalf("household loading: %v", out)
+	}
+	for range 20 {
+		call(t, "GET", api, "", "")
+	}
+	if n := asked.Load(); n != 1 {
+		t.Fatalf("21 GETs asked the router %d times, want once within a few seconds", n)
+	}
+	set("qwen3.6-35b-a3b", "loaded")
+	fresh()
+	if _, out := call(t, "GET", api, "", ""); out["loading"] != false {
+		t.Fatalf("household loaded: %v", out)
+	}
+
+	// a window: its model, not the household's
+	set("qwen3.6-35b-a3b", "loading")
+	if code, out := call(t, "POST", api, "lease-secret", `{"model":"gemma-4-12b","ttl_s":900,"holder":"chronicle"}`); code != 200 {
+		t.Fatalf("POST: %d %v", code, out)
+	}
+	fresh()
+	if _, out := call(t, "GET", api, "", ""); out["state"] != "ready" || out["alias"] != "gemma-4-12b" || out["loading"] != false {
+		t.Fatalf("window ready, its model loaded: %v", out)
+	}
+	set("gemma-4-12b", "loading") // the router reloads it
+	fresh()
+	if _, out := call(t, "GET", api, "", ""); out["state"] != "ready" || out["loading"] != true {
+		t.Fatalf("window, its model reloading: %v", out)
+	}
+	call(t, "DELETE", api, "lease-secret", `{"holder":"chronicle"}`)
+
+	// a router that does not answer in time: false, and GET does not wait for it
+	var silent atomic.Bool
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !silent.Load() {
+			w.Write([]byte(`{"object":"list","data":[]}`))
+			return
+		}
+		select {
+		case <-r.Context().Done():
+		case <-time.After(5 * time.Second):
+		}
+	}))
+	t.Cleanup(slow.Close)
+	s2, err := New(shippedConfig(t, slow.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv2 := httptest.NewServer(s2.Handler())
+	t.Cleanup(srv2.Close)
+	silent.Store(true)
+	start := time.Now()
+	if _, out := call(t, "GET", srv2.URL+"/api/model-lease", "", ""); out["loading"] != false || out["state"] != "none" {
+		t.Fatalf("silent router: %v", out)
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Fatalf("GET waited %s for a silent router", d)
+	}
+	start = time.Now()
+	call(t, "GET", srv2.URL+"/api/model-lease", "", "")
+	if d := time.Since(start); d > 500*time.Millisecond {
+		t.Fatalf("the second GET asked the silent router again (%s)", d)
 	}
 }

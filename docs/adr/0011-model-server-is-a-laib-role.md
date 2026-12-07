@@ -92,8 +92,8 @@ the window names. They are, named for what they do to the card:
 | 401 | `{ok: false, reason: "unauthorized"}` |
 
 **`GET /api/model-lease`** needs no key and answers
-`{state, model, alias, expires_at, holder, last_renewed_at, renew_after, retry_after, mode, allowed, last_human_at}`,
-where `state` is one of `none`, `preparing`, `ready` (`last_human_at`: amendment #550).
+`{state, model, alias, expires_at, holder, last_renewed_at, renew_after, retry_after, mode, allowed, last_human_at, loading}`,
+where `state` is one of `none`, `preparing`, `ready` (`last_human_at`: amendment #550; `loading`: amendment 2026-12-07).
 
 **`DELETE /api/model-lease`**
 - Needs the key. Body is `{holder}`; with no body it is the admin's way out of a window nobody renews.
@@ -137,3 +137,16 @@ refused request does not count. The background client marks itself
 rather than the proxy listing the person-facing ones (Bote, Haus, Frage,
 a browser), so a new household client counts without a change here. The
 time lives in memory only: after a restart nobody has asked yet.
+
+## Amendment 2026-12-07: whether the answering model is loading
+
+A research question through the Homes app ran minutes and the owner saw
+only waiting. Homes wants to say „Lädt das Sprachmodell (ca. 20 s) …“
+only when that is true, but with no window (`state: none`) a cold
+household model was invisible. `GET /api/model-lease` carries `loading`
+(boolean): true while the router (`GET /v1/models`, `status.value`)
+reports the answering model as `loading` (the window's, else the
+household model), and in a window always while `state` is `preparing`.
+GET has many readers, so the router is asked at most every 3 s and
+within 1.5 s; when it does not answer, `loading` is false. Additive: a
+consumer that does not read it sees the same contract.

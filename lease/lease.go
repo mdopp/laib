@@ -14,7 +14,8 @@
 // allows the household model only: another window is taken by a named
 // holder's lease, never by a request (#522). GET also says when a person
 // last asked the model: every forwarded request not marked
-// X-Laib-Background (#550).
+// X-Laib-Background (#550), and whether the answering model is loading
+// now (loading, 2026-12-07).
 package lease
 
 import (
@@ -165,6 +166,28 @@ type Server struct {
 	silent   string                         // why the router did not answer at the last refresh; "" when it did
 	human    atomic.Int64                   // Unix seconds of the last person's request (#550)
 	waking   atomic.Bool                    // a warm request for the household model is loading it (#931)
+	seen     routerSeen                     // the router's model states, briefly, for GET's loading
+}
+
+// routerSeen is the router's last /v1/models answer for GET's loading
+// (2026-12-07): many readers poll GET, the router is asked at most every
+// loadingFresh; an error is remembered as nothing loading for as long.
+type routerSeen struct {
+	mu     sync.Mutex
+	at     time.Time
+	status map[string]string // alias → status.value
+}
+
+const (
+	loadingFresh = 3 * time.Second
+	loadingAsk   = 1500 * time.Millisecond
+)
+
+type routerModel struct {
+	ID     string `json:"id"`
+	Status struct {
+		Value string `json:"value"`
+	} `json:"status"`
 }
 
 type statusFinding struct {
@@ -303,36 +326,37 @@ func (s *Server) wake(cold bool) {
 	}()
 }
 
+// models is the router's GET /v1/models: each model and its status.
+func (s *Server) models(ctx context.Context) ([]routerModel, error) {
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(s.cfg.RouterURL, "/")+"/v1/models", nil)
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	var listing struct {
+		Data []routerModel `json:"data"`
+	}
+	err = json.NewDecoder(resp.Body).Decode(&listing)
+	return listing.Data, err
+}
+
 // measure asks the router which models it has loaded, in ten seconds: the
 // status line's part, why the router did not answer ("" when it did), and
 // whether it reports the household model unloaded (not loaded, not loading).
 func (s *Server) measure(ctx context.Context) (string, string, bool) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(s.cfg.RouterURL, "/")+"/v1/models", nil)
-	var listing struct {
-		Data []struct {
-			ID     string `json:"id"`
-			Status struct {
-				Value string `json:"value"`
-			} `json:"status"`
-		} `json:"data"`
-	}
-	resp, err := s.client.Do(req)
-	if err == nil {
-		defer resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
-			err = fmt.Errorf("HTTP %d", resp.StatusCode)
-		} else {
-			err = json.NewDecoder(resp.Body).Decode(&listing)
-		}
-	}
+	listing, err := s.models(ctx)
 	if err != nil {
 		return "Router nicht gemessen", err.Error(), false
 	}
 	var loaded []string
 	cold := false
-	for _, m := range listing.Data {
+	for _, m := range listing {
 		if m.Status.Value == "loaded" {
 			loaded = append(loaded, m.ID)
 		}
@@ -342,6 +366,25 @@ func (s *Server) measure(ctx context.Context) (string, string, bool) {
 		return "kein Modell geladen, das erste lädt bei der nächsten Frage", "", cold
 	}
 	return "geladen: " + strings.Join(loaded, ", "), "", cold
+}
+
+// loading: the router reports alias as loading right now (GET's loading,
+// 2026-12-07: Homes says „Lädt das Sprachmodell …“ only then). Cheap for
+// GET's many readers: an answer at most loadingFresh old, the router asked
+// within loadingAsk, and false when it does not answer.
+func (s *Server) loading(ctx context.Context, alias string) bool {
+	s.seen.mu.Lock()
+	defer s.seen.mu.Unlock()
+	if time.Since(s.seen.at) >= loadingFresh {
+		ctx, cancel := context.WithTimeout(ctx, loadingAsk)
+		defer cancel()
+		listing, _ := s.models(ctx)
+		s.seen.at, s.seen.status = time.Now(), map[string]string{}
+		for _, m := range listing {
+			s.seen.status[m.ID] = m.Status.Value
+		}
+	}
+	return s.seen.status[alias] == "loading"
 }
 
 // connect asks laib for its services and resolves the modes against them.
@@ -810,7 +853,7 @@ func (s *Server) leaseAPI(w http.ResponseWriter, r *http.Request) {
 }
 
 // status is what GET answers: the window's state, who holds it, until
-// when, and the heartbeat. Laib adds mode and allowed for the proxy's
+// when, the heartbeat, and whether the answering model is loading now. Laib adds mode and allowed for the proxy's
 // clients; a consumer that reads only the contract's fields sees the same.
 func (s *Server) status(ctx context.Context) map[string]any {
 	out := map[string]any{"state": "none", "model": "", "alias": s.cfg.Household, "expires_at": nil, "holder": "",
@@ -821,16 +864,18 @@ func (s *Server) status(ctx context.Context) map[string]any {
 	l := s.read()
 	if l == nil {
 		out["allowed"], out["mode"] = s.Policy()
+		out["loading"] = s.loading(ctx, s.cfg.Household)
 		return out
 	}
 	alias := s.answering(l)
 	out["model"], out["alias"], out["holder"], out["mode"], out["allowed"] = l.Mode, alias, l.Holder, l.Mode, l.Allowed
 	out["last_renewed_at"], out["renew_after"] = epoch(l.LastRenewed), l.RenewAfter
 	if !l.Ready || (alias != "" && !s.warm(ctx, alias)) {
-		out["state"] = "preparing"
+		out["state"], out["loading"] = "preparing", true
 		return out
 	}
 	out["state"], out["expires_at"] = "ready", epoch(l.Deadline)
+	out["loading"] = alias != "" && s.loading(ctx, alias)
 	return out
 }
 

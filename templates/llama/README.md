@@ -51,6 +51,11 @@ foundry-chronicle. All address `127.0.0.1:<PORT>` from host services and
   allows it (`gemma-4-12b` → `shared`, not `full`). Consumers ask by
   preset; the windows are named for what they do to the card (ADR 0011,
   amendment 2026-10-14).
+- **Is the model loading?** `GET` carries `loading`: true while the router
+  reports the answering model (the window's, else the household model) as
+  loading, and while a window is `preparing`; asked at most every 3 s,
+  within 1.5 s, false when the router is silent (ADR 0011, amendment
+  2026-12-07). Homes shows „Lädt das Sprachmodell …“ only then.
 - **Renew or lose the card.** The answer carries `renew_after` (a third
   of the ttl, at most half of `LEASE_RENEW`, 10 min) and `expires_at` (the
   ttl asked for). A holder that misses two renewals is released, not after
