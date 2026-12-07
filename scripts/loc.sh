@@ -187,7 +187,11 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # the Inbox card's link to Homes, 26 lines, no verb, no connection; 24,948 with it, the cap two above
 # 25,278: ADR 0039 §5, the same approval („Ja darfst du für die ganze Aktion“): the content review names a
 # Werkstatt routine's time on its card (routinen/<name>/SKILL.md, class human) as it does a Pflicht's; +11 lines, 25276 with it, the cap two above.
-budget kernel 25476 cmd internal
+# kernel 25,519: ADR 0039 §6, „Probe“ (owner 2026-12-06, the caps lifted for the whole action: „Ja darfst du
+# für die ganze Aktion“): a trial's proposal is marked at creation (propose --probe, the MCP argument probe, the
+# request header X-Laib-Probe) and refused by ApproveChecked for every caller; the Inbox shows it without
+# Freigeben, and „Alle freigeben“, the dial and supersede leave it. 25,475 on main, 25,518 with it, the cap one above.
+budget kernel 25519 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above
