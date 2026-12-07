@@ -203,9 +203,9 @@ func InputSchema(verb string) map[string]any {
 	return map[string]any{"type": "object", "properties": props}
 }
 
-// readActions are the actions of a writing verb that only read (#1030):
-// Homes' list of Box-Aufgaben waited for every running call.
-var readActions = map[string][]string{"aufgabe_kern": {"list"}}
+// readActions are the actions of a writing verb that only read (#1030): Homes'
+// Box-Aufgaben and Skills tab ("" is skill list) waited for every running call.
+var readActions = map[string][]string{"aufgabe_kern": {"list"}, "skill": {"list", ""}}
 
 // Call runs one verb as the hand, capturing stdout.
 func Call(ctx context.Context, env *cli.Env, st *state.State, hand, name string, args map[string]any) (string, int) {
