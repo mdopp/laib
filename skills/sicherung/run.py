@@ -7,6 +7,9 @@ dir and compares it), reads the week's backups from the journal and writes
 the note: an incident when the check is red or no backup was green for more
 than a day, else one sentence. No model (modell: nein): red, deviating and
 stale are rules, not judgements; the morning report's model reads the note.
+
+A Pflicht since ADR 0039: SKILL.md holds its name, its time (Sunday 05:00) and the
+model's text; its fixed rules are RULES below.
 """
 
 import re
@@ -14,6 +17,10 @@ from datetime import datetime, timedelta, timezone
 
 import laibskill
 from laibskill import field, first_line
+
+# The rules (ADR 0039, formerly skill.yml's fields), the Operator's, never the kernel's or the model's:
+# the script alone: red, deviating and stale are rules; the morning report's model reads the note.
+RULES = {"tools": ["backup", "journal", "note"], "modell": "nein", "output": "note", "context": "none"}
 
 STALE = timedelta(days=1)
 

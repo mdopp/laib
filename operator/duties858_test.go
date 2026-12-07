@@ -186,7 +186,7 @@ func TestARedIncidentIsEscalatedByTheRunnerOnce(t *testing.T) {
 // A prompt named set_value (gone since #290), repair for a small model
 // (only in more) and suggest (the tool is wish). Every tool a prompt names
 // is on the menu of each model class that reads it: the menu the runner
-// builds, from every built-in skill.yml, against the kernel's verb table.
+// builds, from every built-in skill (a SKILL.md, ADR 0039, or a skill.yml), against the kernel's verb table.
 func TestEveryToolAPromptNamesIsOnItsMenu(t *testing.T) {
 	table, err := os.ReadFile("../cmd/laib/main.go")
 	if err != nil {
@@ -203,8 +203,12 @@ func TestEveryToolAPromptNamesIsOnItsMenu(t *testing.T) {
 	// prose that the model reads as a tool
 	notTools := map[string]string{"diagnose": "diag", "suggest": "wish"}
 	word := regexp.MustCompile(`\b[a-z][a-z_]*\b`)
-	dirs, _ := filepath.Glob("../skills/*/skill.yml")
-	for _, f := range dirs {
+	yml, _ := filepath.Glob("../skills/*/skill.yml")
+	md, _ := filepath.Glob("../skills/*/SKILL.md")
+	if len(yml)+len(md) < 10 {
+		t.Fatalf("the built-in skills: %d read", len(yml)+len(md))
+	}
+	for _, f := range append(yml, md...) {
 		sk := skillFor(t, Trigger{}, filepath.Base(filepath.Dir(f)))
 		if sk.Modell == "nein" {
 			continue // no model reads it

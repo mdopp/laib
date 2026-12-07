@@ -25,8 +25,13 @@ FREE = {"nicht jetzt", "später", "spaeter"}  # a free no: not a lesson (#544)
 
 
 def skill_tools(name):
-    """The laib_ tools a built-in skill may call: tools and more."""
-    text = (ROOT / "skills" / name / "skill.yml").read_text()  # a skill is a folder (#839)
+    """The laib_ tools a built-in skill may call: a Pflicht's allowed-tools
+    (ADR 0039), a skill.yml's tools and more."""
+    md = ROOT / "skills" / name / "SKILL.md"  # a skill is a folder (#839)
+    if md.exists():
+        m = re.search(r"^allowed-tools:[ \t]*(.*)$", md.read_text().split("\n---\n", 1)[0], re.M)
+        return m.group(1).split() if m else []
+    text = (ROOT / "skills" / name / "skill.yml").read_text()
     tools = []
     for key in ("tools", "more"):
         m = re.search(rf"^{key}: \[([^\]]*)\]", text, re.M)

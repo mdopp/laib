@@ -63,7 +63,7 @@ kernel's answers the skills read (one source, below).
 | weekly, Monday | `nutzung` | at most three wishes from the family's usage; a `watch` note | the owner in the Inbox |
 | daily, 05:30 | `versionen` | each new image digest judged (the script's rules, then the model: NORMAL or AUFPASSEN and a short summary); a normal one as `--routine`, one per service, which laib applies itself (ADR 0037) — a third party's after its soak, held when its issues pile up; the rest on one card „Neue Versionen“ with the reason first; once the pins of the floating values (ADR 0034); a `watch` note | laib for a routine, the owner in the Inbox for the rest |
 | `0 10 * * 6` (Saturday 10:00), a Pflicht | `aktualisierung` | at most three patch proposals with their reason; a `watch` note | the owner in the Inbox |
-| weekly, Sunday | `sicherung` | a note on the backup check and the canary restore | `morgenbericht` |
+| `0 5 * * 0` (Sunday 05:00), a Pflicht | `sicherung` | a note on the backup check and the canary restore | `morgenbericht` |
 
 ## A wish's way
 
@@ -93,9 +93,9 @@ does `vorfall` analyse.
 
 ## The size rule
 
-One file, one theme, at most 220 lines: a skill's `run.py`. What two
+One file, one theme, at most 230 lines (220 until ADR 0039 moved each Pflicht's `RULES` in): a skill's `run.py`. What two
 skills share lives in `skills/lib/` (`logzeilen.py`: how a journal line is
 read and whether it is a real error) or in the scripts' door,
 `skills/laibskill.py` (the channel, `when`, `hm`, `field`). A second file
 in a skill's folder is a warning sign that its theme is two; `scripts/loc.sh`
-warns on it and fails a file over 220 lines.
+warns on it and fails a file over 230 lines.
