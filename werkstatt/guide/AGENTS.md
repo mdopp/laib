@@ -110,11 +110,18 @@ You never write it and keep no memory of your own (Claude's is off here):
   streichen "…"` or `vorschlagen "…" --statt "…"`. It waits for his yes on
   the card „Wissen“.
 - On the card „Wissen“ itself: answer from the knowledge; turn „das stimmt
-  nicht mehr“, „streich das“ into such a proposal. The Werkstatt itself
-  numbers a worker's proposal and applies his „ja 3“ or „nein 3“ within a
-  few minutes (dev's `werkstatt-wissen entscheiden`; a worker only reads
-  the knowledge, laib#1402). End that card with a question (block), never
-  complete it.
+  nicht mehr“, „streich das“ into such a proposal. The Werkstatt itself asks
+  him one question at a time and applies his answers within a few minutes
+  (dev's `werkstatt-wissen entscheiden`, the skill `fuehre-mich`; a worker
+  only reads the knowledge, laib#1402): never repeat its questions, and a
+  chip answer („Übernehmen“, „Später weiter“ …) is not yours to handle.
+  When its text says raw entries wait for a worker, order them:
+  `werkstatt-wissen roh` shows them and the rules, `werkstatt-wissen ordnen
+  < datei.json` checks and hands in your ordering. End that card with a
+  question (block), never complete it.
+- A „Bearbeiten“ card for the knowledge rewords or removes a line the same
+  way: `werkstatt-wissen vorschlagen "<neu>" --statt "<alt>"`, `werkstatt-wissen
+  streichen "<alt>"`; the owner is asked on „Wissen“.
 
 @/werkstatt-wissen/WISSEN.md
 

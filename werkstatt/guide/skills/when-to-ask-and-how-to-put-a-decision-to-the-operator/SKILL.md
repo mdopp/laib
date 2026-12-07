@@ -93,6 +93,14 @@ a piece of manual work, or an approval alike:
   ersten Mal seit 4 Wochen sehe."*
 - **An option describes the effect in the house, not the diff.** *"Solaris may
   unlock the front door"* — not *"adds `lock` to `_ROOM_ACTUATOR_DOMAINS`"*.
+- **Understandable at first hearing** (owner, 2026-12-06): by someone who just
+  drops by — a CEO, a CTO, a consultant — to understand and help decide, not
+  only by someone who knows the current project's exact wording. Say what is
+  to be decided, why it matters, and what each option leads to, in everyday
+  words. No project-internal terms, abbreviations, card, issue or PR numbers,
+  paths or file names, unless the same sentence explains them. Self-check:
+  **„Versteht das jemand, der heute zum ersten Mal zuhört?“** Several
+  decisions in a row: one at a time, as the skill `fuehre-mich` says.
 - **Answer first, reasoning after.**
 - **No self-congratulation.** Defects that trace back to your own work are
   reported plainly, never sold as a find. Verbatim: *„ALLES WAS DU FINDEST SIND
