@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.70.0](https://github.com/mdopp/laib/compare/v2.69.0...v2.70.0) (2026-12-07)
+
+
+### Features
+
+* **werkstatt:** workers draft and confirm HA automations through dev's proxy, the owner's code the gate ([#1485](https://github.com/mdopp/laib/issues/1485)) ([ed70d17](https://github.com/mdopp/laib/commit/ed70d17a73ef213f68812291178eed77e1d29c4d))
+
 ## [2.69.0](https://github.com/mdopp/laib/compare/v2.68.1...v2.69.0) (2026-12-07)
 
 
