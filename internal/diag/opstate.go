@@ -114,6 +114,23 @@ func OperatorState(f OpFacts) (string, *Finding) {
 	return "läuft", nil
 }
 
+// OperatorReady is the Operator's /ready: whether it answers, its last look
+// and its work, each skill's last run among it (#839).
+func OperatorReady() (answers bool, looked time.Time, work OpWork) {
+	c := &http.Client{Timeout: 2 * time.Second}
+	resp, err := c.Get("http://127.0.0.1:5901/ready")
+	if err != nil {
+		return false, looked, work
+	}
+	var ready struct {
+		Looked time.Time
+		Work   OpWork
+	}
+	json.NewDecoder(io.LimitReader(resp.Body, 16<<10)).Decode(&ready)
+	resp.Body.Close()
+	return resp.StatusCode < 500, ready.Looked, ready.Work
+}
+
 // OperatorFacts gathers the inputs on the box.
 func OperatorFacts(ctx context.Context, env *cli.Env, st *state.State) OpFacts {
 	f := OpFacts{Enabled: st.Box.Operator.Enabled, ModelURL: st.ModelURL(), Now: time.Now()}
@@ -126,16 +143,7 @@ func OperatorFacts(ctx context.Context, env *cli.Env, st *state.State) OpFacts {
 	}
 	f.UnitActive = sysd.Active(ctx, "laib-operator.service") == "active"
 	f.Unauthorized = !OperatorTokenValid(env)
-	c := &http.Client{Timeout: 2 * time.Second}
-	if resp, err := c.Get("http://127.0.0.1:5901/ready"); err == nil {
-		var ready struct {
-			Looked time.Time
-			Work   OpWork
-		}
-		json.NewDecoder(io.LimitReader(resp.Body, 16<<10)).Decode(&ready)
-		resp.Body.Close()
-		f.Answers, f.Looked, f.Work = resp.StatusCode < 500, ready.Looked, ready.Work
-	}
+	f.Answers, f.Looked, f.Work = OperatorReady()
 	if es, err := journal.Read(env.Paths.Journal, f.Now.Add(-24*time.Hour)); err == nil {
 		for _, e := range es {
 			if e.Actor == "ops" && e.Verb == "note" && e.T.After(f.LastNote) {

@@ -221,6 +221,15 @@ change nothing**: the Inbox shows them as a trial's, and no approval
 applies them. Serving the guide skills is reading files Laib ships, not a
 relay of another service (`does-this-belong-in-laib`); the Skills area,
 the „Probe“ mark and the verb's new source are their own PRs.
+**Built (2026-12-07), the contract for Homes:** `laib skill list` gives each
+entry `kind` (pflicht, grundsatz, wissen), `source` (laib, box), `hand`,
+`body`, `trigger_text`, `last_run`, `next_run` (docs/INTERFACE.md). The guide
+skills are embedded from `werkstatt/guide/skills` (the minimal way: files of
+this repo, no call to the Werkstatt); the Werkstatt's knowledge is read as
+`laib read` reads, inside its declared data path — a read of another
+service's file for a client, which the owner weighs against Homes asking
+the Werkstatt itself (`does-this-belong-in-laib`). The hand `homes` gets
+`skill` in the default policy (the box's has it already).
 
 ### 7. The box's own skills, independent of any Laib release
 

@@ -120,7 +120,7 @@ func (o *Operator) statePath(skill string) string {
 // only place one comes from.
 func (o *Operator) script(ctx context.Context, g *gate, tr Trigger, now time.Time, data map[string]any) (scriptResult, error) {
 	var res scriptResult
-	if g.sk.Source != "builtin" || g.sk.Run != "run.py" || o.Skills == "" {
+	if !g.sk.shipped() || g.sk.Run != "run.py" || o.Skills == "" {
 		return res, errors.New("ein Skript läuft nur für eine eingebaute Fähigkeit, aus dem Image")
 	}
 	ctx, cancel := context.WithTimeout(ctx, scriptTime)

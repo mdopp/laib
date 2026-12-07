@@ -37,7 +37,7 @@ func skillFor(t *testing.T, tr Trigger, name string) Skill {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sk.Name, sk.Source, sk.Status, sk.Granted = name, "builtin", "active", append(sk.Tools, sk.More...)
+	sk.Name, sk.Source, sk.Status, sk.Granted = name, "laib", "active", append(sk.Tools, sk.More...)
 	return sk
 }
 
@@ -57,7 +57,7 @@ func pflichtFor(t *testing.T, name string, md []byte) Skill {
 	if err := yaml.Unmarshal([]byte(head), &fm); err != nil {
 		t.Fatal(err)
 	}
-	sk := Skill{Name: name, Source: "builtin", Format: "pflicht", Status: "active", Description: fm.Description,
+	sk := Skill{Name: name, Source: "laib", Format: "pflicht", Status: "active", Description: fm.Description,
 		Trigger: SkillTrigger{Pflicht: fm.Metadata["trigger"]}, Prompt: strings.TrimSpace(body)}
 	if e, ok := strings.CutPrefix(fm.Metadata["trigger"], "ereignis: "); ok { // as internal/skill names it
 		sk.Trigger.Event = map[string]string{"rot": "red"}[e]
@@ -125,7 +125,7 @@ func noteOnly(t *testing.T) *httptest.Server {
 	})
 }
 
-var garden = Skill{Name: "gartenblick", Source: "state", Status: "active", Description: "Schaut in den Garten.",
+var garden = Skill{Name: "gartenblick", Source: "box", Status: "active", Description: "Schaut in den Garten.",
 	Trigger: SkillTrigger{Every: "5m"}, Tools: []string{"status", "note"}, Granted: []string{"status", "note"},
 	Output: "note", Prompt: "Prüfe status. Dann note."}
 

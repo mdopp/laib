@@ -40,6 +40,10 @@ type Skill struct {
 	ruled       bool           // a Pflicht's RULES are read (ADR 0039)
 }
 
+// shipped: a skill Laib ships (its script comes from the image); the
+// kernel says laib since ADR 0039 §6, builtin before.
+func (sk Skill) shipped() bool { return sk.Source == "laib" || sk.Source == "builtin" }
+
 // SkillTrigger is when a skill runs: exactly one field is set, or for a
 // Pflicht its metadata.trigger (ADR 0039), and Event for its ereignis.
 type SkillTrigger struct {
