@@ -63,6 +63,7 @@ WAIT_POLL_S = 60                   # how often a waiting worker asks the lease a
 HEARTBEAT_S = 600                  # Hermes reclaims a run whose heartbeat is older than an hour
 WACHE_S = 15                       # how often a running worker's card is looked at („Anhalten“)
 AUTHOR = "werkstatt"
+PROBE = "probe"                    # a trial's card: Hermes' tenant the Bote's door sets from metadata.probe (laib ADR 0039 §6)
 LANE_PRESET = "qwen4-35b-a3b"      # the lane's model when the card names none (BRETT_PRESET overrides)
 MODELLTEST = "modelltest"          # the model test's cards (their author), whose session is summed up at the end
 MODELLTEST_DIR = "/opt/werkstatt/modelltest"
@@ -256,6 +257,15 @@ def run_worker(argv, env, noch=lambda: True, every=WACHE_S):
                 return child.wait()
 
 
+def worker_env(env, datei, probe):
+    """The worker's environment: the gauge's file, and LAIB_PROBE only on a trial's card (the card says so, nothing else)."""
+    out = {k: v for k, v in env.items() if k != "LAIB_PROBE"}
+    out["BRETT_KONTEXT_DATEI"] = datei
+    if probe:
+        out["LAIB_PROBE"] = "1"
+    return out
+
+
 def ending(code):
     """The comment for a run that ended without complete or block: what happened, the next step."""
     # 75: Hermes gave up on the model (EX_TEMPFAIL: the provider did not answer, its retries spent)
@@ -304,6 +314,11 @@ class Karte:
             self.kb.set_model_override(conn, self.id, self.lane_preset)
             return self.lane_preset
         return self._with(read)
+
+    def probe(self):
+        """A card Homes' „Ausprobieren“ filed (laib ADR 0039 §6): the Bote's door keeps metadata.probe as Hermes'
+        tenant "probe"; its worker runs with LAIB_PROBE, so every proposal it files is a Probe."""
+        return self._with(lambda conn: getattr(self.kb.get_task(conn, self.id), "tenant", None) == PROBE)
 
     def noch(self):
         """Is the run still this one's (not „Anhalten“, not taken back by Hermes)?"""
@@ -431,7 +446,7 @@ def main(argv, env=os.environ):
     frame = rahmen(env)
     try:
         profil(dict(env, BRETT_RAHMEN=frame) if frame else env)
-        code = run_worker(hermes_argv() + with_model(argv, model), dict(env, BRETT_KONTEXT_DATEI=datei), karte.noch)
+        code = run_worker(hermes_argv() + with_model(argv, model), worker_env(env, datei, karte.probe()), karte.noch)
     finally:
         if frame:   # the next card gets the lane as it is
             profil(env)

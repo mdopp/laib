@@ -252,6 +252,26 @@ class FakeLease:
         return self.answers.pop(0) if self.answers else (200, {})
 
 
+class Probe(unittest.TestCase):
+    """laib ADR 0039 §6, Ablauf L-120: a card Homes' „Ausprobieren“ filed (the Bote's door keeps metadata.probe as
+    Hermes' tenant "probe") runs its qwen worker with LAIB_PROBE, so laib marks each call X-Laib-Probe"""
+
+    def karte(self, tenant):
+        kb = types.SimpleNamespace(get_task=lambda conn, tid: types.SimpleNamespace(id=tid, tenant=tenant))
+        return arbeiter.Karte(kb, lambda: types.SimpleNamespace(close=lambda: None), "t_1", "1", "qwen4-35b-a3b")
+
+    def test_only_a_probe_card_runs_its_worker_with_laib_probe(self):
+        self.assertEqual([self.karte(t).probe() for t in ("probe", None, "anders")], [True, False, False])
+        env = {"PATH": "/bin", "LAIB_PROBE": "1"}   # a stray mark in the lane's own environment is not the card's
+        self.assertEqual(arbeiter.worker_env(env, "/tmp/k.json", True),
+                         {"PATH": "/bin", "BRETT_KONTEXT_DATEI": "/tmp/k.json", "LAIB_PROBE": "1"})
+        self.assertEqual(arbeiter.worker_env(env, "/tmp/k.json", False), {"PATH": "/bin", "BRETT_KONTEXT_DATEI": "/tmp/k.json"})
+        main = (HERE / "brett_arbeiter.py").read_text()
+        main = main[main.index("def main("):]
+        self.assertIn("worker_env(env, datei, karte.probe())", main[:main.index("if frame:   # the next card")],
+                      "the worker does not start with its card's mark")
+
+
 class FakeKarte:
     """the card as bekommen() sees it: its model per look, what was said and blocked"""
 

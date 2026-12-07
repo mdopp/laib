@@ -14,7 +14,8 @@ with fixed arguments, and only these routes exist:
     GET   /api/plugins/kanban/tasks/{id}                a card, its comments, runs, files
     POST  /api/plugins/kanban/tasks                     a new card: title, body, assignee qwen|claude, triage
                                                         (true: it starts in Besprechung, below), and Hermes'
-                                                        idempotency_key only as inbox-<n> (below)
+                                                        idempotency_key only as inbox-<n> (below), and
+                                                        metadata only as {"probe": true|false} (below)
     PATCH /api/plugins/kanban/tasks/{id}                {"status": "ready"} on a blocked card (unblock) or a
                                                         triage card („Los“); {"status": "triage"} on a ready,
                                                         running or blocked card („Anhalten“); {"body": brief}
@@ -57,6 +58,14 @@ card that has the key unless it is archived. No other key is taken: the
 key names an Inbox entry and nothing else, and a card's id stays
 Hermes'. The card's decision stays in Laib's Inbox.
 
+**Probe** (laib ADR 0039 §6, homes#461): Homes' „Ausprobieren“ files its
+card with `metadata: {"probe": true}`. Hermes' card has no metadata, so
+the door stores the mark in Hermes' own `tenant` field as `probe` — the
+one field a card carries that the lanes read back and nothing else here
+sets. A lane runs such a card's session with LAIB_PROBE=1, so every
+proposal it files is a Probe in Laib's Inbox, shown and never approved.
+`metadata` takes `probe` (a JSON boolean) and nothing else.
+
 **Erledigt** (owner 2026-12-06: the app's „Erledigt (n)“ row was never
 there): the board answers with Hermes' `archived` column too, but only the
 cards whose last change (their newest event, or their completion) is at
@@ -85,12 +94,13 @@ sys.path.insert(0, os.environ.get("HERMES_SRC", "/opt/hermes"))
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile  # noqa: E402
 from fastapi.responses import JSONResponse  # noqa: E402
-from pydantic import BaseModel, ConfigDict, Field  # noqa: E402
+from pydantic import BaseModel, ConfigDict, Field, StrictBool  # noqa: E402
 
 from hermes_cli import kanban_db  # noqa: E402
 from plugins.kanban.dashboard import plugin_api as hermes  # noqa: E402
 
 BOARD = "haus"
+PROBE = "probe"   # a trial's card: Hermes' own tenant, the one field of a card the lanes read back (laib ADR 0039 §6)
 OWNER = "du"
 PREFIX = "/api/plugins/kanban"
 MAX_BODY = 26 << 20  # Hermes' 25 MB attachment cap and a multipart envelope
@@ -120,12 +130,17 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class CardMeta(Strict):
+    probe: StrictBool = False   # a trial's card (laib ADR 0039 §6): nothing else is taken here
+
+
 class NewCard(Strict):
     title: str = Field(min_length=1, max_length=200)
     body: Optional[str] = Field(default=None, max_length=20000)
     assignee: Lane = "qwen"
     triage: bool = False
     idempotency_key: Optional[str] = Field(default=None, pattern=r"^inbox-[1-9][0-9]{0,8}$")
+    metadata: CardMeta = CardMeta()
 
 
 class Unblock(Strict):
@@ -186,7 +201,8 @@ def task(task_id: str):
 @app.post(PREFIX + "/tasks")
 def create(card: NewCard):
     return hermes.create_task(hermes.CreateTaskBody(title=card.title, body=card.body, assignee=card.assignee,
-                                                    triage=card.triage, idempotency_key=card.idempotency_key),
+                                                    triage=card.triage, idempotency_key=card.idempotency_key,
+                                                    tenant=PROBE if card.metadata.probe else None),
                               board=BOARD)
 
 

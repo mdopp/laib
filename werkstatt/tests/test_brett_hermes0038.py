@@ -195,6 +195,17 @@ class Brett(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_a_probe_card_is_read_as_one_by_its_worker(self):
+        # laib ADR 0039 §6, Ablauf L-120: the door files a trial's card with Hermes' tenant "probe" (Hermes' own
+        # create handler, as the door calls it); the qwen worker reads the mark from the real card, no other card has it
+        from plugins.kanban.dashboard import plugin_api
+        arbeiter = load("brett_arbeiter", HERE / "brett_arbeiter.py")
+        probe = plugin_api.create_task(plugin_api.CreateTaskBody(title="Probier den Skill aus", assignee="qwen", tenant="probe"),
+                                       board="haus")["task"]["id"]
+        plain = self.file_card()
+        connect = lambda: kbc.connect(board="haus")
+        self.assertEqual([arbeiter.Karte(kb, connect, t, None, "qwen4-35b-a3b").probe() for t in (probe, plain)], [True, False])
+
     def test_anhalten_stops_the_running_worker_and_the_card_is_the_owners(self):
         # Ablauf L-100: back to Besprechung from Homes (the door's PATCH status triage, Hermes' own handler)
         from plugins.kanban.dashboard import plugin_api

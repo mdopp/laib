@@ -407,8 +407,17 @@ class Stand:
 # ── Claude Code ──────────────────────────────────────────────────────────────
 
 
-def claude_env(cfg: dict, card: str) -> dict:
-    """A clean environment: none of the container's other secrets reach the run."""
+PROBE = "probe"   # a trial's card (laib ADR 0039 §6): the Bote's door stores metadata.probe as Hermes' tenant
+
+
+def is_probe(task: dict | None) -> bool:
+    """A card Homes' „Ausprobieren“ filed: its session's proposals are Probes."""
+    return (task or {}).get("tenant") == PROBE
+
+
+def claude_env(cfg: dict, card: str, probe: bool = False) -> dict:
+    """A clean environment: none of the container's other secrets reach the run. A trial's card runs with
+    LAIB_PROBE, so `laib` (and Claude Code's headersHelper `laib --headers`) marks each call X-Laib-Probe."""
     env = {"HOME": cfg["user_home"], "USER": "dev", "LOGNAME": "dev", "SHELL": "/bin/bash", "LANG": "C.UTF-8",
            "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "LAIB_SESSION": f"auftrag-{card}"[:60],
            # one knowledge (laib#1347): Claude proposes lines with werkstatt-wissen, it keeps no memory of its own
@@ -418,6 +427,8 @@ def claude_env(cfg: dict, card: str) -> dict:
         env["CLAUDE_CODE_OAUTH_TOKEN"] = cfg["oauth"]
     if cfg["git_token"]:
         env["GH_TOKEN"] = cfg["git_token"]  # gh for issues and pull requests; git has the credential store
+    if probe:
+        env["LAIB_PROBE"] = "1"
     return env
 
 
@@ -517,7 +528,7 @@ def kontext(result: dict | None, compacted: str | None) -> dict:
 
 def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, session: str, resume: bool,
                attachments: str | None, budget: float, model: str | None = None,
-               stand: Stand | None = None, effort: str | None = None) -> tuple[dict | None, str | None, str, str, bool, int]:
+               stand: Stand | None = None, effort: str | None = None, probe: bool = False) -> tuple[dict | None, str | None, str, str, bool, int]:
     """Claude Code in the card's workspace, the heartbeat and the live line beside it, killed when the budget is spent."""
     stand = stand or Stand()
     with tempfile.TemporaryDirectory(prefix="claudelane-") as tmp:
@@ -525,7 +536,7 @@ def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, sess
         with open(out, "w", encoding="utf-8") as sink:
             try:
                 p = subprocess.Popen(claude_argv(cfg, session, resume, attachments, model, effort), cwd=workspace,
-                                     env=claude_env(cfg, card), stdin=subprocess.PIPE, stdout=sink,
+                                     env=claude_env(cfg, card, probe), stdin=subprocess.PIPE, stdout=sink,
                                      stderr=subprocess.DEVNULL, text=True, start_new_session=True)
             except OSError as e:
                 jlog("error", "claude did not start", card=card, error=str(e)[:200])
@@ -706,7 +717,8 @@ def work(cfg: dict, task: dict) -> str:
     effort = rahmen_aufwand(cfg, workspace)
     start, stand = time.monotonic(), Stand()
     result, compacted, session, answered, timed_out, rc = run_claude(cfg, card, run, workspace, prompt, session, resume,
-                                                                     attachments, cfg["max_run_s"], model, stand, effort)
+                                                                     attachments, cfg["max_run_s"], model, stand, effort,
+                                                                     is_probe(show.get("task")))
     if resume and not timed_out and (result is None or result.get("subtype") != "success"):
         # the session did not resume (gone with a restored home, or it broke):
         # the card's whole context in a new one, in what is left of the run
@@ -715,7 +727,7 @@ def work(cfg: dict, task: dict) -> str:
         prompt = prompt_for(cfg, card, show, False, 0, attachments)
         result, compacted, session, answered, timed_out, rc = run_claude(
             cfg, card, run, workspace, prompt, session, False, attachments, cfg["max_run_s"] - (time.monotonic() - start), model, stand,
-            effort)
+            effort, is_probe(show.get("task")))
     meta = {"kontext": kontext(result, compacted), "sitzung": session, "arbeiter": LANE, "modell": answered or None,
             "verbrauch": verbrauch(result), "aufwand": effort}
     if not still_mine(cfg, card, run):

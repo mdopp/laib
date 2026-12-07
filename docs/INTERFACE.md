@@ -140,7 +140,10 @@ laib propose … --probe              ADR 0039 §6: a trial's proposal (Homes' �
                                      Inbox and in `laib inbox`'s JSON as a Probe, never approved or applied: approve refuses it for every
                                      hand (MCP, the page's tap, „Alle freigeben“, the dial, a choice card's way); only a no ends it. Over
                                      MCP the argument `probe: true`, or the header `X-Laib-Probe: 1` on the request, which marks every
-                                     proposal of that call (the Werkstatt's `laib` sends it when `LAIB_PROBE` is set, `laib --headers` too)
+                                     proposal of that call (the Werkstatt's `laib` sends it when `LAIB_PROBE` is set, `laib --headers` too).
+                                     The trial's card: Homes files it through the Bote's door (`POST /api/plugins/kanban/tasks`) with
+                                     `metadata: {"probe": true}` (the only metadata key, a JSON boolean; anything else 422); the door
+                                     keeps it as the card's Hermes `tenant` `probe`, and both lanes run such a card with `LAIB_PROBE=1`
 laib propose --path <file>:<a.b.c>=<VALUE> "<reason>"  one value at a named path of box.yml or a values.yml (#598), as a line
                                      edit that rewrites only that top-level block and keeps its comments; VALUE is YAML (a scalar,
                                      or flow: {city: X}), empty removes it; a segment on a list names its "<segment>:" item
