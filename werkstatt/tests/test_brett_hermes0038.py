@@ -222,7 +222,7 @@ class Brett(unittest.TestCase):
         import threading, time
         threading.Timer(0.5, lambda: plugin_api.update_task(tid, plugin_api.UpdateTaskBody(status="triage"), board="haus")).start()
         start = time.monotonic()
-        code = arbeiter.run_worker([sys.executable, "-c", "import time; time.sleep(120)"], dict(os.environ), karte.noch, every=0.2)
+        code, _tail, _ = arbeiter.run_worker([sys.executable, "-c", "import time; time.sleep(120)"], dict(os.environ), karte.noch, every=0.2)
         self.assertLess(time.monotonic() - start, 30, "the worker ran on after „Anhalten“")
         self.assertNotEqual(code, 0)
         self.assertFalse(arbeiter.finish(kb, connect, tid, str(run), code, None), "a card put back in Besprechung was blocked")
@@ -293,6 +293,51 @@ class Brett(unittest.TestCase):
             finally:
                 conn.close()
 
+    def test_a_failure_is_said_once_by_one_author_and_the_third_alike_stops_the_worker(self):
+        """Ablauf L-158 (field bug 2026-12-08, t_37ba0950: the same „Fehler 1“ after every nudge): the sentence once,
+        the third alike on one model says it stops, and the next run on that model starts no worker"""
+        tid = self.file_card()
+        arbeiter = load("brett_arbeiter", HERE / "brett_arbeiter.py")
+        connect = lambda: kbc.connect(board="haus")
+        ende = ("verbindung", "Das Sprachmodell der Box war nicht erreichbar oder lud noch, Qwen 4 kam nicht zu Wort. "
+                              "Schreib in ein paar Minuten „weiter“ auf die Karte, dann versucht er es neu.")
+        runs = []
+        for _ in range(3):
+            conn = connect()
+            try:
+                runs.append(kb.claim_task(conn, tid, ttl_seconds=600).current_run_id)
+            finally:
+                conn.close()
+            self.assertIsNone(arbeiter.gesperrt(connect, tid, str(runs[-1]), "qwen4-35b-a3b"))
+            self.assertTrue(arbeiter.finish(kb, connect, tid, str(runs[-1]), 1, None, None, ende, "qwen4-35b-a3b"))
+            conn = connect()
+            try:
+                self.assertTrue(kb.unblock_task(conn, tid))
+            finally:
+                conn.close()
+        conn = connect()
+        try:
+            said = [c.body for c in kb.list_comments(conn, tid) if c.author == "werkstatt"]
+            self.assertEqual(said, [ende[1], arbeiter.gestoppt_text(ende[1])], "said again on a retry, or the stop not said")
+            self.assertEqual({c.author for c in kb.list_comments(conn, tid)} - {"du", "dashboard", "user"}, {"werkstatt"})
+            meta = kb.latest_run(conn, tid).metadata or {}
+            self.assertEqual((meta.get("ergebnis"), meta["fehler"]["art"], meta["fehler"].get("stopp")), ("gescheitert", "verbindung", True))
+            nxt = kb.claim_task(conn, tid, ttl_seconds=600).current_run_id
+        finally:
+            conn.close()
+        stopp = arbeiter.gesperrt(connect, tid, str(nxt), "qwen4-35b-a3b")
+        self.assertEqual(stopp["satz"], arbeiter.gestoppt_text(ende[1]))
+        self.assertIsNone(arbeiter.gesperrt(connect, tid, str(nxt), "gemma-4-12b"), "another model is a new try")
+        # the next nudge on that model: no worker, blocked as failed, nothing said again
+        self.assertTrue(arbeiter.finish(kb, connect, tid, str(nxt), 1, None, None, (stopp["art"], stopp["satz"]), "qwen4-35b-a3b", stopp=True))
+        conn = connect()
+        try:
+            self.assertEqual(len([c for c in kb.list_comments(conn, tid) if c.author == "werkstatt"]), 2, "the stop was said again")
+            meta = kb.latest_run(conn, tid).metadata or {}
+            self.assertEqual((meta.get("ergebnis"), meta["fehler"]["satz"]), ("gescheitert", stopp["satz"]))
+        finally:
+            conn.close()
+
     def test_a_run_left_open_is_blocked_and_the_gauge_survives_the_end(self):
         # Ablauf L-93
         tid = self.file_card()
@@ -315,7 +360,7 @@ class Brett(unittest.TestCase):
         try:
             self.assertEqual(kb.get_task(conn, tid).status, "blocked")
             [c] = [c for c in kb.list_comments(conn, tid) if c.author == "werkstatt"]
-            self.assertIn("Nächster Schritt", c.body)
+            self.assertIn("Schreib auf die Karte", c.body)
             self.assertEqual(kb.get_task(conn, done).status, "done")
             for t, extra in ((tid, {}), (done, {"wahl": ["ok"]})):
                 meta = kb.latest_run(conn, t).metadata or {}

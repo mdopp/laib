@@ -36,7 +36,9 @@ worker as `-m`. The door sets it only to a model in llama's current list
 reassigned to `claude`; `claude-sonnet` and `claude-opus` go to that lane
 too, kept as the override, which the Claude lane turns into `--model
 sonnet|opus` (owner 2026-12-06: Sonnet and Opus as references); a model of the box puts a card of the claude lane
-back on `qwen`. Anything else is refused with a German sentence (422);
+back on `qwen`. A model whose window llama lists below Hermes' floor
+(MIN_FENSTER, a worker refuses it at its start; field bug 2026-12-08,
+Gemma 4 E4B at 32k) is refused too. Anything else is refused with a German sentence (422);
 when llama does not answer, nothing changes (503). A new card still names
 no model: its worker starts on the lane's own and writes it on the card.
 
@@ -217,8 +219,11 @@ def create(card: NewCard):
                               board=BOARD)
 
 
-def box_models() -> Optional[list]:
-    """The preset ids llama offers now (the proxy's catalogue, laib-lease); None when it does not answer."""
+MIN_FENSTER = 64000   # Hermes' MINIMUM_CONTEXT_LENGTH: a worker on a smaller window does not start (werkstatt/brett_arbeiter.py)
+
+
+def box_models() -> Optional[dict]:
+    """The presets llama offers now (the proxy's catalogue, laib-lease), {id: entry}; None when it does not answer."""
     url = os.environ.get("MODEL_URL", "").strip().rstrip("/")
     if not url:
         return None
@@ -227,7 +232,12 @@ def box_models() -> Optional[list]:
             data = json.load(r).get("data") or []
     except (OSError, ValueError, AttributeError):
         return None
-    return [str(m["id"]) for m in data if isinstance(m, dict) and m.get("id")]
+    return {str(m["id"]): m for m in data if isinstance(m, dict) and m.get("id")}
+
+
+def zu_klein(entry: dict) -> bool:
+    ctx = entry.get("ctx")
+    return isinstance(ctx, int) and not isinstance(ctx, bool) and 0 < ctx < MIN_FENSTER
 
 
 def the_card(task_id: str):
@@ -264,6 +274,11 @@ def set_model(task_id: str, model: str):
         raise HTTPException(status_code=422, detail="Das Modell „%s“ hat die Box nicht. Sie hat: %s – oder Claude "
                                                     "(claude, claude-sonnet, claude-opus)."
                                                     % (model, ", ".join(ids) or "keines"))
+    if model in ids and zu_klein(ids[model]):
+        name = ids[model].get("short") or ids[model].get("label") or model
+        raise HTTPException(status_code=422, detail="%s kann keine Aufträge bearbeiten – sein Gedächtnis ist zu klein "
+                                                    "(%dk, ein Auftrag braucht 64k). Wähl ein anderes Modell oder Claude."
+                                                    % (name, (ids[model]["ctx"] + 500) // 1000))
     t = the_card(task_id)
     lane = "claude" if model in CLAUDE_MODELS else "qwen"
     body = hermes.UpdateTaskBody(clear_model_override=True) if model == "claude" else hermes.UpdateTaskBody(model_override=model)

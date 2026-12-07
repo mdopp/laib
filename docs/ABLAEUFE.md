@@ -605,6 +605,7 @@ Dann sieht er jedes Modell, das das Sprachmodell der Box gerade anbietet, mit ei
 Und ein Tipp stellt die Karte um, und die App sagt an Ort und Stelle, was das heißt.
 Und die Tür des Boten nimmt nur ein Modell an, das das Sprachmodell der Box gerade nennt, oder Claude (claude mit dem Standardmodell von Claude Code, claude-sonnet oder claude-opus mit diesem Modell, etwa für den Modelltest), und nur auf dem Brett „haus“; alles andere lehnt sie mit einem deutschen Satz ab, und an der Karte ändert sich nichts.
 Und hat die Box das Modell einer Karte nicht mehr, sagt die Karte das und fragt, mit welchem es weitergehen soll.
+Und ein Modell, das sich für einen Auftrag zu wenig merken kann (unter 64k), bietet die App nicht an, und die Tür des Boten lehnt es mit einem deutschen Satz ab (L-158).
 Und das Gespräch mit dem Boten (Sprechen, Signal, die Stimme) bleibt beim Hausmodell: das Modell wählt man nur für eine Karte.
 
 ### L-98 Eine Karte wartet auf die Grafikkarte, statt heimlich ein anderes Modell zu nehmen
@@ -612,6 +613,13 @@ Wenn die Karte ein Modell hat, für das die Grafikkarte gerade jemand anderem ge
 Dann wartet der Arbeiter darauf und schreibt einmal auf die Karte „Wartet auf die Grafikkarte — Qwen 4, belegt von … bis …“.
 Und sobald die Grafikkarte frei ist, nimmt er sie und arbeitet; nie nimmt er von sich aus das Hausmodell.
 Und wählt der Owner währenddessen ein anderes Modell oder Claude, gilt das sofort.
+
+### L-158 Endet ein Lauf mit einem Fehler, sagt die Karte einmal und in einfachen Worten, was passiert ist und was jetzt
+Wenn ein Arbeiter der Box aufhört, ohne fertig zu sein, zu fragen oder einen Grund zu nennen,
+Dann steht auf der Karte genau ein Satz der Werkstatt: was passiert ist, warum in Alltagsworten und der nächste Schritt – zu kleines Gedächtnis des Modells, Sprachmodell nicht erreichbar oder lädt noch, Grafikkarte von jemand anderem belegt (wer, bis wann), zu lange gebraucht, Auftrag zu lang fürs Gedächtnis, eine Webseite lässt die Box nicht hinein (welche), Absturz; sonst „Der Arbeiter ist unerwartet abgebrochen“ mit der letzten Meldung, gekürzt, und wo das ganze Protokoll liegt. Nie „Fehler 1“, nie rohes JSON.
+Und hat die Karte ein Modell, das sich zu wenig merken kann, stellt die Werkstatt sie auf das Modell des Arbeiters zurück, sagt das einmal auf der Karte und arbeitet damit weiter.
+Und derselbe Fehler steht nur einmal da, von einem Absender, nicht nach jedem neuen Versuch noch einmal; nach dem dritten gleichen Fehler auf demselben Modell startet der Arbeiter nicht mehr von selbst, bis die Karte ein anderes Modell bekommt.
+Und in der Homes-App steht die Karte dann auf „Fehler“, mit diesem Satz.
 
 ### L-99 Die Anzeige einer Karte zeigt das echte Gedächtnis ihres Modells
 Wenn ein Arbeiter der Box eine Karte bearbeitet,
