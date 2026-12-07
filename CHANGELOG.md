@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.66.0](https://github.com/mdopp/laib/compare/v2.65.0...v2.66.0) (2026-12-07)
+
+
+### Features
+
+* **operator:** lehre becomes a Pflicht at berichtszeit (ADR 0039) ([#1458](https://github.com/mdopp/laib/issues/1458)) ([78e42b0](https://github.com/mdopp/laib/commit/78e42b0023485d6f8303e1e8b7b6476aec81421d))
+
 ## [2.65.0](https://github.com/mdopp/laib/compare/v2.64.0...v2.65.0) (2026-12-07)
 
 
