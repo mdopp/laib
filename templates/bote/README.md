@@ -402,18 +402,41 @@ file yours and stop the hook from rewriting it.
 
 | Server | When | Tools |
 |---|---|---|
-| `laib` | always, `trust:` is `LAIB_TOOLS_TRUST` (#524) | 16 (hand `bote`: read, propose, note, escalate) |
+| `laib` | always, `trust:` is `LAIB_TOOLS_TRUST` (#524) | 7 of the hand `bote`'s 11: status, diag, inbox, wish, aufgabe, person_signal, escalate |
 | `frage` | `FRAGE_URL` answers (`templates/frage` serves `/mcp`) | 1 |
-| `haushalt` | Homes is installed (it generates `HOMES_HAUSHALT_TOKEN`) **and** answers with that token at `HAUSHALT_MCP_URL` (default: Homes on the host's port 8650, haus#11, #170) | calendar, reminders, notes |
-| `ha` | `BOTE_HA_TOKEN` minted (Home Assistant installed, #349) | Home Assistant's Assist tools (depends on the exposed domains) |
-| `automat` | `BOTE_AUTOMAT_HA_TOKEN` minted (the same) | 6 |
+| `haushalt` | Homes is installed (it generates `HOMES_HAUSHALT_TOKEN`) **and** answers with that token at `HAUSHALT_MCP_URL` (default: Homes on the host's port 8650, haus#11, #170) | 12 of 23: calendar, reminders, notes, a link as a note, the lists, contacts and document search |
+| `ha` | `BOTE_HA_TOKEN` minted (Home Assistant installed, #349) | 7 of HA's Assist tools: on, off, light, the live state, and Laib's radio, music and podcast intents |
+| `automat` | `BOTE_AUTOMAT_HA_TOKEN` minted (the same) | 3 of 10: entities, write a draft, confirm it with the code |
 
-A normal conversation without Home Assistant sees 17 tools; with it, 23 plus
-HA's. Hermes' `mcp_servers` has no per-server tool allowlist in the
-verified config (2026-10), so the HA set is bounded only by what you
-expose in Home Assistant (Settings → Voice assistants → Expose) — keep it
-to the domains the family touches. The SOUL tells the model to take
-`/model denken` for long multi-tool tasks (#53).
+**The first turn is lean (owner, 2026-12-07: „20000 sind verdammt viel“).**
+Every tool's schema is in every first request, and the household model
+reads about 1,000 tokens a second before it answers. Measured on the box
+(Hermes' `agent.log`, „API call #1: in=19262“ for the nightly probe
+„Hallo“): 76 tools, 15.9k of the 19.7k tokens, the rest the SOUL (1.7k)
+and Hermes' guidance for coding agents (1.4k). So the hook gives each
+server the tools the household used in a month of the Bote's log (or the
+SOUL promises), by Hermes' `tools.include` (exact names or globs; HA's
+names carry their domain, `intent__HassTurnOn`, hence `*HassTurnOn`);
+Hermes' own `todo`, `clarify`, `session_search` and `memory` are off
+(`platform_toolsets.<platform>: []`), and so are its coding guidance
+(`agent.task_completion_guidance` …) and the model call that names a new
+session (`auxiliary.title_generation.model_upgrade_enabled`). The list is
+`LAIB_TOOLS`, `HAUSHALT_TOOLS`, `HA_TOOLS` and `AUTOMAT_TOOLS` at the top
+of the hook; a tool off it is one name to add back. HA's own intents still
+get every message first (laib-directory, „Switch commands“): the model's
+HA tools are for what they did not understand.
+
+`tests/test_erster_zug.py` renders the hook, takes the servers' tool lists
+from `tests/erster_zug/` (Hermes' schema cache on the box, 2026-12-07,
+names of the household's lists replaced) and counts the first turn as
+Hermes and the model's chat template build it: it fails above 7,000
+tokens, and on a name in the hook's lists that no server serves. What it
+does not see: a server whose tools grow on the box after that day (renew
+the fixture from `/opt/data/cache/mcp_schema_cache.json` with
+`tests/erster_zug/erneuern.py`).
+
+The SOUL tells the model to take `/model denken` for long multi-tool tasks
+(#53).
 
 **How much the Laib tools are trusted is a value** (#524), `LAIB_TOOLS_TRUST`
 in `values.yml`: `untrusted` (the default) has Hermes ask the person in the
@@ -422,15 +445,15 @@ the hand `bote` can only propose, and approving stays the Inbox's (#778). Before
 template update undid an owner's `full`; a template update keeps a value
 (docs/STATE.md). Any other word fails the hook.
 
-**Memory (#884):** Hermes' `memory` and `session_search` are on, the owner's
-decision of 2026-10-28. Both are per Hermes profile, and the Bote runs one
-profile: one `MEMORY.md`/`USER.md` reaches every later conversation, and
-`session_search` finds every person's past sessions in one `state.db`. Nothing
-keeps people apart there. The SOUL says so in plain words and asks the model
-not to keep or retell one person's things to another; that is a prompt, not a
-guarantee. Personal things belong in the person's Haushalt (calendar, notes).
-A profile per person (Hermes' `profile_routes`) is the way to real separation,
-open on #884.
+**Memory:** off since 2026-12-07. Hermes' `memory` and `session_search`
+were on from 2026-10-28 (#884), one for the whole house; in a month the
+Bote's `MEMORY.md` held 48 bytes and nobody searched a past session, while
+both cost 1.8k tokens of every first turn. The hook sets
+`memory.memory_enabled` and `user_profile_enabled` to false and gives no
+platform either tool, so a conversation carries only itself and nothing one
+person said reaches another's. „Merk dir …“ is a note in the Haushalt
+(`notiz_anlegen`), where the whole household sees it by design; the SOUL
+says so. `MEMORY.md` stays on disk, unread.
 
 ## Filing into Paperless: "ablegen" (#521)
 
@@ -782,6 +805,22 @@ executed is noted by `laib-journal`'s own `note`, `service=conversation.process`
 (below, „Who switched“). Over a streamed answer the model's OK has gone out
 before HA's sentence (Hermes appends a rewrite, as for a screen).
 
+**Without the model at all** (2026-12-07, owner: „20000 sind verdammt
+viel“): that still cost a full model turn, the whole first prompt read
+cold before the model wrote its OK. On a chat platform (Signal) the
+plugin asks the directory and HA already in `post_gateway_admission`,
+Hermes' consume hook after its sender check (as `laib-ablage`): a screen,
+the help or what HA did or answered is the reply there, with the welcome
+in front when it is due, and no model runs. The message is then not in
+the conversation's history (Hermes commits only what reaches the agent).
+What HA did not understand goes on; the directory's answer goes with it
+(in the plugin, by sender and line, ten minutes), so `pre_llm_call` asks
+neither the directory nor HA again. A message another plugin consumes
+(„Auftrag:“, „Los“, „Werkstatt-Sitzung…“, a marked „ablegen“, a slash
+command) is left to it. Homes' Sprechen field (Hermes' API server, no
+admission hook) keeps the path above; Homes asks HA itself first there.
+`tests/hermes_plugin_proof.py` runs it under Hermes' own consumer.
+
 **The test set** belongs to every Bote or llama update, over the API (what
 Homes uses) and over Signal. `scripts/bote-schalttest.py` (stdlib, in the
 laib repo) sends each sentence in its own session to Hermes' API server,
@@ -864,8 +903,8 @@ default 4, box time), `SESSION_IDLE_HOURS` ago or more (default 6), or
 when Hermes' compression breaker for the session is latched (two
 ineffective strikes in `state.db`; Laib's journal gets a line with the
 person's login, never her words). An empty value switches that rule off.
-The old session stays in `state.db`, ended, where `session_search` finds it
-(#884); Hermes' memory carries over, the transcript does not. A slash
+The old session stays in `state.db`, ended; the next conversation does not
+carry it (memory and `session_search` are off, „Memory“). A slash
 command and a running turn are left alone. Anyone can start afresh with
 „/new“; the SOUL says so. CI runs the plugin against Hermes' own
 `pre_gateway_dispatch`, session store and `state.db` in the pinned image

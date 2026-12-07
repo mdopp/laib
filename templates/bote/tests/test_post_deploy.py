@@ -279,18 +279,22 @@ class PostDeploy(unittest.TestCase):
         self.assertNotIn("Werkstatt weiter", soul)
 
     def test_the_soul_and_the_concept_agree_on_memory(self):
-        """#863, #884: the SOUL said the Bote remembers nothing beyond a conversation while KONZEPT.md
-        promised a memory per number. Memory is on and one per profile, shared by the whole house
-        (README, "Memory"): the SOUL and KONZEPT.md both say so, and neither denies it."""
-        _, _, soul = self.hook()
-        self.assertIn("alle in diesem Zuhause sehen dasselbe", soul)
-        self.assertNotIn("nichts merken", soul)   # #884: memory is on, the SOUL must not deny it
+        """#863, #884, then 2026-12-07: Hermes' memory and session_search were on and shared by the whole
+        house, and in a month nobody used them (MEMORY.md 48 bytes, no session_search call); they cost 1.8k
+        tokens of every first turn. They are off; what someone wants kept goes into the Haushalt. The
+        config, the SOUL and KONZEPT.md say the same, and none promises a memory that is not there."""
+        p, conf, soul = self.hook(HAUSHALT_MCP_URL="")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("Du merkst dir nichts über ein Gespräch hinaus", soul)
+        self.assertIn("memory:\n  memory_enabled: false\n  user_profile_enabled: false\n", conf)
+        toolsets = conf.split("platform_toolsets:\n", 1)[1].split("\n#", 1)[0]
+        self.assertNotIn("memory", toolsets)
+        self.assertNotIn("session_search", toolsets)
+        self.assertRegex(toolsets, r"^(  \w+: \[\]\n?)+$")
         konzept = (HOOK.parent.parent.parent / "docs" / "KONZEPT.md").read_text()
-        self.assertNotIn("memory namespace", konzept)
-        self.assertNotIn("Honcho", konzept)
-        self.assertNotIn("nothing beyond a conversation", konzept)
-        self.assertNotIn("remembers nothing", konzept)
-        self.assertIn("not kept apart per person (#884)", konzept)
+        for gone in ("memory namespace", "Honcho", "one memory shared by everyone", "Hermes `memory`, `session_search`"):
+            self.assertNotIn(gone, konzept)
+        self.assertIn("no memory beyond a conversation", konzept)
 
     def test_an_answer_naming_who_a_number_is_becomes_a_proposal(self):
         """#596: the owner answers Laib's notice about a dropped sender with "+49… ist mama"; the

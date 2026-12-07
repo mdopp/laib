@@ -94,7 +94,7 @@ image's signature itself before it runs one.
 | vaultwarden | per person, SSO | no (vaults are encrypted per person) | admin page: accounts, not contents | approval |
 | archiv | one instance per person | no | root: nothing while the vault is closed (with listed exceptions), everything while open | sealed |
 | homes | per person, forward-auth | by design for the household parts; Paperless as its read-only user `homes` sees it; see flows | root: all of `${DATA_DIR}/homes` | none |
-| bote | per messenger number | **yes: one shared memory** | root: all | none |
+| bote | per messenger number | no memory across conversations since 2026-12-07; each chat its own session | root: all | none |
 | scan (Dokumente) | none of its own | files into Paperless as Dokumente's (tag Eingang) until its sorting gives it to a person or the household | root: all | none |
 | home-assistant | per person, OIDC | yes: one house | admins group are HA admins | none |
 | media, audiobookshelf, music-assistant | per person (LDAP / OIDC / via HA) | no, per-person progress | admin keys read every person's progress | none |
@@ -753,14 +753,13 @@ No `private:` (templates/bote/laib.yml).
   values.example.yml). Homes's Sprechen field speaks to the Bote's API
   with `BOTE_API_KEY` and names the person, with
   `X-Hermes-Session-Key: homes:<login>` (templates/bote/README.md).
-- **Separation: none in its memory.** Hermes' `memory` and
-  `session_search` are on; the Bote runs one profile, so one
-  `MEMORY.md`/`USER.md` reaches every later conversation and
-  `session_search` finds every person's past sessions in one `state.db`
-  (templates/bote/README.md, "Memory (#884)"). Only the SOUL asks the
-  model not to retell one person's things to another — a prompt, not a
-  guarantee. A profile per person is open on #884. ADR 0017 §3's „per
-  number“ memory is therefore not what runs.
+- **Separation: by conversation.** Hermes' `memory` and
+  `session_search` are off since 2026-12-07 (templates/bote/README.md,
+  "Memory"): no `MEMORY.md`/`USER.md` reaches a later conversation and no
+  tool searches past sessions, so a person's chat carries only its own
+  session. `state.db` still keeps every session on disk (root reads it).
+  What someone asks the Bote to keep goes into the Haushalt, shared by
+  design. Until then one memory served the whole house (#884).
 - **Data folders:** `${DATA_DIR}/bote/hermes` (config, memory, sessions),
   `bote/signal` (the linked Signal device: it can read every message to
   the Bote's number), `bote/gesendet/freigaben.json` (0600, bote-notify:
@@ -1037,7 +1036,7 @@ design and not listed again.
 | 5 | Paperless as its read-only user `homes` sees it (the household's documents: no owner; none a person owns, none still in the Eingang): Homes' Dokumente pages, `/napi/portal/documents`, the Bote's `dokumente_suchen` and `notizen_finden`, the qmd mirror — no per-person filter | the household's documents → every family member and the Bote | homes internal/paperless/, internal/dokumente/dokumente.go, internal/haushalt/haushalt.go, internal/napi/tools.go |
 | 6 | **Closed (gap 6).** A new document is someone's from the start: the app's, Homes' page's and the Bote's are the sender's (`von-<login>`), a person's own address's theirs, the scanner's and the household address's Dokumente's; the family sees it only when Dokumente's sorting finds it is the household's (`haushaltsdokument`: Haus, Auto, Versicherung, Steuer, the model sure, nothing medical) or the person tags it `Haushalt` | the sender → the household, by the sorting's rule or the person's tag | paperless-mail.py `eingang`, `personen_regeln`; templates/bote/notify.py `folder_of`; homes internal/napi/upload.go; dokumente ordnen/zuteilen.py, ordnen.py `haushaltsdokument` |
 | 7 | Paperless' user `dokumente` (the scan service) may view and change every document a person owns | each person's private documents → the scan service | templates/paperless/paperless-mail.py `besitz`, workflow „Dokument hinzugefügt“ |
-| 8 | The Bote's memory and `session_search` span every person's conversations | each person → every later conversation | templates/bote/README.md, "Memory (#884)" |
+| 8 | Closed 2026-12-07: the Bote's memory and `session_search` spanned every person's conversations; both are off | — | templates/bote/README.md, "Memory" |
 | 9 | Homes' Radicale account writes each person's `handy-kontakte` and `privat-*`, reads their mirrors | each person's books → Homes (service) | templates/radicale/pre-start `[homes-privat]`, `[mirrors-homes]` |
 | 10 | The household's calendars are copied into Home Assistant's own account | household → HA's users | templates/kalender, `[kalender-ha]` |
 | 11 | Notes, and links saved from the app („merken“), are one household folder | the person → the family | homes internal/napi/merken.go; the share's `notes` |
@@ -1085,10 +1084,9 @@ Where the design does not keep people apart, or keeps them apart only by
 a prompt. Deliberate household sharing (rows 11–13 above) is not
 listed again.
 
-1. **The Bote's memory is shared** (row 8). One Hermes profile, one
-   `MEMORY.md`, one `state.db`: what one person told the Bote can surface
-   in another's conversation; only the SOUL's prompt asks it not to.
-   Open on #884 (a profile per person).
+1. **Closed 2026-12-07: the Bote's memory was shared** (row 8). One
+   Hermes profile, one `MEMORY.md`, one `session_search` over every
+   person's sessions; both are off, so a conversation carries only itself.
 2. **Closed: Homes read Paperless with a person's token.** Its key page
    asked for „deinen Namen → Mein Profil“, so the owner's „nur für mich“
    documents reached every family member, the Bote and the mirror.
