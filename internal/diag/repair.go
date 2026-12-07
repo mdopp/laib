@@ -45,14 +45,19 @@ func Repair(ctx context.Context, env *cli.Env, args []string) int {
 		return env.Fail(fmt.Errorf("keine Reparatur für %s %s: laib diag zeigt, was sich reparieren lässt", args[0], svc))
 	}
 	cmdline := "laib " + strings.Join(f.Repair, " ")
-	open, _ := proposal.List(cli.InboxDir(env), true)
-	for _, q := range open { // #771: one repair for one finding, whichever hand files it
-		if q.Finding == key(*f) && strings.HasSuffix(q.Reason, " — "+cmdline) {
+	all, _ := proposal.List(cli.InboxDir(env), false)
+	for _, q := range all {
+		switch {
+		case q.Finding != key(*f):
+		case q.Status == "open": // #771: one card for one finding, whichever hand files it, whatever repair it names
 			if env.JSON {
 				return cli.Emit(env, q)
 			}
-			fmt.Fprintf(env.W(), "Vorschlag #%d wartet schon auf Freigabe: danach läuft %s.\n", q.ID, cmdline)
+			fmt.Fprintf(env.W(), "Vorschlag #%d wartet schon auf Freigabe: %s.\n", q.ID, cmp.Or(q.Does, q.Reason))
 			return cli.ExitOK
+		case q.Status == "approved" && q.Outcome != "effective" && strings.HasSuffix(q.Reason, " — "+cmdline) && time.Since(q.Decided) < proposal.Window:
+			// 2026-12-07: #764…#776, one restart card every ten minutes, each approved, none helped
+			return cli.Refused(env, fmt.Sprintf("%s lief schon (#%d, freigegeben %s) und der Befund ist noch da: nicht noch einmal, laib escalate", cmdline, q.ID, q.Decided.Local().Format("15:04")))
 		}
 	}
 	reason := "Reparieren: " + f.Detail + " — " + cmdline

@@ -198,7 +198,7 @@ def importe(checkout):
 OFF_DIR = os.environ.get("WERKSTATT_SESSIONS_OFF", "")
 TMUX_SESSION = os.environ.get("WERKSTATT_TMUX_SESSION", "claude")
 STATUS = os.environ.get("WERKSTATT_STATUS", "/var/lib/werkstatt-status/laib-status.json")
-GRACE = int(os.environ.get("WERKSTATT_SITZUNGEN_GNADE", "240"))
+GRACE = int(os.environ.get("WERKSTATT_SITZUNGEN_GNADE", "300"))  # laib's CheckGrace: five minutes (owner 2026-12-07)
 CLAUDE_NAME = os.path.basename(os.environ.get("WERKSTATT_CLAUDE", "claude"))
 LINES = 12   # a window's last lines in a finding, frames and blank lines dropped
 PILL = re.compile(r"(?:^|\s)/rc(?: (failed|reconnecting|connecting\S*|active))?\s*$")
@@ -356,6 +356,10 @@ def stand(now=None):
     memo_path.write_text(json.dumps(memo_new))
     rueck, mode = mode_line()
     findings = []
+    # Every session unreachable past GRACE is the Werkstatt down: then, and only
+    # then, its restart is the repair laib offers (owner 2026-12-07); one session
+    # down is restarted on its own (werkstatt-sitzungen neu), never all of them.
+    down = bool(names) and sum(len(v) for v in by_why.values()) == len(names)
     for why, items in by_why.items():
         n = len(items)
         who = ", ".join(n_ for n_, _ in items)
@@ -364,8 +368,11 @@ def stand(now=None):
                   "%d Claude-Sitzungen sind nicht erreichbar: %s (%s)" % (n, why, who))
         if tail:
             detail += ". Im Fenster: „%s“" % scrub(" ⏎ ".join(tail.splitlines()))[:400]
-        findings.append({"severity": "rot", "detail": detail,
-                         "fix": "laib diag werkstatt; in der Werkstatt: werkstatt-sitzungen zeigen <name>, neu starten mit werkstatt-sitzungen neu <name>"})
+        finding = {"severity": "rot", "detail": detail,
+                   "fix": "laib diag werkstatt; in der Werkstatt: werkstatt-sitzungen zeigen <name>, neu starten mit werkstatt-sitzungen neu <name>"}
+        if down:
+            finding["repair"] = ["restart", "werkstatt"]
+        findings.append(finding)
     if rueck == "bypass":
         findings.append({"severity": "info", "detail": mode})   # the owner's choice, named so nobody forgets it is on (#898)
     ok = sum(r["zustand"] == "erreichbar" for r in rows)

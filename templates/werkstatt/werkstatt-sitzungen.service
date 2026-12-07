@@ -2,14 +2,31 @@
 # inside the running container, as dev (whose tmux runs the windows), measures each
 # expected session (window, claude process, Remote Control connected, a dialog
 # waiting) and writes the status file laib.yml declares. The container measures
-# after every pass of werkstatt-sessions itself; laib starts this only when the
-# file is older than its stale, so a stopped loop is measured anyway, and a
-# container that cannot measure fails this unit: red, never an old green.
+# after every pass of werkstatt-sessions itself; laib starts this when the file is
+# older than its stale, and again when a run failed (diag.CheckFailed).
+#
+# 2026-12-07: a run while the container stopped or started (an image update, an
+# approved restart) failed, laib showed the unit red, the Operator proposed
+# „laib restart werkstatt“, and that restart failed the next run: a loop that cut
+# the owner's sessions all day. So a run that cannot reach the container because
+# it is not running, or because it restarted under the exec (another
+# InvocationID), tries again every 12 s for about 90 s, and then ends without a
+# measurement: unknown, not red — werkstatt.service's own state is the red then.
+# A container that runs and cannot measure still fails this unit: red, never an
+# old green.
 [Unit]
 Description=Werkstatt: die Claude-Sitzungen für laibs Status messen
 After=werkstatt.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/podman exec --user dev -e HOME=/home/dev systemd-werkstatt werkstatt-sitzungen stand
-TimeoutStartSec=60
+ExecStart=/bin/sh -c 'for try in 1 2 3 4 5 6 7 8; do \
+  if systemctl --user -q is-active werkstatt.service; then \
+    id=$$(systemctl --user show -p InvocationID --value werkstatt.service); \
+    /usr/bin/podman exec --user dev -e HOME=/home/dev systemd-werkstatt werkstatt-sitzungen stand && exit 0; rc=$$?; \
+    if systemctl --user -q is-active werkstatt.service && [ "$$(systemctl --user show -p InvocationID --value werkstatt.service)" = "$$id" ]; then exit $$rc; fi; \
+  fi; \
+  echo "Werkstatt startet oder hält an: Messung $$try wartet"; sleep 12; \
+done; \
+echo "Werkstatt startet noch: Sitzungen nicht gemessen (unbekannt); werkstatt.service zeigt ihren Zustand"'
+TimeoutStartSec=180

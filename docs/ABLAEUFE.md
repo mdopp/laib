@@ -364,6 +364,15 @@ Wenn ein Helfer eines Dienstes fehlschlägt, ein Timer oder der Auftrag, den er 
 Dann ist der Dienst gelb: „Home Assistant läuft; ein Helfer meldet einen Fehler: …“ mit dem Helfer und seiner letzten Logzeile.
 Und es kommt keine Nachricht „seit 10 Minuten rot“; rot machen ihn nur sein Hauptdienst und seine Prüfung.
 
+### L-153 Eine fehlgeschlagene Messung wird neu gemessen, nicht mit einem Neustart beantwortet
+Wenn die Prüfung eines Dienstes fehlschlägt, etwa die Messung der Claude-Sitzungen, während die Werkstatt gerade neu startet,
+Dann misst Laib noch einmal, statt den Dienst neu zu starten: hat der Dienst sich seither selbst gemessen, ist das alte Rot weg; innerhalb von fünf Minuten nach der letzten Messung ist er gelb „laib misst neu“.
+Und erst wer länger als fünf Minuten nicht messbar ist, ist rot, und erst dann bietet Laib den Neustart des Dienstes an; bei der Werkstatt auch, wenn alle ihre Sitzungen so lange unerreichbar sind.
+
+### L-152 Eine Reparatur, die nicht geholfen hat, kommt nicht wieder
+Wenn für einen Befund schon eine Karte offen ist, legt kein Operator und keine Hand eine zweite an.
+Und wenn dieselbe Reparatur in den letzten zwei Stunden freigegeben wurde und der Befund noch da ist, schlägt Laib sie nicht noch einmal vor: der nächste Schritt ist eine Eskalation an den Besitzer.
+
 ### L-38 Ein geplanter Neustart ist kein Alarm
 Wenn Laib einen Dienst gerade anwendet oder angekündigt neu startet,
 Dann ist er währenddessen nicht rot und niemand wird geweckt.

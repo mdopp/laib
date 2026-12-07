@@ -163,14 +163,14 @@ func CollectStatus(ctx context.Context, env *cli.Env, st *state.State) (Readines
 				row.State = "rot"
 			}
 		}
+		rep := diag.ReadStatus(st, svc)
 		for _, u := range svc.Oneshots() {
 			if a := sysd.Active(ctx, u); a == "failed" && svc.Helper(u) { // a helper's run failed (#195, 2026-11-14)
 				row.Units[u], row.State, row.Helfer = a, yellow(), diag.Helper(ctx, svc, u)
-			} else if a == "failed" { // its check's run failed (#417)
-				row.Units[u], row.State = a, "rot"
 			}
 		}
-		rep := diag.ReadStatus(st, svc)
+		// its check's run failed (#417): measured again first, red past CheckGrace (2026-12-07)
+		row.State = cmp.Or(map[string]string{"gelb": yellow(), "rot": "rot"}[diag.CheckFailed(ctx, svc, rep, now)], row.State)
 		f.found = append(f.found, diag.SelfFindings(rep, now)...)
 		if rep.Detail != "" {
 			row.Detail = rep.Detail

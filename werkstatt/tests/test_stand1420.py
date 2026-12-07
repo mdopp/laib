@@ -137,6 +137,21 @@ class Stand(unittest.TestCase):
         st = self.stand()
         self.assertIn("2 Claude-Sitzungen sind nicht erreichbar: tmux antwortet nicht", self.red(st)[0]["detail"])
 
+    def test_only_every_session_down_offers_the_werkstatt_restart(self):
+        # 2026-12-07: a restart of the whole Werkstatt cuts every session; it is the
+        # repair only when all of them are unreachable past the grace, never for one
+        self.session("homes", IDLE)
+        self.session("laib", DIALOG)
+        self.assertEqual([f.get("repair") for f in self.red(self.stand())], [None], "one session down: its own restart, not the Werkstatt's")
+        self.session("homes2", IDLE, start=False)
+        self.session("laib2", IDLE, start=False)
+        subprocess.run(["tmux", "kill-server"], env=self.env, capture_output=True)
+        reds = self.red(self.stand())
+        self.assertTrue(reds and all(f.get("repair") == ["restart", "werkstatt"] for f in reds), reds)
+
+    def test_the_grace_is_laibs_five_minutes(self):
+        self.assertIn('"WERKSTATT_SITZUNGEN_GNADE", "300"', SCRIPT.read_text())
+
     def test_within_its_grace_a_session_is_not_yet_red_then_it_is(self):
         self.session("homes", DIALOG)
         st = self.stand(WERKSTATT_SITZUNGEN_GNADE="240")

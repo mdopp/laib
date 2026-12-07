@@ -8,6 +8,8 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mdopp/laib/internal/aufgaben"
@@ -128,6 +130,39 @@ func Refresh(ctx context.Context, svc *state.Service) bool {
 	}
 	_, err := sysd.Run(ctx, "systemctl", "--user", "start", "--no-block", s.Check)
 	return err == nil
+}
+
+// CheckGrace: how long a service whose check fails may go unmeasured, from
+// its last report, before it is red with its restart (owner 2026-12-07: „Wenn
+// die Werkstatt nach x Minuten nicht zurück ist … dann auch.“); the
+// Werkstatt's sessions use the same five minutes (werkstatt/sitzungen.py).
+var CheckGrace = 5 * time.Minute
+
+// CheckFailed is what a failed run of svc's check means (2026-12-07: a run
+// during a Werkstatt restart failed, its red brought „laib restart
+// werkstatt“, whose restart failed the next run, all day): "" none, or one
+// a newer report superseded (cleared); "gelb" within CheckGrace, measured
+// again; "rot" unmeasured past it. An unknown failure time never lets an
+// old report win.
+func CheckFailed(ctx context.Context, svc *state.Service, rep Report, now time.Time) string {
+	s := svc.Contract.Status
+	if s == nil || s.Check == "" || sysd.Active(ctx, s.Check) != "failed" {
+		return ""
+	}
+	failed := now
+	out, _ := sysd.Run(ctx, "systemctl", "--user", "show", "--timestamp=unix", "--value", "-p", "InactiveEnterTimestamp", s.Check)
+	if n, err := strconv.ParseInt(strings.TrimPrefix(strings.TrimSpace(out), "@"), 10, 64); err == nil && n > 0 {
+		failed = time.Unix(n, 0)
+	}
+	if rep.Found && rep.At.After(failed) {
+		sysd.ResetFailed(ctx, s.Check)
+		return ""
+	}
+	if rep.Found && now.Sub(rep.At) <= CheckGrace {
+		Refresh(ctx, svc)
+		return "gelb"
+	}
+	return "rot"
 }
 
 // hold marks a service's unit and health reds as expected (#907, #908):
