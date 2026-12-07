@@ -28,7 +28,8 @@ docs in English, and anything a family member reads in German.
 5. **No secrets in a repo.** A template declares a secret; the box
    generates or stores it. Never print or commit a token.
 6. **Three tries, then stop.** Three failed attempts at the same goal:
-   stop, write down what you saw, `laib escalate` or ask.
+   stop, write down what you saw, `laib escalate` or ask (a worker of the
+   Auftragsbrett blocks its card and says what is missing).
 
 ## Tools here
 
@@ -39,7 +40,7 @@ in.mmd out.svg`; a repo's own Playwright finds its libraries); `laib`
 (Laib's MCP as a command; `laib` alone lists what your token may call:
 the owner's sessions speak as `claude`, a worker of the Auftragsbrett as
 `arbeiter`, which reads the box and proposes, nothing else, #1402),
-`laib-app`, `werkstatt` (`messen`, `automat`: Homes and the Bote's Automat with this container's own keys), Claude Code and pi (pi talks to the box's own model; while somebody else holds
+`laib-app`, `werkstatt` (`messen`, `automat`: Homes and the Bote's Automat with this container's own keys, a worker's through dev's proxy; `suche`; `dienste`), `werkstatt-faehig` (what your lane can do), Claude Code and pi (pi talks to the box's own model; while somebody else holds
 the GPU, the model proxy answers who and until when).
 No podman: images are built by the repo's CI and published to ghcr.
 
@@ -61,6 +62,15 @@ the search is the tool, not a wall.
 
 ## What to read for a task
 
+- **What you can do here, and how** — per lane: the owner's sessions,
+  a worker of the lane qwen (`arbeiter`), the Claude lane:
+  `/opt/werkstatt/guide/faehigkeiten.md`, or `werkstatt-faehig zeigen`
+  for the lane you are (laib#1489). Every yes there sits behind a gate
+  (reading, the Inbox, the owner's Signal code, the person's yes on her
+  phone, a pull request), so **what you can do, you do: never tell the
+  owner to do it himself.** What you cannot, the page says what to do
+  instead. The Werkstatt measures it hourly (`werkstatt-faehig pruefen`);
+  `laib status werkstatt` shows a capability that stopped working.
 - **A small program for the household, under its own `<name>.<domain>`:**
   `/opt/werkstatt/guide/apps.md`, the whole path from the wish to the
   checked route.
@@ -82,8 +92,9 @@ the search is the tool, not a wall.
   Three wrong codes in a row drop every draft. The phone's triggers: a
   touched tag is `tag_scanned {tag_id, person}` (ids from `tags`), the
   charger is `homes_laden {person, zustand: an|aus, ladeart}`.
-  A worker of the Auftragsbrett (`arbeiter`) holds no key: the same
-  command goes through dev's proxy (`/run/automat-proxy`), reads, drafts
+  A worker of the Auftragsbrett (`arbeiter`, or the Claude lane) holds no
+  key: the same command goes through dev's proxy (`/run/werkstatt-proxy`,
+  laib#1489), reads, drafts
   and confirms with the code the owner types into its card; the code
   reaches it no other way. Look the devices up before you ask him for a
   name, and put the automation in yourself — never hand him a YAML file
@@ -100,7 +111,10 @@ the search is the tool, not a wall.
   call, 30 per 10 minutes per phone (homes ADR 0006). The person must say yes on
   her phone with the Homes app running: say in one German sentence what
   you ask her phone to check, then run it. `abgelehnt` and `abgelaufen`
-  are answers, not results; never guess around them.
+  are answers, not results; never guess around them. A worker of the
+  Auftragsbrett asks the same way, through dev's proxy; the phone shows
+  that a worker asks. `werkstatt dienste` says whether you reach Homes
+  and the Automat, and how.
 - **Whose data lives where and who can reach it** (accounts per person,
   what the admin sees, every key one service holds to another, every
   flow from one person's data to others): the laib repo's

@@ -119,6 +119,7 @@ LANE = "claude"
 # a card's model → `claude -p --model`; None: Claude Code's default (laib ADR 0038, owner 2026-12-06)
 MODELLE = {"claude": None, "claude-sonnet": "sonnet", "claude-opus": "opus"}
 AUFWAND = ("low", "medium", "high", "xhigh", "max")   # Claude Code's --effort, a model test's thinking level
+ANHAENGE_MAX, ANHANG_BYTES = 10, 20 << 20   # files a run may hand the owner, and the largest
 PROFILE_ENV = "HERMES_PROFILE_NAME"  # the board's author of the runner's comments and blocks
 SCHEMA = {
     "type": "object",
@@ -126,6 +127,8 @@ SCHEMA = {
         "ergebnis": {"type": "string", "enum": ["fertig", "frage", "gescheitert"]},
         "text": {"type": "string", "minLength": 1},
         "wahl": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
+        # files for the owner, paths inside the card's folder: the runner attaches them (laib#1489)
+        "anhaenge": {"type": "array", "items": {"type": "string"}, "maxItems": ANHAENGE_MAX},
     },
     "required": ["ergebnis", "text"],
     "additionalProperties": False,
@@ -144,6 +147,14 @@ card above is your order; the folder you run in is the card's workspace.
 - Your task is the card's body, its brief (Was · Fertig, wenn … · Grenzen).
   Comments before your first run are the Besprechung that wrote it (the owner
   and „hausmodell“, the household model): read them for context only.
+- What you can do here and how, and what you cannot and what to do instead:
+  /opt/werkstatt/guide/faehigkeiten.md (`werkstatt-faehig zeigen`). What you
+  can do, you do; never tell the owner to do it himself. Home Assistant's
+  devices and automations, a measurement from a phone, a repair of a red
+  service, a pull request: all yours, each behind its own gate.
+- To hand the owner a file (a YAML, a guide, a picture), put it in this
+  folder and name its path in "anhaenge"; the Werkstatt attaches it to the
+  card. Never a secret.
 - Never read or touch the family's data (laib ADR 0032): a card is no Einblick.
 - Done means the card's acceptance criteria are met and measured.
 - When the owner corrected you on this card, propose one line for the
@@ -211,6 +222,8 @@ def config_from_env(environ=os.environ) -> dict:
         "wissen": environ.get("CLAUDELANE_WISSEN") or "werkstatt-wissen",
         # the box's own SearXNG (laib#1400): `werkstatt suche`, the lane qwen's search; empty: none
         "suche": environ.get("WERKSTATT_SUCHE_URL") or "",
+        # the lane's capabilities measured hourly as a card has them (laib#1489); empty: not measured
+        "faehig": environ.get("CLAUDELANE_FAEHIG", "werkstatt-faehig"),
     }
 
 
@@ -448,6 +461,15 @@ def claude_env(cfg: dict, card: str, probe: bool = False, web: bool = False) -> 
 # WebFetch reads whole pages (ADR 0025 rejected fetching pages); the lane searches as the lane qwen does
 OHNE_WEB = ["WebSearch", "WebFetch"]
 SUCHE = "Bash(werkstatt suche:*)"
+# what every card may run in default mode too: the commands behind the capabilities the matrix promises
+# this lane (werkstatt/faehig.py, guide/faehigkeiten.md, laib#1489), each behind its own gate — reading,
+# the Inbox (laib propose, repair; the hand arbeiter refuses the rest), the owner's code (automat), the
+# person's yes (messen), a pull request; the knowledge (laib#1347) and an issue (laib#1357). Not
+# `gh pr merge`: a merge is not the lane's.
+ERLAUBT = ["Bash(werkstatt-wissen:*)", "Bash(werkstatt-faehig:*)", "Bash(gh issue create:*)", "Bash(gh issue list:*)",
+           "Bash(laib:*)", "Bash(laib-app:*)", "Bash(werkstatt automat:*)", "Bash(werkstatt messen:*)",
+           "Bash(werkstatt dienste:*)", "Bash(git:*)", "Bash(gh repo clone:*)", "Bash(gh pr create:*)",
+           "Bash(gh pr view:*)", "Bash(gh pr list:*)", "Bash(gh pr checks:*)"]
 
 
 def claude_argv(cfg: dict, session: str, resume: bool, attachments: str | None, model: str | None = None,
@@ -465,7 +487,7 @@ def claude_argv(cfg: dict, session: str, resume: bool, attachments: str | None, 
     if not cfg["bypass"]:
         # what every card may run in default mode too: propose a line for the knowledge (laib#1347), and file
         # an issue — the Laib review card's findings (laib#1357); an issue is a proposal, it changes nothing
-        argv += ["--allowedTools", "Bash(werkstatt-wissen:*)", "Bash(gh issue create:*)", "Bash(gh issue list:*)"] + ([SUCHE] if web else [])
+        argv += ["--allowedTools", *ERLAUBT] + ([SUCHE] if web else [])
     # denied in bypass mode too; without the web (a model test's --web aus) also the box's search
     argv += ["--disallowedTools", *OHNE_WEB, *([] if web else [SUCHE])]
     if attachments:
@@ -653,6 +675,43 @@ def answer(cfg: dict, result: dict | None, timed_out: bool, rc: int) -> tuple[st
     return out["ergebnis"], text, wahl if out["ergebnis"] == "frage" else []
 
 
+def anhaenge_aus(result: dict | None) -> list[str]:
+    """the files Claude's structured answer names for the owner (at most ANHAENGE_MAX)"""
+    out = (result or {}).get("structured_output")
+    if not isinstance(out, dict):
+        try:
+            out = json.loads((result or {}).get("result") or "")
+        except ValueError:
+            out = None
+    names = out.get("anhaenge") if isinstance(out, dict) else None
+    return [str(n).strip() for n in names if str(n).strip()][:ANHAENGE_MAX] if isinstance(names, list) else []
+
+
+def anhaengen(cfg: dict, card: str, run: int, workspace: str, names: list[str]) -> list[str]:
+    """Each named file onto the card (laib#1489: the lane could not hand the owner a file; Claude never touches
+    the board, the runner does). Only a regular file inside the card's folder, not through a link, at most
+    ANHANG_BYTES; what was refused, by name and why, for the card's text."""
+    nicht, base = [], os.path.realpath(workspace)
+    for name in names:
+        pfad = os.path.normpath(os.path.join(base, name))
+        kurz = os.path.basename(name) or name
+        if not inside(pfad, [base]) or os.path.realpath(pfad) != pfad:   # outside, or through a link
+            nicht.append(f"{kurz} (nicht im Ordner der Karte)")
+            continue
+        try:
+            st = os.lstat(pfad)
+        except OSError:
+            nicht.append(f"{kurz} (gibt es nicht)")
+            continue
+        if not stat.S_ISREG(st.st_mode):
+            nicht.append(f"{kurz} (keine Datei)")
+        elif st.st_size > ANHANG_BYTES:
+            nicht.append(f"{kurz} (größer als {ANHANG_BYTES >> 20} MB)")
+        elif hermes(cfg, "attach", card, pfad, "--author", LANE, card=card, run=run)[0] != 0:
+            nicht.append(f"{kurz} (das Brett nimmt sie nicht an)")
+    return nicht
+
+
 # ── one card ─────────────────────────────────────────────────────────────────
 
 
@@ -772,6 +831,9 @@ def work(cfg: dict, task: dict) -> str:
         jlog("info", "card stopped by its owner", card=card, sitzung=session)
         return "angehalten"
     ergebnis, text, wahl = answer(cfg, result, timed_out, rc)
+    nicht = anhaengen(cfg, card, run, workspace, anhaenge_aus(result))
+    if nicht:
+        text += f" (Nicht angehängt: {', '.join(nicht)}.)"
     done = finish(cfg, card, run, show, ergebnis, text, wahl, meta)
     jlog("info", "card worked", card=card, ergebnis=done, rc=rc, sitzung=session)
     return done
@@ -827,12 +889,41 @@ def pause(cfg: dict, zuletzt: float | None, jetzt: float) -> float:
     return max(cfg["interval_s"], 10)
 
 
-def schleife(cfg: dict, tick_fn=None, sleep=time.sleep, clock=time.monotonic, runden: int | None = None):
+FAEHIG_S = 3600   # the lane's capabilities, measured once an hour (werkstatt-faehig, laib#1489)
+
+
+def faehig(cfg: dict, run=subprocess.run) -> bool:
+    """The matrix's probes for this lane, run with the environment a card's Claude gets (claude_env: the
+    werkstatt suche, the GitHub token, the hand arbeiter), written to the Werkstatt's status folder, where
+    dev's status pass reads them. A switched-off lane writes that it is off. Nothing is written when the
+    probes could not run: the status then says „nicht gemessen“, never green."""
+    if not cfg.get("faehig"):
+        return False
+    env = dict(claude_env(cfg, "faehig", web=bool(cfg.get("suche"))), WERKSTATT_SPUR="claude", WERKSTATT_ROLE="claudelane")
+    try:
+        if cfg["enabled"]:
+            p = run([cfg["faehig"], "pruefen", "--spur", "claude", "--json"], env=env, capture_output=True, text=True,
+                    timeout=900, cwd=tempfile.gettempdir())
+            json.loads(p.stdout)
+            lauf = p.stdout
+        else:
+            lauf = json.dumps({"aus": True})
+        run([cfg["faehig"], "ablegen", "--spur", "claude"], env=env, input=lauf, capture_output=True, text=True, timeout=60, check=True)
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        jlog("warn", "the lane's capabilities were not measured", error=str(e)[:300])
+        return False
+    return True
+
+
+def schleife(cfg: dict, tick_fn=None, sleep=time.sleep, clock=time.monotonic, runden: int | None = None, faehig_fn=None):
     """The lane's loop; runden bounds it for a test."""
-    tick_fn = tick_fn or tick
-    started, zuletzt, n = False, None, 0
+    tick_fn, faehig_fn = tick_fn or tick, faehig_fn or faehig
+    started, zuletzt, n, gemessen = False, None, 0, None
     while runden is None or n < runden:
         n += 1
+        if gemessen is None or clock() - gemessen >= FAEHIG_S:
+            faehig_fn(cfg)
+            gemessen = clock()
         if not cfg["enabled"]:
             jlog("info", "switched off; set CLAUDELANE_ENABLED=true to let Claude work the board's claude cards")
             sleep(max(cfg["interval_s"], 60))

@@ -246,6 +246,15 @@ def ohne_web(frame):
     return json.dumps(r)
 
 
+def web_im_rahmen(frame):
+    """False only when the card's frame says web: false; a frame that does not parse leaves the lane as it is"""
+    try:
+        r = json.loads(frame or "{}")
+    except ValueError:
+        return True
+    return not (isinstance(r, dict) and r.get("web") is False)
+
+
 def run_worker(argv, env, noch=lambda: True, every=WACHE_S):
     """The worker as a child (not exec: the lease and the end come after it); SIGTERM goes on to it. While it
     runs, noch() says whether the run is still this one's; once not („Anhalten“) the worker is stopped."""
@@ -270,12 +279,17 @@ def run_worker(argv, env, noch=lambda: True, every=WACHE_S):
                 return child.wait()
 
 
-def worker_env(env, datei, probe):
-    """The worker's environment: the gauge's file, and LAIB_PROBE only on a trial's card (the card says so, nothing else)."""
-    out = {k: v for k, v in env.items() if k != "LAIB_PROBE"}
+def worker_env(env, datei, probe, web=True):
+    """The worker's environment: the gauge's file, and LAIB_PROBE only on a trial's card (the card says so, nothing else).
+    A frame with the web off (a model test's --web aus) also turns `werkstatt suche` off in its terminal, which
+    otherwise finds the search in the entrypoint's file (laib#1489): WERKSTATT_SUCHE=aus, no address."""
+    out = {k: v for k, v in env.items() if k not in ("LAIB_PROBE", "WERKSTATT_SUCHE")}
     out["BRETT_KONTEXT_DATEI"] = datei
     if probe:
         out["LAIB_PROBE"] = "1"
+    if not web:
+        out = {k: v for k, v in out.items() if k not in ("SUCHE_URL", "WERKSTATT_SUCHE_URL")}
+        out["WERKSTATT_SUCHE"] = "aus"
     return out
 
 
@@ -468,7 +482,8 @@ def main(argv, env=os.environ):
     web = bool(env.get("SUCHE_URL")) and json.loads(frame).get("web") is True if test else None
     try:
         profil(dict(env, BRETT_RAHMEN=frame) if frame else env)
-        code = run_worker(hermes_argv() + with_model(argv, model), worker_env(env, datei, karte.probe()), karte.noch)
+        web_an = web_im_rahmen(frame)
+        code = run_worker(hermes_argv() + with_model(argv, model), worker_env(env, datei, karte.probe(), web_an), karte.noch)
     finally:
         if frame:   # the next card gets the lane as it is
             profil(env)

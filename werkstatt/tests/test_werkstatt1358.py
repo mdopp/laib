@@ -27,6 +27,8 @@ class Fake:
                 if self.headers.get("Authorization") != "Bearer k-messen":
                     return self.answer(401, {"grund": "nur die Werkstatt fragt hier"})
                 fake.calls.append(("GET", self.path, None))
+                if self.path.startswith("/intern/messen/bereit"):   # no such measurement: the key was taken (laib#1489)
+                    return self.answer(404, {"grund": "keine Messung bereit"})
                 ergebnis = {"zusammenfassung": "drucker.local antwortet auf 631", "fehler": ""} if fake.final == "gemessen" else None
                 self.answer(200, {"id": "7", "status": fake.final, "geraet": "Pixel", "beschreibung": "ipp drucker.local", "ergebnis": ergebnis})
 
@@ -36,6 +38,8 @@ class Fake:
                 if self.path == "/mcp":
                     if self.headers.get("Authorization") != "Bearer k-automat":
                         return self.answer(401, {})
+                    if body.get("method") == "tools/list":
+                        return self.answer(200, {"jsonrpc": "2.0", "id": 1, "result": {"tools": [{"name": "tags"}]}})
                     name = body["params"]["name"]
                     err = name == "automation_bestaetigen" and body["params"]["arguments"].get("code") != "4711"
                     text = "kein vorgemerkter Vorgang mit diesem Code" if err else f"{name}: ok"
@@ -57,7 +61,8 @@ class Werkstatt(unittest.TestCase):
         json.dump(dienste if dienste is not None else {"messen": {"url": fake.url, "token": "k-messen"}, "automat": {"url": fake.url, "token": "k-automat"}}, d)
         d.close()
         self.addCleanup(os.unlink, d.name)
-        env = dict(os.environ, WERKSTATT_DIENSTE=d.name, WERKSTATT_MESSEN_WARTEN="1", WERKSTATT_MESSEN_DANACH="2", LAIB_SESSION="probe")
+        env = dict(os.environ, WERKSTATT_DIENSTE=d.name, WERKSTATT_MESSEN_WARTEN="1", WERKSTATT_MESSEN_DANACH="2", LAIB_SESSION="probe",
+                   WERKSTATT_PROXY=os.path.join(tempfile.gettempdir(), "kein-vermittler.sock"))
         p = subprocess.run(["python3", str(HERE / "werkstattctl.py"), *args], input=stdin, env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(p.returncode, code, p.stdout + p.stderr)
         return p
@@ -153,7 +158,8 @@ class Suche(unittest.TestCase):
         self.addCleanup(self.srv.shutdown)
 
     def suche(self, *args, url=None):
-        env = {"PATH": os.environ["PATH"], "WERKSTATT_SUCHE_URL": url if url is not None else "http://127.0.0.1:%d/searxng" % self.srv.server_port}
+        env = {"PATH": os.environ["PATH"], "WERKSTATT_SUCHE_URL": url if url is not None else "http://127.0.0.1:%d/searxng" % self.srv.server_port,
+               "WERKSTATT_SUCHE_DATEIEN": "/nicht/da.env"}   # not the box's own files where the test runs
         return subprocess.run(["python3", str(HERE / "werkstattctl.py"), "suche", *args], capture_output=True, text=True, env=env, timeout=30)
 
     def test_the_hits_come_from_the_boxs_searxng_as_foreign_text(self):
@@ -242,7 +248,7 @@ class UeberProxy(unittest.TestCase):
         def bereit(srv):
             self.srv = srv
             ready.set()
-        threading.Thread(target=werkstattctl.automat_proxy, args=([self.sock], bereit), daemon=True).start()
+        threading.Thread(target=werkstattctl.dienste_proxy, args=([self.sock], bereit), daemon=True).start()
         self.assertTrue(ready.wait(5))
         self.addCleanup(lambda: (self.srv.shutdown(), self.srv.server_close()))
 
@@ -263,7 +269,7 @@ class UeberProxy(unittest.TestCase):
         self.assertEqual(self.f.calls, [])   # nothing reached the Automat
 
     def run_als_arbeiter(self, *args, stdin="", code=0):
-        env = dict(os.environ, WERKSTATT_DIENSTE=os.path.join(self.tmp, "nicht-lesbar.json"), WERKSTATT_AUTOMAT_PROXY=self.sock)
+        env = dict(os.environ, WERKSTATT_DIENSTE=os.path.join(self.tmp, "nicht-lesbar.json"), WERKSTATT_PROXY=self.sock)
         p = subprocess.run(["python3", str(HERE / "werkstattctl.py"), "automat", *args], input=stdin, env=env,
                            capture_output=True, text=True, timeout=60)
         self.assertEqual(p.returncode, code, p.stdout + p.stderr)
@@ -301,6 +307,91 @@ class UeberProxy(unittest.TestCase):
         p = self.run_als_arbeiter("bestaetigen", "--code", "47", code=3)     # not a code: refused before the Automat
         self.assertIn("vier Ziffern", p.stderr)
         self.assertEqual(self.f.calls[-1][2]["params"]["arguments"], {"code": "4711"})
+
+
+class Arbeiter(unittest.TestCase):
+    """laib#1489: neither worker lane could ask a phone, and the Claude lane reached no Automat. Both go through dev's
+    proxy now, with dev's keys, which they never see: a measurement still waits for the person's yes on her phone, and
+    the phone shows that a worker asks. The Claude lane's key file exists but holds no key; arbeiter's is unreadable."""
+
+    def setUp(self):
+        import sys
+        sys.path.insert(0, str(HERE))
+        import werkstattctl
+        self.w = werkstattctl
+        self.f = Fake()
+        self.addCleanup(self.f.srv.server_close)
+        self.addCleanup(self.f.srv.shutdown)
+        self.tmp = tempfile.mkdtemp()
+        dev = os.path.join(self.tmp, "dev.json")
+        with open(dev, "w") as d:
+            json.dump({"messen": {"url": self.f.url, "token": "k-messen"}, "automat": {"url": self.f.url, "token": "k-automat"}}, d)
+        self.leer = os.path.join(self.tmp, "claudelane.json")   # the Claude lane's: the entrypoint writes it without keys
+        with open(self.leer, "w") as d:
+            json.dump({"messen": {"url": "", "token": ""}, "automat": {"url": "", "token": ""}}, d)
+        self.sock = os.path.join(self.tmp, "dienste.sock")
+        werkstattctl.DIENSTE = dev
+        ready = threading.Event()
+        def bereit(srv):
+            self.srv = srv
+            ready.set()
+        threading.Thread(target=werkstattctl.dienste_proxy, args=([self.sock], bereit), daemon=True).start()
+        self.assertTrue(ready.wait(5))
+        self.addCleanup(lambda: (self.srv.shutdown(), self.srv.server_close()))
+
+    def cli(self, *args, dienste=None, code=0):
+        env = dict(os.environ, WERKSTATT_DIENSTE=dienste or self.leer, WERKSTATT_PROXY=self.sock, WERKSTATT_MESSEN_WARTEN="1",
+                   WERKSTATT_MESSEN_DANACH="2", LAIB_SESSION="karte")
+        p = subprocess.run(["python3", str(HERE / "werkstattctl.py"), *args], env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, code, p.stdout + p.stderr)
+        return p
+
+    def test_a_workers_measurement_goes_through_devs_key_and_says_who_asks(self):
+        # Ablauf L-88
+        for dienste in (self.leer, os.path.join(self.tmp, "nicht-lesbar.json")):
+            self.f.calls.clear()
+            p = self.cli("messen", "michael", "ipp", "ipp://drucker.local/ipp/print", "--zeit", "10s", dienste=dienste)
+            post = self.f.calls[0]
+            self.assertEqual((post[:2], post[3]), (("POST", "/intern/messen"), "Bearer k-messen"))
+            self.assertEqual({k: post[2][k] for k in ("an", "art", "ziel", "sekunden", "von")},
+                             {"an": "michael", "art": "ipp", "ziel": "ipp://drucker.local/ipp/print", "sekunden": 10, "von": "werkstatt:arbeiter"})
+            self.assertEqual(self.f.calls[1][:2], ("GET", "/intern/messen/7?warten=1"))
+            self.assertIn("Gemessen von Pixel: drucker.local antwortet auf 631", p.stdout)
+            self.assertNotIn("k-messen", p.stdout + p.stderr)
+
+    def test_the_claude_lane_reaches_the_automat_too(self):
+        p = self.cli("automat", "tags")
+        self.assertEqual(p.stdout.strip(), "tags: ok")
+        self.assertEqual(self.f.calls[-1][3], "Bearer k-automat")
+
+    def test_a_range_or_a_forged_sender_never_reaches_homes(self):
+        for args in ({"an": "michael", "art": "ping", "ziel": "192.168.1.0/24"}, {"an": "michael", "art": "ping"},
+                     {"an": "michael", "art": "netinfo", "ziel": "x"}, {"an": "michael", "art": "tanz", "ziel": "x"},
+                     {"an": "michael", "art": "ping", "ziel": "x", "von": "claude:besitzer"},
+                     {"an": "michael", "art": "tcp", "ziel": "x", "port": 70000}, {"an": "michael", "art": "ping", "ziel": "x", "sekunden": 5}):
+            code, r = self.w.ueber_proxy("messen_neu", args, self.sock)
+            self.assertEqual(code, 400, args)
+            self.assertTrue(r.get("grund"), args)
+        for args in ({"id": "../../mcp"}, {"id": "7", "warten": 600}):
+            self.assertEqual(self.w.ueber_proxy("messen_lesen", args, self.sock)[0], 400, args)
+        self.assertEqual(self.f.calls, [])
+
+    def test_dienste_says_how_each_is_reached_and_goes_red_without(self):
+        p = self.cli("dienste")
+        self.assertIn("messen: über die Werkstatt, bereit", p.stdout)
+        self.assertIn("automat: über die Werkstatt, bereit", p.stdout)
+        self.assertEqual([c[:2] for c in self.f.calls], [("GET", "/intern/messen/bereit?warten=0"), ("POST", "/mcp")])
+        mit = os.path.join(self.tmp, "dev.json")
+        self.assertIn("messen: direkt, bereit", self.cli("dienste", "messen", dienste=mit).stdout)
+        falsch = os.path.join(self.tmp, "falsch.json")
+        with open(falsch, "w") as d:
+            json.dump({"messen": {"url": self.f.url, "token": "falsch"}, "automat": {"url": self.f.url, "token": "falsch"}}, d)
+        self.w.DIENSTE = falsch   # dev's key refused: the worker hears it
+        p = self.cli("dienste", code=1)
+        self.assertIn("nimmt den Schlüssel nicht an", p.stdout)
+        os.unlink(self.sock)
+        p = self.cli("dienste", "messen", code=1)
+        self.assertIn("messen: fehlt", p.stdout)
 
 
 if __name__ == "__main__":

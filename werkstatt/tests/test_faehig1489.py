@@ -1,0 +1,340 @@
+"""laib#1489: what the Werkstatt can do for the house, per lane (dev, qwen, claude), the gaps it closes,
+and the hourly check that a promised capability still works (werkstatt/faehig.py).
+
+The owner, 2026-12-07: „Ich habe ehrlich keinen Bock jetzt jede Lücke zu suchen … Sorge dafür dass sie das
+Werkzeug hat!“ The matrix is code; the guide's page is rendered from it; the check runs each lane's probes as
+that lane, and a probe is shown to go red when its capability is gone."""
+import importlib.util, json, os, stat, subprocess, sys, tempfile, time, unittest, unittest.mock
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent          # werkstatt/
+ROOT = HERE.parent
+TPL = ROOT / "templates" / "werkstatt"
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+faehig = load("faehig", HERE / "faehig.py")
+ctl = load("werkstattctl", HERE / "werkstattctl.py")
+lane = load("claudelane", HERE / "claudelane.py")
+brett = load("brett", HERE / "brett.py")
+
+
+class Matrix(unittest.TestCase):
+    def test_the_guide_page_is_the_matrix(self):
+        got = (HERE / "guide" / "faehigkeiten.md").read_text()
+        self.assertEqual(got, faehig.md(), "guide/faehigkeiten.md differs: python3 werkstatt/faehig.py md > werkstatt/guide/faehigkeiten.md")
+
+    def test_every_capability_names_every_lane_its_gate_and_how(self):
+        ids = [f[0] for f in faehig.FAEHIGKEITEN]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(set(ids), set(faehig.KURZ))
+        for fid, titel, spuren, tor, wie, probes in faehig.FAEHIGKEITEN:
+            self.assertEqual(set(spuren), set(faehig.SPUREN), fid)
+            self.assertTrue(set(spuren.values()) <= {"ja", "nein"}, fid)
+            self.assertTrue(tor.strip() and wie.strip() and titel.strip(), fid)
+            self.assertTrue(set(probes) <= set(faehig.SPUREN), fid)
+
+    def test_a_promised_capability_has_a_probe_or_is_named_as_unprobed(self):
+        # minimum denominator: a yes nobody measures is not a promise the check holds
+        ohne = {("besitzer-fragen", "dev"), ("sitzungen", "dev"), ("haushalt", "dev"), ("eskalieren", "dev"),
+                ("direkt-aendern", "dev"), ("geheimnisse", "dev"), ("familiendaten", "dev")}
+        for fid, _t, spuren, _tor, _wie, probes in faehig.FAEHIGKEITEN:
+            for s, v in spuren.items():
+                if v == "ja" and (fid, s) not in ohne:
+                    self.assertTrue(probes.get(s), f"{fid} is promised to {s} without a probe")
+
+    def test_the_gaps_of_2026_12_07_are_promised_to_both_worker_lanes(self):
+        spuren = {f[0]: f[2] for f in faehig.FAEHIGKEITEN}
+        for fid in ("geraete-lesen", "automation", "messen", "reparieren", "github-vorschlagen", "anhang-geben", "websuche"):
+            self.assertEqual((spuren[fid]["qwen"], spuren[fid]["claude"]), ("ja", "ja"), fid)
+
+    def test_what_has_no_effect_gate_stays_withheld_from_the_workers(self):
+        spuren = {f[0]: f[2] for f in faehig.FAEHIGKEITEN}
+        for fid in ("direkt-aendern", "familiendaten", "geheimnisse", "eskalieren", "haushalt", "modelltest", "sitzungen"):
+            self.assertEqual((spuren[fid]["qwen"], spuren[fid]["claude"]), ("nein", "nein"), fid)
+
+    def test_the_short_form_lists_both_sides(self):
+        k = faehig.kurz("qwen")
+        self.assertIn("vom Telefon einer Person messen", k)
+        self.assertIn("Daten der Familie lesen", k.split("Das kannst du nicht")[1])
+        self.assertIn("sag dem Admin nie, er solle es selbst tun", k)
+
+
+class Probe(unittest.TestCase):
+    """a probe that cannot fail is not a check: each way a probe holds is shown failing"""
+
+    def test_exit_code_output_and_the_forbidden(self):
+        self.assertEqual(faehig.probe_laufen(faehig.p("echo ok", muss="ok")), (True, ""))
+        self.assertFalse(faehig.probe_laufen(faehig.p("exit 4"))[0])
+        self.assertFalse(faehig.probe_laufen(faehig.p("echo nope", muss="ok"))[0])
+        self.assertFalse(faehig.probe_laufen(faehig.p("printf 'status\\napply\\n'", nicht=r"(?m)^apply\b"))[0])
+        self.assertTrue(faehig.probe_laufen(faehig.p("exit 1", scheitert=True))[0])
+        self.assertFalse(faehig.probe_laufen(faehig.p("true", scheitert=True))[0], "a withheld thing that works is red")
+        self.assertFalse(faehig.probe_laufen(faehig.p("sleep 5"), timeout=0.5)[0])
+
+
+LAIB_ARBEITER = """status     one line per service
+diag       findings
+net        names
+inbox      open proposals
+template   lint
+propose    commit the edit
+repair     a diag finding's repair
+"""
+
+
+class Lane(unittest.TestCase):
+    """the qwen lane's probes against fakes of its commands: green as promised, red when one goes"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = Path(self.tmp.name)
+        self.bin = self.d / "bin"
+        self.bin.mkdir()
+        brett_dir = self.d / "brett" / "kanban" / "boards" / "haus"
+        (brett_dir / "attachments").mkdir(parents=True)
+        (brett_dir / "kanban.db").write_text("")
+        self.laib_list = self.d / "laib-list"
+        self.laib_list.write_text(LAIB_ARBEITER)
+        self.fake("laib", f"""case "$1" in
+  "") cat {self.laib_list} ;;
+  status) echo '{{"ready": {{"state": "bereit"}}}}' ;;
+  net) echo '{{"names": []}}' ;;
+  template) echo 'werkstatt builtin' ;;
+  *) exit 3 ;;
+esac""")
+        self.fake("werkstatt", """case "$1" in
+  automat) echo 'tag.x · Flur' ;;
+  dienste) echo "$2: über die Werkstatt, bereit" ;;
+  suche) echo '{"hinweis": "x", "treffer": [{"title": "t", "url": "https://example.org", "content": ""}]}' ;;
+  *) exit 1 ;;
+esac""")
+        self.fake("git", 'printf "abc\\tHEAD\\n"')
+        self.fake("gh", "echo 'Logged in to github.com account w'")
+        self.fake("laib-app", 'echo "<svg/>" > "$3"')
+        self.fake("werkstatt-wissen", "echo '# Wissen'")
+        self.run_laib = self.d / "run-laib"   # dev's tmpfs as the worker sees it: closed
+        self.run_laib.mkdir(mode=0o000)
+        self.env = dict(os.environ, PATH=f"{self.bin}:/usr/bin:/bin", HERMES_KANBAN_HOME=str(self.d / "brett"),
+                        WERKSTATT_LAIB_RUN=str(self.run_laib))
+
+    def tearDown(self):
+        self.run_laib.chmod(0o700)
+        self.tmp.cleanup()
+
+    def fake(self, name, body):
+        f = self.bin / name
+        f.write_text("#!/bin/bash\n" + body + "\n")
+        f.chmod(0o755)
+
+    def pruefen(self):
+        p = subprocess.run([sys.executable, "-I", str(HERE / "faehig.py"), "pruefen", "--spur", "qwen", "--json"],
+                           env=self.env, capture_output=True, text=True, timeout=120)
+        return p.returncode, json.loads(p.stdout)
+
+    def bad(self, lauf):
+        return {r["id"] for r in lauf["ergebnisse"] if not r["ok"]}
+
+    def test_all_promised_and_all_withheld_is_green(self):
+        # Ablauf L-156
+        code, lauf = self.pruefen()
+        self.assertEqual(self.bad(lauf), set(), lauf)
+        self.assertEqual(code, 0)
+        self.assertGreaterEqual(len(lauf["ergebnisse"]), 15, "the lane's probes ran")
+
+    def test_a_verb_taken_from_the_hand_is_red(self):
+        self.laib_list.write_text(LAIB_ARBEITER.replace("repair     a diag finding's repair\n", ""))
+        code, lauf = self.pruefen()
+        self.assertEqual((code, self.bad(lauf)), (1, {"reparieren"}))
+
+    def test_a_verb_given_beyond_the_matrix_is_red(self):
+        self.laib_list.write_text(LAIB_ARBEITER + "apply      snapshot, write\n")
+        _, lauf = self.pruefen()
+        self.assertEqual(self.bad(lauf), {"direkt-aendern"})
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads every file")
+    def test_the_owners_hand_readable_is_red(self):
+        self.run_laib.chmod(0o700)
+        (self.run_laib / "werkstatt-token").write_text("t")
+        _, lauf = self.pruefen()
+        self.assertEqual(self.bad(lauf), {"geheimnisse"})
+
+    def test_no_gh_login_and_no_search_are_red(self):
+        self.fake("gh", "echo 'You are not logged into any GitHub hosts.'; exit 1")
+        self.fake("werkstatt", 'case "$1" in automat) echo t ;; dienste) echo "$2: über die Werkstatt, bereit" ;; *) echo "keine Websuche" >&2; exit 3 ;; esac')
+        _, lauf = self.pruefen()
+        self.assertEqual(self.bad(lauf), {"github-vorschlagen", "websuche"})
+
+
+class Ablegen(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def lauf(self, at, *bad):
+        return {"at": faehig._iso(at), "ergebnisse": [{"id": fid, "versprochen": True, "ok": fid not in bad, "warum": "Exit 1" if fid in bad else ""}
+                                                     for fid in ("box-lesen", "websuche", "messen")]}
+
+    def test_nothing_measured_is_never_green(self):
+        self.assertEqual([f["severity"] for f in faehig.befunde(self.d)], ["gelb"] * 3)
+        for leer in ({}, {"ergebnisse": []}, {"ergebnisse": [{"id": "erfunden", "ok": True}]}):
+            with self.assertRaises(ValueError):
+                faehig.ablegen("qwen", leer, self.d)
+        self.assertFalse(os.path.exists(os.path.join(self.d, "faehig-qwen.json")))
+
+    def test_a_failure_is_yellow_then_red_after_two_hours(self):
+        now = time.time()
+        for s in faehig.SPUREN:
+            faehig.ablegen(s, self.lauf(now - 3 * 3600 + 60, "websuche" if s == "qwen" else "x"), self.d)
+        # an hour later still failing: the first failure's time is kept
+        faehig.ablegen("qwen", self.lauf(now - 3600, "websuche"), self.d)
+        st = json.load(open(os.path.join(self.d, "faehig-qwen.json")))
+        self.assertEqual([r.get("seit") for r in st["ergebnisse"] if not r["ok"]], [faehig._iso(now - 3 * 3600 + 60)])
+        f = [x for x in faehig.befunde(self.d, now) if "qwen" in x["detail"]]
+        self.assertEqual([x["severity"] for x in f], ["rot"], f)
+        self.assertIn("Im Netz suchen", f[0]["detail"])
+        # a new failure is yellow
+        faehig.ablegen("claude", self.lauf(now - 60, "messen"), self.d)
+        self.assertIn(("gelb", True), [(x["severity"], "Claude" in x["detail"]) for x in faehig.befunde(self.d, now)])
+
+    def test_green_again_drops_the_finding_and_an_old_run_is_unmeasured(self):
+        now = time.time()
+        for s in faehig.SPUREN:
+            faehig.ablegen(s, self.lauf(now), self.d)
+        self.assertEqual(faehig.befunde(self.d, now), [])
+        self.assertEqual([x.get("unmeasured") for x in faehig.befunde(self.d, now + 4 * 3600)], [True] * 3)
+
+    def test_a_lane_switched_off_says_nothing(self):
+        now = time.time()
+        faehig.ablegen("dev", self.lauf(now), self.d)
+        faehig.ablegen("qwen", self.lauf(now), self.d)
+        faehig.ablegen("claude", {"aus": True}, self.d)
+        self.assertEqual(faehig.befunde(self.d, now), [])
+
+    def test_the_status_pass_reads_the_findings_and_says_when_it_cannot(self):
+        sitzungen = load("sitzungen", HERE / "sitzungen.py")
+        fake = unittest.mock.Mock(return_value=subprocess.CompletedProcess([], 0, stdout='[{"severity": "rot", "detail": "x"}]'))
+        self.assertEqual(sitzungen.faehig_befunde(run=fake), [{"severity": "rot", "detail": "x"}])
+        broken = unittest.mock.Mock(side_effect=FileNotFoundError("werkstatt-faehig"))
+        self.assertEqual([(f["severity"], f["unmeasured"]) for f in sitzungen.faehig_befunde(run=broken)], [("gelb", True)])
+
+
+class Suche(unittest.TestCase):
+    """the owner's sessions and a worker's shell start with an emptied environment: the search was gone there"""
+
+    def test_the_address_comes_from_the_entrypoints_file(self):
+        with tempfile.NamedTemporaryFile("w", delete=False) as f:
+            f.write("MODEL_URL=http://m\nSUCHE_URL=http://frage:8080/searxng/\n")
+        self.addCleanup(os.unlink, f.name)
+        self.assertEqual(ctl.suche_url({}, (f.name,)), "http://frage:8080/searxng")
+        self.assertEqual(ctl.suche_url({"WERKSTATT_SUCHE_URL": "http://a/"}, (f.name,)), "http://a")
+        self.assertEqual(ctl.suche_url({"WERKSTATT_SUCHE": "aus"}, (f.name,)), "", "a model test's card with the web off")
+        self.assertEqual(ctl.suche_url({}, ("/nicht/da",)), "")
+
+    def test_a_frame_with_the_web_off_turns_the_terminal_search_off(self):
+        arbeiter = load("brett_arbeiter", HERE / "brett_arbeiter.py")
+        env = {"SUCHE_URL": "http://s", "PATH": "/bin"}
+        aus = arbeiter.worker_env(env, "/tmp/k", False, web=False)
+        self.assertEqual((aus.get("WERKSTATT_SUCHE"), "SUCHE_URL" in aus), ("aus", False))
+        an = arbeiter.worker_env(env, "/tmp/k", False)
+        self.assertEqual((an.get("WERKSTATT_SUCHE"), an.get("SUCHE_URL")), (None, "http://s"))
+        self.assertFalse(arbeiter.web_im_rahmen('{"web": false}'))
+        self.assertTrue(arbeiter.web_im_rahmen('{"web": true}'))
+        self.assertTrue(arbeiter.web_im_rahmen("kaputt"))
+
+
+class ClaudeLane(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ws = Path(self.tmp.name) / "ws"
+        self.ws.mkdir()
+        self.cfg = lane.config_from_env({"HOME": self.tmp.name, "CLAUDELANE_ENABLED": "true"})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_a_file_named_in_the_answer_is_attached_and_nothing_else(self):
+        (self.ws / "automation.yaml").write_text("alias: x\n")
+        (self.ws / "gross.bin").write_bytes(b"\0" * 16)
+        draussen = Path(self.tmp.name) / "geheim.txt"
+        draussen.write_text("x")
+        os.symlink(draussen, self.ws / "link.txt")
+        calls = []
+        with unittest.mock.patch.object(lane, "ANHANG_BYTES", 12), \
+                unittest.mock.patch.object(lane, "hermes", lambda cfg, *a, **k: calls.append(a) or (0, "", "")):
+            nicht = lane.anhaengen(self.cfg, "t_1", 3, str(self.ws), ["automation.yaml", "../geheim.txt", "link.txt", "gross.bin", "fehlt.txt"])
+        self.assertEqual(calls, [("attach", "t_1", str(self.ws / "automation.yaml"), "--author", "claude")])
+        self.assertEqual(len(nicht), 4, nicht)
+
+    def test_the_answer_may_name_files(self):
+        self.assertIn("anhaenge", lane.SCHEMA["properties"])
+        r = {"structured_output": {"ergebnis": "fertig", "text": "x", "anhaenge": ["a.yaml", " ", "b.md"]}}
+        self.assertEqual(lane.anhaenge_aus(r), ["a.yaml", "b.md"])
+        self.assertEqual(lane.anhaenge_aus(None), [])
+
+    def test_default_mode_runs_what_the_matrix_promises_and_no_merge(self):
+        argv = lane.claude_argv(dict(self.cfg, bypass=False), "s", False, None)
+        allowed = argv[argv.index("--allowedTools") + 1: argv.index("--disallowedTools")]
+        for cmd in ("laib", "laib-app", "werkstatt automat", "werkstatt messen", "git", "gh pr create", "werkstatt-faehig"):
+            self.assertIn(f"Bash({cmd}:*)", allowed)
+        self.assertFalse(any("merge" in a for a in allowed))
+
+    def test_the_protocol_points_to_the_matrix(self):
+        self.assertIn("faehigkeiten.md", lane.PROTOCOL)
+        self.assertIn("anhaenge", lane.PROTOCOL)
+
+    def test_the_lane_measures_itself_or_says_it_is_off(self):
+        calls = []
+
+        def run(argv, **kw):
+            calls.append((argv[1], kw.get("input"), kw["env"].get("WERKSTATT_SPUR")))
+            return subprocess.CompletedProcess(argv, 0, stdout='{"ergebnisse": [{"id": "box-lesen", "ok": true}]}')
+        self.assertTrue(lane.faehig(self.cfg, run=run))
+        self.assertEqual([c[0] for c in calls], ["pruefen", "ablegen"])
+        self.assertEqual(calls[0][2], "claude")
+        calls.clear()
+        self.assertTrue(lane.faehig(dict(self.cfg, enabled=False), run=run))
+        self.assertEqual(calls, [("ablegen", '{"aus": true}', "claude")])
+        broken = lambda argv, **kw: subprocess.CompletedProcess(argv, 1, stdout="")
+        self.assertFalse(lane.faehig(self.cfg, run=broken), "no run, nothing written")
+
+    def test_the_loop_measures_hourly(self):
+        n = []
+        uhr = [0.0]
+
+        def sleep(s):
+            uhr[0] += s
+        lane.schleife(dict(self.cfg, enabled=False, interval_s=600), sleep=sleep, clock=lambda: uhr[0], runden=7,
+                      faehig_fn=lambda cfg: n.append(uhr[0]))
+        self.assertEqual(len(n), 2, n)
+
+
+class Wiring(unittest.TestCase):
+    def test_the_image_the_units_and_the_entrypoint(self):
+        self.assertIn("COPY faehig.py /usr/local/bin/werkstatt-faehig", (HERE / "Containerfile").read_text())
+        unit = (TPL / "werkstatt-claudelane.container").read_text()
+        self.assertIn("Volume=${DATA_DIR}/werkstatt/status:/var/lib/werkstatt-status:z", unit)
+        ep = (HERE / "entrypoint.sh").read_text()
+        self.assertIn("/home/arbeiter/.config/gh/hosts.yml", ep)
+        self.assertIn("werkstatt-faehig ablegen --spur qwen", ep)
+        self.assertIn("setpriv --reuid=arbeiter --regid=arbeiter --init-groups --no-new-privs -- bash -lc 'cd /tmp && werkstatt-faehig pruefen --json'", ep)
+
+    def test_the_workers_standing_instructions_carry_the_matrix(self):
+        self.assertIn("{faehig}", brett.SOUL)
+        fake = unittest.mock.Mock(return_value=subprocess.CompletedProcess([], 0, stdout="Das kannst du selbst: x\n"))
+        self.assertEqual(brett.faehig(run=fake), "Das kannst du selbst: x")
+        self.assertIn("faehigkeiten.md", brett.faehig(run=unittest.mock.Mock(side_effect=OSError("weg"))))
+        self.assertIn("faehigkeiten.md", (HERE / "guide" / "AGENTS.md").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -62,6 +62,9 @@ Volume=${DATA_DIR}/auftragsbrett:/auftragsbrett:z
 Volume=${DATA_DIR}/werkstatt/wissen:/werkstatt-wissen:z
 # the entrypoint's status line for laib status werkstatt (#898)
 Volume=${DATA_DIR}/werkstatt/status:/var/lib/werkstatt-status:z
+# dev's proxy to Homes' measurements and the Automat for the workers (laib#1489): its socket's folder, mounted in the
+# Claude lane's container too
+Volume=${DATA_DIR}/werkstatt/proxy:/run/werkstatt-proxy:z
 # this container's tokens, not the shared volume (#44); the workers' apart from dev's (#1402)
 Tmpfs=/run/laib
 Tmpfs=/run/arbeiter

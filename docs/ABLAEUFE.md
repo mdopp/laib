@@ -698,6 +698,12 @@ Dann sucht er über die eigene Suche der Box; kein fremder Suchdienst bekommt se
 Und schlägt er danach etwas vor, ist es eine Karte in der Inbox, die nur ein Mensch freigibt, auch wo Laib eine solche Änderung sonst selbst einspielt; sie nennt die Adressen aus dem Netz, auf die er sich stützt, und nimmt keine andere Karte weg.
 Und ein Auftrag des Modelltests sucht, wie sein Lauf es bestellt: agentisch immer mit der Suche der Box, nur mit „--web aus“ ohne; hat die Box keine Suche, beginnt der Lauf gar nicht und sagt das in einem Satz.
 
+### L-156 Was ein Arbeiter kann, tut er selbst, und die Werkstatt merkt, wenn er es nicht mehr kann
+Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box oder Claude) für eine Karte ein Gerät nachsehen, eine Automation anlegen, vom Telefon einer Person messen, einen roten Dienst reparieren lassen, einen Pull Request öffnen oder dem Owner eine Datei geben muss,
+Dann tut er es selbst, jedes hinter seinem Tor: die Automation wartet auf den Code des Owners auf Signal, die Messung auf das Ja der Person an ihrem Telefon, die Reparatur auf die Freigabe in der Inbox; er sagt dem Owner nicht, er solle es selbst tun.
+Und was er nicht kann (die Box direkt ändern, Daten der Familie lesen, Schlüssel lesen), steht mit dem, was er stattdessen tut, in der Liste der Werkstatt, die er zu jeder Karte bekommt.
+Und einmal in der Stunde prüft die Werkstatt für jede Spur, ob das Versprochene noch geht: fällt etwas weg, zeigt `laib status werkstatt` es gelb, nach zwei Stunden rot; was nicht gemessen ist, ist nie grün.
+
 ### L-141 Ein Wunsch landet einmal: beim Admin selbst als eine Karte, nie im Kreis
 Wenn ein Admin dem Boten auf Signal etwas wünscht, das der Bote als Wunsch weitergibt („frag den Admin, ob …“),
 Dann wird daraus keine Box-Aufgabe für die Admins, die wieder bei ihm landet, sondern eine Karte auf dem Auftragsbrett in Besprechung, und der Bote sagt ihm das in einem Satz mit dem Link.

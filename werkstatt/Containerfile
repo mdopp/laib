@@ -109,6 +109,8 @@ COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY laibctl.py /usr/local/bin/laib
 # werkstatt messen and werkstatt automat (laib#1359, #1358): Homes and the Bote's Automat, each with its own key
 COPY werkstattctl.py /usr/local/bin/werkstatt
+# what each lane can do for the house, and its hourly check (laib#1489)
+COPY faehig.py /usr/local/bin/werkstatt-faehig
 # werkstatt modelltest (owner 2026-12-05): the local models' suites, their checks and the game's browser check
 # and the sandbox their checks run a worker's answer in, as arbeiter (sandkasten.py, the entrypoint starts it)
 COPY modelltest /opt/werkstatt/modelltest
@@ -140,7 +142,7 @@ COPY routinen/eingebaut /opt/werkstatt/routinen
 COPY tmux.conf /etc/tmux.conf
 # pi in the browser (#384): pi-web-ui with the Werkstatt's provider, guide and hand
 COPY piweb.sh /usr/local/bin/werkstatt-pi-web
-RUN chmod +x /usr/local/bin/werkstatt-brett /usr/local/bin/werkstatt-brett-arbeiter /usr/local/bin/werkstatt-wissen /usr/local/bin/werkstatt-laib-pruefung /usr/local/bin/werkstatt-skills /usr/local/bin/entrypoint.sh /usr/local/bin/laib /usr/local/bin/werkstatt /usr/local/bin/pi /usr/local/bin/laib-app /usr/local/bin/werkstatt-sessions /usr/local/bin/werkstatt-sitzungen /usr/local/bin/werkstatt-boxcheck /usr/local/bin/werkstatt-docprobe /usr/local/bin/werkstatt-pi-web
+RUN chmod +x /usr/local/bin/werkstatt-brett /usr/local/bin/werkstatt-brett-arbeiter /usr/local/bin/werkstatt-wissen /usr/local/bin/werkstatt-laib-pruefung /usr/local/bin/werkstatt-skills /usr/local/bin/entrypoint.sh /usr/local/bin/laib /usr/local/bin/werkstatt /usr/local/bin/werkstatt-faehig /usr/local/bin/pi /usr/local/bin/laib-app /usr/local/bin/werkstatt-sessions /usr/local/bin/werkstatt-sitzungen /usr/local/bin/werkstatt-boxcheck /usr/local/bin/werkstatt-docprobe /usr/local/bin/werkstatt-pi-web
 EXPOSE 22
 VOLUME /workspace
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

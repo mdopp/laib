@@ -316,7 +316,7 @@ class Probe(unittest.TestCase):
         self.assertEqual(arbeiter.worker_env(env, "/tmp/k.json", False), {"PATH": "/bin", "BRETT_KONTEXT_DATEI": "/tmp/k.json"})
         main = (HERE / "brett_arbeiter.py").read_text()
         main = main[main.index("def main("):]
-        self.assertIn("worker_env(env, datei, karte.probe())", main[:main.index("if frame:   # the next card")],
+        self.assertIn("worker_env(env, datei, karte.probe(), web_an)", main[:main.index("if frame:   # the next card")],
                       "the worker does not start with its card's mark")
 
 
