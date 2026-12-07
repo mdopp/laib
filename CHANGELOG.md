@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.60.0](https://github.com/mdopp/laib/compare/v2.59.0...v2.60.0) (2026-12-07)
+
+
+### Features
+
+* **operator:** morgenbericht becomes a Pflicht at berichtszeit, the box's report hour (ADR 0039) ([#1441](https://github.com/mdopp/laib/issues/1441)) ([001a297](https://github.com/mdopp/laib/commit/001a29761b2489ea662839d2b336aa8b04c9ee7d))
+* **operator:** nutzung becomes a Pflicht (ADR 0039) ([#1435](https://github.com/mdopp/laib/issues/1435)) ([07f7393](https://github.com/mdopp/laib/commit/07f7393f4c95a5fc86b3976d950e011bc60062ad))
+* **operator:** routineblick becomes a Pflicht (ADR 0039) ([#1436](https://github.com/mdopp/laib/issues/1436)) ([4c53d4f](https://github.com/mdopp/laib/commit/4c53d4f2405d5774aa101569f4568fbde222a6af))
+* **operator:** sicherung becomes a Pflicht (ADR 0039) ([#1440](https://github.com/mdopp/laib/issues/1440)) ([581a8ad](https://github.com/mdopp/laib/commit/581a8adabf39a384dbac60c06aac5c4e71aa6402))
+* **operator:** versionen becomes a Pflicht (ADR 0039) ([#1455](https://github.com/mdopp/laib/issues/1455)) ([a260a4e](https://github.com/mdopp/laib/commit/a260a4e68a0fd9c4b1b299fd4f025baa44df4f3e))
+* **policy:** one hand per Pflicht — policy.yml skillHands, pflicht-lesen and pflicht-vorschlagen (ADR 0039 §3) ([#1439](https://github.com/mdopp/laib/issues/1439)) ([e0ae8c8](https://github.com/mdopp/laib/commit/e0ae8c848b88adaa33291250dbcf23787bc5740f))
+* **skill:** laib skill list is the contract for Homes' Skills area — kind, source, hand, body, time in words, last and next run; the guide skills and the Wissen read only (ADR 0039 §6) ([#1453](https://github.com/mdopp/laib/issues/1453)) ([5f4619f](https://github.com/mdopp/laib/commit/5f4619f6a0451b167a0f5edf4e783c07238d2bdc))
+* **werkstatt:** model testing as a skill, token metrics and thinking levels ([#1446](https://github.com/mdopp/laib/issues/1446)) ([#1450](https://github.com/mdopp/laib/issues/1450)) ([901b507](https://github.com/mdopp/laib/commit/901b507153cb8fc115d212fcb97ddff0e56611b1))
+* **werkstatt:** the Claude lane's card says what Claude does now, too ([#1447](https://github.com/mdopp/laib/issues/1447)) ([4c1c1eb](https://github.com/mdopp/laib/commit/4c1c1eb216cecbd060e622ffe996e7872755032d))
+* **werkstatt:** the owner sees and restarts a Werkstatt session from Signal, through a narrow door ([#1421](https://github.com/mdopp/laib/issues/1421)) ([#1438](https://github.com/mdopp/laib/issues/1438)) ([0fdb400](https://github.com/mdopp/laib/commit/0fdb400b98c417be0d8a42376edd831f9d3633a1))
+
+
+### Bug Fixes
+
+* **bote:** a conversation starts afresh daily, after a pause, and when Hermes cannot compress it ([#1423](https://github.com/mdopp/laib/issues/1423)) ([#1432](https://github.com/mdopp/laib/issues/1432)) ([4b8869f](https://github.com/mdopp/laib/commit/4b8869f002e6dbd6c56c0888fdfc5862055d2171))
+* **werkstatt:** laib status measures every Claude session, red when one is unreachable ([#1420](https://github.com/mdopp/laib/issues/1420)) ([#1430](https://github.com/mdopp/laib/issues/1430)) ([98e27e7](https://github.com/mdopp/laib/commit/98e27e764ad72df15cb9d28948c68b5a234d2b19))
+
 ## [2.59.0](https://github.com/mdopp/laib/compare/v2.58.0...v2.59.0) (2026-12-07)
 
 
