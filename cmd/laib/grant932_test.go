@@ -75,8 +75,9 @@ func TestTheUpdateRunProposesTheGrantABuiltInSkillsNewToolNeeds(t *testing.T) {
 	}
 }
 
-// #978: durchsicht now asks laib planned (vorfall's capable model may, an
-// extra the grant does not ask for, as diag does not); the Kraftwerk's ops
+// #978: durchsicht now asks laib planned (and vorfall's capable model: an
+// extra its skill.yml kept apart, which a Pflicht's allowed-tools does not
+// since ADR 0039 — the card names vorfall too); the Kraftwerk's ops
 // list (policy.yml, 2026-11-01) has no planned, so the update that brings
 // the skill proposes it, once, naming the skill that needs it. #1181: so
 // does the look's aufgabe, which the box's ops list lacked and the
@@ -95,7 +96,7 @@ func TestTheUpdateRunProposesPlannedForTheKraftwerksOps(t *testing.T) {
 		t.Fatalf("updates --run: exit %d", code)
 	}
 	open, _ := proposal.List(cli.InboxDir(env), true)
-	if len(open) != 1 || !strings.Contains(open[0].Reason, "+planned (Fähigkeit durchsicht)") || !strings.Contains(open[0].Reason, "ops +aufgabe (Fähigkeit durchgang, routineblick)") {
-		t.Fatalf("want one proposal granting ops planned for durchsicht and aufgabe for durchgang and routineblick: %+v", open)
+	if len(open) != 1 || !strings.Contains(open[0].Reason, "+planned (Fähigkeit durchsicht, vorfall)") || !strings.Contains(open[0].Reason, "ops +aufgabe (Fähigkeit durchgang, routineblick)") {
+		t.Fatalf("want one proposal granting ops planned for durchsicht and aufgabe for durchgang and routineblick: %+v", open[0].Reason)
 	}
 }

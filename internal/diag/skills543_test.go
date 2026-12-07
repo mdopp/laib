@@ -43,8 +43,11 @@ func TestDiagSaysWhenThePolicyKeepsASkillFromItsJob(t *testing.T) {
 			t.Errorf("the fix lacks the choice %q: %s", want, s.Fix)
 		}
 	}
-	if v := got["vorfall"]; !strings.Contains(v.Detail, "ohne restart") || strings.Contains(v.Detail, "look") {
-		t.Errorf("vorfall: restart is its job, look only a capable model's extra: %+v", v)
+	// a Pflicht since ADR 0039: diag reads its allowed-tools, and which of them only a
+	// capable model is offered (look, read, plan, apply, planned) is its script's RULES,
+	// the Operator's — so a narrowed ops without look now hears it too
+	if v := got["vorfall"]; !strings.Contains(v.Detail, "ohne restart") || !strings.Contains(v.Detail, "look") {
+		t.Errorf("vorfall: restart is its job, and every tool of its allowed-tools counts: %+v", v)
 	}
 	if v := got["vorfall"]; !strings.Contains(v.Fix, "laib propose --grant ops restart") || strings.Contains(v.Fix, "policy.yml") {
 		t.Errorf("vorfall's fix names the grant command, not policy.yml: %s", v.Fix)

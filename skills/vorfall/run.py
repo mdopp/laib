@@ -13,6 +13,9 @@ came. #861: a lesson the owner let in for the incident's finding is named
 in the note with its fix, and handed back as used. #978: the log line is
 the service's last real error (skills/lib/logzeilen.py, as the log review
 tells one), read from laib logs' {unit: lines}, not its JSON's last line.
+
+A Pflicht since ADR 0039: SKILL.md holds its name, its time (the event rot) and the
+model's text; its fixed rules are RULES below.
 """
 
 import json
@@ -21,6 +24,11 @@ from datetime import datetime, timedelta, timezone
 import laibskill
 from laibskill import field, first_line
 from lib import logzeilen
+
+# The rules (ADR 0039, formerly skill.yml's fields), the Operator's, never the kernel's or the model's:
+# repair and wahl only propose (#858); a capable model also looks inside, at the journal and the plan (#286).
+RULES = {"tools": ["diag", "logs", "inspect", "restart", "propose", "repair", "wahl", "escalate", "note"], "more": ["look", "read", "journal", "plan", "apply", "planned"],
+         "modell": "frei", "output": "note"}
 
 WAIT = timedelta(minutes=30)  # the runner's incidentWait: still red then, it escalates
 
