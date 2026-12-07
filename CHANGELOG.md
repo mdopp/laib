@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.68.1](https://github.com/mdopp/laib/compare/v2.68.0...v2.68.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **review:** a Pflicht's card names its tools; a box Pflicht files at most three proposals ([#1480](https://github.com/mdopp/laib/issues/1480)) ([c9d2620](https://github.com/mdopp/laib/commit/c9d262055543146510fcddfdd4b6116631838123)), closes [#1442](https://github.com/mdopp/laib/issues/1442) [#1443](https://github.com/mdopp/laib/issues/1443)
+
 ## [2.68.0](https://github.com/mdopp/laib/compare/v2.67.1...v2.68.0) (2026-12-07)
 
 
