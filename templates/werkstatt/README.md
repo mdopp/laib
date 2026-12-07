@@ -359,10 +359,13 @@ holds the two equal), installed from the git tag into `/opt/hermes`.
   memory entries become proposals once; Claude's own memory is off
   (`CLAUDE_CODE_DISABLE_AUTO_MEMORY`).
 - **The Laib review cards (laib#1357).** The hourly pass runs
-  `werkstatt-laib-pruefung`: a card for the Claude lane per new release
-  of mdopp/laib and per merged PR touching `cmd/laib/` or `haushalt/`,
-  the diff attached, to run `does-this-belong-in-laib`; it ends complete
-  or with one issue per finding and a block. The first pass only
+  `werkstatt-laib-pruefung`: at most one card a day for the Claude lane
+  when mdopp/laib has new releases or merged PRs touching `cmd/laib/` or
+  `haushalt/`, the one diff since the last review attached, to run
+  `does-this-belong-in-laib`; one issue per finding, and it blocks only
+  when the owner must decide (one question at a time, `fuehre-mich`),
+  otherwise it completes with the issues linked. A review still waiting
+  is covered by the next and archived. The first pass only
   remembers what exists (`~/.local/state/werkstatt/laib-pruefung.json`).
   The cards wait in `ready` while `CLAUDELANE_ENABLED` is false.
 - **The routines (ADR 0039 §5).** Every pass of the five-minute loop runs

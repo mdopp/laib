@@ -394,6 +394,13 @@ safety: „Am besten hinterher in der Werkstatt“ (laib#1357).
   complete, or files one issue per finding and blocks. It never moves
   code. The Claude lane runs `werkstatt-wissen` and `gh issue create|list`
   in the default permission mode too (an issue is a proposal).
+  **Since 2026-12-07** (the owner, on seven blocked review cards after a
+  day of ten releases: „Warum jede Version?“): at most one card a day,
+  covering every release and kernel PR since the last review in one diff
+  range; it blocks only when the owner must decide, one question at a
+  time with chips (skill `fuehre-mich`), and otherwise completes with the
+  issues linked. A review still waiting when the next is filed is covered
+  by it and archived with a line naming its successor.
 
 ### Amendment 2026-12-06: the workers read and propose, nothing else (#1402)
 
