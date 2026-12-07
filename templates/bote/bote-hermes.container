@@ -23,6 +23,10 @@ Environment=HERMES_KANBAN_HOME=/auftragsbrett
 Environment=HERMES_KANBAN_BOARD=haus
 Environment=HERMES_KANBAN_DISPATCH_IN_GATEWAY=false
 Environment=AUFTRAG_LINK=https://www.${DOMAIN}/auftraege
+# laib-werkstatt-sitzung (laib#1421): an admin's „Werkstatt-Sitzung homes“ on Signal asks the Werkstatt's door
+# with its bearer, by code before the model; the plugin is there only with the token (post-deploy)
+Environment=WERKSTATT_SITZUNGEN_URL=${SITZUNGEN_URL}
+Environment=WERKSTATT_SITZUNGEN_TOKEN=${SITZUNGEN_TOKEN}
 Exec=gateway run
 AutoUpdate=registry
 

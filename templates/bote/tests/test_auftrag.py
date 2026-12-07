@@ -245,7 +245,7 @@ class PostDeploy(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             h, _ = self.deploy(d, SIGNAL_ACCOUNT="", DISCORD_ALLOWED_USERS="1", LAIB_SECRET_BOTE_DISCORD_TOKEN="t")
             self.assertFalse((h / "plugins" / "laib-auftrag").exists())
-            self.assertRegex((h / "config.yaml").read_text(), r"enabled: \[laib-directory\]")
+            self.assertRegex((h / "config.yaml").read_text(), r"enabled: \[laib-directory, laib-sitzung\]")
 
 
 class Nudges(unittest.TestCase):

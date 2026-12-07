@@ -125,8 +125,9 @@ def fenster(model_url, key, timeout=10):
 
 
 def rahmen_lesen(text):
-    """A card's frame (BRETT_RAHMEN, JSON; werkstatt modelltest's A/B): {"ohne_skills": [names], "denken": true|false}.
-    Anything else is dropped, so a frame can only take a skill away or switch thinking, nothing more."""
+    """A card's frame (BRETT_RAHMEN, JSON; werkstatt modelltest's A/B): {"ohne_skills": [names], "denken": true|false,
+    "budget": tokens}. Anything else is dropped, so a frame can only take a skill away, switch thinking and
+    bound it, nothing more."""
     try:
         r = json.loads(text or "{}")
     except ValueError:
@@ -138,14 +139,19 @@ def rahmen_lesen(text):
         out["ohne_skills"] = ohne
     if isinstance(r.get("denken"), bool):
         out["denken"] = r["denken"]
+        b = r.get("budget")
+        if r["denken"] and isinstance(b, int) and not isinstance(b, bool) and 0 < b <= 1 << 20:
+            out["budget"] = b
     return out
 
 
 def rahmen_config(rahmen):
     """The frame as config lines: a skill disabled is neither in the worker's skill index nor loadable
     (Hermes' skills.disabled); thinking goes to llama as chat_template_kwargs on every request (the
-    provider's extra_body: Hermes sends no reasoning field to a custom endpoint)."""
-    anbieter = ("    extra_body: {chat_template_kwargs: {enable_thinking: %s}}\n" % json.dumps(rahmen["denken"])
+    provider's extra_body: Hermes sends no reasoning field to a custom endpoint), and its budget as llama's
+    reasoning_budget_tokens (llama.cpp b12973: the thinking is cut off after that many tokens per answer)."""
+    budget = ", reasoning_budget_tokens: %d" % rahmen["budget"] if rahmen.get("budget") else ""
+    anbieter = ("    extra_body: {chat_template_kwargs: {enable_thinking: %s}%s}\n" % (json.dumps(rahmen["denken"]), budget)
                 if "denken" in rahmen else "")
     skills = "skills:\n  disabled: %s\n" % json.dumps(rahmen["ohne_skills"]) if rahmen.get("ohne_skills") else ""
     return anbieter, skills

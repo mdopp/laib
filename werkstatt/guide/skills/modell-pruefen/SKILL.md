@@ -1,0 +1,149 @@
+---
+name: modell-pruefen
+description: "Bringing a new local model to the box and testing it: the owner names a model or quant („probier Qwen 5“, „ist Q4 besser?“, „welches Modell für was?“) or asks to compare thinking levels. Read this before you write a preset, download anything or start werkstatt modelltest: you find the quant that fits the 16 GB card, the preset is a box change the owner approves, then the same tests as always, scored by the scripts and against Claude as the reference, and a report a visitor understands."
+---
+
+# Prüfen, ob ein neues Modell taugt
+
+**Answer first:** the fixed parts are scripts — `passt.py` says what fits
+the card, `werkstatt modelltest` runs, scores and compares, `vergleich`
+writes the report. You orchestrate and judge: which quant to try, when to
+stop for the owner, what the numbers do and do not say. You never
+download, switch or load a model by yourself: a preset is a box change,
+and **every test holds the GPU** (below).
+
+The reference for all of it: `/opt/werkstatt/guide/modelltest.md` (suites,
+modes, what a result says) and laib's `templates/llama/README.md` (the
+presets, their keys, the measurements on the box).
+
+## Before you start: what a test costs the household
+
+A model that is not the household's (`qwen3.6-35b-a3b`) runs under the
+`full` lease: embeddings, Whisper and the trainer stop, and **the voice
+moves to the CPU — it answers, but slower** (laib ADR 0011). One agentic
+suite with three repetitions takes hours; real + schwer for one model is
+an evening. Say so to the owner in German before step c, with the time
+you expect, and run it when nobody needs the voice. Never start a run
+beside a running one (`--modus einmal` refuses while someone holds the
+GPU, agentic cards just wait behind it: look at the board's „Modelltest:“
+cards first) and never touch a run that is going.
+
+## a. Which quant fits
+
+1. Find the GGUF repo (`ggml-org/…`, `unsloth/…`) and its quants, and the
+   model's licence; for an MoE model several quants are candidates.
+2. For each candidate, from its header only (a few MB, no download):
+
+   ```
+   python3 /opt/werkstatt/modelltest/passt.py <repo> <datei> --ctx 98304 [--cache q8_0] [--extra <GB drafter+mmproj>]
+   ```
+
+   It says the weights on the card and in RAM, the KV cache, and the
+   `nCpuMoe` (expert layers in RAM) that still fits 16 GB; exit 1 means it
+   does not fit even then, 3 that it could not read the file. Its reserve
+   (4.6 GB beside weights and KV) is measured on this box with Qwen 4;
+   another architecture may need less. It is an estimate, and its
+   `nicht_belegt` field says what it does not show: the llama log of the
+   first load (`CUDA0`, `CPU_Mapped`, `offloaded N/M`) is the answer.
+3. The window: at least 64000 tokens, or the agentic test cannot run
+   (Hermes' worker refuses less); the household model has 131072. Watch
+   `ram_knapp`: experts in RAM beyond ~17 GB are read from the NVMe again.
+4. Disk: the weights stay on the box beside the household model and every
+   other preset (that is what „kept“ means: the household model is not
+   replaced, only unloaded while the test runs). Name the download size.
+
+## b. The preset — stop here for the owner
+
+Adding a preset changes the box: it is a pull request to mdopp/laib —
+`templates/llama/presets.json` (alias, label with „(Test)“, repo, file,
+`ctx`, `cacheK`/`cacheV`, `flashAttn`, `nCpuMoe` from step a, `mtp` or
+`draft`), the preset table in `templates/llama/README.md`, and a German
+line on top of `templates/llama/news`. After the merge it reaches the box
+as a template update the owner approves: `laib template sync`, then
+`laib template update llama` — a proposal in the Inbox. The weights then
+download in the background (`llama-laden`, every 30 minutes; 30 GB take
+about 45 minutes at the box's ~12 MB/s); wait for
+`laib logs llama --grep download` to say `weights for … presets complete: True`.
+
+Then **stop and ask**, in German, one sentence per step, with the
+options: which quant (and why: fits / tighter but more exact), the
+download size, the time the tests will take and that the voice is slower
+meanwhile; „Freigeben“ in the Inbox or „lass es“. Do not guess around a
+missing yes, and do not test a preset the box has not loaded once.
+
+## c. The tests, the same sequence as always
+
+After the yes, the template update applied and the weights complete:
+
+```
+werkstatt modelltest run <alias> --suite real   --wiederholungen 3
+werkstatt modelltest run <alias> --suite schwer --wiederholungen 3
+werkstatt modelltest run <alias> --modus einmal --suite basis --wiederholungen 1   # speed: llama's prefill and decode tok/s
+```
+
+Agentically llama's lane gives tokens and calls but no tok/s (Hermes keeps
+no timings per request); the short one-shot run measures the speed.
+
+- **The reference.** The household model is the baseline, Claude the top
+  line: `werkstatt modelltest run qwen3.6-35b-a3b claude-opus claude-sonnet
+  --suite real` (and `schwer`), **only** where `vergleich` has no complete
+  run at today's suite version — a reference run costs Claude tokens and
+  hours of the board.
+- **A skill's effect**, only when asked: `--skill <name>` against
+  `--ohne-skill <name>` on the same suite.
+- **Denkstufen vergleichen** (owner 2026-12-06), when asked or when the
+  model thinks: the same model and suite at two or more levels, e.g.
+  `--denken aus` and `--denken hoch`, or `maximal` for the big tasks
+  (`--suite schwer`). llama: thinking off, or on with 1k/4k/16k tokens per
+  answer or no limit; the Claude lane: `--effort low…max` (no `aus`).
+  Before the run write down the hypothesis and what decides: more thinking
+  often means fewer wrong turns but more tokens per step; the level wins
+  only if its points rise beyond the spread, and it is „faster“ only if
+  its minutes drop.
+
+Exit 0 complete, 1 incomplete (an error is no wrong answer; read the
+run's `abbruch`), 3 refused (the sentence says who holds the GPU until
+when). An incomplete run is reported as incomplete, never as a result.
+
+## d. Score and compare
+
+```
+werkstatt modelltest bewerten <lauf-id>…   # only if the checks changed since the run
+werkstatt modelltest vergleich             # bericht.md and bericht.html in /workspace/modelltest
+```
+
+Two scorers, both in every number: **machine** (code with hidden tests,
+numbers, JSON, units, SQL, the game in Chromium) and the **judge** (Claude
+Code, blind, against the owner's reference and a rubric). The judge is
+Claude: say so where a Claude row is compared with a local one. Read per
+model and setting: points ± spread / of how many, per suite; errors and
+„offen“; tokens per task, tokens per point, decode tok/s, minutes;
+self-repairs. `–` is „nicht gemessen“, never 0. Look at `bericht.html`
+once in light and once in dark (headless Chromium, `--force-dark-mode` for
+the dark one): it is what the owner reads.
+
+## e. The report for the owner
+
+A short German text a CEO or CTO who drops by understands, with
+`bericht.html` beside it (publish it as a page if the owner wants to
+share it). It says:
+
+- **Which model for which job**: household (Bote, voice, cards), code
+  cards, documents and scans, „nur zum Vergleich“ — one line each, with
+  the points that carry it, against Claude's line and the household
+  model's.
+- **What it costs**: minutes per suite, tokens per point, decode tok/s,
+  how long the GPU is held and that the voice is slower meanwhile; the
+  disk the weights take.
+- **The limits, as fields, not a closing sentence**
+  (`a-measurement-carries-its-own-limits`): n (samples per task, tasks per
+  suite), the spread and whether a difference is inside it, the suite
+  version, what was judged by Claude, what was not measured (`–`), and
+  `passt.py`'s estimate against the measured load.
+- **The decision it supports**, as a choice for the owner: keep the
+  preset as a test, make it the household model (its own proposal), or
+  remove it (a PR and a template update; nothing deletes the weights
+  on disk by itself, so name their size and ask).
+
+Close with the measurement, not with „done“: a preset is in use only when
+the box loaded it and a run is complete.

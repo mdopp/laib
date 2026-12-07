@@ -59,6 +59,12 @@ func pflichtFor(t *testing.T, name string, md []byte) Skill {
 	}
 	sk := Skill{Name: name, Source: "laib", Format: "pflicht", Status: "active", Description: fm.Description,
 		Trigger: SkillTrigger{Pflicht: fm.Metadata["trigger"]}, Prompt: strings.TrimSpace(body)}
+	if e, ok := strings.CutPrefix(fm.Metadata["trigger"], "ereignis: "); ok { // as internal/skill names it
+		sk.Trigger.Event = map[string]string{"rot": "red"}[e]
+		if sk.Trigger.Event == "" {
+			sk.Trigger.Event = e
+		}
+	}
 	for _, f := range strings.Fields(fm.AllowedTools) {
 		sk.Tools = append(sk.Tools, strings.TrimPrefix(f, "laib_"))
 	}

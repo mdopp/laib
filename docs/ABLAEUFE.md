@@ -511,6 +511,18 @@ Und erst nach Erlauben misst es, genau ein Ziel – im Heimnetz, die Box oder im
 Und lehnt die Person ab oder antwortet niemand in der Zeit, sagt die Werkstatt genau das; gemessen wird nichts.
 Und fragen kann nur die Werkstatt, mit ihrem eigenen Schlüssel bei Homes, nicht über Laib; höchstens 30 Messungen in 10 Minuten je Telefon; Homes hält Anfrage und Ergebnis fest (Box → Messungen), nie den Inhalt einer Seite.
 
+### L-130 Die Claude-Sitzungen der Werkstatt sind nach einem Update erreichbar, und sonst sagt es der Status
+Wenn die Werkstatt neu startet (ein Update, ein Neustart),
+Dann startet jede Claude-Sitzung ohne Rückfrage am Fenster und ist in der Claude-App zu sehen; das Wissen der Werkstatt darf jede Sitzung einbinden, eine andere Datei außerhalb ihres Repos nicht.
+Und ist eine Sitzung nach ein paar Minuten nicht erreichbar – sie wartet auf eine Frage, Remote Control ist nicht verbunden, sie ist beendet –, ist die Werkstatt in `laib status` rot, mit dem Namen der Sitzung und dem, was in ihrem Fenster steht (ohne Schlüssel), und der Owner erfährt es.
+Und eine Sitzung, die der Owner abgeschaltet hat (`werkstatt-sessions off`), zählt nicht.
+
+### L-131 Der Owner sieht und heilt eine Sitzung der Werkstatt von Signal aus
+Wenn ein Admin dem Boten auf Signal „Werkstatt-Sitzung homes“ schreibt (auch „… hängt“),
+Dann antwortet der Bote ohne Sprachmodell, ob die Sitzung erreichbar ist, und wenn nicht, worauf sie wartet und was in ihrem Fenster steht, ohne Schlüssel; „Werkstatt-Sitzungen“ zeigt alle.
+Und „Werkstatt-Sitzung homes neu“ startet genau diese eine Sitzung neu, ihr Gespräch geht weiter; der Bote sagt, wenn sie wieder in der Claude-App erreichbar ist, oder nach einer Minute, dass sie noch verbindet und wie man nachfragt.
+Und wer kein Admin ist, bekommt einen Satz und nichts geschieht; der Bote fragt dafür die Werkstatt mit ihrem eigenen Schlüssel, nicht Laib, und tippt nie etwas in ein Fenster.
+
 ### L-89 Eine kleine Seite des Haushalts liegt unter der einen Adresse der Seiten, ohne eigenen Strato-Eintrag
 Wenn die Werkstatt eine kleine Seite baut (ein Spiel, eine Einladung, Rezepte) und der Owner sie in der Inbox freigibt,
 Dann ist sie unter `https://apps.<domain>/<name>/` erreichbar – der Name `apps` steht in box.yml `sites.host` – ohne neuen Strato-Eintrag; den einen für `apps` legt der Owner einmal an.
@@ -619,3 +631,12 @@ Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box oder Claude) an einer Kart
 Dann steht in der Homes-App am Ende der Karte eine Zeile wie „Qwen 4 arbeitet · liest die Logs von werkstatt · 6 min“, die sich mit jedem Schritt erneuert, ohne dass ein Kommentar auf der Karte entsteht.
 Und die Zeile sagt nur, was für ein Schritt es ist (Logs, Tagebuch, Vorschlag, Tests, ein Skill, bei einer Webseite nur ihr Host), nie einen Pfad, ein Geheimnis oder einen Inhalt.
 Und schreibt Qwen lange nichts, darf es einen kurzen „Zwischenstand: …“ auf die Karte schreiben, frühestens 1, 3, 6, 10 und dann alle 5 Minuten nach der letzten Zeile des Owners; jede neue Zeile des Owners fängt die Zählung neu an, und was schon auf der Karte steht, nimmt die Werkstatt nicht noch einmal an.
+
+Und die Zeile sagt nur, was für ein Schritt es ist (Logs, Tagebuch, Vorschlag, Tests, ein Skill), nie einen Pfad, ein Geheimnis oder einen Inhalt.
+Und schreibt der Arbeiter lange nichts, darf er einen kurzen „Zwischenstand: …“ auf die Karte schreiben, frühestens 1, 3, 6, 10 und dann alle 5 Minuten nach der letzten Zeile des Owners; jede neue Zeile des Owners fängt die Zählung neu an, und was schon auf der Karte steht, nimmt die Werkstatt nicht noch einmal an.
+
+### L-140 Ein Gespräch mit dem Boten beginnt jeden Morgen neu, und sofort, wenn es nicht mehr zu verdichten ist
+Wenn jemand dem Boten nach 4 Uhr zum ersten Mal schreibt, nach sechs Stunden Pause oder nachdem Hermes das Gespräch nicht mehr verdichten konnte,
+Dann beantwortet der Bote die Nachricht in einem neuen Gespräch: was er sich gemerkt hat, bleibt, das alte Gespräch liegt beendet in seiner Datenbank.
+Und konnte Hermes nicht mehr verdichten, steht im Journal eine Zeile mit dem Login der Person, ohne ihre Worte.
+Und „/new“ beginnt jederzeit ein neues Gespräch.

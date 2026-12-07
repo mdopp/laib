@@ -1,0 +1,15 @@
+# laib's look at the Werkstatt's Claude sessions (#1420): werkstatt-sitzungen stand
+# inside the running container, as dev (whose tmux runs the windows), measures each
+# expected session (window, claude process, Remote Control connected, a dialog
+# waiting) and writes the status file laib.yml declares. The container measures
+# after every pass of werkstatt-sessions itself; laib starts this only when the
+# file is older than its stale, so a stopped loop is measured anyway, and a
+# container that cannot measure fails this unit: red, never an old green.
+[Unit]
+Description=Werkstatt: die Claude-Sitzungen für laibs Status messen
+After=werkstatt.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/podman exec --user dev -e HOME=/home/dev systemd-werkstatt werkstatt-sitzungen stand
+TimeoutStartSec=60

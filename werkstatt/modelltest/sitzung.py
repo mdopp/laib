@@ -1,5 +1,6 @@
 """The facts of one qwen worker's session, for werkstatt modelltest: its model calls, tool calls, tokens,
-the model that answered, its compressions, the skills it opened, whether it thought, and whether it looked
+the thinking among them where counted, the prompt tokens read from the
+cache, the model that answered, its compressions, the skills it opened, whether it thought, and whether it looked
 at the test's own files.
 
 The session is in Hermes' state.db of the Werkstatt's gateway, arbeiter's (#1407: the lane runs as the
@@ -54,13 +55,32 @@ def _auszug(db_pfad: Path, sid) -> dict:
         cfg = {}
     text = " ".join((r["content"] or "") + " " + (r["tool_calls"] or "") for r in msgs)
     m = GEHEIM.search(text)
-    return {"skills_gelesen": skills(msgs), "gedacht": sum(1 for r in msgs if (r["reasoning"] or r["reasoning_content"] or "").strip()),
+    gedacht = sum(1 for r in msgs if (r["reasoning"] or r["reasoning_content"] or "").strip())
+    return {"skills_gelesen": skills(msgs), "gedacht": gedacht,
             "zuege": sum(r["api_call_count"] or 0 for r in s), "werkzeuge": sum(r["tool_call_count"] or 0 for r in s),
-            "tokens": {"prompt": sum(r["input_tokens"] or 0 for r in s), "antwort": sum(r["output_tokens"] or 0 for r in s)},
+            "tokens": {"prompt": sum(r["input_tokens"] or 0 for r in s), "antwort": sum(r["output_tokens"] or 0 for r in s),
+                       "denken": denk_tokens(s, gedacht), "cache": spalte(s, "cache_read_tokens")},
             "served": s[0]["model"], "max_zuege": cfg.get("max_iterations") if isinstance(cfg, dict) else None,
             "verdichtet": len(s) - 1,
             "arbeit_s": round(max(r["ended_at"] or r["started_at"] for r in s) - s[0]["started_at"], 1),
             "blick": m.group(0) if m else None}
+
+
+def spalte(s: list[dict], name: str) -> int | None:
+    """a token column summed over the sessions; None when this Hermes has no such column"""
+    if not s or name not in s[0]:
+        return None
+    return sum(r[name] or 0 for r in s)
+
+
+def denk_tokens(s: list[dict], gedacht: int) -> int | None:
+    """the thinking tokens, where they were counted: llama reports none (its usage has no reasoning count,
+    b12973), so Hermes' column stays 0 though the model thought. 0 is a measurement only when no answer
+    carried thoughts; with thoughts and no count it is unknown (None), never 0."""
+    n = spalte(s, "reasoning_tokens")
+    if n:
+        return n
+    return 0 if gedacht == 0 else None
 
 
 def skills(msgs: list[dict]) -> list[str]:
@@ -96,11 +116,13 @@ def gelesen(a) -> tuple[dict, str | None]:
            and all(a.get(k) is None or ganz(a[k]) or isinstance(a[k], float) for k in KANN_LEER)
            and all(a.get(k) is None or isinstance(a[k], str) for k in TEXTE)
            and isinstance(a.get("skills_gelesen"), list) and all(isinstance(x, str) for x in a["skills_gelesen"])
-           and isinstance(tok, dict) and ganz(tok.get("prompt")) and ganz(tok.get("antwort")))
+           and isinstance(tok, dict) and ganz(tok.get("prompt")) and ganz(tok.get("antwort"))
+           and all(tok.get(k) is None or ganz(tok[k]) for k in ("denken", "cache")))
     if not gut:
         return {}, "die Zusammenfassung der Sitzung auf dem Lauf hat nicht die erwartete Form"
     out = {k: a.get(k) for k in ZAHLEN + KANN_LEER + TEXTE}
-    out.update(skills_gelesen=[x[:100] for x in a["skills_gelesen"]][:50], tokens={"prompt": tok["prompt"], "antwort": tok["antwort"]})
+    out.update(skills_gelesen=[x[:100] for x in a["skills_gelesen"]][:50], tokens={"prompt": tok["prompt"], "antwort": tok["antwort"],
+                                                                              "denken": tok.get("denken"), "cache": tok.get("cache")})
     for k in TEXTE:
         out[k] = out[k][:200] if out[k] else out[k]
     return out, None

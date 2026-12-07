@@ -54,16 +54,16 @@ kernel's answers the skills read (one source, below).
 
 | Trigger | Skill | Produces | Read by |
 |---|---|---|---|
-| every tick | `routineblick` | a `watch` note when something changed; one `repair` proposal per diag finding that offers one; a red goes to `vorfall` | the Box page; the owner in the Inbox |
+| `takt` (every tick), a Pflicht | `routineblick` | a `watch` note when something changed; one `repair` proposal per diag finding that offers one; a red goes to `vorfall` | the Box page; the owner in the Inbox |
 | a red: a journal line the kernel posts, or a red the look sees first | `vorfall` | first aid (its script: the service's last real error line, the restart diag offers, diag again), then the model: restart, `propose`, `repair`, `wahl` (one card when ways exclude each other, ADR 0036), `escalate`; an `incident` note | the owner (an incident note reaches the webhook); `lehre` |
 | a red run: an apply of approvals („Freigaben #…“); laib takes it back and applies each approval again alone (#1209) | `durchgang` | its script waits until laib is through, reads the run's journal line and the failing service's error lines of that minute and asks the model for the cause and what only the owner can do; then the cause on the red cards and their follow-ups (`laib note --karten`), a red card that touches no failing service proposed again on its own, as it was, and one Box-Aufgabe for the owner unless laib's precondition filed one; an `incident` note. It never approves, rolls back or passes a consent | the owner in the Inbox and his Box-Aufgaben |
 | daily, 06:30 | `durchsicht` | a `watch` note: the error patterns, and once „Aussortiert, kein Wunsch: …“; once a week one wish, a row per pattern of the week (#1241); the status of the Operator's open log wishes (`laib wish status`) | the owner in the Inbox; `morgenbericht` |
 | daily, report hour | `morgenbericht` | the `report` note: the night, red first, and the lines its script always adds (what applied itself last night, one line per service with „Zurücknehmen“, ADR 0037; the rate of the Operator's proposals, a lesson that keeps failing, due Box-Aufgaben, the model's day, durchsicht's „Aussortiert“, the wishes closed) | the owner: the Box page and the morning message |
 | daily, report hour | `lehre` | a lesson per solved incident, `lessons/<probe>-<service>.md`, a class-human proposal | the owner in the Inbox; once let in, every session's context and `vorfall`'s first aid |
-| weekly, Monday | `nutzung` | at most three wishes from the family's usage; a `watch` note | the owner in the Inbox |
+| `0 8 * * 1` (Monday 08:00), a Pflicht | `nutzung` | at most three wishes from the family's usage; a `watch` note | the owner in the Inbox |
 | daily, 05:30 | `versionen` | each new image digest judged (the script's rules, then the model: NORMAL or AUFPASSEN and a short summary); a normal one as `--routine`, one per service, which laib applies itself (ADR 0037) — a third party's after its soak, held when its issues pile up; the rest on one card „Neue Versionen“ with the reason first; once the pins of the floating values (ADR 0034); a `watch` note | laib for a routine, the owner in the Inbox for the rest |
 | `0 10 * * 6` (Saturday 10:00), a Pflicht | `aktualisierung` | at most three patch proposals with their reason; a `watch` note | the owner in the Inbox |
-| weekly, Sunday | `sicherung` | a note on the backup check and the canary restore | `morgenbericht` |
+| `0 5 * * 0` (Sunday 05:00), a Pflicht | `sicherung` | a note on the backup check and the canary restore | `morgenbericht` |
 
 ## A wish's way
 
@@ -93,9 +93,9 @@ does `vorfall` analyse.
 
 ## The size rule
 
-One file, one theme, at most 220 lines: a skill's `run.py`. What two
+One file, one theme, at most 230 lines (220 until ADR 0039 moved each Pflicht's `RULES` in): a skill's `run.py`. What two
 skills share lives in `skills/lib/` (`logzeilen.py`: how a journal line is
 read and whether it is a real error) or in the scripts' door,
 `skills/laibskill.py` (the channel, `when`, `hm`, `field`). A second file
 in a skill's folder is a warning sign that its theme is two; `scripts/loc.sh`
-warns on it and fails a file over 220 lines.
+warns on it and fails a file over 230 lines.

@@ -8,8 +8,8 @@
 # #899), held by every PR's CI; this part changes with every line, so it is
 # brought up to date daily.
 #
-# Sources: scripts/loc.sh for lines and caps, skills/*/skill.yml for the
-# Operator's skills (and each one's run.py for its lines), templates/*/laib.yml for the
+# Sources: scripts/loc.sh for lines and caps, skills/*/SKILL.md (ADR 0039; a
+# skill.yml the old way) for the Operator's skills (and each one's run.py for its lines), templates/*/laib.yml for the
 # services (title, beschreibung), templates/*/values.example.yml for the
 # software each one runs (its *IMAGE keys), docs/c4.yml for each template's
 # layer and each program's ring, so a new template shows up by itself. What
@@ -176,7 +176,7 @@ for t in templates/*/; do
   runs[$n]=${out:-—}
 done
 
-# --- the Operator's skills: one per skills/<name>/skill.yml ---------------
+# --- the Operator's skills: one per skills/<name>/SKILL.md (or skill.yml) --
 # The owner's measure for them (2026-10-27, +10 % 2026-10-30, #978): at most
 # 55 skills, one file each, its run.py at most 220 lines. The caps are read
 # from scripts/loc.sh's line, which holds them, so the table cannot drift
@@ -203,8 +203,32 @@ when() { # when <trigger flow map>: the trigger in plain words
       case $d in Mo) day=Monday;; Di) day=Tuesday;; Mi) day=Wednesday;; Do) day=Thursday;; Fr) day=Friday;; Sa) day=Saturday;; So) day=Sunday;; *) day=$d;; esac
       echo "weekly, $day ${v#* }" ;;
     event:red) echo "when something turns red" ;;
+    pflicht:takt) echo "every tick (\`OPERATOR_TICK\`, 10 min by default)" ;;
+    pflicht:berichtszeit) echo "daily at the report hour (\`OPERATOR_REPORT_AT\`, 07:00 by default)" ;;
+    'pflicht:ereignis: rot') echo "when something turns red" ;;
+    'pflicht:ereignis: durchgang-rot') echo "when a Durchgang of approvals ends red" ;;
+    'pflicht:30 6 * * *') echo "daily at 06:30" ;;
+    'pflicht:30 5 * * *') echo "daily at 05:30" ;;
+    'pflicht:0 10 * * 6') echo "weekly, Saturday 10:00" ;;
+    'pflicht:0 8 * * 1') echo "weekly, Monday 08:00" ;;
+    'pflicht:0 5 * * 0') echo "weekly, Sunday 05:00" ;;
     *) warn "skill trigger $t has no plain words in scripts/architektur.sh"; echo "\`$t\`" ;;
   esac
+}
+pflicht() { # pflicht <name>: its tools, more ("[a, b]", "" when none) and modell, a line each, from run.py's RULES (no script: allowed-tools, frei)
+  python3 -I - "skills/$1" <<'PY'
+import ast, pathlib, re, sys
+d = pathlib.Path(sys.argv[1])
+r = {}
+if (d / "run.py").exists():
+    for n in ast.parse((d / "run.py").read_text()).body:
+        if isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "RULES" for t in n.targets):
+            r = ast.literal_eval(n.value)
+tools = r.get("tools") or [t.removeprefix("laib_") for t in re.search(r"^allowed-tools:[ \t]*(.*)$", (d / "SKILL.md").read_text(), re.M).group(1).split()]
+print("[" + ", ".join(tools) + "]")
+print("[" + ", ".join(r["more"]) + "]" if r.get("more") else "")
+print(r.get("modell") or "frei")
+PY
 }
 list() { # list "[a, b]": "\`a\`, \`b\`"
   local l=$1 out="" x
@@ -215,7 +239,7 @@ list() { # list "[a, b]": "\`a\`, \`b\`"
 }
 skills=()
 for d in skills/*/; do
-  [ -f "${d}skill.yml" ] && skills+=("$(basename "$d")")
+  [ -f "${d}skill.yml" ] || [ -f "${d}SKILL.md" ] && skills+=("$(basename "$d")")
 done
 
 # a template's layer and a program's ring, as docs/c4.yml places them
@@ -302,14 +326,24 @@ section() {
   local s y tools more m py
   for s in "${skills[@]}"; do
     y=skills/$s/skill.yml
-    tools=$(list "$(flat tools "$y")")
-    more=$(flat more "$y")
+    if [ -f "skills/$s/SKILL.md" ]; then # a Pflicht (ADR 0039): its frontmatter, and its script's RULES
+      y=skills/$s/SKILL.md
+      rules=$(pflicht "$s")
+      tools=$(list "$(sed -n 1p <<<"$rules")")
+      more=$(sed -n 2p <<<"$rules")
+      m=$(sed -n 3p <<<"$rules")
+      trig="{pflicht: $(sed -nE 's/^  trigger:[[:space:]]*//p' "$y" | head -1 | sed -E 's/^"(.*)"$/\1/')}"
+    else
+      tools=$(list "$(flat tools "$y")")
+      more=$(flat more "$y")
+      m=$(flat modell "$y"); m=${m:-frei}
+      trig=$(flat trigger "$y")
+    fi
     [ -z "$more" ] || tools="$tools; with a capable model also $(list "$more")"
-    m=$(flat modell "$y"); m=${m:-frei}
     if [ -f "skills/$s/run.py" ]; then py=$(budget "$(wc -l <"skills/$s/run.py" | tr -d ' ')" "$((runcap + 1))" "$runcap"); else py="—"; fi # at most runcap, as loc.sh holds it
     for f in "skills/$s"/*.py; do case $f in */run.py|*/test_*|*'*'*) ;; *) warn "$f beside run.py: one file per skill (scripts/loc.sh, #978)";; esac; done
     d=$(field description "$y"); d=${d//|/\\|}
-    echo "| [\`$s\`](skills/$s/) | $d | $(when "$(flat trigger "$y")") | $m | $tools | $py |"
+    echo "| [\`$s\`](skills/$s/) | $d | $(when "$trig") | $m | $tools | $py |"
   done
   echo
   services_table 0 "#### Foundation services" "Templates of layer 0: the door, the logins, the names, the Werkstatt."

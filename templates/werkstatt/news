@@ -1,6 +1,8 @@
 # What each change of this template brings the household, newest first: one
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
+Der Bote kann dir als Admin auf Signal zeigen, wie es den Claude-Sitzungen der Werkstatt geht, und eine hängende neu starten.
+Ist eine Claude-Sitzung der Werkstatt nicht erreichbar, weil sie auf eine Frage wartet oder die Verbindung zur Claude-App fehlt, zeigt die Box die Werkstatt jetzt rot und sagt dir, welche Sitzung es ist und was in ihrem Fenster steht.
 Wer in der Werkstatt Aufträge vom Auftragsbrett abarbeitet, kann die Box jetzt nur noch ansehen und Änderungen vorschlagen; ändern tut sie weiter nur, was du in der Inbox freigibst.
 Claude sieht bei einem Modelltest jetzt dieselben Dateien wie die Werkstatt; vorher arbeitete es in einem leeren Ordner daneben.
 Die Werkstatt fragt das Telefon einer Person und den Automaten des Boten jetzt selbst, mit eigenem Schlüssel statt über die Box-Steuerung; für dich ändert sich nichts: du sagst weiter erst Ja auf dem Telefon, und eine Automation ändert sich erst mit deinem Code.

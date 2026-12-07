@@ -107,7 +107,7 @@ class PostDeploy(unittest.TestCase):
                 h = Path(d, "bote/hermes")
                 conf, soul = (h / "config.yaml").read_text(), (h / "SOUL.md").read_text()
                 self.assertNotIn("8644", conf, "the directory is still an MCP server the model calls")
-                self.assertIn("enabled: [laib-directory" + (", laib-nutzung" if usage else "") + ", laib-auftrag]", conf)   # laib-auftrag: Signal is on (ADR 0038)
+                self.assertIn("enabled: [laib-directory, laib-sitzung" + (", laib-nutzung" if usage else "") + ", laib-auftrag]", conf)   # laib-auftrag: Signal is on (ADR 0038)
                 self.assertEqual((h / "plugins/laib-directory/__init__.py").read_text(), (HOOK.parent / "directory_plugin.py").read_text())
                 self.assertIn("name: laib-directory", (h / "plugins/laib-directory/plugin.yaml").read_text())
                 self.assertFalse((h / "plugins/laib-persona").exists())
@@ -127,7 +127,7 @@ class PostDeploy(unittest.TestCase):
                 self.assertEqual("laib-journal" in conf, on, (secrets, conf))
                 self.assertEqual((h / "plugins/laib-journal").exists(), on)
                 if on:
-                    self.assertIn("enabled: [laib-directory, laib-journal, laib-auftrag]", conf)
+                    self.assertIn("enabled: [laib-directory, laib-sitzung, laib-journal, laib-auftrag]", conf)
                     self.assertEqual((h / "plugins/laib-journal/__init__.py").read_text(), (HOOK.parent / "journal_plugin.py").read_text())
                     self.assertIn("name: laib-journal", (h / "plugins/laib-journal/plugin.yaml").read_text())
 
