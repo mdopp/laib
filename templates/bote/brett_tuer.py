@@ -13,7 +13,8 @@ with fixed arguments, and only these routes exist:
                                                         last change is within ERLEDIGT_TAGE (below)
     GET   /api/plugins/kanban/tasks/{id}                a card, its comments, runs, files
     POST  /api/plugins/kanban/tasks                     a new card: title, body, assignee qwen|claude, triage
-                                                        (true: it starts in Besprechung, below)
+                                                        (true: it starts in Besprechung, below), and Hermes'
+                                                        idempotency_key only as inbox-<n> (below)
     PATCH /api/plugins/kanban/tasks/{id}                {"status": "ready"} on a blocked card (unblock) or a
                                                         triage card („Los“); {"status": "triage"} on a ready,
                                                         running or blocked card („Anhalten“); {"body": brief}
@@ -48,6 +49,13 @@ not rewritten under it. „Los“ is triage → ready, the worker's task is the
 brief. „Anhalten“ is back to triage: Hermes ends the run as reclaimed and
 frees the claim; the worker sees its run gone and stops (the Werkstatt's
 arbeiter and Claude lane watch for it), and gives the GPU back.
+
+**Mit der Box besprechen** (laib#1429): an Inbox entry talked through
+on a card. Homes files it with Hermes' own `idempotency_key`
+`inbox-<n>`, so the same entry opens the same card: Hermes returns the
+card that has the key unless it is archived. No other key is taken: the
+key names an Inbox entry and nothing else, and a card's id stays
+Hermes'. The card's decision stays in Laib's Inbox.
 
 **Erledigt** (owner 2026-12-06: the app's „Erledigt (n)“ row was never
 there): the board answers with Hermes' `archived` column too, but only the
@@ -117,6 +125,7 @@ class NewCard(Strict):
     body: Optional[str] = Field(default=None, max_length=20000)
     assignee: Lane = "qwen"
     triage: bool = False
+    idempotency_key: Optional[str] = Field(default=None, pattern=r"^inbox-[1-9][0-9]{0,8}$")
 
 
 class Unblock(Strict):
@@ -177,7 +186,8 @@ def task(task_id: str):
 @app.post(PREFIX + "/tasks")
 def create(card: NewCard):
     return hermes.create_task(hermes.CreateTaskBody(title=card.title, body=card.body, assignee=card.assignee,
-                                                    triage=card.triage), board=BOARD)
+                                                    triage=card.triage, idempotency_key=card.idempotency_key),
+                              board=BOARD)
 
 
 def box_models() -> Optional[list]:

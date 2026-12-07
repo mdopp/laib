@@ -10,9 +10,11 @@ Decisions stay in the ADRs; nothing of the family's goes here (ADR 0032).
   werkstatt-wissen vorschlagen ZEILE [--statt ALT] [--box] [--karte ID]
   werkstatt-wissen streichen ALT [--karte ID]
                                          a proposed change, a comment on the card „Wissen“
-  werkstatt-wissen entscheiden           the owner's „ja 3“ / „nein 3“ / „ja alle“ on that card, applied
+  werkstatt-wissen entscheiden           the owner's answers on that card applied, the next topic asked
   werkstatt-wissen karte                 the standing card „Wissen“ on the board, its text the knowledge
-  werkstatt-wissen aus-claude            Claude's memory entries, once, as proposals
+  werkstatt-wissen aus-claude            Claude's memory entries, once, raw, for the card's worker to order
+  werkstatt-wissen roh                   those raw entries and the rules, for the worker
+  werkstatt-wissen ordnen < datei.json   the worker's ordering: checked, handed to dev's pass
 
 **Nobody writes it silently.** A worker proposes; only `entscheiden` changes
 WISSEN.md, and only for a proposal a comment by „du“ (the owner, through the
@@ -28,8 +30,28 @@ comment on the card (VORSCHLAG), and dev's `entscheiden` (the entrypoint's
 pass every few minutes) checks it again, numbers it and says it there.
 Limits: a worker with a shell could write a comment as „du“ with Hermes'
 CLI; the history shows each change with the comment it came from.
+
+**Asked, not dumped** (owner 2026-12-06 on 55 raw lines in one comment: „das
+ließt sich kein mensch durch“; he wants to be guided, the skill fuehre-mich).
+One question open at a time: one proposal, or a group the worker marked as
+safe together, with a progress line („3 von 25“) and chips in a last line
+`wahl: [...]` (Homes shows them): „Übernehmen“, „Weglassen“, „Ändern …“ (he
+writes the line in his own words), „Später weiter“ (the card keeps its
+place until „weiter“). Each answer is said in one line before the next
+question; at the end, what is now in WISSEN.md. A batch (Claude's memory) is
+not asked raw: the card's own worker (the lane qwen on the household model,
+the existing path) reads it with `roh`, merges, drops what is stale or names
+the family, phrases each line as a short German sentence and hands its
+ordering in with `ordnen`. That is judgement, so it is the worker's; the
+script holds the shape: at most THEMEN topics of ZEILEN lines, every raw
+entry used or dropped exactly once with a reason, no English line, no
+person's data, checked by the worker's `ordnen` and again by dev's pass. The
+ordering travels as an attachment that dev's pass takes off the card, never
+as a comment the owner would read. dev's pass unblocks the card for the
+worker, VERSUCHE times at most, then says so. A „Bearbeiten“ card changes
+the knowledge the same way: `vorschlagen NEU --statt ALT`, `streichen ALT`.
 """
-import argparse, fcntl, json, os, re, subprocess, sys, time, urllib.request
+import argparse, fcntl, json, os, re, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 
 DIR = Path(os.environ.get("WERKSTATT_WISSEN") or "/werkstatt-wissen")
@@ -49,6 +71,20 @@ Was die Werkstatt über den Besitzer und diese Box gelernt hat. Jeder Arbeiter l
 
 ## Was wir über diese Box wissen
 """
+ORDNUNG = "wissen-ordnung.json"   # the worker's ordering, an attachment until dev's pass took it
+NEU = "Neu gelernt"               # the topic of a single proposal from a card
+THEMEN, ZEILEN, LAENGE, VERSUCHE = 5, 5, 160, 3
+# the chips of a question (the skill fuehre-mich: the recommended answer first, „Später weiter“ always)
+EINE = ["Übernehmen", "Weglassen", "Ändern …", "Später weiter"]
+STREICHEN = ["Ja, streichen", "Nein, behalten", "Später weiter"]
+GRUPPE = ["Alle übernehmen", "Einzeln", "Keine", "Später weiter"]
+AENDERN = ["Doch so übernehmen", "Später weiter"]
+# a line is English when these outweigh the German ones (the owner reads German, laib CLAUDE.md)
+EN = frozenset("a no the and or is are be to of for with without not never before after when from that this it its only must "
+               "should wants owner can do does don't on at by as into than them they which how each every first then".split())
+DE = frozenset("der die das und oder ist sind nicht nie niemals mit ohne wenn vor nach nur ein eine einen den dem des zu zum "
+               "zur im auf für sich er du dich dir wird werden immer kein keine erst dann als wie was auch bei von aus über "
+               "jede jeder jedes alles".split())
 # what is the family's, not a working rule: an address, a number, an account
 PRIVAT = [re.compile(p) for p in (r"[\w.+-]+@[\w-]+\.[\w.]+", r"\+\d[\d /-]{7,}", r"\b0\d{3,}[ /-]?\d{4,}", r"\b[A-Z]{2}\d{2}(?: ?\d{4}){4}")]
 
@@ -76,7 +112,9 @@ def anlegen():
 
 
 class Stand:
-    """stand.json under a lock: the open proposals, the next number, how many of the card's comments were read."""
+    """stand.json under a lock: the open proposals, the next number, how many of the card's comments were read;
+    the raw entries waiting for the worker (roh, roh_weg: what the floor dropped, versuche), the one question
+    open (gefragt: its numbers, aendern while the owner rewords), pause („Später weiter“) and the round's counts."""
 
     def __enter__(self):
         anlegen()
@@ -89,6 +127,8 @@ class Stand:
         self.d.setdefault("naechste", 1)
         self.d.setdefault("offen", [])
         self.d.setdefault("gelesen", 0)
+        for k, v in (("roh", []), ("roh_weg", {}), ("versuche", 0), ("gefragt", None), ("runde", {})):
+            self.d.setdefault(k, v)
         return self
 
     def __exit__(self, *exc):
@@ -160,14 +200,22 @@ def hermes(*args, run=subprocess.run):
     return p.stdout
 
 
-def koerper(t, offen):
+def koerper(t, d):
     body = t.split("\n## ", 1)
     wissen = "## " + body[1] if len(body) == 2 else t
     out = ("Das weiß die Werkstatt über dich und diese Box. Jeder Arbeiter liest es, bevor er eine Karte anfängt; "
            "geändert wird nur, was du hier bestätigst.\n\nFrag hier („Was weißt du über mich?“), sag, was nicht mehr "
-           "stimmt („Streich das mit …“), oder antworte auf einen Vorschlag mit „ja 3“, „nein 3“ oder „ja alle“.\n\n" + wissen.strip())
-    if offen:
-        out += "\n\nOffene Vorschläge:\n" + "\n".join(beschreiben(v) for v in offen)
+           "stimmt („Streich das mit …“). Neues fragt die Werkstatt dich unten eins nach dem anderen: tipp die Antwort "
+           "an oder schreib sie.\n\n" + wissen.strip())
+    if d["roh"]:
+        out += ("\n\n%d Einträge aus Claudes Gedächtnis warten darauf, dass ein Arbeiter sie zu wenigen Themen ordnet; "
+                "dann fragt die Werkstatt dich hier eins nach dem anderen.\nFür den Arbeiter: „werkstatt-wissen roh“ zeigt sie "
+                "und die Regeln, „werkstatt-wissen ordnen < datei.json“ gibt die Ordnung ab." % len(d["roh"]))
+    if d["offen"]:
+        n, t = len(d["offen"]), len({v.get("thema") or NEU for v in d["offen"]})
+        out += "\n\nOffen: %d %s in %d %s; %s" % (
+            n, "Vorschlag" if n == 1 else "Vorschläge", t, "Thema" if t == 1 else "Themen",
+            "du hast „Später weiter“ gesagt, „weiter“ setzt fort." if d.get("pause") else "die Werkstatt fragt dich unten eins nach dem anderen.")
     return out
 
 
@@ -210,10 +258,23 @@ def karte(st, hermes=hermes, modell=modell):
             args += ["--model", m]
         task = json.loads(hermes(*args))
         st.d["karte"], st.d["gelesen"] = task["id"], 0
-    body = koerper(text(), st.d["offen"])
+    body = koerper(text(), st.d)
     if task.get("body") != body:
         hermes("edit", task["id"], "--body", body)
     return task["id"]
+
+
+# what someone who listens for the first time cannot follow (owner 2026-12-06, skill fuehre-mich): an issue or card
+# number, a path or a file name, a code name; a line that needs one explains it in words instead
+UNKLAR = re.compile(r"(?:^|[\s(])#\d+|\b[\w-]+#\d+|\bt_[0-9a-f]+\b|\b[\w.-]+/[\w.-]+/[\w./-]+|"
+                    r"\b[\w-]+\.(?:py|go|md|json|ya?ml|sh|txt|kt)\b|\b[a-z]+_[a-z_]+\b|`")
+
+
+def unklar(zeile):
+    """The German reason when a line asked to the owner needs project knowledge to understand, else None."""
+    m = UNKLAR.search(zeile)
+    return m and ("Das versteht nicht jeder, der heute zum ersten Mal zuhört („%s“: eine Nummer, ein Pfad oder ein "
+                  "Name aus dem Code); sag es in Alltagsworten." % m.group(0).strip())
 
 
 def gepruefter(art, zeile, alt, box, quelle):
@@ -224,48 +285,316 @@ def gepruefter(art, zeile, alt, box, quelle):
     for z in (zeile, alt):
         if z is not None and pruefen(z):
             raise ValueError(pruefen(z))
+    if zeile is not None and unklar(zeile):
+        raise ValueError(unklar(zeile))
     if alt is not None and alt not in zeilen(text()):
         raise ValueError("Diese Zeile steht nicht im Wissen: „%s“" % alt)
     return {"art": art, "zeile": zeile if art != "streichen" else None, "alt": alt if art != "neu" else None,
             "box": bool(box), "quelle": str(quelle or "")[:100]}
 
 
-def aufnehmen(st, v, kid, hermes):
-    """v numbered, open and said on the card."""
-    v = dict(v, n=st.d["naechste"], at=int(time.time()))
+def aufnehmen(st, v, thema=NEU, zusammen=False):
+    """v numbered and open under its topic; asked in its turn (fragen). zusammen: its topic may be asked as one group."""
+    v = dict(v, n=st.d["naechste"], at=int(time.time()), thema=thema, zusammen=zusammen)
     st.d["naechste"] += 1
+    st.d["runde"]["gesamt"] = st.d["runde"].get("gesamt", 0) + 1
     st.d["offen"].append(v)
-    hermes("comment", kid, "Vorschlag " + beschreiben(v) + "\nAntworte „ja %d“ oder „nein %d“." % (v["n"], v["n"]), "--author", AUTHOR)
     return v["n"]
 
 
 def vorschlagen(art, zeile=None, alt=None, box=False, quelle="", hermes=hermes):
-    """A proposal: checked, numbered, said on the card; its number. A worker that may not write the
+    """A proposal: checked, numbered, asked on the card in its turn; its number. A worker that may not write the
     repository (laib#1402) posts it as a marked comment for dev's next pass instead: None."""
     v = gepruefter(art, zeile, alt, box, quelle)
     if not schreibt():
-        try:
-            kid = json.loads((DIR / "stand.json").read_text())["karte"]
-        except (OSError, ValueError, KeyError):
-            raise ValueError("Die Karte „Wissen“ gibt es noch nicht; die Werkstatt legt sie beim nächsten Durchgang an.")
-        hermes("comment", kid, VORSCHLAG + json.dumps(v, ensure_ascii=False), "--author", AUTHOR)
+        hermes("comment", worker_karte(), VORSCHLAG + json.dumps(v, ensure_ascii=False), "--author", AUTHOR)
         return None
     with Stand() as st:
-        n = aufnehmen(st, v, karte(st, hermes), hermes)
+        kid = karte(st, hermes)
+        n = aufnehmen(st, v)
+        fragen(st, kid, hermes)
         karte(st, hermes)   # the card's text with it
         return n
 
 
+def worker_karte():
+    try:
+        return json.loads((DIR / "stand.json").read_text())["karte"]
+    except (OSError, ValueError, KeyError):
+        raise ValueError("Die Karte „Wissen“ gibt es noch nicht; die Werkstatt legt sie beim nächsten Durchgang an.")
+
+
+def englisch(zeile):
+    """Whether a line reads as English (laib CLAUDE.md: what the owner reads is German)."""
+    w = [re.sub(r"'s$", "", x) for x in re.findall(r"[a-zäöüß']+", zeile.lower())]
+    en, de = sum(x in EN for x in w), sum(x in DE for x in w) + bool(re.search(r"[äöüß]", zeile.lower()))
+    return en > de
+
+
+def gleich(z):
+    return re.sub(r"\W+", " ", z.lower()).strip()
+
+
+def roh_aufnehmen(st, eintraege):
+    """A batch to be ordered by the card's worker: the floor first (a person's data, no text, a duplicate), deterministic."""
+    bekannt = {gleich(z) for z in zeilen(text())} | {gleich(e["zeile"]) for e in st.d["roh"]}
+    weg = st.d["roh_weg"]
+    for e in eintraege:
+        z = (e.get("zeile") or "").strip()
+        grund = "ohne Text oder mit Daten einer Person" if not z or pruefen(z) else "doppelt" if gleich(z) in bekannt else None
+        if grund:
+            weg[grund] = weg.get(grund, 0) + 1
+            continue
+        bekannt.add(gleich(z))
+        st.d["roh"].append({"r": max((x["r"] for x in st.d["roh"]), default=0) + 1, "zeile": z, "box": bool(e.get("box"))})
+    st.d["versuche"], st.d["aufgegeben"] = 0, False
+
+
+REGELN = """Ordne sie für den Besitzer, der sie auf dem Telefon liest:
+- höchstens %d Themen (etwa „Wie du arbeitest“, „Freigaben und Ablauf“, „Code und Prüfungen“, „Die Box“), je höchstens %d Zeilen;
+- jede Zeile ein kurzer deutscher Satz (höchstens %d Zeichen); Doppeltes und fast Gleiches wird eine Zeile, mit allen Nummern unter "aus";
+- weglassen, mit einem kurzen Grund: was veraltet ist (eine spätere Entscheidung in derselben Liste, oder es steht schon in den Regeln der Werkstatt oder den ADRs), was nur eine alte Sitzung betraf, und alles, was ein Familienmitglied oder seine Daten nennt (ADR 0032, Grund „Daten der Familie“);
+- jede Nummer genau einmal: in einer Zeile oder unter "weggelassen"; "box": true für etwas über die Box, nicht über den Besitzer;
+- "zusammen": true an einem Thema, dessen Zeilen er ohne Bedenken auf einmal übernehmen kann (alle zu einer Sache, keine ändert eine Regel, die er selbst gesetzt hat); sonst fragt die Werkstatt jede Zeile einzeln.
+Gib das ab mit: werkstatt-wissen ordnen < datei.json (es prüft und sagt, was nicht passt), dann beende den Lauf mit kanban_block.
+{"themen": [{"titel": "Wie du arbeitest", "zusammen": false, "zeilen": [{"zeile": "Erst die Entscheidung, dann die Erklärung.", "aus": [12, 30], "box": false}]}],
+ "weggelassen": [{"grund": "veraltet", "aus": [3, 6]}]}""" % (THEMEN, ZEILEN, LAENGE)
+
+
+def roh_text(d):
+    if not d["roh"]:
+        return "Es warten keine rohen Einträge.\n"
+    return "%d Einträge aus Claudes Gedächtnis, roh:\n%s\n\n%s\n" % (
+        len(d["roh"]), "\n".join("%d: %s%s" % (e["r"], e["zeile"], " (Box)" if e["box"] else "") for e in d["roh"]), REGELN)
+
+
+def ordnung_pruefen(o, roh):
+    """The worker's ordering checked against the raw entries: ([(topic, [{zeile, box}], zusammen)], {reason: count}); ValueError
+    with the German reason the worker reads."""
+    if not isinstance(o, dict) or not isinstance(o.get("themen"), list) or not isinstance(o.get("weggelassen", []), list):
+        raise ValueError('Die Ordnung ist ein JSON-Objekt {"themen": [...], "weggelassen": [...]}.')
+    if not 1 <= len(o["themen"]) <= THEMEN:
+        raise ValueError("Es sind %d Themen; erlaubt sind 1 bis %d." % (len(o["themen"]), THEMEN))
+    ids, gesehen, themen, weg = {e["r"] for e in roh}, [], [], {}
+
+    def nummern(x):
+        if not isinstance(x, list) or not x or not all(isinstance(n, int) and not isinstance(n, bool) for n in x):
+            raise ValueError("„aus“ ist eine Liste von Nummern der rohen Einträge.")
+        gesehen.extend(x)
+
+    def satz(z, was, laenge):
+        if not isinstance(z, str) or not z.strip() or len(z) > laenge or "\n" in z:
+            raise ValueError("%s ist eine Zeile, höchstens %d Zeichen: „%s“" % (was, laenge, str(z)[:80]))
+        if pruefen(z) or englisch(z) or unklar(z):
+            raise ValueError(pruefen(z) or ("Das ist nicht deutsch: „%s“" % z[:80] if englisch(z) else unklar(z)))
+        return z.strip()
+    for t in o["themen"]:
+        t = t if isinstance(t, dict) else {}
+        titel, zs = satz(t.get("titel"), "Ein Titel", 40), t.get("zeilen")
+        if not isinstance(zs, list) or not 1 <= len(zs) <= ZEILEN:
+            raise ValueError("Das Thema „%s“ hat 1 bis %d Zeilen." % (titel, ZEILEN))
+        if titel in (x[0] for x in themen):
+            raise ValueError("Das Thema „%s“ steht zweimal da." % titel)
+        out = []
+        for z in zs:
+            z = z if isinstance(z, dict) else {}
+            out.append({"zeile": satz(z.get("zeile"), "Eine Zeile", LAENGE), "box": bool(z.get("box"))})
+            nummern(z.get("aus"))
+        themen.append((titel, out, bool(t.get("zusammen"))))
+    for w in o.get("weggelassen") or []:
+        w = w if isinstance(w, dict) else {}
+        grund = satz(w.get("grund"), "Ein Grund", 60)
+        nummern(w.get("aus"))
+        weg[grund] = weg.get(grund, 0) + len(w["aus"])
+    for name, ns in (("zweimal", {n for n in gesehen if gesehen.count(n) > 1}), ("nirgends", ids - set(gesehen)),
+                     ("ohne rohen Eintrag", set(gesehen) - ids)):
+        if ns:
+            raise ValueError("Diese Nummern stehen %s: %s. Jede Nummer steht genau einmal, in einer Zeile oder unter "
+                             "„weggelassen“." % (name, ", ".join(map(str, sorted(ns)))))
+    return themen, weg
+
+
+def uebernehmen(st, themen, weg):
+    """The ordering: its lines numbered and open by topic, the raw entries gone, one line on what was dropped and why."""
+    if not st.d["offen"]:
+        st.d["naechste"] = 1   # a new round: the owner's numbers start at 1 again
+    anzahl = len(st.d["roh"]) + sum(st.d["roh_weg"].values())
+    for grund, n in st.d["roh_weg"].items():
+        weg[grund] = weg.get(grund, 0) + n
+    for titel, zs, zusammen in themen:
+        for z in zs:
+            aufnehmen(st, {"art": "neu", "zeile": z["zeile"], "alt": None, "box": z["box"], "quelle": ""}, titel, zusammen)
+    st.d["vorspann"] = "Aus Claudes Gedächtnis: %d Einträge, zusammengefasst zu %d Zeilen in %d Themen%s. " \
+        "Was du übernimmst, liest jeder Arbeiter vor jedem Auftrag; was du weglässt, vergisst die Werkstatt." % (
+        anzahl, sum(len(t[1]) for t in themen), len(themen),
+        "; %d weggelassen (%s)" % (sum(weg.values()), ", ".join("%d %s" % (n, g) for g, n in sorted(weg.items(), key=lambda x: -x[1])))
+        if weg else "")
+    st.d["roh"], st.d["roh_weg"], st.d["versuche"] = [], {}, 0
+
+
+def ordnen(o, hermes=hermes):
+    """The worker's ordering: checked here (the worker reads the reason), then an attachment on the card for dev's
+    pass (laib#1402: a worker never writes the repository); dev itself takes it at once."""
+    try:
+        d = json.loads((DIR / "stand.json").read_text())
+    except (OSError, ValueError):
+        d = {}
+    ordnung_pruefen(o, d.get("roh") or [])
+    if not d.get("roh"):
+        raise ValueError("Es warten keine rohen Einträge.")
+    if schreibt():
+        with Stand() as st:
+            kid = karte(st, hermes)
+            uebernehmen(st, *ordnung_pruefen(o, st.d["roh"]))
+            fragen(st, kid, hermes)
+            karte(st, hermes)
+        return "Die Ordnung ist übernommen; die erste Frage steht auf der Karte „Wissen“."
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / ORDNUNG
+        f.write_text(json.dumps(o, ensure_ascii=False))
+        hermes("attach", worker_karte(), str(f), "--name", ORDNUNG, "--author", AUTHOR)
+    return ("Die Ordnung passt und liegt an der Karte; die Werkstatt fragt den Besitzer in ein paar Minuten eins nach "
+            "dem anderen. Beende den Lauf jetzt mit kanban_block.")
+
+
+def abholen(st, kid, hermes):
+    """The worker's ordering from the card's attachments, checked again and taken off the card."""
+    try:
+        atts = json.loads(hermes("attachments", kid, "--json") or "[]")
+    except (RuntimeError, ValueError):
+        return
+    for a in atts if isinstance(atts, list) else []:
+        if not str(a.get("filename") or "").startswith(ORDNUNG.split(".")[0]):
+            continue
+        try:
+            f = Path(str(a.get("stored_path"))).resolve()
+            if Path(BRETT).resolve() not in f.parents or not f.is_file() or f.stat().st_size > 262144:
+                raise ValueError("die Datei liegt nicht im Auftragsbrett")   # a forged path never reads dev's files
+            if st.d["roh"]:
+                uebernehmen(st, *ordnung_pruefen(json.loads(f.read_text()), st.d["roh"]))
+        except (OSError, ValueError) as e:
+            hermes("comment", kid, "Die Ordnung eines Arbeiters passt nicht und ist verworfen: %s" % e, "--author", AUTHOR)
+        hermes("attach-rm", str(a.get("id")))
+
+
+def anstossen(st, task, kid, hermes):
+    """Raw entries wait and the card's worker is not at them: the card back to work, VERSUCHE times, then said once."""
+    if not st.d["roh"] or task.get("status") != "blocked":
+        return
+    if st.d["versuche"] < VERSUCHE:
+        hermes("unblock", kid)
+        st.d["versuche"] += 1
+    elif not st.d.get("aufgegeben"):
+        st.d["aufgegeben"] = True
+        hermes("comment", kid, "Ein Arbeiter hat die %d Einträge aus Claudes Gedächtnis %d-mal nicht zu Themen geordnet; "
+               "sie warten. Schreib „ordnen“, dann versucht er es noch einmal." % (len(st.d["roh"]), VERSUCHE), "--author", AUTHOR)
+
+
+def umordnen(st, kid, hermes):
+    """Open proposals from before the topics: Claude's raw entries go to the worker to be ordered, the rest to NEU."""
+    alt = [v for v in st.d["offen"] if "thema" not in v]
+    if not alt:
+        return
+    roh = [v for v in alt if v["art"] == "neu" and str(v.get("quelle") or "").startswith("Claudes Gedächtnis")]
+    for v in alt:
+        v["thema"] = NEU
+    st.d["offen"] = [v for v in st.d["offen"] if v not in roh]
+    st.d["runde"]["gesamt"] = st.d["runde"].get("gesamt", 0) + len(alt) - len(roh)
+    if roh:
+        roh_aufnehmen(st, roh)
+        hermes("comment", kid, "Die %d Einträge aus Claudes Gedächtnis waren zu viele auf einmal und ihre Nummern gelten "
+               "nicht mehr. Ein Arbeiter fasst sie jetzt zu wenigen Themen zusammen; dann frage ich dich eins nach dem anderen."
+               % len(roh), "--author", AUTHOR)
+
+
+def naechste(offen):
+    """The next question's proposals: the first open one, or its topic's group when the worker marked it safe together."""
+    if not offen:
+        return []
+    vs = [v for v in offen if v.get("thema") == offen[0].get("thema") and v.get("zusammen") and not v.get("einzeln")]
+    return vs[:ZEILEN] if len(vs) > 1 and vs[0] is offen[0] else offen[:1]
+
+
+def kurz(z, n=70):
+    return z if len(z) <= n else z[:n - 1].rstrip() + "…"
+
+
+def wahl(ws):
+    return "wahl: " + json.dumps(ws, ensure_ascii=False)
+
+
+def frage(st, vs):
+    """One question (skill fuehre-mich): where we are and the topic, the question in one sentence, its chips."""
+    r, v = st.d["runde"], vs[0]
+    k = r.get("entschieden", 0) + 1
+    wo = "%s von %d · %s%s" % ("%d" % k if len(vs) == 1 else "%d–%d" % (k, k + len(vs) - 1), r.get("gesamt", len(vs)),
+                               v.get("thema") or NEU, " (aus einem Auftrag)" if v.get("quelle") and len(vs) == 1 else "")
+    if len(vs) > 1:
+        return [wo, "Diese %d zu „%s“ gehören zusammen: soll sich jeder Arbeiter alle merken?" % (len(vs), v["thema"])] + \
+            ["– " + x["zeile"] for x in vs] + [wahl(GRUPPE)]
+    if v["art"] == "streichen":
+        return [wo, "Soll jeder Arbeiter das vergessen: „%s“?" % v["alt"], wahl(STREICHEN)]
+    if v["art"] == "ersetzen":
+        return [wo, "Soll sich jeder Arbeiter künftig „%s“ merken statt „%s“?" % (v["zeile"], kurz(v["alt"])), wahl(EINE)]
+    return [wo, "Soll sich jeder Arbeiter das merken: „%s“?" % v["zeile"], wahl(EINE)]
+
+
+def schluss(t, r):
+    """The end of a round, in at most three lines: what is in WISSEN.md now."""
+    ueber, _, box = t.partition(ABSCHNITTE[True])
+    n, b = len(zeilen(t)), len(zeilen(box))
+    return "Fertig, es ist nichts mehr offen. Im Wissen stehen jetzt %d Zeilen: %d über dich, %d über die Box.\n" \
+           "In dieser Runde: %d übernommen, %d weggelassen." % (n, n - b, b, r.get("dazu", 0), r.get("weg", 0))
+
+
+def fragen(st, kid, hermes, vorweg="", wieder=False):
+    """The one open question on the card (skill fuehre-mich): the next once the last is answered; wieder: the open one
+    again (after „weiter“ or a part of a group answered). vorweg: the line saying what the last answer changed."""
+    offen = {v["n"] for v in st.d["offen"]}
+    g = st.d["gefragt"] or {}
+    rest = [n for n in g.get("nummern", []) if n in offen]
+    sagen = [vorweg] if vorweg else []
+    if st.d.get("pause") or (rest and not wieder):
+        if sagen:
+            hermes("comment", kid, "\n".join(sagen), "--author", AUTHOR)
+        return
+    if not offen:
+        if g:
+            sagen.append(schluss(text(), st.d["runde"]))
+        if sagen:
+            hermes("comment", kid, "\n".join(sagen), "--author", AUTHOR)
+        st.d["gefragt"], st.d["runde"] = None, {}
+        return
+    vs = [v for v in st.d["offen"] if v["n"] in rest] if rest else naechste(st.d["offen"])
+    st.d["gefragt"] = {"nummern": [v["n"] for v in vs]}
+    kopf = sagen + [x for x in (st.d.pop("vorspann", None),) if x]
+    hermes("comment", kid, "\n".join(kopf + frage(st, vs)), "--author", AUTHOR)
+
+
 ENTSCHEIDUNG = re.compile(r"\b(ja|nein)\b[\s,:]*((?:alle\b)|(?:\d+(?:\s*(?:-|bis)\s*\d+)?(?:\s*(?:,|und)\s*\d+(?:\s*(?:-|bis)\s*\d+)?)*))?", re.I)
+UEBERNEHMEN = re.compile(r"^\s*(?:alle\s+|doch\s+so\s+)?übernehmen\s*[.!]?\s*$", re.I)
+WEGLASSEN = re.compile(r"^\s*(?:keine(?:\s+(?:davon|übernehmen))?|weglassen)\s*[.!]?\s*$", re.I)
+EINZELN = re.compile(r"^\s*einzeln\s*[.!]?\s*$", re.I)
+AENDERN_WORT = re.compile(r"^\s*ändern\b\s*…?\s*$", re.I)
+SPAETER = re.compile(r"^\s*später(?:\s+weiter)?\s*[.!]?\s*$", re.I)
+WEITER = re.compile(r"^\s*weiter\s*[.!]?\s*$", re.I)
 
 
-def lesen(nachricht, offen):
-    """{number: True|False} the owner decided in one message; a bare ja/nein only with one open proposal."""
-    nummern, out = [v["n"] for v in offen], {}
+def lesen(nachricht, offen, aktuell=()):
+    """{number: True|False} the owner decided in one message. A chip („Übernehmen“, „Alle übernehmen“, „Weglassen“,
+    „Keine“), a bare ja/nein and „ja alle“ mean the question open (aktuell); with none open, „ja alle“ is every
+    open proposal and a bare ja/nein only the one open proposal; „ja 3, nein 4“ the numbers."""
+    nummern = [v["n"] for v in offen]
+    aktuell = [n for n in aktuell if n in nummern]
+    if WEGLASSEN.match(nachricht):
+        return {n: False for n in aktuell}
+    if UEBERNEHMEN.match(nachricht):
+        return {n: True for n in aktuell}
+    out = {}
     for m in ENTSCHEIDUNG.finditer(nachricht):
         ja, was = m.group(1).lower() == "ja", (m.group(2) or "").lower()
         if was == "alle":
-            gemeint = nummern
+            gemeint = aktuell or nummern
         elif was:
             gemeint = []
             for teil in re.split(r"\s*(?:,|und)\s*", was.strip()):
@@ -273,34 +602,89 @@ def lesen(nachricht, offen):
                 if r:
                     gemeint += range(int(r.group(1)), int(r.group(2) or r.group(1)) + 1)
         else:
-            gemeint = nummern if len(nummern) == 1 else []
+            gemeint = aktuell or (nummern if len(nummern) == 1 else [])
         out.update({n: ja for n in gemeint if n in nummern})
     return out
 
 
+def gesagt_was(st, angenommen, verworfen, passt_nicht, eigen):
+    """What the answers changed, in one line."""
+    if eigen:
+        return "Übernommen in deinen Worten: „%s“." % kurz(eigen)
+    if len(angenommen) == 1 and not verworfen and not passt_nicht:
+        v = st.d["zuletzt"]
+        return "Übernommen: „%s“." % kurz(v["zeile"] or v["alt"])
+    return "; ".join(s for s in (
+        "Übernommen: %d %s" % (len(angenommen), "Zeile" if len(angenommen) == 1 else "Zeilen") if angenommen else "",
+        ("weggelassen: %d" % len(verworfen) if len(verworfen) > 1 or angenommen else "Weggelassen") if verworfen else "",
+        "passt nicht mehr zum Wissen: %d" % len(passt_nicht) if passt_nicht else "") if s) + "."
+
+
+def steuern(st, body, kid, hermes):
+    """The owner's word that moves the questioning, not a decision: „Später weiter“, „weiter“, „Einzeln“, „Ändern …“.
+    True when it was one (wieder: ask the open question again)."""
+    g = st.d["gefragt"] or {}
+    if SPAETER.match(body):
+        st.d["pause"] = True
+        hermes("comment", kid, "Gut, ich warte hier. Schreib „weiter“, dann geht es an derselben Stelle weiter.", "--author", AUTHOR)
+        return True
+    st.d["pause"] = False
+    if WEITER.match(body):
+        st.d["wieder"] = True
+        return True
+    if EINZELN.match(body) and len(g.get("nummern", [])) > 1:
+        for v in st.d["offen"]:
+            v["einzeln"] = v.get("einzeln") or v["n"] in g["nummern"]
+        st.d["gefragt"], st.d["wieder"] = None, False
+        return True
+    if AENDERN_WORT.match(body) and len(g.get("nummern", [])) == 1:
+        g["aendern"] = True
+        hermes("comment", kid, "Wie soll die Zeile heißen? Schreib sie einfach hin.\n" + wahl(AENDERN), "--author", AUTHOR)
+        return True
+    return False
+
+
 def entscheiden(hermes=hermes):
-    """The card's new comments: a worker's proposal numbered (checked again), the owner's answers
-    applied, one commit per accepted proposal. dev's alone (laib#1402)."""
-    angenommen, verworfen, passt_nicht, aufgenommen = [], [], [], []
+    """The card's new comments: a worker's proposal numbered (checked again), the worker's ordering taken, the owner's
+    answers applied, one commit per accepted proposal, then the next question. dev's alone (laib#1402)."""
+    angenommen, verworfen, passt_nicht, aufgenommen, eigen = [], [], [], [], ""
     with Stand() as st:
         kid = karte(st, hermes)
-        comments = json.loads(hermes("show", kid, "--json")).get("comments") or []
+        umordnen(st, kid, hermes)
+        abholen(st, kid, hermes)
+        show = json.loads(hermes("show", kid, "--json"))
+        comments, st.d["wieder"] = show.get("comments") or [], False
         for c in comments[st.d["gelesen"]:]:
-            body = c.get("body") or ""
+            body = (c.get("body") or "").strip()
             if body.startswith(VORSCHLAG) and c.get("author") != OWNER:   # a worker's, checked again here
                 try:
                     w = json.loads(body[len(VORSCHLAG):])
-                    aufgenommen.append(aufnehmen(st, gepruefter(w.get("art"), w.get("zeile"), w.get("alt"), w.get("box"), w.get("quelle")), kid, hermes))
+                    aufgenommen.append(aufnehmen(st, gepruefter(w.get("art"), w.get("zeile"), w.get("alt"), w.get("box"), w.get("quelle"))))
                 except (ValueError, AttributeError) as e:
                     hermes("comment", kid, "Vorschlag eines Arbeiters nicht aufgenommen: %s" % e, "--author", AUTHOR)
                 continue
-            if c.get("author") != OWNER:
+            if c.get("author") != OWNER or steuern(st, body, kid, hermes):
                 continue
-            for n, ja in sorted(lesen(c.get("body") or "", st.d["offen"]).items()):
+            if st.d["roh"] and re.search(r"\bordnen\b", body, re.I):
+                st.d["versuche"], st.d["aufgegeben"] = 0, False
+            g = st.d["gefragt"] or {}
+            aktuell = g.get("nummern", [])
+            entschieden = lesen(body, st.d["offen"], aktuell)
+            if g.get("aendern") and not entschieden and not body.endswith("?"):   # his own words for the line (a question is for the worker)
+                grund = pruefen(body)
+                if grund:
+                    hermes("comment", kid, grund + " Schreib die Zeile noch einmal.\n" + wahl(AENDERN), "--author", AUTHOR)
+                    continue
+                v = next(v for v in st.d["offen"] if v["n"] == aktuell[0])
+                v["zeile"], v["art"], eigen = body, "neu" if v["art"] == "neu" else "ersetzen", body
+                entschieden = {v["n"]: True}
+            for n, ja in sorted(entschieden.items()):
                 v = next(v for v in st.d["offen"] if v["n"] == n)
                 st.d["offen"].remove(v)
+                st.d["runde"]["entschieden"] = st.d["runde"].get("entschieden", 0) + 1
                 if not ja:
                     verworfen.append(n)
+                    st.d["runde"]["weg"] = st.d["runde"].get("weg", 0) + 1
                     continue
                 neu = anwenden(text(), v)
                 if neu is None:
@@ -308,47 +692,42 @@ def entscheiden(hermes=hermes):
                     continue
                 (DIR / "WISSEN.md").write_text(neu)
                 git("add", "WISSEN.md")
-                git("commit", "-qm", "Wissen: Vorschlag %s\n\nJa des Besitzers auf der Karte %s: „%s“" % (beschreiben(v), kid, (c.get("body") or "")[:200]), check=False)
+                git("commit", "-qm", "Wissen: Vorschlag %s\n\nJa des Besitzers auf der Karte %s: „%s“" % (beschreiben(v), kid, body[:200]), check=False)
                 angenommen.append(n)
+                st.d["zuletzt"] = v
+                st.d["runde"]["dazu"] = st.d["runde"].get("dazu", 0) + 1
+            if entschieden and any(n in aktuell for n in entschieden):
+                st.d["wieder"] = True
         st.d["gelesen"] = len(comments)
-        satz = "; ".join(s for s in (
-            "übernommen: " + ", ".join(map(str, angenommen)) if angenommen else "",
-            "verworfen: " + ", ".join(map(str, verworfen)) if verworfen else "",
-            "passt nicht mehr zum Wissen und ist verworfen: " + ", ".join(map(str, passt_nicht)) if passt_nicht else "") if s)
-        if satz:
-            hermes("comment", kid, "Vorschläge " + satz + ".", "--author", AUTHOR)
-        if satz or aufgenommen:
-            karte(st, hermes)
+        satz = gesagt_was(st, angenommen, verworfen, passt_nicht, eigen) if angenommen or verworfen or passt_nicht else ""
+        fragen(st, kid, hermes, vorweg=satz, wieder=st.d.pop("wieder", False))
+        st.d.pop("zuletzt", None)
+        anstossen(st, show.get("task") or {}, kid, hermes)
+        karte(st, hermes)
     return {"angenommen": angenommen, "verworfen": verworfen, "passt_nicht": passt_nicht, "aufgenommen": aufgenommen}
 
 
 def aus_claude(projects=Path.home() / ".claude" / "projects", hermes=hermes):
-    """Claude's memory entries (one truth, laib#1347), once: each entry's description as one proposal,
-    said in one comment. Claude's own memory is off in the Werkstatt (profile.d, the Claude lane)."""
+    """Claude's memory entries (one truth, laib#1347), once: each entry's description, raw, for the card's worker
+    to order into topics (never said raw on the card). Claude's own memory is off in the Werkstatt."""
     with Stand() as st:
         if st.d.get("claude"):
             return []
-        neu, uebersprungen = [], 0
+        eintraege = []
         for f in sorted(projects.glob("*/memory/*.md")):
             if f.name == "MEMORY.md":
                 continue
             m = re.search(r"(?m)^description:\s*\"?(.+?)\"?\s*$", f.read_text(errors="replace"))
-            zeile = m.group(1).strip() if m else ""
-            if not zeile or pruefen(zeile) or zeile in zeilen(text()):
-                uebersprungen += 1
-                continue
-            v = {"n": st.d["naechste"], "art": "neu", "zeile": zeile, "alt": None, "box": "project" in f.name,
-                 "quelle": "Claudes Gedächtnis (%s)" % f.parent.parent.name.strip("-"), "at": int(time.time())}
-            st.d["naechste"] += 1
-            neu.append(v)
-        st.d["offen"] += neu
+            eintraege.append({"zeile": m.group(1).strip() if m else "", "box": "project" in f.name})
+        vorher = len(st.d["roh"])
+        roh_aufnehmen(st, eintraege)
         st.d["claude"] = True
+        neu = [e["r"] for e in st.d["roh"][vorher:]]
         if neu:
             kid = karte(st, hermes)
-            hermes("comment", kid, "Aus Claudes Gedächtnis, damit es nur noch ein Wissen gibt (%d Einträge%s):\n%s\n"
-                   "Antworte „ja alle“, „ja 3, 5-9“ oder „nein 4“." % (len(neu), ", %d ohne Beschreibung oder mit Daten einer Person ausgelassen" % uebersprungen if uebersprungen else "",
-                                                                    "\n".join(beschreiben(v) for v in neu)), "--author", AUTHOR)
-        return [v["n"] for v in neu]
+            hermes("comment", kid, "Aus Claudes Gedächtnis kommen %d Einträge. Ein Arbeiter fasst sie zu wenigen Themen "
+                   "zusammen; dann frage ich dich hier eins nach dem anderen." % len(eintraege), "--author", AUTHOR)
+        return neu
 
 
 def gesagt(n):
@@ -368,7 +747,7 @@ def main(argv):
     p = sub.add_parser("streichen")
     p.add_argument("alt")
     p.add_argument("--karte", default="")
-    for c in ("entscheiden", "karte", "aus-claude"):
+    for c in ("entscheiden", "karte", "aus-claude", "roh", "ordnen"):
         sub.add_parser(c)
     o = a.parse_args(argv)
     try:
@@ -380,6 +759,17 @@ def main(argv):
             gesagt(vorschlagen("streichen", None, o.alt, False, "aus Auftrag " + o.karte if o.karte else ""))
         elif o.cmd == "entscheiden":
             print(json.dumps(entscheiden(), ensure_ascii=False))
+        elif o.cmd == "roh":
+            try:
+                sys.stdout.write(roh_text(json.loads((DIR / "stand.json").read_text())))
+            except (OSError, ValueError):
+                sys.stdout.write("Es warten keine rohen Einträge.\n")
+        elif o.cmd == "ordnen":
+            try:
+                o = json.loads(sys.stdin.read())
+            except ValueError as e:
+                raise ValueError("Das ist kein JSON: %s" % e)
+            print(ordnen(o))
         elif o.cmd == "karte":
             with Stand() as st:
                 print(karte(st))

@@ -312,6 +312,51 @@ class Brett(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_the_wissen_cards_worker_hands_its_ordering_in_through_hermes_own_attachments(self):
+        """werkstatt-wissen against Hermes' CLI: dev unblocks the card for its worker, the worker (scoped to the card,
+        the repository read-only) attaches its ordering, dev's pass reads it from the board's folder, takes it off the
+        card and asks the first question (laib#1347, owner 2026-12-06)"""
+        # Ablauf L-109
+        wissen = load("wissen", HERE / "wissen.py")
+        wissen.DIR, wissen.BRETT, wissen.HERMES = self.d / "wissen", str(self.d / "brett"), str(self.d / "hermes")
+        os.environ.update(MODEL_URL="http://127.0.0.1:1/v1", BRETT_ENV=str(self.d / "none"))
+        with wissen.Stand() as st:
+            kid = wissen.karte(st)
+            wissen.roh_aufnehmen(st, [{"zeile": "Owner wants the decision first"}, {"zeile": "Keep answers short"}])
+        wissen.entscheiden()
+        conn = kbc.connect(board="haus")
+        try:
+            self.assertEqual(kb.get_task(conn, kid).status, "ready", "dev's pass did not send the worker")
+            run = kb.claim_task(conn, kid, ttl_seconds=600).current_run_id
+        finally:
+            conn.close()
+        os.environ.update(HERMES_KANBAN_TASK=kid, HERMES_KANBAN_RUN_ID=str(run))
+        os.chmod(wissen.DIR, 0o555)
+        try:
+            wissen.ordnen({"themen": [{"titel": "Wie du arbeitest", "zeilen": [
+                {"zeile": "Erst die Entscheidung, dann die Erklärung.", "aus": [1]},
+                {"zeile": "Kurze Antworten.", "aus": [2]}]}]})
+        finally:
+            os.chmod(wissen.DIR, 0o755)
+            for k in ("HERMES_KANBAN_TASK", "HERMES_KANBAN_RUN_ID"):
+                os.environ.pop(k)
+        conn = kbc.connect(board="haus")
+        try:
+            [a] = kb.list_attachments(conn, kid)
+            self.assertTrue(a.filename.startswith("wissen-ordnung"), a.filename)
+            self.assertTrue(kb.block_task(conn, kid, reason="Geordnet.", expected_run_id=run))
+        finally:
+            conn.close()
+        wissen.entscheiden()
+        conn = kbc.connect(board="haus")
+        try:
+            self.assertEqual(kb.list_attachments(conn, kid), [], "the ordering stays on the card")
+            last = kb.list_comments(conn, kid)[-1].body
+        finally:
+            conn.close()
+        self.assertIn("1 von 2 · Wie du arbeitest\nSoll sich jeder Arbeiter das merken: „Erst die Entscheidung", last)
+        self.assertTrue(last.endswith('wahl: ["Übernehmen", "Weglassen", "Ändern …", "Später weiter"]'), last)
+
     def test_the_card_carries_its_model_and_a_waiting_run_stays_alive(self):
         # Ablauf L-98: the card's model_override is what the worker waits for; the lane's is written on a card without one
         tid = self.file_card()
