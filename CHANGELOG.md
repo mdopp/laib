@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.62.0](https://github.com/mdopp/laib/compare/v2.61.0...v2.62.0) (2026-12-07)
+
+
+### Features
+
+* **inbox:** a skill of the box's own is one card — its folder and its hand (ADR 0039 §7) ([#1459](https://github.com/mdopp/laib/issues/1459)) ([177519a](https://github.com/mdopp/laib/commit/177519a18cc343fbb0908ae2d2e66a1135c0e7f7))
+* **werkstatt:** Modellausschau, a weekly routine that watches new local models and serving engines ([#1433](https://github.com/mdopp/laib/issues/1433)) ([#1449](https://github.com/mdopp/laib/issues/1449)) ([5e1677a](https://github.com/mdopp/laib/commit/5e1677a80e726813012fe320b9ddc6811532d188))
+
+
+### Bug Fixes
+
+* **bote:** a wish lands once, an admin's as one card; a tool refused three times is not retried ([#1422](https://github.com/mdopp/laib/issues/1422)) ([#1452](https://github.com/mdopp/laib/issues/1452)) ([ebd8a3d](https://github.com/mdopp/laib/commit/ebd8a3d3a62191c814a8dd654a8ea04366479a08))
+
 ## [2.61.0](https://github.com/mdopp/laib/compare/v2.60.0...v2.61.0) (2026-12-07)
 
 
