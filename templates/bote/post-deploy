@@ -283,8 +283,9 @@ tools:
 # Signal conversations run for days, and the box trail went into every call (#502). Hermes compresses
 # once a prompt passes the lower of this and its ratio threshold (75 % of the window below 512K,
 # agent/context_compressor.py). The gateway never runs Hermes' idle compaction (it resets the
-# idle clock each turn), so the count decides. 32000 by default: above the ~14k first prompt plus
-# Hermes' 10k lean tail, so a compressed conversation does not compress again on the next turn.
+# idle clock each turn), so the count decides. 32000 by default: meant to sit above the first prompt plus
+# Hermes' 10k lean tail; measured 2026-12-06 the fixed prompt was ~19k under a 27k trigger, so compression
+# could not shrink anything and latched. laib-sitzung starts such a conversation afresh (#1423).
 compression:
   threshold_tokens: ${COMPACT_TOKENS}
 non_interactive_hard_stop_enabled: true
