@@ -420,6 +420,54 @@ class Brett(unittest.TestCase):
         for model, want in (("qwen3.6-35b-a3b", 131072), ("qwen4-35b-a3b", 32768), ("gemma-4-12b", 32768)):
             self.assertEqual(get_model_context_length(model, url, provider="custom", custom_providers=routes), want, model)
 
+    def test_a_worker_searches_only_the_boxs_searxng_and_never_a_third_partys_api(self):
+        # Ablauf L-114. owner 2026-12-06: the lane qwen searches the web through Frage's SearXNG. Hermes' own web_search
+        # with the profile werkstatt-brett writes, against a fake SearXNG (Frage's /searxng shape); then
+        # SearXNG gone: an error, not the keyless free-tier ring (exa, parallel, firecrawl, keenable)
+        import http.server, threading
+        asked = []
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                asked.append(self.path)
+                body = json.dumps({"query": "q", "results": [{"title": "Quadlet", "url": "https://docs.podman.io/quadlet", "content": "units"}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(body)
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        url = "http://127.0.0.1:%d/searxng" % srv.server_port
+        for k in [k for k in os.environ if k.endswith("_API_KEY") or k in ("SEARXNG_URL", "FIRECRAWL_API_URL")]:
+            del os.environ[k]
+        home = self.brett.einrichten(dict(os.environ, SUCHE_URL=url, MODEL_URL="http://127.0.0.1:1/v1"),
+                                     run=lambda *a, **kw: types.SimpleNamespace(returncode=0), ask=lambda u, k: None,
+                                     lesen=lambda: "")
+        os.environ["HERMES_HOME"] = str(home / "profiles" / "qwen")   # what `hermes -p qwen` makes it
+        from hermes_cli.config import invalidate_env_cache
+        invalidate_env_cache()
+        from toolsets import resolve_toolset
+        from tools import web_tools
+        from tools.web_tools_rescue import _keyless_rescue_enabled
+        from agent.web_search_registry import _keyless_tier_enabled
+        import hermes_yaml as yaml
+        cfg = yaml.safe_load((home / "profiles" / "qwen" / "config.yaml").read_text())
+        tools = [t for ts in cfg["platform_toolsets"]["cli"] for t in resolve_toolset(ts)]
+        self.assertIn("web_search", tools)
+        self.assertNotIn("web_extract", tools, "web_extract has no backend on the box: every one Hermes has is a third party's")
+        self.assertFalse(_keyless_tier_enabled(), "the keyless free-tier ring is on")
+        self.assertFalse(_keyless_rescue_enabled(), "a failed search would be rescued through a third party")
+        got = json.loads(web_tools.web_search_tool("quadlet", 3))
+        self.assertTrue(got["success"], got)
+        self.assertEqual(got["data"]["web"][0]["url"], "https://docs.podman.io/quadlet")
+        self.assertEqual(asked, ["/searxng/search?q=quadlet&format=json&pageno=1"])
+        srv.shutdown()
+        srv.server_close()
+        got = json.loads(web_tools.web_search_tool("quadlet weg", 3))
+        self.assertFalse(got["success"], got)
+        self.assertIn("SearXNG", got["error"])
+
 
 if __name__ == "__main__":
     unittest.main()

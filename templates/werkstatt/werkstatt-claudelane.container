@@ -8,6 +8,9 @@ Environment=WERKSTATT_ROLE=claudelane
 Environment=CLAUDELANE_ENABLED=${CLAUDELANE_ENABLED}
 Environment=CLAUDELANE_MAX_RUN_S=${CLAUDELANE_MAX_RUN_S}
 Environment=HERMES_KANBAN_HOME=/auftragsbrett
+# the same web search as the lane qwen (laib#1400): `werkstatt suche` on the box's SearXNG; Claude Code's
+# own WebSearch and WebFetch are off on every card
+Environment=WERKSTATT_SUCHE_URL=${SUCHE_URL}
 Environment=CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_TOKEN}
 # the workers' hand (#1402, owner 2026-12-06): a card's Claude reads the box and proposes, nothing
 # else. Never the werkstatt hand, which gets a claude token (apply): that is the owner's sessions'

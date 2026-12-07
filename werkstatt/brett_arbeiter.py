@@ -43,7 +43,8 @@ does not do here:
    in it: the worker does not see it) takes a skill away or switches the
    model's thinking for this worker (werkstatt-brett's rahmen_lesen). The
    lane's config is rendered with it before the worker and without it
-   after, so the next card gets the lane as it is.
+   after, so the next card gets the lane as it is. A model test's card has
+   no web search unless its frame says `web: true` (`--web an`, laib#1400).
 6. **A model test card's session.** werkstatt modelltest counts the worker's model calls, tools,
    tokens, served model, compressions, skills opened and thoughts from Hermes' state.db, which is
    arbeiter's (#1407). At the end of a card the model test put up (author `modelltest`) this sums the
@@ -233,6 +234,18 @@ def rahmen(env):
         return ""
 
 
+def ohne_web(frame):
+    """A model test card's frame with the web off unless it says web: true (laib#1400): a run put up before
+    `--web` existed, or with --web aus, is measured as it always was, without a search tool."""
+    try:
+        r = json.loads(frame or "{}")
+    except ValueError:
+        r = {}
+    r = r if isinstance(r, dict) else {}
+    r["web"] = r.get("web") is True
+    return json.dumps(r)
+
+
 def run_worker(argv, env, noch=lambda: True, every=WACHE_S):
     """The worker as a child (not exec: the lease and the end come after it); SIGTERM goes on to it. While it
     runs, noch() says whether the run is still this one's; once not („Anhalten“) the worker is stopped."""
@@ -319,6 +332,10 @@ class Karte:
         """A card Homes' „Ausprobieren“ filed (laib ADR 0039 §6): the Bote's door keeps metadata.probe as Hermes'
         tenant "probe"; its worker runs with LAIB_PROBE, so every proposal it files is a Probe."""
         return self._with(lambda conn: getattr(self.kb.get_task(conn, self.id), "tenant", None) == PROBE)
+
+    def modelltest(self):
+        """A card werkstatt modelltest put up (its author): it works without the web unless its frame says web: true."""
+        return self._with(lambda conn: getattr(self.kb.get_task(conn, self.id), "created_by", None) == MODELLTEST)
 
     def noch(self):
         """Is the run still this one's (not „Anhalten“, not taken back by Hermes)?"""
@@ -444,6 +461,8 @@ def main(argv, env=os.environ):
     os.close(fd)
     code = 1
     frame = rahmen(env)
+    if karte.modelltest():
+        frame = ohne_web(frame)
     try:
         profil(dict(env, BRETT_RAHMEN=frame) if frame else env)
         code = run_worker(hermes_argv() + with_model(argv, model), worker_env(env, datei, karte.probe()), karte.noch)

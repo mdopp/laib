@@ -358,13 +358,30 @@ func note(a *proposal.Anchor, v string) {
 var Present func(ctx context.Context, env *cli.Env, st *state.State, finding string) bool
 
 // Anchor stores what a proposal answers (#544). A proposal that rests on an
-// outside source is class human: what the web says, a person checks.
+// outside source is class human: what the web says, a person checks; so is
+// every proposal of an Auftragsbrett worker (fromWorker, #1400).
 func Anchor(inbox string, p *proposal.Proposal, a proposal.Anchor) error {
-	if a.Finding == "" && a.Evidence == "" && a.Undo == "" && a.Wish == "" && len(a.Sources) == 0 && len(a.Notes) == 0 && len(p.WartetAuf) == 0 {
+	if !fromWorker(p) && a.Finding == "" && a.Evidence == "" && a.Undo == "" && a.Wish == "" && len(a.Sources) == 0 && len(a.Notes) == 0 && len(p.WartetAuf) == 0 {
 		return nil
 	}
 	p.Anchored(a)
 	return proposal.Save(inbox, p)
+}
+
+// fromWorker: what an Auftragsbrett worker proposes (#1402, #1400) is a
+// person's to decide, whatever its class: the worker reads cards, repos and
+// the web, so a page it read may have written the proposal. Never the dial
+// (Auto is never true for human), never another hand's approval.
+// It says whether p was one; Anchor saves it.
+func fromWorker(p *proposal.Proposal) bool {
+	if proposal.Hand(p.Actor) != "arbeiter" {
+		return false
+	}
+	if p.Class != "human" {
+		p.Class = "human"
+		p.Reasons = append(p.Reasons, "von einem Arbeiter des Auftragsbretts, der Karten, Repos und das Netz liest: nur ein Mensch gibt ihn frei")
+	}
+	return true
 }
 
 func reasonsSuffix(p *proposal.Proposal) string {

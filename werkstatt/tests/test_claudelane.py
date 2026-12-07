@@ -553,6 +553,37 @@ class NotOnFamilyData(Board):
         self.assertIsNone(lane.verbrauch({"type": "result", "modelUsage": {"x": {"contextWindow": 1}}}), "no counts became 0")
         self.assertIsNone(lane.verbrauch(None))
 
+    def test_the_lane_searches_the_boxs_searxng_and_never_with_claude_codes_own_web(self):
+        # Ablauf L-114. laib#1400: the same search as the lane qwen, `werkstatt suche` on the box's SearXNG;
+        # Claude Code's WebSearch (a third party's search) and WebFetch (whole pages) are off on every card, also
+        # in bypass. A model test's card gets the search only with web: true in its frame (--web an); without
+        # SearXNG no card gets it; the run records what it had.
+        self.cfg["suche"] = "http://host.containers.internal:8710/searxng"
+        karten = self.dir / "modelltest" / "karten" / "lauf"
+        for stamm, rahmen in (("an", {"web": True}), ("aus", {"web": False}), ("alt", None), ("komisch", {"web": "ja"})):
+            (karten / stamm).mkdir(parents=True)
+            if rahmen is not None:
+                (karten / f"{stamm}.rahmen.json").write_text(json.dumps(rahmen))
+        for tid, path, web in (("t_1", None, True), ("t_2", karten / "an", True), ("t_3", karten / "aus", False),
+                               ("t_4", karten / "alt", False), ("t_5", karten / "komisch", False)):
+            self.card(tid, **({"kind": "dir", "path": str(path)} if path else {}))
+            self.assertEqual(lane.tick(self.cfg), "fertig", tid)
+            call = self.claude_calls()[-1]
+            argv = call["argv"]
+            verboten = argv[argv.index("--disallowedTools") + 1:]
+            self.assertEqual(verboten[:2], ["WebSearch", "WebFetch"], tid)
+            self.assertEqual("Bash(werkstatt suche:*)" in argv[argv.index("--allowedTools"):argv.index("--disallowedTools")], web, tid)
+            self.assertEqual("Bash(werkstatt suche:*)" in verboten[:3], not web, tid)
+            self.assertEqual("WERKSTATT_SUCHE_URL" in call["env"], web, tid)
+            self.assertIs(self.runs(tid)[0]["metadata"]["web"], web, tid)
+        self.cfg["bypass"] = True
+        argv = lane.claude_argv(self.cfg, "s-1", False, None, web=True)
+        self.assertIn("--dangerously-skip-permissions", argv)
+        self.assertEqual(argv[argv.index("--disallowedTools") + 1:argv.index("--disallowedTools") + 3], ["WebSearch", "WebFetch"])
+        self.cfg["suche"] = ""
+        self.assertFalse(lane.rahmen_web(self.cfg, str(karten / "an")), "a search without SearXNG")
+        self.assertFalse(lane.rahmen_web(self.cfg, ""))
+
     def test_a_model_test_folder_the_lane_does_not_see_is_refused_before_the_claim(self):
         # field bug 2026-12-06: the lane had no /workspace; the claim made an empty folder in its own layer and
         # Claude worked there, beside the card's files. A folder outside the board must already be there.

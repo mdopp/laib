@@ -175,6 +175,7 @@ flowchart TB
   t_stimme -.-> t_home_assistant
   t_vaultwarden --> t_auth
   t_werkstatt ==>|Tür| laib
+  t_werkstatt -.-> t_frage
 ```
 
 ### Security in short
