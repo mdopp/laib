@@ -22,6 +22,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -42,6 +43,7 @@ import (
 // Routine is one SKILL.md, read and checked.
 type Routine struct {
 	Name, Titel, Zeit, Lane, Text, Quelle string
+	Skript                                string // an image routine's run.py (laib#1433), never a box routine's
 	t                                     trigger.T
 }
 
@@ -124,7 +126,9 @@ func Step(now time.Time, rs []Routine, last map[string]time.Time, lay func(Routi
 			continue
 		}
 		last[r.Name] = now
-		karten = append(karten, id)
+		if id != "" { // a script found nothing worth a card
+			karten = append(karten, id)
+		}
 	}
 	return karten, fehler
 }
@@ -138,17 +142,22 @@ func Key(r Routine, slot time.Time) string {
 // state (state is the command, "" without the box); the box's win.
 func Load(dir string, state func(args ...string) ([]byte, error)) ([]Routine, []string) {
 	by, probleme := map[string]Routine{}, []string{}
-	add := func(name, quelle string, b []byte) {
+	add := func(name, quelle, skript string, b []byte) {
 		if r, err := Parse(name, quelle, b); err != nil {
 			probleme = append(probleme, fmt.Sprintf("%s (%s): %v", name, quelle, err))
 		} else {
+			r.Skript = skript
 			by[name] = r
 		}
 	}
 	files, _ := filepath.Glob(filepath.Join(dir, "*", "SKILL.md"))
 	for _, f := range files {
 		if b, err := os.ReadFile(f); err == nil {
-			add(filepath.Base(filepath.Dir(f)), "werkstatt", b)
+			skript := filepath.Join(filepath.Dir(f), "run.py")
+			if _, err := os.Stat(skript); err != nil {
+				skript = ""
+			}
+			add(filepath.Base(filepath.Dir(f)), "werkstatt", skript, b)
 		}
 	}
 	if state != nil {
@@ -176,7 +185,7 @@ func Load(dir string, state func(args ...string) ([]byte, error)) ([]Routine, []
 				probleme = append(probleme, parts[1]+" (box): nicht lesbar: "+firstLine(err.Error()))
 				continue
 			}
-			add(parts[1], "box", []byte(f.Content))
+			add(parts[1], "box", "", []byte(f.Content)) // a box routine brings no script (ADR 0039 §4)
 		}
 	}
 	out := make([]Routine, 0, len(by))
@@ -209,6 +218,9 @@ func run(env []string, name string, args ...string) ([]byte, error) {
 // command, as werkstatt-laib-pruefung does; the card's id.
 func Hermes(hermes, brett string) func(Routine, time.Time) (string, error) {
 	return func(r Routine, slot time.Time) (string, error) {
+		if r.Skript != "" {
+			return Skript(r, slot, brett)
+		}
 		out, err := run([]string{"HERMES_KANBAN_HOME=" + brett}, hermes, "kanban", "--board", "haus", "create", r.Titel, "--body", r.Text,
 			"--assignee", r.Lane, "--idempotency-key", Key(r, slot), "--created-by", "werkstatt", "--json")
 		var task struct {
@@ -219,6 +231,32 @@ func Hermes(hermes, brett string) func(Routine, time.Time) (string, error) {
 		}
 		return fmt.Sprint(task.ID), err
 	}
+}
+
+// Python runs a routine's script; a variable for the tests.
+var Python = "python3"
+
+// Skript runs an image routine's run.py instead of laying its card
+// (laib#1433): the script does the fixed steps and lays the card itself,
+// under this slot's key and the routine's lane, or only notes that nothing
+// is new (its card is then ""). At most twenty minutes; a failure keeps the
+// slot for the next pass, as a failed card does.
+func Skript(r Routine, slot time.Time, brett string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, Python, "-I", r.Skript)
+	cmd.Dir = filepath.Dir(r.Skript)
+	cmd.Env = append(os.Environ(), "LAIB_SESSION=routine-"+r.Name, "ROUTINE_KEY="+Key(r, slot), "ROUTINE_LANE="+r.Lane, "HERMES_KANBAN_HOME="+brett)
+	var errb bytes.Buffer
+	cmd.Stderr = &errb
+	out, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("%s: %v %s", filepath.Base(r.Skript), err, firstLine(errb.String()))
+	}
+	var res struct {
+		Karte string `json:"karte"`
+	}
+	return res.Karte, json.Unmarshal(out, &res)
 }
 
 func main() {

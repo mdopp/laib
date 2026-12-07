@@ -135,6 +135,8 @@ COPY boxcheck.py /usr/local/bin/werkstatt-boxcheck
 COPY docprobe.py /usr/local/bin/werkstatt-docprobe
 # the routines' runner (ADR 0039 §5), built from this repo before the image (go build -o werkstatt/werkstatt-routinen ./werkstatt/routinen)
 COPY werkstatt-routinen /usr/local/bin/werkstatt-routinen
+# the image's own routines (laib#1433: the Modellausschau, with its run.py and its quellen.json)
+COPY routinen/eingebaut /opt/werkstatt/routinen
 COPY tmux.conf /etc/tmux.conf
 # pi in the browser (#384): pi-web-ui with the Werkstatt's provider, guide and hand
 COPY piweb.sh /usr/local/bin/werkstatt-pi-web

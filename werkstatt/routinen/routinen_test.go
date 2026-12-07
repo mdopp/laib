@@ -189,3 +189,59 @@ func TestHermesIsAskedForOneCard(t *testing.T) {
 		t.Errorf("hermes got\n%s\nwant\n%s", b, want)
 	}
 }
+
+// laib#1433: an image routine with a run.py runs it instead of laying the
+// card; the script gets the slot's key, the lane and its own Laib session,
+// lays the card itself or only notes. A box routine never runs a script.
+func TestAScriptRoutineRunsItsScript(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "ausschau"), 0o755)
+	os.WriteFile(filepath.Join(dir, "ausschau", "SKILL.md"), []byte(md("ausschau", "0 7 * * 1", "")), 0o644)
+	env := filepath.Join(dir, "env")
+	os.WriteFile(filepath.Join(dir, "ausschau", "run.py"), []byte("import os, json\nopen("+strconvQuote(env)+", 'w').write(os.environ['ROUTINE_KEY'] + ' ' + os.environ['ROUTINE_LANE'] + ' ' + os.environ['LAIB_SESSION'])\nprint(json.dumps({'karte': 't_9'}))\n"), 0o644)
+	state := func(args ...string) ([]byte, error) {
+		if len(args) == 0 {
+			return json.Marshal([]string{"routinen/rasen/SKILL.md"})
+		}
+		return json.Marshal(map[string]string{"content": md("rasen", "0 10 * * 6", "")})
+	}
+	rs, probleme := Load(dir, state)
+	if len(probleme) != 0 || len(rs) != 2 || rs[0].Skript == "" || rs[1].Skript != "" {
+		t.Fatalf("%+v %v", rs, probleme)
+	}
+	id, err := Hermes("/nicht/da", "/brett")(rs[0], at("2026-12-14 07:00"))
+	if err != nil || id != "t_9" {
+		t.Fatalf("%q %v", id, err)
+	}
+	if b, _ := os.ReadFile(env); string(b) != "routine:ausschau:2026-12-14T06:00Z claude routine-ausschau" {
+		t.Errorf("the script saw %q", b)
+	}
+	// nothing worth a card: the run counts, no card is named
+	os.WriteFile(filepath.Join(dir, "ausschau", "run.py"), []byte("print('{\"karte\": \"\"}')\n"), 0o644)
+	last := map[string]time.Time{"ausschau": at("2026-12-07 07:05")}
+	karten, fehler := Step(at("2026-12-14 07:02"), rs[:1], last, Hermes("/nicht/da", "/brett"))
+	if len(karten) != 0 || len(fehler) != 0 || !last["ausschau"].Equal(at("2026-12-14 07:02")) {
+		t.Errorf("karten %v fehler %v last %v", karten, fehler, last)
+	}
+	// a failing script keeps its slot
+	os.WriteFile(filepath.Join(dir, "ausschau", "run.py"), []byte("import sys\nsys.exit('kaputt')\n"), 0o644)
+	last = map[string]time.Time{"ausschau": at("2026-12-07 07:05")}
+	if _, fehler := Step(at("2026-12-14 07:02"), rs[:1], last, Hermes("/nicht/da", "/brett")); len(fehler) != 1 || !last["ausschau"].Equal(at("2026-12-07 07:05")) {
+		t.Errorf("fehler %v last %v", fehler, last)
+	}
+}
+
+func strconvQuote(s string) string { b, _ := json.Marshal(s); return string(b) }
+
+// The routines the image ships parse, and the Modellausschau runs its script (laib#1433).
+func TestTheImagesRoutinesParse(t *testing.T) {
+	rs, probleme := Load("eingebaut", nil)
+	if len(probleme) != 0 || len(rs) == 0 {
+		t.Fatalf("%v %v", rs, probleme)
+	}
+	for _, r := range rs {
+		if r.Name == "modellausschau" && (r.Zeit != "0 7 * * 1" || r.Skript == "" || r.Lane != "claude") {
+			t.Errorf("%+v", r)
+		}
+	}
+}

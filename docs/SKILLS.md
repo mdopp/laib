@@ -99,3 +99,17 @@ read and whether it is a real error) or in the scripts' door,
 `skills/laibskill.py` (the channel, `when`, `hm`, `field`). A second file
 in a skill's folder is a warning sign that its theme is two; `scripts/loc.sh`
 warns on it and fails a file over 230 lines.
+
+## The Werkstatt's routines
+
+A routine of the Werkstatt (ADR 0039 §5) has the same form — a folder
+with a `SKILL.md`, its time in `metadata.trigger` — but Laib does not run
+it: `werkstatt-routinen` (`werkstatt/routinen/`) lays its card when its
+time has come. An image routine may bring a `run.py` (laib#1433): the
+runner then runs it instead, with the slot's key and the lane, and the
+script lays the card itself or only notes; a box routine brings none.
+The image's own routines live in `werkstatt/routinen/eingebaut/`.
+
+| Trigger | Routine | Produces | Read by |
+|---|---|---|---|
+| `0 7 * * 1` (Monday 07:00, the box's zone) | `modellausschau` (laib#1433) | only when a new model of the box's families or an engine release with MTP or Ada support fits the GPU: one card „Modellausschau KW …“ for the Claude lane (hand arbeiter), which ranks model+engine pairs and asks „Mit ‚Modell prüfen‘ testen“ / „Beobachten“ / „Nicht interessant“; otherwise a `watch` note. It fetches only what its `quellen.json` lists | the owner on the Auftragsbrett; the journal |

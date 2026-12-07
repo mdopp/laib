@@ -87,6 +87,14 @@ No podman: images are built by the repo's CI and published to ghcr.
   `modell-pruefen` (fit, the owner's yes on the preset, the tests, the
   report). A model that is not the household's holds the GPU lease and
   slows the voice while it runs.
+- **Which new models and engines are worth a look:** the routine
+  `modellausschau` (Mondays 07:00, `werkstatt-routinen`) lays at most one
+  card a week, „Modellausschau KW …“, only when a new model of the box's
+  families or an engine release with MTP or Ada support fits the GPU; its
+  facts (`fakten.json`, the fit marked geschätzt) and the model cards hang
+  on the card. You judge and write; you never download or propose. The
+  sources it may fetch are its `quellen.json`
+  (`/opt/werkstatt/routinen/modellausschau/`); a new one is a line there.
 - **How to check, measure and ask:** the skills in
   `/opt/werkstatt/guide/skills/` (pi and Claude Code load them by their
   description): a probe that cannot fail, a deployment you have looked at,
