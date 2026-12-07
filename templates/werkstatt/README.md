@@ -365,6 +365,20 @@ holds the two equal), installed from the git tag into `/opt/hermes`.
   or with one issue per finding and a block. The first pass only
   remembers what exists (`~/.local/state/werkstatt/laib-pruefung.json`).
   The cards wait in `ready` while `CLAUDELANE_ENABLED` is false.
+- **The routines (ADR 0039 §5).** Every pass of the five-minute loop runs
+  `werkstatt-routinen` (Go, `werkstatt/routinen`, built from this repo
+  into the image): a routine is a folder with a `SKILL.md` whose
+  `metadata.trigger` is a cron time on the box's clock (`WERKSTATT_TZ`,
+  the box's zone); when it has come since the last run, one card for its
+  lane (`metadata.lane`, `claude` by default) with the description as the
+  title and the body as the text, keyed `routine:<name>:<slot>` so a pass
+  that died halfway files nothing twice; at most every ten minutes, a
+  routine seen first waits for its next time, no model decides. Sources:
+  the image's `/opt/werkstatt/routinen/<name>/SKILL.md` (none yet) and the
+  box's `routinen/<name>/SKILL.md` in the state repo, read with `laib state`,
+  which wins by name; the box's enter only by a proposal the owner approves
+  (`docs/STATE.md`). Its memory: `~/.local/state/werkstatt/routinen.json`.
+  Laib runs no routine and holds no client of the Auftragsbrett.
 
 Unverified until it runs on the box: the image build (CI builds it),
 Qwen 4 under the lease, a worker's real run to complete or block on the

@@ -2,7 +2,7 @@ name: werkstatt-image
 on:
   push:
     branches: [main]
-    paths: ["werkstatt/**"]
+    paths: ["werkstatt/**", "trigger/**"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,6 +32,12 @@ jobs:
           [ -n "$tag" ] || { echo "no release among the last ten has laib-linux-amd64 and SHA256SUMS"; exit 1; }
           echo "the Werkstatt gets laib $tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      # the Werkstatt's routines' runner (ADR 0039 §5): Go from this repo with the leaf trigger, the
+      # one parser of a Pflicht's time; the image copies the binary (the build context is werkstatt/)
+      - run: CGO_ENABLED=0 go build -ldflags "-s -w" -o werkstatt/werkstatt-routinen ./werkstatt/routinen
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:

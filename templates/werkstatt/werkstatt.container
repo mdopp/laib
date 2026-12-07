@@ -23,6 +23,8 @@ Environment=MODEL_KEY=${MODEL_KEY}
 # workers (the lane qwen) take the GPU lease as the holder werkstatt for BRETT_PRESET
 Environment=MODEL_LEASE=${MODEL_LEASE}
 Environment=BRETT_PRESET=${BRETT_PRESET}
+# the box's zone for the routines' times (ADR 0039 §5); the sessions keep their own
+Environment=WERKSTATT_TZ=${TZ}
 Environment=HERMES_KANBAN_HOME=/auftragsbrett
 Environment=HERMES_KANBAN_BOARD=haus
 # the workers' hand (#1402): the lane qwen runs as arbeiter and reaches Laib only with this token

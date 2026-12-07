@@ -18,6 +18,7 @@ services/
     rendered/         written only by laib: the files as they are on the box
 skills/<name>/skill.yml  an Operator skill added or replaced on this box (ADR 0023, #839)
 skills/<name>/SKILL.md   or a Pflicht in the Agent Skills form, its time in metadata.trigger (ADR 0039)
+routinen/<name>/SKILL.md a Werkstatt routine: at its time one card on the Auftragsbrett (ADR 0039 §5)
 wishes/<time>.md      an Operator's wish, added by its proposal; approving it files the intake issue (#270)
                       and its status under a `---` trailer (status: offen|erledigt|verworfen, grund, am, von),
                       kept by `laib wish status`, one commit each; no trailer is offen (#978)
@@ -352,6 +353,36 @@ more by its `RULES` (`tools`, `limits`, `updates`, `modell`, `output`,
 `context`, `lessons`, as `skill.yml`'s fields were), a second fence in the
 Operator. Adding one or changing it is class `human`; the card names its
 time, before and after (Ablauf L-108).
+
+## routinen/<name>/SKILL.md (optional) — a Werkstatt routine (ADR 0039 §5)
+
+A routine the owner gives the Werkstatt: at its time it lays one card on
+the Auftragsbrett, the card's title the `description`, its text the body.
+The same Agent Skills form and the same parser of the time as a Pflicht's
+(the leaf `trigger/`), but only a cron time (`takt` and events are the
+Operator's), and one more `metadata` key, `lane` (`claude`, the default, or
+`qwen`):
+
+```yaml
+---
+name: gartenblick
+description: Wochenblick auf den Garten
+metadata:
+  trigger: "0 10 * * 6"     # Saturdays 10:00 on the box's clock, at most every 10 minutes
+  lane: claude
+---
+Schau, was im Garten diese Woche ansteht, und schreib es auf die Karte.
+```
+
+Laib does not run it: it only keeps the file. Adding or changing one is class
+`human` in the review, and the card names its time like a Pflicht's („gibt
+der Werkstatt die Routine gartenblick, Zeit „0 10 * * 6““, L-112). The
+Werkstatt reads the folder with `laib state` on every pass of its
+five-minute loop (`werkstatt-routinen`, `templates/werkstatt/README.md`),
+lays the card when the time has come since the routine's last run (one per
+slot, by an idempotency key), and keeps each routine's last run in its own
+home; a routine seen for the first time waits for its next time. A file it
+cannot accept is skipped with its reason in the pass's output.
 
 ## services/<name>/laib.yml
 

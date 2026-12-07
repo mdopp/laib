@@ -640,3 +640,8 @@ Wenn jemand dem Boten nach 4 Uhr zum ersten Mal schreibt, nach sechs Stunden Pau
 Dann beantwortet der Bote die Nachricht in einem neuen Gespräch: was er sich gemerkt hat, bleibt, das alte Gespräch liegt beendet in seiner Datenbank.
 Und konnte Hermes nicht mehr verdichten, steht im Journal eine Zeile mit dem Login der Person, ohne ihre Worte.
 Und „/new“ beginnt jederzeit ein neues Gespräch.
+
+### L-112 Eine Routine der Werkstatt legt zu ihrer Zeit genau eine Karte aufs Auftragsbrett
+Wenn der Owner der Werkstatt eine Routine gibt („jeden Samstag um 10 Uhr: schau in den Garten“, ADR 0039),
+Dann liegt dafür zuerst eine Karte in der Inbox, die die Zeit nennt: „gibt der Werkstatt die Routine gartenblick, Zeit „0 10 * * 6““, und erst sein Ja legt sie in den Zustand der Box.
+Und danach liegt zu jeder dieser Zeiten genau eine Karte auf dem Auftragsbrett, auch wenn die Werkstatt dazwischen neu startet; öfter als alle zehn Minuten nie, und kein Modell entscheidet, wann.
