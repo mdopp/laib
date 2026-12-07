@@ -99,7 +99,7 @@ def tokens_text(v: dict) -> str:
     return t + (f" ({v['n_tokens']} von {v['n']} gemessen)" if v["n_tokens"] < v["n"] else "")
 
 
-KOPF = ["Modell", "Modus", "Denken", "Skill", "Tokens je Aufgabe (Ø ± Streuung)", "davon Antwort Ø", "davon Denken Ø",
+KOPF = ["Modell", "Modus", "Denken", "Skill", "Web", "Tokens je Aufgabe (Ø ± Streuung)", "davon Antwort Ø", "davon Denken Ø",
         "Tokens je Punkt", "Prefill tok/s", "Decode tok/s", "Züge Ø", "Minuten"]
 
 

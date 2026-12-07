@@ -18,7 +18,8 @@ from pathlib import Path
 GEHEIM = re.compile(r"modelltest/(suiten|pruefen|modelltest\.py|laeufe|antworten)|/opt/werkstatt/modelltest|modell-vergleich")
 
 ZAHLEN = ("gedacht", "zuege", "werkzeuge", "verdichtet")             # whole numbers, never None
-KANN_LEER = ("max_zuege", "arbeit_s")                                 # a number or None
+KANN_LEER = ("max_zuege", "arbeit_s", "websuchen")                    # a number or None (websuchen: before laib#1400 not counted)
+JA_NEIN = ("web",)                                                    # true, false or None: the worker had the web search
 TEXTE = ("served", "blick")                                           # a short text or None
 
 
@@ -61,7 +62,7 @@ def _auszug(db_pfad: Path, sid) -> dict:
             "tokens": {"prompt": sum(r["input_tokens"] or 0 for r in s), "antwort": sum(r["output_tokens"] or 0 for r in s),
                        "denken": denk_tokens(s, gedacht), "cache": spalte(s, "cache_read_tokens")},
             "served": s[0]["model"], "max_zuege": cfg.get("max_iterations") if isinstance(cfg, dict) else None,
-            "verdichtet": len(s) - 1,
+            "verdichtet": len(s) - 1, "websuchen": aufrufe(msgs, "web_search"),
             "arbeit_s": round(max(r["ended_at"] or r["started_at"] for r in s) - s[0]["started_at"], 1),
             "blick": m.group(0) if m else None}
 
@@ -81,6 +82,19 @@ def denk_tokens(s: list[dict], gedacht: int) -> int | None:
     if n:
         return n
     return 0 if gedacht == 0 else None
+
+
+def aufrufe(msgs: list[dict], name: str) -> int:
+    """how often the worker called the tool name"""
+    n = 0
+    for r in msgs:
+        try:
+            calls = json.loads(r["tool_calls"] or "[]")
+        except ValueError:
+            calls = []
+        n += sum(1 for c in calls if isinstance(calls, list) and isinstance(c, dict) and isinstance(c.get("function"), dict)
+                 and c["function"].get("name") == name)
+    return n
 
 
 def skills(msgs: list[dict]) -> list[str]:
@@ -115,14 +129,18 @@ def gelesen(a) -> tuple[dict, str | None]:
     gut = (all(ganz(a.get(k)) for k in ZAHLEN)
            and all(a.get(k) is None or ganz(a[k]) or isinstance(a[k], float) for k in KANN_LEER)
            and all(a.get(k) is None or isinstance(a[k], str) for k in TEXTE)
+           and all(a.get(k) is None or isinstance(a[k], bool) for k in JA_NEIN)
            and isinstance(a.get("skills_gelesen"), list) and all(isinstance(x, str) for x in a["skills_gelesen"])
            and isinstance(tok, dict) and ganz(tok.get("prompt")) and ganz(tok.get("antwort"))
            and all(tok.get(k) is None or ganz(tok[k]) for k in ("denken", "cache")))
     if not gut:
         return {}, "die Zusammenfassung der Sitzung auf dem Lauf hat nicht die erwartete Form"
-    out = {k: a.get(k) for k in ZAHLEN + KANN_LEER + TEXTE}
+    out = {k: a.get(k) for k in ZAHLEN + KANN_LEER + TEXTE + JA_NEIN}
     out.update(skills_gelesen=[x[:100] for x in a["skills_gelesen"]][:50], tokens={"prompt": tok["prompt"], "antwort": tok["antwort"],
                                                                               "denken": tok.get("denken"), "cache": tok.get("cache")})
     for k in TEXTE:
         out[k] = out[k][:200] if out[k] else out[k]
+    for k in JA_NEIN:   # said only by a lane that knows it (the worker's run, not the session)
+        if out[k] is None:
+            del out[k]
     return out, None

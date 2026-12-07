@@ -248,7 +248,10 @@ class Base(unittest.TestCase):
         # never the box's board: a test that reached /auftragsbrett would put cards before the real lanes
         os.environ.update(WERKSTATT_MODELLTEST_DIR=self.dir, WERKSTATT_MODELLTEST_RICHTER=f"{sys.executable} {self.stub}",
                           RICHTER_LOG=str(Path(self.dir) / "richter.log"), HERMES_KANBAN_HOME=str(Path(self.dir) / "kein-brett"))
-        self.out = []
+        self.out, self.gesucht = [], []
+        self.suche_echt = mt.suche_pruefen   # the box's search is asked before a run with the web; here it answers
+        mt.suche_pruefen = lambda env: self.gesucht.append(env.get("SUCHE_URL"))
+        self.addCleanup(setattr, mt, "suche_pruefen", self.suche_echt)
 
     def tearDown(self):
         for k in ("WERKSTATT_MODELLTEST_DIR", "WERKSTATT_MODELLTEST_RICHTER", "RICHTER_LOG", "HERMES_KANBAN_HOME"):
@@ -364,7 +367,7 @@ class Runs(Base):
 
     def test_the_cli_exits_3_without_a_key_and_1_on_an_incomplete_run(self):
         fake = Fake(fail_prompt="pal")
-        env = dict(os.environ, MODEL_URL="", MODEL_KEY="", MODEL_LEASE="", WERKSTATT_MODELLTEST_ENV="/nonexistent")
+        env = dict(os.environ, MODEL_URL="", MODEL_KEY="", MODEL_LEASE="", WERKSTATT_MODELLTEST_ENV="/nonexistent", WERKSTATT_SUCHE_URL="")
         p = subprocess.run([sys.executable, str(MT / "modelltest.py"), "run", "haus-m", "--suite", "basis"], env=env, capture_output=True, text=True)
         self.assertEqual(p.returncode, 3, p.stdout + p.stderr)
         envf = Path(self.dir) / "brett.env"
@@ -376,7 +379,11 @@ class Runs(Base):
         self.assertIn("UNVOLLSTÄNDIG", p.stdout)
         p = subprocess.run([sys.executable, str(HERE / "werkstattctl.py"), "modelltest", "run", "haus-m", "--suite", "basis"],
                            env=dict(env, WERKSTATT_MODELLTEST=str(MT / "modelltest.py")), capture_output=True, text=True, timeout=120)
-        self.assertEqual(p.returncode, 3, p.stdout + p.stderr)            # agentic is the default: no board here, refused
+        self.assertEqual(p.returncode, 3, p.stdout + p.stderr)            # agentic with the web is the default: no search here
+        self.assertIn("keine Suche (WERKSTATT_SUCHE_URL fehlt)", p.stdout)
+        p = subprocess.run([sys.executable, str(HERE / "werkstattctl.py"), "modelltest", "run", "haus-m", "--suite", "basis", "--web", "aus"],
+                           env=dict(env, WERKSTATT_MODELLTEST=str(MT / "modelltest.py")), capture_output=True, text=True, timeout=120)
+        self.assertEqual(p.returncode, 3, p.stdout + p.stderr)            # without it: no board here, refused
         self.assertIn("Kein Auftragsbrett", p.stdout)
         self.assertNotIn(KEY, p.stdout + p.stderr)
 
@@ -405,7 +412,8 @@ class Agent(Base):
         self.addCleanup(shutil.rmtree, w, True)
         self.gw_home, self.brett = w / "hermes", w / "auftragsbrett"
         envf = w / "brett.env"
-        envf.write_text(f"MODEL_URL={self.fake.env['MODEL_URL']}\nMODEL_KEY={KEY}\nMODEL_LEASE={self.fake.env['MODEL_LEASE']}\n")
+        envf.write_text(f"MODEL_URL={self.fake.env['MODEL_URL']}\nMODEL_KEY={KEY}\nMODEL_LEASE={self.fake.env['MODEL_LEASE']}\n"
+                        "SUCHE_URL=http://127.0.0.1:9/searxng\n")   # the lane has the box's search (never asked here)
         envf.chmod(0o600)
         for name, py, ziel in (("arbeiter", HERMES_PY, HERE / "brett_arbeiter.py"), ("brett", sys.executable, HERE / "brett.py")):
             f = w / name
@@ -525,6 +533,8 @@ class Agent(Base):
                       modus="agent", **kw)
         t = erg["aufgaben"][0]
         self.assertIsNone(t.get("fehler"), self.log(t))
+        # laib#1400: agentically with the box's search by default, and the qwen worker says it had it
+        self.assertEqual((erg["web"], t.get("web"), t.get("websuchen")), ("an", True, 0), self.log(t))
         self.reqs = list(self.fake.agent_requests)
         system = self.reqs[0]["messages"][0]["content"]
         alles = json.dumps(self.reqs[0]["messages"], ensure_ascii=False)
@@ -546,7 +556,7 @@ class Agent(Base):
         _, system, _, _ = self.frame_lauf()
         self.assertIn(zeile(name), system, "without a frame the worker is not offered the skill")
         self.assertEqual((erg_mit["skill"], erg_ohne["skill"]), ({"name": name, "wie": "geladen"}, {"name": name, "wie": "aus"}))
-        self.assertTrue(erg_ohne["id"].endswith("-ohne-" + name))
+        self.assertTrue(erg_ohne["id"].endswith("-ohne-" + name + "-web"))   # agentically with the web (the default)
         mt.vergleich("basis", say=self.out.append)
         bericht = (Path(self.dir) / "bericht.md").read_text()
         for zeile in ("| mit " + name + " |", "| ohne " + name + " |", "| wie die Arbeiter | – |"):
@@ -571,7 +581,7 @@ class Agent(Base):
                             for b in self.reqs))
         mt.vergleich("basis", say=self.out.append)                       # each level its own row, and side by side
         bericht = (Path(self.dir) / "bericht.md").read_text()
-        self.assertIn("## Denkstufen: haus-m (agent)", bericht)
+        self.assertIn("## Denkstufen: haus-m (agent, web an)", bericht)
         for st in ("| maximal |", "| mittel |", "| aus |", "| wie die Arbeiter |"):
             self.assertIn(st, bericht)
 
@@ -620,7 +630,7 @@ class Sitzung(unittest.TestCase):
                              "gedacht": 2, "zuege": 7, "werkzeuge": 4,
                              # this state.db has no reasoning or cache column, and the worker thought: unknown, not 0
                              "tokens": {"prompt": 12000, "antwort": 500, "denken": None, "cache": None},
-                             "served": "haus-m", "max_zuege": 90, "verdichtet": 1, "arbeit_s": 130.5,
+                             "served": "haus-m", "max_zuege": 90, "verdichtet": 1, "arbeit_s": 130.5, "websuchen": 0,
                              "blick": "modelltest/suiten"})
         self.assertNotIn("Ich lese", json.dumps(a))
         gelesen, warum = mt.agent.sitzung_qwen({"sitzung_auszug": json.loads(json.dumps(a))})   # through the board's JSON
@@ -792,7 +802,9 @@ class AgentClaude(Base):
                 return json.dumps({"id": "t_%d" % len(test.created)})
             if args[0] == "show":
                 run = {"started_at": 1, "ended_at": 2, "outcome": "completed",
-                       "metadata": {"sitzung": "s", "modell": test.answered.get(brett_.modell), **test.meta}}
+                       # a current lane says the web the card had, as its frame ordered it
+                       "metadata": {"sitzung": "s", "modell": test.answered.get(brett_.modell),
+                                    "web": (test.rahmen[-1] or {}).get("web"), **test.meta}}
                 return json.dumps({"task": {"status": "done"}, "runs": [run], "comments": []})
             return ""
         for name, val in (("hermes", hermes),):
@@ -830,11 +842,11 @@ class AgentClaude(Base):
         self.answered = {"claude-opus": "claude-opus-5-5"}
         alt = self.run_claude("claude-opus")                              # a lane that reports no usage (before this)
         self.assertNotIn("tokens", alt["aufgaben"][0])
-        self.assertIsNone(self.rahmen[-1])                                # no level: no frame
+        self.assertEqual(self.rahmen[-1], {"web": True})                  # no level: the frame says only the web (on)
         self.meta = {"verbrauch": {"prompt": 40000, "antwort": 3000, "denken": 2000, "cache": 30000, "zuege": 6,
                                    "kosten_usd": 0.4}, "aufwand": "high"}
         erg = mt.lauf({}, "claude-opus", ["basis"], "hoch", say=self.out.append, sleep=lambda s: None, n=1, modus="agent")
-        self.assertEqual(self.rahmen[-1], {"aufwand": "high"})            # the lane's --effort, beside the folder
+        self.assertEqual(self.rahmen[-1], {"web": True, "aufwand": "high"})   # the lane's --effort, beside the folder
         self.assertEqual((erg["denken"], erg["aufwand"], erg["denkbudget"]), ("hoch", "high", None))
         t = erg["aufgaben"][0]
         self.assertEqual((t["tokens"], t["zuege"], t["aufwand"]), (
@@ -850,7 +862,70 @@ class AgentClaude(Base):
         self.assertIn("| 43 000 |", zeilen["hoch"])                  # per point (the stub solution scores 1)
         self.assertRegex(zeilen["wie die Arbeiter"], r"\| – \| – \| – \| – \| – \| – \| – \|")   # unknown, never 0
         self.assertIn("„–“ heißt nicht gemessen, nie 0", text)
-        self.assertIn("## Denkstufen: claude-opus (agent)", text)
+        self.assertIn("## Denkstufen: claude-opus (agent, web an)", text)
+
+    def test_web_is_the_default_ordered_in_the_frame_recorded_per_card_and_its_own_column(self):
+        # Ablauf L-114. laib#1400, owner 2026-12-07: agentically a model is tested with its tools, the box's web search
+        # by default; the frame says web true beside the card's folder, the lane reports what the card had; --web aus
+        # only measures again as before, and a run without the setting (every run before) is aus: its own row and column
+        self.answered = {"claude": "claude-standard-1"}
+        an = self.run_claude("claude")
+        self.assertEqual((an["web"], self.rahmen[-1]), ("an", {"web": True}))
+        self.assertTrue(an["id"].endswith("-web"))
+        self.assertEqual(len(self.gesucht), 1, "the box's search was not asked before the run")
+        t = an["aufgaben"][0]
+        self.assertIs(t["web"], True)
+        self.assertNotIn("hinweis", t)
+        self.assertIsNone(t.get("fehler"))
+        aus = mt.lauf({}, "claude", ["basis"], None, say=self.out.append, sleep=lambda s: None, n=1, modus="agent", web="aus")
+        self.assertEqual((aus["web"], self.rahmen[-1], len(self.gesucht)), ("aus", {"web": False}, 1))
+        self.assertFalse(aus["id"].endswith("-web"))
+        self.assertIsNone(aus["aufgaben"][0].get("fehler"))
+        self.meta = {"web": None}            # a lane that does not say: the web of the card is not established
+        t = self.run_claude("claude")["aufgaben"][0]
+        self.assertIn("--web an", t["hinweis"])
+        self.assertIn("nicht belegt", t["hinweis"])
+        self.meta = {"web": False}           # ordered on, the lane had none: measured without its tools, it does not count
+        t = self.run_claude("claude")["aufgaben"][0]
+        self.assertIn("keine Suche", t["fehler"])
+        self.meta = {"web": True}            # ordered off, but the lane had it: the card does not count
+        t = mt.lauf({}, "claude", ["basis"], None, say=self.out.append, sleep=lambda s: None, n=1, modus="agent", web="aus")["aufgaben"][0]
+        self.assertIn("--web aus", t["fehler"])
+        alt = json.loads(json.dumps(aus))
+        del alt["web"]                       # a run from before laib#1400
+        self.assertEqual(mt.web_von(alt), "aus")
+        self.assertEqual(mt.schluessel(alt), mt.schluessel(aus))
+        text = mt.vergleich("basis", say=self.out.append)
+        kopf = next(z for z in text.splitlines() if z.startswith("| # | Modell |"))
+        self.assertIn("| Web |", kopf)
+        self.assertIn("| Websuchen Ø |", kopf)
+        zeilen = [z for z in text.splitlines() if re.match(r"\| \d \| claude \|", z)]
+        self.assertEqual(sorted(z.split("|")[7].strip() for z in zeilen), ["an", "aus"], zeilen)
+        self.assertIn("claude (agent, web an)", text)
+
+    def test_a_run_with_the_web_is_refused_at_its_start_when_the_box_has_no_search(self):
+        mt.suche_pruefen = self.suche_echt
+        for env, grund in (({}, "WERKSTATT_SUCHE_URL fehlt"), ({"SUCHE_URL": "http://127.0.0.1:9/searxng"}, "antwortet nicht")):
+            with self.assertRaises(mt.Abgelehnt) as e:
+                mt.lauf(env, "claude", ["basis"], None, say=self.out.append, sleep=lambda s: None, n=1, modus="agent")
+            self.assertIn(grund, str(e.exception))
+            self.assertIn("--web aus", str(e.exception))
+        self.assertEqual(self.created, [], "a card went up without the search")
+        class H(BaseHTTPRequestHandler):     # Frage's /searxng answering in SearXNG's shape: the run goes on
+            def do_GET(self):
+                body = json.dumps({"query": "laib", "results": []}).encode() if self.path.startswith("/searxng/search?") else b""
+                self.send_response(200 if body else 404)
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        mt.suche_pruefen({"SUCHE_URL": f"http://127.0.0.1:{srv.server_port}/searxng/"})
+        with self.assertRaises(mt.Abgelehnt):    # a Frage before laib#1400 has no /searxng
+            mt.suche_pruefen({"SUCHE_URL": f"http://127.0.0.1:{srv.server_port}/alt"})
 
     def test_another_claude_answering_is_an_error(self):
         self.answered = {"claude-opus": "claude-sonnet-5-5"}
@@ -862,6 +937,61 @@ class AgentClaude(Base):
         with self.assertRaises(mt.Abgelehnt) as e:
             mt.lauf({}, "claude-sonnet", ["basis"], "aus", say=self.out.append, n=1, modus="einmal")
         self.assertIn("nur agentisch", str(e.exception))
+
+
+    def test_web_needs_a_card_and_an_expired_truth_is_refused_before_one(self):
+        mt.katalog = lambda env: [{"id": "haus-m", "household": True}]
+        with self.assertRaises(mt.Abgelehnt) as e:
+            mt.lauf({}, "haus-m", ["basis"], "aus", say=self.out.append, n=1, modus="einmal", web="an")
+        self.assertIn("--web an gibt es nur agentisch", str(e.exception))
+        alt = dict(task("basis", "pal"), suite="offen", ablauf="2000-01-01")
+        mt.aufgaben = lambda s: [alt]
+        with self.assertRaises(mt.Abgelehnt) as e:
+            mt.lauf({}, "claude", ["offen"], None, say=self.out.append, n=1, modus="agent", web="an")
+        self.assertIn("abgelaufen", str(e.exception))
+        self.assertIn("offen/pal (bis 2000-01-01)", str(e.exception))
+        self.assertEqual(self.created, [], "a card went up before the refusal")
+
+
+class Offen(unittest.TestCase):
+    """the suite offen (laib#1400): current public facts, each with its truth, source, day and expiry; scored by
+    machine only; the captured truth scores 1, a plausible guess from before the day does not"""
+
+    RATEN = {"basiszins": {"prozent": 1.27, "gilt_seit": "2026-01-01"},
+             "ezb": {"hauptrefinanzierung_prozent": 2.15, "einlage_prozent": 2.0, "gilt_seit": "2025-06-11"},
+             "podman": {"version": "5.4.0", "erschienen": "2025-02-01"}, "python": {"version": "3.14.0", "erschienen": "2025-10-07"},
+             "mx": {"mx": ["mx1.duesseldorf.de", "mx2.duesseldorf.de"]},
+             "zertifikat": {"aussteller": "Let's Encrypt", "gueltig_bis": "2026-12-31"},
+             "muell": {"termine": ["2026-12-25", "2027-01-01", "2027-01-08"]},   # every Friday, the holidays not shifted
+             "bibliothek": {"montag": "10:00-18:00", "donnerstag": "10:00-18:00", "samstag": "10:00-16:00", "sonntag": "geschlossen"}}
+
+    def test_every_task_has_its_truth_source_day_and_expiry_and_only_the_truth_scores_full(self):
+        alle = mt.aufgaben("offen")
+        self.assertEqual(len(alle), 8)
+        self.assertEqual({a["id"] for a in alle}, set(self.RATEN))
+        for a in alle:
+            self.assertEqual(a["art"], "json", a["id"])                        # machine only, never the judge
+            for k in ("quelle", "erfasst", "ablauf", "erfassen", "wahr"):
+                self.assertTrue(a.get(k), (a["id"], k))
+            self.assertLessEqual(a["erfasst"], a["ablauf"], a["id"])
+            self.assertEqual(mt.pruefen.pruefen(a, json.dumps(a["wahr"]))["punkte"], 1.0, a["id"])
+            self.assertEqual(mt.pruefen.pruefen(a, json.dumps(self.RATEN[a["id"]]))["punkte"], 0.0, a["id"])
+            self.assertEqual(mt.pruefen.pruefen(a, "Ich weiß es nicht.")["punkte"], 0.0, a["id"])
+        a = next(a for a in alle if a["id"] == "muell")   # people's spelling of a day counts as that day
+        self.assertEqual(mt.pruefen.pruefen(a, '{"termine": ["24.12.2026", "2.1.2027", "2027-01-08"]}')["punkte"], 1.0)
+        a = next(a for a in alle if a["id"] == "bibliothek")
+        self.assertEqual(mt.pruefen.pruefen(a, '{"montag": "geschlossen", "donnerstag": "12 – 19 Uhr", "samstag": "10.00 bis '
+                                               '14.00", "sonntag": "13:00–17:00 Uhr"}')["punkte"], 1.0)
+
+    def test_alle_runs_the_three_suites_and_offen_only_when_named_and_not_past_its_expiry(self):
+        self.assertEqual(mt.gewaehlt("alle", zum_lauf=True), ["basis", "real", "schwer"])
+        self.assertIn("offen", mt.gewaehlt("alle"))
+        self.assertEqual(mt.gewaehlt("offen", zum_lauf=True), ["offen"])
+        self.assertEqual(mt.abgelaufen(["offen"], heute="2026-12-07"), [])
+        alt = mt.abgelaufen(["offen"], heute="2026-12-17")
+        self.assertIn("offen/ezb (bis 2026-12-16)", alt)
+        self.assertNotIn("offen/mx (bis 2027-03-07)", alt)
+        self.assertEqual(mt.abgelaufen(["basis", "schwer"], heute="2099-01-01"), [], "the other suites do not expire")
 
 
 class Judge(Base):
@@ -1152,9 +1282,9 @@ class Comparison(Base):
         self.assertRegex(verbrauch, r"haus-m \(einmal\)</span><span class=bw><svg[^>]*><rect width='100.0'")   # the one bar
         self.assertIn("haus-m (agent, ohne am-i-right-and-am-i-done)</span><span class=bw><span class=m>– nicht gemessen", verbrauch)
         alt = verbrauch[verbrauch.index("<td>ohne am-i-right-and-am-i-done</td>"):]
-        self.assertTrue(alt.startswith("<td>ohne am-i-right-and-am-i-done</td>" + "<td>–</td>" * 6 + "<td>3</td><td>26</td>"),
+        self.assertTrue(alt.startswith("<td>ohne am-i-right-and-am-i-done</td><td>aus</td>" + "<td>–</td>" * 6 + "<td>3</td><td>26</td>"),
                         "an old run's unknown tokens became 0")
-        self.assertIn("<td>aus</td><td>–</td><td>150 ± 0</td><td>50</td><td>0</td><td>150</td>", verbrauch)   # 0 thought: measured
+        self.assertIn("<td>aus</td><td>–</td><td>aus</td><td>150 ± 0</td><td>50</td><td>0</td><td>150</td>", verbrauch)   # 0 thought: measured
         self.assertIn("nicht gemessen, nie 0", verbrauch)
         for farbe in re.findall(r"#[0-9a-fA-F]{3,6}\b", h.split("@media")[0].split("<style>")[1]):
             self.assertIn(farbe, mt.STIL)   # every colour a variable of the two schemes, none in the tables

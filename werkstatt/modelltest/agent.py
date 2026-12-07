@@ -114,9 +114,9 @@ class Brett:
     run's frame"""
 
     def __init__(self, ordner: Path, modell: str, skill: dict | None = None, denken: bool | None = None,
-                 budget: int | None = None, aufwand: str | None = None):
+                 budget: int | None = None, aufwand: str | None = None, web: bool = False):
         self.ordner, self.modell, self.skill, self.denken = ordner, modell, skill, denken
-        self.budget, self.aufwand = budget, aufwand
+        self.budget, self.aufwand, self.web = budget, aufwand, web
         self.spur = CLAUDE if claude(modell) else "qwen"
         home, self.board = brett_ort()
         if not (Path(home) / "kanban" / "boards" / self.board / "board.json").exists():
@@ -159,8 +159,9 @@ class Brett:
 
     def rahmen(self) -> dict:
         """what the arbeiter renders for this card's worker (werkstatt-brett rahmen_lesen), or the Claude lane
-        reads (claudelane.py rahmen: only aufwand)"""
-        r: dict = {}
+        reads (claudelane.py rahmen: aufwand and web). The web is always named (laib#1400): both lanes take a
+        model test's card without it as web off, so it is said either way"""
+        r: dict = {"web": self.web}
         if self.skill and self.skill["wie"] == "aus":
             r["ohne_skills"] = [self.skill["name"]]
         if self.denken is not None:
@@ -399,6 +400,9 @@ def bewerten_lauf(brett: Brett, status: str, d: dict, ws: Path) -> dict:
     if brett.spur == CLAUDE:
         rec.update(verbrauch_claude(meta.get("verbrauch")))
         rec["aufwand"] = meta.get("aufwand") if isinstance(meta.get("aufwand"), str) else None
+    # the web search the worker had, as its lane reports it (laib#1400): None when the lane did not say
+    gemeldet = meta.get("web") if brett.spur == CLAUDE else s.get("web")
+    rec["web"] = gemeldet if isinstance(gemeldet, bool) else None
     letzte = " ".join(c.get("body") or "" for c in (d.get("comments") or [])[-3:])
     if status == "nicht_genommen":
         g = grenzen()
@@ -416,6 +420,12 @@ def bewerten_lauf(brett: Brett, status: str, d: dict, ws: Path) -> dict:
         rec["fehler"] = f"geantwortet hat {rec['served']}, nicht {brett.modell}"
     elif brett.spur != CLAUDE and not s and status == "done":
         rec["hinweis"] = f"die Sitzung des Arbeiters war nicht lesbar ({warum or '?'}): Züge und Tokens fehlen"
+    elif brett.web and rec["web"] is False:   # tested with the tools means with the search (owner 2026-12-07)
+        rec["fehler"] = "bestellt war --web an, die Spur hatte keine Suche (fehlt SUCHE_URL in ihrem Container?): diese Karte zählt nicht"
+    elif brett.web and rec["web"] is None:
+        rec["hinweis"] = "bestellt war --web an, die Spur meldete nichts dazu: das Web dieser Karte ist nicht belegt"
+    elif not brett.web and rec["web"] is True:
+        rec["fehler"] = "bestellt war --web aus, die Spur hatte die Suche: diese Karte zählt nicht"
     elif brett.aufwand and rec.get("aufwand") != brett.aufwand:
         rec["hinweis"] = (f"bestellt war --effort {brett.aufwand}, die Claude-Spur meldete "
                           f"{rec.get('aufwand') or 'keinen Aufwand'}: die Denkstufe dieser Karte ist nicht belegt")
