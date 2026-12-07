@@ -190,7 +190,7 @@ budget operator 3406 operator
 py=$(find skills -name '*.py' ! -name 'test_*.py' -exec cat {} + 2>/dev/null | wc -l)
 pyt=$(find skills -name 'test_*.py' -exec cat {} + 2>/dev/null | wc -l)
 n=$(find skills -mindepth 2 -maxdepth 2 \( -name skill.yml -o -name SKILL.md \) | wc -l)   # a Pflicht is a SKILL.md (ADR 0039)
-[ -n "$diet" ] || echo "skill scripts production: $py  tests: $pyt  skills: $n (cap 55, each script file 220)"
+[ -n "$diet" ] || echo "skill scripts production: $py  tests: $pyt  skills: $n (cap 55, each script file 230)"
 [ "$n" -le 55 ] || { echo "more than 55 skills (#839)"; bad=1; }
 # The rule for a skill's script (owner, 2026-11-01, #978: „was ist sinnvoll,
 # verständlich und wartbar?“): one file, one theme, at most 220 lines — its
@@ -199,11 +199,13 @@ n=$(find skills -mindepth 2 -maxdepth 2 \( -name skill.yml -o -name SKILL.md \) 
 # decided again in a script; what two skills share lives in skills/lib/
 # (logzeilen.py: how a journal line is read). A second file in a skill's
 # folder is a warning sign that its theme is two: warned here, not failed.
-# Every file, run.py and skills/lib/'s, is held to the 220.
+# Every file, run.py and skills/lib/'s, is held to the 230: 220 until ADR 0039 (owner 2026-12-06, „Ja darfst
+# du für die ganze Aktion“), when each Pflicht's fixed rules (RULES, formerly its skill.yml's fields) and a
+# note on its SKILL.md moved into its run.py, up to eight lines (versionen 220 → 228).
 for f in skills/*/*.py; do
   case "$f" in */test_*) continue ;; esac
   l=$(wc -l < "$f")
-  [ "$l" -le 220 ] || { echo "$f has $l lines, a skill script is at most 220 (#839)"; bad=1; }
+  [ "$l" -le 230 ] || { echo "$f has $l lines, a skill script is at most 230 (#839, ADR 0039)"; bad=1; }
   case "$f" in skills/lib/*|*/run.py) ;; *) [ -n "$diet" ] || echo "warning: $f beside run.py: one file, one theme; shared parts in Laib or skills/lib/ (#978)" ;; esac
 done
 door=$(wc -l < skills/laibskill.py)
