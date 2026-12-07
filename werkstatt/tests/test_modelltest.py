@@ -689,6 +689,80 @@ class Sitzung(unittest.TestCase):
         self.assertIn("unable to open database file", rec["hinweis"])
 
 
+class LlamaLog(unittest.TestCase):
+    """agentically, decode and prefill tok/s and the kept share of drafted tokens come from llama's own log over the
+    card's window (llamalog.py, owner 2026-12-07: the speed, not only minutes); the lines are shaped as b12973
+    writes them through journald (`laib logs llama`)"""
+
+    LOG = "\n".join([
+        "2026-12-07T20:18:37+00:00 box systemd-llama[1]: 0.20.176 I srv          load: spawning server instance with name=qwen4-q3 on port 48781",
+        "2026-12-07T20:19:00+00:00 box systemd-llama[1]: [48781] 0.31.1 I slot print_timing: id  0 | task 7 | prompt eval time =    2000.00 ms /   700 tokens (    2.86 ms per token,   350.00 tokens per second)",
+        "2026-12-07T20:19:00+00:00 box systemd-llama[1]: [48781] 0.31.2 I slot print_timing: id  0 | task 7 |        eval time =    4000.00 ms /   120 tokens (   33.33 ms per token,    30.00 tokens per second)",
+        "2026-12-07T20:19:00+00:00 box systemd-llama[1]: [48781] 0.31.3 I slot print_timing: id  0 | task 7 | draft acceptance = 0.60000 (   60 accepted /   100 generated), mean len =  2.20",
+        "2026-12-07T20:19:10+00:00 box systemd-llama[1]: [48781] 0.41.1 I slot print_timing: id  0 | task 9 | prompt eval time =    1000.00 ms /   300 tokens (    3.33 ms per token,   300.00 tokens per second)",
+        "2026-12-07T20:19:11+00:00 box systemd-llama[1]: [48781] 0.42.2 I slot print_timing: id  0 | task 9 |        eval time =    1000.00 ms /    30 tokens (   33.33 ms per token,    30.00 tokens per second)",
+        "2026-12-07T20:19:11+00:00 box systemd-llama[1]: [48781] 0.42.3 I slot print_timing: id  0 | task 9 | draft acceptance = 0.50000 (   10 accepted /    20 generated), mean len =  2.00",
+        # the household model, between two cards (the Bote): another preset, never the card's
+        "2026-12-07T20:19:20+00:00 box systemd-llama[1]: 1.0 I srv          load: spawning server instance with name=qwen3.6-35b-a3b on port 55389",
+        "2026-12-07T20:19:40+00:00 box systemd-llama[1]: [55389] 0.20.1 I slot print_timing: id  0 | task 0 | prompt eval time =   17500.00 ms / 19262 tokens (    0.91 ms per token,  1100.00 tokens per second)",
+        "2026-12-07T20:19:41+00:00 box systemd-llama[1]: [55389] 0.21.1 I slot print_timing: id  0 | task 0 |        eval time =    1000.00 ms /    20 tokens (   50.00 ms per token,    20.00 tokens per second)",
+        # the same GGUF as another alias (a draftMax variant) on a new port: its own preset
+        "2026-12-07T20:20:00+00:00 box systemd-llama[1]: 2.0 I srv          load: spawning server instance with name=qwen4-q3-d3 on port 48781",
+        "2026-12-07T20:20:30+00:00 box systemd-llama[1]: [48781] 0.30.1 I slot print_timing: id  0 | task 7 | prompt eval time =     500.00 ms /   200 tokens (    2.50 ms per token,   400.00 tokens per second)",
+        "2026-12-07T20:20:31+00:00 box systemd-llama[1]: [48781] 0.31.1 I slot print_timing: id  0 | task 7 |        eval time =    1000.00 ms /    40 tokens (   25.00 ms per token,    40.00 tokens per second)",
+        "2026-12-07T20:20:31+00:00 box systemd-llama[1]: [48781] 0.31.2 I slot print_timing: id  0 | task 7 | draft acceptance = 0.40000 (   12 accepted /    30 generated), mean len =  2.40",
+    ])
+    T0 = 1796674717.0   # 2026-12-07T20:18:37Z
+
+    def test_a_cards_requests_are_summed_by_its_preset_and_window_and_the_household_model_never_counts(self):
+        alle = mt.llamalog.anfragen(self.LOG)
+        self.assertEqual([a["preset"] for a in alle], ["qwen4-q3", "qwen4-q3", "qwen3.6-35b-a3b", "qwen4-q3-d3"])
+        m = mt.llamalog.messen(alle, "qwen4-q3", self.T0, self.T0 + 300)
+        self.assertEqual(m, {"anfragen": 2, "gen_n": 150, "gen_ms": 5000.0, "prompt_n": 1000, "prompt_ms": 3000.0,
+                             "draft_ok": 70, "draft_n": 120})
+        d3 = mt.llamalog.messen(alle, "qwen4-q3-d3", self.T0, self.T0 + 300)
+        self.assertEqual((d3["anfragen"], d3["gen_n"], d3["draft_ok"], d3["draft_n"]), (1, 40, 12, 30))
+        # red proof: a window before the card's lines, no window, no log: not measured, never 0
+        self.assertIsNone(mt.llamalog.messen(alle, "qwen4-q3", self.T0 - 600, self.T0 - 60))
+        self.assertIsNone(mt.llamalog.messen(alle, "qwen4-q3", None, self.T0))
+        self.assertEqual(mt.llamalog.anfragen(""), [])
+
+    def test_the_run_gets_each_cards_speed_and_the_table_shows_it(self):
+        erg = {"modus": "agent", "modell": "qwen4-q3", "datum": "2026-12-07T20:18:00+00:00", "aufgaben": [
+            {"suite": "basis", "id": "a", "von": self.T0 + 10, "bis": self.T0 + 40, "tokens": {"prompt": 1000, "antwort": 150}},
+            {"suite": "basis", "id": "b", "von": None, "bis": None, "fehler": "vor der Karte"},
+            {"suite": "basis", "id": "c", "von": self.T0 + 3600, "bis": self.T0 + 3700, "tokens": {"prompt": 10, "antwort": 5}}]}
+        gelesen = []
+        n = mt.llama_nachtragen(erg, say=lambda s: None, lesen=lambda h: gelesen.append(h) or self.LOG)
+        self.assertEqual(n, 1)
+        self.assertEqual(erg["llama_protokoll"], {"karten": 1, "von": 3})
+        self.assertGreaterEqual(gelesen[0], 2)                               # back to the run's start, whole hours
+        self.assertNotIn("llama", erg["aufgaben"][2])                         # no request in its window: „–“
+        v = mt.metriken.summe(erg["aufgaben"], "agent")
+        self.assertEqual((v["decode"], v["prefill"], v["treffer"]), (30.0, 333, 58))
+        zeile = mt.metriken.zeile(("qwen4-q3", "agent", "–", "–", "an"), v)
+        self.assertEqual(len(zeile), len(mt.metriken.KOPF))
+        self.assertIn("58 %", zeile)
+        # an agentic run from before: no window, no speed — „–“, not 0
+        alt = mt.metriken.summe([{"tokens": {"prompt": 1000, "antwort": 150}, "zeuge": 3}], "agent")
+        self.assertEqual((alt["decode"], alt["prefill"], alt["treffer"]), (None, None, None))
+        # laib did not answer: the run keeps going, nothing is measured
+        self.assertEqual(mt.llama_nachtragen({**erg, "aufgaben": [dict(erg["aufgaben"][2])]}, say=lambda s: None,
+                                             lesen=lambda h: None), 0)
+
+    def test_laib_logs_is_asked_read_only_for_the_lines_it_reads(self):
+        calls = []
+
+        def run(argv, **kw):
+            calls.append(argv)
+            return subprocess.CompletedProcess(argv, 0, json.dumps({"llama.service": self.LOG, "llama-lease.service": "x"}), "")
+        self.assertEqual(mt.llamalog.lesen(5, run=run), self.LOG)
+        self.assertEqual(calls[0][:5], ["laib", "logs", "llama", "--since", "5h"])
+        self.assertIn("--grep", calls[0])
+        self.assertIsNone(mt.llamalog.lesen(5, run=lambda a, **k: subprocess.CompletedProcess(a, 1, "", "nein")))
+        self.assertIsNone(mt.llamalog.lesen(5, run=lambda a, **k: (_ for _ in ()).throw(FileNotFoundError("laib"))))
+
+
 class AgentOhneBrett(Base):
     def test_a_small_window_or_think_is_refused_before_a_card(self):
         fake = Fake()

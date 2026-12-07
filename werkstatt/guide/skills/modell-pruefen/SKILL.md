@@ -81,8 +81,11 @@ werkstatt modelltest run <alias> --suite schwer --wiederholungen 3
 werkstatt modelltest run <alias> --modus einmal --suite basis --wiederholungen 1   # speed: llama's prefill and decode tok/s
 ```
 
-Agentically llama's lane gives tokens and calls but no tok/s (Hermes keeps
-no timings per request); the short one-shot run measures the speed.
+Agentically the run reads llama's own log at its end (`laib logs llama`):
+decode and prefill tok/s and how many of the guessed-ahead tokens (MTP,
+`draftMax`) llama kept, per card over its window; a run from before
+2026-12-07 has no window and stays `–`. The short one-shot run measures
+the same on one request each, without tools.
 
 - **With the tools, the web search included** (owner 2026-12-07): the
   agentic runs above have the box's web search by default (`--web an`);
@@ -130,7 +133,8 @@ numbers, JSON, units, SQL, the game in Chromium) and the **judge** (Claude
 Code, blind, against the owner's reference and a rubric). The judge is
 Claude: say so where a Claude row is compared with a local one. Read per
 model and setting: points ± spread / of how many, per suite; errors and
-„offen“; tokens per task, tokens per point, decode tok/s, minutes;
+„offen“; tokens per task, tokens per point, decode tok/s, the kept
+share of guessed-ahead tokens („Vorausgeraten: behalten“), minutes;
 self-repairs. `–` is „nicht gemessen“, never 0. Look at `bericht.html`
 once in light and once in dark (headless Chromium, `--force-dark-mode` for
 the dark one): it is what the owner reads.

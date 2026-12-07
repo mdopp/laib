@@ -41,6 +41,12 @@ stays minimal (owner 2026-12-04), this changes nothing on the box.
       per point, tok/s, minutes) and bericht.md / bericht.html beside them.
   werkstatt modelltest bewerten <lauf-id>…
       scores stored answers again with today's checks (the judge too).
+  werkstatt modelltest nachmessen <lauf-id>…
+      an agentic run on llama's lane: each card's decode and prefill tok/s and
+      the share of drafted tokens llama kept, read from llama's log over the
+      card's window (llamalog.py; a run does it itself at its end). A card
+      from before the window was recorded (2026-12-07) or older than the
+      journal keeps stays „–“.
   werkstatt modelltest import <ordner>
       the prototype's results (/workspace/modell-vergleich), marked as such.
   werkstatt modelltest spiel <datei.html>
@@ -58,7 +64,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import agent, metriken, pruefen  # noqa: E402
+import agent, llamalog, metriken, pruefen  # noqa: E402
 
 SUITEN = ("basis", "real", "schwer", "offen")
 ALLE = ("basis", "real", "schwer")      # `run --suite alle`: offen only when named (its truths expire, it wants the web)
@@ -295,6 +301,9 @@ def fragen(env: dict, modell: str, a: dict, stufe: str, timeout: float, seed: in
                gen_ms=tm.get("predicted_ms"), prompt_ms=tm.get("prompt_ms"),
                tok_s=round(tm["predicted_n"] / tm["predicted_ms"] * 1000, 1) if tm.get("predicted_ms") else None,
                prefill_tok_s=round(tm["prompt_n"] / tm["prompt_ms"] * 1000, 1) if tm.get("prompt_ms") and tm.get("prompt_n") else None)
+    if tm.get("draft_n"):   # a drafter or an MTP head guessed ahead: how many of its tokens llama kept (b12973's timings)
+        rec["llama"] = {"anfragen": 1, "gen_n": tm.get("predicted_n"), "gen_ms": tm.get("predicted_ms"), "prompt_n": tm.get("prompt_n"),
+                        "prompt_ms": tm.get("prompt_ms"), "draft_ok": tm.get("draft_n_accepted"), "draft_n": tm["draft_n"]}
     if r.get("model") and r["model"] != modell:
         rec["fehler"] = f"geantwortet hat {r['model']}, nicht {modell}"
     return rec, msg.get("content") or "", msg.get("reasoning_content") or ""
@@ -466,10 +475,25 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
             schreiben(datei, erg)
         else:   # refused before the first task: nothing was measured, nothing is kept
             shutil.rmtree(antworten, ignore_errors=True)
+    if brett and not ref and erg["aufgaben"]:
+        llama_nachtragen(erg, say=say)
     bewerten(erg, say=say)
     erg["vollstaendig"] = len(erg["aufgaben"]) == len(liste) and not any(t.get("fehler") for t in erg["aufgaben"])
     schreiben(datei, erg)
     return erg
+
+
+def llama_nachtragen(erg: dict, say=print, lesen=llamalog.lesen) -> int:
+    """an agentic run on llama's lane: each card's decode and prefill tok/s and the kept share of drafted tokens,
+    from llama's own log over the card's window (llamalog.py); the log is read back to the run's start"""
+    try:
+        start = datetime.fromisoformat(erg["datum"]).timestamp()
+    except (KeyError, TypeError, ValueError):
+        return 0
+    n = llamalog.nachtragen(erg, lesen(int((time.time() - start) // 3600) + 2))
+    erg["llama_protokoll"] = {"karten": n, "von": len(erg.get("aufgaben") or [])}
+    say(f"  llamas Protokoll: Geschwindigkeit für {n} von {len(erg.get('aufgaben') or [])} Karten")
+    return n
 
 
 def bewerten(erg: dict, say=print):
@@ -955,6 +979,8 @@ def main(argv: list[str]) -> int:
     v.add_argument("--suite", choices=SUITEN + ("alle",), default="alle")
     b = sub.add_parser("bewerten")
     b.add_argument("laeufe", nargs="+")
+    nm = sub.add_parser("nachmessen", help="agentische Läufe: tok/s und behaltene vorausgeratene Tokens aus llamas Protokoll")
+    nm.add_argument("laeufe", nargs="+")
     i = sub.add_parser("import")
     i.add_argument("ordner")
     sp = sub.add_parser("spiel")
@@ -989,6 +1015,13 @@ def main(argv: list[str]) -> int:
                 bewerten(erg, say=say)
                 schreiben(p, erg)
                 say(kurz(erg))
+            return 0
+        if a.cmd == "nachmessen":
+            for lid in a.laeufe:
+                p = ablage() / "laeufe" / f"{Path(lid).stem}.json"
+                erg = json.loads(p.read_text())
+                if llama_nachtragen(erg, say=say):
+                    schreiben(p, erg)
             return 0
         if a.cmd == "import":
             ids = importieren(Path(a.ordner), say=say)

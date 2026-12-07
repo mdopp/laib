@@ -161,10 +161,15 @@ zero.
 Per task and sample the run records, where they were measured
 (`metriken.py`): prompt tokens, completion tokens (the thinking is part of
 them), thinking tokens, prompt tokens from the cache, model calls
-(`zuege`), wall time, and llama's prefill and decode tok/s. Where each
+(`zuege`), wall time, llama's prefill and decode tok/s, and the share of
+the tokens its MTP head or drafter guessed ahead that llama kept. Where each
 comes from: one-shot, llama's own `usage` and `timings`; agentically on
 llama's lane, the worker's Hermes session (`sitzung.py`: tokens and calls
-over every request; Hermes keeps no timings per request, so no tok/s); on
+over every request) and, since Hermes keeps no timings, llama's own log
+over the card's window (`llamalog.py`, read once at the run's end with
+`laib logs llama`; `werkstatt modelltest nachmessen <lauf>` reads it again
+while the journal still has it; a card from before 2026-12-07 has no
+window and stays `–`); on
 the Claude lane, Claude Code's result (`claudelane.py` `verbrauch`: input
 with cache read and written, output, thinking, turns, cost). llama counts
 no thinking tokens apart (b12973's `usage` has no such field): with
@@ -175,7 +180,8 @@ did not report them — and the report says so under the table.
 `vergleich` shows per model and setting: tokens per task (mean ± spread),
 of them answer and thinking, tokens per point (the tokens of the measured,
 scored samples over their points; „kein Punkt“ when they scored none),
-prefill and decode tok/s, model calls and minutes — over all suites
+prefill and decode tok/s, the kept share of guessed-ahead tokens, model
+calls and minutes — over all suites
 (`Verbrauch`) and per suite. `bericht.html` draws tokens per point as
 bars. A model run at two or more thinking levels gets a table of its own
 (`Denkstufen`): points per suite with n, tokens, thinking, calls, minutes,

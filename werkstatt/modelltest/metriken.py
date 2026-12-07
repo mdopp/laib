@@ -5,10 +5,10 @@ and wrote — per task, summed per run and suite, and as the report's bar chart 
 Where each number comes from, and where there is none:
 
 - `--modus einmal`: llama's own `usage` and `timings` of the one request (prompt, completion, prefill and
-  decode tok/s; one model call).
+  decode tok/s, drafted and kept tokens; one model call).
 - agentic on llama's lane: the worker's session in Hermes (sitzung.py): its prompt and completion tokens
-  over every call, its calls and time. Hermes keeps no llama timings per call, so prefill and decode
-  tok/s are not measured there.
+  over every call, its calls and time. Hermes keeps no llama timings, so prefill and decode tok/s and the
+  kept share of drafted tokens come from llama's own log over the card's window (llamalog.py, `llama`).
 - the Claude lane: Claude Code's `result` (claudelane.py `verbrauch`): input with the cache read and
   written, output, thinking, turns. No tok/s (an API's time is not the GPU's).
 
@@ -20,28 +20,65 @@ import html
 
 FEHLT = "–"
 FUSSNOTE = ("„–“ heißt nicht gemessen, nie 0: ältere Läufe ohne Tokens, Denk-Tokens bei llama (es zählt sie nicht "
-            "getrennt; die Gedanken stecken in den Antwort-Tokens), tok/s agentisch (Hermes speichert keine Zeiten je "
-            "Anfrage) und bei Claude (eine API-Zeit ist keine Grafikkarte). Tokens gesamt = Prompt (bei Claude mit Cache) "
-            "+ Antwort; „Tokens je Punkt“ teilt die Tokens der gemessenen, bewerteten Proben durch ihre Punkte.")
+            "getrennt; die Gedanken stecken in den Antwort-Tokens), tok/s bei Claude (eine API-Zeit ist keine Grafikkarte) "
+            "und agentisch, wo llamas Protokoll für die Zeit der Karte nichts hatte (Läufe vor dem 2026-12-07). "
+            "„Vorausgeraten: behalten“ ist der Anteil der vorausgeratenen Tokens (MTP oder Entwurfsmodell), den llama "
+            "behielt. Tokens gesamt = Prompt (bei Claude mit Cache) + Antwort; „Tokens je Punkt“ teilt die Tokens der "
+            "gemessenen, bewerteten Proben durch ihre Punkte.")
 
 
 def _zahl(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 else None
 
 
+def _llama(t: dict) -> dict:
+    return t["llama"] if isinstance(t.get("llama"), dict) else {}
+
+
+def _rate(paare: list) -> float | None:
+    """n per second over (n, ms) pairs"""
+    ms = sum(m for _, m in paare)
+    return round(sum(n for n, _ in paare) / ms * 1000, 1) if paare and ms else None
+
+
+def _gen(t: dict, a) -> tuple | None:
+    """(tokens written, ms) of a task: llama's log (agentic, llamalog.py), else the one request's timings"""
+    ll = _llama(t)
+    if _zahl(ll.get("gen_n")) is not None and _zahl(ll.get("gen_ms")):
+        return ll["gen_n"], ll["gen_ms"]
+    return (a, t["gen_ms"]) if a is not None and _zahl(t.get("gen_ms")) else None
+
+
+def _pre(t: dict, p) -> tuple | None:
+    ll = _llama(t)
+    if _zahl(ll.get("prompt_n")) and _zahl(ll.get("prompt_ms")):
+        return ll["prompt_n"], ll["prompt_ms"]
+    return (p, t["prompt_ms"]) if p and _zahl(t.get("prompt_ms")) else None
+
+
+def _treffer(ts: list[dict]) -> float | None:
+    """the share of drafted tokens llama kept, in %, over the tasks that drafted"""
+    paare = [(_llama(t).get("draft_ok"), _llama(t).get("draft_n")) for t in ts]
+    paare = [(o, n) for o, n in paare if _zahl(o) is not None and _zahl(n)]
+    return round(100 * sum(o for o, _ in paare) / sum(n for _, n in paare)) if paare else None
+
+
 def verbrauch(t: dict, modus: str) -> dict:
     """one task record's cost, normalized; None where it was not measured"""
     tok = t.get("tokens") if isinstance(t.get("tokens"), dict) else {}
     p, a = _zahl(tok.get("prompt")), _zahl(tok.get("antwort"))
-    prefill = _zahl(t.get("prefill_tok_s"))
-    if prefill is None and p and _zahl(t.get("prompt_ms")):
-        prefill = round(p / t["prompt_ms"] * 1000, 1)
+    prefill = _zahl(t.get("prefill_tok_s")) if not _llama(t) else None
+    if prefill is None and (pr := _pre(t, p)):
+        prefill = _rate([pr])
+    decode = _zahl(t.get("tok_s")) if not _llama(t) else None
+    if decode is None and (g := _gen(t, a)):
+        decode = _rate([g])
     zuege = _zahl(t.get("zuege"))
     if zuege is None and modus == "einmal" and a is not None:
         zuege = 1
     return {"prompt": p, "antwort": a, "denken": _zahl(tok.get("denken")), "cache": _zahl(tok.get("cache")),
             "gesamt": p + a if p is not None and a is not None else None,
-            "decode": _zahl(t.get("tok_s")), "prefill": prefill, "zuege": zuege, "zeit_s": _zahl(t.get("zeit_s"))}
+            "decode": decode, "prefill": prefill, "treffer": _treffer([t]), "zuege": zuege, "zeit_s": _zahl(t.get("zeit_s"))}
 
 
 def mittel_streuung(xs: list) -> tuple[float | None, float | None]:
@@ -61,9 +98,8 @@ def summe(tasks: list[dict], modus: str) -> dict:
     paare = [(x["gesamt"], (t.get("bewertung") or {}).get("punkte")) for x, t in zip(v, ts)]
     paare = [(g, pk) for g, pk in paare if g is not None and pk is not None]
     punkte = sum(pk for _, pk in paare)
-    gen = [(t.get("tokens") or {}).get("antwort") for t in ts if _zahl(t.get("gen_ms"))]
-    gen_ms = sum(t["gen_ms"] for t in ts if _zahl(t.get("gen_ms")))
-    pre = [(x["prompt"], t["prompt_ms"]) for x, t in zip(v, ts) if x["prompt"] and _zahl(t.get("prompt_ms"))]
+    gen = [g for g in (_gen(t, x["antwort"]) for x, t in zip(v, ts)) if g]
+    pre = [p for p in (_pre(t, x["prompt"]) for x, t in zip(v, ts)) if p]
     zeit = [x["zeit_s"] for x in v if x["zeit_s"] is not None]
     return {"n": len(ts), "n_tokens": sum(1 for g in gesamt if g is not None),
             "tokens": None if m is None else round(m), "tokens_streuung": None if s is None else round(s),
@@ -72,8 +108,9 @@ def summe(tasks: list[dict], modus: str) -> dict:
             "n_denken": sum(1 for x in v if x["denken"] is not None),
             "je_punkt": round(sum(g for g, _ in paare) / punkte) if punkte > 0 else None,
             "punkte_gemessen": round(punkte, 2), "n_je_punkt": len(paare),
-            "decode": round(sum(g or 0 for g in gen) / gen_ms * 1000, 1) if gen_ms and all(g is not None for g in gen) else None,
-            "prefill": round(sum(p for p, _ in pre) / sum(ms for _, ms in pre) * 1000) if pre else None,
+            "decode": _rate(gen),
+            "prefill": round(_rate(pre)) if _rate(pre) is not None else None,
+            "treffer": _treffer(ts),
             "zuege": _rund(mittel_streuung([x["zuege"] for x in v])[0], 1),
             "minuten": round(sum(zeit) / 60, 1) if zeit else None}
 
@@ -100,7 +137,7 @@ def tokens_text(v: dict) -> str:
 
 
 KOPF = ["Modell", "Modus", "Denken", "Skill", "Web", "Tokens je Aufgabe (Ø ± Streuung)", "davon Antwort Ø", "davon Denken Ø",
-        "Tokens je Punkt", "Prefill tok/s", "Decode tok/s", "Züge Ø", "Minuten"]
+        "Tokens je Punkt", "Prefill tok/s", "Decode tok/s", "Vorausgeraten: behalten", "Züge Ø", "Minuten"]
 
 
 def je_punkt_text(v: dict) -> str:
@@ -112,7 +149,7 @@ def je_punkt_text(v: dict) -> str:
 
 def zeile(name: tuple, v: dict) -> list[str]:
     return [*name, tokens_text(v), zahl(v["antwort"]), zahl(v["denken"]), je_punkt_text(v), zahl(v["prefill"]),
-            zahl(v["decode"]), zahl(v["zuege"]), zahl(v["minuten"])]
+            zahl(v["decode"]), zahl(v["treffer"], " %"), zahl(v["zuege"]), zahl(v["minuten"])]
 
 
 def balken(reihen: list[tuple[str, int | None, str]], titel: str) -> str:
