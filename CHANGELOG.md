@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.59.0](https://github.com/mdopp/laib/compare/v2.58.0...v2.59.0) (2026-12-07)
+
+
+### Features
+
+* **inbox:** Mit der Box besprechen — an Inbox entry talked through on a card of the Auftragsbrett ([#1429](https://github.com/mdopp/laib/issues/1429)) ([#1431](https://github.com/mdopp/laib/issues/1431)) ([b272848](https://github.com/mdopp/laib/commit/b272848ed5d2f37e6f3de5560fb5a3bc02760076))
+* **werkstatt:** a running card's live line, and interim comments by a backing-off schedule ([#1427](https://github.com/mdopp/laib/issues/1427)) ([d6cc97d](https://github.com/mdopp/laib/commit/d6cc97dcfe8947678769c42f8bcf8bc0707a290b))
+* **werkstatt:** Wissen guides the owner one question at a time ([#1425](https://github.com/mdopp/laib/issues/1425)) ([#1426](https://github.com/mdopp/laib/issues/1426)) ([7fe873d](https://github.com/mdopp/laib/commit/7fe873d61c70e1c3fbf2153b7b06b7a97ce31cdc))
+
+
+### Bug Fixes
+
+* **werkstatt:** a session never waits at the external-imports question, and only the knowledge is approved ([#1419](https://github.com/mdopp/laib/issues/1419)) ([#1428](https://github.com/mdopp/laib/issues/1428)) ([61bf892](https://github.com/mdopp/laib/commit/61bf8927dc60f27d0bb96a7bde104cf98891432d))
+
 ## [2.58.0](https://github.com/mdopp/laib/compare/v2.57.2...v2.58.0) (2026-12-06)
 
 
