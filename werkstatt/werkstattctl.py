@@ -15,8 +15,11 @@ local models (owner 2026-12-05), which changes nothing on the box.
                    | lesen|loeschen|wiederherstellen|einschalten|ausschalten --id <id>
                    | schreiben [--id <id>] --yaml <yaml> (or on stdin)
                    | bestaetigen --code <vier Ziffern>
+                   | verlauf --id <entity>[,<entity>…] [--von JJJJ-MM-TT] [--bis …] [--raster stunde|tag|monat] [--json]
       Home Assistant's automations through the Bote's Automat (homes ADR
-      0004 §3). Reading answers at once; every change is drafted, and its
+      0004 §3); verlauf is the recorded history of up to 8 entities, numbers
+      only (HA's long-term statistics and the recorder's last days; no person,
+      tracker, zone or place), a table or its JSON. Reading answers at once; every change is drafted, and its
       code goes to the owner (box.yml notify.person) on their channel, never
       here; it happens only on bestaetigen with the code the owner says.
       A worker of the Auftragsbrett (user arbeiter, which cannot read the
@@ -70,7 +73,7 @@ WARTEN = int(os.environ.get("WERKSTATT_MESSEN_WARTEN") or 55)    # one read of H
 DANACH = int(os.environ.get("WERKSTATT_MESSEN_DANACH") or 70)    # the phone's minute after the yes
 AUTOMAT = {"entitaeten": "entitaeten", "tags": "tags", "automationen": "automationen", "lesen": "automation_lesen",
            "schreiben": "automation_schreiben", "loeschen": "automation_loeschen", "wiederherstellen": "automation_wiederherstellen",
-           "einschalten": "automation_schalten", "ausschalten": "automation_schalten", "bestaetigen": "automation_bestaetigen"}
+           "einschalten": "automation_schalten", "ausschalten": "automation_schalten", "bestaetigen": "automation_bestaetigen", "verlauf": "verlauf"}
 # the Automat's tools a worker reaches through dev's proxy, and the arguments each takes (name: type,
 # longest text). Reading answers at once; every change is only drafted and waits for the owner's code
 # on Signal, which the Automat never puts in an answer (laib#1358): the effect gate, not this list.
@@ -81,6 +84,7 @@ PROXY = {"entitaeten": {"domain": (str, 200), "suche": (str, 200)}, "tags": {}, 
          "automation_loeschen": {"id": (str, 200)}, "automation_wiederherstellen": {"id": (str, 200)},
          "automation_schalten": {"id": (str, 200), "an": (bool, 0)},
          "automation_bestaetigen": {"code": (str, 4)},
+         "verlauf": {"id": (str, 1000), "von": (str, 10), "bis": (str, 10), "raster": (str, 6)},
          # a measurement from a phone (laib#1489): filed and read back; the person's yes on her phone is the gate
          "messen_neu": {"an": (str, 64), "art": (str, 16), "ziel": (str, 1000), "port": (int, 0), "tls": (bool, 0),
                         "kopf": (bool, 0), "sekunden": (int, 0)},
@@ -257,9 +261,11 @@ def automat(args: list[str]) -> int:
     if not args or args[0] not in AUTOMAT:
         raise SystemExit("usage: werkstatt automat " + usage)
     act, a, rest = args[0], {}, args[1:]
+    als_json = "--json" in rest and act == "verlauf"
+    rest = [k for k in rest if not als_json or k != "--json"]
     while rest:
         k = rest.pop(0)
-        if k.split("=", 1)[0] not in ("--id", "--yaml", "--domain", "--suche", "--code"):
+        if k.split("=", 1)[0] not in ("--id", "--yaml", "--domain", "--suche", "--code") + (("--von", "--bis", "--raster") if act == "verlauf" else ()):
             raise SystemExit("usage: werkstatt automat " + usage)
         if "=" in k:
             k, v = k.split("=", 1)
@@ -288,8 +294,31 @@ def automat(args: list[str]) -> int:
         return 1
     if res.get("isError"):
         raise Refused(text)
-    print(text)
+    print(text if act != "verlauf" or als_json else verlauf_tabelle(text))
     return 0
+
+
+def verlauf_tabelle(text: str) -> str:
+    """the Automat's verlauf JSON as a short table per entity: since when, then one row per period"""
+    try:
+        v = json.loads(text)
+    except ValueError:
+        return text
+    zeilen = [f"Raster {v.get('raster')}, {v.get('von')} bis {v.get('bis')}, Zeiten in {v.get('zeit', 'UTC')}"]
+    for e in v.get("entitaeten") or []:
+        kopf = " · ".join(x for x in (e.get("id"), e.get("name"), e.get("einheit")) if x)
+        zeilen += ["", kopf,
+                   f"  Statistik ab {e.get('statistik_ab') or '–'}; genaue Werte ab {e.get('detail_ab') or '–'} "
+                   f"({e.get('detail_punkte', 0)} Punkte{', ' + e['detail_fehler'] if e.get('detail_fehler') else ''})"]
+        werte = e.get("werte") or []
+        if not werte:
+            zeilen.append("  keine Statistik in diesem Zeitraum")
+            continue
+        spalten = e.get("spalten") or []
+        zeilen.append("  " + "  ".join(f"{s:>16}" if i == 0 else f"{s:>10}" for i, s in enumerate(spalten)))
+        for w in werte:
+            zeilen.append("  " + "  ".join(f"{x:>16}" if i == 0 else f"{'–' if x is None else x:>10}" for i, x in enumerate(w)))
+    return "\n".join(zeilen)
 
 
 def automat_rufen(url: str, token: str, tool: str, args: dict) -> tuple[int, dict]:

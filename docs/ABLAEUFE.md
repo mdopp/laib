@@ -678,6 +678,13 @@ Und der Arbeiter fragt auf der Karte nach dem Code; schreibt der Owner ihn dort 
 Und ohne den Code ändert sich in Home Assistant nichts; nach drei falschen Codes hintereinander ist alles Vorgemerkte verworfen, wie in L-63.
 Und der Arbeiter hat dafür keinen Schlüssel: er fragt über die Werkstatt, die nur die Befehle von `werkstatt automat` weiterreicht.
 
+### L-163 Die Werkstatt liest den Verlauf einzelner Geräte, nur Zahlen
+Wenn der Owner fragt „Wie lange reichen die Energiewerte der Rollos im Esszimmer zurück, und hat sich der Verbrauch verändert?“,
+Dann liest die Werkstatt oder ein Arbeiter mit `werkstatt automat verlauf --id …` den Verlauf von bis zu acht Geräten beim Automaten des Boten: je Stunde, Tag oder Monat Mittel, Minimum, Maximum und Zählerstand, die genauen Werte der letzten Tage, und je Gerät, ab wann es Daten gibt.
+Und ein leerer Zeitraum ist eine Antwort, kein Fehler.
+Und Personen, Telefone, Zonen und alles, was einen Ort oder einen Weg zeigt, liest der Automat nicht; er sagt, warum, und liest dann gar nichts.
+Und es braucht keinen Code, weil nichts geändert wird.
+
 ### L-104 Ein Arbeiter vom Auftragsbrett kann die Box nur ansehen und vorschlagen
 Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box oder Claude) bei einer Karte die Box ändern will – etwas anwenden, neu starten, eine Datei schreiben, einen Vorschlag freigeben –,
 Dann sagt ihm `laib` auf Deutsch, dass ein Arbeiter das nicht darf, und dass er es mit `laib propose` vorschlagen soll; ausgeführt wird nichts.
