@@ -554,9 +554,12 @@ def stufe_rahmen(stufe: str) -> dict:
 SCHWELLE = 70   # „Selbstvertrauen unter 70“ as a signal (owner 2026-12-08)
 
 
-def erste_richtig(t: dict) -> bool | None:
-    """was the route's fast model right (all hidden checks)? Its own answer before a hop, the card's when it kept it"""
+def erste_richtig(t: dict, schnell: str | None = None) -> bool | None:
+    """was the route's fast model right (all hidden checks)? Its own answer before a hop, the card's when it kept it;
+    None for a card its kind started higher (the fast model never had it)"""
     b = t.get("bewertung_erste") if t.get("hops") else t.get("bewertung")
+    if schnell and (t.get("modelle") or [schnell])[0] != schnell:
+        return None
     if t.get("fehler") or not isinstance(b, dict) or b.get("punkte") is None:
         return None
     return b["punkte"] >= 1.0
@@ -570,12 +573,13 @@ def kalibrierung(rang: list[dict], suite: str) -> tuple[list[str], list[list[str
     for z in rang:
         if not z["lauf"].get("route"):
             continue
-        ts = [t for t in z["lauf"]["aufgaben"] if t["suite"] == suite and erste_richtig(t) is not None]
+        schnell = z["lauf"]["route"][0]
+        ts = [t for t in z["lauf"]["aufgaben"] if t["suite"] == suite and erste_richtig(t, schnell) is not None]
         kal = lambda t: t.get("kalibrierung") if isinstance(t.get("kalibrierung"), dict) and "sicher" in t["kalibrierung"] else None  # noqa: E731
         for name, signal in (("die Signale (weitergereicht)", lambda t: bool(t.get("hops"))),
                              (f"Selbstvertrauen unter {SCHWELLE}", lambda t: kal(t)["sicher"] < SCHWELLE if kal(t) else None),
                              ("„würde weitergeben“", lambda t: kal(t)["weitergeben"] if kal(t) else None)):
-            fall = [(signal(t), erste_richtig(t)) for t in ts]
+            fall = [(signal(t), erste_richtig(t, schnell)) for t in ts]
             fall = [(w, r) for w, r in fall if w is not None]
             zahl = lambda w, r: str(sum(1 for f in fall if f == (w, r)))  # noqa: E731
             rows.append([spalte(z["lauf"]), name, zahl(True, False), zahl(True, True), zahl(False, False), zahl(False, True),
@@ -627,7 +631,8 @@ def route_pruefen(route: list[str], modus: str):
         raise Abgelehnt("Claude ist in einer Route des Modelltests noch keine Stufe: nur Modelle der Box.")
 
 
-ROUTE_ERKLAERUNG = ("Eine Route (route:a>b@stufe, laib ADR 0040) beginnt jede Karte auf dem ersten Modell und reicht sie bei einem "
+ROUTE_ERKLAERUNG = ("Eine Route (route:a>b@stufe, laib ADR 0040) ordnet jede Karte wie eine Karte des Besitzers nach ihrer Art "
+                    "ein (Art → Start: die Art aus den Regeln oder vom Hausmodell, die Stufe aus seiner Tabelle) und reicht sie bei einem "
                     "Signal an das nächste weiter (12 Schritte ohne Fortschritt, „fertig“ mit roter Prüfung, eine Blockade "
                     "ohne Frage, ein Abbruch, den ein stärkeres Modell ändern kann, oder das eigene „weitergeben“). Ein Hop "
                     "ist ein Weiterreichen (das erste Modell ist keiner), je Stufe höchstens eins; je Aufgabe das Mittel über "
@@ -639,9 +644,12 @@ def routen(suite: str, rang: list[dict]) -> tuple[list[str], list[list[str]]] | 
     """per task, points · minutes · hops of every run of the ranking side by side, when one of them is a route"""
     if not any(z["lauf"].get("route") for z in rang):
         return None
-    kopf, rows = ["Aufgabe"] + [spalte(z["lauf"]) for z in rang], []
+    kopf, rows = ["Aufgabe", "Art → Start"] + [spalte(z["lauf"]) for z in rang], []
     for a in aufgaben(suite):
-        row = [a["id"]]
+        # the arbeiter's label for the task and the tier it started on, over the route runs' samples
+        art = sorted({f"{t.get('art_der_karte') or 'ohne'} → {(t.get('modelle') or ['?'])[0]}" for z in rang if z["lauf"].get("route")
+                      for t in z["lauf"]["aufgaben"] if t["suite"] == suite and t["id"] == a["id"] and "modelle" in t})
+        row = [a["id"], ", ".join(art) or "–"]
         for z in rang:
             ts = [t for t in z["lauf"]["aufgaben"] if t["suite"] == suite and t["id"] == a["id"]]
             p = mittel([None if t.get("fehler") else (t.get("bewertung") or {}).get("punkte") for t in ts])

@@ -54,11 +54,12 @@ class FakeKarte:
         self.hops.append((nach, satz, prio))
         return True
 
-    def einteilen(self, route, R_, frag=None, namen=lambda m: m):
+    def einteilen(self, route, R_, frag=None, namen=lambda m: m, text=None):
         # the real Karte.einteilen, minus the board: the same rules and sentence
         if self.model:
             return None
-        kind, wie = R_.einordnen("%s\n%s" % (self.title, self.body))
+        self.eingeordnet = text or "%s\n%s" % (self.title, self.body)
+        kind, wie = R_.einordnen(self.eingeordnet)
         if kind is None and frag is not None:
             kind, wie = frag(self.title + "\n" + self.body), "modell"
         ziel = route.ziel(kind)
@@ -395,16 +396,61 @@ class Aus(unittest.TestCase):
 
     def test_a_model_tests_route_counts_while_it_is_off(self):
         k = FakeKarte()
-        r = routing(k, {}, json.dumps({"route": ["bonsai-27b", "qwen4-q3"], "web": True}))
-        r.einteilen(lambda t: self.fail("a model test's card names its model"))
+        r = routing(k, {}, json.dumps({"route": ["bonsai-27b", "qwen4-q3"], "web": True,
+                                       "auftrag": "Finde heraus, was ein Saugroboter kostet, und vergleiche die Preise."}))
+        r.einteilen(lambda t: self.fail("the rules place it"))
+        self.assertEqual((r.wahl["art_der_karte"], k.model), ("recherche", "bonsai-27b"))
         r.vorbereiten("bonsai-27b")
         self.assertEqual(r.weiter, "qwen4-q3")
         R.weitergeben(["zu schwer"], {R.DATEI: r.datei}, io.StringIO(), io.StringIO())
         w = r.nach_lauf("bonsai-27b", None)
         self.assertEqual((w["nach"], w["signal"]), ("qwen4-q3", "weitergeben"))
-        self.assertEqual(k.hops[0][1], "An Qwen 4 Q3 übergeben – Bonsai 27B gab ab: „zu schwer“.")
+        self.assertEqual(k.hops[0][1], "An Qwen 4 Q3 übergeben: Recherche – Bonsai 27B gab ab: „zu schwer“.")
         r.aufraeumen()
         self.assertIsNone(R.Einstellung.aus_rahmen({"route": ["claude"]}).ziel(None), "claude needs the yes in a frame too")
+        self.assertEqual(R.Einstellung.aus_rahmen({"route": ["bonsai-27b", "claude"]}).ziel("code"), "bonsai-27b",
+                         "claude needs the yes in a frame too")
+
+    def test_a_route_run_places_its_cards_as_the_setting_would_on_the_owners(self):
+        # Ablauf L-162. Field bug 2026-12-08: route:bonsai-27b>qwen4-q4@hoch started every card of schwer on Bonsai —
+        # the card named its model, the frame's ladder had no table, and the table named qwen4-q3, which was not on it
+        schwer = (
+            ("Die Familie bekommt falsche Termine für die Müllabfuhr. Die Funktion unten soll tun, was ihr Docstring "
+             "sagt, tut es aber nicht. Finde alle Fehler und korrigiere sie: def abholtage(start, bis, feiertage): …", "termine"),
+            ("Die Einkaufsliste der Familie fasst Artikel falsch zusammen. Die Funktion unten soll tun, was ihr Docstring "
+             "sagt, tut es aber nicht. Finde alle Fehler und korrigiere sie (Python).", "code"),
+            ("Wie viele Urlaubstage braucht eine Angestellte mit Fünftagewoche für die Zeit von Montag, 21. Dezember "
+             "2026, bis Freitag, 8. Januar 2027? Feiertage zählen nicht.", "termine"))
+        bookkeeping = ("Ein Auftrag des Modelltests: Prüfen kannst du mit `python3 pruefe.py`; nichts zu installieren, "
+                       "kein Repo, die Box änderst du nicht.")
+        for auftrag, art in schwer:
+            for env in ({}, AN):   # a model test while the setting is off, and the same card while it is on
+                k = FakeKarte(title="Modelltest: schwer/x (1) · Route bonsai-27b>qwen4-q4", body=bookkeeping)
+                frame = {"route": ["bonsai-27b", "qwen4-q4"], "auftrag": auftrag} if not env else {}
+                r = routing(k, dict(env, BRETT_ROUTING_LEITER="bonsai-27b>qwen4-q4") if env else {}, json.dumps(frame))
+                if env:   # the owner's card: its own words, no bookkeeping
+                    k.body = auftrag
+                r.einteilen(lambda t: self.fail("the rules place it"))
+                self.assertEqual((r.wahl["art_der_karte"], k.model), (art, "qwen4-q4"), (auftrag[:40], env))
+                self.assertNotIn("pruefe.py", k.eingeordnet, "the brief's bookkeeping is not classified")
+        k = FakeKarte(body=bookkeeping)
+        routing(k, {}, json.dumps({"route": ["bonsai-27b", "qwen4-q4"], "auftrag": "Erzähl mir einen Witz."})).einteilen()
+        self.assertEqual(k.model, "bonsai-27b", "plaudern stays on the fast tier")
+        self.assertEqual(R.einordnen(bookkeeping + " Erzähl mir einen Witz.")[0], "code", "red proof: with the brief it was code")
+
+    def test_the_table_names_tiers_by_place_so_a_new_ladder_keeps_it(self):
+        e = R.Einstellung.aus_env(dict(AN, BRETT_ROUTING_LEITER="bonsai-27b>qwen4-q4"))
+        self.assertEqual([e.ziel(k) for k in ("code", "termine", "recherche", None)],
+                         ["qwen4-q4", "qwen4-q4", "bonsai-27b", "bonsai-27b"])
+        e = R.Einstellung.aus_env(dict(AN, BRETT_ROUTING_TABELLE="termine=qwen4-q3", BRETT_ROUTING_LEITER="bonsai-27b>qwen4-q4"))
+        self.assertEqual(e.ziel("termine"), "bonsai-27b", "a model not on the ladder: the first tier, as written")
+
+    def test_repeated_words_in_pasted_data_do_not_outvote_the_task(self):
+        journal = "Heute Nacht ist auf der Box etwas schiefgegangen. Hier das Journal; caddy startete neu:\n" + \
+            "\n".join("%d| paperless consumer: scan %d.pdf terminated" % (i, i) for i in range(20))
+        self.assertEqual(R.einordnen(journal)[0], "code")
+        self.assertEqual(R.einordnen("Wann ist der nächste Termin beim Zahnarzt?")[0], "termine")
+        self.assertIsNone(R.einordnen("worker terminated")[0], "the logs' English is no appointment")
 
 
 class Grafikkarte(unittest.TestCase):

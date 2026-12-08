@@ -332,7 +332,7 @@ holds the two equal), installed from the git tag into `/opt/hermes`.
 - **Routing and escalation (ADR 0040), off until `BRETT_ROUTING: an`.**
   A card without a model gets one by its kind (`werkstatt/brett_route.py`:
   rules, else one question to the household model) from
-  `BRETT_ROUTING_TABELLE` on the ladder `BRETT_ROUTING_LEITER`
+  `BRETT_ROUTING_TABELLE` (tiers by place: `schnell`, `stark`, `claude`) on the ladder `BRETT_ROUTING_LEITER`
   (`bonsai-27b>qwen4-q3>claude`; `claude` only with
   `BRETT_ROUTING_CLAUDE: an`). While a tier is above the card, 12 steps
   without progress, a `kanban_complete` with its `pruefe.py` red, a

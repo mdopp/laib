@@ -60,14 +60,22 @@ two values of the werkstatt template:
 | Value | Default |
 |---|---|
 | `BRETT_ROUTING_LEITER` | `bonsai-27b>qwen4-q3>claude` |
-| `BRETT_ROUTING_TABELLE` | `code=claude,termine=qwen4-q3,recherche=bonsai-27b,dokumente=bonsai-27b,haushalt=bonsai-27b,plaudern=bonsai-27b` |
+| `BRETT_ROUTING_TABELLE` | `code=claude,termine=stark,recherche=schnell,dokumente=schnell,haushalt=schnell,plaudern=schnell` |
 
-The fast model's measured weak spots start on Qwen 4 Q3. **Claude is a
+The table names a tier by its place: `schnell` is the ladder's first
+tier, `stark` the box's top tier, `claude` the Claude lane; a model's own
+name still counts where it is on the ladder. So a new ladder keeps the
+table (field bug 2026-12-08: `termine=qwen4-q3` on a ladder with
+qwen4-q4 sent every date card to the first tier). The rules count each
+kind's *different* matching words, so a word repeated in pasted data (a
+journal naming paperless 19 times) does not outvote the task.
+
+The fast model's measured weak spots start on the top tier. **Claude is a
 tier only with the owner's yes** (`BRETT_ROUTING_CLAUDE: an`): a card's
 text and folder going to the Claude lane is a flow to a third party
 (`docs/DATA.md` flow 37), allowed today only where he chose it. Without
 the yes the ladder ends at the box's top tier, and a kind the table sends
-to `claude` starts there (so `code` starts on Qwen 4 Q3). A table entry
+to `claude` starts there (so `code` starts on `stark`). A table entry
 that is not on the ladder starts at the first tier.
 
 ### 2. Up a tier during the run, on objective signals
@@ -147,9 +155,12 @@ ladder is worth it.
 ### 6. Measuring it before it is switched on
 
 `werkstatt modelltest run route:bonsai-27b>qwen4-q3 --suite schwer` runs
-a suite through the same routing and escalation: each task's card starts
-on the ladder's first model and carries the ladder in its frame
-(`route`), which the arbeiter applies even while the setting is off. The
+a suite through the same routing and escalation: each task's card names
+no model and carries the ladder in its frame (`route`) and the task's own
+words (`auftrag`), which the arbeiter applies even while the setting is
+off — placed by its kind with the owner's table, as his card would be
+(the brief's bookkeeping, pruefe.py and „nichts zu installieren“, is not
+classified: it would make every card `code`). The
 public check `pruefe.py` of every task is the check of `pruefung`.
 `werkstatt modelltest vergleich` then shows, per task, points, minutes
 and hops for the route next to the single models.

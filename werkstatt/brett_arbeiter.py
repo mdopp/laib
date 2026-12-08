@@ -568,15 +568,16 @@ class Karte:
     def block(self, text):
         self._with(lambda conn: (lambda t: t is not None and block_with(self.kb, conn, t, text, self.run))(self._mine(conn)))
 
-    def einteilen(self, route, R, frag=None, namen=lambda m: m):
+    def einteilen(self, route, R, frag=None, namen=lambda m: m, text=None):
         """The first choice of a card that names no model yet (ADR 0040): its kind by the rules (frag(text): the
         household model's word when none matched), the table's tier; claude reassigns it to the Claude lane (the
         run is given back, no worker here). The record for the run's `modellwahl`, None when the card has a model
-        or is not this run's."""
+        or is not this run's. text: what is classified instead of title and brief (a model test's task, without
+        its bookkeeping)."""
         t = self._with(self._mine)
         if t is None or t.model_override:
             return None
-        text = "%s\n%s" % (t.title or "", t.body or "")
+        text = text or "%s\n%s" % (t.title or "", t.body or "")
         kind, wie = R.einordnen(text)
         if kind is None and frag is not None:
             kind, wie = frag(text), "modell"
@@ -843,8 +844,8 @@ class Routing:
         except ValueError:
             r = {}
         r = r if isinstance(r, dict) else {}
-        rahmen_route = R.Einstellung.aus_rahmen(r)
         einst = R.Einstellung.aus_env(env)
+        rahmen_route = R.Einstellung.aus_rahmen(r, tabelle=einst.tabelle)   # the owner's table on the test's ladder
         self.R, self.karte, self.namen = R, karte, namen
         self.route = rahmen_route or (einst if einst.an else None)
         self.aus_rahmen = rahmen_route is not None
@@ -853,9 +854,13 @@ class Routing:
         self.rahmen_test = r if self.aus_rahmen else {}
 
     def einteilen(self, frag=None):
-        """a card of the setting that names no model: its first tier (the model test's names its own)"""
-        if self.route is not None and not self.aus_rahmen:
-            self.wahl = self.karte.einteilen(self.route, self.R, frag, self.namen)
+        """a card that names no model: its first tier by its kind, the setting's or a model test's route alike (a
+        model test's card is classified on its task, `auftrag` in its frame: its brief's bookkeeping — pruefe.py,
+        the folder, „nichts zu installieren“ — would make every card code)"""
+        if self.route is not None:
+            auftrag = self.rahmen_test.get("auftrag")
+            self.wahl = self.karte.einteilen(self.route, self.R, frag, self.namen,
+                                             auftrag if isinstance(auftrag, str) and auftrag.strip() else None)
 
     def vorbereiten(self, model):
         """the next tier for this run's model; the signal file the worker and the plugin's gate write to"""

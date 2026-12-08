@@ -18,7 +18,7 @@ PERMISSION_MODE: default                # default | bypass (#898): bypass runs t
 BRETT_PRESET: qwen4-35b-a3b             # the Auftragsbrett's lane qwen (ADR 0038): the preset its workers lease; busy or refused, they run on the household's
 BRETT_ROUTING: aus                      # ADR 0040: an = a card without a model gets one by its kind, and goes up a tier on objective signals; aus = as before
 BRETT_ROUTING_LEITER: bonsai-27b>qwen4-q3>claude   # the tiers, fastest first; claude counts only with BRETT_ROUTING_CLAUDE=an
-BRETT_ROUTING_TABELLE: code=claude,termine=qwen4-q3,recherche=bonsai-27b,dokumente=bonsai-27b,haushalt=bonsai-27b,plaudern=bonsai-27b   # kind=tier; claude without the yes below: the box's top tier
+BRETT_ROUTING_TABELLE: code=claude,termine=stark,recherche=schnell,dokumente=schnell,haushalt=schnell,plaudern=schnell   # kind=tier: schnell = the first, stark = the box's top, claude (without the yes below: stark), or a model on the ladder
 BRETT_ROUTING_CLAUDE: aus               # an = routing may send a card to the Claude lane by itself: its text and folder go to Anthropic (DATA.md flow 37)
 AUTOLOOP_ENABLED: "false"
 AUTOLOOP_REPOS: mdopp/laib               # templates are built in; a registry repo is #24's decision

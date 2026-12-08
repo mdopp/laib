@@ -29,8 +29,12 @@ CLAUDE = "claude"
 KINDS = {"code": "Konfiguration und Code", "termine": "Datum und Kalender", "recherche": "Recherche",
          "dokumente": "Dokumente", "haushalt": "Haushalt", "plaudern": "Plaudern"}
 LEITER = "bonsai-27b>qwen4-q3>claude"
-# the measured weak spots of the fast model (hard suite 2026-12-08: quadlet, termine, muell, DNS) start higher
-TABELLE = "code=claude,termine=qwen4-q3,recherche=bonsai-27b,dokumente=bonsai-27b,haushalt=bonsai-27b,plaudern=bonsai-27b"
+# the measured weak spots of the fast model (hard suite 2026-12-08: quadlet, termine, muell, DNS) start higher. A tier
+# is named by its place, so the table holds when the ladder changes (field bug 2026-12-08: `termine=qwen4-q3` on a
+# ladder with qwen4-q4 fell to the first tier): `schnell` the first tier, `stark` the top tier of the box, `claude`;
+# a model's own name still counts where it is on the ladder
+SCHNELL, STARK = "schnell", "stark"
+TABELLE = "code=claude,termine=stark,recherche=schnell,dokumente=schnell,haushalt=schnell,plaudern=schnell"
 SCHRITTE = 12                      # tool calls without progress, then the card goes up
 SIGNALE = ("stillstand", "pruefung", "block_ohne_frage", "fehler", "weitergeben")
 ESKALIERBAR = {"kontext": "das Gedächtnis war voll", "absturz": "er stürzte ab",
@@ -42,12 +46,15 @@ DATEI = "BRETT_WEITERGEBEN_DATEI"  # where the worker's signals go for the arbei
 REGELN = {
     "code": r"quadlet|\.container\b|systemd|\bunits?\b|konfigur\w*|config\w*|yaml|json|skript\w*|script\w*|\bcode\b|"
             r"programm\w*|python|\bgo\b|bash|\brepo\w*|pull request|\bpr\b|\bbug\w*|debug\w*|\btests?\b|template\w*|"
-            r"\bdns\b|caddy|\bports?\b|installier\w*|container\w*|dockerfile|regex|sql\b|funktion\w*|fehlersuche",
-    "termine": r"termin\w*|kalender\w*|datum|\bdaten\b|wochentag\w*|uhrzeit|frist\w*|wie viele tage|monat\w*|"
+            r"\bdns\b|caddy|\bports?\b|installier\w*|container\w*|dockerfile|regex|sql\b|funktion\w*|fehlersuche|"
+            # the box's own logs and its backup (schwer: journal, karte; 2026-12-08)
+            r"journal\w*|\blogs?\b|protokoll\w*|schiefgegangen|fehlgeschlagen|abgestürzt|backup\w*|sicherung\w*|"
+            r"festplatte\w*|\bplatte\b",
+    "termine": r"\btermin(?!at)\w*|kalender\w*|datum|\bdaten\b|wochentag\w*|uhrzeit|frist\w*|wie viele tage|monat\w*|"
                r"feiertag\w*|geburtstag\w*|müll\w*|muell\w*|abfuhr\w*|ostern|jahrestag|\bwann\b",
     "recherche": r"recherch\w*|such\w*|finde? heraus|vergleich\w*|preis\w*|testbericht\w*|im netz|internet|"
                  r"\bweb\b|quelle\w*|was gibt es neues|neuigkeit\w*|empfiehl|empfehlung\w*",
-    "dokumente": r"dokument\w*|\bscan\w*|\bpdf\b|rechnung\w*|vertr[aä]g\w*|\bbrief\w*|beleg\w*|paperless|formular\w*|"
+    "dokumente": r"dokument\w*|\bscan\w*|\bpdf\b|rechnung\w*|vertr[aä]g\w*|\bbrief\w*|belege?n?\b|paperless|formular\w*|"
                  r"steuer\w*|versicherung\w*",
     "haushalt": r"licht\w*|lampe\w*|heizung\w*|automation\w*|einkauf\w*|rezept\w*|putz\w*|wasch\w*|geräte?\b|"
                 r"home assistant|steckdose\w*|rollladen|rollo\w*|staubsauger",
@@ -92,32 +99,36 @@ class Einstellung:
                    tabelle=tabelle_lesen(env.get("BRETT_ROUTING_TABELLE") or TABELLE), claude=ja("BRETT_ROUTING_CLAUDE"))
 
     @classmethod
-    def aus_rahmen(cls, rahmen, claude=False):
-        """a model test's card: its frame's `route` is the ladder, whatever the setting says; None without one"""
+    def aus_rahmen(cls, rahmen, tabelle=None, claude=False):
+        """a model test's card: its frame's `route` is the ladder, whatever the setting says, with the owner's table
+        (tabelle; the default without one), so it starts where his card would; None without one"""
         r = rahmen.get("route") if isinstance(rahmen, dict) else None
         if not isinstance(r, list) or not r or not all(isinstance(t, str) and t for t in r):
             return None
-        return cls(an=True, leiter=leiter_lesen(">".join(r)), tabelle={}, claude=claude)
+        return cls(an=True, leiter=leiter_lesen(">".join(r)), tabelle=tabelle, claude=claude)
 
     def ziel(self, kind):
-        """the tier a kind starts on: the table's, claude only while allowed (else the box's top tier), a model
-        that is not on the ladder or no kind: the first tier"""
+        """the tier a kind starts on: the table's — `schnell` the first, `stark` the top tier of the box, claude only
+        while allowed (else `stark`), a model by its name; a model not on the ladder or no kind: the first tier"""
         if not self.leiter:
             return None
         m = self.tabelle.get(kind or "")
+        stark = next((t for t in reversed(self.leiter) if t != CLAUDE), self.leiter[0])
+        m = {SCHNELL: self.leiter[0], STARK: stark}.get(m, m)
         if m == CLAUDE and not self.claude:
-            m = next((t for t in reversed(self.leiter) if t != CLAUDE), self.leiter[0])
+            m = stark
         return m if m in self.leiter else self.leiter[0]
 
 
 def einordnen(text, rahmen=None):
-    """(kind, how) by the rules: a frame's `art` first (a model test's card), else the kind whose words match most;
-    (None, "") when none does"""
+    """(kind, how) by the rules: a frame's `art` first, else the kind with the most different words that match (a
+    word repeated in pasted data counts once: a journal naming paperless 19 times is not a document); (None, "")
+    when none does"""
     art = (rahmen or {}).get("art") if isinstance(rahmen, dict) else None
     if art in KINDS:
         return art, "rahmen"
     t = (text or "").lower()
-    treffer = {k: len(re.findall(m, t)) for k, m in REGELN.items()}
+    treffer = {k: len(set(re.findall(m, t))) for k, m in REGELN.items()}
     best = max(KINDS, key=lambda k: (treffer[k], -list(KINDS).index(k)))
     return (best, "regel") if treffer[best] else (None, "")
 
