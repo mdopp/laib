@@ -199,7 +199,11 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # zurück ist … dann auch“, the request counts as the owner's yes): a failed check is measured again and red
 # with its restart only past CheckGrace (diag.CheckFailed, on diag and the status page), and a repair that
 # did not help is not filed again; kernel at 25,538 before, 25,598 with it, the cap one above.
-budget kernel 25599 cmd internal
+# kernel 25,667: ADR 0039 §5, §6, the Werkstatt's routines in Homes' Skills area (owner 2026-12-08: he found no
+# weekly model scan in the app; the request counts as the owner's yes): laib skill list carries each routine as a
+# Pflicht of its lane, the image's embedded as the guide's, the box's routinen/, its last run read inside dev's
+# home (werkstattFile, the knowledge's reader shared); kernel at 25,598 before, 25,666 with it, the cap one above.
+budget kernel 25667 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above

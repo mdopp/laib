@@ -3,9 +3,11 @@ package mcp
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,6 +21,7 @@ import (
 	"github.com/mdopp/laib/internal/skill"
 	"github.com/mdopp/laib/internal/state"
 	"github.com/mdopp/laib/skills"
+	"github.com/mdopp/laib/werkstatt"
 	"github.com/mdopp/laib/werkstatt/guide"
 )
 
@@ -149,15 +152,18 @@ var Runs = func() map[string]skill.Run { return nil }
 
 // listed is laib skill list for Homes' Skills area (ADR 0039 §6): the
 // Pflichten with their time in words and their last and next run, then the
-// Werkstatt's guide skills Laib ships and its knowledge, read only. The
-// Operator (ops) reads the list every minute and needs none of that: it
-// gets the Pflichten alone and /ready is not asked for its own runs.
+// Werkstatt's routines, as Pflichten its lane works, its guide skills Laib
+// ships and its knowledge, read only. The Operator (ops) reads the list
+// every minute and needs none of that: it gets the Pflichten alone and
+// /ready is not asked for its own runs.
 func listed(env *cli.Env, st *state.State, sks []skill.Skill) []skill.Skill {
 	if proposal.Hand(env.Actor) == "ops" {
 		return sks
 	}
 	tick, _ := time.ParseDuration(st.Box.Operator.Tick)
-	skill.Times(sks, time.Now(), cmp.Or(tick, 10*time.Minute), cmp.Or(st.Box.Operator.ReportAt, "07:00"), Runs())
+	tick, reportAt := cmp.Or(tick, 10*time.Minute), cmp.Or(st.Box.Operator.ReportAt, "07:00")
+	skill.Times(sks, time.Now(), tick, reportAt, Runs())
+	sks = append(sks, routinen(env, st, tick, reportAt)...)
 	sks = append(sks, skill.Guide(guide.Skills)...)
 	if text := wissen(env, st); text != "" {
 		sks = append(sks, skill.Wissen(text))
@@ -166,31 +172,68 @@ func listed(env *cli.Env, st *state.State, sks []skill.Skill) []skill.Skill {
 }
 
 // wissen is the Werkstatt's knowledge (laib#1347), WISSEN.md in its
-// declared data path …/werkstatt/wissen, read inside that folder as laib
-// read reads (os.Root), at most 1 MiB, the box's secrets scrubbed; "" when
-// the box has no Werkstatt or no knowledge yet.
+// declared data path …/werkstatt/wissen, the box's secrets scrubbed; ""
+// when the box has no Werkstatt or no knowledge yet.
 func wissen(env *cli.Env, st *state.State) string {
-	svc := st.Services["werkstatt"]
-	if svc == nil {
+	b := werkstattFile(st, "wissen", "WISSEN.md")
+	if len(b) == 0 {
 		return ""
 	}
+	sec, _ := secrets.Load(env.Paths.Secrets, env.Paths.Key)
+	return journal.Scrub(string(b), sec)
+}
+
+// werkstattFile is one file in the Werkstatt's declared data path named
+// dir, read inside that folder as laib read reads (os.Root), at most 1 MiB;
+// nil when the box has no Werkstatt or the file is not there.
+func werkstattFile(st *state.State, dir, name string) []byte {
+	svc := st.Services["werkstatt"]
+	if svc == nil {
+		return nil
+	}
 	for _, p := range state.DataPaths(st, svc) {
-		if filepath.Base(p) != "wissen" {
+		if filepath.Base(p) != dir {
 			continue
 		}
 		root, err := os.OpenRoot(p)
 		if err != nil {
-			return ""
+			return nil
 		}
 		defer root.Close()
-		f, err := root.Open("WISSEN.md")
+		f, err := root.Open(name)
 		if err != nil {
-			return ""
+			return nil
 		}
 		defer f.Close()
 		b, _ := io.ReadAll(io.LimitReader(f, 1<<20))
-		sec, _ := secrets.Load(env.Paths.Secrets, env.Paths.Key)
-		return journal.Scrub(string(b), sec)
+		return b
 	}
-	return ""
+	return nil
+}
+
+// routinen are the Werkstatt's routines (ADR 0039 §5), listed as Pflichten
+// when the box has a Werkstatt: the image's, which Laib ships too, and the
+// state repo's routinen/, the box's winning by name as in werkstatt-routinen;
+// each last run as werkstatt-routinen keeps it in dev's home (its first
+// sight of a routine starts its clock there too), none when Laib cannot
+// read it, and the next run after it.
+func routinen(env *cli.Env, st *state.State, tick time.Duration, reportAt string) []skill.Skill {
+	if st.Services["werkstatt"] == nil {
+		return nil
+	}
+	img, _ := fs.Sub(werkstatt.Routinen, "routinen/eingebaut")
+	rs := skill.Routinen(os.DirFS(filepath.Join(env.Paths.State, "routinen")), "box")
+	for _, r := range skill.Routinen(img, "laib") {
+		if skill.Find(rs, r.Name) == nil {
+			rs = append(rs, r)
+		}
+	}
+	var last map[string]time.Time
+	json.Unmarshal(werkstattFile(st, "home", ".local/state/werkstatt/routinen.json"), &last)
+	runs := map[string]skill.Run{}
+	for name, at := range last {
+		runs[name] = skill.Run{At: at}
+	}
+	skill.Times(rs, time.Now(), tick, reportAt, runs)
+	return rs
 }

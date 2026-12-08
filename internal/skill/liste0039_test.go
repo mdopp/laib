@@ -117,3 +117,32 @@ func TestTheShippedRedPflichtenSayWhatTheyListenTo(t *testing.T) {
 		}
 	}
 }
+
+// ADR 0039 §5: the Werkstatt's routine Modellausschau, as the image ships it,
+// is a Pflicht of the claude lane, montags 07:00, its next run a Monday.
+// Ablauf L-163
+func TestTheShippedRoutineIsAPflichtOfItsLane(t *testing.T) {
+	rs := Routinen(os.DirFS("../../werkstatt/routinen/eingebaut"), "laib")
+	m := Find(rs, "modellausschau")
+	if m == nil {
+		t.Fatalf("modellausschau not listed: %+v", rs)
+	}
+	if m.Kind != "pflicht" || m.Source != "laib" || m.Status != "active" || m.Hand != "claude" || m.Trigger.Pflicht != "0 7 * * 1" || !strings.HasPrefix(m.Description, "Montags um 7") || !strings.Contains(m.Body, "Modellausschau der Woche") {
+		t.Errorf("modellausschau: %+v", m)
+	}
+	loc := time.FixedZone("box", 3600)
+	now := time.Date(2026, 12, 8, 9, 0, 0, 0, loc) // a Tuesday
+	Times(rs, now, 10*time.Minute, "07:00", map[string]Run{"modellausschau": {At: time.Date(2026, 12, 7, 7, 0, 20, 0, loc)}})
+	m = Find(rs, "modellausschau")
+	if want := time.Date(2026, 12, 14, 7, 0, 0, 0, loc); m.TriggerText != "montags 07:00" || m.NextRun == nil || !m.NextRun.Equal(want) || m.LastRun == nil {
+		t.Errorf("modellausschau's time: %q next %v last %+v", m.TriggerText, m.NextRun, m.LastRun)
+	}
+	lane := fstest.MapFS{
+		"garten/SKILL.md": {Data: []byte("---\nname: garten\ndescription: Garten\nmetadata:\n  trigger: \"0 10 * * 6\"\n  lane: qwen\n---\nSchau in den Garten.\n")},
+		"ohne/SKILL.md":   {Data: []byte("---\nname: ohne\ndescription: keine Zeit\n---\nText.\n")},
+		"falsch/SKILL.md": {Data: []byte("---\nname: anders\ndescription: x\nmetadata:\n  trigger: \"0 10 * * 6\"\n---\nText.\n")},
+	}
+	if g := Routinen(lane, "box"); len(g) != 1 || g[0].Name != "garten" || g[0].Hand != "qwen" || g[0].Source != "box" {
+		t.Errorf("a box routine with its lane, none without a time or under another name: %+v", g)
+	}
+}

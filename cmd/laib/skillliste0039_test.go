@@ -135,3 +135,58 @@ func TestHomesHandListsTheSkills(t *testing.T) {
 		t.Error("homes paused a skill")
 	}
 }
+
+// ADR 0039 §5, §6: with a Werkstatt on the box, laib skill list carries its
+// routines as Pflichten of their lane — the image's Modellausschau as Laib
+// ships it, a box routine from the state repo's routinen/ — each last run
+// from werkstatt-routinen's memory in dev's home and the next after it; a
+// box without a Werkstatt lists none, and the Operator's list never.
+// Ablauf L-163
+func TestSkillListCarriesTheWerkstattsRoutines(t *testing.T) {
+	env, dataDir := testBox(t)
+	env.Actor = "homes"
+	list := func() map[string]listedSkill {
+		var got []listedSkill
+		if err := json.Unmarshal([]byte(runJSON(t, env, mcp.Skill, "list")), &got); err != nil {
+			t.Fatal(err)
+		}
+		by := map[string]listedSkill{}
+		for _, s := range got {
+			by[s.Name] = s
+		}
+		return by
+	}
+	if _, ok := list()["modellausschau"]; ok {
+		t.Fatal("no Werkstatt on the box, and its routine is listed")
+	}
+	svc := filepath.Join(env.Paths.State, "services", "werkstatt")
+	os.MkdirAll(svc, 0o755)
+	os.WriteFile(filepath.Join(svc, "laib.yml"), []byte("name: werkstatt\ndata:\n  - path: ${DATA_DIR}/werkstatt/home\n"), 0o644)
+	os.WriteFile(filepath.Join(svc, "werkstatt.container"), []byte("[Container]\nImage=ghcr.io/mdopp/werkstatt:latest\n"), 0o644)
+	garten := filepath.Join(env.Paths.State, "routinen", "garten")
+	os.MkdirAll(garten, 0o755)
+	os.WriteFile(filepath.Join(garten, "SKILL.md"), []byte("---\nname: garten\ndescription: Schau in den Garten\nmetadata:\n  trigger: \"0 10 * * 6\"\n  lane: qwen\n---\nSchau in den Garten.\n"), 0o644)
+
+	m := list()["modellausschau"]
+	if m.Kind != "pflicht" || m.Source != "laib" || m.Hand != "claude" || m.Status != "active" || m.TriggerText != "montags 07:00" || m.LastRun != nil || m.NextRun == nil || m.NextRun.Weekday() != time.Monday {
+		t.Errorf("modellausschau before werkstatt-routinen ran: %+v", m)
+	}
+	ran := time.Now().Add(-time.Hour).Truncate(time.Second)
+	mem := filepath.Join(dataDir, "werkstatt", "home", ".local", "state", "werkstatt")
+	os.MkdirAll(mem, 0o755)
+	b, _ := json.Marshal(map[string]time.Time{"modellausschau": ran})
+	os.WriteFile(filepath.Join(mem, "routinen.json"), b, 0o644)
+	by := list()
+	m = by["modellausschau"]
+	if m.LastRun == nil || !m.LastRun.At.Equal(ran) || m.NextRun == nil || !m.NextRun.After(ran) || m.NextRun.Weekday() != time.Monday {
+		t.Errorf("modellausschau's runs: last %+v next %v", m.LastRun, m.NextRun)
+	}
+	if g := by["garten"]; g.Kind != "pflicht" || g.Source != "box" || g.Hand != "qwen" || g.TriggerText != "samstags 10:00" {
+		t.Errorf("the box's routine: %+v", g)
+	}
+
+	env.Actor = "ops"
+	if strings.Contains(runJSON(t, env, mcp.Skill, "list"), "modellausschau") {
+		t.Error("the Operator's list carries a routine of the Werkstatt")
+	}
+}

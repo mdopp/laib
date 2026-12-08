@@ -2,6 +2,7 @@ package skill
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"io/fs"
 	"path"
@@ -38,6 +39,30 @@ func Guide(fsys fs.FS) []Skill {
 		}
 		out = append(out, Skill{Name: path.Base(path.Dir(f)), Kind: "grundsatz", Source: "laib", Status: "read",
 			Description: strings.TrimSpace(fm.Description), Body: strings.TrimSpace(string(body))})
+	}
+	return out
+}
+
+// Routinen reads the Werkstatt's routines (werkstatt/routinen, ADR 0039 §5),
+// <name>/SKILL.md, as werkstatt-routinen does: a Pflicht whose time is its
+// metadata.trigger and whose hand is its lane (metadata.lane, claude by
+// default); the Werkstatt runs it, not the Operator. One that does not parse
+// or names no time is left out, not invented.
+func Routinen(fsys fs.FS, source string) []Skill {
+	var out []Skill
+	files, _ := fs.Glob(fsys, "*/SKILL.md")
+	for _, f := range files {
+		b, err := fs.ReadFile(fsys, f)
+		if err != nil {
+			continue
+		}
+		fm, body, err := split(b)
+		if err != nil || fm.Metadata["trigger"] == "" || fm.Name != path.Dir(f) {
+			continue
+		}
+		out = append(out, Skill{Name: fm.Name, Kind: "pflicht", Source: source, Format: "pflicht", Status: "active",
+			Hand: cmp.Or(fm.Metadata["lane"], "claude"), Description: strings.TrimSpace(fm.Description), Body: body,
+			Trigger: Trigger{Pflicht: fm.Metadata["trigger"]}})
 	}
 	return out
 }

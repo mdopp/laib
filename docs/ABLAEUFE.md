@@ -730,6 +730,11 @@ Wenn es Montag 7 Uhr ist (Uhr der Werkstatt) und seit der letzten Woche ein neue
 Dann liegt eine Karte „Modellausschau KW …“ auf dem Auftragsbrett: Claude reiht Modell und Engine nach Qualität und Geschwindigkeit, nennt, was ein Wechsel auf der Box kostet, und fragt mit „Mit ‚Modell prüfen‘ testen“, „Beobachten“, „Nicht interessant“.
 Und ist nichts Neues dabei, steht nur eine Notiz im Journal; was schon gemeldet war oder ein Preset schon nutzt, kommt nicht wieder, und die Werkstatt fragt keine Adresse außerhalb ihrer Quellenliste und lädt kein Modell herunter.
 
+### L-163 Die Routinen der Werkstatt stehen in der Homes-App bei den Skills
+Wenn der Owner in der Homes-App die Skills öffnet und die Box eine Werkstatt hat,
+Dann steht dort jede Routine der Werkstatt als Pflicht, etwa die Modellausschau „montags 07:00“, mit der Spur, die ihre Karte arbeitet (Hand: claude), und dem nächsten Mal.
+Und wann sie zuletzt lief, steht dabei, sobald die Werkstatt es sich gemerkt hat und Laib es lesen kann; sonst bleibt es leer, nie geraten. Der Operator führt sie nie aus.
+
 ### L-114 Ein Arbeiter der Box sucht im Netz nur über die Suche der Box, und was er danach vorschlägt, gibt ein Mensch frei
 Wenn ein Arbeiter der Box eine Karte bearbeitet und etwas im Netz nachschlagen muss,
 Dann sucht er über die eigene Suche der Box; kein fremder Suchdienst bekommt seine Suchwörter, auch nicht, wenn die Suche der Box ausfällt: dann sagt sie das als Fehler.
