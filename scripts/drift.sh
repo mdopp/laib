@@ -41,8 +41,15 @@ found "template count (tree: $n)" "$(grep -nE 'Templates \([0-9]+\)|[0-9]+ templ
 # 5. nothing a test run wrote is tracked
 found "tracked artifact" "$(git ls-files | grep -E '\.pyc$|^internal/apply/.*\.(service|timer|conf)$' || true)"
 
-# 6. the release manifest is at the last tag
+# 6. the release manifest is at the last tag; on release-please's own branch
+# (its checks dispatched by scripts/pr-checks.sh, ADR 0037 §8) at the version
+# it proposes, which is past the last tag
 tag=$(git tag --list 'v*' | sort -V | tail -1 | sed 's/^v//')
+case "${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-}}" in
+release-please--branches--*)
+  next=$(cat version.txt)
+  [ "$next" != "$tag" ] && [ "$(printf '%s\n%s\n' "$tag" "$next" | sort -V | tail -1)" = "$next" ] && tag=$next ;;
+esac
 stale=""
 for f in .release-please-manifest.json version.txt; do
   grep -q "$tag" "$f" || stale="$stale$f is not at the last tag v$tag

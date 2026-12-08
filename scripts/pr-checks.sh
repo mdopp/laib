@@ -36,7 +36,7 @@ dispatch)
     if [ "$have" = 1 ]; then echo "pr-checks: $file already reported on $sha" >&2; continue; fi
     extra=()
     case "$file" in werkstatt-*) extra=(-f changed-only=true) ;; esac   # the Werkstatt's runs cost minutes: only when it changed
-    gh workflow run "$file" --ref "$branch" "${extra[@]}"
+    gh workflow run "$file" --ref "$branch" "${extra[@]}" >&2   # gh prints the run's URL; stdout is the sha alone
     echo "pr-checks: dispatched $file on $branch ($sha)" >&2
   done
   echo "$sha"
