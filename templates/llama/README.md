@@ -132,6 +132,7 @@ foundry-chronicle. All address `127.0.0.1:<PORT>` from host services and
 | `gemma-4-e4b` | `gemma-4-E4B-it-Q4_0.gguf` (4.6 GB) + drafter + mmproj | `shared` | reads images |
 | `gemma-4-12b` | `gemma-4-12B-it-Q4_0.gguf` (7.2 GB) + drafter + mmproj | `shared` | reads images |
 | `qwen3.8-27b` | `Qwen3.8-27B-UD-IQ3_XXS.gguf` + MTP drafter | `full` | the Werkstatt's coding model |
+| `bonsai-27b` | `Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf` (7.4 GB, ternary Qwen3.8-27B, MTP head inside; stock llama.cpp ≥ b11556) | `full` | test: a 27B that fits the card whole (passt.py: ~15.2 GB at ctx 96k, estimated) |
 | `qwen4-35b-a3b` | `UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-0000{1,2}-of-00002.gguf` (11.9 + 11.5 GB) | `full` | **test only**, to measure against the household model |
 | `qwen4-q3` | `UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-0000{1,2}-of-00002.gguf` (17.2 + 11.5 GB) | `full` | **test only**, `nCpuMoe 20`; measured half as fast as Q2 |
 | `qwen4-q4` | `UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-0000{1,2}-of-00002.gguf` (20.5 + 11.5 GB) | `full` | **test only**, `nCpuMoe 22`; not measured yet |
