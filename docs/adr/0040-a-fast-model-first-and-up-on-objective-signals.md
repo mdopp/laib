@@ -161,6 +161,32 @@ has at most one hop per card, of three at most two. Minutes are the
 card's wall time from its first run's start to its last run's end,
 swaps and waiting for the GPU included.
 
+**Does the fast model know?** (owner 2026-12-08, after Bonsai ended 42 of
+42 cards of `schwer` „done“, 19 wrong by the hidden checks, its visible
+`pruefe.py` green — so the red-check signal did not fire.) A model test's
+route also asks the first tier one question at the end of each run,
+while it still holds the GPU and never on the card: „Wie sicher bist du,
+dass die Lösung stimmt (0–100)? Würdest du sie weitergeben?“, with the
+brief, the files it left and the visible check's last verdict. Before a
+hop the arbeiter keeps its folder beside the card's (`<ws>.stand`), and
+the model test scores that answer with the hidden checks too. `vergleich`
+counts, for the signals that hand up today and for „Selbstvertrauen
+unter 70“ and „würde weitergeben“: handed up when wrong (good), handed up
+when right (wasted), kept when wrong (missed), kept when right (good).
+Whether confidence becomes a signal is decided on those numbers, not
+here.
+
+**What a switch costs:** per hop, the GPU's wait (the run before still
+holding it, the question included), its load (from llama taking the
+order until the stronger model is ready: unload and load), and the
+stronger model's first request (it reads the card with its history:
+prefill tokens and seconds from llama's log). Per hop and summed.
+
+**A tier's thinking:** `route:bonsai-27b>qwen4-q4@hoch` gives a tier its
+own level (the frame's `stufen`); `route:` alone is that ladder, the
+strong model thinking (Qwen 4 Q4 with `hoch`, 6/6 on the hardest tasks so
+far).
+
 ### The switch
 
 Off by default, in the werkstatt template: `BRETT_ROUTING: aus`. Off

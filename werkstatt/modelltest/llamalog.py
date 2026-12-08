@@ -80,6 +80,26 @@ def messen(alle: list[dict], preset: str, von: float | None, bis: float | None) 
             "draft_ok": sum(o for o, _ in dr) if dr else None, "draft_n": sum(n for _, n in dr) if dr else None}
 
 
+def einlesen(alle: list[dict], preset: str, von: float | None, bis: float | None) -> dict | None:
+    """the first request of `preset` within a run's window: the next model reading the card it was handed (brief,
+    comments, the hop's sentence) — {tokens, s}; None when the log has none"""
+    if von is None or bis is None:
+        return None
+    xs = sorted((a for a in alle if a["preset"] == preset and von - 1 <= a["t"] <= bis + 1), key=lambda a: a["t"])
+    return {"tokens": xs[0]["prompt_n"], "s": round(xs[0]["prompt_ms"] / 1000, 1)} if xs else None
+
+
+def route_nachtragen(erg: dict, text: str | None) -> int:
+    """each switch of a route's cards gets the next model's re-reading (einlesen); returns how many got one"""
+    alle, n = anfragen(text or ""), 0
+    for t in erg.get("aufgaben") or []:
+        for w in t.get("wechsel") or []:
+            e = einlesen(alle, w.get("nach") or "", w.get("lauf_von"), w.get("lauf_bis"))
+            if e:
+                w["einlesen_tokens"], w["einlesen_s"], n = e["tokens"], e["s"], n + 1
+    return n
+
+
 def nachtragen(erg: dict, text: str | None) -> int:
     """writes each agentic card's `llama` (messen) into the run's tasks from the log text; returns how many got one.
     A task without a window (an error before the card ran) or without a request in it keeps none."""

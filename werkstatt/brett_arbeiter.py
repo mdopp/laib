@@ -138,10 +138,12 @@ class Lease:
         self.url, self.key, self.http = url, key, http
         self.held, self.stop = False, threading.Event()
         self.posted = ""
+        self.zeiten = {}   # when it began to wait, when llama took the order, when the model was ready (monotonic)
 
     def try_take(self, preset, name, household=False):
         """("ok", "") when the run may start on preset; ("warten", sentence) while it must wait;
         ("nie", sentence) when waiting cannot help."""
+        self.zeiten.setdefault("start", time.monotonic())
         status, cur = self.http(self.url) if self.url else (0, {})
         if household:
             # the household's model answers without a lease, unless someone's window leaves it out
@@ -166,13 +168,23 @@ class Lease:
             if status not in (200, 202):
                 return "warten", "Wartet auf die Grafikkarte — sie antwortet gerade nicht (%s)." % (status or "keine Verbindung")
             self.posted = preset
+            self.zeiten.setdefault("post", time.monotonic())
         if body.get("state") != "ready":
             return "warten", loading
         self.held = True
+        self.zeiten["bereit"] = time.monotonic()
         renew = int(body.get("renew_after") or 0)
         if renew > 0:
             threading.Thread(target=self._renew, args=(preset, renew), daemon=True).start()
         return "ok", ""
+
+    def gpu(self):
+        """the switch's cost for the model test (ADR 0040 §6): waiting for the GPU (another holder, the run before),
+        and from llama taking the order to the model ready (unload and load); {} for the household's model"""
+        z = self.zeiten
+        if "post" not in z or "bereit" not in z:
+            return {}
+        return {"warten_s": round(z["post"] - z["start"], 1), "laden_s": round(z["bereit"] - z["post"], 1)}
 
     def _renew(self, preset, every):
         while not self.stop.wait(every):
@@ -544,6 +556,11 @@ class Karte:
     def say(self, text):
         self._with(lambda conn: self.kb.add_comment(conn, self.id, AUTHOR, text))
 
+    def text(self):
+        """the card's brief (also after it ended: the model test's calibration asks after the worker's complete)"""
+        t = self._with(lambda conn: self.kb.get_task(conn, self.id))
+        return (t.body or "") if t is not None else ""
+
     def umstellen(self, preset):
         """The card to preset (a model whose window is too small goes back to the lane's)."""
         self._with(lambda conn: self._mine(conn) is not None and self.kb.set_model_override(conn, self.id, preset))
@@ -708,7 +725,8 @@ def gesperrt(connect, task_id, run_id, modell):
     return f if f and f.get("stopp") and f.get("modell") == modell and f.get("satz") else None
 
 
-def finish(kb, connect, task_id, run_id, code, kontext, auszug=None, ende=None, modell="", stopp=False, modellwahl=None):
+def finish(kb, connect, task_id, run_id, code, kontext, auszug=None, ende=None, modell="", stopp=False, modellwahl=None,
+           messung=None):
     """After the worker: a card left running is blocked with ende's sentence (deuten(); a bare code says what
     it can), the third alike in a row with the stop; then the gauge and the failure go into the ended run
     (Hermes' block, like complete, replaces the run's metadata). On a card of the model test, auszug(session
@@ -729,6 +747,8 @@ def finish(kb, connect, task_id, run_id, code, kontext, auszug=None, ende=None, 
         neu = {"kontext": kontext} if kontext else {}
         if modellwahl:   # who works on the card and why (ADR 0040): Homes shows its sentence, the model test counts hops
             neu["modellwahl"] = modellwahl
+        if messung and task is not None and getattr(task, "created_by", None) == MODELLTEST:
+            neu.update(messung)   # a route's measurement: the GPU's switch, the fast model's calibration
         if fehler:   # Homes shows the card as failed with this sentence (its `ergebnis`, laib#1349)
             neu.update(fehler=fehler, ergebnis="gescheitert")
         if auszug and task is not None and getattr(task, "created_by", None) == MODELLTEST:
@@ -822,12 +842,15 @@ class Routing:
             r = json.loads(frame or "{}")
         except ValueError:
             r = {}
-        rahmen_route = R.Einstellung.aus_rahmen(r if isinstance(r, dict) else {})
+        r = r if isinstance(r, dict) else {}
+        rahmen_route = R.Einstellung.aus_rahmen(r)
         einst = R.Einstellung.aus_env(env)
         self.R, self.karte, self.namen = R, karte, namen
         self.route = rahmen_route or (einst if einst.an else None)
         self.aus_rahmen = rahmen_route is not None
         self.wahl, self.weiter, self.kind, self.signal, self.datei, self.fort = None, None, None, {}, "", None
+        # a model test's route: each tier's thinking, and the fast model's calibration at its end (ADR 0040 §6)
+        self.rahmen_test = r if self.aus_rahmen else {}
 
     def einteilen(self, frag=None):
         """a card of the setting that names no model: its first tier (the model test's names its own)"""
@@ -848,17 +871,31 @@ class Routing:
             os.close(fd)
             self.fort = self.R.Fortschritt(self.route.schritte)
 
-    def rahmen(self, frame):
-        """the frame with `weitergeben` while there is a tier above: the SOUL names the command then"""
-        if not self.weiter:
+    def rahmen(self, frame, model=""):
+        """the frame with `weitergeben` while there is a tier above (the SOUL names the command then), and a model
+        test's tier with its own thinking level"""
+        if not self.weiter and not self.rahmen_test.get("stufen"):
             return frame
         try:
             r = json.loads(frame or "{}")
         except ValueError:
             r = {}
         r = r if isinstance(r, dict) else {}
-        r["weitergeben"] = True
+        if self.rahmen_test.get("stufen"):
+            r = self.R.stufen_rahmen(dict(r, stufen=self.rahmen_test["stufen"]), model)
+            r.pop("stufen", None)
+        if self.weiter:
+            r["weitergeben"] = True
         return json.dumps(r)
+
+    def messen(self, model, ws, brief, env):
+        """a model test's route at the end of a run on its first tier: the fast model asked how sure it is, and its
+        folder kept for the hidden checks (before a hop, while its model is still on the GPU); {} otherwise"""
+        if not self.rahmen_test.get("kalibrieren") or self.route is None or model != self.route.leiter[0] or not ws:
+            return {}
+        k = self.R.kalibrieren(brief, ws, env.get("MODEL_URL") or "", env.get("MODEL_KEY") or "", model)
+        k["stand"] = self.R.stand_sichern(ws)
+        return {"kalibrierung": k}
 
     def wache(self, ws):
         """False once a signal says the card goes up (the worker is stopped then)"""
@@ -969,7 +1006,8 @@ def main(argv, env=os.environ):
     # what the worker had, for the model test's record: the search only with SearXNG and a frame that allows it
     web = bool(env.get("SUCHE_URL")) and json.loads(frame).get("web") is True if test else None
     routing.vorbereiten(model)
-    frame = routing.rahmen(frame)
+    frame = routing.rahmen(frame, model)
+    messung = {"gpu": lease.gpu()} if test and lease.gpu() else {}
     ws = env.get("HERMES_KANBAN_WORKSPACE") or ""
     try:
         profil(dict(env, BRETT_RAHMEN=frame) if frame else env)
@@ -991,6 +1029,8 @@ def main(argv, env=os.environ):
             lease.give_back()
             lease, ende = neue_lease(), None
             model = bekommen(lease, karte, katalog)
+        if test and model:
+            messung.update(routing.messen(model, ws, karte.text(), env))
         routing.nach_lauf(model, ende)
     finally:
         if frame:   # the next card gets the lane as it is
@@ -1004,7 +1044,7 @@ def main(argv, env=os.environ):
             kontext = None
         os.unlink(datei)
         finish(kb, connect, task_id, run_id, code, kontext, lambda sid: dict(auszug_lesen(env, sid), web=web),
-               ende, model or "", modellwahl=routing.wahl)
+               ende, model or "", modellwahl=routing.wahl, messung=messung)
     return code
 
 

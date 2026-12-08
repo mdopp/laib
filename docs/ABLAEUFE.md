@@ -634,6 +634,12 @@ Dann beginnt jede Aufgabe auf dem ersten Modell und wird bei denselben Signalen 
 Und „werkstatt modelltest vergleich“ zeigt je Aufgabe Punkte, Minuten und wie oft weitergereicht wurde, neben den einzelnen Modellen.
 Und eine Route, die sich nicht messen lässt (nur ein Modell, Claude darin, ein Modell, das die Box nicht hat oder dessen Gedächtnis zu klein ist), lehnt der Modelltest mit einem deutschen Satz ab, bevor eine Karte entsteht.
 
+### L-161 Der Modelltest zeigt, ob das schnelle Modell selbst merkt, dass es Hilfe braucht, und was ein Wechsel kostet
+Wenn der Owner „werkstatt modelltest run route: --suite schwer“ startet,
+Dann arbeitet das stärkere Modell mit seiner eigenen Denkstufe (Qwen 4 Q4, hoch), und das schnelle wird am Ende jeder Karte einmal gefragt, wie sicher es ist und ob es sie weitergeben würde, ohne dass es auf der Karte steht.
+Und „werkstatt modelltest vergleich“ zählt, wie oft weitergereicht wurde, als die eigene Lösung des schnellen Modells falsch war, und wie oft, als sie richtig war, und wie oft eine falsche nicht weitergereicht wurde, für die heutigen Signale und für ein Selbstvertrauen unter 70.
+Und es zeigt je Wechsel, wie lange die Grafikkarte wartete und lud und wie lange das stärkere Modell die Karte neu las.
+
 ### L-99 Die Anzeige einer Karte zeigt das echte Gedächtnis ihres Modells
 Wenn ein Arbeiter der Box eine Karte bearbeitet,
 Dann zeigt die Karte in der Homes-App, wie voll sein Gedächtnis ist, gemessen an dem, was das Modell der Karte wirklich fasst (beim Hausmodell 131072), nicht an einer Schätzung.

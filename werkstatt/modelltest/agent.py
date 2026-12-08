@@ -65,15 +65,29 @@ CLAUDE_MODELLE = (CLAUDE, "claude-sonnet", "claude-opus")                       
 ROUTE = "route:"                                                                  # a ladder through the routing (laib ADR 0040)
 
 
-def route_von(modell: str) -> list[str] | None:
-    """`route:bonsai-27b>qwen4-q3` as its tiers, lowest first; None for a plain model"""
+ROUTE_STANDARD = "bonsai-27b>qwen4-q4@hoch"                                       # `route:` alone: the fast model, then the
+                                                                                  # strong one thinking (owner 2026-12-08: 6/6)
+
+
+def route_teile(modell: str) -> list[tuple[str, str | None]] | None:
+    """`route:bonsai-27b>qwen4-q4@hoch` as its tiers, lowest first, each with its own thinking level (None: the
+    run's); `route:` alone is ROUTE_STANDARD; None for a plain model"""
+    if modell in ("route", ROUTE.rstrip(":")) or modell.strip() == ROUTE:
+        modell = ROUTE + ROUTE_STANDARD
     if not modell.startswith(ROUTE):
         return None
-    out: list[str] = []
+    out: list[tuple[str, str | None]] = []
     for t in modell[len(ROUTE):].split(">"):
-        if t.strip() and t.strip() not in out:
-            out.append(t.strip())
+        name, _, stufe = t.strip().partition("@")
+        if name.strip() and name.strip() not in [n for n, _ in out]:
+            out.append((name.strip(), stufe.strip() or None))
     return out
+
+
+def route_von(modell: str) -> list[str] | None:
+    """the route's models, lowest first; None for a plain model"""
+    t = route_teile(modell)
+    return None if t is None else [n for n, _ in t]
 
 
 def claude(modell: str) -> bool:
@@ -129,9 +143,11 @@ class Brett:
     run's frame"""
 
     def __init__(self, ordner: Path, modell: str, skill: dict | None = None, denken: bool | None = None,
-                 budget: int | None = None, aufwand: str | None = None, web: bool = False, route: list[str] | None = None):
+                 budget: int | None = None, aufwand: str | None = None, web: bool = False, route: list[str] | None = None,
+                 stufen: dict | None = None):
         self.ordner, self.modell, self.skill, self.denken = ordner, modell, skill, denken
         self.route = route                      # the ladder the arbeiter hands the card up (laib ADR 0040); modell is its first
+        self.stufen = stufen or {}              # a tier's own thinking {model: {denken, budget}} (route:a>b@hoch)
         self.budget, self.aufwand, self.web = budget, aufwand, web
         self.spur = CLAUDE if claude(modell) else "qwen"
         home, self.board = brett_ort()
@@ -180,6 +196,9 @@ class Brett:
         r: dict = {"web": self.web}
         if self.route:   # the arbeiter routes and escalates this card along it, while the setting is off too
             r["route"] = self.route
+            r["kalibrieren"] = True   # the fast model's confidence at its end, and its folder kept (ADR 0040 §6)
+            if self.stufen:
+                r["stufen"] = self.stufen
         if self.skill and self.skill["wie"] == "aus":
             r["ohne_skills"] = [self.skill["name"]]
         if self.denken is not None:
@@ -463,13 +482,29 @@ def bewerten_lauf(brett: Brett, status: str, d: dict, ws: Path) -> dict:
 def route_lauf(route: list[str], runs: list[dict]) -> dict:
     """a routed card's tiers: its hops (each run's `modellwahl` of kind weitergabe, laib ADR 0040; the first model is
     no hop), the models it ran on, its whole time from the first run's start to the last's end (swaps and waiting for
-    the GPU included), and the model calls of all its runs where their sessions say them"""
-    wahlen = [(r.get("metadata") or {}).get("modellwahl") if isinstance(r.get("metadata"), dict) else None for r in runs]
+    the GPU included, the calibration question not), the model calls of all its runs where their sessions say them,
+    the fast model's calibration, and each switch: the GPU's wait and load, and the window of the next model's run
+    (llama's log gives its re-reading of the card, llamalog.py)"""
+    metas = [r.get("metadata") if isinstance(r.get("metadata"), dict) else {} for r in runs]
+    wahlen = [m.get("modellwahl") for m in metas]
     weiter = [w for w in wahlen if isinstance(w, dict) and w.get("art") == "weitergabe"]
     out: dict = {"hops": len(weiter), "modelle": [route[0]] + [w.get("nach") for w in weiter],
                  "signale": [w.get("signal") for w in weiter]}
+    kal = next((m["kalibrierung"] for m in metas if isinstance(m.get("kalibrierung"), dict)), None)
+    if kal is not None:
+        out["kalibrierung"] = kal
+    modell, wechsel = route[0], []
+    for i, r in enumerate(runs):
+        w = wahlen[i - 1] if i else None
+        if isinstance(w, dict) and w.get("art") == "weitergabe" and w.get("nach"):
+            gpu = metas[i].get("gpu") if isinstance(metas[i].get("gpu"), dict) else {}
+            wechsel.append({"von": modell, "nach": w["nach"], "signal": w.get("signal"), "laden_s": gpu.get("laden_s"),
+                            "warten_s": gpu.get("warten_s"), "lauf_von": r.get("started_at"), "lauf_bis": r.get("ended_at")})
+            modell = w["nach"]
+    out["wechsel"] = wechsel
     if runs and runs[-1].get("ended_at"):
-        out["zeit_s"] = runs[-1]["ended_at"] - runs[0]["started_at"]
+        kal_s = (kal or {}).get("s") if weiter else 0   # asked before the hop: in the window, not the model's work
+        out["zeit_s"] = runs[-1]["ended_at"] - runs[0]["started_at"] - (kal_s if isinstance(kal_s, (int, float)) else 0)
     zuege = [sitzung.gelesen((r.get("metadata") or {}).get("sitzung_auszug"))[0].get("zuege") for r in runs
              if isinstance(r.get("metadata"), dict)]
     if zuege and all(isinstance(z, int) for z in zuege):
@@ -498,6 +533,9 @@ def aufgabe(brett: Brett, a: dict, k: int, stamm: str, say=print, sleep=time.sle
         brett.wegraeumen()
     rec = {"karte": kid, "ordner": str(ws), **bewerten_lauf(brett, status, d, ws)}
     text = ergebnis(a, ws)
+    stand = Path(f"{ws}.stand")   # the fast model's folder before a hop (the arbeiter's copy): scored on its own
+    if rec.get("hops") and stand.is_dir() and not stand.is_symlink():
+        rec["erste_text"] = ergebnis(a, stand)
     if not text and not rec.get("fehler"):
         rec["ohne_ergebnis"] = ohne_ergebnis(a, ws, status)
     say(f"    {status}" + (f", {rec.get('zuege')} Züge" if rec.get("zuege") is not None else "")

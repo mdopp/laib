@@ -750,6 +750,15 @@ class LlamaLog(unittest.TestCase):
         self.assertEqual(mt.llama_nachtragen({**erg, "aufgaben": [dict(erg["aufgaben"][2])]}, say=lambda s: None,
                                              lesen=lambda h: None), 0)
 
+    def test_a_switch_gets_the_next_models_first_request_as_its_reading_of_the_card(self):
+        # ADR 0040 §6: what the stronger model pays to read the card it was handed
+        erg = {"aufgaben": [{"wechsel": [{"nach": "qwen4-q3", "lauf_von": self.T0, "lauf_bis": self.T0 + 300}]},
+                            {"wechsel": [{"nach": "qwen4-q3", "lauf_von": self.T0 - 600, "lauf_bis": self.T0 - 60}]}]}
+        self.assertEqual(mt.llamalog.route_nachtragen(erg, self.LOG), 1)
+        w = erg["aufgaben"][0]["wechsel"][0]
+        self.assertEqual((w["einlesen_tokens"], w["einlesen_s"]), (700, 2.0))
+        self.assertNotIn("einlesen_tokens", erg["aufgaben"][1]["wechsel"][0], "no request in its window: unknown, never 0")
+
     def test_laib_logs_is_asked_read_only_for_the_lines_it_reads(self):
         calls = []
 
@@ -1038,7 +1047,8 @@ class Route(Base):
     beside the single models"""
 
     KATALOG = [{"id": "bonsai-27b", "ctx": 98304, "short": "Bonsai 27B"}, {"id": "qwen4-q3", "ctx": 98304, "short": "Qwen 4 Q3"},
-               {"id": "klein-m", "ctx": 32768}]
+               {"id": "qwen4-q4", "ctx": 98304}, {"id": "klein-m", "ctx": 32768}]
+    FALSCH = "def is_palindrome(s):\n    return s == s[::-1]\n"   # passes the visible case, not the hidden ones
 
     def setUp(self):
         super().setUp()
@@ -1048,6 +1058,7 @@ class Route(Base):
         os.environ["WERKSTATT_MODELLTEST_TAKT"] = "0"
         self.addCleanup(os.environ.pop, "WERKSTATT_MODELLTEST_TAKT", None)
         self.created, self.rahmen, self.hop = [], [], True
+        self.plan = []   # per card: {hop, loesung, stand, kal, gpu} (the calibration and the switch's cost)
         test = self
 
         def hermes(brett_, args, check=True, timeout=120):
@@ -1056,19 +1067,25 @@ class Route(Base):
                 ws = args[args.index("--workspace") + 1].removeprefix("dir:")
                 f = Path(ws + ".rahmen.json")
                 test.rahmen.append(json.loads(f.read_text()) if f.exists() else None)
-                (Path(ws) / "loesung.py").write_text(BASIS["pal"] + "\n")
+                plan = test.plan[len(test.created) - 1] if test.plan else {}
+                (Path(ws) / "loesung.py").write_text(plan.get("loesung", BASIS["pal"] + "\n"))
+                if plan.get("stand") is not None:   # the arbeiter's copy of the fast model's folder before the hop
+                    Path(ws + ".stand").mkdir()
+                    (Path(ws + ".stand") / "loesung.py").write_text(plan["stand"])
                 return json.dumps({"id": "t_%d" % len(test.created)})
             if args[0] == "show":
+                plan = test.plan[int(args[1].split("_")[1]) - 1] if test.plan else {"hop": test.hop}
                 weiter = {"art": "weitergabe", "von": "bonsai-27b", "nach": "qwen4-q3", "signal": "stillstand", "satz": "…"}
-                if test.hop:   # the fast model got stuck after 100 s, the strong one finished at 400 s
-                    runs = [{"started_at": 1000, "ended_at": 1100, "outcome": "reclaimed",
-                             "metadata": {"modellwahl": weiter, "sitzung_auszug": auszug("bonsai-27b", 12)}},
+                erste = {"sitzung_auszug": auszug("bonsai-27b", 12 if plan["hop"] else 4)}
+                if plan.get("kal"):
+                    erste["kalibrierung"] = plan["kal"]
+                if plan["hop"]:   # the fast model got stuck after 100 s, the strong one finished at 400 s
+                    runs = [{"started_at": 1000, "ended_at": 1100, "outcome": "reclaimed", "metadata": dict(erste, modellwahl=weiter)},
                             {"started_at": 1160, "ended_at": 1400, "outcome": "completed",
-                             "metadata": {"sitzung_auszug": auszug("qwen4-q3", 5)}}]
+                             "metadata": {"sitzung_auszug": auszug("qwen4-q3", 5), **({"gpu": plan["gpu"]} if plan.get("gpu") else {})}}]
                     karte = "qwen4-q3"
                 else:
-                    runs = [{"started_at": 1000, "ended_at": 1060, "outcome": "completed",
-                             "metadata": {"sitzung_auszug": auszug("bonsai-27b", 4)}}]
+                    runs = [{"started_at": 1000, "ended_at": 1060, "outcome": "completed", "metadata": erste}]
                     karte = "bonsai-27b"
                 return json.dumps({"task": {"status": "done", "model_override": karte}, "runs": runs, "comments": []})
             return ""
@@ -1119,10 +1136,61 @@ class Route(Base):
         self.assertIn("1.00 · 6.7 min · 1.0 Hops", zeile)
         self.assertIn("1.00 · 1.0 min |", zeile + " |")   # the single model: no hops column of its own
 
+    def test_a_tier_thinks_at_its_own_level_and_route_alone_is_the_strong_model_thinking(self):
+        # owner 2026-12-08: Qwen 4 Q4 with --denken hoch, 6/6 on the hardest tasks, is the measurement's second tier
+        erg = self.run_route("route:")
+        self.assertEqual(erg["modell"], "route:bonsai-27b>qwen4-q4@hoch")
+        self.assertEqual((erg["route"], erg["route_denken"]), (["bonsai-27b", "qwen4-q4"], {"qwen4-q4": "hoch"}))
+        self.assertEqual(self.rahmen[-1]["stufen"], {"qwen4-q4": {"denken": True, "budget": 16384}})
+        self.assertTrue(self.rahmen[-1]["kalibrieren"])
+        self.assertNotIn("denken", self.rahmen[-1], "the fast tier runs as the lane does unless the run says otherwise")
+        self.run_route("route:bonsai-27b>qwen4-q4@aus>qwen4-q3@maximal")
+        self.assertEqual(self.rahmen[-1]["stufen"], {"qwen4-q4": {"denken": False}, "qwen4-q3": {"denken": True}})
+        with self.assertRaises(mt.Abgelehnt) as e:
+            self.run_route("route:bonsai-27b>qwen4-q4@sehr")
+        self.assertIn("Denkstufe sehr (bei qwen4-q4)", str(e.exception))
+
+    def test_calibration_shows_whether_the_fast_model_knows_and_a_switch_says_its_cost(self):
+        # Ablauf L-161. Field data 2026-12-08: Bonsai ended 42 of 42 cards „done“, 19 wrong by the hidden checks,
+        # its visible check green; this asks it at its end and scores what it handed up
+        self.plan = [
+            # stuck, handed up: its own answer was wrong (good), it said 40 and would hand it on
+            {"hop": True, "stand": self.FALSCH, "kal": {"sicher": 40, "weitergeben": True, "s": 6.0},
+             "gpu": {"warten_s": 8.0, "laden_s": 31.5}},
+            # stuck, handed up although its answer was right (wasted); it said 90
+            {"hop": True, "stand": BASIS["pal"] + "\n", "kal": {"sicher": 90, "weitergeben": False, "s": 4.0},
+             "gpu": {"warten_s": 2.0, "laden_s": 28.5}},
+            # the red case: „done“, wrong by the hidden checks, no signal fired (missed), but it said 50
+            {"hop": False, "loesung": self.FALSCH, "kal": {"sicher": 50, "weitergeben": True, "s": 3.0}},
+            # done and right, sure (good)
+            {"hop": False, "kal": {"sicher": 95, "weitergeben": False, "s": 3.0}},
+        ]
+        erg = self.run_route("route:bonsai-27b>qwen4-q3", n=4)
+        ts = erg["aufgaben"]
+        self.assertEqual([t["bewertung_erste"]["punkte"] < 1 for t in ts[:2]], [True, False])
+        self.assertNotIn("bewertung_erste", ts[2], "no hop: the card's own score is the fast model's")
+        self.assertEqual([t["bewertung"]["punkte"] for t in ts], [1.0, 1.0, ts[2]["bewertung"]["punkte"], 1.0])
+        self.assertLess(ts[2]["bewertung"]["punkte"], 1.0)
+        self.assertEqual(ts[0]["zeit_s"], 394, "the question to the fast model is not the card's time")
+        self.assertEqual(ts[0]["wechsel"][0], {"von": "bonsai-27b", "nach": "qwen4-q3", "signal": "stillstand", "warten_s": 8.0,
+                                               "laden_s": 31.5, "lauf_von": 1160, "lauf_bis": 1400})
+        text = mt.vergleich("basis", say=self.out.append)
+        zeilen = {z.split("|")[2].strip(): z for z in text.splitlines() if z.startswith("| route:bonsai-27b>qwen4-q3 (")}
+        # weiter & falsch · weiter & richtig · behalten & falsch · behalten & richtig · Karten
+        self.assertIn("| 1 | 1 | 1 | 1 | 4 |", zeilen["die Signale (weitergereicht)"])
+        self.assertIn("| 2 | 0 | 0 | 2 | 4 |", zeilen["Selbstvertrauen unter 70"])
+        self.assertIn("| 2 | 0 | 0 | 2 | 4 |", zeilen["„würde weitergeben“"])
+        self.assertIn("Merkt das schnelle Modell es selbst?", text)
+        self.assertIn("### basis: Was ein Wechsel kostet", text)
+        self.assertRegex(text, r"\| pal \(1\) \| bonsai-27b → qwen4-q3 \| stillstand \| 8.0 \| 31.5 \| – \| – \|")
+        self.assertRegex(text, r"\| Summe \| +\| 2 Wechsel \| +\| 10.0 \| 60.0 \| – \| – \|")
+
     def test_no_route_no_table(self):
         self.hop = False
         self.run_route("bonsai-27b")
-        self.assertNotIn("Hops je Aufgabe", mt.vergleich("basis", say=self.out.append))
+        text = mt.vergleich("basis", say=self.out.append)
+        for titel in ("Hops je Aufgabe", "Merkt das schnelle Modell", "Was ein Wechsel kostet"):
+            self.assertNotIn(titel, text)
 
     def test_a_route_is_refused_before_a_card_when_it_cannot_be_measured(self):
         for modell, modus, satz in (("route:bonsai-27b>qwen4-q3", "einmal", "nur agentisch"),
