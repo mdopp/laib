@@ -160,6 +160,12 @@ def rahmen_config(rahmen):
     return anbieter, skills
 
 
+# cold tools of a worker: making cards, reviews, links and attaching files are rare; a skill is the guide's copy,
+# renewed at every start, so writing one is lost work; heartbeat is werkstatt-brett-arbeiter's own job
+DEFER = ("todo_list", "process_manage", "kanban_create", "kanban_request_review", "kanban_request_changes", "kanban_attach",
+         "kanban_attach_url", "kanban_link", "kanban_heartbeat", "skill_manage")
+
+
 def profile_config(model_url, windows=None, rahmen=None, suche=""):
     """The lane `qwen`: the box's model through the proxy, the Werkstatt's hands, no memory across cards.
     Each preset's real window is Hermes' own per-model `context_length` (laib#1348): the proxy's list
@@ -175,6 +181,7 @@ def profile_config(model_url, windows=None, rahmen=None, suche=""):
     models = "".join(f"\n      {json.dumps(m)}: {{context_length: {c}}}" for m, c in sorted(windows.items()))
     floor = min(windows.values(), default=SMALLEST)
     anbieter, skills = rahmen_config(rahmen)
+    DEFER_ = ", ".join(DEFER)
     return f"""{MARK}
 model:
   provider: custom                 # the box's model proxy (laib-lease), OpenAI-compatible
@@ -200,6 +207,17 @@ web:
   keyless_rescue: false
 plugins:
   enabled: [laib-kontext]
+# The first turn (owner 2026-12-08, after the Bote's): every eager tool's schema and the whole system prompt are
+# read before a card's first word, ~18.5k tokens on 2026-12-08 (werkstatt/tests/test_erster_zug_arbeiter.py).
+# Tools a card rarely needs wait behind Hermes' tool_search (named in its listing, one tool_describe away);
+# the guidance written for frontier coding agents' long sessions is off. An explicit defer list replaces
+# Hermes' default wholesale, so its todo_list stays in it.
+tools:
+  tool_search:
+    defer: [{DEFER_}]
+agent:
+  execution_guidance: false
+  parallel_tool_call_guidance: false
 """
 
 
@@ -258,6 +276,18 @@ def faehig(run=subprocess.run):
     return p.stdout.strip() if p.returncode == 0 and p.stdout.strip() else FAEHIG_ERSATZ
 
 
+def regeln(guide):
+    """the guide's head and its rules that outrank everything else, and where the rest is: the whole guide was
+    2.8k of a worker's first turn (2026-12-08), most of it for Claude Code sessions (Signal, a phone's checks,
+    the model tests); a card that needs a part reads it"""
+    cut = guide.find("\n## ", guide.find("## Rules that outrank everything else") + 1)
+    if cut < 0:
+        return guide.strip()
+    return guide[:cut].strip() + ("\n\nDer Rest des Guides (die Werkzeuge hier, was du für welche Aufgabe liest: "
+                                  "eine App, ein Template, das Netz, die Daten, die Skills) steht in "
+                                  "/opt/werkstatt/guide/AGENTS.md; lies den Abschnitt, der zu deinem Auftrag passt.")
+
+
 def profil(env=os.environ, home=None, ask=fenster, lesen=wissen):
     """The lane's config with each model's window, from llama's list now, else the last one it gave
     (fenster.json beside it), and its SOUL with the guide and the knowledge as confirmed now: at the
@@ -280,7 +310,7 @@ def profil(env=os.environ, home=None, ask=fenster, lesen=wissen):
         except (OSError, ValueError):
             windows = {}
     write(prof / "config.yaml", profile_config(model_url, windows, rahmen_lesen(env.get("BRETT_RAHMEN")), env.get("SUCHE_URL") or ""))
-    guide = (GUIDE / "AGENTS.md").read_text() if (GUIDE / "AGENTS.md").exists() else ""
+    guide = regeln((GUIDE / "AGENTS.md").read_text()) if (GUIDE / "AGENTS.md").exists() else ""
     write(prof / "SOUL.md", SOUL.format(mark=MARK, guide=guide.strip(), wissen=lesen().strip() or "(noch nichts)", faehig=faehig()))
     return windows
 
