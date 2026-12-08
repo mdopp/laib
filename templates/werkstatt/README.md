@@ -329,6 +329,22 @@ holds the two equal), installed from the git tag into `/opt/hermes`.
   it is the box's lane, whatever model a card picks. A worker that ends
   without complete or block leaves the card blocked with what happened
   and the next step.
+- **Routing and escalation (ADR 0040), off until `BRETT_ROUTING: an`.**
+  A card without a model gets one by its kind (`werkstatt/brett_route.py`:
+  rules, else one question to the household model) from
+  `BRETT_ROUTING_TABELLE` on the ladder `BRETT_ROUTING_LEITER`
+  (`bonsai-27b>qwen4-q3>claude`; `claude` only with
+  `BRETT_ROUTING_CLAUDE: an`). While a tier is above the card, 12 steps
+  without progress, a `kanban_complete` with its `pruefe.py` red, a
+  `kanban_block` that asks nothing (both vetoed by laib-kontext), an end
+  of laib#1500's kinds `kontext`, `absturz`, `ohne`, `unbekannt`, or the
+  worker's `werkstatt-weitergeben "<Grund>"` hand it to the next tier:
+  the run is reclaimed, the card gets the next model (or the Claude lane),
+  sinks one in priority behind the cards waiting for the loaded model, and
+  says who works now and why; once per tier, never down. The GPU keeps a
+  model two minutes for the next card waiting for it. A model test's card
+  carries its own ladder (`route` in its frame), which counts while the
+  setting is off.
 - **The context gauge.** The plugin `laib-kontext` (`brett_kontext.py`)
   writes `kontext: {benutzt, fenster, verdichtet_um}` into the run's
   metadata after every model call (`post_api_request`: the last prompt's

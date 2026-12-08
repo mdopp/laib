@@ -58,6 +58,16 @@ does not do here:
    session up (modelltest/sitzung.py) into the run's `sitzung_auszug`; dev reads only that. No
    message text leaves; a failure is written as „unknown“ and never stops the card's end.
 
+7. **Routing and escalation** (laib ADR 0040, off unless BRETT_ROUTING=an, or a model test's frame names a
+   `route`): a card of the lane that names no model gets one by its kind (brett_route.py: rules, else one
+   short question to the household model; the owner's table), said on the card in one sentence. While it
+   runs, the objective signals (N steps without progress, a red check when the worker says done, a block
+   that asks nothing, an end of laib#1500's kinds a stronger model can change, the worker's own
+   `werkstatt-weitergeben`) hand it to the next tier up, once per tier, never down: the run is reclaimed,
+   the card gets the next model (or the Claude lane, only while the owner allows it), sinks behind the
+   cards still waiting for the model on the GPU (one swap for a batch, not one per card), and says who
+   works now and why. The GPU stays with its model for a moment when the next card waits for the same one.
+
 Runs with Hermes' own interpreter (the shebang), so it reads and writes the
 board with hermes_cli.kanban_db, never the SQL of its own. The lease talks
 plain HTTP (urllib).
@@ -78,6 +88,8 @@ MODELLTEST_DIR = "/opt/werkstatt/modelltest"
 MIN_FENSTER = 64000                # Hermes' MINIMUM_CONTEXT_LENGTH: a worker refuses a smaller window at its start
 GLEICH_STOPP = 3                   # runs ending alike on one model, then the worker is not started again
 SCHWANZ = 16384                    # how much of the worker's output is kept to read its end
+NACHLAUF_S = 120                   # how long the GPU keeps its model for the next card that waits for it (ADR 0040)
+ROUTE_DIR = "/opt/werkstatt"       # brett_route.py in the image
 
 
 def http(url, method="GET", key="", body=None, timeout=15):
@@ -166,10 +178,15 @@ class Lease:
         while not self.stop.wait(every):
             self.http(self.url, "POST", self.key, {"model": preset, "ttl_s": LEASE_TTL_S, "holder": HOLDER})
 
-    def give_back(self):
+    def give_back(self, halten=""):
+        """The GPU back; halten: the preset the next card waits for, kept loaded NACHLAUF_S longer instead (the
+        lease's own TTL ends it when no card comes), never longer than that."""
         self.stop.set()
         if self.held or self.posted:
-            self.http(self.url, "DELETE", self.key, {"holder": HOLDER})
+            if halten and halten == self.posted:
+                self.http(self.url, "POST", self.key, {"model": halten, "ttl_s": NACHLAUF_S, "holder": HOLDER})
+            else:
+                self.http(self.url, "DELETE", self.key, {"holder": HOLDER})
             self.held, self.posted = False, ""
 
 
@@ -534,6 +551,85 @@ class Karte:
     def block(self, text):
         self._with(lambda conn: (lambda t: t is not None and block_with(self.kb, conn, t, text, self.run))(self._mine(conn)))
 
+    def einteilen(self, route, R, frag=None, namen=lambda m: m):
+        """The first choice of a card that names no model yet (ADR 0040): its kind by the rules (frag(text): the
+        household model's word when none matched), the table's tier; claude reassigns it to the Claude lane (the
+        run is given back, no worker here). The record for the run's `modellwahl`, None when the card has a model
+        or is not this run's."""
+        t = self._with(self._mine)
+        if t is None or t.model_override:
+            return None
+        text = "%s\n%s" % (t.title or "", t.body or "")
+        kind, wie = R.einordnen(text)
+        if kind is None and frag is not None:
+            kind, wie = frag(text), "modell"
+            wie = wie if kind else ""
+        ziel = route.ziel(kind)
+        weiter = R.naechste(route.leiter, ziel)
+        name = "Claude" if ziel == R.CLAUDE else namen(ziel)
+        satz = R.start_satz(name, kind, ("Claude" if weiter == R.CLAUDE else namen(weiter)) if weiter else "")
+        record = {"art": "einteilung", "nach": ziel, "art_der_karte": kind, "wie": wie or "standard", "satz": satz}
+        if ziel == R.CLAUDE:
+            self.an(R.CLAUDE, satz)
+        else:
+            self._with(lambda conn: self._mine(conn) is not None and self.kb.set_model_override(conn, self.id, ziel))
+            self.say(satz)
+        return record
+
+    def an(self, nach, satz, prio=None):
+        """The card to the next tier (ADR 0040): this run reclaimed (the worker is this process's child, so Hermes
+        signals nothing), the model or the Claude lane set, its priority lowered behind the cards that wait for the
+        model on the GPU, and its sentence. False when the run is no longer this one's."""
+        def go(conn):
+            t = self._mine(conn)
+            if t is None:
+                return False
+            self.kb.reclaim_task(conn, self.id, reason="weitergegeben", signal_fn=lambda _pid, _sig: None)
+            if nach == "claude":
+                self.kb.set_model_override(conn, self.id, None)
+                self.kb.assign_task(conn, self.id, "claude")
+            else:
+                self.kb.set_model_override(conn, self.id, nach)
+            if prio is not None:
+                self.kb.edit_task(conn, self.id, priority=prio)
+            self.kb.add_comment(conn, self.id, AUTHOR, satz)
+            return True
+        return self._with(go)
+
+    def prioritaet(self):
+        return self._with(lambda conn: getattr(self.kb.get_task(conn, self.id), "priority", 0) or 0)
+
+    def schritte(self):
+        """the worker's tool calls so far in this run (laib-kontext's `stand`), 0 before the first"""
+        meta = self._with(lambda conn: run_meta(conn, self.run)) if self.run else None
+        stand = (meta or {}).get("stand")
+        n = stand.get("schritte") if isinstance(stand, dict) else 0
+        return n if isinstance(n, int) and not isinstance(n, bool) else 0
+
+    def eigene(self):
+        """how many lines the lane wrote on the card: a new one is progress"""
+        return self._with(lambda conn: sum(1 for c in self.kb.list_comments(conn, self.id) if c.author == "qwen"))
+
+    def wartende(self):
+        """the models the lane's other ready cards wait for"""
+        return self._with(lambda conn: {t.model_override for t in self.kb.list_tasks(conn, assignee="qwen", status="ready")
+                                        if t.id != self.id and t.model_override})
+
+    def wahlen(self):
+        return self._with(lambda conn: wahlen(conn, self.id))
+
+    def vermerken(self, neu):
+        """neu merged into this run's metadata now, so Homes shows it while the card runs; finish() writes it again
+        (Hermes' complete and block replace the run's metadata)"""
+        def go(conn):
+            with self.kb.write_txn(conn):
+                meta = run_meta(conn, self.run)
+                if meta is not None:
+                    meta.update(neu)
+                    conn.execute("UPDATE task_runs SET metadata = ? WHERE id = ?", (json.dumps(meta, ensure_ascii=False), int(self.run)))
+        if self.run:
+            self._with(go)
+
     def beat(self):
         if self.beat_fn:
             self._with(lambda conn: self.beat_fn(conn, self.id, note="wartet auf die Grafikkarte",
@@ -568,6 +664,28 @@ def fehler_vorher(conn, task_id, run_id):
     return out
 
 
+def wahlen(conn, task_id):
+    """the card's model choices so far, oldest first: each run's `modellwahl` (ADR 0040)"""
+    out = []
+    for row in conn.execute("SELECT metadata FROM task_runs WHERE task_id = ? ORDER BY id", (task_id,)).fetchall():
+        try:
+            meta = json.loads(row["metadata"]) if row["metadata"] else {}
+        except ValueError:
+            meta = {}
+        w = meta.get("modellwahl") if isinstance(meta, dict) else None
+        if isinstance(w, dict):
+            out.append(w)
+    return out
+
+
+def route_gilt(route, model, bisher, aus_rahmen):
+    """Is the card's model the routing's? A model test's frame: the model is on its ladder. The setting: the card's
+    last choice was the routing's and is still its model (a model the owner chose is his, ADR 0040 §2)."""
+    if route is None or model not in route.leiter:
+        return False
+    return aus_rahmen or bool(bisher) and bisher[-1].get("nach") == model
+
+
 def gleich(vorher, art, modell):
     """How many runs before this one ended alike (same kind, same model), one after the other."""
     n = 0
@@ -590,7 +708,7 @@ def gesperrt(connect, task_id, run_id, modell):
     return f if f and f.get("stopp") and f.get("modell") == modell and f.get("satz") else None
 
 
-def finish(kb, connect, task_id, run_id, code, kontext, auszug=None, ende=None, modell="", stopp=False):
+def finish(kb, connect, task_id, run_id, code, kontext, auszug=None, ende=None, modell="", stopp=False, modellwahl=None):
     """After the worker: a card left running is blocked with ende's sentence (deuten(); a bare code says what
     it can), the third alike in a row with the stop; then the gauge and the failure go into the ended run
     (Hermes' block, like complete, replaces the run's metadata). On a card of the model test, auszug(session
@@ -609,6 +727,8 @@ def finish(kb, connect, task_id, run_id, code, kontext, auszug=None, ende=None, 
         if not run_id:
             return blocked
         neu = {"kontext": kontext} if kontext else {}
+        if modellwahl:   # who works on the card and why (ADR 0040): Homes shows its sentence, the model test counts hops
+            neu["modellwahl"] = modellwahl
         if fehler:   # Homes shows the card as failed with this sentence (its `ergebnis`, laib#1349)
             neu.update(fehler=fehler, ergebnis="gescheitert")
         if auszug and task is not None and getattr(task, "created_by", None) == MODELLTEST:
@@ -682,6 +802,125 @@ def fenster_aus(tail):
     return int(re.sub(r"\D", "", m.group(1)) or 0) if m else 0
 
 
+def route_modul(env):
+    """brett_route.py (stdlib only): beside this file in the repo, /opt/werkstatt in the image"""
+    for d in (env.get("BRETT_ROUTE_DIR"), os.path.dirname(os.path.realpath(__file__)), ROUTE_DIR):
+        if d and os.path.isfile(os.path.join(d, "brett_route.py")):
+            spec = importlib.util.spec_from_file_location("werkstatt_brett_route", os.path.join(d, "brett_route.py"))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+    raise FileNotFoundError("brett_route.py fehlt im Image")
+
+
+class Routing:
+    """ADR 0040 for one run: whether it routes the card, the next tier, the watch while the worker runs, the hop.
+    route: the owner's setting while it is on, or a model test's frame (`route`), which counts while it is off."""
+
+    def __init__(self, R, karte, env, frame, namen):
+        try:
+            r = json.loads(frame or "{}")
+        except ValueError:
+            r = {}
+        rahmen_route = R.Einstellung.aus_rahmen(r if isinstance(r, dict) else {})
+        einst = R.Einstellung.aus_env(env)
+        self.R, self.karte, self.namen = R, karte, namen
+        self.route = rahmen_route or (einst if einst.an else None)
+        self.aus_rahmen = rahmen_route is not None
+        self.wahl, self.weiter, self.kind, self.signal, self.datei, self.fort = None, None, None, {}, "", None
+
+    def einteilen(self, frag=None):
+        """a card of the setting that names no model: its first tier (the model test's names its own)"""
+        if self.route is not None and not self.aus_rahmen:
+            self.wahl = self.karte.einteilen(self.route, self.R, frag, self.namen)
+
+    def vorbereiten(self, model):
+        """the next tier for this run's model; the signal file the worker and the plugin's gate write to"""
+        if self.route is None:   # off: not even the board is asked
+            return
+        bisher = self.karte.wahlen() + ([self.wahl] if self.wahl else [])
+        if not route_gilt(self.route, model, bisher, self.aus_rahmen):
+            return
+        self.kind = next((w.get("art_der_karte") for w in reversed(bisher) if w.get("art_der_karte")), None)
+        self.weiter = self.R.naechste(self.route.leiter, model, self.R.besucht(bisher))
+        if self.weiter:
+            fd, self.datei = tempfile.mkstemp(prefix="weiter-", suffix=".json")
+            os.close(fd)
+            self.fort = self.R.Fortschritt(self.route.schritte)
+
+    def rahmen(self, frame):
+        """the frame with `weitergeben` while there is a tier above: the SOUL names the command then"""
+        if not self.weiter:
+            return frame
+        try:
+            r = json.loads(frame or "{}")
+        except ValueError:
+            r = {}
+        r = r if isinstance(r, dict) else {}
+        r["weitergeben"] = True
+        return json.dumps(r)
+
+    def wache(self, ws):
+        """False once a signal says the card goes up (the worker is stopped then)"""
+        if not self.weiter:
+            return True
+        s = self.R.signal_lesen(self.datei)
+        if s:
+            self.signal = s
+            return False
+        n = self.karte.schritte()
+        if self.fort.tick(n, (self.R.fingerabdruck(ws), self.karte.eigene())):
+            self.signal = {"art": "stillstand", "schritte": n - self.fort.marke}
+            return False
+        return True
+
+    def nach_lauf(self, model, ende):
+        """after the worker: the hop when a signal fired, else None. ende: deuten()'s kind and sentence"""
+        if not self.weiter:
+            return None
+        s = self.signal or self.R.signal_lesen(self.datei)
+        if not s and ende and ende[0] in self.R.ESKALIERBAR:
+            s = {"art": "fehler", "fehler": ende[0]}
+        if not s:
+            return None
+        nach = "Claude" if self.weiter == self.R.CLAUDE else self.namen(self.weiter)
+        satz = self.R.satz(nach, self.kind, s, self.namen(model))
+        if not self.karte.an(self.weiter, satz, self.karte.prioritaet() - 1):
+            return None
+        self.wahl = {"art": "weitergabe", "von": model, "nach": self.weiter, "signal": s.get("art"),
+                     "art_der_karte": self.kind, "satz": satz}
+        if s.get("schritte"):
+            self.wahl["schritte"] = s["schritte"]
+        return self.wahl
+
+    def halten(self, model):
+        """the model to keep on the GPU for the next card (only while routing; never the household's lease)"""
+        try:
+            return model if self.route is not None and self.R.warm_halten(model, self.karte.wartende()) else ""
+        except Exception:   # the board locked for a moment: give the GPU back as always
+            return ""
+
+    def aufraeumen(self):
+        if self.datei:
+            try:
+                os.unlink(self.datei)
+            except OSError:
+                pass
+
+
+def frag_haus(env, R, known, lease):
+    """the household model's word for a card no rule placed (ADR 0040 §1): only while no window holds the GPU, so a
+    label never costs a swap; None otherwise"""
+    def frag(text):
+        haus = next((m for m, e in (known or {}).items() if e.get("household")), None)
+        if lease.url:
+            status, cur = lease.http(lease.url)
+            if status != 200 or cur.get("state") != "none":
+                return None
+        return R.frag_modell(text, env.get("MODEL_URL"), env.get("MODEL_KEY"), haus)
+    return frag
+
+
 def main(argv, env=os.environ):
     env = load_env(env.get("BRETT_ENV") or "/run/arbeiter/brett.env", env)
     task_id = env.get("HERMES_KANBAN_TASK")
@@ -702,7 +941,13 @@ def main(argv, env=os.environ):
 
     def katalog():
         return catalogue(models_url)
+    frame = rahmen(env)
+    known0 = katalog() or {}
+    routing = Routing(route_modul(env), karte, env, frame, lambda m: name_of(known0.get(m), m))
     try:
+        routing.einteilen(frag_haus(env, routing.R, known0, lease))
+        if routing.wahl:
+            karte.vermerken({"modellwahl": routing.wahl})
         model = bekommen(lease, karte, katalog)
     except BaseException:
         lease.give_back()
@@ -712,22 +957,29 @@ def main(argv, env=os.environ):
         lease.give_back()
         if stopp:   # three runs ended alike on this model: not again until the card changes model, said once
             finish(kb, connect, task_id, run_id, 1, None, None, (stopp["art"], stopp["satz"]), model, stopp=True)
+        elif routing.wahl:   # handed to the Claude lane at its first choice: the run says why
+            finish(kb, connect, task_id, run_id, 0, None, modellwahl=routing.wahl)
         return 0
     fd, datei = tempfile.mkstemp(prefix="kontext-", suffix=".json")
     os.close(fd)
     code, ende = 1, None
-    frame = rahmen(env)
     test = karte.modelltest()
     if test:
         frame = ohne_web(frame)
     # what the worker had, for the model test's record: the search only with SearXNG and a frame that allows it
     web = bool(env.get("SUCHE_URL")) and json.loads(frame).get("web") is True if test else None
+    routing.vorbereiten(model)
+    frame = routing.rahmen(frame)
+    ws = env.get("HERMES_KANBAN_WORKSPACE") or ""
     try:
         profil(dict(env, BRETT_RAHMEN=frame) if frame else env)
         web_an = web_im_rahmen(frame)
         while model:
-            code, tail, gestoppt = run_worker(hermes_argv() + with_model(argv, model),
-                                              worker_env(env, datei, karte.probe(), web_an), karte.noch)
+            wenv = worker_env(env, datei, karte.probe(), web_an)
+            if routing.datei:
+                wenv[routing.R.DATEI] = routing.datei
+            code, tail, gestoppt = run_worker(hermes_argv() + with_model(argv, model), wenv,
+                                              lambda: karte.noch() and routing.wache(ws))
             known = katalog() or {}
             name = name_of(known.get(model), model)
             ende = deuten(code, tail, name, gestoppt, gpu_jetzt(lease) if code else None, log_pfad(env, task_id))
@@ -739,10 +991,12 @@ def main(argv, env=os.environ):
             lease.give_back()
             lease, ende = neue_lease(), None
             model = bekommen(lease, karte, katalog)
+        routing.nach_lauf(model, ende)
     finally:
         if frame:   # the next card gets the lane as it is
             profil(env)
-        lease.give_back()
+        lease.give_back(routing.halten(model))
+        routing.aufraeumen()
         try:
             with open(datei) as f:
                 kontext = json.load(f)
@@ -750,7 +1004,7 @@ def main(argv, env=os.environ):
             kontext = None
         os.unlink(datei)
         finish(kb, connect, task_id, run_id, code, kontext, lambda sid: dict(auszug_lesen(env, sid), web=web),
-               ende, model or "")
+               ende, model or "", modellwahl=routing.wahl)
     return code
 
 

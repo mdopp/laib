@@ -127,8 +127,9 @@ def fenster(model_url, key, timeout=10):
 
 def rahmen_lesen(text):
     """A card's frame (BRETT_RAHMEN, JSON; werkstatt modelltest's A/B): {"ohne_skills": [names], "denken": true|false,
-    "budget": tokens, "web": true|false}. Anything else is dropped, so a frame can only take a skill away, switch
-    thinking and bound it, and take the web search away or leave it, nothing more."""
+    "budget": tokens, "web": true|false, "weitergeben": true}. Anything else is dropped, so a frame can only take a
+    skill away, switch thinking and bound it, take the web search away or leave it, and name the hand-off to a
+    stronger model (the arbeiter's, laib ADR 0040), nothing more."""
     try:
         r = json.loads(text or "{}")
     except ValueError:
@@ -140,6 +141,8 @@ def rahmen_lesen(text):
         out["ohne_skills"] = ohne
     if isinstance(r.get("web"), bool):
         out["web"] = r["web"]
+    if r.get("weitergeben") is True:   # a stronger tier above the card (laib ADR 0040): the SOUL names the command
+        out["weitergeben"] = True
     if isinstance(r.get("denken"), bool):
         out["denken"] = r["denken"]
         b = r.get("budget")
@@ -228,7 +231,7 @@ Jeder Lauf endet mit genau einem dieser Schritte, immer auf Deutsch, in ganzen S
 - fertig: kanban_complete mit einem Satz, was jetzt geht (ohne Dateipfade im Satz);
 - eine Frage: kanban_block mit der Frage; gibt es feste Möglichkeiten, schreib sie in die Metadaten als wahl: ["…", "…"];
 - gescheitert: erst kanban_comment mit dem Grund und dem nächsten Schritt, dann kanban_block.
-Hörst du ohne einen dieser Schritte auf, hält die Werkstatt den Auftrag an und schreibt das dazu.
+Hörst du ohne einen dieser Schritte auf, hält die Werkstatt den Auftrag an und schreibt das dazu.{weiter}
 Was der Admin liest (der Satz von kanban_complete, die Frage von kanban_block, jeder Kommentar), schreibst du nach dem Skill schreib-fuer-menschen: zuerst, was es für ihn heißt, und ob schon etwas passiert ist; Alltagsworte, die jemand ohne Vorwissen versteht (nicht Pflicht, Laib, Werkstatt, Inbox …); du, nie Sie; frag nur, wenn es wirklich etwas abzuwägen gibt, sonst tu es und sag es; fragst du, eine Entscheidung mit wahl, die empfohlene zuerst, jede Antwort sagt, was sie tut; was passiert, wenn er nichts tut; etwa vier kurze Zeilen; kein „Ich habe …“.
 
 Was du gerade tust, zeigt die Werkstatt dem Admin selbst: eine Zeile auf der Karte, aus deinen Werkzeugen (liest die Logs, lässt die Tests laufen …). Darum ist ein Kommentar (kanban_comment) selten und nie ein Bericht über Schritte. Ein Kommentar ist erlaubt als Antwort, wenn der Admin dir während des Laufs schreibt (einmal je Zeile von ihm), und vor kanban_block, wenn du scheiterst. Arbeitest du danach lange weiter, darfst du einen kurzen Zwischenstand schreiben: ein Satz, der mit „Zwischenstand:“ beginnt und sagt, was du Neues herausgefunden hast; die Werkstatt nimmt ihn frühestens 1, 3, 6, 10 Minuten und dann alle 5 Minuten nach der letzten Zeile des Admins an. Wiederhol nichts, was schon auf der Karte steht: einen Kommentar, der einen deiner früheren wiederholt, nimmt die Werkstatt nicht an.
@@ -248,6 +251,13 @@ Das Wissen der Werkstatt (was der Besitzer ihr beigebracht hat, von ihm bestäti
 
 {wissen}
 """
+
+
+# the hand-off to a stronger model (laib ADR 0040), only while the card has one above it
+WEITER = ("\nKommst du nicht weiter (du drehst dich im Kreis, die Prüfung bleibt rot, dir fehlt Wissen oder Können), "
+          "gib die Karte ab: werkstatt-weitergeben \"<ein Satz, warum>\". Ein stärkeres Modell übernimmt sie mit allem, "
+          "was darauf steht; danach hörst du auf. Eine Frage an den Admin stellst du weiter mit kanban_block; ein "
+          "kanban_block ohne Frage und ein kanban_complete mit roter Prüfung (pruefe.py) gibt die Karte von selbst ab.")
 
 
 def wissen(*args, run=subprocess.run):
@@ -311,7 +321,9 @@ def profil(env=os.environ, home=None, ask=fenster, lesen=wissen):
             windows = {}
     write(prof / "config.yaml", profile_config(model_url, windows, rahmen_lesen(env.get("BRETT_RAHMEN")), env.get("SUCHE_URL") or ""))
     guide = regeln((GUIDE / "AGENTS.md").read_text()) if (GUIDE / "AGENTS.md").exists() else ""
-    write(prof / "SOUL.md", SOUL.format(mark=MARK, guide=guide.strip(), wissen=lesen().strip() or "(noch nichts)", faehig=faehig()))
+    rahmen = rahmen_lesen(env.get("BRETT_RAHMEN"))
+    write(prof / "SOUL.md", SOUL.format(mark=MARK, guide=guide.strip(), wissen=lesen().strip() or "(noch nichts)", faehig=faehig(),
+                                        weiter=WEITER if rahmen.get("weitergeben") else ""))
     return windows
 
 

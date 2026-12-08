@@ -338,6 +338,69 @@ class Brett(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_routing_hands_a_running_card_up_on_hermes_own_board(self):
+        """ADR 0040, Ablauf L-159, with Hermes' own kanban_db (no model, no worker): the first choice sets the card's
+        model and says so; a signal reclaims the run, sets the next tier, lowers the card behind the waiting ones and
+        says who works now and why; the card is ready again for the dispatcher, the record is on the ended run, and
+        the next run on the next tier goes no further up (one hop per tier). To Claude: the lane, no model."""
+        arbeiter = load("brett_arbeiter", HERE / "brett_arbeiter.py")
+        R = arbeiter.route_modul({})
+        connect = lambda: kbc.connect(board="haus")
+        env = {"BRETT_ROUTING": "an"}
+        namen = {"bonsai-27b": "Bonsai 27B", "qwen4-q3": "Qwen 4 Q3"}.get
+
+        def lauf(tid):
+            conn = connect()
+            try:
+                return str(kb.claim_task(conn, tid, ttl_seconds=600).current_run_id)
+            finally:
+                conn.close()
+
+        tid = self.file_card()
+        run = lauf(tid)
+        karte = arbeiter.Karte(kb, connect, tid, run, "qwen4-35b-a3b")
+        r = arbeiter.Routing(R, karte, env, "", namen)
+        r.einteilen(lambda text: None)
+        karte.vermerken({"modellwahl": r.wahl})
+        self.assertEqual(karte.model(), "bonsai-27b", "no rule, no word: the first tier")
+        r.vorbereiten("bonsai-27b")
+        self.assertEqual(r.weiter, "qwen4-q3")
+        R.weitergeben(["Ich", "komme", "nicht", "weiter"], {R.DATEI: r.datei})
+        self.assertFalse(r.wache(str(self.d)))
+        w = r.nach_lauf("bonsai-27b", None)
+        r.aufraeumen()
+        self.assertTrue(arbeiter.finish(kb, connect, tid, run, -15, None, None, ("absturz", "…"), "bonsai-27b",
+                                        modellwahl=w) is False, "a card handed up is not blocked")
+        conn = connect()
+        try:
+            t = kb.get_task(conn, tid)
+            self.assertEqual((t.status, t.model_override, t.priority, t.assignee), ("ready", "qwen4-q3", -1, "qwen"))
+            said = [c.body for c in kb.list_comments(conn, tid) if c.author == "werkstatt"]
+            self.assertEqual(said, ["Bonsai 27B arbeitet daran. Kommt es nicht weiter, übernimmt Qwen 4 Q3.",
+                                    "An Qwen 4 Q3 übergeben – Bonsai 27B gab ab: „Ich komme nicht weiter“."])
+            ended = kb.latest_run(conn, tid)
+            self.assertEqual((ended.outcome, ended.metadata["modellwahl"]["nach"]), ("reclaimed", "qwen4-q3"))
+            self.assertNotIn("fehler", ended.metadata)
+            self.assertEqual(R.hops(arbeiter.wahlen(conn, tid)), 1)
+        finally:
+            conn.close()
+        run2 = lauf(tid)
+        r2 = arbeiter.Routing(R, arbeiter.Karte(kb, connect, tid, run2, "qwen4-35b-a3b"), env, "", namen)
+        r2.vorbereiten("qwen4-q3")
+        self.assertIsNone(r2.weiter, "Claude is no tier without the owner's yes")
+        # with the yes: up to the Claude lane, its model cleared
+        r3 = arbeiter.Routing(R, arbeiter.Karte(kb, connect, tid, run2, "qwen4-35b-a3b"), dict(env, BRETT_ROUTING_CLAUDE="an"), "", namen)
+        r3.vorbereiten("qwen4-q3")
+        self.assertEqual(r3.weiter, "claude")
+        self.assertIsNotNone(r3.nach_lauf("qwen4-q3", ("kontext", "…")))
+        r3.aufraeumen()
+        conn = connect()
+        try:
+            t = kb.get_task(conn, tid)
+            self.assertEqual((t.status, t.assignee, t.model_override), ("ready", "claude", None))
+        finally:
+            conn.close()
+
     def test_a_run_left_open_is_blocked_and_the_gauge_survives_the_end(self):
         # Ablauf L-93
         tid = self.file_card()

@@ -621,6 +621,13 @@ Und hat die Karte ein Modell, das sich zu wenig merken kann, stellt die Werkstat
 Und derselbe Fehler steht nur einmal da, von einem Absender, nicht nach jedem neuen Versuch noch einmal; nach dem dritten gleichen Fehler auf demselben Modell startet der Arbeiter nicht mehr von selbst, bis die Karte ein anderes Modell bekommt.
 Und in der Homes-App steht die Karte dann auf „Fehler“, mit diesem Satz.
 
+### L-159 Ein schnelles Modell fängt an, und kommt es nicht weiter, übernimmt ein stärkeres – auf der Karte steht, wer und warum
+Wenn der Owner das Weiterreichen eingeschaltet hat und eine Karte ohne gewähltes Modell an die Arbeit geht,
+Dann bekommt sie ihr Modell nach ihrer Art (Konfiguration, Kalender, Recherche …) aus seiner Tabelle, und auf der Karte steht ein Satz: „Bonsai 27B arbeitet daran (Recherche). Kommt es nicht weiter, übernimmt Qwen 4 Q3.“
+Und kommt das Modell nach 12 Schritten nicht weiter, meldet es fertig, obwohl die Prüfung der Karte rot ist, hält es ohne Frage an, bricht es auf eine Art ab, die ein stärkeres Modell ändern kann, oder gibt es selbst ab, übernimmt das nächststärkere Modell die Karte mit allem, was darauf steht, und die Karte sagt in einem Satz, wer jetzt daran arbeitet und warum.
+Und jede Stufe nur einmal, nie zurück nach unten; Claude nur, wenn der Owner es erlaubt hat, und dann sagt der Satz, dass die Aufgabe das Haus verlässt; ein Modell, das der Owner selbst gewählt hat, bleibt.
+Und ist es ausgeschaltet (so ist es, bis der Owner es einschaltet), läuft alles wie vorher.
+
 ### L-99 Die Anzeige einer Karte zeigt das echte Gedächtnis ihres Modells
 Wenn ein Arbeiter der Box eine Karte bearbeitet,
 Dann zeigt die Karte in der Homes-App, wie voll sein Gedächtnis ist, gemessen an dem, was das Modell der Karte wirklich fasst (beim Hausmodell 131072), nicht an einer Schätzung.

@@ -16,6 +16,10 @@ SITZUNGEN_TOKEN: !secret WERKSTATT_SITZUNGEN_TOKEN   # the sessions' door for th
 SUCHE_URL: http://host.containers.internal:8710/searxng   # the workers' web search (laib#1400): Frage's SearXNG in SearXNG's shape; without Frage a search answers an error
 PERMISSION_MODE: default                # default | bypass (#898): bypass runs the Claude sessions without asking, the owner's risk
 BRETT_PRESET: qwen4-35b-a3b             # the Auftragsbrett's lane qwen (ADR 0038): the preset its workers lease; busy or refused, they run on the household's
+BRETT_ROUTING: aus                      # ADR 0040: an = a card without a model gets one by its kind, and goes up a tier on objective signals; aus = as before
+BRETT_ROUTING_LEITER: bonsai-27b>qwen4-q3>claude   # the tiers, fastest first; claude counts only with BRETT_ROUTING_CLAUDE=an
+BRETT_ROUTING_TABELLE: code=claude,termine=qwen4-q3,recherche=bonsai-27b,dokumente=bonsai-27b,haushalt=bonsai-27b,plaudern=bonsai-27b   # kind=tier; claude without the yes below: the box's top tier
+BRETT_ROUTING_CLAUDE: aus               # an = routing may send a card to the Claude lane by itself: its text and folder go to Anthropic (DATA.md flow 37)
 AUTOLOOP_ENABLED: "false"
 AUTOLOOP_REPOS: mdopp/laib               # templates are built in; a registry repo is #24's decision
 CLAUDELANE_ENABLED: "false"              # ADR 0038: Claude Code works the Auftragsbrett's claude cards

@@ -1,0 +1,319 @@
+#!/usr/bin/env python3
+"""Routing and escalation on the Auftragsbrett (laib ADR 0040): a fast model does most of the work, and a
+card that needs more goes up to a stronger model by itself (owner 2026-12-08: „Messen und dann bauen“).
+
+The rules, no model in them (rule 1 of laib's CLAUDE.md: a step that must always happen is code):
+
+- **At a card's first run** (werkstatt-brett-arbeiter, a card of the lane qwen that names no model yet)
+  einordnen() gives the card one kind from a fixed set (KINDS) by rules on its text and frame; only when no
+  rule matches, one short question to the household model with the same set (frag_modell). The table
+  (BRETT_ROUTING_TABELLE, the owner's) maps the kind to a tier of the ladder (BRETT_ROUTING_LEITER). `claude`
+  is a tier only while the owner allows it (BRETT_ROUTING_CLAUDE=an, DATA.md flow 37): without it a kind
+  that names claude goes to the top tier of the box.
+- **During the run** the objective signals (SIGNALE): N steps without progress (Fortschritt), a check that
+  is red when the worker says it is done (the plugin's gate, brett_kontext.py), a block that asks nothing,
+  an end of the kinds of laib#1500 a stronger model can change (ESKALIERBAR), and the worker's own
+  `werkstatt-weitergeben "<Grund>"` (this file as a command). One signal is enough.
+- **Up, never down, one hop per tier** (naechste): the next tier above the card's model that the card has
+  not been on; none above the top. The hop is said on the card in one German sentence (satz).
+- **Off by default**: BRETT_ROUTING=aus routes nothing and escalates nothing. A model test's card carries
+  its own ladder in its frame (`route`), so `werkstatt modelltest run route:a>b` measures it while it is off.
+
+Stdlib only: werkstatt-brett-arbeiter loads this file with Hermes' interpreter, the worker's shell runs it
+as `werkstatt-weitergeben`.
+"""
+import json, os, re, sys, urllib.error, urllib.request
+
+CLAUDE = "claude"
+# the kinds of card, each with the words a person reads („Konfiguration – …“)
+KINDS = {"code": "Konfiguration und Code", "termine": "Datum und Kalender", "recherche": "Recherche",
+         "dokumente": "Dokumente", "haushalt": "Haushalt", "plaudern": "Plaudern"}
+LEITER = "bonsai-27b>qwen4-q3>claude"
+# the measured weak spots of the fast model (hard suite 2026-12-08: quadlet, termine, muell, DNS) start higher
+TABELLE = "code=claude,termine=qwen4-q3,recherche=bonsai-27b,dokumente=bonsai-27b,haushalt=bonsai-27b,plaudern=bonsai-27b"
+SCHRITTE = 12                      # tool calls without progress, then the card goes up
+SIGNALE = ("stillstand", "pruefung", "block_ohne_frage", "fehler", "weitergeben")
+ESKALIERBAR = {"kontext": "das Gedächtnis war voll", "absturz": "er stürzte ab",
+               "ohne": "er hörte ohne Ergebnis auf", "unbekannt": "er brach unerwartet ab"}
+DATEI = "BRETT_WEITERGEBEN_DATEI"  # where the worker's signals go for the arbeiter (the command, the plugin's gate)
+
+# The rules: each kind's words; the kind with the most matches wins, a tie goes to the earlier kind (the
+# stronger start). Words of the household and the box, German first.
+REGELN = {
+    "code": r"quadlet|\.container\b|systemd|\bunits?\b|konfigur\w*|config\w*|yaml|json|skript\w*|script\w*|\bcode\b|"
+            r"programm\w*|python|\bgo\b|bash|\brepo\w*|pull request|\bpr\b|\bbug\w*|debug\w*|\btests?\b|template\w*|"
+            r"\bdns\b|caddy|\bports?\b|installier\w*|container\w*|dockerfile|regex|sql\b|funktion\w*|fehlersuche",
+    "termine": r"termin\w*|kalender\w*|datum|\bdaten\b|wochentag\w*|uhrzeit|frist\w*|wie viele tage|monat\w*|"
+               r"feiertag\w*|geburtstag\w*|müll\w*|muell\w*|abfuhr\w*|ostern|jahrestag|\bwann\b",
+    "recherche": r"recherch\w*|such\w*|finde? heraus|vergleich\w*|preis\w*|testbericht\w*|im netz|internet|"
+                 r"\bweb\b|quelle\w*|was gibt es neues|neuigkeit\w*|empfiehl|empfehlung\w*",
+    "dokumente": r"dokument\w*|\bscan\w*|\bpdf\b|rechnung\w*|vertr[aä]g\w*|\bbrief\w*|beleg\w*|paperless|formular\w*|"
+                 r"steuer\w*|versicherung\w*",
+    "haushalt": r"licht\w*|lampe\w*|heizung\w*|automation\w*|einkauf\w*|rezept\w*|putz\w*|wasch\w*|geräte?\b|"
+                r"home assistant|steckdose\w*|rollladen|rollo\w*|staubsauger",
+    "plaudern": r"^\s*(hallo|hi|hey|danke|guten (morgen|abend|tag))\b|wie geht'?s|erzähl\w*|\bwitz\w*",
+}
+
+
+def tabelle_lesen(text):
+    """BRETT_ROUTING_TABELLE, „kind=model,…“, as {kind: model}; an unknown kind or an empty model is left out"""
+    out = {}
+    for teil in (text or "").split(","):
+        k, sep, v = teil.partition("=")
+        k, v = k.strip(), v.strip()
+        if sep and k in KINDS and v:
+            out[k] = v
+    return out
+
+
+def leiter_lesen(text):
+    """„a>b>claude“ as its tiers, lowest first, each once"""
+    out = []
+    for t in (text or "").split(">"):
+        t = t.strip()
+        if t and t not in out:
+            out.append(t)
+    return out
+
+
+class Einstellung:
+    """the owner's setting (werkstatt values, the entrypoint's brett.env): an, the ladder, the table, Claude"""
+
+    def __init__(self, an=False, leiter=None, tabelle=None, claude=False, schritte=SCHRITTE):
+        self.an, self.claude, self.schritte = an, claude, schritte
+        self.tabelle = tabelle if tabelle is not None else tabelle_lesen(TABELLE)
+        # Claude is a tier only with the owner's yes: a card's text leaves the house (DATA.md flow 37)
+        self.leiter = [t for t in (leiter if leiter is not None else leiter_lesen(LEITER)) if claude or t != CLAUDE]
+
+    @classmethod
+    def aus_env(cls, env):
+        ja = lambda k: (env.get(k) or "").strip().lower() in ("an", "true", "1", "ja", "on")   # noqa: E731
+        return cls(an=ja("BRETT_ROUTING"), leiter=leiter_lesen(env.get("BRETT_ROUTING_LEITER") or LEITER),
+                   tabelle=tabelle_lesen(env.get("BRETT_ROUTING_TABELLE") or TABELLE), claude=ja("BRETT_ROUTING_CLAUDE"))
+
+    @classmethod
+    def aus_rahmen(cls, rahmen, claude=False):
+        """a model test's card: its frame's `route` is the ladder, whatever the setting says; None without one"""
+        r = rahmen.get("route") if isinstance(rahmen, dict) else None
+        if not isinstance(r, list) or not r or not all(isinstance(t, str) and t for t in r):
+            return None
+        return cls(an=True, leiter=leiter_lesen(">".join(r)), tabelle={}, claude=claude)
+
+    def ziel(self, kind):
+        """the tier a kind starts on: the table's, claude only while allowed (else the box's top tier), a model
+        that is not on the ladder or no kind: the first tier"""
+        if not self.leiter:
+            return None
+        m = self.tabelle.get(kind or "")
+        if m == CLAUDE and not self.claude:
+            m = next((t for t in reversed(self.leiter) if t != CLAUDE), self.leiter[0])
+        return m if m in self.leiter else self.leiter[0]
+
+
+def einordnen(text, rahmen=None):
+    """(kind, how) by the rules: a frame's `art` first (a model test's card), else the kind whose words match most;
+    (None, "") when none does"""
+    art = (rahmen or {}).get("art") if isinstance(rahmen, dict) else None
+    if art in KINDS:
+        return art, "rahmen"
+    t = (text or "").lower()
+    treffer = {k: len(re.findall(m, t)) for k, m in REGELN.items()}
+    best = max(KINDS, key=lambda k: (treffer[k], -list(KINDS).index(k)))
+    return (best, "regel") if treffer[best] else (None, "")
+
+
+FRAGE = ("Ordne den Auftrag genau einer Art zu: " + ", ".join(KINDS) + ". code: Konfiguration, Programme, Fehlersuche, "
+         "Netz der Box. termine: Datum, Kalender, Fristen rechnen. recherche: etwas im Netz herausfinden. dokumente: "
+         "Scans, Briefe, Rechnungen. haushalt: Geräte, Einkauf, Alltag. plaudern: Unterhaltung. Antworte nur mit dem Wort.")
+
+
+def http_json(url, body=None, key="", timeout=20):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method="POST" if data else "GET", headers={"Content-Type": "application/json"})
+    if key:
+        req.add_header("Authorization", "Bearer " + key)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        return e.code, {}
+    except (OSError, ValueError):
+        return 0, {}
+
+
+def frag_modell(text, model_url, key, modell, http=http_json):
+    """one short question to the household model with the fixed set; None when it does not answer one of them.
+    Only the card's text goes, to the box's own model; at most 20 s, thinking off."""
+    if not model_url or not modell:
+        return None
+    status, body = http(model_url.rstrip("/") + "/chat/completions", {
+        "model": modell, "temperature": 0, "max_tokens": 8, "chat_template_kwargs": {"enable_thinking": False},
+        "messages": [{"role": "system", "content": FRAGE}, {"role": "user", "content": (text or "")[:2000]}]}, key)
+    if status != 200:
+        return None
+    try:
+        wort = body["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError):
+        return None
+    m = re.search(r"[a-zäöü]+", (wort or "").lower())
+    return m.group(0) if m and m.group(0) in KINDS else None
+
+
+def naechste(leiter, aktuell, besucht=()):
+    """the tier above aktuell that the card has not been on; None at the top, for a model not on the ladder
+    (the owner chose it) or when the next one was visited (one hop per tier, never down)"""
+    if aktuell not in leiter:
+        return None
+    for t in leiter[leiter.index(aktuell) + 1:]:
+        if t not in besucht:
+            return t
+    return None
+
+
+def besucht(modellwahlen):
+    """the tiers a card has been on, from its runs' `modellwahl` records"""
+    out = set()
+    for w in modellwahlen:
+        if isinstance(w, dict):
+            out.update(x for x in (w.get("von"), w.get("nach")) if isinstance(x, str) and x)
+    return out
+
+
+def hops(modellwahlen):
+    """how many times a card went up: each `weitergabe` record is one hop (the first choice is none)"""
+    return sum(1 for w in modellwahlen if isinstance(w, dict) and w.get("art") == "weitergabe")
+
+
+def block_ohne_frage(text):
+    """a worker's block that asks nothing: no question mark, no choices (`wahl:`)"""
+    t = text or ""
+    return "?" not in t and not re.search(r"(?im)^\s*wahl:", t)
+
+
+class Fortschritt:
+    """N steps without progress: progress is a change in the card's folder, a green check or a line of the worker
+    on the card; a step is a tool call (the run's `stand.schritte`, laib-kontext)"""
+
+    def __init__(self, n=SCHRITTE):
+        self.n, self.marke, self.letzt = n, 0, None
+
+    def tick(self, schritte, zustand):
+        """True once n steps passed since the last change of zustand (any comparable value)"""
+        if zustand != self.letzt:
+            self.letzt, self.marke = zustand, schritte
+            return False
+        return schritte - self.marke >= self.n
+
+
+def fingerabdruck(ordner, grenze=2000):
+    """the card's folder as (path, size, mtime) of its files, at most grenze of them; the check's log counts only by
+    its green lines (a red check is no progress), so it is read for them, not by its time"""
+    out, gruen = [], 0
+    if not ordner or not os.path.isdir(ordner):
+        return ()
+    for d, dirs, files in os.walk(ordner):
+        dirs[:] = sorted(x for x in dirs if x not in (".git", "node_modules", "__pycache__"))
+        for f in sorted(files):
+            p = os.path.join(d, f)
+            if f == ".pruefungen.jsonl":
+                gruen = gruene(p)
+                continue
+            try:
+                st = os.lstat(p)
+            except OSError:
+                continue
+            out.append((os.path.relpath(p, ordner), st.st_size, st.st_mtime_ns))
+            if len(out) >= grenze:
+                return tuple(out) + (("gruen", gruen),)
+    return tuple(out) + (("gruen", gruen),)
+
+
+def gruene(pfad):
+    n = 0
+    try:
+        with open(pfad) as f:
+            for line in f:
+                try:
+                    n += json.loads(line).get("gruen") is True
+                except (ValueError, AttributeError):
+                    pass
+    except OSError:
+        pass
+    return n
+
+
+def signal_lesen(pfad):
+    """what the worker or the plugin's gate left for the arbeiter: {"art", "grund"}; None when nothing"""
+    try:
+        with open(pfad) as f:
+            s = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return s if isinstance(s, dict) and s.get("art") in SIGNALE else None
+
+
+def kurz(text, n=80):
+    t = re.sub(r"\s+", " ", text or "").strip()
+    return t if len(t) <= n else t[:n - 1].rstrip() + "…"
+
+
+def warum(signal, von_name):
+    """the reason in everyday words: what the weaker model did"""
+    art = signal.get("art")
+    if art == "stillstand":
+        return "%s kam nach %d Schritten nicht weiter" % (von_name, signal.get("schritte") or SCHRITTE)
+    if art == "pruefung":
+        return "%s meldete fertig, aber die Prüfung war rot" % von_name
+    if art == "block_ohne_frage":
+        return "%s hielt an, ohne eine Frage zu haben" % von_name
+    if art == "fehler":
+        return "bei %s %s" % (von_name, ESKALIERBAR.get(signal.get("fehler"), "brach die Arbeit ab"))
+    grund = kurz(signal.get("grund"))
+    return "%s gab ab%s" % (von_name, ": „%s“" % grund if grund else "")
+
+
+def satz(nach_name, kind, signal, von_name):
+    """The card's sentence for a hop (schreib-fuer-menschen: who works now and why, one sentence):
+    „An Qwen 4 Q3 übergeben: Konfiguration und Code – Bonsai 27B kam nach 12 Schritten nicht weiter.“"""
+    was = (": " + KINDS[kind]) if kind in KINDS else ""
+    weg = " Die Aufgabe verlässt damit das Haus." if nach_name == "Claude" else ""
+    return "An %s übergeben%s – %s.%s" % (nach_name, was, warum(signal, von_name), weg)
+
+
+def start_satz(name, kind, weiter_name):
+    """The card's sentence for the first choice: who works on it, and what happens when it gets stuck."""
+    was = " (%s)" % KINDS[kind] if kind in KINDS else ""
+    dann = " Kommt es nicht weiter, übernimmt %s." % weiter_name if weiter_name else ""
+    weg = " Die Aufgabe verlässt damit das Haus." if name == "Claude" else ""
+    return "%s arbeitet daran%s.%s%s" % (name, was, weg, dann)
+
+
+def warm_halten(modell, wartende):
+    """keep the GPU's model for the next card: another card waits for the same model (escalations come in batches,
+    the GPU does not swap back and forth; 20–60 s each)"""
+    return bool(modell) and modell in wartende
+
+
+def weitergeben(argv, env=os.environ, out=sys.stdout, err=sys.stderr):
+    """`werkstatt-weitergeben "<Grund>"`: the worker says it cannot finish this card; a stronger model takes it with
+    everything on it. Exit 0 noted (the arbeiter stops the worker within seconds), 3 when there is no stronger model."""
+    grund = " ".join(argv).strip()
+    pfad = env.get(DATEI)
+    if not pfad:
+        print("Für diese Karte gibt es kein stärkeres Modell. Arbeite weiter, oder frag den Admin mit kanban_block.", file=err)
+        return 3
+    if not grund:
+        print("Sag in einem Satz, warum: werkstatt-weitergeben \"<Grund>\".", file=err)
+        return 2
+    try:
+        with open(pfad, "w") as f:
+            json.dump({"art": "weitergeben", "grund": kurz(grund, 300)}, f, ensure_ascii=False)
+    except OSError as e:
+        print("Konnte nicht weitergeben: %s" % e, file=err)
+        return 1
+    print("Weitergegeben. Ein stärkeres Modell übernimmt die Karte mit allem, was darauf steht. Hör jetzt auf.", file=out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(weitergeben(sys.argv[1:]))
