@@ -105,7 +105,7 @@ class Ergebnisse(Ablage):
         page = (self.dir / "seite" / "index.html").read_text()
         self.assertIn("<h2>Rangliste</h2>", page)
         self.assertIn("ältere Version, nicht direkt vergleichbar", page)
-        self.assertIn("bonsai (Test)", page)
+        self.assertIn(">bonsai</a>", page, "the short name, without the label's note")
         self.assertIn("Stark:", page)
         self.assertNotRegex(page, r"<script[^>]+src|<link[^>]+href|@import|https?://", "nothing from elsewhere")
         self.assertEqual(oct((self.dir / "seite" / "index.html").stat().st_mode & 0o777), "0o644", "the server is another user")

@@ -51,11 +51,17 @@ def _datum(iso: str | None) -> str:
 
 
 def name(c: dict) -> str:
-    """a model as the family reads it: its preset's label, else its id"""
+    """a model as the family reads it, short: its preset's short name (or its label without the note in
+    brackets), else its id; a route its models"""
     if c.get("route"):
-        return "Route " + " → ".join(c["route"])
+        return " → ".join(c["route"])
     p = c.get("preset") or {}
-    return p.get("label") or p.get("short") or c["modell"]
+    return p.get("short") or re.sub(r"\s*\(.*?\)", "", p.get("label") or "") or c["modell"]
+
+
+def _id(c: dict) -> str:
+    """the model's id beside its short name, where the name does not say it (Qwen 4 is three presets)"""
+    return "" if c.get("route") or name(c) == c["modell"] else f" <small>{_e(c['modell'])}</small>"
 
 
 def bedingungen(c: dict) -> str:
@@ -153,7 +159,7 @@ def proben_tabelle(ps: list[dict]) -> str:
         pk = (f"<span class=r>Fehler</span>" if x["fehler"] else "–" if x["punkte"] is None
               else f"<b class={'g' if x['punkte'] == 1 else 'r' if x['punkte'] == 0 else ''}>{_zahl(float(x['punkte']), 2)}</b>")
         zeilen.append([f"{_e(x['suite'])}/{_e(x['id'])} ({x['probe'] + 1})", pk,
-                       _e(x["fehler"]) if x["fehler"] else "<br>".join(_e(f) for f in x["was_fehlte"]) or "–",
+                       _e(x["fehler"]) if x["fehler"] else "<br>".join(_e(f) for f in x["was_fehlte"]),
                        _e(_uhr(x["beginn"])), _e(_zahl(round(x["zeit_s"] / 60, 1)) + " min" if x["zeit_s"] is not None else "–"),
                        f"{_e(_zahl(x['tokens_lesen']))} / {_e(_zahl(x['tokens_schreiben']))}",
                        f"{_e(_zahl(x['lesen_tok_s']))} / {_e(_zahl(x['schreiben_tok_s']))}", _e(_zahl(x["zuege"])),
@@ -164,7 +170,8 @@ def proben_tabelle(ps: list[dict]) -> str:
 def _tabelle(kopf: list[str], zeilen: list[list[str]], klasse: str = "") -> str:
     th = "".join(f"<th>{_e(k)}</th>" for k in kopf)
     return (f"<div class=weit><table{' class=' + klasse if klasse else ''}><tr>{th}</tr>"
-            + "".join("<tr>" + "".join(f"<td>{z}</td>" for z in r) + "</tr>" for r in zeilen) + "</table></div>")
+            + "".join("<tr>" + "".join(f"<td data-k='{_e(k)}'>{z}</td>" for k, z in zip(kopf, r)) + "</tr>" for r in zeilen)
+            + "</table></div>")
 
 
 def rangliste(daten: dict, nach: dict) -> str:
@@ -176,7 +183,7 @@ def rangliste(daten: dict, nach: dict) -> str:
             c = nach[k]
             r = next(r for r in c["suiten"][s] if r["aktuell"])
             warn = "" if r["vollstaendig"] else " <span class=r>unvollständig</span>"
-            zeilen.append([str(i), f"<a href='#{_anker(c)}'>{_e(name(c))}</a><br><small>{_e(bedingungen(c))}<br>"
+            zeilen.append([str(i), f"<a href='#{_anker(c)}'>{_e(name(c))}</a>{_id(c)}<br><small>{_e(bedingungen(c))}<br>"
                            f"{_e(r['proben'])} Probe{'n' if r['proben'] != 1 else ''} · {_e(_datum(r['datum']))}</small>{warn}",
                            f"<b>{_e(_punkte(r))}</b>", _e(_zahl(r["decode"] or r["tok_s"])), _e(_zahl(r["zeit_min"]))])
         alt = sum(1 for c in daten["eintraege"] for r in c["suiten"].get(s, []) if not r["aktuell"])
@@ -306,6 +313,19 @@ def render(daten: dict, stil: str) -> str:
             "<style>section{border-top:1px solid var(--line);margin-top:1.4em}h4{font-size:.95em;margin:.8em 0 .2em}"
             "#jetzt{border:1px solid var(--line);border-radius:.5em;padding:.2em .8em;margin:.8em 0}#jetzt h2{margin-top:.4em}"
             ".proben td{white-space:nowrap}.proben td:nth-child(3),.proben td:nth-child(11){white-space:normal;min-width:14em}"
+            "@media(max-width:600px){.weit:has(.proben),.weit:has(.rang){overflow:visible}"
+            ".proben,.rang{display:block;border:0}.proben tr:first-child,.rang tr:first-child{display:none}"
+            ".proben tr,.rang tr{display:flex;flex-wrap:wrap;gap:.15em .8em;border:1px solid var(--line);border-radius:.4em;"
+            "padding:.4em .6em;margin:.4em 0}.proben td,.rang td{border:0;padding:0;min-width:0!important;white-space:normal}"
+            ".proben tr::before,.rang tr::before{content:'';flex-basis:100%;order:4}"
+            ".proben tr::after{content:'';flex-basis:100%;order:20}"
+            ".proben td:nth-child(1){order:1;font-weight:600}.proben td:nth-child(2){order:2}.proben td:nth-child(5){order:3}"
+            ".proben td:nth-child(6){order:5}.proben td:nth-child(7){order:6}.proben td:nth-child(8){order:7}"
+            ".proben td:nth-child(9){order:8}.proben td:nth-child(10){order:9}.proben td:nth-child(11){order:10}"
+            ".proben td:nth-child(3){order:21;flex-basis:100%}.proben td:empty{display:none}.proben td:nth-child(4){display:none}"
+            ".proben td:nth-child(n+5)::before,.rang td:nth-child(n+4)::before{content:attr(data-k) ' ';color:var(--mute);font-size:.85em}"
+            ".rang td:nth-child(1){order:1}.rang td:nth-child(2){order:2;flex:1}.rang td:nth-child(3){order:3}"
+            ".rang td:nth-child(4){order:5}.rang td:nth-child(5){order:6}}"
             "progress{width:100%;height:.8em}.rang td:nth-child(3){white-space:nowrap}a{color:inherit}</style>"
             f"<h1>Modelltest <small>Stand {_e(_datum(daten['erzeugt']))}</small></h1>"
             f"<div id=jetzt data-erzeugt='{_e(daten['erzeugt'])}'><p class=m>Lädt, was gerade läuft …</p></div>"
