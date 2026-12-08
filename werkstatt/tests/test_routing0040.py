@@ -437,6 +437,86 @@ class Grafikkarte(unittest.TestCase):
         self.assertEqual(calls[-1][1], "DELETE")
 
 
+class Messung(unittest.TestCase):
+    """§6, the model test's route (laib Ablauf L-161): a tier's own thinking, the fast model asked how sure it is at
+    its end with its folder kept for the hidden checks, and what the GPU's switch took; only on a model test's card"""
+
+    FRAME = {"route": ["bonsai-27b", "qwen4-q4"], "kalibrieren": True, "web": True,
+             "stufen": {"qwen4-q4": {"denken": True, "budget": 16384}}}
+
+    def ordner(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(lambda: __import__("shutil").rmtree(d, True))
+        ws = os.path.join(d, "schwer-quadlet-1")
+        os.makedirs(os.path.join(ws, ".pruefung"))
+        Path(ws, "loesung.py").write_text("def f():\n    return 1\n")
+        Path(ws, ".pruefung", "aufgabe.json").write_text('{"geheim": "VERDECKT"}')
+        Path(ws, ".pruefungen.jsonl").write_text('{"gruen": false}\n{"gruen": true}\n')
+        return ws
+
+    def test_a_tier_thinks_at_its_own_level_the_others_as_the_run_says(self):
+        r = routing(FakeKarte(), {}, json.dumps(dict(self.FRAME, denken=False)))
+        stark = json.loads(r.rahmen(json.dumps(dict(self.FRAME, denken=False)), "qwen4-q4"))
+        self.assertEqual((stark["denken"], stark["budget"]), (True, 16384))
+        self.assertNotIn("stufen", stark)
+        schnell = json.loads(r.rahmen(json.dumps(dict(self.FRAME, denken=False)), "bonsai-27b"))
+        self.assertEqual((schnell["denken"], "budget" in schnell), (False, False))
+        self.assertEqual(brett.rahmen_lesen(json.dumps(stark))["denken"], True, "the lane renders it")
+        r = routing(FakeKarte(), AN, json.dumps({"stufen": self.FRAME["stufen"]}))
+        self.assertEqual(json.loads(r.rahmen('{"web": true}', "qwen4-q4")), {"web": True}, "never on the owner's cards")
+
+    def test_the_fast_model_is_asked_how_sure_it_is_with_its_files_not_the_hidden_checks(self):
+        ws, gesendet = self.ordner(), []
+
+        def http(url, body=None, key="", timeout=20):
+            gesendet.append((url, body, key))
+            return 200, {"choices": [{"message": {"content": 'Hier: {"sicher": 85, "weitergeben": false}'}}]}
+        k = R.kalibrieren("Schreib eine Quadlet-Unit.", ws, "http://llama/v1", "k", "bonsai-27b", http=http)
+        self.assertEqual((k["sicher"], k["weitergeben"], k["pruefung"]), (85, False, "grün"))
+        url, body, key = gesendet[0]
+        frage = body["messages"][-1]["content"]
+        self.assertEqual((url, body["model"], key), ("http://llama/v1/chat/completions", "bonsai-27b", "k"))
+        self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": False})
+        for teil in ("Schreib eine Quadlet-Unit.", "return 1", "Wie sicher bist du, dass die Lösung stimmt (0–100)?",
+                     "Würdest du sie weitergeben", "zuletzt: grün"):
+            self.assertIn(teil, frage)
+        self.assertNotIn("VERDECKT", frage)
+        for antwort, status in (("ganz sicher", 200), ('{"sicher": 140, "weitergeben": true}', 200), (None, 0)):
+            k = R.kalibrieren("x", ws, "http://llama/v1", "k", "bonsai-27b",
+                              http=lambda *a, **kw: (status, {"choices": [{"message": {"content": antwort}}]} if antwort else {}))
+            self.assertIn("unbekannt", k, antwort)
+            self.assertNotIn("sicher", k)
+
+    def test_only_a_model_tests_first_tier_is_asked_and_its_folder_kept(self):
+        ws, gefragt = self.ordner(), []
+        orig = R.kalibrieren
+        R.kalibrieren = lambda brief, ws_, url, key, modell, **kw: (gefragt.append(modell), {"sicher": 30, "weitergeben": True, "s": 2.0})[1]
+        self.addCleanup(setattr, R, "kalibrieren", orig)
+        r = routing(FakeKarte(), {}, json.dumps(self.FRAME))
+        m = r.messen("bonsai-27b", ws, "brief", {"MODEL_URL": "http://llama/v1"})
+        self.assertEqual(m["kalibrierung"], {"sicher": 30, "weitergeben": True, "s": 2.0, "stand": True})
+        self.assertEqual(Path(ws + ".stand", "loesung.py").read_text(), "def f():\n    return 1\n")
+        self.assertFalse(os.path.exists(ws + ".stand/.pruefung"), "the hidden checks are not copied")
+        self.assertEqual(r.messen("qwen4-q4", ws, "brief", {}), {}, "the strong tier is not asked")
+        self.assertEqual(routing(FakeKarte(), {}, json.dumps(dict(self.FRAME, kalibrieren=False))).messen("bonsai-27b", ws, "b", {}), {})
+        self.assertEqual(routing(FakeKarte([ERSTE]), AN).messen("bonsai-27b", ws, "b", {}), {}, "never the owner's cards")
+        self.assertEqual(gefragt, ["bonsai-27b"])
+
+    def test_the_gpu_says_how_long_it_waited_and_loaded(self):
+        antworten = iter([(200, {"state": "none"}), (202, {"state": "loading"}),
+                          (200, {"state": "ready", "holder": "werkstatt", "alias": "qwen4-q4"})])
+        lease = arbeiter.Lease("http://l", "k", http=lambda *a: next(antworten))
+        uhr = iter([10.0, 12.0, 30.0, 40.0])
+        orig = arbeiter.time.monotonic
+        arbeiter.time.monotonic = lambda: next(uhr)
+        self.addCleanup(setattr, arbeiter.time, "monotonic", orig)
+        self.assertEqual(lease.try_take("qwen4-q4", "Qwen 4 Q4")[0], "warten")
+        self.assertEqual(lease.try_take("qwen4-q4", "Qwen 4 Q4")[0], "ok")
+        lease.stop.set()
+        self.assertEqual(lease.gpu(), {"warten_s": 2.0, "laden_s": 28.0})
+        self.assertEqual(arbeiter.Lease("", "").gpu(), {}, "the household's model: no switch")
+
+
 class Bild(unittest.TestCase):
     def test_the_image_has_the_command_and_the_module(self):
         cf = (HERE / "Containerfile").read_text()

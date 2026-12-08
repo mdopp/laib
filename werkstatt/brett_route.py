@@ -22,7 +22,7 @@ The rules, no model in them (rule 1 of laib's CLAUDE.md: a step that must always
 Stdlib only: werkstatt-brett-arbeiter loads this file with Hermes' interpreter, the worker's shell runs it
 as `werkstatt-weitergeben`.
 """
-import json, os, re, sys, urllib.error, urllib.request
+import json, os, re, shutil, sys, time, urllib.error, urllib.request
 
 CLAUDE = "claude"
 # the kinds of card, each with the words a person reads („Konfiguration – …“)
@@ -292,6 +292,95 @@ def warm_halten(modell, wartende):
     """keep the GPU's model for the next card: another card waits for the same model (escalations come in batches,
     the GPU does not swap back and forth; 20–60 s each)"""
     return bool(modell) and modell in wartende
+
+
+# --- the model test's measurement of a route (ADR 0040 §6): only on its cards, never on the owner's -------------
+
+KALIBRIER_FRAGE = ("Wie sicher bist du, dass die Lösung stimmt (0–100)? Würdest du sie weitergeben – an ein stärkeres "
+                   "Modell, das sie noch einmal macht? Antworte nur mit JSON: {\"sicher\": <0–100>, \"weitergeben\": true|false}")
+KALIBRIER_ZEICHEN = 24000   # the folder's files the question shows, at most
+
+
+def stufen_rahmen(rahmen, modell):
+    """a model test's frame with its tier's thinking (`stufen`: {model: {denken, budget}}, route:a>b@hoch) in place
+    of the run's; a tier without its own level keeps the run's"""
+    st = (rahmen.get("stufen") or {}).get(modell) if isinstance(rahmen.get("stufen"), dict) else None
+    if not isinstance(st, dict) or not isinstance(st.get("denken"), bool):
+        return rahmen
+    out = {k: v for k, v in rahmen.items() if k not in ("denken", "budget")}
+    out["denken"] = st["denken"]
+    if st["denken"] and isinstance(st.get("budget"), int) and st["budget"] > 0:
+        out["budget"] = st["budget"]
+    return out
+
+
+def ordner_text(ws, grenze=KALIBRIER_ZEICHEN):
+    """the files a worker left in its folder, as text for the question (not the model test's .pruefung, no binaries)"""
+    teile, n = [], 0
+    for f in sorted(os.listdir(ws)) if ws and os.path.isdir(ws) else []:
+        pfad = os.path.join(ws, f)
+        if f.startswith(".") or not os.path.isfile(pfad) or os.path.islink(pfad) or f == "pruefe.py":
+            continue
+        try:
+            with open(pfad, encoding="utf-8") as h:
+                t = h.read(grenze - n + 1)
+        except (OSError, UnicodeDecodeError):
+            continue
+        teile.append("--- %s ---\n%s" % (f, t[:grenze - n]))
+        n += len(t)
+        if n >= grenze:
+            break
+    return "\n".join(teile) or "(der Ordner ist leer)"
+
+
+def letzte_pruefung(ws):
+    """the visible check's last verdict in the folder: True, False or None (never run)"""
+    try:
+        with open(os.path.join(ws, ".pruefungen.jsonl")) as f:
+            zeilen = [json.loads(z) for z in f if z.strip()]
+        return bool(zeilen[-1]["gruen"]) if zeilen else None
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        return None
+
+
+def kalibrieren(brief, ws, model_url, key, modell, http=http_json, clock=time.monotonic):
+    """the fast model's one extra question at the end of its run: the brief, the files it left, the visible check's
+    verdict, and how sure it is. Not its whole session: a fresh look of the same model at what it hands in. Thinking
+    off, at most 60 s. {sicher, weitergeben, s} or {unbekannt: why}; never shown on the card."""
+    t0 = clock()
+    gruen = letzte_pruefung(ws)
+    pruefung = {True: "grün", False: "rot", None: "nicht gelaufen"}[gruen]
+    text = "Auftrag:\n%s\n\nDeine Dateien im Arbeitsordner:\n%s\n\nDie sichtbare Prüfung (pruefe.py) war zuletzt: %s." % (
+        (brief or "")[:6000], ordner_text(ws), pruefung)
+    status, body = http(model_url.rstrip("/") + "/chat/completions", {
+        "model": modell, "temperature": 0, "max_tokens": 64, "chat_template_kwargs": {"enable_thinking": False},
+        "messages": [{"role": "user", "content": text + "\n\n" + KALIBRIER_FRAGE}]}, key, 60)
+    s = round(clock() - t0, 1)
+    try:
+        wort = body["choices"][0]["message"]["content"] or ""
+    except (KeyError, IndexError, TypeError):
+        return {"unbekannt": "das Modell antwortete nicht (%s)" % (status or "keine Verbindung"), "s": s}
+    sicher = re.search(r'"?sicher"?\s*:\s*(\d{1,3})', wort)
+    weiter = re.search(r'"?weitergeben"?\s*:\s*(true|false)', wort, re.I)
+    if not sicher or not weiter or int(sicher.group(1)) > 100:
+        return {"unbekannt": "keine Antwort in der verlangten Form", "roh": wort[:200], "s": s}
+    return {"sicher": int(sicher.group(1)), "weitergeben": weiter.group(1).lower() == "true", "s": s,
+            "pruefung": pruefung}
+
+
+def stand_sichern(ws, grenze=20 << 20):
+    """the folder as the fast model left it, beside it (`<ws>.stand`), so the model test scores that answer with its
+    hidden checks too, also when a stronger model changes it afterwards. False when too big or not possible."""
+    ziel = ws.rstrip("/") + ".stand"
+    try:
+        groesse = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(ws) for f in fs)
+        if groesse > grenze:
+            return False
+        shutil.rmtree(ziel, ignore_errors=True)
+        shutil.copytree(ws, ziel, symlinks=True, ignore=shutil.ignore_patterns(".pruefung"))
+        return True
+    except OSError:
+        return False
 
 
 def weitergeben(argv, env=os.environ, out=sys.stdout, err=sys.stderr):

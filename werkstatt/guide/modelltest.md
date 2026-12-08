@@ -258,7 +258,7 @@ search tool away, not the wire. So `offen` without the web measures what a
 model finds without a search engine, and `--modus einmal` what it knows or
 guesses with nothing at all.
 
-## A route (`route:a>b`, laib ADR 0040)
+## A route (`route:a>b@stufe`, laib ADR 0040)
 
 `werkstatt modelltest run route:bonsai-27b>qwen4-q3 --suite schwer`
 measures the routing and escalation of ADR 0040 with the same cards as a
@@ -283,6 +283,36 @@ included) and the model calls of all its runs. The route is its own row
 Minuten · Hops je Aufgabe“ with the route beside the single models: run
 `route:…`, `bonsai-27b` and `qwen4-q3` on the same suite, then
 `werkstatt modelltest vergleich --suite schwer`.
+
+A tier can think at its own level: `route:bonsai-27b>qwen4-q4@hoch` (a
+level of `--denken`; the frame's `stufen`, which the arbeiter puts in
+place of the run's level for that tier). `route:` alone is
+`route:bonsai-27b>qwen4-q4@hoch`. A tier without `@` runs at the run's
+`--denken` (none: as the lane does).
+
+Two more tables answer the owner's questions of 2026-12-08:
+
+- **„Merkt das schnelle Modell es selbst?“** At the end of each run on
+  the first tier the arbeiter asks that model once, never on the card,
+  thinking off: „Wie sicher bist du, dass die Lösung stimmt (0–100)?
+  Würdest du sie weitergeben?“ — with the brief, the files it left (not
+  `.pruefung`) and the visible check's last verdict, not its whole
+  session (`kalibrierung` on the run: `sicher`, `weitergeben`, `s`).
+  Before a hop it copies the folder to `<folder>.stand`; the model test
+  scores that answer with the hidden checks (`bewertung_erste`; without a
+  hop the card's own score is the fast model's). Right means full
+  points. The table counts four outcomes — handed up when wrong (good),
+  handed up when right (wasted), kept when wrong (missed), kept when
+  right (good) — for today's signals, for „Selbstvertrauen unter 70“
+  and for its own „würde weitergeben“.
+- **„Was ein Wechsel kostet“**, per hop and summed: waiting for the GPU
+  (the run before still holds it, with the question), loading (from
+  llama taking the order until the stronger model is ready: unload and
+  load; the run's `gpu`), and re-reading (the stronger model's first
+  request on the card: prefill tokens and seconds from llama's log,
+  `–` when the log has none).
+
+The question's seconds are taken out of the card's minutes.
 
 ## The suite offen (current public facts)
 

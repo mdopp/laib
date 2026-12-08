@@ -394,9 +394,14 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     card's worker gets the box's web search (either lane); the default agentically (owner 2026-12-07: a model is
     tested with its tools), refused at the start when the box has no search; aus only to measure again as before
     (and always one request each, which has no tool)"""
+    if (teile := agent.route_teile(modell)) is not None:   # written out: `route:` alone is the standard ladder
+        modell = agent.ROUTE + ">".join(n + (f"@{st}" if st else "") for n, st in teile)
     route = agent.route_von(modell)
     if route is not None:
         route_pruefen(route, modus)
+        for stufe_modell, st in teile:
+            if st is not None and st not in DENKSTUFEN:
+                raise Abgelehnt(f"Die Denkstufe {st} (bei {stufe_modell}) gibt es nicht ({', '.join(DENKSTUFEN)}).")
     start = route[0] if route else modell   # a route's card starts on its first model (laib ADR 0040)
     ref = agent.claude(modell)
     if BOTE in suiten:
@@ -457,6 +462,7 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
            "preset": preset(eintrag), "lease": None, "vollstaendig": False, "abbruch": None, "aufgaben": []}
     if route:
         erg["route"] = route
+        erg["route_denken"] = {m: st for m, st in teile if st}
     lease = brett = None
     try:
         if modus == "agent":
@@ -465,7 +471,8 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
                 + (f", Denken {denken_name(denken)}" if denken is not None else "") + (", mit Websuche" if web == "an" else "") + " …")
             try:
                 brett = agent.Brett(agent.karten_ordner() / lid, start, skill=skill, denken=None if ref else think,
-                                    budget=erg["denkbudget"], aufwand=erg["aufwand"], web=web == "an", route=route)
+                                    budget=erg["denkbudget"], aufwand=erg["aufwand"], web=web == "an", route=route,
+                                    stufen={m: stufe_rahmen(st) for m, st in (teile or []) if st})
             except RuntimeError as e:
                 raise Abgelehnt(str(e)) from None
         elif not eintrag.get("household"):
@@ -490,6 +497,9 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
                 say(f"  [{i}/{len(liste)}] {a['suite']}/{a['id']} ({k + 1}/{n}) als Karte …")
                 rec, text = agent.aufgabe(brett, a, k, stamm, say=say, sleep=sleep)
                 gedanken = ""
+                if "erste_text" in rec:   # the fast model's answer before the hop (scored on its own)
+                    (antworten / f"{stamm}.erste.md").write_text(rec.pop("erste_text"))
+                    rec["antwort_erste"] = f"antworten/{lid}/{stamm}.erste.md"
             else:
                 say(f"  [{i}/{len(liste)}] {a['suite']}/{a['id']} ({k + 1}/{n}) …")
                 rec, text, gedanken = fragen(env, modell, a, denken, timeout, SEED + k)
@@ -535,6 +545,78 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     return erg
 
 
+def stufe_rahmen(stufe: str) -> dict:
+    """a route tier's thinking level as the arbeiter's frame says it: thinking on or off and its budget"""
+    b = DENKSTUFEN[stufe]
+    return {"denken": b != 0, **({"budget": b} if b > 0 else {})}
+
+
+SCHWELLE = 70   # „Selbstvertrauen unter 70“ as a signal (owner 2026-12-08)
+
+
+def erste_richtig(t: dict) -> bool | None:
+    """was the route's fast model right (all hidden checks)? Its own answer before a hop, the card's when it kept it"""
+    b = t.get("bewertung_erste") if t.get("hops") else t.get("bewertung")
+    if t.get("fehler") or not isinstance(b, dict) or b.get("punkte") is None:
+        return None
+    return b["punkte"] >= 1.0
+
+
+def kalibrierung(rang: list[dict], suite: str) -> tuple[list[str], list[list[str]]] | None:
+    """per route run and signal, the four outcomes over its cards: handed up when wrong (good), handed up when right
+    (wasted), kept when wrong (missed), kept when right (good)"""
+    kopf, rows = ["Route", "Signal", "weiter, war falsch (gut)", "weiter, war richtig (verschwendet)",
+                  "behalten, war falsch (verpasst)", "behalten, war richtig (gut)", "Karten"], []
+    for z in rang:
+        if not z["lauf"].get("route"):
+            continue
+        ts = [t for t in z["lauf"]["aufgaben"] if t["suite"] == suite and erste_richtig(t) is not None]
+        kal = lambda t: t.get("kalibrierung") if isinstance(t.get("kalibrierung"), dict) and "sicher" in t["kalibrierung"] else None  # noqa: E731
+        for name, signal in (("die Signale (weitergereicht)", lambda t: bool(t.get("hops"))),
+                             (f"Selbstvertrauen unter {SCHWELLE}", lambda t: kal(t)["sicher"] < SCHWELLE if kal(t) else None),
+                             ("„würde weitergeben“", lambda t: kal(t)["weitergeben"] if kal(t) else None)):
+            fall = [(signal(t), erste_richtig(t)) for t in ts]
+            fall = [(w, r) for w, r in fall if w is not None]
+            zahl = lambda w, r: str(sum(1 for f in fall if f == (w, r)))  # noqa: E731
+            rows.append([spalte(z["lauf"]), name, zahl(True, False), zahl(True, True), zahl(False, False), zahl(False, True),
+                         str(len(fall))])
+    return (kopf, rows) if rows else None
+
+
+def wechselkosten(rang: list[dict], suite: str) -> tuple[list[str], list[list[str]]] | None:
+    """every switch of a route's cards: waiting for the GPU, unload and load until ready, the next model's re-reading
+    of the card (llama's first request on it), and the sum"""
+    kopf, rows, summe = ["Route", "Aufgabe", "Wechsel", "Signal", "Warten s", "Laden s", "Einlesen Tokens", "Einlesen s"], [], {}
+    f = lambda v, n=0: "–" if v is None else f"{v:,.{n}f}".replace(",", " ")  # noqa: E731
+    for z in rang:
+        for t in z["lauf"]["aufgaben"] if z["lauf"].get("route") else []:
+            for w in t.get("wechsel") or [] if t["suite"] == suite else []:
+                rows.append([spalte(z["lauf"]), f"{t['id']} ({t.get('probe', 0) + 1})", f"{w.get('von')} → {w.get('nach')}",
+                             w.get("signal") or "–", f(w.get("warten_s"), 1), f(w.get("laden_s"), 1),
+                             f(w.get("einlesen_tokens")), f(w.get("einlesen_s"), 1)])
+                for k in ("warten_s", "laden_s", "einlesen_tokens", "einlesen_s"):
+                    if isinstance(w.get(k), (int, float)):
+                        summe[k] = summe.get(k, 0) + w[k]
+    if not rows:
+        return None
+    rows.append(["Summe", "", f"{len(rows)} Wechsel", "", f(summe.get("warten_s"), 1), f(summe.get("laden_s"), 1),
+                 f(summe.get("einlesen_tokens")), f(summe.get("einlesen_s"), 1)])
+    return kopf, rows
+
+
+KALIBRIER_ERKLAERUNG = (
+    "Merkt das schnelle Modell selbst, dass es Hilfe braucht? „Falsch“ und „richtig“ sind die verdeckten Prüfungen seiner "
+    "eigenen Lösung, so wie es die Karte abgab oder weiterreichte (eine Lösung zählt richtig nur mit vollen Punkten). Am Ende "
+    "seines Laufs fragt der Modelltest es einmal, ohne dass der Besitzer es sieht: „Wie sicher bist du, dass die Lösung "
+    "stimmt (0–100)? Würdest du sie weitergeben?“ – mit dem Auftrag, seinen Dateien und dem Stand der sichtbaren Prüfung, "
+    "nicht der ganzen Sitzung. Die erste Zeile sind die Signale, die heute weiterreichen; die anderen zeigen, was "
+    "Selbstvertrauen als Signal täte. Karten ohne Antwort auf die Frage oder ohne Bewertung zählen dort nicht.")
+WECHSEL_ERKLAERUNG = (
+    "Was ein Wechsel kostet: Warten (die Grafikkarte noch beim Lauf davor, mit der Frage an das schnelle Modell), Laden "
+    "(vom Auftrag an llama bis das stärkere Modell bereit ist: das schnelle entladen, das stärkere laden) und Einlesen (die "
+    "erste Anfrage des stärkeren Modells: es liest die Karte mit ihrem Verlauf; Tokens und Sekunden aus llamas Protokoll).")
+
+
 def route_pruefen(route: list[str], modus: str):
     """`route:a>b` (laib ADR 0040): agentic, two models or more, the box's own (the Claude lane is no tier here yet)"""
     if modus != "agent":
@@ -545,12 +627,12 @@ def route_pruefen(route: list[str], modus: str):
         raise Abgelehnt("Claude ist in einer Route des Modelltests noch keine Stufe: nur Modelle der Box.")
 
 
-ROUTE_ERKLAERUNG = ("Eine Route (route:a>b, laib ADR 0040) beginnt jede Karte auf dem ersten Modell und reicht sie bei einem "
+ROUTE_ERKLAERUNG = ("Eine Route (route:a>b@stufe, laib ADR 0040) beginnt jede Karte auf dem ersten Modell und reicht sie bei einem "
                     "Signal an das nächste weiter (12 Schritte ohne Fortschritt, „fertig“ mit roter Prüfung, eine Blockade "
                     "ohne Frage, ein Abbruch, den ein stärkeres Modell ändern kann, oder das eigene „weitergeben“). Ein Hop "
                     "ist ein Weiterreichen (das erste Modell ist keiner), je Stufe höchstens eins; je Aufgabe das Mittel über "
                     "die Proben. Minuten: vom Start des ersten Laufs der Karte bis zum Ende des letzten, Wechsel der "
-                    "Grafikkarte und Warten eingeschlossen.")
+                    "Grafikkarte und Warten eingeschlossen, die Frage an das schnelle Modell nicht.")
 
 
 def routen(suite: str, rang: list[dict]) -> tuple[list[str], list[list[str]]] | None:
@@ -578,7 +660,13 @@ def llama_nachtragen(erg: dict, say=print, lesen=llamalog.lesen) -> int:
         start = datetime.fromisoformat(erg["datum"]).timestamp()
     except (KeyError, TypeError, ValueError):
         return 0
-    n = llamalog.nachtragen(erg, lesen(int((time.time() - start) // 3600) + 2))
+    text = lesen(int((time.time() - start) // 3600) + 2)
+    if erg.get("route"):   # each switch: the next model reading the card it was handed
+        n = llamalog.route_nachtragen(erg, text)
+        erg["llama_protokoll"] = {"wechsel": n, "von": sum(len(t.get("wechsel") or []) for t in erg.get("aufgaben") or [])}
+        say(f"  llamas Protokoll: Einlesen für {n} von {erg['llama_protokoll']['von']} Wechseln")
+        return n
+    n = llamalog.nachtragen(erg, text)
     erg["llama_protokoll"] = {"karten": n, "von": len(erg.get("aufgaben") or [])}
     say(f"  llamas Protokoll: Geschwindigkeit für {n} von {len(erg.get('aufgaben') or [])} Karten")
     return n
@@ -595,6 +683,11 @@ def bewerten(erg: dict, say=print, ton: bool | None = None):
     namen = [erg["modell"], p.get("label") or "", p.get("short") or ""]
     for t in erg["aufgaben"]:
         a = alle.get((t["suite"], t["id"]))
+        if a is not None and t.get("antwort_erste") and not t.get("fehler") and not t.get("blick_in_loesung"):
+            # a route's fast model, as it handed the card up (ADR 0040 §6): its own answer, its own score
+            erste = ablage() / t["antwort_erste"]
+            t["bewertung_erste"] = pruefen.pruefen(a, erste.read_text(), ablage=erste.parent, namen=namen, stamm=erste.stem) \
+                if erste.read_text().strip() else pruefen.bewertung(0.0, pruefen.MASCHINE, grund="ohne Ergebnis im Ordner")
         if a is not None and not t.get("fehler") and not t.get("antwort") and t.get("ordner"):
             # a card that ended without its result in the folder: the model's miss, not an open question
             grund = t.get("ohne_ergebnis") or agent.ohne_ergebnis(a, Path(t["ordner"]), t.get("status"))
@@ -969,9 +1062,12 @@ def vergleich(suite: str, say=print) -> str:
             mk, mr = matrix(s, rang)
             teil += [f"### {s}: je Aufgabe", md(mk, mr)]
             hteil += [f"<h3>{html.escape(s)}: je Aufgabe</h3>", htm(mk, mr)]
-            if r := routen(s, rang):
-                teil += [f"### {s}: Punkte · Minuten · Hops je Aufgabe", ROUTE_ERKLAERUNG, md(*r)]
-                hteil += [f"<h3>{html.escape(s)}: Punkte · Minuten · Hops je Aufgabe</h3><p>{html.escape(ROUTE_ERKLAERUNG)}</p>", htm(*r)]
+            for titel, erkl, tab in (("Punkte · Minuten · Hops je Aufgabe", ROUTE_ERKLAERUNG, routen(s, rang)),
+                                     ("Merkt das schnelle Modell es selbst?", KALIBRIER_ERKLAERUNG, kalibrierung(rang, s)),
+                                     ("Was ein Wechsel kostet", WECHSEL_ERKLAERUNG, wechselkosten(rang, s))):
+                if tab:
+                    teil += [f"### {s}: {titel}", erkl, md(*tab)]
+                    hteil += [f"<h3>{html.escape(s)}: {html.escape(titel)}</h3><p>{html.escape(erkl)}</p>", htm(*tab)]
             sk, sr, _ = verbrauch_zeilen(laeufe_je_spalte({s: rang}))
             teil += [f"### {s}: Verbrauch", md(sk, sr)]
             hteil += [f"<h3>{html.escape(s)}: Verbrauch</h3>", htm(sk, sr)]
@@ -1100,7 +1196,8 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="werkstatt modelltest", description="Die Modelle der Box testen und vergleichen.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
-    r.add_argument("modelle", nargs="+", help="Presets von llama, claude(-sonnet|-opus) oder eine Route route:a>b (schnellstes zuerst)")
+    r.add_argument("modelle", nargs="+", help="Presets von llama, claude(-sonnet|-opus) oder eine Route route:a>b@stufe (schnellstes zuerst; "
+                   f"route: allein ist {agent.ROUTE_STANDARD})")
     r.add_argument("--suite", choices=SUITEN + ("alle",), default="alle",
                    help="alle: basis, real und schwer; offen (aktuelle öffentliche Fakten) und haushalt (der Bote: Hermes "
                         "mit seinem Profil gegen ein erfundenes Haus) nur, wenn genannt")
