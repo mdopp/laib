@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.73.0](https://github.com/mdopp/laib/compare/v2.72.0...v2.73.0) (2026-12-08)
+
+
+### Features
+
+* **bote:** a lean first turn, and what needs no model gets none ([#1494](https://github.com/mdopp/laib/issues/1494)) ([dcefb69](https://github.com/mdopp/laib/commit/dcefb69ed704e8b4e39083e65910c650b6c200bc))
+* **bote:** one line on Signal when an answer takes long, and Frage's search query visible ([#1497](https://github.com/mdopp/laib/issues/1497)) ([5426011](https://github.com/mdopp/laib/commit/5426011e3674b5d2ac7ebf7454a19d10ba8d3426))
+* **lease:** GET says whether the answering model is loading ([#1498](https://github.com/mdopp/laib/issues/1498)) ([8ba0203](https://github.com/mdopp/laib/commit/8ba0203a31c84aa871a16536f20feb220c3af813))
+* **llama:** Ternary Bonsai 2.5 27B as a test preset — a 27B that fits the card whole ([#1503](https://github.com/mdopp/laib/issues/1503)) ([590a8b9](https://github.com/mdopp/laib/commit/590a8b9c0516d4d614c8d659f80331f93b91cdb1))
+* **werkstatt:** a lean first turn for the board's workers ([#1502](https://github.com/mdopp/laib/issues/1502)) ([7b6eef1](https://github.com/mdopp/laib/commit/7b6eef101450f3ca5ff55289da8e42e55f0cbc5d))
+
+
+### Bug Fixes
+
+* **bote:** the model says HA's answer word for word — no „[Response transformed after streaming]“ in a stream ([#1475](https://github.com/mdopp/laib/issues/1475)) ([fa3af9c](https://github.com/mdopp/laib/commit/fa3af9caf840e20854b36bc3b7335bfa7b825c65))
+* **ci:** the release PR's dispatched checks pass — the sha alone, its manifest ahead ([#1501](https://github.com/mdopp/laib/issues/1501)) ([8e4478b](https://github.com/mdopp/laib/commit/8e4478bf286e7c046125214f54691a9a0aa53ad1))
+* **werkstatt:** a failed card run says in one plain sentence what happened and what now, once ([#1500](https://github.com/mdopp/laib/issues/1500)) ([aad95ee](https://github.com/mdopp/laib/commit/aad95eec89efb441e2a7d220207ba164b467e853))
+
 ## [2.72.0](https://github.com/mdopp/laib/compare/v2.71.1...v2.72.0) (2026-12-07)
 
 
