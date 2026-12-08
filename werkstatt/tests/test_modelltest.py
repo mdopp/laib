@@ -1027,6 +1027,117 @@ class AgentClaude(Base):
         self.assertEqual(self.created, [], "a card went up before the refusal")
 
 
+def auszug(served, zuege):
+    return {"skills_gelesen": [], "gedacht": 0, "zuege": zuege, "werkzeuge": zuege, "verdichtet": 0, "served": served,
+            "tokens": {"prompt": 100 * zuege, "antwort": 10 * zuege}, "web": True}
+
+
+class Route(Base):
+    """laib ADR 0040 §6: `route:bonsai-27b>qwen4-q3` runs a suite through the routing and escalation; each card
+    starts on the first model with the ladder in its frame, and vergleich shows points, minutes and hops per task
+    beside the single models"""
+
+    KATALOG = [{"id": "bonsai-27b", "ctx": 98304, "short": "Bonsai 27B"}, {"id": "qwen4-q3", "ctx": 98304, "short": "Qwen 4 Q3"},
+               {"id": "klein-m", "ctx": 32768}]
+
+    def setUp(self):
+        super().setUp()
+        brett = Path(os.environ["HERMES_KANBAN_HOME"]) / "kanban" / "boards" / "haus"
+        brett.mkdir(parents=True)
+        (brett / "board.json").write_text("{}")
+        os.environ["WERKSTATT_MODELLTEST_TAKT"] = "0"
+        self.addCleanup(os.environ.pop, "WERKSTATT_MODELLTEST_TAKT", None)
+        self.created, self.rahmen, self.hop = [], [], True
+        test = self
+
+        def hermes(brett_, args, check=True, timeout=120):
+            if args[0] == "create":
+                test.created.append(args)
+                ws = args[args.index("--workspace") + 1].removeprefix("dir:")
+                f = Path(ws + ".rahmen.json")
+                test.rahmen.append(json.loads(f.read_text()) if f.exists() else None)
+                (Path(ws) / "loesung.py").write_text(BASIS["pal"] + "\n")
+                return json.dumps({"id": "t_%d" % len(test.created)})
+            if args[0] == "show":
+                weiter = {"art": "weitergabe", "von": "bonsai-27b", "nach": "qwen4-q3", "signal": "stillstand", "satz": "…"}
+                if test.hop:   # the fast model got stuck after 100 s, the strong one finished at 400 s
+                    runs = [{"started_at": 1000, "ended_at": 1100, "outcome": "reclaimed",
+                             "metadata": {"modellwahl": weiter, "sitzung_auszug": auszug("bonsai-27b", 12)}},
+                            {"started_at": 1160, "ended_at": 1400, "outcome": "completed",
+                             "metadata": {"sitzung_auszug": auszug("qwen4-q3", 5)}}]
+                    karte = "qwen4-q3"
+                else:
+                    runs = [{"started_at": 1000, "ended_at": 1060, "outcome": "completed",
+                             "metadata": {"sitzung_auszug": auszug("bonsai-27b", 4)}}]
+                    karte = "bonsai-27b"
+                return json.dumps({"task": {"status": "done", "model_override": karte}, "runs": runs, "comments": []})
+            return ""
+        for obj, name, val in ((mt.agent.Brett, "hermes", hermes), (mt, "katalog", lambda env: self.KATALOG),
+                               (mt, "llama_nachtragen", lambda erg, say=None: 0)):
+            orig = getattr(obj, name)
+            setattr(obj, name, val)
+            self.addCleanup(setattr, obj, name, orig)
+        pal, orig = task("basis", "pal"), mt.aufgaben
+        mt.aufgaben = lambda s: [pal] if s == "basis" else []
+        self.addCleanup(setattr, mt, "aufgaben", orig)
+
+    def run_route(self, modell, n=1):
+        return mt.lauf({}, modell, ["basis"], None, say=self.out.append, sleep=lambda s: None, n=n, modus="agent")
+
+    def test_a_route_starts_on_its_first_model_with_the_ladder_in_the_frame_and_counts_hops_and_minutes(self):
+        # Ablauf L-160
+        erg = self.run_route("route:bonsai-27b>qwen4-q3", n=2)
+        args = self.created[-1]
+        self.assertEqual((args[args.index("--assignee") + 1], args[args.index("--model") + 1]), ("qwen", "bonsai-27b"))
+        self.assertEqual(self.rahmen[-1]["route"], ["bonsai-27b", "qwen4-q3"])
+        self.assertEqual((erg["modell"], erg["route"]), ("route:bonsai-27b>qwen4-q3", ["bonsai-27b", "qwen4-q3"]))
+        t = erg["aufgaben"][0]
+        self.assertIsNone(t.get("fehler"), t)   # qwen4-q3 answered the card's last run: its model at the end, no error
+        self.assertEqual((t["hops"], t["modelle"], t["signale"]), (1, ["bonsai-27b", "qwen4-q3"], ["stillstand"]))
+        self.assertEqual(t["zeit_s"], 400, "from the first run's start to the last's end, the swap included")
+        self.assertEqual(t["zuege"], 17, "the model calls of both runs")
+        self.hop = False
+        einzeln = self.run_route("route:bonsai-27b>qwen4-q3")["aufgaben"][0]
+        self.assertEqual((einzeln["hops"], einzeln["zeit_s"]), (0, 60))
+        text = mt.vergleich("basis", say=self.out.append)
+        self.assertIn("### basis: Punkte · Minuten · Hops je Aufgabe", text)
+        self.assertIn("Ein Hop ist ein Weiterreichen", text)
+        zeile = next(z for z in text.splitlines() if z.startswith("| pal |") and "Hops" in z)
+        self.assertIn("1.00 · 1.0 min · 0.0 Hops", zeile)   # the latest complete route run: no hop, one minute
+
+    def test_a_route_is_compared_with_the_single_models_task_by_task(self):
+        self.run_route("route:bonsai-27b>qwen4-q3")
+        self.hop = False
+        self.run_route("bonsai-27b")   # a single model: the same card, no route in its frame
+        self.assertNotIn("route", self.rahmen[-1])
+        text = mt.vergleich("basis", say=self.out.append)
+        tabelle = text.split("### basis: Punkte · Minuten · Hops je Aufgabe", 1)[1].split("###", 1)[0]
+        kopf = next(z for z in tabelle.splitlines() if z.startswith("| Aufgabe"))
+        self.assertIn("route:bonsai-27b>qwen4-q3", kopf)
+        self.assertIn("bonsai-27b (agent", kopf)
+        zeile = next(z for z in tabelle.splitlines() if z.startswith("| pal |"))
+        self.assertIn("1.00 · 6.7 min · 1.0 Hops", zeile)
+        self.assertIn("1.00 · 1.0 min |", zeile + " |")   # the single model: no hops column of its own
+
+    def test_no_route_no_table(self):
+        self.hop = False
+        self.run_route("bonsai-27b")
+        self.assertNotIn("Hops je Aufgabe", mt.vergleich("basis", say=self.out.append))
+
+    def test_a_route_is_refused_before_a_card_when_it_cannot_be_measured(self):
+        for modell, modus, satz in (("route:bonsai-27b>qwen4-q3", "einmal", "nur agentisch"),
+                                    ("route:bonsai-27b", "agent", "mindestens zwei Modelle"),
+                                    ("route:bonsai-27b>claude", "agent", "Claude ist in einer Route"),
+                                    ("route:bonsai-27b>qwen9", "agent", "kein Modell qwen9"),
+                                    ("route:bonsai-27b>klein-m", "agent", "klein-m hat ein Fenster von 32768")):
+            with self.assertRaises(mt.Abgelehnt, msg=modell) as e:
+                mt.lauf({}, modell, ["basis"], None if modus == "agent" else "aus", say=self.out.append, n=1, modus=modus)
+            self.assertIn(satz, str(e.exception))
+        self.assertEqual(self.created, [])
+        self.assertEqual(mt.agent.route_von("route: a > b >a"), ["a", "b"])
+        self.assertIsNone(mt.agent.route_von("bonsai-27b"))
+
+
 class Offen(unittest.TestCase):
     """the suite offen (laib#1400): current public facts, each with its truth, source, day and expiry; scored by
     machine only; the captured truth scores 1, a plausible guess from before the day does not"""

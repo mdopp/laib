@@ -258,6 +258,32 @@ search tool away, not the wire. So `offen` without the web measures what a
 model finds without a search engine, and `--modus einmal` what it knows or
 guesses with nothing at all.
 
+## A route (`route:a>b`, laib ADR 0040)
+
+`werkstatt modelltest run route:bonsai-27b>qwen4-q3 --suite schwer`
+measures the routing and escalation of ADR 0040 with the same cards as a
+single model: each task's card starts on the route's first model and
+carries the route in its frame (`"route": [...]` in
+`<folder>.rahmen.json`); werkstatt-brett-arbeiter hands it up along it on
+the same signals as on the owner's cards — 12 steps without progress,
+`kanban_complete` with the task's `pruefe.py` red, a block without a
+question, an end a stronger model can change, the worker's own
+`werkstatt-weitergeben` — once per tier, never down. The frame counts
+while `BRETT_ROUTING` is off: the measurement comes before the switch.
+Agentic only, two models or more, the box's own (Claude is no tier of a
+model test's route yet); each model must be in llama's list with a window
+of 64k or more.
+
+Each task records `hops` (one per `modellwahl` of kind `weitergabe` on
+the card's runs; the first model is no hop, at most one per tier), the
+`modelle` it ran on and the `signale` that moved it, its `zeit_s` from the
+first run's start to the last run's end (swaps and waiting for the GPU
+included) and the model calls of all its runs. The route is its own row
+(`route:bonsai-27b>qwen4-q3`), and `vergleich` adds a table „Punkte ·
+Minuten · Hops je Aufgabe“ with the route beside the single models: run
+`route:…`, `bonsai-27b` and `qwen4-q3` on the same suite, then
+`werkstatt modelltest vergleich --suite schwer`.
+
 ## The suite offen (current public facts)
 
 Eight goals of a household's kind whose answer is current public

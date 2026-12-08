@@ -628,6 +628,12 @@ Und kommt das Modell nach 12 Schritten nicht weiter, meldet es fertig, obwohl di
 Und jede Stufe nur einmal, nie zurück nach unten; Claude nur, wenn der Owner es erlaubt hat, und dann sagt der Satz, dass die Aufgabe das Haus verlässt; ein Modell, das der Owner selbst gewählt hat, bleibt.
 Und ist es ausgeschaltet (so ist es, bis der Owner es einschaltet), läuft alles wie vorher.
 
+### L-160 Der Modelltest misst das Weiterreichen, bevor der Owner es einschaltet
+Wenn der Owner „werkstatt modelltest run route:bonsai-27b>qwen4-q3 --suite schwer“ startet,
+Dann beginnt jede Aufgabe auf dem ersten Modell und wird bei denselben Signalen wie seine eigenen Karten an das zweite weitergereicht, auch solange das Weiterreichen für seine Karten aus ist.
+Und „werkstatt modelltest vergleich“ zeigt je Aufgabe Punkte, Minuten und wie oft weitergereicht wurde, neben den einzelnen Modellen.
+Und eine Route, die sich nicht messen lässt (nur ein Modell, Claude darin, ein Modell, das die Box nicht hat oder dessen Gedächtnis zu klein ist), lehnt der Modelltest mit einem deutschen Satz ab, bevor eine Karte entsteht.
+
 ### L-99 Die Anzeige einer Karte zeigt das echte Gedächtnis ihres Modells
 Wenn ein Arbeiter der Box eine Karte bearbeitet,
 Dann zeigt die Karte in der Homes-App, wie voll sein Gedächtnis ist, gemessen an dem, was das Modell der Karte wirklich fasst (beim Hausmodell 131072), nicht an einer Schätzung.
