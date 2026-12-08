@@ -199,12 +199,12 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # zurück ist … dann auch“, the request counts as the owner's yes): a failed check is measured again and red
 # with its restart only past CheckGrace (diag.CheckFailed, on diag and the status page), and a repair that
 # did not help is not filed again; kernel at 25,538 before, 25,598 with it, the cap one above.
-# kernel 25,766: ADR 0039, Addendum 3, one place for all skills (owner 2026-12-08, approved „ein Ort für alle
+# kernel 25,767: ADR 0039, Addendum 3, one place for all skills (owner 2026-12-08, approved „ein Ort für alle
 # Skills“; the request counts as the owner's yes): one loader for laib's skills/ and the box's, metadata.wer (laib,
 # werkstatt, lesen) checked, the Operator handed only wer laib, the Werkstatt's Pflichten listed with their last run
 # read inside dev's home (werkstattFile, the knowledge's reader shared), a routine proposed without a hand, and the
-# state repo's old places rewritten once at start (skill.Umzug); kernel at 25,598 before, 25,765 with it, the cap one above.
-budget kernel 25766 cmd internal
+# state repo's old places rewritten once at start (skill.Umzug); kernel at 25,598 before, 25,766 with it, the cap one above.
+budget kernel 25767 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above
