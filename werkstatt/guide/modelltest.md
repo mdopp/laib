@@ -220,6 +220,16 @@ setting (leicht, echt, schwer, time, self-repairs; best of a row green,
 weakest red), the detailed tables below it; it follows the phone's light
 or dark mode and scrolls sideways where a table is wider than the screen.
 
+**The page.** Each run goes, whole, to the page Modelltest
+(`https://apps.<domain>/modelltest/`, admins; the app `modelltest` of
+mdopp/laib-apps) after every task and at its end, and with it what runs now
+(task n of m): `senden.py`, with the app's key `MODELLTEST_KEY` to its own
+port. The page shows the progress, each finished task, the comparison with
+its charts, „Welches Modell für mich?“ and the history, filtered by suite,
+thinking, web and mode. Sending never fails a run: what the app did not take
+waits in `/workspace/modelltest/senden/` and goes with the next run;
+`werkstatt modelltest senden` sends every stored run again.
+
 ## The web (`--web an|aus`)
 
 Since laib#1400 the Auftragsbrett's workers search the web through the

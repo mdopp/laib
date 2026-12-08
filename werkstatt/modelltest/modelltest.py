@@ -50,6 +50,9 @@ stays minimal (owner 2026-12-04), this changes nothing on the box.
       card's window (llamalog.py; a run does it itself at its end). A card
       from before the window was recorded (2026-12-07) or older than the
       journal keeps stays „–“.
+  werkstatt modelltest senden
+      every stored run to the page Modelltest (the app modelltest, apps.<domain>/modelltest/; senden.py): a run
+      goes there by itself after every task and at its end; this sends them all again (a backfill).
   werkstatt modelltest import <ordner>
       the prototype's results (/workspace/modell-vergleich), marked as such.
   werkstatt modelltest spiel <datei.html>
@@ -67,7 +70,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import agent, bote, bote_pruefen, llamalog, metriken, pruefen  # noqa: E402
+import agent, bote, bote_pruefen, llamalog, metriken, pruefen, senden  # noqa: E402
 
 SUITEN = ("basis", "real", "schwer", "offen", "haushalt")
 ALLE = ("basis", "real", "schwer")      # `run --suite alle`: offen and haushalt only when named (offen's truths expire; haushalt is the Bote)
@@ -267,6 +270,19 @@ def schreiben(p: Path, data: dict):
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1))
     tmp.replace(p)
+    if p.parent.name == "laeufe":   # a run: to its page too (senden.py; never fails the run)
+        senden.lauf(data, ablage())
+
+
+def stand(erg: dict, n: int, von: int, a: dict | None = None, k: int = 0, laeuft: bool = True) -> dict:
+    """what runs now, for the page (senden.fortschritt): the run, task n of m, which task since when"""
+    jetzt = datetime.now().astimezone().isoformat(timespec="seconds")
+    return {"laeuft": laeuft, "lauf": erg["id"], "modell": erg["modell"], "suiten": list(erg["suiten"]), "n": n, "von": von,
+            "bedingungen": " · ".join([erg["modus"], f"Denken {denken_name(stufe_von(erg))}",
+                                       "mit Websuche" if web_von(erg) == "an" else "ohne Websuche"]
+                                      + ([skill_name(erg["skill"])] if erg.get("skill") else [])),
+            "aufgabe": {"suite": a["suite"], "id": a["id"], "probe": k, "seit": jetzt} if a else None,
+            "start": erg["datum"], "ende": None if laeuft else jetzt}
 
 
 # --- one run ----------------------------------------------------------------
@@ -484,6 +500,7 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
         timeout = float(os.environ.get("WERKSTATT_MODELLTEST_TIMEOUT") or 1800)
         for i, (a, k) in enumerate(liste, 1):
             stamm = f"{a['suite']}-{a['id']}-{k + 1}"
+            senden.fortschritt(stand(erg, i, len(liste), a, k))
             if lease and lease.verloren:
                 rec, text, gedanken = {"fehler": lease.verloren}, "", ""
             elif modus == "bote":
@@ -527,6 +544,7 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
             erg["lease"] = {"holder": HOLDER, "erneuert": lease.erneuert, "verloren": lease.verloren or None}
             say(f"{modell}: Grafikkarte zurückgegeben.")
         erg["ende"] = datetime.now().astimezone().isoformat(timespec="seconds")
+        senden.fortschritt(stand(erg, len(erg["aufgaben"]), len(liste), laeuft=False))
         if lease and lease.verloren:
             erg["abbruch"] = lease.verloren
         elif brett and brett.abbruch:
@@ -1234,6 +1252,7 @@ def main(argv: list[str]) -> int:
     i.add_argument("ordner")
     sp = sub.add_parser("spiel")
     sp.add_argument("datei")
+    sub.add_parser("senden", help="jeden gespeicherten Lauf an die Seite Modelltest senden (apps.<domain>/modelltest/)")
     a = ap.parse_args(argv)
     say = lambda s: print(s, flush=True)   # noqa: E731
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))   # the lease is given back in lauf's finally
@@ -1272,6 +1291,8 @@ def main(argv: list[str]) -> int:
                 if llama_nachtragen(erg, say=say):
                     schreiben(p, erg)
             return 0
+        if a.cmd == "senden":
+            return senden.alle(ablage() / "laeufe", say=say)
         if a.cmd == "import":
             ids = importieren(Path(a.ordner), say=say)
             say(f"{len(ids)} Läufe importiert, als Vorlauf markiert.")
