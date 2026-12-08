@@ -191,7 +191,7 @@ class Einrichten(unittest.TestCase):
             raise OSError("weg")
         arbeiter.profil({}, run=broken)   # said, and the worker still runs
         src = (HERE / "brett_arbeiter.py").read_text()
-        self.assertLess(src.index("        profil("), src.index("code = run_worker("), "the window is rendered after the worker started")
+        self.assertLess(src.index("        profil("), src.index("= run_worker("), "the window is rendered after the worker started")
 
     def test_a_cards_frame_is_rendered_for_its_worker_only(self):
         # werkstatt modelltest's A/B: a frame beside the card's folder takes a skill away or switches thinking;
@@ -323,8 +323,14 @@ class Probe(unittest.TestCase):
 class FakeKarte:
     """the card as bekommen() sees it: its model per look, what was said and blocked"""
 
+    lane_preset = "qwen4-35b-a3b"
+
     def __init__(self, *models):
-        self.models, self.said, self.blocked, self.beats = list(models), [], [], 0
+        self.models, self.said, self.blocked, self.beats, self.set = list(models), [], [], 0, []
+
+    def umstellen(self, preset):
+        self.set.append(preset)
+        self.models = [preset]
 
     def model(self):
         return self.models.pop(0) if len(self.models) > 1 else self.models[0]
@@ -474,12 +480,128 @@ class Bekommen(unittest.TestCase):
         lease, karte = self.lease(), FakeKarte("qwen4-35b-a3b")
         self.assertEqual(arbeiter.bekommen(lease, karte, lambda: None, sleep=lambda s: None), "qwen4-35b-a3b")
 
-    def test_an_open_run_ends_with_a_reason_and_a_next_step(self):
-        text = arbeiter.ending(0)
-        self.assertIn("ohne Ergebnis", text)
-        self.assertIn("Nächster Schritt", text)
-        self.assertIn("Fehler 3", arbeiter.ending(3))
-        self.assertIn("Sprachmodell nicht antwortete", arbeiter.ending(75))   # measured: a worker whose model is gone exits 75
+    def test_a_model_too_small_for_a_worker_goes_back_to_the_lanes_once_said(self):
+        # Ablauf L-158: field bug 2026-12-08, card t_37ba0950 on Gemma 4 E4B (32k) died in a second, run after run
+        known = dict(CATALOGUE, **{"gemma-4-e4b": {"id": "gemma-4-e4b", "short": "Gemma 4 E4B", "ctx": 32768},
+                                   "qwen4-35b-a3b": {"id": "qwen4-35b-a3b", "short": "Qwen 4", "ctx": 98304}})
+        lease, karte = self.lease(), FakeKarte("gemma-4-e4b")
+        self.assertEqual(arbeiter.bekommen(lease, karte, lambda: known, sleep=lambda s: None), "qwen4-35b-a3b")
+        self.assertEqual(karte.set, ["qwen4-35b-a3b"])
+        self.assertEqual(lease.calls, ["qwen4-35b-a3b"], "the GPU was taken for a model whose worker cannot start")
+        self.assertEqual(karte.said, ["Gemma 4 E4B kann keine Aufträge bearbeiten – sein Gedächtnis ist zu klein (33k, ein "
+                                      "Auftrag braucht 64k). Ich habe auf Qwen 4 zurückgestellt und starte neu."])
+        self.assertEqual(karte.blocked, [])
+
+    def test_a_lane_model_too_small_blocks_with_the_next_step(self):
+        known = {"qwen4-35b-a3b": {"id": "qwen4-35b-a3b", "short": "Qwen 4", "ctx": 32768}}
+        lease, karte = self.lease(), FakeKarte("qwen4-35b-a3b")
+        self.assertIsNone(arbeiter.bekommen(lease, karte, lambda: known, sleep=lambda s: None))
+        [text] = karte.blocked
+        self.assertIn("Gedächtnis ist zu klein", text)
+        self.assertIn("gib den Auftrag an Claude", text)
+        self.assertEqual((lease.calls, karte.set), ([], []))
+        # a window at the floor, or none listed, runs
+        for ctx in (64000, None, 0):
+            known = {"qwen4-35b-a3b": {"id": "qwen4-35b-a3b", "ctx": ctx}}
+            self.assertEqual(arbeiter.bekommen(self.lease(), FakeKarte("qwen4-35b-a3b"), lambda: known, sleep=lambda s: None),
+                             "qwen4-35b-a3b", ctx)
+
+
+GEMMA = """Query: work kanban task t_37ba0950
+Initializing agent...
+Hermes couldn't start the model connection: Model gemma-4-e4b has a context 
+window of 32,768 tokens, which is below the minimum 64,000 required by Hermes 
+Agent.  Y…. Your message was not sent. Run `hermes doctor` to check the setup, 
+or /model to pick a different provider.
+
+Goodbye! ☤
+"""
+
+
+class Deuten(unittest.TestCase):
+    """Ablauf L-158 (owner 2026-12-08: „Und Fehler muss man sauber anzeigen!“): every way a run ends without
+    complete, question or block is one plain German sentence, never Hermes' words, raw JSON or „Fehler 1“"""
+
+    def deute(self, code, tail, **kw):
+        art, satz = arbeiter.deuten(code, tail, "Qwen 4", **kw)
+        self.assertNotRegex(satz, r"Fehler \d|\{|\}|Traceback|ohne Abschluss, Frage oder Grund", satz)
+        self.assertLess(len(satz), 400, satz)
+        return art, satz
+
+    def test_too_small(self):
+        art, satz = self.deute(1, GEMMA)
+        self.assertEqual(art, "fenster")
+        self.assertIn("Gedächtnis ist zu klein", satz)
+        self.assertEqual(arbeiter.fenster_aus(GEMMA), 32768)
+
+    def test_model_unreachable_or_loading(self):
+        for tail in ("Hermes couldn't start the model connection: Connection refused", "openai.APIConnectionError: x",
+                     "Error code: 503 - {'error': {'message': 'Loading model'}}"):
+            art, satz = self.deute(1, tail)
+            self.assertEqual(art, "verbindung", tail)
+            self.assertIn("nicht erreichbar oder lud noch", satz)
+        self.assertEqual(self.deute(75, "")[0], "verbindung")   # Hermes gave up on the model (EX_TEMPFAIL)
+
+    def test_gpu_taken_by_someone_else_says_who_and_until_when(self):
+        art, satz = self.deute(1, "APIConnectionError: Connection error.", gpu={"holder": "stimme", "expires_at": 1796400000})
+        self.assertEqual(art, "belegt")
+        self.assertRegex(satz, r"^Qwen 4 hat die Grafikkarte verloren: stimme braucht sie gerade bis \d\d:\d\d\.")
+
+    def test_timeout(self):
+        art, satz = self.deute(1, "httpx.ReadTimeout: timed out")
+        self.assertEqual(art, "zeit")
+        self.assertIn("zu lange nicht geantwortet", satz)
+        art, satz = self.deute(143, "", gestoppt=True)   # Hermes' time limit stopped the worker
+        self.assertEqual(art, "zeit")
+        self.assertIn("zu lange gebraucht", satz)
+
+    def test_out_of_context(self):
+        art, satz = self.deute(1, "Error: context_length_exceeded: the request exceeds the available context size")
+        self.assertEqual(art, "kontext")
+        self.assertIn("zu lang für das Gedächtnis von Qwen 4", satz)
+
+    def test_a_site_that_refuses_names_the_site(self):
+        tail = "web_extract https://m.mobile.de/fahrzeuge/details.html?id=59301563303648\nHTTP Error 403: Forbidden\n"
+        art, satz = self.deute(1, tail)
+        self.assertEqual(art, "verweigert")
+        self.assertTrue(satz.startswith("mobile.de lässt die Box nicht hinein"), satz)
+        self.assertIn("Screenshot oder Text", satz)
+
+    def test_a_crash(self):
+        tail = 'Traceback (most recent call last):\n  File "/opt/hermes/x.py", line 3\nKeyError: \'choices\'\n'
+        art, satz = self.deute(1, tail)
+        self.assertEqual(art, "absturz")
+        self.assertIn("abgestürzt", satz)
+        self.assertEqual(self.deute(-9, "")[0], "absturz")
+
+    def test_ended_without_a_word(self):
+        art, satz = self.deute(0, "Goodbye! ☤")
+        self.assertEqual(art, "ohne")
+        self.assertIn("ohne fertig zu werden", satz)
+
+    def test_unknown_says_its_last_line_short_without_json_and_where_the_log_is(self):
+        tail = ("Initializing agent...\nValueError: bad tool schema {\"type\": \"function\", \"x\": 1} in /opt/hermes/src/a.py " + "x" * 200 +
+                "\nGoodbye! ☤\n")
+        art, satz = self.deute(2, tail, log="/auftragsbrett/kanban/boards/haus/logs/t_1.log")
+        self.assertEqual(art, "unbekannt")
+        self.assertTrue(satz.startswith("Der Arbeiter ist unerwartet abgebrochen – zuletzt stand da: „ValueError: bad tool schema …"), satz)
+        self.assertNotIn("/opt/hermes", satz)
+        self.assertTrue(satz.endswith(" Das ganze Protokoll: /auftragsbrett/kanban/boards/haus/logs/t_1.log"), satz)
+        self.assertLessEqual(len(arbeiter.letzte_zeile(tail)), 100)
+        self.assertEqual(arbeiter.log_pfad({"HERMES_KANBAN_WORKSPACE": "/b/haus/workspaces/t_1/"}, "t_1"), "/b/haus/logs/t_1.log")
+
+    def test_the_old_catch_all_is_gone(self):
+        self.assertFalse(hasattr(arbeiter, "ending"))
+        self.assertNotIn("ohne Abschluss, Frage oder Grund", (HERE / "brett_arbeiter.py").read_text())
+
+    def test_the_worker_output_still_reaches_the_log_and_its_tail_is_read(self):
+        import io, sys as _sys
+        out = io.BytesIO()
+        code, tail, gestoppt = arbeiter.run_worker([_sys.executable, "-c", "import sys; print('a'); sys.stderr.write('b\\n'); sys.exit(3)"],
+                                                   dict(os.environ), out=out)
+        self.assertEqual((code, gestoppt), (3, False))
+        self.assertEqual(sorted(tail.split()), ["a", "b"])
+        self.assertEqual(sorted(out.getvalue().decode().split()), ["a", "b"])
 
 
 class Ende(unittest.TestCase):

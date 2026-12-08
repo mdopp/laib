@@ -73,7 +73,7 @@ def llama(ids):
     """llama's proxy as the door reads it: GET /v1/models, the presets (laib-lease's catalogue)"""
     class H(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
-            body = json.dumps({"object": "list", "data": [{"id": i} for i in ids]}).encode()
+            body = json.dumps({"object": "list", "data": [i if isinstance(i, dict) else {"id": i} for i in ids]}).encode()
             self.send_response(200 if self.path == "/v1/models" else 404)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
@@ -444,6 +444,20 @@ class Tuer(unittest.TestCase):
         self.assertEqual(self.model("t_gibtsnicht", "qwen4-35b-a3b").status_code, 404)
         show = self.c.get(P + "/tasks/" + tid, headers=self.h).json()["task"]
         self.assertEqual((show["model_override"], show["assignee"]), (None, "qwen"), "a refused model changed the card")
+
+    def test_a_model_too_small_for_a_worker_is_refused_in_words(self):
+        # Ablauf L-158: Gemma 4 E4B (32k) died at every start (field bug 2026-12-08)
+        self.with_llama({"id": "gemma-4-e4b", "short": "Gemma 4 E4B", "ctx": 32768}, {"id": "qwen4-35b-a3b", "ctx": 98304},
+                        {"id": "gemma-4-12b", "ctx": 64000})
+        tid = self.card()
+        r = self.model(tid, "gemma-4-e4b")
+        self.assertEqual(r.status_code, 422, r.text)
+        self.assertEqual(r.json()["detail"], "Gemma 4 E4B kann keine Aufträge bearbeiten – sein Gedächtnis ist zu klein "
+                                             "(33k, ein Auftrag braucht 64k). Wähl ein anderes Modell oder Claude.")
+        show = self.c.get(P + "/tasks/" + tid, headers=self.h).json()["task"]
+        self.assertIsNone(show["model_override"], "a refused model changed the card")
+        for m in ("gemma-4-12b", "qwen4-35b-a3b"):
+            self.assertEqual(self.model(tid, m).status_code, 200, m)
 
     def test_while_llama_is_silent_no_model_changes(self):
         tid = self.card()

@@ -23,8 +23,15 @@ does not do here:
    allows runs without a lease.
 2. **The end of a run.** Every run ends with complete, a question (block)
    or comment + block. A worker that exited without one of them leaves its
-   card running; this blocks it, with a comment saying what happened and
-   what to do next.
+   card running; this blocks it with one plain German sentence (deuten():
+   the exit code and the tail of the worker's output, laib Ablauf L-158):
+   what happened, why in everyday words, the next step. Posted once, by
+   one author: a sentence the card already says last is not said again,
+   and after three runs ending alike on the same model the worker is not
+   started again until the card changes model (owner 2026-12-08: „Und
+   Fehler muss man sauber anzeigen!“). A model whose window is below
+   Hermes' floor (MIN_FENSTER) never starts: the card goes back to the
+   lane's model, says so once and runs on it.
 3. **„Anhalten“** (owner 2026-12-05, „Besprechung als Normalfall“): the
    owner puts a running card back into Besprechung (Hermes' triage) from
    the Homes app. Hermes ends the run (reclaimed) and frees the claim, but
@@ -55,7 +62,7 @@ Runs with Hermes' own interpreter (the shebang), so it reads and writes the
 board with hermes_cli.kanban_db, never the SQL of its own. The lease talks
 plain HTTP (urllib).
 """
-import importlib.util, json, os, signal, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+import importlib.util, json, os, re, signal, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 from pathlib import Path
 
 HOLDER = "werkstatt"               # the service's name, as the autoloop's (laib's lease contract)
@@ -68,6 +75,9 @@ PROBE = "probe"                    # a trial's card: Hermes' tenant the Bote's d
 LANE_PRESET = "qwen4-35b-a3b"      # the lane's model when the card names none (BRETT_PRESET overrides)
 MODELLTEST = "modelltest"          # the model test's cards (their author), whose session is summed up at the end
 MODELLTEST_DIR = "/opt/werkstatt/modelltest"
+MIN_FENSTER = 64000                # Hermes' MINIMUM_CONTEXT_LENGTH: a worker refuses a smaller window at its start
+GLEICH_STOPP = 3                   # runs ending alike on one model, then the worker is not started again
+SCHWANZ = 16384                    # how much of the worker's output is kept to read its end
 
 
 def http(url, method="GET", key="", body=None, timeout=15):
@@ -163,6 +173,26 @@ class Lease:
             self.held, self.posted = False, ""
 
 
+def zu_klein(entry):
+    """A model whose window llama lists below Hermes' floor: its worker would refuse to start (field bug 2026-12-08)."""
+    ctx = entry.get("ctx")
+    return isinstance(ctx, int) and not isinstance(ctx, bool) and 0 < ctx < MIN_FENSTER
+
+
+def tausend(n):
+    return "%dk" % ((int(n) + 500) // 1000) if isinstance(n, (int, float)) and n > 0 else ""
+
+
+def klein(name, ctx):
+    k = tausend(ctx)
+    return "%s kann keine Aufträge bearbeiten – sein Gedächtnis ist zu klein (%sein Auftrag braucht 64k)." % (
+        name, k + ", " if k else "")
+
+
+def zurueckgestellt(name, ctx, lane_name):
+    return klein(name, ctx) + " Ich habe auf %s zurückgestellt und starte neu." % lane_name
+
+
 def bekommen(lease, karte, models, sleep=time.sleep, clock=time.monotonic):
     """Waits until the card's model may run and returns it; None when the run must not start (the card
     moved on, or it was blocked with a question). karte: model() (the card's model, None when the run is
@@ -178,6 +208,15 @@ def bekommen(lease, karte, models, sleep=time.sleep, clock=time.monotonic):
                         "oder gib den Auftrag an Claude; dann antworte hier, und es geht weiter." % preset)
             return None
         entry = (known or {}).get(preset) or {}
+        if zu_klein(entry):
+            lane = karte.lane_preset
+            if preset != lane and not zu_klein((known or {}).get(lane) or {}):
+                karte.umstellen(lane)
+                karte.say(zurueckgestellt(name_of(entry, preset), entry.get("ctx"), name_of(known.get(lane), lane)))
+                continue
+            karte.block(klein(name_of(entry, preset), entry.get("ctx")) + " Wähl oben auf der Karte ein Modell mit "
+                        "mindestens 64k oder gib den Auftrag an Claude.")
+            return None
         state, sentence = lease.try_take(preset, name_of(entry, preset), bool(entry.get("household")))
         if state == "ok":
             return preset
@@ -255,12 +294,45 @@ def web_im_rahmen(frame):
     return not (isinstance(r, dict) and r.get("web") is False)
 
 
-def run_worker(argv, env, noch=lambda: True, every=WACHE_S):
+class Ausgabe:
+    """The worker's output passed on to the run's log as it comes, its last SCHWANZ bytes kept for deuten()."""
+
+    def __init__(self, pipe, out=None):
+        self.pipe, self.out, self.tail = pipe, out or sys.stdout.buffer, b""
+        self.thread = threading.Thread(target=self._copy, daemon=True)
+        self.thread.start()
+
+    def _copy(self):
+        for chunk in iter(lambda: self.pipe.read1(4096) if hasattr(self.pipe, "read1") else self.pipe.read(4096), b""):
+            try:
+                self.out.write(chunk)
+                self.out.flush()
+            except (OSError, ValueError):
+                pass
+            self.tail = (self.tail + chunk)[-SCHWANZ:]
+
+    def text(self):
+        self.thread.join(timeout=5)
+        return self.tail.decode("utf-8", "replace")
+
+
+def run_worker(argv, env, noch=lambda: True, every=WACHE_S, out=None):
     """The worker as a child (not exec: the lease and the end come after it); SIGTERM goes on to it. While it
-    runs, noch() says whether the run is still this one's; once not („Anhalten“) the worker is stopped."""
-    child = subprocess.Popen(argv, env=env)
+    runs, noch() says whether the run is still this one's; once not („Anhalten“) the worker is stopped.
+    (exit code, the tail of its output, whether this process was told to stop: Hermes' time limit)."""
+    child = subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    aus, gestoppt = Ausgabe(child.stdout, out), []
+
+    def weiter(s, _f):
+        gestoppt.append(s)
+        child.send_signal(s)
     for sig in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(sig, lambda s, _f: child.send_signal(s))
+        signal.signal(sig, weiter)
+    code = warten(child, noch, every)
+    return code, aus.text(), bool(gestoppt)
+
+
+def warten(child, noch, every):
     while True:
         try:
             return child.wait(timeout=every)
@@ -293,19 +365,116 @@ def worker_env(env, datei, probe, web=True):
     return out
 
 
-def ending(code):
-    """The comment for a run that ended without complete or block: what happened, the next step."""
-    # 75: Hermes gave up on the model (EX_TEMPFAIL: the provider did not answer, its retries spent)
-    wie = {0: "ohne Ergebnis", 75: "ohne Ergebnis, weil das Sprachmodell nicht antwortete"}.get(code, "mit Fehler %d" % code)
-    return ("Der Lauf ist %s zu Ende gegangen, ohne Abschluss, Frage oder Grund. Nächster Schritt: "
-            "schreib eine Antwort oder einen Hinweis auf die Karte, dann läuft sie wieder; "
-            "oder gib sie an Claude (Arbeiter wechseln)." % wie)
+# What a run that ended without complete or block says on its card (laib Ablauf L-158): the first pattern of
+# the worker's output that matches is its kind; each is one sentence, what happened, why, the next step.
+MUSTER = (
+    ("fenster", r"context window of [\d,.]+ tokens, which is below the minimum"),
+    ("kontext", r"context[ _]length[ _]exceeded|maximum context length|exceeds? the (?:model'?s? )?context|"
+                r"context (?:window )?(?:is )?full|too many tokens|prompt is too long"),
+    ("verweigert", r"\b(?:HTTP(?: Error)?\s*|status(?: code)?[: ]\s*)?(403|401|429)\b.*?(?:forbidden|access denied|"
+                   r"unauthori[sz]ed|too many requests|blocked)|(?:forbidden|access denied|blocked)\b.*?\b(403|401|429)\b"),
+    ("zeit", r"timed out|timeout(?:error)?\b|deadline exceeded"),
+    ("verbindung", r"couldn'?t start the model connection|connection refused|connecterror|apiconnectionerror|"
+                   r"failed to establish a new connection|name or service not known|"
+                   r"\b50[234]\b|service unavailable|model (?:is )?loading|loading model"),
+    ("absturz", r"traceback \(most recent call last\)|segmentation fault|core dumped|killed|out of memory|memoryerror"),
+)
+
+LEER = ("goodbye", "initializing agent", "query:", "resume this session", "hermes --resume", "hermes -c", "session:",
+        "title:", "duration:", "messages:", "[kanban-worker-exit]")
+
+
+def flach(text):
+    """The output on one line per line, Hermes' wrapping and box drawing gone, so a pattern matches across a wrap."""
+    text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", text or "")
+    return re.sub(r"[ \t]*\n[ \t]*(?=[a-z0-9(,.])", " ", text)
+
+
+def letzte_zeile(text):
+    """The worker's last line that says something went wrong, short, no JSON, no path of the box; "" when none."""
+    zeilen = [z.strip(" \t│╭╮╰╯─┊⚡") for z in flach(text).splitlines()]
+    zeilen = [z for z in zeilen if z and not z.lower().startswith(LEER) and not re.fullmatch(r"[\W_]+", z)]
+    wichtig = [z for z in zeilen if re.search(r"error|fehler|failed|couldn'?t|cannot|can'?t|refused|denied|exception|"
+                                              r"invalid|not found|abort", z, re.I)]
+    z = (wichtig or zeilen or [""])[-1]
+    z = re.sub(r"\{.*\}|\[\{.*\}\]", "…", z)            # never raw JSON
+    z = re.sub(r"(?:/[\w.@-]+){2,}", "…", z)                # nor a path
+    z = re.sub(r"\s+", " ", z).strip()
+    return z if len(z) <= 100 else z[:99].rstrip() + "…"
+
+
+def wirt(text):
+    """The site that refused, from the last address near a 403 (www. dropped): mobile.de; "" when none."""
+    hosts = re.findall(r"https?://([A-Za-z0-9.-]+\.[A-Za-z]{2,})", text or "")
+    return re.sub(r"^(?:www|m)\.", "", hosts[-1]) if hosts else ""
+
+
+def deuten(code, tail, name, gestoppt=False, gpu=None, log=""):
+    """The kind of a run's end and its one sentence for the card. code: the worker's exit code; tail: the end
+    of its output; name: the card's model as a person reads it; gestoppt: this process was told to stop
+    (Hermes' time limit); gpu: who holds the GPU now ({"holder", "expires_at"} from the lease) when not us;
+    log: where the whole output is. Never Hermes' words, never raw JSON."""
+    t = flach(tail)
+    art = next((a for a, m in MUSTER if re.search(m, t, re.I | re.S)), "")
+    if art == "zeit" and gestoppt or gestoppt and not art:
+        return "zeit", ("Der Arbeiter hat zu lange gebraucht und wurde gestoppt. Teile den Auftrag in kleinere Schritte "
+                        "und schreib den ersten auf die Karte, dann geht es weiter.")
+    if art in ("verbindung", "zeit") and gpu and gpu.get("holder") and gpu.get("holder") != HOLDER:
+        bis = uhr(gpu.get("expires_at"))
+        return "belegt", ("%s hat die Grafikkarte verloren: %s braucht sie gerade%s. Schreib danach „weiter“ auf die "
+                          "Karte, oder wähl oben ein anderes Modell." % (name, gpu["holder"], " bis " + bis if bis else ""))
+    if code == 75 and not art:
+        art = "verbindung"
+    if art == "fenster":
+        return art, klein(name, 0) + " Wähl oben auf der Karte ein Modell mit mindestens 64k oder gib den Auftrag an Claude."
+    if art == "kontext":
+        return art, ("Der Auftrag wurde zu lang für das Gedächtnis von %s. Teile ihn in kleinere Schritte, oder wähl "
+                     "oben auf der Karte ein Modell, das sich mehr merken kann." % name)
+    if art == "verweigert":
+        site = wirt(tail)
+        wer = site or "Eine Webseite"
+        return art, ("%s lässt die Box nicht hinein – automatische Abrufe sind dort gesperrt. Teile den Inhalt als "
+                     "Screenshot oder Text auf der Karte, dann geht es weiter." % wer)
+    if art == "zeit":
+        return art, ("%s hat zu lange nicht geantwortet. Schreib „weiter“ auf die Karte, dann versucht er es noch "
+                     "einmal; hilft das nicht, wähl oben ein anderes Modell." % name)
+    if art == "verbindung":
+        return art, ("Das Sprachmodell der Box war nicht erreichbar oder lud noch, %s kam nicht zu Wort. Schreib in ein "
+                     "paar Minuten „weiter“ auf die Karte, dann versucht er es neu." % name)
+    if art == "absturz" or code < 0 or code in (134, 137, 139):
+        return "absturz", ("Der Arbeiter ist abgestürzt%s. Schreib „weiter“ auf die Karte, dann startet er neu; "
+                           "passiert es wieder, gib den Auftrag an Claude." % zitat(letzte_zeile(tail)))
+    if code == 0:
+        return "ohne", ("Der Arbeiter hat aufgehört, ohne fertig zu werden oder dich etwas zu fragen. Schreib auf die "
+                        "Karte, wie es weitergehen soll, dann macht er weiter.")
+    return "unbekannt", ("Der Arbeiter ist unerwartet abgebrochen%s. Schreib „weiter“ auf die Karte, dann startet er "
+                         "neu; passiert es wieder, gib den Auftrag an Claude.%s"
+                         % (zitat(letzte_zeile(tail)), " Das ganze Protokoll: " + log if log else ""))
+
+
+def zitat(zeile):
+    return " – zuletzt stand da: „%s“" % zeile if zeile else ""
+
+
+def gestoppt_text(satz):
+    """The third run ending alike on one model: the sentence, and that it is not started again by itself."""
+    return ("Dreimal hintereinander derselbe Fehler, deshalb startet der Arbeiter nicht mehr von selbst. " + satz +
+            " Wählst du oben ein anderes Modell, geht es sofort weiter.")
+
+
+def log_pfad(env, task_id):
+    """Where Hermes' dispatcher writes this card's output: <board>/logs/<id>.log, beside the workspaces"""
+    ws = (env.get("HERMES_KANBAN_WORKSPACE") or "").rstrip("/")
+    return str(Path(ws).parent.parent / "logs" / (task_id + ".log")) if ws else ""
 
 
 def block_with(kb, conn, task, text, run_id):
     """A comment and a block with text; not the card's last kind: a second block of one kind after an
-    unblock is Hermes' loop (triage). True when it blocked."""
-    kb.add_comment(conn, task.id, AUTHOR, text)
+    unblock is Hermes' loop (triage). The comment only when the card's last comment of the Werkstatt does
+    not say it already (a retry says nothing new, laib Ablauf L-158). True when it blocked."""
+    eigene = [c for c in (kb.list_comments(conn, task.id) if hasattr(kb, "list_comments") else []) if c.author == AUTHOR]
+    if not eigene or eigene[-1].body.strip() != text.strip():
+        kb.add_comment(conn, task.id, AUTHOR, text)
     kind = None if getattr(task, "block_kind", None) == "capability" else "capability"
     return kb.block_task(conn, task.id, reason=text, kind=kind, expected_run_id=int(run_id) if run_id else None)
 
@@ -358,6 +527,10 @@ class Karte:
     def say(self, text):
         self._with(lambda conn: self.kb.add_comment(conn, self.id, AUTHOR, text))
 
+    def umstellen(self, preset):
+        """The card to preset (a model whose window is too small goes back to the lane's)."""
+        self._with(lambda conn: self._mine(conn) is not None and self.kb.set_model_override(conn, self.id, preset))
+
     def block(self, text):
         self._with(lambda conn: (lambda t: t is not None and block_with(self.kb, conn, t, text, self.run))(self._mine(conn)))
 
@@ -379,20 +552,65 @@ def run_meta(conn, run_id):
     return meta if isinstance(meta, dict) else {}
 
 
-def finish(kb, connect, task_id, run_id, code, kontext, auszug=None):
-    """After the worker: a card left running is blocked with its reason, then the gauge goes into
-    the ended run (Hermes' block, like complete, replaces the run's metadata). On a card of the model
-    test, auszug(session id) sums up the worker's session for it (`sitzung_auszug`, sitzung.py): the
-    session is arbeiter's, and dev reads only this. True when it blocked."""
+def fehler_vorher(conn, task_id, run_id):
+    """The failures of the card's ended runs before this one, newest first: each run's `fehler`
+    ({art, modell, satz, stopp}), None for a run that ended otherwise."""
+    rows = conn.execute("SELECT id, metadata FROM task_runs WHERE task_id = ? AND id != ? ORDER BY id DESC",
+                        (task_id, int(run_id or 0))).fetchall()
+    out = []
+    for row in rows:
+        try:
+            meta = json.loads(row["metadata"]) if row["metadata"] else {}
+        except ValueError:
+            meta = {}
+        f = meta.get("fehler") if isinstance(meta, dict) else None
+        out.append(f if isinstance(f, dict) else None)
+    return out
+
+
+def gleich(vorher, art, modell):
+    """How many runs before this one ended alike (same kind, same model), one after the other."""
+    n = 0
+    for f in vorher:
+        if not f or f.get("art") != art or f.get("modell") != modell:
+            break
+        n += 1
+    return n
+
+
+def gesperrt(connect, task_id, run_id, modell):
+    """The stop (GLEICH_STOPP runs ending alike) the card's last run left on this model, as its `fehler`; None
+    when the worker may start."""
+    conn = connect()
+    try:
+        vorher = fehler_vorher(conn, task_id, run_id)
+    finally:
+        conn.close()
+    f = vorher[0] if vorher else None
+    return f if f and f.get("stopp") and f.get("modell") == modell and f.get("satz") else None
+
+
+def finish(kb, connect, task_id, run_id, code, kontext, auszug=None, ende=None, modell="", stopp=False):
+    """After the worker: a card left running is blocked with ende's sentence (deuten(); a bare code says what
+    it can), the third alike in a row with the stop; then the gauge and the failure go into the ended run
+    (Hermes' block, like complete, replaces the run's metadata). On a card of the model test, auszug(session
+    id) sums up the worker's session for it (`sitzung_auszug`, sitzung.py): the session is arbeiter's, and dev
+    reads only this. stopp: ende is a stop already (no worker started), said as it is. True when it blocked."""
     conn = connect()
     try:
         task = kb.get_task(conn, task_id)
-        blocked = False
+        blocked, fehler = False, None
         if task is not None and task.status == "running" and (not run_id or task.current_run_id == int(run_id)):
-            blocked = block_with(kb, conn, task, ending(code), run_id)
+            art, satz = ende or deuten(code, "", modell or "Das Modell")
+            fehler = {"art": art, "modell": modell, "satz": satz}
+            if stopp or run_id and gleich(fehler_vorher(conn, task_id, run_id), art, modell) + 1 >= GLEICH_STOPP:
+                fehler.update(satz=satz if stopp else gestoppt_text(satz), stopp=True)
+            blocked = block_with(kb, conn, task, fehler["satz"], run_id)
         if not run_id:
             return blocked
         neu = {"kontext": kontext} if kontext else {}
+        if fehler:   # Homes shows the card as failed with this sentence (its `ergebnis`, laib#1349)
+            neu.update(fehler=fehler, ergebnis="gescheitert")
         if auszug and task is not None and getattr(task, "created_by", None) == MODELLTEST:
             # always written, so a summary the worker put on its run itself is never the one read
             neu["sitzung_auszug"] = auszug((run_meta(conn, run_id) or {}).get("worker_session_id"))
@@ -450,6 +668,20 @@ def load_env(path, env):
     return out
 
 
+def gpu_jetzt(lease):
+    """Who holds the GPU now, when it is not the Werkstatt: the lease's answer, None otherwise (or unknown)."""
+    status, cur = lease.http(lease.url) if lease.url else (0, {})
+    if status == 200 and cur.get("state") != "none" and cur.get("holder") not in (None, "", HOLDER):
+        return cur
+    return None
+
+
+def fenster_aus(tail):
+    """The window Hermes refused, from its start error: 32768; 0 when it does not say."""
+    m = re.search(r"context window of ([\d,.]+) tokens", flach(tail))
+    return int(re.sub(r"\D", "", m.group(1)) or 0) if m else 0
+
+
 def main(argv, env=os.environ):
     env = load_env(env.get("BRETT_ENV") or "/run/arbeiter/brett.env", env)
     task_id = env.get("HERMES_KANBAN_TASK")
@@ -459,21 +691,31 @@ def main(argv, env=os.environ):
     from hermes_cli.kanban_db_connect import connect
     from hermes_cli.kanban_db_dispatch import heartbeat_worker
     signal.signal(signal.SIGTERM, lambda _s, _f: sys.exit(143))   # stopped while it waits: the lease goes back
-    lease = Lease(env.get("MODEL_LEASE", "").strip(), env.get("MODEL_KEY", "").strip())
+
+    def neue_lease():
+        return Lease(env.get("MODEL_LEASE", "").strip(), env.get("MODEL_KEY", "").strip())
+    lease = neue_lease()
     run_id = env.get("HERMES_KANBAN_RUN_ID")
-    karte = Karte(kb, connect, task_id, run_id, env.get("BRETT_PRESET") or LANE_PRESET, heartbeat_worker)
+    lane = env.get("BRETT_PRESET") or LANE_PRESET
+    karte = Karte(kb, connect, task_id, run_id, lane, heartbeat_worker)
     models_url = (env.get("MODEL_URL") or "").rstrip("/") + "/models"
+
+    def katalog():
+        return catalogue(models_url)
     try:
-        model = bekommen(lease, karte, lambda: catalogue(models_url))
+        model = bekommen(lease, karte, katalog)
     except BaseException:
         lease.give_back()
         raise
-    if model is None:   # the card moved on while it waited, or it asks which model; no worker this run
+    stopp = gesperrt(connect, task_id, run_id, model) if model else None
+    if model is None or stopp:   # the card moved on while it waited, or it asks which model; no worker this run
         lease.give_back()
+        if stopp:   # three runs ended alike on this model: not again until the card changes model, said once
+            finish(kb, connect, task_id, run_id, 1, None, None, (stopp["art"], stopp["satz"]), model, stopp=True)
         return 0
     fd, datei = tempfile.mkstemp(prefix="kontext-", suffix=".json")
     os.close(fd)
-    code = 1
+    code, ende = 1, None
     frame = rahmen(env)
     test = karte.modelltest()
     if test:
@@ -483,7 +725,20 @@ def main(argv, env=os.environ):
     try:
         profil(dict(env, BRETT_RAHMEN=frame) if frame else env)
         web_an = web_im_rahmen(frame)
-        code = run_worker(hermes_argv() + with_model(argv, model), worker_env(env, datei, karte.probe(), web_an), karte.noch)
+        while model:
+            code, tail, gestoppt = run_worker(hermes_argv() + with_model(argv, model),
+                                              worker_env(env, datei, karte.probe(), web_an), karte.noch)
+            known = katalog() or {}
+            name = name_of(known.get(model), model)
+            ende = deuten(code, tail, name, gestoppt, gpu_jetzt(lease) if code else None, log_pfad(env, task_id))
+            if ende[0] != "fenster" or model == lane or not karte.noch():
+                break
+            # the window too small after all (llama's list did not say): back to the lane's model, once, said
+            karte.umstellen(lane)
+            karte.say(zurueckgestellt(name, fenster_aus(tail), name_of(known.get(lane), lane)))
+            lease.give_back()
+            lease, ende = neue_lease(), None
+            model = bekommen(lease, karte, katalog)
     finally:
         if frame:   # the next card gets the lane as it is
             profil(env)
@@ -494,7 +749,8 @@ def main(argv, env=os.environ):
         except (OSError, ValueError):
             kontext = None
         os.unlink(datei)
-        finish(kb, connect, task_id, run_id, code, kontext, lambda sid: dict(auszug_lesen(env, sid), web=web))
+        finish(kb, connect, task_id, run_id, code, kontext, lambda sid: dict(auszug_lesen(env, sid), web=web),
+               ende, model or "")
     return code
 
 
