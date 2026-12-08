@@ -23,7 +23,8 @@ werkstatt modelltest run gemma-4-12b --suite haushalt --ton             # … an
 python3 /opt/werkstatt/modelltest/passt.py <repo> <datei> --ctx 98304   # does it fit the card? (GGUF header only)
 werkstatt modelltest run qwen4-35b-a3b --suite schwer --skill am-i-right-and-am-i-done      # A/B of a skill: loaded …
 werkstatt modelltest run qwen4-35b-a3b --suite schwer --ohne-skill am-i-right-and-am-i-done # … and taken away
-werkstatt modelltest vergleich                 # table on screen, bericht.md + bericht.html
+werkstatt modelltest vergleich                 # table on screen; bericht.md/.html a local working copy
+werkstatt modelltest senden                    # every stored run to the page again (the backfill)
 werkstatt modelltest bewerten <lauf-id>        # score stored answers again with today's checks
 werkstatt modelltest bewerten <lauf-id> --ton  # haushalt: also judge the tone of the stored replies
 werkstatt modelltest import /workspace/modell-vergleich   # the first comparison, marked as Vorlauf
@@ -187,8 +188,8 @@ of them answer and thinking, tokens per point (the tokens of the measured,
 scored samples over their points; „kein Punkt“ when they scored none),
 prefill and decode tok/s, the kept share of guessed-ahead tokens, model
 calls and minutes — over all suites
-(`Verbrauch`) and per suite. `bericht.html` draws tokens per point as
-bars. A model run at two or more thinking levels gets a table of its own
+(`Verbrauch`) and per suite. The page (below, „The page“) draws points,
+minutes and tokens per point as bars. A model run at two or more thinking levels gets a table of its own
 (`Denkstufen`): points per suite with n, tokens, thinking, calls, minutes,
 tokens per point, side by side. What it is to show is a hypothesis, said
 as one: more thinking often means fewer wrong turns and repairs but more
@@ -215,12 +216,11 @@ where another model answered, or a card the lane could not run (the model
 did not answer, the lane never took it). `vergleich` shows, per model,
 preset, mode, think and skill, the latest complete run; only runs of the same
 suite version are ranked together, older versions are listed below them,
-flagged. `bericht.html` starts with a summary, one column per model and
-setting (leicht, echt, schwer, time, self-repairs; best of a row green,
-weakest red), the detailed tables below it; it follows the phone's light
-or dark mode and scrolls sideways where a table is wider than the screen.
+flagged. The page Modelltest ranks the same way per suite and says
+„Welches Modell für mich?“ from it; `bericht.html` beside the runs is the
+same tables as a local working copy, not where the owner looks.
 
-**The page.** Each run goes, whole, to the page Modelltest
+**The page** (where results are read; reports link it and quote it). Each run goes, whole, to the page Modelltest
 (`https://apps.<domain>/modelltest/`, admins; the app `modelltest` of
 mdopp/laib-apps) after every task and at its end, and with it what runs now
 (task n of m): `senden.py`, with the app's key `MODELLTEST_KEY` to its own
@@ -260,7 +260,7 @@ older one) keeps the score with a `hinweis` that the card's web is not
 established. The run records `web` (`an`/`aus`; a run from before has
 none and shows as `aus`), its id ends in `-web`, and the
 setting is its own row and its own column (`Web`, and `Websuchen Ø` where
-the lane counted them) in `vergleich`, `bericht.md` and `bericht.html`.
+the lane counted them) in `vergleich` and on the page.
 
 What `--web aus` does **not** mean: no network. A worker's terminal still
 reaches the internet (`curl`, `dig`, git) as on every card; `aus` takes the
