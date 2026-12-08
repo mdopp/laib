@@ -79,6 +79,8 @@ RUN mkdir -p /opt/werkstatt/laib && cd /opt/werkstatt/laib \
 # board's workers run as arbeiter (uid 1001, #1402): in the board's group, not in dev's, so they
 # cannot open /run/laib (the werkstatt hand) or dev's home; dev is in arbeiter's group (the sandbox's
 # socket); the workers' Hermes sessions stay arbeiter's, summed up on the card for werkstatt modelltest.
+# The mcp extra (Hermes MCP client): werkstatt modelltest --suite haushalt runs this Hermes with the Bote's profile
+# against fake MCP servers of a made-up house (modelltest/bote.py), as the Bote's own image does.
 ARG UV_VERSION=0.13.13
 ARG UV_SHA256=f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9
 ARG HERMES_VERSION=v0.22.2
@@ -90,7 +92,7 @@ RUN curl -fsSL -o /tmp/uv.tgz "https://github.com/astral-sh/uv/releases/download
     && test "$(git -C /opt/hermes/src rev-parse HEAD)" = "${HERMES_COMMIT}" \
     && rm -rf /opt/hermes/src/.git /opt/hermes/src/website /opt/hermes/src/tests /opt/hermes/src/tests-js \
     && cd /opt/hermes/src && UV_PYTHON_INSTALL_DIR=/opt/hermes/python UV_CACHE_DIR=/tmp/uv-cache \
-       uv sync --frozen --no-install-project --no-dev --python "${HERMES_PYTHON}" \
+       uv sync --frozen --no-install-project --no-dev --extra mcp --python "${HERMES_PYTHON}" \
     && rm -rf /tmp/uv-cache \
     && echo /opt/hermes/src > "$(/opt/hermes/src/.venv/bin/python -c 'import site; print(site.getsitepackages()[0])')/hermes-src.pth" \
     && printf '#!/bin/sh\nexec /opt/hermes/src/.venv/bin/python -m hermes_cli.main "$@"\n' > /usr/local/bin/hermes && chmod 755 /usr/local/bin/hermes \

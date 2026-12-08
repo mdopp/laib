@@ -464,8 +464,15 @@ def rubrik(a: dict, antwort: str, namen=(), **_) -> dict:
     return bewertung(None, RICHTER, grund="nicht bewertet: der Richter antwortete nicht in seiner Form (" + grund + ")")
 
 
+def haushalt(a: dict, antwort: str, **kw) -> dict:
+    """the suite haushalt: a conversation's result, scored by bote_pruefen.py"""
+    import bote_pruefen
+    return bote_pruefen.haushalt(a, antwort, **kw)
+
+
 ARTEN = {"code": code, "zahl": zahl, "scan": scan, "units": units, "sql": sql, "json": json_felder, "termine": termine,
-         "fakten": fakten, "spiel": spiel, "rubrik": rubrik, "menschen": menschen}
+         "fakten": fakten, "spiel": spiel, "rubrik": rubrik, "menschen": menschen,
+         "haushalt": haushalt}
 
 
 def pruefen(a: dict, antwort: str, **kw) -> dict:

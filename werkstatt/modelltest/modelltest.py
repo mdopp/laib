@@ -5,9 +5,9 @@ so, dass wir diese jederzeit mit anderen Modellen wiederholen können und die
 Ergebnisse verglichen werden können.“). In the Werkstatt, not in Laib: Laib
 stays minimal (owner 2026-12-04), this changes nothing on the box.
 
-  werkstatt modelltest run <modell>… [--suite basis|real|schwer|offen|alle] [--modus agent|einmal]
+  werkstatt modelltest run <modell>… [--suite basis|real|schwer|offen|haushalt|alle] [--modus agent|einmal]
                    [--denken aus|niedrig|mittel|hoch|maximal] [--wiederholungen N] [--skill <name> | --ohne-skill <name>]
-                   [--web an|aus]
+                   [--web an|aus] [--ton]
       one model after the other, each task N times (default 3); the table
       shows mean and spread. --modus agent (the default, owner 2026-12-05:
       „Da wir agentisch arbeiten, sollte es den Modellen erlaubt sein zu
@@ -33,7 +33,10 @@ stays minimal (owner 2026-12-04), this changes nothing on the box.
       its start when the box has none; --web aus only to measure again as
       before laib#1400 (runs without the setting count as aus); its own
       column. alle is basis, real and schwer; offen (current public facts,
-      suiten/offen.py) runs only when named, and not past a task's expiry. Tokens, model calls, time and llama's tok/s
+      suiten/offen.py) runs only when named, and not past a task's expiry. haushalt (the Bote's daily
+      work) runs alone and as the Bote: each task one message to Hermes with the Bote's profile against the fakes
+      of a made-up house (bote.py), the test holding the lease; scored by machine (bote_pruefen.py), --ton
+      judges the replies' tone beside the points. Tokens, model calls, time and llama's tok/s
       are recorded per task (metriken.py) and shown per model.
   werkstatt modelltest vergleich [--suite …]
       the table across all stored runs (the latest per model, preset,
@@ -64,10 +67,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import agent, llamalog, metriken, pruefen  # noqa: E402
+import agent, bote, bote_pruefen, llamalog, metriken, pruefen  # noqa: E402
 
-SUITEN = ("basis", "real", "schwer", "offen")
-ALLE = ("basis", "real", "schwer")      # `run --suite alle`: offen only when named (its truths expire, it wants the web)
+SUITEN = ("basis", "real", "schwer", "offen", "haushalt")
+ALLE = ("basis", "real", "schwer")      # `run --suite alle`: offen and haushalt only when named (offen's truths expire; haushalt is the Bote)
+BOTE = "haushalt"                       # the suite that runs as the Bote (bote.py), not as cards
 WEB = ("aus", "an")
 HOLDER = "modelltest"
 LEASE_TTL_S = 3600
@@ -223,17 +227,23 @@ def preset(e: dict) -> dict:
 
 
 def version(suite: str) -> str:
-    return hashlib.sha256((HERE / "suiten" / f"{suite}.py").read_bytes()).hexdigest()[:12]
+    """the suite's hash; haushalt's with its house's fakes and the Bote's profile, which are its conditions"""
+    teile = [HERE / "suiten" / f"{suite}.py"] + ([HERE / "haus.py", bote.PROFIL] if suite == BOTE else [])
+    return hashlib.sha256(b"".join(p.read_bytes() for p in teile)).hexdigest()[:12]
 
 
 def pruefer_version() -> str:
-    return hashlib.sha256((HERE / "pruefen.py").read_bytes() + (HERE / "lesbar.py").read_bytes() + (HERE / "spiel.mjs").read_bytes()).hexdigest()[:12]
+    return hashlib.sha256(b"".join((HERE / f).read_bytes() for f in ("pruefen.py", "lesbar.py", "spiel.mjs", "bote_pruefen.py"))).hexdigest()[:12]
+
+
+def modul(suite: str) -> dict:
+    ns: dict = {}
+    exec(compile((HERE / "suiten" / f"{suite}.py").read_text(), f"suiten/{suite}.py", "exec"), ns)
+    return ns
 
 
 def aufgaben(suite: str) -> list[dict]:
-    ns: dict = {}
-    exec(compile((HERE / "suiten" / f"{suite}.py").read_text(), f"suiten/{suite}.py", "exec"), ns)
-    return [dict(a, suite=suite) for a in ns["AUFGABEN"]]
+    return [dict(a, suite=suite) for a in modul(suite)["AUFGABEN"]]
 
 
 def gewaehlt(s: str, zum_lauf: bool = False) -> list[str]:
@@ -357,9 +367,26 @@ def suche_pruefen(env: dict, timeout: float = 15):
         raise Abgelehnt(SUCHE_FEHLT.format(grund=f"die Suche der Box unter {url} antwortet nicht ({type(e).__name__})")) from None
 
 
+def bote_lauf_pruefen(suiten: list[str], modus: str, ref: bool, skill: dict | None, web: str | None) -> tuple[str, str]:
+    """haushalt runs as the Bote, alone: (modus, web) or a refusal in one sentence"""
+    if suiten != [BOTE]:
+        raise Abgelehnt("haushalt läuft für sich (--suite haushalt): es misst den Boten, nicht Karten.")
+    if ref:
+        raise Abgelehnt("haushalt misst llamas Modelle als Boten; die Claude-Spur ist kein Bote.")
+    if modus == "einmal":
+        raise Abgelehnt("haushalt ist immer ein Gespräch mit Werkzeugen (Hermes als Bote), nie eine einzelne Anfrage.")
+    if skill:
+        raise Abgelehnt("--skill und --ohne-skill gibt es für haushalt nicht: der Bote hat keine Skills.")
+    if web == "an":
+        raise Abgelehnt("--web an gibt es für haushalt nicht: Frage ist dort ein Fake mit fester Antwort, keine Websuche.")
+    return "bote", "aus"
+
+
 def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=print, sleep=time.sleep, n: int = WIEDERHOLUNGEN,
-         modus: str = "einmal", skill: dict | None = None, web: str | None = None) -> dict:
-    """one model, every task n times, then the scores. einmal: one request per task, the test holds the GPU lease.
+         modus: str = "einmal", skill: dict | None = None, web: str | None = None, ton: bool = False) -> dict:
+    """one model, every task n times, then the scores. haushalt: each task one message to Hermes with the Bote's
+    profile against the fakes of a made-up house (bote.py), the test holding the lease; the first sample of a task
+    cold, the others warm; ton: the reply's tone judged beside the points. einmal: one request per task, the test holds the GPU lease.
     agent: each task a card on the Auftragsbrett, worked by the model's lane, which takes the lease itself;
     `claude(-sonnet|-opus)` the Claude lane's reference run. denken: a level of DENKSTUFEN, None the lane's own
     (einmal: aus); llama gets thinking on or off and the level's budget, the Claude lane its effort.
@@ -368,6 +395,8 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     tested with its tools), refused at the start when the box has no search; aus only to measure again as before
     (and always one request each, which has no tool)"""
     ref = agent.claude(modell)
+    if BOTE in suiten:
+        modus, web = bote_lauf_pruefen(suiten, modus, ref, skill, web)
     alle = katalog(env) if not ref or modus != "agent" else []
     eintrag = {"id": modell, "lane": "claude"} if ref and modus == "agent" else \
         next((e for e in alle if e.get("id") == modell), None)
@@ -379,6 +408,8 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
         raise Abgelehnt("Claude Code denkt immer etwas: für die Claude-Spur gibt es --denken niedrig, mittel, hoch "
                         "und maximal (sein --effort low bis max), nicht aus.")
     skill_pruefen(skill, modus, ref)
+    if modus == "bote" and (grund := bote.hermes_bereit()):
+        raise Abgelehnt(grund)
     if web is None:
         web = "an" if modus == "agent" else "aus"
     if web not in WEB:
@@ -390,11 +421,11 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     if alt := abgelaufen(suiten):
         raise Abgelehnt("Die Wahrheit dieser Aufgaben ist abgelaufen und muss neu erfasst werden (guide/modelltest.md, "
                         "„Die Wahrheiten von offen auffrischen“): " + ", ".join(alt) + ".")
-    if modus == "einmal" and denken is None:
-        denken = "aus"
+    if modus in ("einmal", "bote") and denken is None:
+        denken = "aus"   # the Bote thinks only on „/model denken“
     think = None if denken is None else denken != "aus"
     fenster = int(eintrag.get("ctx") or eintrag.get("context_length") or 0)
-    if modus == "agent" and not ref and fenster < agent.MIN_FENSTER:
+    if modus in ("agent", "bote") and not ref and fenster < agent.MIN_FENSTER:
         raise Abgelehnt(f"{modell} hat ein Fenster von {fenster} Tokens; Hermes' Arbeiter braucht mindestens "
                         f"{agent.MIN_FENSTER}. Agentisch nicht messbar, nur --modus einmal.")
     jetzt = datetime.now().astimezone()
@@ -407,11 +438,14 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     erg = {"format": 1, "id": lid, "datum": jetzt.isoformat(timespec="seconds"), "ende": None, "modell": modell, "think": think,
            "denken": denken, "denkbudget": None if denken is None or ref else DENKSTUFEN[denken],
            "aufwand": CLAUDE_AUFWAND.get(denken or "") if ref else None,
-           "skill": skill, "web": web, "modus": modus, "harness": agent.harness(modell) if modus == "agent" else "eine Anfrage je Aufgabe (chat/completions)",
+           "skill": skill, "web": web, "modus": modus, "ton": ton,
+           "harness": agent.harness(modell) if modus == "agent" else bote.harness() if modus == "bote" else "eine Anfrage je Aufgabe (chat/completions)",
            "budget": agent.grenzen() if modus == "agent" else None,
            "suiten": {s: {"version": version(s)} for s in suiten}, "pruefer": pruefer_version(),
-           "anfrage": {"wiederholungen": n, "temperature": TEMPERATUR, "seeds": [SEED + k for k in range(n)], "cache_prompt": False,
-                       "denken_extra_tokens": denk_extra(denken) if modus == "einmal" else None},
+           "anfrage": {"wiederholungen": n, "temperature": TEMPERATUR, "seeds": [SEED + k for k in range(n)],
+                       "cache_prompt": "kalt aus, warm an" if modus == "bote" else False,
+                       "denken_extra_tokens": denk_extra(denken) if modus == "einmal" else None,
+                       "kalt": "die erste Probe jeder Aufgabe (cache_prompt aus)" if modus == "bote" else None},
            "preset": preset(eintrag), "lease": None, "vollstaendig": False, "abbruch": None, "aufgaben": []}
     lease = brett = None
     try:
@@ -435,6 +469,13 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
             stamm = f"{a['suite']}-{a['id']}-{k + 1}"
             if lease and lease.verloren:
                 rec, text, gedanken = {"fehler": lease.verloren}, "", ""
+            elif modus == "bote":
+                say(f"  [{i}/{len(liste)}] {a['suite']}/{a['id']} ({k + 1}/{n}, {'kalt' if k == 0 else 'warm'}) an den Boten …")
+                rec, ergebnis = bote.gespraech(a, modul(BOTE)["HAUS"], modell, env, kalt=k == 0, denken=denken,
+                                               budget=max(0, DENKSTUFEN[denken]), seed=SEED + k, temperatur=TEMPERATUR)
+                text, gedanken = json.dumps(ergebnis, ensure_ascii=False, indent=1), ""
+                if lease and lease.verloren and not rec.get("fehler"):
+                    rec["fehler"] = lease.verloren + " Diese Antwort zählt nicht."
             elif brett:
                 say(f"  [{i}/{len(liste)}] {a['suite']}/{a['id']} ({k + 1}/{n}) als Karte …")
                 rec, text = agent.aufgabe(brett, a, k, stamm, say=say, sleep=sleep)
@@ -445,8 +486,9 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
                 if lease and lease.verloren and not rec.get("fehler"):
                     rec["fehler"] = lease.verloren + " Diese Antwort zählt nicht."
             if text:
-                (antworten / f"{stamm}.md").write_text(text)
-                rec["antwort"] = f"antworten/{lid}/{stamm}.md"
+                endung = "json" if modus == "bote" else "md"
+                (antworten / f"{stamm}.{endung}").write_text(text)
+                rec["antwort"] = f"antworten/{lid}/{stamm}.{endung}"
             if gedanken:
                 (antworten / f"{stamm}.denken.md").write_text(gedanken)
             erg["aufgaben"].append({"suite": a["suite"], "id": a["id"], "art": a["art"], "probe": k, **rec})
@@ -496,8 +538,12 @@ def llama_nachtragen(erg: dict, say=print, lesen=llamalog.lesen) -> int:
     return n
 
 
-def bewerten(erg: dict, say=print):
-    """scores every answer of a run with today's checks; the GPU is free by then"""
+def bewerten(erg: dict, say=print, ton: bool | None = None):
+    """scores every answer of a run with today's checks; the GPU is free by then. ton (haushalt): the judge on each
+    reply's tone, kept beside the points (bote_pruefen.ton); None: as the run was ordered"""
+    ton = erg.get("ton") if ton is None else ton
+    if ton:
+        erg["ton"] = True
     alle = {(a["suite"], a["id"]): a for s in SUITEN for a in aufgaben(s)}
     p = erg.get("preset") or {}
     namen = [erg["modell"], p.get("label") or "", p.get("short") or ""]
@@ -518,6 +564,8 @@ def bewerten(erg: dict, say=print):
         pfad = ablage() / t["antwort"]
         say(f"  bewertet {t['suite']}/{t['id']} ({'Richter' if a['art'] == 'rubrik' else 'Maschine'}) …")
         t["bewertung"] = pruefen.pruefen(a, pfad.read_text(), ablage=pfad.parent, namen=namen, stamm=pfad.stem)
+        if ton and a["art"] == "haushalt":
+            t["bewertung"]["details"]["ton"] = bote_pruefen.ton(a, pfad.read_text(), namen=namen)
     erg["bewertet"] = {"pruefer": pruefer_version(), "datum": datetime.now().astimezone().isoformat(timespec="seconds")}
 
 
@@ -571,7 +619,7 @@ def summe(erg: dict, suite: str) -> dict:
             "tok_s": round(tok / ms * 1000, 1) if ms else erg.get("tok_s_gesamt"),
             "agentisch": erg.get("modus") == "agent",   # model calls are counted only where they were (never 0 for unknown)
             "zuege": round(mittel(zuege), 1) if (zuege := [t.get("zuege") for t in ts if t.get("zuege") is not None])
-            and erg.get("modus") == "agent" else None,
+            and erg.get("modus") in ("agent", "bote") else None,
             "repariert": sum(1 for t in ts if t.get("selbst_repariert")), "geprueft": sum(1 for t in ts if t.get("pruefungen")),
             # web searches per task where the lane counted them (the qwen worker's web_search); None: not counted
             "websuchen": round(mittel(ws), 1) if (ws := [t.get("websuchen") for t in ts if t.get("websuchen") is not None]) else None,
@@ -669,6 +717,45 @@ def matrix(suite: str, rang: list[dict]) -> tuple[list[str], list[list[str]]]:
     return kopf, rows
 
 
+ZEIT_KOPF = ["Modell", "erstes Token kalt Ø s", "erstes Token warm Ø s", "bis zur Antwort Ø s", "Hermes gesamt Ø s",
+             "Modellaufrufe Ø", "Werkzeugaufrufe Ø", "Tokens Ø", "Ton (Richter) Ø"]
+
+
+def _s(xs: list, stellen: int = 1) -> str:
+    m = mittel(xs)
+    return "–" if m is None else f"{m:.{stellen}f}"
+
+
+def antwortzeiten(suite: str, rang: list[dict]) -> tuple[list[str], list[list[str]], list[str], list[list[str]]]:
+    """haushalt: per model what the person waits — the first token cold (the prompt read anew) and warm, the time
+    to the answer, model and tool calls, tokens, the judged tone where it was judged; and the same per task"""
+    rows, ids = [], [a["id"] for a in aufgaben(suite)]
+    for z in rang:
+        ts = [t for t in z["lauf"]["aufgaben"] if t["suite"] == suite and not t.get("fehler")]
+        ton = [((t.get("bewertung") or {}).get("details") or {}).get("ton", {}).get("punkte") for t in ts]
+        rows.append([spalte(z["lauf"]), _s([t.get("erstes_token_s") for t in ts if t.get("kalt")], 2),
+                     _s([t.get("erstes_token_s") for t in ts if not t.get("kalt")], 2), _s([t.get("zeit_s") for t in ts]),
+                     _s([t.get("hermes_s") for t in ts]), _s([t.get("zuege") for t in ts]), _s([t.get("werkzeugaufrufe") for t in ts]),
+                     _s([metriken.verbrauch(t, "bote")["gesamt"] for t in ts], 0), _s(ton, 2)])
+    mkopf = ["Aufgabe"] + [spalte(z["lauf"]) for z in rang]
+    mrows = []
+    for i in ids:
+        row = [i]
+        for z in rang:
+            ts = [t for t in z["lauf"]["aufgaben"] if t["suite"] == suite and t["id"] == i and not t.get("fehler")]
+            row.append("–" if not ts else f"{_s([t.get('erstes_token_s') for t in ts if not t.get('kalt')], 2)} s · "
+                       f"{_s([t.get('zeit_s') for t in ts])} s · {_s([t.get('werkzeugaufrufe') for t in ts])} Aufrufe")
+        mrows.append(row)
+    return ZEIT_KOPF, rows, mkopf, mrows
+
+
+ZEIT_ERKLAERUNG = ("Erstes Token: vom Absenden der ersten Anfrage an das Modell bis zu seinem ersten Token (Text, Gedanke oder "
+                   "Werkzeugaufruf); kalt ist die erste Probe jeder Aufgabe, deren Prompt llama ganz neu liest (cache_prompt aus), "
+                   "warm die übrigen. Bis zur Antwort: von der ersten Anfrage bis zum Ende der letzten, mit den Werkzeugen "
+                   "dazwischen; Hermes gesamt mit Hermes' Start und dem Verbinden der Dienste. Je Aufgabe: erstes Token warm · "
+                   "bis zur Antwort · Werkzeugaufrufe. Ton: der Richter über den Ton der Antwort, nur mit --ton, nie in den Punkten.")
+
+
 def md(kopf: list[str], rows: list[list[str]]) -> str:
     esc = lambda s: str(s).replace("|", "\\|")   # noqa: E731
     return "\n".join(["| " + " | ".join(map(esc, kopf)) + " |", "|" + "---|" * len(kopf)] + ["| " + " | ".join(map(esc, r)) + " |" for r in rows])
@@ -697,7 +784,7 @@ ERKLAERUNG = ("Punkte: je Aufgabe 0 bis 1, gemittelt über die Proben (Temperatu
               "Lauf (ein unvollständiger nur, wo es keinen vollständigen gibt). Direkt verglichen wird nur dieselbe Version einer Suite.")
 
 
-SUITE_NAME = {"basis": "leicht", "real": "echt", "schwer": "schwer", "offen": "offen (Netz)"}
+SUITE_NAME = {"basis": "leicht", "real": "echt", "schwer": "schwer", "offen": "offen (Netz)", "haushalt": "Haushalt (Bote)"}
 
 
 def zusammenfassung(raenge: dict) -> tuple[list[str], list[list[str]], list[list[str]]]:
@@ -839,6 +926,10 @@ def vergleich(suite: str, say=print) -> str:
             sk, sr, _ = verbrauch_zeilen(laeufe_je_spalte({s: rang}))
             teil += [f"### {s}: Verbrauch", md(sk, sr)]
             hteil += [f"<h3>{html.escape(s)}: Verbrauch</h3>", htm(sk, sr)]
+            if s == BOTE:
+                tk, tr, tmk, tmr = antwortzeiten(s, rang)
+                teil += [f"### {s}: Antwortzeit", ZEIT_ERKLAERUNG, md(tk, tr), md(tmk, tmr)]
+                hteil += [f"<h3>{html.escape(s)}: Antwortzeit</h3>", f"<p class=m>{html.escape(ZEIT_ERKLAERUNG)}</p>", htm(tk, tr), htm(tmk, tmr)]
         if alt:
             ar = [zellen(z, alt=s) for z in alt]
             teil += [f"### {s}: ältere Versionen (nicht direkt vergleichbar)", md(KOPF, ar)]
@@ -962,7 +1053,10 @@ def main(argv: list[str]) -> int:
     r = sub.add_parser("run")
     r.add_argument("modelle", nargs="+")
     r.add_argument("--suite", choices=SUITEN + ("alle",), default="alle",
-                   help="alle: basis, real und schwer; offen (aktuelle öffentliche Fakten) nur, wenn genannt")
+                   help="alle: basis, real und schwer; offen (aktuelle öffentliche Fakten) und haushalt (der Bote: Hermes "
+                        "mit seinem Profil gegen ein erfundenes Haus) nur, wenn genannt")
+    r.add_argument("--ton", action="store_true", help="haushalt: den Ton jeder Antwort zusätzlich vom Richter bewerten "
+                                                     "(neben den Punkten, nie in ihnen)")
     r.add_argument("--web", choices=WEB, default=None,
                    help="agentisch Standard an: der Arbeiter hat die Websuche der Box (SearXNG); aus nur, um alte "
                         "Vergleiche nachzumessen. Eine Anfrage je Aufgabe (einmal) hat nie ein Werkzeug")
@@ -979,6 +1073,7 @@ def main(argv: list[str]) -> int:
     v.add_argument("--suite", choices=SUITEN + ("alle",), default="alle")
     b = sub.add_parser("bewerten")
     b.add_argument("laeufe", nargs="+")
+    b.add_argument("--ton", action="store_true", help="haushalt: auch den Ton der Antworten richten lassen")
     nm = sub.add_parser("nachmessen", help="agentische Läufe: tok/s und behaltene vorausgeratene Tokens aus llamas Protokoll")
     nm.add_argument("laeufe", nargs="+")
     i = sub.add_parser("import")
@@ -996,7 +1091,7 @@ def main(argv: list[str]) -> int:
                     skill = {"name": a.skill, "wie": "geladen"} if a.skill else \
                         {"name": a.ohne_skill, "wie": "aus"} if a.ohne_skill else None
                     erg = lauf(env, m, gewaehlt(a.suite, zum_lauf=True), a.denken, say=say,
-                               n=max(1, a.wiederholungen), modus=a.modus, skill=skill, web=a.web)
+                               n=max(1, a.wiederholungen), modus=a.modus, skill=skill, web=a.web, ton=a.ton)
                 except Abgelehnt as e:
                     say(f"{m}: {e}")
                     code = 3 if code == 0 else code
@@ -1012,7 +1107,7 @@ def main(argv: list[str]) -> int:
             for lid in a.laeufe:
                 p = ablage() / "laeufe" / f"{Path(lid).stem}.json"
                 erg = json.loads(p.read_text())
-                bewerten(erg, say=say)
+                bewerten(erg, say=say, ton=a.ton or None)
                 schreiben(p, erg)
                 say(kurz(erg))
             return 0
