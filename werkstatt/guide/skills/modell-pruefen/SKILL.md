@@ -125,7 +125,16 @@ when). An incomplete run is reported as incomplete, never as a result.
 
 ```
 werkstatt modelltest bewerten <lauf-id>…   # only if the checks changed since the run
-werkstatt modelltest vergleich             # bericht.md and bericht.html in /workspace/modelltest
+werkstatt modelltest vergleich             # bericht.md, bericht.html, ergebnisse.json and the page
+```
+
+The page **https://modelle.<domain>/** updates itself: after every run,
+`bewerten` and `vergleich`, and while a run works it shows the task, the
+time and the finished tasks' scores (guide/modelltest.md, „The page“).
+Every report to the owner links it; a run that was interrupted goes on
+with `run … --weiter`.
+
+```
 ```
 
 Two scorers, both in every number: **machine** (code with hidden tests,
@@ -141,9 +150,9 @@ the dark one): it is what the owner reads.
 
 ## e. The report for the owner
 
-A short German text a CEO or CTO who drops by understands, with
-`bericht.html` beside it (publish it as a page if the owner wants to
-share it). It says:
+A short German text a CEO or CTO who drops by understands, with the link
+to https://modelle.<domain>/ (where he sees every model and every task;
+`bericht.html` stays beside it). It says:
 
 - **Which model for which job**: household (Bote, voice, cards), code
   cards, documents and scans, „nur zum Vergleich“ — one line each, with

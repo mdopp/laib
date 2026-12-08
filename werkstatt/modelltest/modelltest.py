@@ -7,7 +7,7 @@ stays minimal (owner 2026-12-04), this changes nothing on the box.
 
   werkstatt modelltest run <modell>… [--suite basis|real|schwer|offen|haushalt|alle] [--modus agent|einmal]
                    [--denken aus|niedrig|mittel|hoch|maximal] [--wiederholungen N] [--skill <name> | --ohne-skill <name>]
-                   [--web an|aus] [--ton]
+                   [--web an|aus] [--ton] [--weiter]
       one model after the other, each task N times (default 3); the table
       shows mean and spread. --modus agent (the default, owner 2026-12-05:
       „Da wir agentisch arbeiten, sollte es den Modellen erlaubt sein zu
@@ -37,11 +37,15 @@ stays minimal (owner 2026-12-04), this changes nothing on the box.
       work) runs alone and as the Bote: each task one message to Hermes with the Bote's profile against the fakes
       of a made-up house (bote.py), the test holding the lease; scored by machine (bote_pruefen.py), --ton
       judges the replies' tone beside the points. Tokens, model calls, time and llama's tok/s
-      are recorded per task (metriken.py) and shown per model.
+      are recorded per task (metriken.py) and shown per model. --weiter: the latest incomplete
+      run of the same model, settings and suite versions goes on where it stopped.
   werkstatt modelltest vergleich [--suite …]
       the table across all stored runs (the latest per model, preset,
       thinking level, mode and skill), the cost per model (tokens per task and
       per point, tok/s, minutes) and bericht.md / bericht.html beside them.
+  ergebnisse.json and seite/ (owner 2026-12-08): every result in one info file, the page rendered from it
+      (seite.py), served at modelle.<domain>; written by vergleich and at the end of every run, bewerten and
+      nachmessen, and seite/laufend.json while a run works (task n of m, the finished tasks' scores).
   werkstatt modelltest bewerten <lauf-id>…
       scores stored answers again with today's checks (the judge too).
   werkstatt modelltest nachmessen <lauf-id>…
@@ -67,7 +71,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import agent, bote, bote_pruefen, llamalog, metriken, pruefen  # noqa: E402
+import agent, bote, bote_pruefen, llamalog, metriken, pruefen, seite  # noqa: E402
 
 SUITEN = ("basis", "real", "schwer", "offen", "haushalt")
 ALLE = ("basis", "real", "schwer")      # `run --suite alle`: offen and haushalt only when named (offen's truths expire; haushalt is the Bote)
@@ -383,7 +387,7 @@ def bote_lauf_pruefen(suiten: list[str], modus: str, ref: bool, skill: dict | No
 
 
 def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=print, sleep=time.sleep, n: int = WIEDERHOLUNGEN,
-         modus: str = "einmal", skill: dict | None = None, web: str | None = None, ton: bool = False) -> dict:
+         modus: str = "einmal", skill: dict | None = None, web: str | None = None, ton: bool = False, weiter: bool = False) -> dict:
     """one model, every task n times, then the scores. haushalt: each task one message to Hermes with the Bote's
     profile against the fakes of a made-up house (bote.py), the test holding the lease; the first sample of a task
     cold, the others warm; ton: the reply's tone judged beside the points. einmal: one request per task, the test holds the GPU lease.
@@ -393,7 +397,8 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     skill {"name", "wie": "geladen"|"aus"}: the A/B of one guide skill (agentically, llama's lane). web an: the
     card's worker gets the box's web search (either lane); the default agentically (owner 2026-12-07: a model is
     tested with its tools), refused at the start when the box has no search; aus only to measure again as before
-    (and always one request each, which has no tool)"""
+    (and always one request each, which has no tool). weiter: an incomplete run of the same model, settings and
+    suite versions goes on where it stopped: its finished tasks stay, its errors and the rest are asked (fortsetzen)"""
     if (teile := agent.route_teile(modell)) is not None:   # written out: `route:` alone is the standard ladder
         modell = agent.ROUTE + ">".join(n + (f"@{st}" if st else "") for n, st in teile)
     route = agent.route_von(modell)
@@ -463,6 +468,12 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     if route:
         erg["route"] = route
         erg["route_denken"] = {m: st for m, st in teile if st}
+    if weiter and (alt := fortsetzen(erg, say=say)):
+        erg = alt
+        antworten.rmdir()   # the new run's folder, still empty
+        lid, datei, antworten = erg["id"], ablage() / "laeufe" / f"{alt['id']}.json", ablage() / "antworten" / alt["id"]
+    erledigt = {(t["suite"], t["id"], t.get("probe", 0)) for t in erg["aufgaben"]}
+    fortschritt = None
     lease = brett = None
     try:
         if modus == "agent":
@@ -482,8 +493,15 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
             eintrag = next((e for e in katalog(env) if e.get("id") == modell), eintrag)   # loaded now: its args
             erg["preset"], erg["lease"] = preset(eintrag), {"holder": HOLDER}
         timeout = float(os.environ.get("WERKSTATT_MODELLTEST_TIMEOUT") or 1800)
+        fortschritt = seite.Fortschritt(ablage() / "seite", {"lauf": lid, "modell": modell, "suiten": suiten, "bedingungen": " · ".join(
+            [modus, f"Denken {denken_name(denken)}", "mit Websuche" if web == "an" else "ohne Websuche"]
+            + ([skill_name(skill)] if skill else []))}, len(liste), weiter=len(erledigt))
         for i, (a, k) in enumerate(liste, 1):
+            if (a["suite"], a["id"], k) in erledigt:
+                continue
             stamm = f"{a['suite']}-{a['id']}-{k + 1}"
+            fortschritt.beginnt(i, a, k)
+            beginn = round(time.time())
             if lease and lease.verloren:
                 rec, text, gedanken = {"fehler": lease.verloren}, "", ""
             elif modus == "bote":
@@ -511,12 +529,19 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
                 rec["antwort"] = f"antworten/{lid}/{stamm}.{endung}"
             if gedanken:
                 (antworten / f"{stamm}.denken.md").write_text(gedanken)
+            rec.setdefault("beginn", beginn)
+            rec.setdefault("ende", round(time.time()))
+            if brett and not ref and not route and not rec.get("fehler"):
+                llama_karte(rec, start, erg["datum"])
             erg["aufgaben"].append({"suite": a["suite"], "id": a["id"], "art": a["art"], "probe": k, **rec})
             schreiben(datei, erg)
+            fortschritt.fertig(vorlaeufig(erg["aufgaben"][-1], a, namen_von(erg), modus))
             if brett and brett.abbruch:
                 say("  " + brett.abbruch)
                 break
     finally:
+        if fortschritt:
+            fortschritt.ende()
         if brett:
             brett.wegraeumen()
             if not ref:   # the lane loaded it: the preset llama ran
@@ -543,6 +568,32 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     erg["vollstaendig"] = len(erg["aufgaben"]) == len(liste) and not any(t.get("fehler") for t in erg["aufgaben"])
     schreiben(datei, erg)
     return erg
+
+
+def fortsetzen(neu: dict, say=print) -> dict | None:
+    """the latest incomplete run of the same model and settings (its id but the time), suites at the same versions
+    and as many samples, the same preset where llama named it: its finished tasks kept, its errors dropped to be
+    asked again"""
+    rest = neu["id"].split("-", 2)[2]
+    for p in sorted((ablage() / "laeufe").glob(f"*-{rest}.json"), reverse=True):
+        try:
+            e = json.loads(p.read_text())
+        except (OSError, ValueError):
+            continue
+        if e.get("id", "").split("-", 2)[2:] != [rest] or e.get("vollstaendig") or e.get("suiten") != neu["suiten"] \
+                or (e.get("anfrage") or {}).get("wiederholungen") != neu["anfrage"]["wiederholungen"]:
+            continue
+        alt, jetzt = e.get("preset") or {}, neu["preset"]
+        if alt.get("id") != jetzt.get("id") or (neu["modus"] != "agent" and alt.get("hash") != jetzt.get("hash")):
+            say(f"{e['id']}: ein anderes Preset als jetzt, wird nicht fortgesetzt.")
+            continue
+        e["aufgaben"] = [t for t in e["aufgaben"] if not t.get("fehler")]
+        e.setdefault("fortgesetzt", []).append(neu["datum"])
+        e.update(abbruch=None, ende=None, vollstaendig=False)
+        say(f"{e['id']}: wird fortgesetzt, {len(e['aufgaben'])} Aufgaben sind schon fertig.")
+        return e
+    say("Kein unvollständiger Lauf mit diesen Einstellungen: ein neuer Lauf.")
+    return None
 
 
 def stufe_rahmen(stufe: str) -> dict:
@@ -661,6 +712,17 @@ def routen(suite: str, rang: list[dict]) -> tuple[list[str], list[list[str]]] | 
     return kopf, rows
 
 
+def llama_karte(rec: dict, preset_id: str, datum: str, lesen=llamalog.lesen):
+    """one agentic card's llama numbers (llamalog.messen over its window) as soon as it ends, for the progress;
+    the run's end reads them all again (llama_nachtragen)"""
+    try:
+        stunden = int((time.time() - datetime.fromisoformat(datum).timestamp()) // 3600) + 2
+        if m := llamalog.messen(llamalog.anfragen(lesen(stunden) or ""), preset_id, rec.get("von"), rec.get("bis")):
+            rec["llama"] = m
+    except (TypeError, ValueError):
+        pass
+
+
 def llama_nachtragen(erg: dict, say=print, lesen=llamalog.lesen) -> int:
     """an agentic run on llama's lane: each card's decode and prefill tok/s and the kept share of drafted tokens,
     from llama's own log over the card's window (llamalog.py); the log is read back to the run's start"""
@@ -687,33 +749,59 @@ def bewerten(erg: dict, say=print, ton: bool | None = None):
     if ton:
         erg["ton"] = True
     alle = {(a["suite"], a["id"]): a for s in SUITEN for a in aufgaben(s)}
-    p = erg.get("preset") or {}
-    namen = [erg["modell"], p.get("label") or "", p.get("short") or ""]
     for t in erg["aufgaben"]:
-        a = alle.get((t["suite"], t["id"]))
-        if a is not None and t.get("antwort_erste") and not t.get("fehler") and not t.get("blick_in_loesung"):
-            # a route's fast model, as it handed the card up (ADR 0040 §6): its own answer, its own score
-            erste = ablage() / t["antwort_erste"]
-            t["bewertung_erste"] = pruefen.pruefen(a, erste.read_text(), ablage=erste.parent, namen=namen, stamm=erste.stem) \
-                if erste.read_text().strip() else pruefen.bewertung(0.0, pruefen.MASCHINE, grund="ohne Ergebnis im Ordner")
-        if a is not None and not t.get("fehler") and not t.get("antwort") and t.get("ordner"):
-            # a card that ended without its result in the folder: the model's miss, not an open question
-            grund = t.get("ohne_ergebnis") or agent.ohne_ergebnis(a, Path(t["ordner"]), t.get("status"))
-            t["bewertung"] = pruefen.bewertung(0.0, pruefen.RICHTER if a["art"] == "rubrik" else pruefen.MASCHINE, grund=grund)
-            continue
-        if t.get("fehler") or not t.get("antwort") or a is None:
-            t["bewertung"] = None
-            continue
-        if t.get("blick_in_loesung"):
-            t["bewertung"] = pruefen.bewertung(0.0, "gesperrt", grund="der Arbeiter las die Dateien des Modelltests: "
-                                               + t["blick_in_loesung"])
-            continue
-        pfad = ablage() / t["antwort"]
-        say(f"  bewertet {t['suite']}/{t['id']} ({'Richter' if a['art'] == 'rubrik' else 'Maschine'}) …")
-        t["bewertung"] = pruefen.pruefen(a, pfad.read_text(), ablage=pfad.parent, namen=namen, stamm=pfad.stem)
-        if ton and a["art"] == "haushalt":
-            t["bewertung"]["details"]["ton"] = bote_pruefen.ton(a, pfad.read_text(), namen=namen)
+        bewerte_aufgabe(t, alle.get((t["suite"], t["id"])), namen_von(erg), ton, say=say)
     erg["bewertet"] = {"pruefer": pruefer_version(), "datum": datetime.now().astimezone().isoformat(timespec="seconds")}
+
+
+def namen_von(erg: dict) -> list[str]:
+    """the names the model may give itself in an answer (the judge sees „Modell A“ instead)"""
+    p = erg.get("preset") or {}
+    return [erg["modell"], p.get("label") or "", p.get("short") or ""]
+
+
+def bewerte_aufgabe(t: dict, a: dict | None, namen: list[str], ton: bool, say=print):
+    """one task record scored with today's checks: t["bewertung"] (and a route's bewertung_erste)"""
+    if a is not None and t.get("antwort_erste") and not t.get("fehler") and not t.get("blick_in_loesung"):
+        # a route's fast model, as it handed the card up (ADR 0040 §6): its own answer, its own score
+        erste = ablage() / t["antwort_erste"]
+        t["bewertung_erste"] = pruefen.pruefen(a, erste.read_text(), ablage=erste.parent, namen=namen, stamm=erste.stem) \
+            if erste.read_text().strip() else pruefen.bewertung(0.0, pruefen.MASCHINE, grund="ohne Ergebnis im Ordner")
+    if a is not None and not t.get("fehler") and not t.get("antwort") and t.get("ordner"):
+        # a card that ended without its result in the folder: the model's miss, not an open question
+        grund = t.get("ohne_ergebnis") or agent.ohne_ergebnis(a, Path(t["ordner"]), t.get("status"))
+        t["bewertung"] = pruefen.bewertung(0.0, pruefen.RICHTER if a["art"] == "rubrik" else pruefen.MASCHINE, grund=grund)
+        return
+    if t.get("fehler") or not t.get("antwort") or a is None:
+        t["bewertung"] = None
+        return
+    if t.get("blick_in_loesung"):
+        t["bewertung"] = pruefen.bewertung(0.0, "gesperrt", grund="der Arbeiter las die Dateien des Modelltests: "
+                                           + t["blick_in_loesung"])
+        return
+    pfad = ablage() / t["antwort"]
+    say(f"  bewertet {t['suite']}/{t['id']} ({'Richter' if a['art'] == 'rubrik' else 'Maschine'}) …")
+    t["bewertung"] = pruefen.pruefen(a, pfad.read_text(), ablage=pfad.parent, namen=namen, stamm=pfad.stem)
+    if ton and a["art"] == "haushalt":
+        t["bewertung"]["details"]["ton"] = bote_pruefen.ton(a, pfad.read_text(), namen=namen)
+
+
+SPAETER = ("rubrik", "spiel")   # scored only at the run's end: the judge (Claude) and the game's browser
+
+
+def vorlaeufig(t: dict, a: dict, namen: list[str], modus: str) -> dict:
+    """a finished task as the progress shows it (seite.probe), with a provisional score (the run scores all
+    again at its end); the judge and the game wait for the end, an error has none"""
+    kopie = json.loads(json.dumps(t))
+    if not t.get("fehler") and a["art"] not in SPAETER:
+        try:
+            bewerte_aufgabe(kopie, a, namen, False, say=lambda _: None)
+        except Exception:   # noqa: BLE001 — the progress is a view; the end scores it for real
+            kopie.pop("bewertung", None)
+    x = seite.probe(kopie, modus)
+    if x["punkte"] is None and not x["fehler"]:
+        x["wie"] = "am Ende"
+    return x
 
 
 def je_aufgabe(erg: dict, suite: str) -> dict:
@@ -802,17 +890,31 @@ def schluessel(e: dict) -> tuple:
         web_von(e)
 
 
+def vorrang(e: dict) -> tuple:
+    """which of two runs of the same row stands: a complete one over an incomplete one, then the later"""
+    return bool(e.get("vollstaendig")), e["datum"]
+
+
+def neueste(suite: str, alle: list[dict]) -> dict:
+    """(schluessel, the suite's version) → the run that stands for it (vorrang)"""
+    out: dict = {}
+    for e in alle:
+        if suite not in e.get("suiten", {}) or not any(t["suite"] == suite for t in e["aufgaben"]):
+            continue
+        k = (schluessel(e), e["suiten"][suite]["version"])
+        if k not in out or vorrang(e) > vorrang(out[k]):
+            out[k] = e
+    return out
+
+
 def tabelle(suite: str, alle: list[dict]) -> tuple[list[dict], list[dict]]:
     """(the latest run per model, preset, mode, thinking level, skill and web at today's version, ranked; the latest at older versions).
     A complete run wins over a later incomplete one; an incomplete one stands only where nothing complete does."""
     v = version(suite)
     neu, alt = {}, {}
-    for e in alle:
-        if suite not in e.get("suiten", {}) or not any(t["suite"] == suite for t in e["aufgaben"]):
-            continue
-        key = schluessel(e)
-        ziel = neu if e["suiten"][suite]["version"] == v else alt
-        if key not in ziel or (bool(e.get("vollstaendig")), e["datum"]) > (bool(ziel[key].get("vollstaendig")), ziel[key]["datum"]):
+    for (key, ver), e in neueste(suite, alle).items():
+        ziel = neu if ver == v else alt
+        if key not in ziel or vorrang(e) > vorrang(ziel[key]):
             ziel[key] = e
     zeile = lambda e: {"lauf": e, "s": summe(e, suite)}   # noqa: E731
     rang = sorted(map(zeile, neu.values()), key=lambda z: -z["s"]["punkte"])
@@ -1106,7 +1208,109 @@ def vergleich(suite: str, say=print) -> str:
         f"<details><summary>Wie gezählt wird</summary><p>{html.escape(ERKLAERUNG)}</p></details>"
         + "".join(html_teile) + "</html>\n")
     say(f"Bericht: {ablage() / 'bericht.md'} und bericht.html")
+    seite_schreiben(say=say)
     return text
+
+
+# --- the info file and the page (owner 2026-12-08: „alles … in eine Info-Datei und daraus dann eine HTML rendern“) ---
+
+ERGEBNISSE_FORMAT = 1
+ART_NAME = {"code": "Code mit Tests", "zahl": "Rechnen", "rubrik": "Erklären (Richter)", "scan": "Scan lesen", "spiel": "Spiel bauen",
+            "sql": "SQL", "units": "Systemd-Units", "json": "Daten als JSON", "termine": "Termine", "fakten": "Fakten aus Text",
+            "menschen": "für Menschen schreiben", "haushalt": "Haushalt"}
+
+
+def art_von(a: dict) -> str:
+    """a task's kind as the page groups strengths and weaknesses: offen is current facts from the web, haushalt
+    its kategorie, the rest their check's art"""
+    if a["suite"] == "offen":
+        return "aktuelle Fakten (Netz)"
+    if a.get("kategorie"):
+        return f"Haushalt: {a['kategorie']}"
+    return ART_NAME.get(a["art"], a["art"])
+
+
+def preset_info(p: dict | None) -> dict | None:
+    """the preset as the info file keeps it: what it is, without its argv and text (the hash names them)"""
+    if not p or p.get("unbekannt"):
+        return None
+    return {k: p.get(k) for k in ("id", "label", "short", "household", "datei", "quant", "ctx", "draft", "draft_max",
+                                  "n_cpu_moe", "reasoning", "hash")}
+
+
+def tabelle_json(tab) -> dict | None:
+    return {"kopf": tab[0], "zeilen": tab[1]} if tab else None
+
+
+def ergebnis_suite(e: dict, suite: str, aktuell: bool) -> dict:
+    """one run's result in one suite: the sum, its conditions' numbers, every task, a route's tables"""
+    s = summe(e, suite)
+    v = metriken.summe([t for t in e["aufgaben"] if t["suite"] == suite], e.get("modus", "einmal"))
+    aufgaben_ = {}
+    for i, d in je_aufgabe(e, suite).items():
+        gut = [x for x in d["punkte"] if x is not None]
+        aufgaben_[i] = {"mittel": round(mittel(gut), 3) if gut else None, "min": min(gut) if gut else None,
+                        "max": max(gut) if gut else None, "proben": len(d["punkte"]), "fehler": d["fehler"], "wie": d["wie"]}
+    rang = [{"lauf": e}]
+    return {"version": e["suiten"][suite]["version"], "aktuell": aktuell, "lauf": e["id"], "datum": e["datum"],
+            "vollstaendig": bool(e.get("vollstaendig")), "importiert": bool(e.get("importiert")), "abbruch": e.get("abbruch"),
+            "punkte": s["punkte"], "streuung": s["streuung"], "von": s["von"], "proben": s["proben"],
+            "maschine": s["maschine"], "richter": s["richter"], "fehler": s["fehler"], "offen": s["offen"],
+            "tok_s": s["tok_s"], "decode": v["decode"], "prefill": v["prefill"], "zeit_min": s["zeit_min"],
+            "tokens_je_aufgabe": v["tokens"], "tokens_je_punkt": v["je_punkt"], "zuege": s["zuege"],
+            "repariert": s["repariert"], "websuchen": s["websuchen"], "aufgaben": aufgaben_,
+            "einzeln": [seite.probe(t, e.get("modus", "einmal")) for t in e["aufgaben"] if t["suite"] == suite],
+            "kalibrierung": tabelle_json(kalibrierung(rang, suite)) if e.get("route") else None,
+            "wechsel": tabelle_json(wechselkosten(rang, suite)) if e.get("route") else None}
+
+
+def ergebnisse(alle: list[dict] | None = None) -> dict:
+    """the info file: per model and setting (schluessel; a route is its own), per suite and version the run that
+    stands for it; all from the run files, nothing by hand. rangliste: per suite the settings at today's version,
+    best first"""
+    alle = laeufe() if alle is None else alle
+    eintraege: dict = {}
+    suiten = {}
+    for s in SUITEN:
+        stehen = neueste(s, alle)
+        if not stehen:
+            continue
+        v = version(s)
+        suiten[s] = {"name": SUITE_NAME.get(s, s), "version": v,
+                     "aufgaben": [{"id": a["id"], "art": a["art"], "kind": art_von(a)} for a in aufgaben(s)]}
+        for (key, ver), e in sorted(stehen.items(), key=lambda kv: kv[1]["datum"], reverse=True):
+            k = "|".join("" if x is None else str(x) for x in key)
+            c = eintraege.setdefault(k, {"schluessel": k, "modell": e["modell"], "route": e.get("route"),
+                                         "route_denken": e.get("route_denken"), "preset": preset_info(e.get("preset")),
+                                         "bedingungen": {"modus": e.get("modus", "einmal"), "denken": denken_name(stufe_von(e)),
+                                                         "aufwand": e.get("aufwand"), "web": web_von(e),
+                                                         "skill": skill_name(e.get("skill")), "harness": e.get("harness")},
+                                         "laeufe": [], "suiten": {}})
+            c["suiten"].setdefault(s, []).append(ergebnis_suite(e, s, ver == v))
+            if e["id"] not in c["laeufe"]:
+                c["laeufe"].append(e["id"])
+    for c in eintraege.values():   # speed over the tasks of every run that stands for it
+        ts = [t for lid in c["laeufe"] for e in alle if e["id"] == lid for t in e["aufgaben"]]
+        v = metriken.summe(ts, c["bedingungen"]["modus"])
+        c["geschwindigkeit"] = {"decode": v["decode"], "prefill": v["prefill"], "vorausgeraten_behalten": v["treffer"]}
+    rangliste = {s: [k for k, _ in sorted(((k, r) for k, c in eintraege.items() for r in c["suiten"].get(s, []) if r["aktuell"]),
+                                          key=lambda kr: -kr[1]["punkte"])] for s in suiten}
+    return {"format": ERGEBNISSE_FORMAT, "erzeugt": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "suiten": suiten, "rangliste": rangliste, "eintraege": list(eintraege.values())}
+
+
+def seite_schreiben(say=print) -> Path | None:
+    """ergebnisse.json beside the runs, and the page rendered from it with a copy beside it (seite/, what the
+    Werkstatt serves at modelle.<domain>); never fails a run: a page that could not be written is said"""
+    try:
+        daten = ergebnisse()
+        schreiben(ablage() / "ergebnisse.json", daten)
+        ziel = seite.schreiben(ablage() / "seite", daten, STIL)
+        say(f"Seite: {ziel}")
+        return ziel
+    except Exception as e:   # noqa: BLE001 — the page is a view; a run's result stands without it
+        say(f"Die Seite der Ergebnisse ließ sich nicht schreiben: {e}")
+        return None
 
 
 # --- the prototype's results ------------------------------------------------
@@ -1220,6 +1424,8 @@ def main(argv: list[str]) -> int:
                    help="Denkstufe: llama Denken aus oder an mit Budget (niedrig 1k, mittel 4k, hoch 16k, maximal ohne "
                         "Grenze), die Claude-Spur --effort low bis max. Standard: einmal aus; agent wie die Spur")
     r.add_argument("--wiederholungen", type=int, default=WIEDERHOLUNGEN, help="Proben je Aufgabe (Standard 3)")
+    r.add_argument("--weiter", action="store_true", help="einen abgebrochenen Lauf derselben Einstellungen fortsetzen: "
+                   "fertige Aufgaben bleiben, Fehler und der Rest werden gefragt")
     sk = r.add_mutually_exclusive_group()
     sk.add_argument("--skill", metavar="NAME", help="agentisch: diesen Skill des Leitfadens jedem Arbeiter vorab laden")
     sk.add_argument("--ohne-skill", metavar="NAME", help="agentisch: diesen Skill dem Arbeiter wegnehmen (nicht angeboten)")
@@ -1245,7 +1451,7 @@ def main(argv: list[str]) -> int:
                     skill = {"name": a.skill, "wie": "geladen"} if a.skill else \
                         {"name": a.ohne_skill, "wie": "aus"} if a.ohne_skill else None
                     erg = lauf(env, m, gewaehlt(a.suite, zum_lauf=True), a.denken, say=say,
-                               n=max(1, a.wiederholungen), modus=a.modus, skill=skill, web=a.web, ton=a.ton)
+                               n=max(1, a.wiederholungen), modus=a.modus, skill=skill, web=a.web, ton=a.ton, weiter=a.weiter)
                 except Abgelehnt as e:
                     say(f"{m}: {e}")
                     code = 3 if code == 0 else code
@@ -1253,6 +1459,7 @@ def main(argv: list[str]) -> int:
                 say(kurz(erg))
                 say(f"  Ergebnis: {ablage() / 'laeufe' / (erg['id'] + '.json')}")
                 code = code or (0 if erg["vollstaendig"] else 1)
+                seite_schreiben(say=say)
             return code
         if a.cmd == "vergleich":
             vergleich(a.suite, say=say)
@@ -1264,6 +1471,7 @@ def main(argv: list[str]) -> int:
                 bewerten(erg, say=say, ton=a.ton or None)
                 schreiben(p, erg)
                 say(kurz(erg))
+            seite_schreiben(say=say)
             return 0
         if a.cmd == "nachmessen":
             for lid in a.laeufe:
@@ -1271,6 +1479,7 @@ def main(argv: list[str]) -> int:
                 erg = json.loads(p.read_text())
                 if llama_nachtragen(erg, say=say):
                     schreiben(p, erg)
+            seite_schreiben(say=say)
             return 0
         if a.cmd == "import":
             ids = importieren(Path(a.ordner), say=say)

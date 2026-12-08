@@ -12,6 +12,15 @@ routes:
     exposure: internal             # owner 2026-11-07: at home, or on the road through the Fritz!Box's WireGuard (ADR 0007)
     auth: two_factor
     group: admins
+  # the model tests' page (werkstatt modelltest, owner 2026-12-08): the results per model and what runs right now, read-only
+  # files from /workspace/modelltest/seite (werkstatt-modellseite, as nobody). Owner 2026-12-08: from outside too, to
+  # see a night run's progress on the road; admins only, the second factor from outside, as www's (laib#1131)
+  - host: modelle
+    port: 8793
+    exposure: public
+    auth: one_factor
+    outside: two_factor
+    group: admins
 provides: [werkstatt]
 secrets:
   - name: WERKSTATT_SSH_PASSWORD
@@ -68,4 +77,5 @@ status:                          # the Claude sessions (#1420): "2 von 2 Claude-
 ports:
   - {port: 2222, lan: true}      # the mobile app attaches over SSH; key or password
   - {port: 8791, lan: false}     # pi-web-ui, only through Caddy
+  - {port: 8793, lan: false}     # the model tests' page (werkstatt-modellseite), only through Caddy
   - {port: 8792, lan: false}     # the sessions' door for the Bote (werkstatt-sitzungen dienen, laib#1421): beyond loopback for its pod, with WERKSTATT_SITZUNGEN_TOKEN

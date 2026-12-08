@@ -28,14 +28,15 @@ local models (owner 2026-12-05), which changes nothing on the box.
       key, or through dev's proxy): Homes and the Automat are asked
       something that changes nothing. Exit 0 both ready, 1 not
   werkstatt modelltest run <modell>… [--suite basis|real|schwer|offen|alle] [--modus agent|einmal]
-                   [--denken aus|niedrig|mittel|hoch|maximal] [--wiederholungen N] [--web an|aus]
+                   [--denken aus|niedrig|mittel|hoch|maximal] [--wiederholungen N] [--web an|aus] [--weiter]
                    | vergleich [--suite …] | bewerten <lauf>… | import <ordner> | spiel <datei>
       the box's local models, tested the same way any time and compared
       (/opt/werkstatt/modelltest; guide/modelltest.md). agent (default):
       each task a card on the Auftragsbrett, worked by the model's lane;
       claude, claude-sonnet, claude-opus: the Claude lane as a reference;
       einmal: one request per task, the test holds the GPU lease.
-      The skill modell-pruefen walks a new model through it.
+      The skill modell-pruefen walks a new model through it. The results
+      and a running test's progress: https://modelle.<domain>/, kept current.
   werkstatt suche <frage> [--sprache de] [--json]
       the web through the box's own SearXNG (Frage's /searxng, laib#1400,
       WERKSTATT_SUCHE_URL): up to ten hits, each title, address and 300

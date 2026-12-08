@@ -23,7 +23,8 @@ werkstatt modelltest run gemma-4-12b --suite haushalt --ton             # … an
 python3 /opt/werkstatt/modelltest/passt.py <repo> <datei> --ctx 98304   # does it fit the card? (GGUF header only)
 werkstatt modelltest run qwen4-35b-a3b --suite schwer --skill am-i-right-and-am-i-done      # A/B of a skill: loaded …
 werkstatt modelltest run qwen4-35b-a3b --suite schwer --ohne-skill am-i-right-and-am-i-done # … and taken away
-werkstatt modelltest vergleich                 # table on screen, bericht.md + bericht.html
+werkstatt modelltest vergleich                 # table on screen, bericht.md + bericht.html, ergebnisse.json and the page
+werkstatt modelltest run qwen4-q3 --suite schwer --weiter   # an interrupted run goes on where it stopped
 werkstatt modelltest bewerten <lauf-id>        # score stored answers again with today's checks
 werkstatt modelltest bewerten <lauf-id> --ton  # haushalt: also judge the tone of the stored replies
 werkstatt modelltest import /workspace/modell-vergleich   # the first comparison, marked as Vorlauf
@@ -195,6 +196,37 @@ as one: more thinking often means fewer wrong turns and repairs but more
 tokens per step; whether a level ends faster or scores more is what the
 run shows, and with few samples a difference often lies within the
 spread.
+
+## The page: https://modelle.<domain>/
+
+Every result is in one info file, `ergebnisse.json` beside the runs, and
+the page `seite/index.html` is rendered from it (`modelltest/seite.py`),
+with a copy of the file beside it. Both are written by `vergleich` and by
+themselves at the end of every `run`, `bewerten` and `nachmessen`: nothing
+to do by hand, nothing entered by hand. Per model and setting (a route is
+its own entry), per suite and version: points ± spread, samples, tok/s
+(decode and prefill), minutes, the date, the conditions (thinking, web,
+mode, preset), each task and each sample (start, duration, tokens read
+and written, tok/s, steps, searches, self-repair, hand-overs with their
+cost, the score and what failed), and a route's calibration and switch
+cost. A result at an older suite version is marked „nicht direkt
+vergleichbar“ and never ranked.
+
+While a run works, `seite/laufend.json` says what runs: model, suite,
+task n of m, since when, and every finished sample with a provisional
+score (machine checks at once; the judge and the game at the end). It is
+written at every task and every 30 s; the page fetches it every 30 s and
+says „kein Lebenszeichen“ after three minutes without one. Runs started
+before this existed show no progress.
+
+The Werkstatt serves the folder at **https://modelle.<domain>/**
+(`werkstatt-modellseite`, read-only, as `nobody`): admins only, at home
+one factor, from outside two (owner 2026-12-08: to see a night run's
+progress on the road). Every report to the owner links it.
+
+`run --weiter` continues the latest incomplete run of the same model,
+settings, suite versions and samples: its finished tasks stay, its errors
+and the rest are asked; without one it is a new run.
 
 ## What a result says
 

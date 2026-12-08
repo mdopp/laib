@@ -137,6 +137,17 @@ if [ -n "${WERKSTATT_DOMAIN:-}" ] && [ -n "${LAIB_PI_TOKEN:-}" ]; then
     sleep 5
   done) &
 fi
+# The model tests' page (werkstatt-modellseite, owner 2026-12-08) at modelle.<domain> behind Authelia: three files of
+# /workspace/modelltest/seite by name, read-only, as nobody (it can write nothing and read only what all may);
+# werkstatt modelltest writes them. Kept running like pi-web.
+if [ -n "${WERKSTATT_DOMAIN:-}" ]; then
+  (while true; do
+    setpriv --reuid=nobody --regid=nogroup --clear-groups --inh-caps=-all \
+      env -i PATH=/usr/bin:/bin WERKSTATT_DOMAIN="$WERKSTATT_DOMAIN" python3 /usr/local/bin/werkstatt-modellseite \
+      || echo "werkstatt: WARNING: the model tests' page ended, starting it again in 5s" >&2
+    sleep 5
+  done) &
+fi
 # The Auftragsbrett (ADR 0038, werkstatt-brett): the board folder shared with the Bote's Hermes
 # (uid 10000) made the group 10000's again (dev and arbeiter are members), then this container's
 # Hermes gateway, which owns the board's dispatcher and starts the lane qwen's workers. Since #1402

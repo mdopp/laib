@@ -6,6 +6,8 @@ Image=${IMAGE}
 PublishPort=${SSH_PORT}:22
 # pi in the browser (#384): the host's loopback only, Caddy and Authelia in front
 PublishPort=127.0.0.1:8791:8791
+# the model tests' page (werkstatt-modellseite): the host's loopback only, Caddy and Authelia in front
+PublishPort=127.0.0.1:8793:8793
 # the sessions' door for the Bote (laib#1421, werkstatt-sitzungen dienen) beyond loopback so the bote pod
 # reaches it over host.containers.internal; lan: false keeps the LAN out, and only
 # WERKSTATT_SITZUNGEN_TOKEN gets an answer

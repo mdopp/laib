@@ -185,6 +185,22 @@ A change of the value restarts the container and with it every session.
 `scripts/boot-werkstatt.sh` checks the windows after the first start, a
 restart and an image update.
 
+**The model tests' page (owner 2026-12-08).** `werkstatt modelltest`
+writes its results into one info file and renders a page from it
+(`/workspace/modelltest/seite`: `index.html`, `ergebnisse.json`, and
+`laufend.json` while a run works). The container serves those three
+files at `modelle.<domain>` with `werkstatt-modellseite`
+(werkstatt/modellseite.py): by name only, no listing, no symlink, GET and
+HEAD, no Host but `modelle.<domain>`, and as `nobody`, so it can write
+nothing and read only what everyone may. It listens on 8793, published on
+the host's loopback only (`lan: false`); the route is `exposure: public`,
+`auth: one_factor`, `outside: two_factor`, `group: admins` (as `www`'s,
+laib#1131): the owner looks at a night run from the road. The page holds
+model test results only, no family data and no token. The public name
+`modelle` has its Strato record (CNAME to the domain, set by the owner
+2026-12-08), so Caddy's certificate for it comes as every other name's.
+The entrypoint restarts the server when it ends.
+
 **pi in the browser (#384).** As ServiceBay's `pi-web` did, the dev
 container serves pi-web-ui at `pi.<domain>`. The route is `exposure:
 public`, `auth: two_factor`, `group: admins`; pi-web-ui has no login of its

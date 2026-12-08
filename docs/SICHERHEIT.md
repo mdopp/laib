@@ -137,6 +137,7 @@ Jede Route jeder Vorlage, aus `templates/*/laib.yml`. „Heimnetz“ heißt zu H
 | reitti.&lt;domain&gt; | `reitti` | 1 | Heimnetz | eigene Anmeldung (OIDC über Authelia) | — |
 | vault.&lt;domain&gt; | `vaultwarden` | 1 | Heimnetz | eigene Anmeldung (OIDC über Authelia) | — |
 | pi.&lt;domain&gt; | `werkstatt` | 0 | Heimnetz | Authelia, zwei Faktoren | nur Gruppe `admins` |
+| modelle.&lt;domain&gt; | `werkstatt` | 0 | von außen | Authelia, ein Faktor, von außen zwei | nur Gruppe `admins` |
 | whoami.&lt;domain&gt; | `whoami` | 0 | Heimnetz | Authelia, ein Faktor | nur Gruppe `family` |
 
 ### Direkte Ports im Heimnetz
@@ -412,3 +413,4 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 13, `kalender` 1, `scan` 7.
 | `secret homes BOTE_BRETT_KEY` | der Schlüssel der Tür bote-brett (Port 8647, nicht im WLAN), beim Boten erzeugt, nur Homes leiht ihn: er öffnet Karten lesen, anlegen, eine Zeile, eine Datei, den anderen Arbeiter, in der Besprechung den Brief und die Zeile des Hausmodells, „Los“ und „Anhalten“ auf dem Brett haus, nichts am Boten selbst und nichts an Laib (DATA.md, homes) |
 | `secret bote BOTE_LDAP_PASSWORD` | ein Lesekonto in LLDAP wie die von vaultwarden und jellyfin: der Bote liest nur, wer in der Gruppe admins ist, damit nur Admins Aufträge anlegen; kein Schreibrecht, keine Passwörter |
 | `secret bote WERKSTATT_SITZUNGEN_TOKEN` | der Schlüssel der Tür zu den Claude-Sitzungen (werkstatt-sitzungen dienen, Port 8792, nicht im WLAN, laib#1421), in der Werkstatt erzeugt, nur der Bote leiht ihn: Zustand aller Sitzungen, die letzten Zeilen eines Fensters geschwärzt, Neustart genau einer erwarteten Sitzung; nichts an der Box, nichts an Laib, keine Eingabe in ein Fenster. Wer fragen darf, entscheidet das Plugin laib-werkstatt-sitzung im Code: nur Admins, nur im direkten Signal-Chat (DATA.md Zeile 38) |
+| `route werkstatt modelle` | die Seite der Modelltests (Owner 2026-12-08: auch unterwegs sehen, wie weit ein Nachtlauf ist): von außen erreichbar, nur die Gruppe admins, daheim ein Faktor, von außen zwei wie www (laib#1131). Dahinter liegen nur drei Dateien, die werkstatt modelltest schreibt (Ergebnisse und Fortschritt der Modelltests, keine Familiendaten, kein Schlüssel); werkstatt-modellseite gibt sie nur beim Namen heraus, ohne Liste und ohne Symlink, nur lesend und als nobody, auf einem Port nur am Loopback des Hosts |
