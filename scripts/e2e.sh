@@ -384,7 +384,8 @@ grep -q 'Authorization: "Bearer ${LAIB_TOKEN}"' "$HOOKDIR/bote/hermes/config.yam
 grep -q "base_url: http://127.0.0.1:5977/v1" "$HOOKDIR/bote/hermes/config.yaml" || fail "bote model url"
 grep -q "trust: untrusted" "$HOOKDIR/bote/hermes/config.yaml" || fail "bote's laib entry must be untrusted"
 # #181: no platform gives the model a terminal, code, files, a browser, delegation, cron or skills;
-# every Hermes platform carries the same safe allowlist, so the Bote acts only through its MCP tools
+# every Hermes platform is named, so the Bote acts only through its MCP tools; since 2026-12-07 the list
+# is empty (Hermes' _get_platform_tools: an explicit [] leaves the MCP servers alone, no Hermes toolset)
 python3 - "$HOOKDIR/bote/hermes/config.yaml" <<'PY' || fail "the Bote's platforms must carry only the safe toolsets (#181)"
 import re, sys
 text = open(sys.argv[1]).read()
@@ -399,16 +400,16 @@ bad = {"terminal", "code_execution", "file", "browser", "delegation", "cronjob",
        "debugging", "computer_use", "hermes-signal", "hermes-api-server"}
 for k, v in rows.items():
     names = {x.strip() for x in v.split(",") if x.strip()}
-    assert names and not (names & bad), (k, names & bad)
+    assert not (names & bad), (k, names & bad)
 PY
 grep -q "im Chat gibt es keine Freigaben" "$HOOKDIR/bote/hermes/SOUL.md" || fail "the SOUL lets the chat approve (#778)"
 [ "$(stat -c %a "$HOOKDIR/bote/hermes/.env")" = 600 ] || fail "bote .env not 0600"
 # #54: only MCP servers that answer are rendered, and the SOUL names only the tools the Bote has
 if grep -q "haushalt:" "$HOOKDIR/bote/hermes/config.yaml"; then fail "an unset Haushalt must not be configured (#54)"; fi
 if grep -qi "haushalt\|Gedächtnis\|(frage\|automat\|haus:\|(ha:" "$HOOKDIR/bote/hermes/SOUL.md"; then fail "the SOUL promises a tool the Bote does not have (#54)"; fi
-# #884: memory is on and one for the household; the SOUL says so instead of denying it
-grep -q "alle in diesem Zuhause sehen dasselbe" "$HOOKDIR/bote/hermes/SOUL.md" || fail "the SOUL must say its memory is shared (#884)"
-if grep -q "nichts merken" "$HOOKDIR/bote/hermes/SOUL.md"; then fail "the SOUL must not deny the memory it has (#884)"; fi
+# 2026-12-07: Hermes' memory is off (it was one for the household, #884); the SOUL promises none
+grep -q "Du merkst dir nichts über ein Gespräch hinaus" "$HOOKDIR/bote/hermes/SOUL.md" || fail "the SOUL promises a memory the Bote does not have"
+grep -q "^  memory_enabled: false$" "$HOOKDIR/bote/hermes/config.yaml" || fail "Hermes' memory is on"
 # #470: the chat answers without thinking (Hermes reads extra_body only from a custom_providers entry
 # matched by provider and base_url: agent/agent_init.py), /model denken thinks, through its own named entry
 python3 - "$HOOKDIR/bote/hermes/config.yaml" <<'PY' || fail "the Bote's chat thinks before every answer, or denken does not (#470)"
@@ -536,7 +537,7 @@ grep -q "^  haushalt:" "$HOOKDIR/bote/hermes/config.yaml" || fail "a Haushalt th
 grep -q 'Authorization: "Bearer ${HAUSHALT_TOKEN}"' <<<"$(grep -A4 "^  haushalt:" "$HOOKDIR/bote/hermes/config.yaml")" || fail "the Haushalt entry sends Homes's bearer from .env (#170)"
 grep -q "^HAUSHALT_TOKEN=hh_tok$" "$HOOKDIR/bote/hermes/.env" || fail "the Haushalt token is in .env, not in config.yaml (#170)"
 if grep -q "hh_tok" "$HOOKDIR/bote/hermes/config.yaml"; then fail "the token itself landed in config.yaml (#170)"; fi
-grep -qi "Gedächtnis des Hauses" "$HOOKDIR/bote/hermes/SOUL.md" || fail "the SOUL names the Haushalt once it is wired (#170)"
+grep -q "den Haushalt (haushalt:" "$HOOKDIR/bote/hermes/SOUL.md" || fail "the SOUL names the Haushalt once it is wired (#170)"
 bote_hh wrong
 if grep -q "^  haushalt:" "$HOOKDIR/bote/hermes/config.yaml"; then fail "a Haushalt that refuses the token must be left out (#170)"; fi
 grep -qi "haushalt.*Token" "$WORK/bote-hh.out" || fail "the hook says the Haushalt refused the token (#170)"

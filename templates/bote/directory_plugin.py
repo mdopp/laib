@@ -44,8 +44,19 @@ rewritten or dropped. Here the directory sees each message before the model:
 
 Without the directory (it does not answer) the turn is Hermes' as usual. A
 scheduled job is no person and is left alone. Stdlib only.
+
+Before the model at all (2026-12-07, owner: „20000 sind verdammt viel“): on a
+chat platform a screen, the help and what Home Assistant did or answered are
+the person's reply in post_gateway_admission (Hermes' consume hook, as
+laib-ablage), so such a message costs no model turn: „Bambi aus“ answers
+in a second instead of after a cold prefill of the whole prompt. Such a
+message is not in the conversation's history (Hermes commits only what
+reaches the agent). Everything else, and the API server (Homes' Sprechen
+field asks Home Assistant itself), goes on to pre_llm_call as before; the
+directory's answer and that HA was asked travel with it, so neither is
+asked twice.
 """
-import json, os, re, sys, threading, urllib.request
+import asyncio, json, os, re, sys, threading, time, urllib.request
 
 _lock = threading.Lock()
 _turns = {}  # turn id -> (kind, payload, session); kind: screen | text | weiter | ha
@@ -134,7 +145,7 @@ _AUFGABE = ("Aufgabe: Die Person möchte Box-Aufgabe #%(n)s mit dir erledigen. L
             "(action zeigen, id %(n)s, von: der Login der Person, die dir schreibt) und sag in einem Satz, worum es geht und warum. "
             "Gibt es sie nicht, sag das und hör auf. Dann führe die Person Schritt für Schritt hindurch: ein Schritt pro Nachricht, "
             "warte auf ihre Antwort. Prüf jeden Schritt mit laib (laib_diag, laib_status), statt ihn zu raten. Was die Box ändert, "
-            "schlägst du vor (laib_propose); einen Wunsch (etwas Neues, Arbeit am Code) gibst du mit laib_wish an den Admin weiter. Abhaken tust du sie nicht: "
+            "entscheidet ein Admin in der Inbox; einen Wunsch (etwas Neues, Arbeit am Code) gibst du mit laib_wish an den Admin weiter. Abhaken tust du sie nicht: "
             "das tut Laib, wenn ihr Befund weg ist, oder die Person in Homes.")
 
 
@@ -193,6 +204,45 @@ def _welcomed_now(person):
         return True
 
 
+_asked = {}  # (session, line) -> (the directory's answer, when): admitted, HA tried, on to the model
+# what another plugin consumes at admission (laib-auftrag, laib-werkstatt-sitzung, laib-ablage) or a slash
+# command: Hermes runs every consumer, so this one must not answer, nor ask HA, first
+_THEIRS = re.compile(r"^\s*(/|auftrag(\s+sofort)?\s*[:：]|los\b|werkstatt[- ]?sitzung)|\[laib-ablage:", re.I)
+
+
+def _admit(text, source, platform):
+    """the reply for a message that needs no model (a screen, the help, HA did it), else None"""
+    sender = str((source or {}).get("user_id") or "")
+    line = _message(text)
+    if platform in ("cron", "api_server") or not sender or not line or _THEIRS.search(text or ""):
+        return None
+    answer = _ask(line, sender)
+    if answer is not None and not answer.startswith("WEITER:"):
+        reply = answer[len("TEXT:\n"):] if answer.startswith("TEXT:\n") else _block(answer)
+    else:
+        r = _routing(answer or "")
+        handled = _ha(line) if r.get("WEITER", "-") in ("", "-", "ha") and not r.get("AUFGABE") else None
+        if not handled:
+            with _lock:
+                if len(_asked) > 1000:
+                    _asked.clear()
+                _asked[(sender, line)] = (answer, time.monotonic())
+            return None
+        speech, switched = handled
+        prompt = r.get("PROMPT", "")
+        reply = (prompt + "\n" if "/" in prompt else "") + speech
+        _journal(platform, sender, switched)
+    hello = _greeting(platform, sender)
+    if hello and _welcomed_now(hello[0]):
+        reply = hello[1] + "\n\n" + reply
+    return reply
+
+
+async def on_admitted(text="", source=None, platform="", **_):
+    reply = await asyncio.to_thread(_admit, text, source, platform)
+    return {"action": "handled", "reply": reply} if reply else None
+
+
 def on_pre(session_id=None, turn_id=None, user_message=None, sender_id=None, platform="", **kw):
     hello = _greeting(platform, sender_id)
     if hello:
@@ -210,11 +260,15 @@ def _route(session_id=None, turn_id=None, user_message=None, sender_id=None, pla
     session = sender_id or session_id or ""
     if not line:
         return None
-    answer = _ask(line, session)
+    with _lock:
+        admitted = _asked.pop((session, line), None)
+    if admitted and time.monotonic() - admitted[1] > 600:
+        admitted = None
+    answer = admitted[0] if admitted else _ask(line, session)
     key = turn_id or session_id
     if answer is None or answer.startswith("WEITER:"):
         r = _routing(answer or "")
-        handled = _ha(line) if r.get("WEITER", "-") in ("", "-", "ha") and not r.get("AUFGABE") else None
+        handled = _ha(line) if not admitted and r.get("WEITER", "-") in ("", "-", "ha") and not r.get("AUFGABE") else None
         if handled:
             speech, switched = handled
             prompt = r.get("PROMPT", "") if "/" in r.get("PROMPT", "") else ""
@@ -315,5 +369,6 @@ def _answer(response_text=None, session_id=None, turn_id=None, **_):
 
 
 def register(ctx):
+    ctx.register_hook("post_gateway_admission", on_admitted)
     ctx.register_hook("pre_llm_call", on_pre)
     ctx.register_hook("transform_llm_output", on_output)

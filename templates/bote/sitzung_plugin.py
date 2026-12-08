@@ -23,9 +23,8 @@ loads the conversation) the route starts afresh when
 
 The new session goes through the gateway's own /new funnel
 (`_handle_reset_command` with the text taken out), exactly the path a typed
-„/new“ takes: the old session is ended in state.db, not deleted, so
-`session_search` still finds it (#884), and Hermes' memory (MEMORY.md,
-USER.md) carries over as it does after /new; the transcript does not. A
+„/new“ takes: the old session is ended in state.db, not deleted; the transcript does
+not carry over (Hermes' memory and session_search are off, README "Memory"). A
 slash command is the person's own and is left alone; a turn still running
 is not cut, the next message decides again. The clock is this plugin's own
 session metadata, advanced only by a person's message (Hermes' updated_at

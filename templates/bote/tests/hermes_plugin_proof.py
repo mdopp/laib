@@ -230,6 +230,23 @@ assert quoted.startswith("[Replying to"), quoted
 LINES.clear()
 pre("t6", quoted)
 assert LINES == ["Dir sollte die Nummer bekannt sein"], LINES
+# 2026-12-07 (owner: „20000 sind verdammt viel“): what needs no model, a screen or what HA did, is the reply at
+# admission under Hermes' own consumer hook; the rest goes on, and the directory is not asked twice
+
+
+async def admit(text):
+    return await run_post_admission_hook(types.SimpleNamespace(), MessageEvent(text=text, source=source), source, "proof-key")
+
+
+ASKED.clear()
+LINES.clear()
+assert asyncio.run(admit("Menü")) == (True, "```\nVERZEICHNIS\n\n1 GERÄTE\n\nHOMES>\n```"), "a screen reached the model"
+assert asyncio.run(admit("Bambi an")) == (True, "Eingeschaltet"), "HA's switch reached the model"
+assert asyncio.run(admit("Erzähl mir was")) == (False, None), "a message for the model was consumed"
+assert asyncio.run(admit("Auftrag: ein Rezeptdienst"))[1] != "Eingeschaltet"
+assert [q["text"] for _, q in ASKED] == ["Bambi an", "Erzähl mir was"], ASKED
+pre("t30", "Erzähl mir was")
+assert LINES == ["Menü", "Bambi an", "Erzähl mir was"], LINES
 # #586: Hermes' notice to the owner about a dropped sender is Laib's text (pre-start's locales overlay)
 from gateway.run_inbound_unauthorized import unauthorized_owner_hint  # noqa: E402
 hint = unauthorized_owner_hint("signal", "+4900000002", "Anna", hermes_home="/opt/data")

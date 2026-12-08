@@ -1,0 +1,2103 @@
+{
+ "automat": [
+  {
+   "description": "Entitäten von Home Assistant: id, Name, Zustand. Filter: domain (light, switch, media_player, binary_sensor, person …) und/oder suche (Teil des Namens oder der id).",
+   "inputSchema": {
+    "properties": {
+     "domain": {
+      "type": "string"
+     },
+     "suche": {
+      "type": "string"
+     }
+    },
+    "required": null,
+    "type": "object"
+   },
+   "name": "entitaeten"
+  },
+  {
+   "description": "Alle Automationen: id, Name, an/aus, zuletzt ausgelöst.",
+   "inputSchema": {
+    "properties": {},
+    "required": null,
+    "type": "object"
+   },
+   "name": "automationen"
+  },
+  {
+   "description": "Eine Automation als YAML (id aus `automationen`).",
+   "inputSchema": {
+    "properties": {
+     "id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   },
+   "name": "automation_lesen"
+  },
+  {
+   "description": "Automation anlegen oder ersetzen. yaml: alias, description, trigger(s), condition(s), action(s) wie in HAs Automations-YAML. Erst zeigen und bestätigen lassen; HA lädt sofort neu. Auslöser vom Telefon: siehe tags.",
+   "inputSchema": {
+    "properties": {
+     "id": {
+      "description": "Slug, z.B. flur_licht_aus; leer = aus dem alias gebildet",
+      "type": "string"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "yaml"
+    ],
+    "type": "object"
+   },
+   "name": "automation_schreiben"
+  },
+  {
+   "description": "Automation löschen (id). Wird erst mit dem Code ausgeführt, den diese Antwort nennt; die alte Automation bleibt zum Wiederherstellen aufgehoben.",
+   "inputSchema": {
+    "properties": {
+     "id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   },
+   "name": "automation_loeschen"
+  },
+  {
+   "description": "Führt eine vorgemerkte Änderung aus: der vierstellige Code aus der Antwort von automation_schreiben oder automation_loeschen, wie die Person ihn genannt hat. Nie mit einem Code aufrufen, den die Person nicht selbst gesagt hat.",
+   "inputSchema": {
+    "properties": {
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "code"
+    ],
+    "type": "object"
+   },
+   "name": "automation_bestaetigen"
+  },
+  {
+   "description": "Holt eine gelöschte Automation zurück (id).",
+   "inputSchema": {
+    "properties": {
+     "id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   },
+   "name": "automation_wiederherstellen"
+  },
+  {
+   "description": "Automation an- oder ausschalten (entity_id automation.<id>, an: true/false).",
+   "inputSchema": {
+    "properties": {
+     "an": {
+      "type": "boolean"
+     },
+     "id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "an"
+    ],
+    "type": "object"
+   },
+   "name": "automation_schalten"
+  },
+  {
+   "description": "Die NFC-Tags aus Home Assistants Tag-Liste: id · Name (benannt in der Homes-App). Die Homes-App meldet das Telefon als HA-Ereignisse, person ist der Homes-Login: ein berührter NFC-Tag ist tag_scanned {tag_id, person}, Laden ist homes_laden {person, zustand: an|aus, ladeart: kabellos|kabel|usb|\"\"}. „Wenn ich den Tag ‚Bürotür‘ berühre“ ist trigger: tag mit der tag_id aus tags; gilt es nur für eine Person, trigger: event, event_type: tag_scanned, event_data {tag_id, person}. „Wenn mein Telefon auf den Stand kommt“ ist trigger: event, event_type: homes_laden, event_data {person, zustand: an, ladeart: kabellos}; Uhrzeit, Wochentag, wer zu Hause ist, sind HAs eigene conditions.",
+   "inputSchema": {
+    "properties": {},
+    "required": null,
+    "type": "object"
+   },
+   "name": "tags"
+  },
+  {
+   "description": "Verwirft eine vorgemerkte Änderung (code), ohne sie auszuführen.",
+   "inputSchema": {
+    "properties": {
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "code"
+    ],
+    "type": "object"
+   },
+   "name": "automation_verwerfen"
+  }
+ ],
+ "frage": [
+  {
+   "description": "Beantwortet eine Sachfrage mit einer Websuche (SearXNG) und fasst die Treffer mit Quellen zusammen.",
+   "inputSchema": {
+    "properties": {
+     "frage": {
+      "description": "die Frage, z. B. „was ist ein Kolibri?“",
+      "type": "string"
+     }
+    },
+    "required": [
+     "frage"
+    ],
+    "type": "object"
+   },
+   "name": "frage"
+  }
+ ],
+ "ha": [
+  {
+   "description": "Broadcasts a message through the home on voice assistants. Give an area or a floor to broadcast only there.",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "description": "Name of the area to broadcast in",
+      "type": "string"
+     },
+     "floor": {
+      "description": "Name of the floor to broadcast on",
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "message"
+    ],
+    "type": "object"
+   },
+   "name": "assist_satellite__broadcast"
+  },
+  {
+   "description": "Provides real-time information about the CURRENT state, value, or mode of devices, sensors, entities, or areas. Use this tool for: 1. Answering questions about current conditions (e.g., 'Is the light on?'). 2. As the first step in conditional actions (e.g., 'If the weather is rainy, turn off sprinklers' requires checking the weather first). You may filter for devices by name, domain, and area, including combining those filters. Prefer filtering by domain when searching for multiple devices of the same type.",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "description": "Filter entities by area name or alias (case-insensitive).",
+      "type": "string"
+     },
+     "domain": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       }
+      ],
+      "description": "Filter entities by domain (e.g. 'light', 'sensor'). Accepts a single domain or a list."
+     },
+     "name": {
+      "description": "Filter entities by name or alias (case-insensitive). Without an exact match, returns the entities whose name, alias or entity ID contains it.",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "homeassistant__GetLiveContext"
+  },
+  {
+   "description": "Turns on/opens/presses a device or entity. For locks, this performs a 'lock' action. Use for requests like 'turn on', 'activate', 'enable', or 'lock'.",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     },
+     "device_class": {
+      "items": {
+       "enum": [
+        "identify",
+        "restart",
+        "update",
+        "awning",
+        "blind",
+        "curtain",
+        "damper",
+        "door",
+        "garage",
+        "gate",
+        "shade",
+        "shutter",
+        "window",
+        "tv",
+        "speaker",
+        "receiver",
+        "projector",
+        "outlet",
+        "switch",
+        "water",
+        "gas"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "domain": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "floor": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "intent__HassTurnOn"
+  },
+  {
+   "description": "Turns off/closes a device or entity. For locks, this performs an 'unlock' action. Use for requests like 'turn off', 'deactivate', 'disable', or 'unlock'.",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     },
+     "device_class": {
+      "items": {
+       "enum": [
+        "identify",
+        "restart",
+        "update",
+        "awning",
+        "blind",
+        "curtain",
+        "damper",
+        "door",
+        "garage",
+        "gate",
+        "shade",
+        "shutter",
+        "window",
+        "tv",
+        "speaker",
+        "receiver",
+        "projector",
+        "outlet",
+        "switch",
+        "water",
+        "gas"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "domain": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "floor": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "intent__HassTurnOff"
+  },
+  {
+   "description": "Sets the position of a device or entity",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     },
+     "device_class": {
+      "items": {
+       "enum": [
+        "awning",
+        "blind",
+        "curtain",
+        "damper",
+        "door",
+        "garage",
+        "gate",
+        "shade",
+        "shutter",
+        "window",
+        "water",
+        "gas"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "domain": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "floor": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "position": {
+      "allOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+       }
+      ]
+     }
+    },
+    "required": [
+     "position"
+    ],
+    "type": "object"
+   },
+   "name": "intent__HassSetPosition"
+  },
+  {
+   "description": "Stops a moving device or entity",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     },
+     "device_class": {
+      "items": {
+       "enum": [
+        "awning",
+        "blind",
+        "curtain",
+        "damper",
+        "door",
+        "garage",
+        "gate",
+        "shade",
+        "shutter",
+        "window",
+        "water",
+        "gas"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "domain": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "floor": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "intent__HassStopMoving"
+  },
+  {
+   "description": "Cancels all timers",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "intent__HassCancelAllTimers"
+  },
+  {
+   "description": "Execute Home Assistant LaibRadio intent",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     },
+     "device_class": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "domain": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "floor": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "intent_script__LaibRadio"
+  },
+  {
+   "description": "Execute Home Assistant LaibMusik intent",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     },
+     "device_class": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "domain": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "floor": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "intent_script__LaibMusik"
+  },
+  {
+   "description": "Execute Home Assistant LaibPodcast intent",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     },
+     "device_class": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "domain": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "floor": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "intent_script__LaibPodcast"
+  },
+  {
+   "description": "Execute Home Assistant LaibLautstaerke intent",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     },
+     "device_class": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "domain": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "floor": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "intent_script__LaibLautstaerke"
+  },
+  {
+   "description": "Sets the brightness percentage or color of a light",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     },
+     "brightness": {
+      "description": "The brightness percentage of the light between 0 and 100, where 0 is off and 100 is fully lit",
+      "maximum": 100,
+      "minimum": 0,
+      "type": "integer"
+     },
+     "color": {
+      "type": "string"
+     },
+     "domain": {
+      "items": {
+       "enum": [
+        "light"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "floor": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "temperature": {
+      "minimum": 0,
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "name": "light__HassLightSet"
+  },
+  {
+   "description": "Provides the current date and time.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "llm__GetDateTime"
+  },
+  {
+   "description": "Resumes a media player",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     },
+     "device_class": {
+      "items": {
+       "enum": [
+        "tv",
+        "speaker",
+        "receiver",
+        "projector"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "domain": {
+      "items": {
+       "enum": [
+        "media_player"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "floor": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "media_player__HassMediaUnpause"
+  },
+  {
+   "description": "Pauses a media player",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     },
+     "device_class": {
+      "items": {
+       "enum": [
+        "tv",
+        "speaker",
+        "receiver",
+        "projector"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "domain": {
+      "items": {
+       "enum": [
+        "media_player"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "floor": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "media_player__HassMediaPause"
+  },
+  {
+   "description": "Skips a media player to the next item",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     },
+     "device_class": {
+      "items": {
+       "enum": [
+        "tv",
+        "speaker",
+        "receiver",
+        "projector"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "domain": {
+      "items": {
+       "enum": [
+        "media_player"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "floor": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "media_player__HassMediaNext"
+  },
+  {
+   "description": "Replays the previous item for a media player",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     },
+     "device_class": {
+      "items": {
+       "enum": [
+        "tv",
+        "speaker",
+        "receiver",
+        "projector"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "domain": {
+      "items": {
+       "enum": [
+        "media_player"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "floor": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "media_player__HassMediaPrevious"
+  },
+  {
+   "description": "Sets the volume percentage of a media player",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     },
+     "device_class": {
+      "items": {
+       "enum": [
+        "tv",
+        "speaker",
+        "receiver",
+        "projector"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "domain": {
+      "items": {
+       "enum": [
+        "media_player"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "floor": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "volume_level": {
+      "description": "The volume percentage of the media player",
+      "maximum": 100,
+      "minimum": 0,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "volume_level"
+    ],
+    "type": "object"
+   },
+   "name": "media_player__HassSetVolume"
+  },
+  {
+   "description": "Increases or decreases the volume of a media player",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     },
+     "floor": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "volume_step": {
+      "anyOf": [
+       {
+        "enum": [
+         "up",
+         "down"
+        ],
+        "type": "string"
+       },
+       {
+        "maximum": 100,
+        "minimum": -100,
+        "type": "integer"
+       }
+      ]
+     }
+    },
+    "required": [
+     "volume_step"
+    ],
+    "type": "object"
+   },
+   "name": "media_player__HassSetVolumeRelative"
+  },
+  {
+   "description": "Mutes a media player",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     },
+     "device_class": {
+      "items": {
+       "enum": [
+        "tv",
+        "speaker",
+        "receiver",
+        "projector"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "domain": {
+      "items": {
+       "enum": [
+        "media_player"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "floor": {
+      "type": "string"
+     },
+     "is_volume_muted": {
+      "description": "Whether the media player should be muted or unmuted"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "media_player__HassMediaPlayerMute"
+  },
+  {
+   "description": "Unmutes a media player",
+   "inputSchema": {
+    "properties": {
+     "area": {
+      "type": "string"
+     },
+     "device_class": {
+      "items": {
+       "enum": [
+        "tv",
+        "speaker",
+        "receiver",
+        "projector"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "domain": {
+      "items": {
+       "enum": [
+        "media_player"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "floor": {
+      "type": "string"
+     },
+     "is_volume_muted": {
+      "description": "Whether the media player should be muted or unmuted"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "media_player__HassMediaPlayerUnmute"
+  },
+  {
+   "description": "Searches a media player for media. Can also search inside a result of an earlier search, such as an artist or an album.",
+   "inputSchema": {
+    "properties": {
+     "player_area": {
+      "type": "string"
+     },
+     "player_floor": {
+      "type": "string"
+     },
+     "player_name": {
+      "type": "string"
+     },
+     "search_query": {
+      "description": "What to search for, such as a song, artist or album",
+      "type": "string"
+     },
+     "within_media_content_id": {
+      "description": "The media_content_id of a result to search inside, such as an artist. Copy it from that result.",
+      "type": "string"
+     },
+     "within_media_content_type": {
+      "description": "The media_content_type of the result to search inside. Copy it from that result.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "search_query"
+    ],
+    "type": "object"
+   },
+   "name": "media_player__search_media"
+  },
+  {
+   "description": "Plays a media item that the search media tool returned, or a URL. For a search result, pass the same player_name, player_area and player_floor as the search.",
+   "inputSchema": {
+    "properties": {
+     "media_content_id": {
+      "description": "The media_content_id of the search result, or a URL",
+      "type": "string"
+     },
+     "media_content_type": {
+      "description": "The media_content_type of the search result. Use music to play an audio URL.",
+      "type": "string"
+     },
+     "player_area": {
+      "type": "string"
+     },
+     "player_floor": {
+      "type": "string"
+     },
+     "player_name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "media_content_id",
+     "media_content_type"
+    ],
+    "type": "object"
+   },
+   "name": "media_player__play_media"
+  },
+  {
+   "description": "Query a to-do list to find out what items are on it. Use this to answer questions like 'What's on my task list?' or 'Read my grocery list'. Filters items by status (needs_action, completed, all).",
+   "inputSchema": {
+    "properties": {
+     "status": {
+      "default": "needs_action",
+      "description": "Filter returned items by status, by default returns incomplete items",
+      "enum": [
+       "needs_action",
+       "completed",
+       "all"
+      ],
+      "type": "string"
+     },
+     "todo_list": {
+      "enum": [
+       "liste-1",
+       "liste-2"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "todo_list"
+    ],
+    "type": "object"
+   },
+   "name": "todo__get_items"
+  },
+  {
+   "description": "Add item to a todo list",
+   "inputSchema": {
+    "properties": {
+     "item": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "item",
+     "name"
+    ],
+    "type": "object"
+   },
+   "name": "todo__HassListAddItem"
+  },
+  {
+   "description": "Complete item on a todo list",
+   "inputSchema": {
+    "properties": {
+     "item": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "item",
+     "name"
+    ],
+    "type": "object"
+   },
+   "name": "todo__HassListCompleteItem"
+  },
+  {
+   "description": "Remove one or more items from a todo list",
+   "inputSchema": {
+    "properties": {
+     "item": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "item",
+     "name"
+    ],
+    "type": "object"
+   },
+   "name": "todo__HassListRemoveItem"
+  }
+ ],
+ "haushalt": [
+  {
+   "description": "Termine aus dem Haushalts-Kalender in einem Zeitraum. Ohne bis: nur der Tag von von.",
+   "inputSchema": {
+    "properties": {
+     "bis": {
+      "description": "Ende des Zeitraums (ausschließlich): JJJJ-MM-TT (ganzer Tag) oder JJJJ-MM-TTTHH:MM, Ortszeit",
+      "type": "string"
+     },
+     "von": {
+      "description": "Beginn des Zeitraums: JJJJ-MM-TT (ganzer Tag) oder JJJJ-MM-TTTHH:MM, Ortszeit",
+      "type": "string"
+     }
+    },
+    "required": [
+     "von"
+    ],
+    "type": "object"
+   },
+   "name": "termine"
+  },
+  {
+   "description": "Legt einen Termin im Haushalts-Kalender an. Ohne ende: eine Stunde, bei einem Datum ohne Uhrzeit der ganze Tag.",
+   "inputSchema": {
+    "properties": {
+     "beginn": {
+      "description": "JJJJ-MM-TT (ganzer Tag) oder JJJJ-MM-TTTHH:MM, Ortszeit",
+      "type": "string"
+     },
+     "ende": {
+      "description": "optional: JJJJ-MM-TT (ganzer Tag) oder JJJJ-MM-TTTHH:MM, Ortszeit",
+      "type": "string"
+     },
+     "ort": {
+      "description": "optional: wo",
+      "type": "string"
+     },
+     "titel": {
+      "description": "Worum es geht",
+      "type": "string"
+     }
+    },
+    "required": [
+     "titel",
+     "beginn"
+    ],
+    "type": "object"
+   },
+   "name": "termin_anlegen"
+  },
+  {
+   "description": "Offene Erinnerungen (Aufgaben) aus dem Haushalts-Kalender, die nächste zuerst.",
+   "inputSchema": {
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "name": "erinnerungen"
+  },
+  {
+   "description": "Legt eine Erinnerung an: eine Aufgabe im Haushalts-Kalender, die das Telefon zum Zeitpunkt meldet.",
+   "inputSchema": {
+    "properties": {
+     "text": {
+      "description": "Woran erinnert werden soll",
+      "type": "string"
+     },
+     "wann": {
+      "description": "JJJJ-MM-TT (ganzer Tag) oder JJJJ-MM-TTTHH:MM, Ortszeit; ein Datum ohne Uhrzeit meint 9:00",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text",
+     "wann"
+    ],
+    "type": "object"
+   },
+   "name": "erinnerung_anlegen"
+  },
+  {
+   "description": "Sucht in den Notizen der Familie (Titel und Text, Groß-/Kleinschreibung egal) und zeigt Titel und erste Zeilen.",
+   "inputSchema": {
+    "properties": {
+     "text": {
+      "description": "Wonach gesucht wird",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "type": "object"
+   },
+   "name": "notizen_suchen"
+  },
+  {
+   "description": "Liest eine Notiz ganz, nach Titel oder Dateiname (wie notizen_suchen ihn zeigt).",
+   "inputSchema": {
+    "properties": {
+     "titel": {
+      "description": "Titel oder Dateiname der Notiz",
+      "type": "string"
+     }
+    },
+    "required": [
+     "titel"
+    ],
+    "type": "object"
+   },
+   "name": "notiz_lesen"
+  },
+  {
+   "description": "Merkt sich eine Webseite als Notiz, wenn jemand einen Link schickt: ein Rezept mit Portionen, Zutaten und Zubereitung, eine Album-Rezension mit Band, Wertung und Kern, eine Reise mit Ort, Anbieter und Preis, sonst den Kern der Seite; der Link bleibt dabei, Art und Tags werden gesetzt. Einen Link merkt es sich nur einmal. Ein Lied oder Album (YouTube-Musikvideo, Spotify) kommt stattdessen auf die Musik-Wunschliste des Haushalts, außer es ist schon in der eigenen Musik; ein Podcast wird für die Person abonniert. Sag danach kurz, was geschah.",
+   "inputSchema": {
+    "properties": {
+     "hinweis": {
+      "description": "Was die Person dazu schrieb; #wörter darin werden Tags",
+      "type": "string"
+     },
+     "link": {
+      "description": "Die Adresse der Seite, https://…",
+      "type": "string"
+     },
+     "person": {
+      "description": "Wer den Link schickt: der Benutzername der Person; für die Musik-Wunschliste",
+      "type": "string"
+     }
+    },
+    "required": [
+     "link"
+    ],
+    "type": "object"
+   },
+   "name": "notiz_aus_link"
+  },
+  {
+   "description": "Listet die Notizen, die alle genannten Tags tragen (z. B. kochen oder reisen, sommer-2027), die neuesten zuerst, mit Art und Tags; ohne Tag die vorhandenen Tags mit ihrer Anzahl.",
+   "inputSchema": {
+    "properties": {
+     "tags": {
+      "description": "Tags, mit Komma getrennt; leer: welche Tags es gibt",
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "notizen_mit_tag"
+  },
+  {
+   "description": "Legt eine neue Notiz als Markdown-Datei im Notizen-Ordner der Familie an; überschreibt nie eine bestehende. Art und Tags machen sie wiederfindbar (haus#116).",
+   "inputSchema": {
+    "properties": {
+     "art": {
+      "description": "Was für eine Notiz: rezept, album, reise, liste; sonst notiz",
+      "enum": [
+       "notiz",
+       "rezept",
+       "album",
+       "reise",
+       "liste"
+      ],
+      "type": "string"
+     },
+     "tags": {
+      "description": "Tags, mit Komma getrennt, z. B. kochen, vegetarisch",
+      "type": "string"
+     },
+     "text": {
+      "description": "Inhalt, Markdown erlaubt",
+      "type": "string"
+     },
+     "titel": {
+      "description": "Titel der Notiz",
+      "type": "string"
+     }
+    },
+    "required": [
+     "titel",
+     "text"
+    ],
+    "type": "object"
+   },
+   "name": "notiz_anlegen"
+  },
+  {
+   "description": "Findet Notizen und Dokumente der Familie (Briefe, Rechnungen, Verträge aus Paperless) nach ihrer Bedeutung, auch wenn andere Wörter darin stehen („wann kommt der Schornsteinfeger“ findet die Notiz zum Kaminkehrer, „bis wann läuft die Autoversicherung“ den Vertrag). Zeigt bei Notizen Titel, Dateiname, eine passende Stelle und ihre Seite, bei Dokumenten Titel, Datum, Absender, eine passende Stelle und ihre Seite.",
+   "inputSchema": {
+    "properties": {
+     "text": {
+      "description": "Wonach gesucht wird, in eigenen Worten",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "type": "object"
+   },
+   "name": "notizen_finden"
+  },
+  {
+   "description": "Abonniert einen Podcast für die Person, die ihn schickt: ein Link von Apple Podcasts, der Website des Podcasts, die Feed-Adresse oder ein Spotify-Link (dann über den Namen). Die Box lädt immer die letzten 3 Folgen, und die Person bekommt bei jeder neuen Folge Bescheid. Sag danach kurz, was abonniert wurde.",
+   "inputSchema": {
+    "properties": {
+     "link": {
+      "description": "Der Link zum Podcast",
+      "type": "string"
+     },
+     "person": {
+      "description": "Wer den Podcast will: der Benutzername der Person, die schreibt",
+      "type": "string"
+     }
+    },
+    "required": [
+     "link",
+     "person"
+    ],
+    "type": "object"
+   },
+   "name": "podcast_abonnieren"
+  },
+  {
+   "description": "Schreibt auf eine Liste, ohne Angabe die gemeinsame Einkaufsliste des Haushalts: einzelne Dinge („Milch, 500 g Mehl“) und/oder die Zutaten gemerkter Rezepte, auf eine Zahl Portionen umgerechnet („Lasagne und Curry für 4“: rezepte „Lasagne, Curry“, portionen „4“). „Auf meine Liste“: liste „meine“; eine benannte Liste („Baumarkt“) mit ihrem Namen. Gleiches wird zusammengezählt. Sag danach kurz, was jetzt auf der Liste steht.",
+   "inputSchema": {
+    "properties": {
+     "dinge": {
+      "description": "Was auf die Liste soll, durch Komma getrennt, mit Menge wenn gesagt; leer, wenn nur Rezepte",
+      "type": "string"
+     },
+     "liste": {
+      "description": "Welche Liste: leer für die Einkaufsliste des Haushalts, „meine“ für die eigene der Person, sonst der Name der Liste",
+      "type": "string"
+     },
+     "person": {
+      "description": "Wer schreibt: der Benutzername der Person; nötig für „meine“",
+      "type": "string"
+     },
+     "portionen": {
+      "description": "Für wie viele Portionen die Rezepte gerechnet werden, als Zahl; leer: wie im Rezept",
+      "type": "string"
+     },
+     "rezepte": {
+      "description": "Namen gemerkter Rezepte, durch Komma getrennt; leer, wenn keine",
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "einkaufsliste_dazu"
+  },
+  {
+   "description": "Liest eine Liste, ohne Angabe die gemeinsame Einkaufsliste des Haushalts: was noch fehlt, und wofür (welches Rezept).",
+   "inputSchema": {
+    "properties": {
+     "liste": {
+      "description": "Welche Liste: leer für die Einkaufsliste, „meine“ für die eigene der Person, sonst ihr Name",
+      "type": "string"
+     },
+     "person": {
+      "description": "Wer fragt: der Benutzername der Person; nötig für „meine“",
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "einkaufsliste"
+  },
+  {
+   "description": "Sucht in den Haushalts-Kontakten nach Name, Telefonnummer oder E-Mail und zeigt Telefon, E-Mail und Geburtstag.",
+   "inputSchema": {
+    "properties": {
+     "text": {
+      "description": "Name, Teil einer Nummer oder E-Mail-Adresse",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "type": "object"
+   },
+   "name": "kontakte_suchen"
+  },
+  {
+   "description": "Zeigt einen Haushalts-Kontakt ganz: alle Nummern und E-Mail-Adressen, Geburtstag, Anschrift und einen Link zu seiner Seite. Passen mehrere, nennt die Antwort sie mit ihrer Kennung; dann mit dem ganzen Namen oder der Kennung noch einmal fragen.",
+   "inputSchema": {
+    "properties": {
+     "kontakt": {
+      "description": "Name (ganz oder ein Teil), Nummer, E-Mail-Adresse oder die Kennung des Kontakts",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kontakt"
+    ],
+    "type": "object"
+   },
+   "name": "kontakt_lesen"
+  },
+  {
+   "description": "Legt einen Haushalts-Kontakt an, den die Telefone synchronisieren; ändert nie einen bestehenden. Die Nummer wird als +49 541 564890 geschrieben.",
+   "inputSchema": {
+    "properties": {
+     "email": {
+      "description": "optional: E-Mail-Adresse",
+      "type": "string"
+     },
+     "geburtstag": {
+      "description": "optional: JJJJ-MM-TT, oder --MM-TT ohne Jahr",
+      "type": "string"
+     },
+     "name": {
+      "description": "Der ganze Name, wie er im Adressbuch stehen soll",
+      "type": "string"
+     },
+     "telefon": {
+      "description": "optional: Telefonnummer, z. B. +49 170 1234567",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   },
+   "name": "kontakt_anlegen"
+  },
+  {
+   "description": "Trägt eine Firma aus einem Dokument in die Haushalts-Kontakte ein (haus#163), mit Ansprechperson, Telefon, E-Mail, IBAN (mit Bank und Kontoinhaber) und Anschrift: legt sie an (Kategorie Firma) oder füllt nur leere Werte nach; gefunden wird sie über den Namen (ORG/FN), sonst die E-Mail, sonst die IBAN. Ein Wert, der da ist, wird nie geändert; eine andere IBAN wird nie geschrieben, sondern als abweichend gemeldet. Kontakte ohne Kategorie Firma ergänzt es nicht. Die Antwort: eine Zeile auf Deutsch, dann eine Zeile JSON mit status und felder (angelegt, ergaenzt, vorhanden, abweichend, abgelehnt).",
+   "inputSchema": {
+    "properties": {
+     "anschrift": {
+      "description": "optional: die Postanschrift der Firma",
+      "properties": {
+       "land": {
+        "description": "optional: Land, z. B. DE (ohne Angabe DE)",
+        "type": "string"
+       },
+       "ort": {
+        "description": "Ort",
+        "type": "string"
+       },
+       "plz": {
+        "description": "Postleitzahl; in Deutschland fünf Ziffern",
+        "type": "string"
+       },
+       "strasse": {
+        "description": "Straße und Hausnummer",
+        "type": "string"
+       }
+      },
+      "required": [
+       "strasse",
+       "plz",
+       "ort"
+      ],
+      "type": "object"
+     },
+     "ansprechpartner": {
+      "description": "optional: die Ansprechperson",
+      "type": "string"
+     },
+     "bank": {
+      "description": "optional: der Name der Bank zur IBAN, wie er im Dokument steht",
+      "type": "string"
+     },
+     "email": {
+      "description": "optional: E-Mail-Adresse",
+      "type": "string"
+     },
+     "firma": {
+      "description": "Der Name der Firma, wie er im Dokument steht",
+      "type": "string"
+     },
+     "iban": {
+      "description": "optional: IBAN, mit oder ohne Leerzeichen",
+      "type": "string"
+     },
+     "kontoinhaber": {
+      "description": "optional: der Kontoinhaber zur IBAN, wie er im Dokument steht",
+      "type": "string"
+     },
+     "telefon": {
+      "description": "optional: Telefonnummer",
+      "type": "string"
+     }
+    },
+    "required": [
+     "firma"
+    ],
+    "type": "object"
+   },
+   "name": "kontakt_ergaenzen"
+  },
+  {
+   "description": "Listet alle Firmenkontakte (Kategorie Firma) des Haushalts ganz, zum Aufräumen von Doppelten: eine Zeile auf Deutsch, dann eine Zeile JSON mit kontakte (kennung, name, telefon, email, iban, anschrift, notiz, von_hand) und teilweise.",
+   "inputSchema": {
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "name": "firmenkontakte"
+  },
+  {
+   "description": "Listet die Firmen aus den eigenen Handy-Kontakten des Besitzers des Immich-Schlüssels (nur sein Buch, nur Firmen, ohne Notizen), für Dokumente: eine Zeile auf Deutsch, dann eine Zeile JSON mit kontakte (kennung, name, org, telefon, email, iban, anschrift).",
+   "inputSchema": {
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "name": "handy_firmen"
+  },
+  {
+   "description": "Entfernt einen Firmenkontakt, den Homes aus einem Dokument angelegt hat und den seither niemand bearbeitet hat; vorher seine Werte mit kontakt_ergaenzen in den bleibenden Kontakt übernehmen. Andere Kontakte entfernt es nie.",
+   "inputSchema": {
+    "properties": {
+     "kennung": {
+      "description": "Die Kennung des Kontakts, wie firmenkontakte sie nennt",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kennung"
+    ],
+    "type": "object"
+   },
+   "name": "kontakt_entfernen"
+  },
+  {
+   "description": "Schreibt alle Nummern der Haushalts-Kontakte einheitlich (+49 541 564890), auch in von Hand bearbeiteten; die Art (Handy, Arbeit, Fax) bleibt. Ohne apply nur ein Probelauf: die Liste „Name: alt → neu“. Eine Nummer, die nicht eindeutig lesbar ist, bleibt und steht unter „Unklar“.",
+   "inputSchema": {
+    "properties": {
+     "apply": {
+      "description": "true schreibt; ohne: nur zeigen, was sich ändern würde",
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "telefon_vereinheitlichen"
+  },
+  {
+   "description": "Sucht in den Dokumenten der Familie (Paperless, Volltext) und zeigt Datum, Absender, Titel, Schlagworte und einen Link; nur lesen.",
+   "inputSchema": {
+    "properties": {
+     "text": {
+      "description": "Wonach gesucht wird, z. B. Rechnung Stadtwerke",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "type": "object"
+   },
+   "name": "dokumente_suchen"
+  },
+  {
+   "description": "Beantwortet Fragen zu Verträgen, Versicherungen und Bescheiden der Familie aus den Vertragsdaten in Paperless (Anbieter, Vertragsnummer, Laufzeit, Kündigungsfrist, nächster Kündigungstermin, bis wann gekündigt werden muss, Betrag), immer mit dem Dokument und seinem Link. Bei Fragen wie „Wann läuft die Kfz-Versicherung aus?“ oder „Bis wann muss ich den Stromvertrag kündigen?“ dieses Werkzeug zuerst nutzen, vor dokumente_suchen. Sag, wenn ein Wert unsicher ist.",
+   "inputSchema": {
+    "properties": {
+     "frage": {
+      "description": "Die Frage, wie die Person sie stellte",
+      "type": "string"
+     }
+    },
+    "required": [
+     "frage"
+    ],
+    "type": "object"
+   },
+   "name": "vertraege_finden"
+  }
+ ],
+ "laib": [
+  {
+   "description": "[service] [--fresh]: one line per service; first line is the readiness state (tier read)",
+   "inputSchema": {
+    "properties": {
+     "fresh": {
+      "description": "neu messen statt des Stands unter 30 s (at)",
+      "type": "boolean"
+     },
+     "service": {
+      "description": "nur dieser Dienst; leer = die ganze Box",
+      "enum": [
+       "abstimmung",
+       "adguard",
+       "archiv-mdopp",
+       "audiobookshelf",
+       "auth",
+       "beets",
+       "bote",
+       "caddy",
+       "druck",
+       "file-share",
+       "frage",
+       "home-assistant",
+       "homes",
+       "immich",
+       "immich-public-proxy",
+       "kalender",
+       "llama",
+       "media",
+       "mosquitto",
+       "music-assistant",
+       "paperless",
+       "radicale",
+       "reitti",
+       "scan",
+       "stimme",
+       "usage-metrics",
+       "vaultwarden",
+       "werkstatt"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "laib_status"
+  },
+  {
+   "description": "findings with severity and a fix verb each: units, health, drift, disk (tier read)",
+   "inputSchema": {
+    "properties": {
+     "service": {
+      "description": "nur dieser Dienst; leer = die ganze Box",
+      "enum": [
+       "abstimmung",
+       "adguard",
+       "archiv-mdopp",
+       "audiobookshelf",
+       "auth",
+       "beets",
+       "bote",
+       "caddy",
+       "druck",
+       "file-share",
+       "frage",
+       "home-assistant",
+       "homes",
+       "immich",
+       "immich-public-proxy",
+       "kalender",
+       "llama",
+       "media",
+       "mosquitto",
+       "music-assistant",
+       "paperless",
+       "radicale",
+       "reitti",
+       "scan",
+       "stimme",
+       "usage-metrics",
+       "vaultwarden",
+       "werkstatt"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "laib_diag"
+  },
+  {
+   "description": "<service> \"<was ich weiß>\": context bundle + red journal line for the next hand (tier propose)",
+   "inputSchema": {
+    "properties": {
+     "service": {
+      "description": "der Dienst",
+      "enum": [
+       "abstimmung",
+       "adguard",
+       "archiv-mdopp",
+       "audiobookshelf",
+       "auth",
+       "beets",
+       "bote",
+       "caddy",
+       "druck",
+       "file-share",
+       "frage",
+       "home-assistant",
+       "homes",
+       "immich",
+       "immich-public-proxy",
+       "kalender",
+       "llama",
+       "media",
+       "mosquitto",
+       "music-assistant",
+       "paperless",
+       "radicale",
+       "reitti",
+       "scan",
+       "stimme",
+       "usage-metrics",
+       "vaultwarden",
+       "werkstatt"
+      ],
+      "type": "string"
+     },
+     "summary": {
+      "description": "was du weißt, ein bis drei Sätze",
+      "type": "string"
+     }
+    },
+    "required": [
+     "service",
+     "summary"
+    ],
+    "type": "object"
+   },
+   "name": "laib_escalate"
+  },
+  {
+   "description": "[--kind report|incident|watch] [--karten N,M] \"<text>\": what a hand concluded; report is the morning report; --karten: on a red run's cards and their follow-ups, as its cause (tier propose)",
+   "inputSchema": {
+    "properties": {
+     "karten": {
+      "description": "nur nach einem roten Durchgang: seine Karten und ihre Folgekarten, z. B. 542,547; der Text steht dort als Ursache",
+      "type": "string"
+     },
+     "kind": {
+      "description": "incident nach Reparatur oder Eskalation, watch wenn alles in Ordnung war, report für den Morgenbericht",
+      "enum": [
+       "watch",
+       "incident",
+       "report"
+      ],
+      "type": "string"
+     },
+     "text": {
+      "description": "deutsch, drei bis fünf Sätze, Fakten mit Uhrzeit, rot zuerst",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "text"
+    ],
+    "type": "object"
+   },
+   "name": "laib_note"
+  },
+  {
+   "description": "[--von <login>] \"<was das Haus braucht>\": the intake — a GitHub issue with the wunsch label (box.yml intake), kept in the journal without one; laib-haushalt files it behind the door (#797); the Bote's goes to the admin as a Box-Aufgabe „Wunsch aus dem Boten: …“ with who asked (--von), never a ticket (#883); the Operator's waits for the admin as a proposal | --modul <name> [--von <login>] \"<Titel>\": Homes' wish for one of its modules, a Box-Aufgabe „Anfrage aus Homes: …“ with weg /module/<name>, one while one is open (#1038) | stand <modul>=<backend> …: where each module's latest wish stands, as JSON: angefordert, wartet, abgelehnt, eingerichtet or umgesetzt (#1038) | list [--alle] | status [<id> offen|erledigt|verworfen \"<grund>\"] (else one per line on stdin): an approved wish's status in its file, wishes/<id>.md, one commit and one journal line each (ops, claude, humans; #978) (tier propose)",
+   "inputSchema": {
+    "properties": {
+     "better": {
+      "description": "was besser wird: die Wartung, der Komfort der Familie oder beides",
+      "enum": [
+       "wartung",
+       "familie",
+       "beides"
+      ],
+      "type": "string"
+     },
+     "modul": {
+      "description": "nur Homes: das Modul, das sich jemand wünscht, z. B. standort (#1038)",
+      "type": "string"
+     },
+     "saw": {
+      "description": "was du gesehen hast, mit Zahlen",
+      "type": "string"
+     },
+     "stand": {
+      "description": "statt eines Wunsches: wo die Wünsche dieser Module stehen, modul=backend mit Leerzeichen getrennt, z. B. standort=reitti werkstatt= (#1038)",
+      "type": "string"
+     },
+     "text": {
+      "description": "der Vorschlag, ein bis zwei Sätze; mit modul der Titel des Moduls; Pflicht, außer mit stand",
+      "type": "string"
+     },
+     "von": {
+      "description": "nur der Bote und Homes: der Login der Person, die sich das wünscht; ihr Wunsch geht als Box-Aufgabe an den Admin",
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "laib_wish"
+  },
+  {
+   "description": "show journal entries (--since 24h) [--limit n] [--verb v] [--kind report|incident|watch]: newest n, filtered (tier read)",
+   "inputSchema": {
+    "properties": {
+     "kind": {
+      "description": "nur Notizen dieser Art; report ist der Morgenbericht",
+      "enum": [
+       "report",
+       "incident",
+       "watch"
+      ],
+      "type": "string"
+     },
+     "limit": {
+      "description": "nur die neuesten so viele; ohne since jeden Alters",
+      "type": "string"
+     },
+     "since": {
+      "description": "wie weit zurück, z. B. 60m, 24h",
+      "type": "string"
+     },
+     "verb": {
+      "description": "nur Einträge dieses Verbs, z. B. apply",
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "laib_journal"
+  },
+  {
+   "description": "[<id>] [--all [--limit 20]]: open proposals in full; --all adds the decided ones newest first without their cards (--limit 0: all); <id> one in full (#579) (tier read)",
+   "inputSchema": {
+    "properties": {
+     "all": {
+      "description": "auch die entschiedenen, neueste zuerst, ohne Karte",
+      "type": "boolean"
+     },
+     "id": {
+      "description": "ein Vorschlag ganz, mit Karte, auch ein entschiedener",
+      "type": "string"
+     },
+     "limit": {
+      "description": "höchstens so viele entschiedene (20; 0 = alle)",
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "laib_inbox"
+  },
+  {
+   "description": "\"<grund>\" [--set path:KEY=VALUE | --add <template> [--name n] [--person p] [KEY=VALUE…] | --grant <hand> <verb> | --patch] [--finding f --evidence e --undo u] [--source s] [--note <dienst>/<KEY>=<text>] [--wartet vorschlag:N|aufgabe:N|version:X.Y.Z|schluessel:NAME] [--routine normal|sicherheit] [--probe]: commit the edit to a proposal branch and an inbox entry; a note is an image's changelog summary on the card (ADR 0034); --routine, the Operator's only, lets new images of running services apply themselves (ADR 0037); --probe (or the MCP header X-Laib-Probe) files a trial's Probe, shown and never approved (ADR 0039 §6) (tier propose)",
+   "inputSchema": {
+    "properties": {
+     "decke": {
+      "description": "mit skill: die Decke der Hand, wenn sie mehr als vorschlagen darf — ausdrücklich, sonst lehnt Laib ab",
+      "enum": [
+       "apply"
+      ],
+      "type": "string"
+     },
+     "evidence": {
+      "description": "was du gesehen hast: die Zeile aus diag oder dem Log",
+      "type": "string"
+     },
+     "finding": {
+      "description": "der Befund aus laib diag, den der Vorschlag beheben soll: probe und Dienst, z. B. unit jellyfin; laib misst danach, ob er weg ist",
+      "type": "string"
+     },
+     "hand": {
+      "description": "mit verb: die Hand in policy.yml, deren Verbliste ein Verb dazubekommt (#575); ein Mensch entscheidet",
+      "type": "string"
+     },
+     "key": {
+      "description": "der Schlüssel in values.yml, z. B. IMAGE",
+      "type": "string"
+     },
+     "notes": {
+      "description": "zu einem neuen Image, was sich geändert hat, für die Karte: dienst/SCHLÜSSEL=ein bis drei Sätze",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "patch": {
+      "description": "statt service/key/value: ein unified diff gegen das Zustands-Repo",
+      "type": "string"
+     },
+     "path": {
+      "description": "statt service/key: der Pfad, an dem value steht, Datei:a.b.c, z. B. box.yml:people.mama.signal (#598)",
+      "type": "string"
+     },
+     "probe": {
+      "description": "ein Vorschlag aus einem Ausprobieren: er wird gezeigt, aber nie freigegeben oder angewendet (ADR 0039 §6)",
+      "type": "boolean"
+     },
+     "reason": {
+      "description": "ein Satz: warum",
+      "type": "string"
+     },
+     "routine": {
+      "description": "nur versionen: neue Images, die das Modell als normal einstuft; Laib spielt sie selbst ein, wenn sich nur Images ändern (ADR 0037)",
+      "enum": [
+       "normal",
+       "sicherheit"
+      ],
+      "type": "string"
+     },
+     "service": {
+      "description": "der Dienst, dessen values.yml sich ändert",
+      "enum": [
+       "abstimmung",
+       "adguard",
+       "archiv-mdopp",
+       "audiobookshelf",
+       "auth",
+       "beets",
+       "bote",
+       "caddy",
+       "druck",
+       "file-share",
+       "frage",
+       "home-assistant",
+       "homes",
+       "immich",
+       "immich-public-proxy",
+       "kalender",
+       "llama",
+       "media",
+       "mosquitto",
+       "music-assistant",
+       "paperless",
+       "radicale",
+       "reitti",
+       "scan",
+       "stimme",
+       "usage-metrics",
+       "vaultwarden",
+       "werkstatt"
+      ],
+      "type": "string"
+     },
+     "sets": {
+      "description": "statt service/key/value mehrere Werte in einem Vorschlag: dienst/SCHLÜSSEL=wert",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "skill": {
+      "description": "ein Skill der Box (ADR 0039 §7): sein Name; die SKILL.md in stdin, mit hand die Hand, unter der er läuft; ein Mensch gibt beides in einer Karte frei",
+      "type": "string"
+     },
+     "sources": {
+      "description": "die Adressen aus dem Netz, auf die sich der Vorschlag stützt; dann gibt ihn nur ein Mensch frei",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "undo": {
+      "description": "wie man es rückgängig macht, ein Satz",
+      "type": "string"
+     },
+     "value": {
+      "description": "der neue Wert, eine Zeile; mit path ein YAML-Wert, leer entfernt ihn",
+      "type": "string"
+     },
+     "verb": {
+      "description": "mit hand: das Verb, z. B. scan",
+      "type": "string"
+     },
+     "wartet": {
+      "description": "worauf der Vorschlag wartet, bevor Laib ihn anwendet: vorschlag:<nr>, aufgabe:<nr>, version:<x.y.z>, schluessel:<NAME>; freigegeben wird er vorher, angewendet erst danach",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "type": "object"
+   },
+   "name": "laib_propose"
+  },
+  {
+   "description": "<user> <+49…>: set or change a person's Signal number in box.yml people, as a proposal a human approves (`laib person signal`, #596); laib-haushalt serves it behind the door (#677) (tier propose)",
+   "inputSchema": {
+    "properties": {
+     "number": {
+      "description": "die Signal-Nummer mit Ländervorwahl, +49…",
+      "type": "string"
+     },
+     "user": {
+      "description": "der Name in box.yml people, klein (wie der Benutzername)",
+      "type": "string"
+     }
+    },
+    "required": [
+     "user",
+     "number"
+    ],
+    "type": "object"
+   },
+   "name": "laib_person_signal"
+  },
+  {
+   "description": "[status] | start | weiter | abschliessen | verwerfen | redo --stapel <zeit> [--person p]: the scan service's state, or an order for it — a stack from the scanner, after a jam go on, finish or drop, a stack again from its archive (#568) (tier propose)",
+   "inputSchema": {
+    "properties": {
+     "action": {
+      "description": "status: was der Scanner gerade tut; start: einen Stapel scannen; nach einem Abbruch weiter, abschliessen oder verwerfen; redo: einen Stapel aus dem Archiv neu trennen; suchen: Scanner im Netz und am USB der Box suchen; pruefen: den Scanner ohne Papier prüfen; probe: eine Probeseite, nicht nach Paperless; einrichten: ein Vorschlag für den Scanner",
+      "enum": [
+       "status",
+       "start",
+       "weiter",
+       "abschliessen",
+       "verwerfen",
+       "redo",
+       "suchen",
+       "pruefen",
+       "probe",
+       "einrichten"
+      ],
+      "type": "string"
+     },
+     "fuer": {
+      "description": "start: wem der Stapel gehört; person: nur der Person in person, die anderen in der Familie sehen ihn nicht; leer: dem Haushalt",
+      "enum": [
+       "person",
+       "haushalt"
+      ],
+      "type": "string"
+     },
+     "geraet": {
+      "description": "einrichten: das SANE-Gerät aus suche.funde oder von Hand, epson2:net:192.168.1.5 oder für einen USB-Scanner sein Backend, fujitsu",
+      "type": "string"
+     },
+     "person": {
+      "description": "wem die Abschlussmeldung gilt (box.yml people); leer: notify.person",
+      "type": "string"
+     },
+     "stapel": {
+      "description": "redo: der Stapel, JJJJ-MM-TTThh-mm-ss",
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "type": "object"
+   },
+   "name": "laib_scan"
+  },
+  {
+   "description": "list [--alle] [--faellig] | zeigen <id> | add \"<titel>\" [--warum W] [--erinnern JJJJ-MM-TT] [--fertig-wenn \"<probe> [<dienst|thema>]\"] [--fuer admins|alle|person:<login>] [--weg /seite|laib|gespraech] | erledigt <id> | zurueckstellen <id> <JJJJ-MM-TT> | befund <id> \"<probe> [<dienst|thema>]\": the box's to-do list (aufgaben.yml), owner actions no code closes; bookkeeping, no proposal; a fertig_wenn defers its diag finding to the task and is closed by laib when diag measures it gone (#667); Homes and the Bote see a person's own only for that person (--von, #878) (tier propose)",
+   "inputSchema": {
+    "properties": {
+     "action": {
+      "description": "list: die offenen Box-Aufgaben; zeigen: eine; add: eine neue (ops, claude, Homes); erledigt, zurueckstellen: abhaken oder die Erinnerung verschieben (Menschen, claude, Homes)",
+      "enum": [
+       "list",
+       "zeigen",
+       "add",
+       "erledigt",
+       "zurueckstellen"
+      ],
+      "type": "string"
+     },
+     "alle": {
+      "description": "list: auch die erledigten",
+      "type": "boolean"
+     },
+     "erinnern": {
+      "description": "add, zurueckstellen: ab diesem Tag erinnert diag wieder, JJJJ-MM-TT",
+      "type": "string"
+     },
+     "faellig": {
+      "description": "list: nur die, deren Erinnerung fällig ist",
+      "type": "boolean"
+     },
+     "fertig_wenn": {
+      "description": "add: der Befund aus laib diag, den die Aufgabe abdeckt: Probe, wahlweise Dienst oder Thema, z. B. raid, watchdog, backup offsite; Laib hakt sie ab, wenn er weg ist",
+      "type": "string"
+     },
+     "fuer": {
+      "description": "add: für wen: admins (leer), alle oder person:<login>",
+      "type": "string"
+     },
+     "id": {
+      "description": "zeigen, erledigt, zurueckstellen: die Nummer der Aufgabe",
+      "type": "string"
+     },
+     "titel": {
+      "description": "add: was zu tun ist, eine Zeile, deutsch",
+      "type": "string"
+     },
+     "von": {
+      "description": "nur Homes und der Bote: der Login der Person, für die sie handeln; sie sehen nur deren eigene Aufgaben",
+      "type": "string"
+     },
+     "warum": {
+      "description": "add: warum, ein Satz",
+      "type": "string"
+     },
+     "weg": {
+      "description": "add: wie man sie erledigt: laib (auf Laibs Status-Seite; dort steht jede Admin-Aufgabe), eine Seite von Homes (/stimme), gespraech (gemeinsam mit dem Boten) oder schluessel:NAME",
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "type": "object"
+   },
+   "name": "laib_aufgabe"
+  }
+ ]
+}

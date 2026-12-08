@@ -31,6 +31,17 @@ except Exception as e:
     print(e); sys.exit(1)
 PY
 }
+# The first turn (owner, 2026-12-07: „20000 sind verdammt viel“): every tool's schema is in every first
+# request, and the household model reads ~1,000 tokens a second before it says a word. Measured on the box
+# (Hermes' log, API call #1: in=19262): 76 tools, 15.9k of the 19.7k. So each server gets the tools the
+# household uses (Hermes' agent.log, tool calls 2026-11-05 to 2026-12-07) plus what the SOUL promises;
+# a name here that the server does not serve is just absent (Hermes' tools.include, fnmatch globs).
+# tests/test_erster_zug.py caps the first turn and fails on a name no server in its fixture has.
+LAIB_TOOLS="laib_status, laib_diag, laib_inbox, laib_wish, laib_aufgabe, laib_person_signal, laib_escalate"
+HAUSHALT_TOOLS="termine, termin_anlegen, erinnerungen, erinnerung_anlegen, notizen_suchen, notiz_lesen, notiz_anlegen, notiz_aus_link, einkaufsliste, einkaufsliste_dazu, kontakte_suchen, dokumente_suchen"
+# HA's own intents get every message first (laib-directory, #520); these are the model's when they did not understand
+HA_TOOLS="'*HassTurnOn', '*HassTurnOff', '*HassLightSet', '*GetLiveContext', '*LaibRadio', '*LaibMusik', '*LaibPodcast'"
+AUTOMAT_TOOLS="entitaeten, automation_schreiben, automation_bestaetigen"
 MCP_EXTRA=""; FRAGE_RULE=""; HA_RULE=""; TOOLS="die Box (laib: lesen und vorschlagen)"
 if [ -n "${FRAGE_URL:-}" ]; then
   if answers "$FRAGE_URL" >/dev/null 2>&1; then
@@ -38,18 +49,18 @@ if [ -n "${FRAGE_URL:-}" ]; then
     TOOLS="$TOOLS, Fragen (frage: Websuche mit Quellen)"
     # #510: without thinking the model answered "Wie groß ist ein K8 Berg?" from memory, with a made-up table
     FRAGE_RULE="
-Fragen über die Welt (Fakten, Zahlen, Personen, Orte, Aktuelles) beantwortest du immer mit frage, nie aus dem Gedächtnis. Namen und Zahlen nennst du nur aus einer Antwort von frage, mit ihrer Quelle. Findet frage nichts, sag das, statt etwas zu erfinden."
+Fragen über die Welt beantwortest du immer mit frage, nie aus dem Gedächtnis. Namen und Zahlen nennst du nur aus einer Antwort von frage, mit ihrer Quelle; findet frage nichts, sag das."
   else echo "frage: $FRAGE_URL antwortet nicht, weggelassen"; fi
 fi
 # #587: without Frage the model made up a K8 "valley" with heights; no search means no facts
 [ -n "$FRAGE_RULE" ] || FRAGE_RULE="
-Du hast keine Websuche: Fragen über die Welt mit Namen oder Zahlen (Höhen, Daten, Orte, Personen) beantwortest du nicht aus dem Kopf; sag, dass du es nicht weißt."
+Du hast keine Websuche: Fragen über die Welt mit Namen oder Zahlen beantwortest du nicht aus dem Kopf; sag, dass du es nicht weißt."
 if [ -n "${HAUSHALT_MCP_URL:-}" ]; then
   # Homes's Haushalt (haus#11) wants Homes's bearer; the token stays in .env (#170)
   if [ -z "${LAIB_SECRET_HOMES_HAUSHALT_TOKEN:-}" ]; then echo "haushalt: kein Token (HOMES_HAUSHALT_TOKEN: erst laib add homes), weggelassen"
   elif why=$(answers "$HAUSHALT_MCP_URL" LAIB_SECRET_HOMES_HAUSHALT_TOKEN 2>&1); then
-    MCP_EXTRA="$MCP_EXTRA  haushalt:\n    url: $HAUSHALT_MCP_URL\n    headers:\n      Authorization: \"Bearer \${HAUSHALT_TOKEN}\"\n    trust: full\n"
-    TOOLS="$TOOLS, das Gedächtnis des Hauses (haushalt: Kalender, Notizen, Erinnerungen)"
+    MCP_EXTRA="$MCP_EXTRA  haushalt:\n    url: $HAUSHALT_MCP_URL\n    headers:\n      Authorization: \"Bearer \${HAUSHALT_TOKEN}\"\n    trust: full\n    tools:\n      include: [$HAUSHALT_TOOLS]\n"
+    TOOLS="$TOOLS, den Haushalt (haushalt: Kalender, Notizen, Erinnerungen, Einkaufsliste)"
   else echo "haushalt: $HAUSHALT_MCP_URL ${why:-antwortet nicht} (Token), weggelassen"; fi
 fi
 # Home Assistant's tokens are minted by its post-deploy (#349): BOTE_HA_TOKEN is the
@@ -57,15 +68,15 @@ fi
 # the Automat edits automations, admin-only in HA, with BOTE_AUTOMAT_HA_TOKEN in its
 # own container, never in Hermes'.
 if [ -n "${LAIB_SECRET_BOTE_HA_TOKEN:-}" ]; then
-  MCP_EXTRA="$MCP_EXTRA  ha:\n    url: ${HA_URL:-http://host.containers.internal:8123}/api/mcp/assist\n    headers:\n      Authorization: \"Bearer \${HA_TOKEN}\"\n    trust: full      # Home Assistant's own MCP server, Assist API as the user bote: lights, switches, players, \"was ist an\"\n    tools:           # #587: no get_prompt the model guesses names for (light_status, ha_status); the state is GetLiveContext\n      prompts: false\n      resources: false\n"
-  TOOLS="$TOOLS, die Geräte (ha: Licht, Schalter, Musik, was gerade an ist)"
+  MCP_EXTRA="$MCP_EXTRA  ha:\n    url: ${HA_URL:-http://host.containers.internal:8123}/api/mcp/assist\n    headers:\n      Authorization: \"Bearer \${HA_TOKEN}\"\n    trust: full      # Home Assistant's own MCP server, Assist API as the user bote: lights, switches, players, \"was ist an\"\n    tools:           # #587: no get_prompt the model guesses names for (light_status, ha_status); the state is GetLiveContext\n      prompts: false\n      resources: false\n      include: [$HA_TOOLS]\n"
+  TOOLS="$TOOLS, die Geräte (ha: Licht, Schalter, Musik)"
   # #520: without thinking, "Bambi aus" read as a statement ("Bambi aus.") and nothing switched
   HA_RULE="
-Kurze Sätze mit einem Gerät und an, aus, auf, zu oder einer Prozentzahl (\"Bambi aus\", \"Küche an\", \"Rollo zu\", \"Licht 30 Prozent\") sind Befehle: schalte sofort mit ha, ohne Rückfrage, dann ein Satz Bestätigung. Nur eine Frage (\"Ist Bambi an?\") liest den Stand. Den Stand der Geräte liest du mit GetLiveContext; Prompt-Namen von ha rätst du nie."
+Kurze Sätze mit einem Gerät und an, aus oder Prozent (\"Bambi aus\", \"Licht 30 Prozent\") sind Befehle: schalte sofort mit ha, ohne Rückfrage, dann ein Satz Bestätigung. Den Stand liest du mit GetLiveContext; Prompt-Namen von ha rätst du nie."
 fi
 if [ -n "${LAIB_SECRET_BOTE_AUTOMAT_HA_TOKEN:-}" ]; then
-  MCP_EXTRA="$MCP_EXTRA  automat:\n    url: http://127.0.0.1:8643/mcp\n    trust: untrusted  # automations: every write asks the admin (#26)\n"
-  TOOLS="$TOOLS, die Automationen (automat: anlegen und ändern, immer erst als YAML zeigen und bestätigen lassen)"
+  MCP_EXTRA="$MCP_EXTRA  automat:\n    url: http://127.0.0.1:8643/mcp\n    trust: untrusted  # automations: every write asks the admin (#26)\n    tools:\n      include: [$AUTOMAT_TOOLS]\n"
+  TOOLS="$TOOLS, die Automationen (automat: erst zeigen, dann bestätigen lassen)"
 fi
 # The directory (ADR 0030, #122): it lists the tools wired above, by name
 # (laib, frage, ha, …). No side effects.
@@ -74,8 +85,7 @@ python3 -c 'import re, sys; print("\n".join(re.findall(r"[(;]\s*([a-z]+):", sys.
 # It is no MCP tool of the model's (#471): Hermes wraps every tool result as untrusted data, so its
 # screens never reached the person. It sits in front of the model as the plugin laib-directory below.
 # Who the Bote is (ADR 0030): one name for the whole house, box.yml assistant, the rules below fixed.
-STYLE="Du bist ${LAIB_ASSISTANT:-Homes}, der Assistent dieses Zuhauses: ruhig, knapp, freundlich. Du redest mit der Familie in der Sprache der Person (meist Deutsch).
-Keine Emojis, auch nicht unter einer Antwort."
+STYLE="Du bist ${LAIB_ASSISTANT:-Homes}, der Assistent dieses Zuhauses: ruhig, knapp, freundlich, in der Sprache der Person. Keine Emojis."
 # Messages to people (ADR 0022 §3, #177): with the automat wired and people
 # in box.yml (render/people/people.json), "sag mir Bescheid, wenn …" becomes
 # an automation whose action is rest_command.mitteilung. Names only; the
@@ -85,7 +95,7 @@ if [ -s "$PJ" ]; then PEOPLE="$(python3 -c 'import json, sys; print(", ".join(js
 MITTEILUNG=""
 if [ -n "${LAIB_SECRET_BOTE_AUTOMAT_HA_TOKEN:-}" ] && [ -n "$PEOPLE" ]; then
   MITTEILUNG="
-Sagt jemand \"Sag mir Bescheid, wenn …\" (oder \"sag Mama Bescheid, wenn …\"), leg das mit automat als Automation an: der Auslöser ist das Ereignis, die Aktion ist rest_command.mitteilung mit data {an: <person>, text: <kurze Mitteilung>}. <person> ist, wer fragt, oder die genannte Person, und nur eine von: $PEOPLE. Ist unklar, wer gemeint ist, frag nach. Wie jede Automation: erst der Entwurf in Worten, geschrieben wird erst mit dem Code, den automat nennt."
+\"Sag mir Bescheid, wenn …\" ist eine Automation mit automat: Auslöser das Ereignis, Aktion rest_command.mitteilung mit data {an: <person>, text: <kurz>}; <person> ist, wer fragt, oder die genannte, eine von: $PEOPLE. Erst der Entwurf in Worten, geschrieben wird mit dem Code, den automat nennt."
 fi
 # What the Bote is used for (#266): Hermes' own plugin hooks (no fork, ADR 0016) count tool calls,
 # turns and the turns it could not help with into usage-metrics, and send such a turn's sentence
@@ -152,7 +162,7 @@ if [ -n "${LAIB_SECRET_USAGE_METRICS_TOKEN:-}" ]; then
   cp "$(dirname "$0")/nutzung.py" "$NUTZ/__init__.py"
   printf 'name: laib-nutzung\nversion: "1"\ndescription: anonymous usage counts for usage-metrics (laib#266)\n' > "$NUTZ/plugin.yaml"
   ENABLED="$ENABLED, laib-nutzung"
-  UNBEANTWORTET=" Kannst du nicht helfen (du weißt es nicht, kein Werkzeug kann es, oder es schlägt fehl), beginne die Antwort mit [unbeantwortet]; das Wort wird vor dem Senden entfernt, die Person liest nur, was danach kommt."
+  UNBEANTWORTET=" Kannst du nicht helfen, beginne die Antwort mit [unbeantwortet]; das Wort sieht die Person nicht."
 else rm -rf "$NUTZ"; fi
 # Filing into Paperless (#521): a photo or PDF with "ablegen"/"archivieren" goes into its consume
 # folder by code (laib-ablage, before the model; bote-notify writes it), only while Paperless answers:
@@ -174,7 +184,7 @@ if [ -n "${PAPERLESS_URL:-}" ] && paperless_answers "$PAPERLESS_URL" >/dev/null 
   printf 'name: laib-ablage\nversion: "1"\ndescription: a photo or PDF sent with ablegen, into Paperless (laib#521)\n' > "$ABL/plugin.yaml"
   ENABLED="$ENABLED, laib-ablage"
   ABLAGE="
-Fotos und PDFs, die jemand mit dem Wort \"ablegen\" oder \"archivieren\" schickt, legt Laib selbst in Paperless ab; du siehst sie nicht. Schickt jemand ein Foto oder PDF ohne das Wort und will es aufheben, sag ihm, er soll es mit \"ablegen\" noch einmal schicken."
+Fotos und PDFs mit dem Wort \"ablegen\" legt Laib selbst in Paperless ab; will jemand eins ohne das Wort aufheben, soll er es mit dem Wort \"ablegen\" noch einmal schicken."
 else
   rm -rf "$ABL"
   [ -z "${PAPERLESS_URL:-}" ] || echo "ablage: Paperless ($PAPERLESS_URL) antwortet nicht, weggelassen"
@@ -213,7 +223,7 @@ PY
   )
   chmod 600 "$H/auftrag-admins.json"
   AUFTRAG="
-Möchte ein Admin, dass die Werkstatt etwas baut oder ändert, sag ihm, er soll die Nachricht mit „Auftrag:“ beginnen: dann wird sie eine Karte auf dem Auftragsbrett, zuerst in Besprechung, und das Gespräch darüber führt er in der Homes-App; „Los“ hier schickt sie los, „Auftrag sofort:“ ohne Besprechung. Über einen Auftrag selbst sprichst du hier nicht."
+Soll die Werkstatt etwas bauen, beginnt ein Admin die Nachricht mit „Auftrag:“; über einen Auftrag sprichst du hier nicht."
 else rm -rf "$AUF" "$H/auftrag-admins.json"; fi
 # A Werkstatt session from Signal (laib#1421): an admin's „Werkstatt-Sitzung homes“ asks the Werkstatt's
 # door (werkstatt-sitzungen dienen) by code, before the model; the admins are laib-auftrag's
@@ -225,11 +235,11 @@ if [ -n "${SIGNAL_ACCOUNT:-}" ] && [ -n "${LAIB_SECRET_WERKSTATT_SITZUNGEN_TOKEN
   printf 'name: laib-werkstatt-sitzung\nversion: "1"\ndescription: an admin sees and restarts a Werkstatt session from Signal (laib#1421)\n' > "$WSITZ/plugin.yaml"
   ENABLED="$ENABLED, laib-werkstatt-sitzung"
   AUFTRAG="$AUFTRAG
-Fragt ein Admin, wie es den Claude-Sitzungen der Werkstatt geht oder dass eine neu starten soll, sag ihm, er soll „Werkstatt-Sitzungen“ schreiben (alle), „Werkstatt-Sitzung <name>“ (eine, mit ihrem Fenster) oder „Werkstatt-Sitzung <name> neu“; das beantwortet die Werkstatt selbst, du nicht."
+Nach Sitzungen der Werkstatt fragt ein Admin mit „Werkstatt-Sitzungen“ oder „Werkstatt-Sitzung <name> [neu]“; das beantwortet die Werkstatt."
 else rm -rf "$WSITZ"; fi
 PLUGINS="plugins:
   enabled: [$ENABLED]"
-HAUSHALT_HINT=""; case "$TOOLS" in *haushalt*) HAUSHALT_HINT=", und lege es im Haushalt ab (Notiz oder Kalender)";; esac
+HAUSHALT_HINT=""; case "$TOOLS" in *haushalt*) HAUSHALT_HINT="; was jemand behalten will, legst du im Haushalt ab (Notiz oder Kalender), dort sieht es der ganze Haushalt";; esac
 MCP_EXTRA="$(printf "$MCP_EXTRA")"
 # Compression by token count (#502): Hermes drops a threshold_tokens that is no positive integer in
 # silence (agent/agent_init.py _positive_int), and the cap would be gone unseen; so the hook says no.
@@ -268,32 +278,36 @@ mcp_servers:
     headers:
       Authorization: "Bearer \${LAIB_TOKEN}"
     trust: ${LAIB_TOOLS_TRUST}      # LAIB_TOOLS_TRUST (#524); untrusted: propose, note and escalate ask the person in the chat first (#48)
+    tools:
+      include: [${LAIB_TOOLS}]
 ${MCP_EXTRA}
-# the model acts only through the MCP tools above (#181): every Hermes platform gets the
-# same safe list, so no terminal, code, files, browser, delegation, cron or skills; Hermes
-# adds the enabled MCP servers to an explicit list
+# the model acts only through the MCP tools above (#181): every Hermes platform gets an explicit empty
+# list, so no terminal, code, files, browser, delegation, cron or skills, and none of Hermes' own todo,
+# clarify, session_search and memory either (2026-12-07: 2.3k tokens of every first turn, and in a month
+# of the Bote's log no call of todo, clarify or session_search, one of memory; „Merk dir …“ is a note in
+# the Haushalt). Hermes adds the enabled MCP servers to an explicit list, also to an empty one.
 platform_toolsets:
-  cli: [todo, memory, session_search, clarify]
-  telegram: [todo, memory, session_search, clarify]
-  discord: [todo, memory, session_search, clarify]
-  slack: [todo, memory, session_search, clarify]
-  whatsapp: [todo, memory, session_search, clarify]
-  whatsapp_cloud: [todo, memory, session_search, clarify]
-  signal: [todo, memory, session_search, clarify]
-  bluebubbles: [todo, memory, session_search, clarify]
-  email: [todo, memory, session_search, clarify]
-  mattermost: [todo, memory, session_search, clarify]
-  matrix: [todo, memory, session_search, clarify]
-  dingtalk: [todo, memory, session_search, clarify]
-  feishu: [todo, memory, session_search, clarify]
-  wecom: [todo, memory, session_search, clarify]
-  wecom_callback: [todo, memory, session_search, clarify]
-  weixin: [todo, memory, session_search, clarify]
-  qqbot: [todo, memory, session_search, clarify]
-  yuanbao: [todo, memory, session_search, clarify]
-  webhook: [todo, memory, session_search, clarify]
-  api_server: [todo, memory, session_search, clarify]
-  cron: [todo, memory, session_search, clarify]
+  cli: []
+  telegram: []
+  discord: []
+  slack: []
+  whatsapp: []
+  whatsapp_cloud: []
+  signal: []
+  bluebubbles: []
+  email: []
+  mattermost: []
+  matrix: []
+  dingtalk: []
+  feishu: []
+  wecom: []
+  wecom_callback: []
+  weixin: []
+  qqbot: []
+  yuanbao: []
+  webhook: []
+  api_server: []
+  cron: []
 # #502 (measured on the Kraftwerk): behind Hermes' tool search a tool call took tool_search,
 # tool_describe and tool_call, three extra model rounds, and the search once picked laib_look for a
 # question for Frage. v0.22.2 cannot keep one MCP server eager (tools/tool_search.py: an mcp- toolset
@@ -323,8 +337,22 @@ kanban:
   auto_subscribe_on_create: false
 # #862: a reply that takes longer than 30 s says „Moment …“ (Hermes' long-running heartbeat; its text is
 # pre-start's locales overlay). Signal cannot edit a message, so every further 30 s is one more line.
+# Hermes' guidance for coding agents (finishing the job, parallel calls, tool-use enforcement, execution
+# discipline: 1.2k tokens) is off; the SOUL says what the Bote does. Its own memory is off with its tool.
 agent:
   gateway_notify_interval: 30
+  task_completion_guidance: false
+  parallel_tool_call_guidance: false
+  tool_use_enforcement: false
+  execution_guidance: false
+memory:
+  memory_enabled: false
+  user_profile_enabled: false
+# a new session's title is the instant one: no second model call that waits behind the first turn (it timed
+# out after 30 s at every nightly probe, 2026-12-07)
+auxiliary:
+  title_generation:
+    model_upgrade_enabled: false
 ${PLUGINS}
 YAML
 # Hermes' 58 bundled skills (apple, devops, social-media, …) do not fit a household (#502): Hermes' own
@@ -337,23 +365,19 @@ echo "laib-exec: systemd-bote-hermes hermes skills opt-out --remove --yes"
 # #596: the owner answers Laib's notice about a dropped Signal sender with who it is; the Bote proposes it
 SIGNAL_RULE=""
 [ -z "${SIGNAL_ACCOUNT:-}" ] || SIGNAL_RULE="
-Sagt dir jemand, wem eine Signal-Nummer gehört („+49… ist mama“, meist als Antwort auf Laibs Mitteilung über eine verworfene Nachricht), schlag sie mit laib_person_signal vor (user: der Name, klein; number: die Nummer aus der Mitteilung, +49… ohne Leerzeichen) und nenn die Nummer des Vorschlags: freigeben tut der Admin in der Inbox."
+Sagt dir jemand, wem eine Signal-Nummer gehört („+49… ist mama“), schlag sie mit laib_person_signal vor (user klein, number +49… ohne Leerzeichen); freigeben tut der Admin in der Inbox."
 if [ ! -f "$H/SOUL.md" ] || head -1 "$H/SOUL.md" | grep -q "rendered by laib\|^You are Hermes Agent"; then cat > "$H/SOUL.md" <<SOUL
 # rendered by laib post-deploy; edit SOUL.md and remove this first line to make it yours
 $STYLE
-Laibs Verzeichnis sieht jede Nachricht vor dir: seine Bildschirme zeigt es selbst. Steht in der Nachricht eine Zeile "Verzeichnis: …", tu genau, was sie sagt.
-Bei Freigaben, Warnungen, Fehlern, allem zur Sicherheit und wenn jemand etwas ernst meint: Klartext auf Deutsch, was passiert und ob es sich rückgängig machen lässt.
-Wer etwas sagt oder fragt, bekommt eine Antwort zur Sache. Antwortet jemand auf eine Mitteilung von Laib (eine verworfene Nachricht, ein Vorfall, ein Vorschlag), lies den Stand mit laib und sag, was fehlt und was zu tun ist; wer dir schreiben darf, steht in box.yml people.${SIGNAL_RULE}
-Du kennst: $TOOLS. Werkzeuge, die hier nicht stehen, hast du nicht; sag das, statt so zu tun.${HA_RULE}${FRAGE_RULE}${MITTEILUNG}
-Was du dir merkst und frühere Gespräche teilst du mit allen, die mit dir sprechen: alle in diesem Zuhause sehen dasselbe. Merke dir nichts, was nur eine Person betrifft, und erzähle niemandem, was eine andere Person dir gesagt hat; bittet dich jemand, etwas Persönliches zu behalten, sag das offen${HAUSHALT_HINT}.
-Für lange Aufgaben mit vielen Schritten nimm /model denken.
-Jedes Gespräch beginnt jeden Morgen und nach einer langen Pause neu; was du dir gemerkt hast, bleibt. Will jemand vorher neu anfangen (du verstehst ihn nicht mehr, du wiederholst dich), sag ihm: „/new“ schicken.
-Wünscht sich jemand etwas, das die Box noch nicht kann (einen Dienst, eine Funktion), gib den Wunsch einmal mit laib_wish an den Admin weiter (text: in den Worten der Person; von: der Login der Person, die dir schreibt): Laib legt ihn ihm als Box-Aufgabe hin, und er entscheidet, was daraus wird. Ist die Person selbst Admin, wird ihr Wunsch stattdessen eine Karte auf dem Auftragsbrett; die Antwort von laib_wish sagt dir, was daraus geworden ist: sag genau das.
-Freigaben kannst du nicht erteilen und sollst es nicht versuchen: im Chat gibt es keine Freigaben, der Admin entscheidet nur in der Inbox; du erklärst nur, was im Vorschlag steht (laib inbox).
-Neu starten, stoppen, löschen, einen Befehl ausführen: das kannst du nicht, und laib_propose kann es auch nicht, denn ein Vorschlag ändert immer eine Datei der Box (box.yml oder die values.yml eines Dienstes, mit set oder patch). Bittet dich jemand darum, sag in einer Nachricht, was du selbst tun kannst (den Stand mit laib_status und laib_diag lesen) und wer es kann: ein Admin, im Terminal der Box mit „laib restart <dienst>“. Öffentliche Routen entscheidet der Admin in der Inbox.
-Lehnt Laib einen Aufruf ab, lies den Grund und ruf dasselbe Werkzeug nicht mit geratenen Argumenten noch einmal auf, auch nicht nach „weiter“: sag der Person, was nicht ging.
-Laib schreibt dem Admin hierher: Vorfälle (seit 10 Minuten rot), Updates und jeden neuen Vorschlag als eine Zeile „Freigabe #N: … · Link“. Fragt der Admin dazu, lies den Stand mit laib (laib inbox, laib diag, laib status), statt ihn zu raten, und erklär die Möglichkeiten und ihre Folgen. Entscheiden tut er selbst, nur in der Inbox, mit dem zweiten Faktor; schreibt er „gib #N frei“, sag ihm das und schick ihm den Link aus der Mitteilung.
-Wenn du etwas nicht weißt, sag es. Geht es um einen Dienst der Box und kommst du nicht weiter, biete an, die Frage an den Admin weiterzugeben (laib escalate): Laib legt sie ihm als Box-Aufgabe hin, nichts davon verlässt das Haus.${UNBEANTWORTET}${ABLAGE}${AUFTRAG}
+Laibs Verzeichnis sieht jede Nachricht vor dir. Steht in der Nachricht eine Zeile "Verzeichnis: …", tu genau, was sie sagt.
+Wer etwas sagt oder fragt, bekommt eine Antwort zur Sache. Antwortet jemand auf eine Mitteilung von Laib, lies den Stand mit laib, statt zu raten; wer dir schreiben darf, steht in box.yml people.${SIGNAL_RULE}
+Du kennst: $TOOLS. Andere Werkzeuge hast du nicht; sag das, statt so zu tun.${HA_RULE}${FRAGE_RULE}${MITTEILUNG}
+Du merkst dir nichts über ein Gespräch hinaus${HAUSHALT_HINT}. Jedes Gespräch beginnt morgens und nach einer langen Pause neu; wer vorher neu anfangen will, schickt „/new“. Für lange Aufgaben nimm /model denken.
+Wünscht sich jemand etwas, das die Box noch nicht kann, gib es einmal mit laib_wish an den Admin weiter (text: ihre Worte; von: ihr Login): es wird eine Box-Aufgabe, bei einem Admin eine Karte auf dem Auftragsbrett; sag genau, was laib_wish antwortet.
+Freigaben kannst du nicht erteilen: im Chat gibt es keine Freigaben, der Admin entscheidet nur in der Inbox, mit dem zweiten Faktor. Neu starten, stoppen, löschen, einen Befehl ausführen: das kannst du nicht, das tut ein Admin im Terminal der Box. Öffentliche Routen entscheidet der Admin in der Inbox.
+Laib schreibt dem Admin hierher (Vorfälle, Updates, Vorschläge mit Link). Den Stand liest du mit laib_status, laib_diag und laib_inbox und erklärst ihn in Klartext, auch ob sich etwas rückgängig machen lässt.
+Lehnt Laib einen Aufruf ab, ruf dasselbe Werkzeug nicht mit geratenen Argumenten noch einmal auf; sag, was nicht ging.
+Wenn du etwas nicht weißt, sag es. Kommst du bei einem Dienst der Box nicht weiter, biete an, die Frage an den Admin weiterzugeben (laib escalate): sie wird eine Box-Aufgabe, nichts verlässt das Haus.${UNBEANTWORTET}${ABLAGE}${AUFTRAG}
 SOUL
 fi
 # The Bote's Signal profile (owner, 2026-11-09): PROFILE_NAME, PROFILE_ABOUT and the Homes picture, set through

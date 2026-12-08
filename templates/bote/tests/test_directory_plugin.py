@@ -7,7 +7,7 @@ pre_llm_call asks the directory and puts its routing into the user turn;
 transform_llm_output answers a screen turn with the engine's screen,
 verbatim, whatever the model wrote. Hermes calls the hooks with keyword
 arguments; here they are called the same way against a fake engine."""
-import importlib.util, json, os, shutil, sys, tempfile, threading, unittest
+import asyncio, importlib.util, json, os, shutil, sys, tempfile, threading, unittest
 from unittest import mock
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -307,6 +307,42 @@ class HomeAssistantFirst(Base):
         self.assertEqual(ASKED, [])
 
 
+class BeforeTheModel(HomeAssistantFirst):
+    """2026-12-07 (owner: „20000 sind verdammt viel“): on a chat platform a screen, the help and what HA did
+    are the reply at admission, Hermes' consume hook, so the message never costs a model turn; what is left
+    goes on to pre_llm_call with the directory's answer, and neither the directory nor HA is asked twice."""
+
+    def admit(self, text, sender="+4917012345", platform="signal"):
+        return asyncio.run(self.p.on_admitted(text=text, source={"user_id": sender, "platform": platform}, platform=platform,
+                                              session_key="agent:main:%s:dm:%s" % (platform, sender), message_id="m1"))
+
+    def test_a_switch_a_screen_and_the_help_need_no_model(self):
+        self.assertEqual(self.admit("Bambi aus"), {"action": "handled", "reply": "Ausgeschaltet"})
+        self.assertEqual(self.notes, [("anna", "conversation.process", ["light.wohnzimmer_bambi"])], "who switched (#591)")
+        self.assertEqual(self.admit("Ist Bambi an?"), {"action": "handled", "reply": "Nein, Bambi ist aus"})
+        self.assertEqual(self.admit("Menü"), {"action": "handled", "reply": "```\n" + MENU + "\n```"})
+        self.assertEqual(self.admit("Hilfe"), {"action": "handled", "reply": HELP})
+        self.assertEqual([a[2]["text"] for a in ASKED], ["Bambi aus", "Ist Bambi an?"], "a screen is never asked of HA")
+
+    def test_what_ha_did_not_understand_goes_on_and_nothing_is_asked_twice(self):
+        self.assertIsNone(self.admit("Wann kommt der Müll?"))
+        ctx, out = self.turn("Wann kommt der Müll?", "Am Dienstag.")
+        self.assertEqual((ctx, out), (None, None))
+        self.assertEqual([c["eingabe"] for c in CALLS], ["Wann kommt der Müll?"], "the directory asked twice")
+        self.assertEqual(len(ASKED), 1, "HA asked twice")
+        self.assertIsNone(self.admit("Ist das Licht in der Küche an?"))
+        _, out = self.turn("Ist das Licht in der Küche an?", "OK", turn="t2")
+        self.assertEqual(out, "HOMES/GERÄTE>\nOK", "the routing travels on")
+
+    def test_another_plugins_message_the_api_server_and_cron_are_left_alone(self):
+        for text in ("Auftrag: Bambi aus", "Auftrag sofort: Licht", "Los", "Werkstatt-Sitzungen", "/new", "[laib-ablage:%s] ablegen" % ("0" * 32)):
+            self.assertIsNone(self.admit(text), text)
+        self.assertIsNone(self.admit("Bambi aus", sender="", platform="api_server"))
+        self.assertIsNone(self.admit("Bambi aus", platform="cron"))
+        self.assertIsNone(self.admit("Bambi aus", sender=""))
+        self.assertEqual((ASKED, CALLS), ([], []))
+
+
 class Welcome(Base):
     """The owner, 2026-11-09: a person of the household gets one welcome line in front of the Bote's
     first answer, once per person (over all their channels), noted in the Bote's data dir; a
@@ -348,6 +384,12 @@ class Welcome(Base):
         self.assertIsNone(out, "laib-nutzung must strip its mark; the welcome waits for the next answer")
         _, out = self.turn("Menü", "OK", turn="t2")
         self.assertEqual(out, self.LINE.replace("{name}", "Anna") + "\n\n```\n" + MENU + "\n```")
+
+    def test_in_front_of_a_reply_without_the_model_too(self):
+        res = asyncio.run(self.p.on_admitted(text="Menü", source={"user_id": "+4917012345"}, platform="signal"))
+        self.assertEqual(res["reply"], self.LINE.replace("{name}", "Anna") + "\n\n```\n" + MENU + "\n```")
+        _, out = self.turn("Mach Bambi aus", "Bambi ist aus.")
+        self.assertIsNone(out, "welcomed twice")
 
     def test_without_the_line_post_deploy_writes_no_welcome(self):
         os.remove(Path(self.home, "laib-willkommen.json"))
