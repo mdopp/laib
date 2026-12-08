@@ -1,0 +1,454 @@
+"""ADR 0040: routing and escalation on the Auftragsbrett, without a model and without a board.
+
+brett_route.py holds the rules (the kinds, the owner's table, the ladder, one hop per tier, the sentences);
+werkstatt-brett-arbeiter's Routing applies them to one run (the first choice, the watch while the worker
+runs, the hop); laib-kontext's gate (brett_kontext.tor) holds the two ends a weaker model gets wrong. Every
+signal is shown here with fakes: the card is FakeKarte, the worker's folder a temp folder, the model a fake
+HTTP answer. Against Hermes' own board: test_brett_hermes0038.py (the hop on a real card)."""
+import importlib.util, io, json, os, sys, tempfile, unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent
+
+
+def load(name, file):
+    spec = importlib.util.spec_from_file_location(name, HERE / file)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+R = load("brett_route", "brett_route.py")
+arbeiter = load("brett_arbeiter", "brett_arbeiter.py")
+kontext = load("brett_kontext", "brett_kontext.py")
+brett = load("brett", "brett.py")
+lesbar = load("lesbar", "modelltest/lesbar.py")
+
+AN = {"BRETT_ROUTING": "an"}
+NAMEN = {"bonsai-27b": "Bonsai 27B", "qwen4-q3": "Qwen 4 Q3", "gemma-4-12b": "Gemma 4 12B"}
+
+
+class FakeKarte:
+    """the card of one run: its earlier choices, its tool calls so far, the lane's lines, the hop"""
+
+    def __init__(self, wahlen=(), prio=0, title="", body="", model=None):
+        self._wahlen, self.prio, self.title, self.body, self.model = list(wahlen), prio, title, body, model
+        self.n, self.zeilen, self.hops, self.gesagt, self.warten = 0, 0, [], [], set()
+
+    def wahlen(self):
+        return list(self._wahlen)
+
+    def schritte(self):
+        return self.n
+
+    def eigene(self):
+        return self.zeilen
+
+    def prioritaet(self):
+        return self.prio
+
+    def wartende(self):
+        return self.warten
+
+    def an(self, nach, satz, prio=None):
+        self.hops.append((nach, satz, prio))
+        return True
+
+    def einteilen(self, route, R_, frag=None, namen=lambda m: m):
+        # the real Karte.einteilen, minus the board: the same rules and sentence
+        if self.model:
+            return None
+        kind, wie = R_.einordnen("%s\n%s" % (self.title, self.body))
+        if kind is None and frag is not None:
+            kind, wie = frag(self.title + "\n" + self.body), "modell"
+        ziel = route.ziel(kind)
+        self.model = ziel
+        weiter = R_.naechste(route.leiter, ziel)
+        satz = R_.start_satz("Claude" if ziel == R_.CLAUDE else namen(ziel), kind,
+                             ("Claude" if weiter == R_.CLAUDE else namen(weiter)) if weiter else "")
+        self.gesagt.append(satz)
+        return {"art": "einteilung", "nach": ziel, "art_der_karte": kind, "wie": wie or "standard", "satz": satz}
+
+
+def routing(karte, env=None, frame=""):
+    return arbeiter.Routing(R, karte, env or {}, frame, lambda m: NAMEN.get(m, m))
+
+
+class Tabelle(unittest.TestCase):
+    """§1: the kind by rules, the owner's table, Claude only with his yes"""
+
+    def test_each_kind_by_its_words(self):
+        faelle = {
+            "Schreib mir eine Quadlet-Unit für den Container von paperless": "code",
+            "Warum startet der Dienst nicht? Bitte debuggen, die Tests sind rot": "code",
+            "Wie viele Tage sind es bis Ostern, und welcher Wochentag ist der 3. März?": "termine",
+            "Wann wird der Müll abgeholt, rechne den Abfuhrkalender": "termine",
+            "Recherchiere, welcher Staubsaugroboter im Vergleich am besten ist": "recherche",
+            "Lies die Rechnung im PDF und sag mir den Betrag": "dokumente",
+            "Mach das Licht im Wohnzimmer abends an": "haushalt",
+            "Hallo, wie geht's?": "plaudern",
+        }
+        for text, kind in faelle.items():
+            self.assertEqual(R.einordnen(text)[0], kind, text)
+
+    def test_no_rule_no_kind_and_a_frame_names_its_own(self):
+        self.assertEqual(R.einordnen("xyz"), (None, ""))
+        self.assertEqual(R.einordnen("xyz", {"art": "termine"}), ("termine", "rahmen"))
+        self.assertEqual(R.einordnen("Quadlet", {"art": "unsinn"})[0], "code", "an unknown kind in a frame is ignored")
+
+    def test_the_default_table_starts_the_fast_models_weak_spots_higher(self):
+        e = R.Einstellung.aus_env(AN)
+        self.assertEqual(e.leiter, ["bonsai-27b", "qwen4-q3"], "claude is a tier without the owner's yes")
+        self.assertEqual({k: e.ziel(k) for k in R.KINDS}, {
+            "code": "qwen4-q3", "termine": "qwen4-q3", "recherche": "bonsai-27b", "dokumente": "bonsai-27b",
+            "haushalt": "bonsai-27b", "plaudern": "bonsai-27b"})
+        self.assertEqual(e.ziel(None), "bonsai-27b", "no kind: the first tier")
+
+    def test_code_goes_to_claude_only_when_the_owner_allows_it(self):
+        e = R.Einstellung.aus_env(dict(AN, BRETT_ROUTING_CLAUDE="an"))
+        self.assertEqual(e.leiter, ["bonsai-27b", "qwen4-q3", "claude"])
+        self.assertEqual(e.ziel("code"), "claude")
+        self.assertEqual(R.Einstellung.aus_env(dict(AN, BRETT_ROUTING_CLAUDE="aus")).ziel("code"), "qwen4-q3")
+
+    def test_the_owner_edits_the_table_and_the_ladder(self):
+        e = R.Einstellung.aus_env(dict(AN, BRETT_ROUTING_LEITER="gemma-4-12b>qwen4-q3",
+                                       BRETT_ROUTING_TABELLE="termine=gemma-4-12b, plaudern = gemma-4-12b ,unsinn=x,code="))
+        self.assertEqual(e.leiter, ["gemma-4-12b", "qwen4-q3"])
+        self.assertEqual(e.tabelle, {"termine": "gemma-4-12b", "plaudern": "gemma-4-12b"})
+        self.assertEqual(e.ziel("code"), "gemma-4-12b", "a kind the table leaves out starts at the first tier")
+        e = R.Einstellung.aus_env(dict(AN, BRETT_ROUTING_TABELLE="code=qwen9"))
+        self.assertEqual(e.ziel("code"), "bonsai-27b", "a model not on the ladder is never a start")
+
+    def test_the_household_model_is_asked_only_with_the_fixed_set(self):
+        seen = []
+
+        def http(url, body, key):
+            seen.append((url, body))
+            return 200, {"choices": [{"message": {"content": " Termine."}}]}
+        self.assertEqual(R.frag_modell("Wann ist das?", "http://m/v1", "k", "qwen3.6", http), "termine")
+        self.assertEqual(seen[0][0], "http://m/v1/chat/completions")
+        self.assertEqual(seen[0][1]["chat_template_kwargs"], {"enable_thinking": False})
+        self.assertIn("code, termine, recherche, dokumente, haushalt, plaudern", seen[0][1]["messages"][0]["content"])
+        anders = lambda *a: (200, {"choices": [{"message": {"content": "Gedicht"}}]})   # noqa: E731
+        self.assertIsNone(R.frag_modell("x", "http://m/v1", "", "qwen3.6", anders), "a word outside the set is no kind")
+        self.assertIsNone(R.frag_modell("x", "http://m/v1", "", "qwen3.6", lambda *a: (503, {})))
+        self.assertIsNone(R.frag_modell("x", "http://m/v1", "", None, http), "no household model, no question")
+
+    def test_the_first_choice_is_said_on_the_card(self):
+        # Ablauf L-159
+        k = FakeKarte(title="Quadlet für paperless", body="Was: eine Unit-Datei schreiben")
+        r = routing(k, AN)
+        r.einteilen()
+        self.assertEqual(k.model, "qwen4-q3")
+        self.assertEqual(k.gesagt, ["Qwen 4 Q3 arbeitet daran (Konfiguration und Code)."])
+        self.assertEqual(r.wahl["art_der_karte"], "code")
+        k = FakeKarte(title="Recherchiere Preise für Fahrradschlösser")
+        routing(k, AN).einteilen()
+        self.assertEqual(k.gesagt, ["Bonsai 27B arbeitet daran (Recherche). Kommt es nicht weiter, übernimmt Qwen 4 Q3."])
+        k = FakeKarte(title="Quadlet", model="gemma-4-12b")
+        r = routing(k, AN)
+        r.einteilen()
+        self.assertIsNone(r.wahl, "a model the owner chose is not routed")
+
+    def test_no_rule_asks_the_household_model(self):
+        k = FakeKarte(title="xyz")
+        r = routing(k, AN)
+        r.einteilen(lambda text: "termine")
+        self.assertEqual((k.model, r.wahl["wie"]), ("qwen4-q3", "modell"))
+
+
+def lauf(k, env=None, frame="", model="bonsai-27b"):
+    """a run prepared on model, its card already routed there"""
+    r = routing(k, env if env is not None else AN, frame)
+    r.vorbereiten(model)
+    return r
+
+
+ERSTE = {"art": "einteilung", "nach": "bonsai-27b", "art_der_karte": "code", "satz": "…"}
+
+
+class Signale(unittest.TestCase):
+    """§2: each signal hands the card one tier up, with one sentence"""
+
+    def setUp(self):
+        self.ws = tempfile.mkdtemp()
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.ws, ignore_errors=True))
+
+    def hop(self, r, k, ende=None):
+        w = r.nach_lauf("bonsai-27b", ende)
+        r.aufraeumen()
+        return w
+
+    def test_steps_without_progress(self):
+        # Ablauf L-159
+        k = FakeKarte([ERSTE], prio=0)
+        r = lauf(k)
+        self.assertEqual(r.weiter, "qwen4-q3")
+        for n in range(0, 12):
+            k.n = n
+            self.assertTrue(r.wache(self.ws), "stopped before %d steps without progress" % R.SCHRITTE)
+        k.n = 12
+        self.assertFalse(r.wache(self.ws))
+        w = self.hop(r, k, ("absturz", "…"))
+        self.assertEqual((w["von"], w["nach"], w["signal"], w["schritte"]), ("bonsai-27b", "qwen4-q3", "stillstand", 12))
+        self.assertEqual(k.hops, [("qwen4-q3", "An Qwen 4 Q3 übergeben: Konfiguration und Code – Bonsai 27B kam nach 12 "
+                                   "Schritten nicht weiter.", -1)])
+
+    def test_progress_resets_the_count(self):
+        k = FakeKarte([ERSTE])
+        r = lauf(k)
+        for n in range(0, 40):
+            k.n = n
+            if n % 10 == 0:
+                Path(self.ws, "datei%d" % n).write_text("x")   # a file written is progress
+            if n == 35:
+                k.zeilen += 1                                   # so is a line of the worker on the card
+            self.assertTrue(r.wache(self.ws), n)
+        r.aufraeumen()
+
+    def test_a_red_check_is_no_progress_a_green_one_is(self):
+        k = FakeKarte([ERSTE])
+        r = lauf(k)
+        log = Path(self.ws, ".pruefungen.jsonl")
+        for n in range(0, 12):
+            k.n = n
+            with log.open("a") as f:
+                f.write(json.dumps({"gruen": False}) + "\n")
+            self.assertTrue(r.wache(self.ws))
+        with log.open("a") as f:
+            f.write(json.dumps({"gruen": True}) + "\n")
+        k.n = 12
+        self.assertTrue(r.wache(self.ws), "a green check is progress")
+        k.n = 24
+        self.assertFalse(r.wache(self.ws))
+        r.aufraeumen()
+
+    def gate(self, r, tool, args, pruefe=None):
+        env = {"BRETT_WEITERGEBEN_DATEI": r.datei, "HERMES_KANBAN_WORKSPACE": self.ws}
+        if pruefe is not None:
+            Path(self.ws, "pruefe.py").write_text("import sys\nsys.exit(%d)\n" % pruefe)
+        return kontext.tor(tool, args, env)
+
+    def test_the_red_case_fertig_claimed_but_the_check_fails(self):
+        # Ablauf L-159: the fast model says „fertig“, the card's own check is red: it does not complete, it goes up
+        k = FakeKarte([ERSTE])
+        r = lauf(k)
+        out = self.gate(r, "kanban_complete", {"summary": "Fertig, alles läuft."}, pruefe=1)
+        self.assertEqual(out["action"], "block")
+        self.assertIn("Prüfung", out["message"])
+        self.assertFalse(r.wache(self.ws), "the arbeiter stops the worker once the gate said it")
+        w = self.hop(r, k)
+        self.assertEqual(w["signal"], "pruefung")
+        self.assertEqual(k.hops[0][1], "An Qwen 4 Q3 übergeben: Konfiguration und Code – Bonsai 27B meldete fertig, aber "
+                                       "die Prüfung war rot.")
+
+    def test_a_green_check_completes_and_no_check_is_no_gate(self):
+        k = FakeKarte([ERSTE])
+        r = lauf(k)
+        self.assertIsNone(self.gate(r, "kanban_complete", {"summary": "Fertig."}, pruefe=0))
+        os.unlink(Path(self.ws, "pruefe.py"))
+        self.assertIsNone(self.gate(r, "kanban_complete", {"summary": "Fertig."}))
+        self.assertIsNone(self.hop(r, k), "no signal, no hop")
+        self.assertEqual(k.hops, [])
+
+    def test_a_block_that_asks_nothing(self):
+        k = FakeKarte([ERSTE])
+        r = lauf(k)
+        self.assertIsNone(self.gate(r, "kanban_block", {"reason": "Welche Farbe soll die Lampe haben?"}))
+        self.assertIsNone(self.gate(r, "kanban_block", {"reason": "Rot oder blau.\nwahl: [\"Rot\", \"Blau\"]"}))
+        out = self.gate(r, "kanban_block", {"reason": "Ich komme mit der Datei nicht weiter."})
+        self.assertEqual(out["action"], "block")
+        w = self.hop(r, k)
+        self.assertEqual(k.hops[0][1], "An Qwen 4 Q3 übergeben: Konfiguration und Code – Bonsai 27B hielt an, ohne eine "
+                                       "Frage zu haben.")
+        self.assertEqual(w["signal"], "block_ohne_frage")
+        self.assertTrue(R.block_ohne_frage("Geht nicht.") and not R.block_ohne_frage("Geht das?"))
+        self.assertEqual(R.block_ohne_frage("a\nwahl: [1]"), kontext.ohne_frage("a\nwahl: [1]"), "two copies of one rule")
+
+    def test_an_error_class_a_stronger_model_can_change(self):
+        for art in ("kontext", "absturz", "ohne", "unbekannt"):
+            k = FakeKarte([ERSTE])
+            w = self.hop(lauf(k), k, (art, "…"))
+            self.assertEqual((w["signal"], k.hops[0][0]), ("fehler", "qwen4-q3"), art)
+        self.assertIn("das Gedächtnis war voll", R.satz("Qwen 4 Q3", "code", {"art": "fehler", "fehler": "kontext"}, "Bonsai 27B"))
+        for art in ("verbindung", "belegt", "verweigert", "zeit", "fenster"):   # a stronger model does not fix these
+            k = FakeKarte([ERSTE])
+            self.assertIsNone(self.hop(lauf(k), k, (art, "…")), art)
+            self.assertEqual(k.hops, [], art)
+
+    def test_the_workers_own_weitergeben(self):
+        k = FakeKarte([ERSTE])
+        r = lauf(k)
+        out, err = io.StringIO(), io.StringIO()
+        code = R.weitergeben(["Ich", "verstehe", "das", "DNS-Problem", "nicht"], {R.DATEI: r.datei}, out, err)
+        self.assertEqual(code, 0)
+        self.assertFalse(r.wache(self.ws))
+        w = self.hop(r, k)
+        self.assertEqual(w["signal"], "weitergeben")
+        self.assertEqual(k.hops[0][1], "An Qwen 4 Q3 übergeben: Konfiguration und Code – Bonsai 27B gab ab: „Ich verstehe "
+                                       "das DNS-Problem nicht“.")
+        self.assertEqual(R.weitergeben(["x"], {}, io.StringIO(), err), 3, "no tier above: nothing to hand to")
+        self.assertEqual(R.weitergeben([], {R.DATEI: r.datei}, io.StringIO(), err), 2, "a reason is required")
+
+    def test_the_worker_sees_the_command_only_with_a_tier_above(self):
+        k = FakeKarte([ERSTE])
+        r = lauf(k)
+        self.assertEqual(json.loads(r.rahmen('{"web": true}')), {"web": True, "weitergeben": True})
+        self.assertEqual(brett.rahmen_lesen(r.rahmen("")), {"weitergeben": True})
+        r.aufraeumen()
+        oben = lauf(FakeKarte([ERSTE, {"art": "weitergabe", "von": "bonsai-27b", "nach": "qwen4-q3"}]), model="qwen4-q3")
+        self.assertIsNone(oben.weiter)
+        self.assertEqual(oben.rahmen(""), "", "no tier above: no command, no gate")
+        self.assertEqual(oben.datei, "")
+
+
+class Hops(unittest.TestCase):
+    """§2: up, never down, at most one hop per tier"""
+
+    def test_the_next_tier_up_never_one_visited(self):
+        L = ["bonsai-27b", "qwen4-q3", "claude"]
+        self.assertEqual(R.naechste(L, "bonsai-27b"), "qwen4-q3")
+        self.assertEqual(R.naechste(L, "qwen4-q3"), "claude")
+        self.assertIsNone(R.naechste(L, "claude"), "nothing above the top")
+        self.assertEqual(R.naechste(L, "bonsai-27b", {"qwen4-q3"}), "claude", "a tier the card was on is skipped")
+        self.assertIsNone(R.naechste(L, "gemma-4-12b"), "a model off the ladder (the owner's) never goes up")
+
+    def test_one_hop_per_tier_the_card_is_routed_only_while_on_its_last_choice(self):
+        e = R.Einstellung.aus_env(dict(AN, BRETT_ROUTING_CLAUDE="an"))
+        gegangen = [ERSTE, {"art": "weitergabe", "von": "bonsai-27b", "nach": "qwen4-q3"}]
+        self.assertTrue(arbeiter.route_gilt(e, "qwen4-q3", gegangen, False))
+        # the owner put it back on the fast model: his choice, the routing does not take it up again
+        self.assertFalse(arbeiter.route_gilt(e, "bonsai-27b", gegangen, False))
+        k = FakeKarte(gegangen + [{"art": "weitergabe", "von": "qwen4-q3", "nach": "claude"}])
+        r = lauf(k, dict(AN, BRETT_ROUTING_CLAUDE="an"), model="qwen4-q3")
+        self.assertIsNone(r.weiter, "the card left qwen4-q3 once already")
+        self.assertEqual(R.hops(k.wahlen()), 2)
+        self.assertEqual(R.besucht(k.wahlen()), {"bonsai-27b", "qwen4-q3", "claude"})
+
+    def test_the_top_tier_never_stops_a_worker(self):
+        k = FakeKarte([ERSTE, {"art": "weitergabe", "von": "bonsai-27b", "nach": "qwen4-q3"}])
+        r = lauf(k, model="qwen4-q3")
+        k.n = 500
+        self.assertTrue(r.wache("/nonexistent"))
+        self.assertIsNone(r.nach_lauf("qwen4-q3", ("kontext", "…")))
+        self.assertEqual(k.hops, [])
+
+    def test_to_claude_says_the_task_leaves_the_house(self):
+        k = FakeKarte([{"art": "einteilung", "nach": "qwen4-q3", "art_der_karte": "code"}])
+        r = lauf(k, dict(AN, BRETT_ROUTING_CLAUDE="an"), model="qwen4-q3")
+        self.assertEqual(r.weiter, "claude")
+        R.weitergeben(["zu schwer"], {R.DATEI: r.datei}, io.StringIO(), io.StringIO())
+        r.nach_lauf("qwen4-q3", None)
+        self.assertEqual(k.hops[0][:2], ("claude", "An Claude übergeben: Konfiguration und Code – Qwen 4 Q3 gab ab: "
+                                                   "„zu schwer“. Die Aufgabe verlässt damit das Haus."))
+        r.aufraeumen()
+
+
+class Satz(unittest.TestCase):
+    """§3: who works now and why, one sentence a person reads cold (schreib-fuer-menschen, by machine)"""
+
+    def test_every_sentence_passes_the_machine_half_of_the_skill(self):
+        saetze = [R.start_satz("Bonsai 27B", k, "Qwen 4 Q3") for k in R.KINDS] + [R.start_satz("Claude", "code", "")]
+        saetze += [R.satz("Qwen 4 Q3", "code", s, "Bonsai 27B") for s in (
+            {"art": "stillstand", "schritte": 12}, {"art": "pruefung"}, {"art": "block_ohne_frage"},
+            {"art": "fehler", "fehler": "kontext"}, {"art": "weitergeben", "grund": "Das ist mir zu schwer"})]
+        saetze.append(R.satz("Claude", None, {"art": "pruefung"}, "Qwen 4 Q3"))
+        for s in saetze:
+            b = lesbar.befunde(s)
+            self.assertEqual([k for k, v in b.items() if not v], [], (s, b))
+            self.assertEqual(s.count("\n"), 0, s)
+
+    def test_a_long_reason_is_cut(self):
+        s = R.satz("Qwen 4 Q3", "code", {"art": "weitergeben", "grund": "x " * 200}, "Bonsai 27B")
+        self.assertLess(len(s), 200)
+
+
+class Aus(unittest.TestCase):
+    """§ off switch: BRETT_ROUTING aus (the default) routes nothing and escalates nothing"""
+
+    def test_off_by_default_everywhere(self):
+        self.assertFalse(R.Einstellung.aus_env({}).an)
+        vals = (HERE.parent / "templates/werkstatt/values.example.yml").read_text()
+        self.assertRegex(vals, r"(?m)^BRETT_ROUTING: aus\b")
+        self.assertRegex(vals, r"(?m)^BRETT_ROUTING_CLAUDE: aus\b")
+        ep = (HERE / "entrypoint.sh").read_text()
+        self.assertIn('"${BRETT_ROUTING:-}"', ep)
+        unit = (HERE.parent / "templates/werkstatt/werkstatt.container").read_text()
+        self.assertIn("Environment=BRETT_ROUTING=${BRETT_ROUTING}", unit)
+
+    def test_off_nothing_is_routed_watched_or_handed_up(self):
+        k = FakeKarte([ERSTE], title="Quadlet")
+        r = routing(k, {})
+        r.einteilen(lambda t: self.fail("asked the model while off"))
+        self.assertIsNone(r.wahl)
+        self.assertIsNone(k.model, "a card without a model keeps the lane's as before")
+        k.wahlen = lambda: self.fail("the board was asked while off")
+        r.vorbereiten("bonsai-27b")
+        self.assertIsNone(r.weiter)
+        k.n = 1000
+        self.assertTrue(r.wache("/nonexistent"))
+        self.assertIsNone(r.nach_lauf("bonsai-27b", ("kontext", "…")))
+        self.assertEqual(r.rahmen(""), "")
+        self.assertEqual(r.halten("bonsai-27b"), "")
+        self.assertEqual(k.hops, [])
+        self.assertIsNone(kontext.tor("kanban_block", {"reason": "geht nicht"}, {}), "no gate without the arbeiter's file")
+
+    def test_a_model_tests_route_counts_while_it_is_off(self):
+        k = FakeKarte()
+        r = routing(k, {}, json.dumps({"route": ["bonsai-27b", "qwen4-q3"], "web": True}))
+        r.einteilen(lambda t: self.fail("a model test's card names its model"))
+        r.vorbereiten("bonsai-27b")
+        self.assertEqual(r.weiter, "qwen4-q3")
+        R.weitergeben(["zu schwer"], {R.DATEI: r.datei}, io.StringIO(), io.StringIO())
+        w = r.nach_lauf("bonsai-27b", None)
+        self.assertEqual((w["nach"], w["signal"]), ("qwen4-q3", "weitergeben"))
+        self.assertEqual(k.hops[0][1], "An Qwen 4 Q3 übergeben – Bonsai 27B gab ab: „zu schwer“.")
+        r.aufraeumen()
+        self.assertIsNone(R.Einstellung.aus_rahmen({"route": ["claude"]}).ziel(None), "claude needs the yes in a frame too")
+
+
+class Grafikkarte(unittest.TestCase):
+    """§5: a hop sinks behind the cards that wait for the loaded model; the GPU keeps a model a card waits for"""
+
+    def test_a_hop_sinks_behind_the_waiting_cards(self):
+        k = FakeKarte([ERSTE], prio=0)
+        r = lauf(k)
+        R.weitergeben(["x"], {R.DATEI: r.datei}, io.StringIO(), io.StringIO())
+        r.nach_lauf("bonsai-27b", None)
+        self.assertEqual(k.hops[0][2], -1)
+        r.aufraeumen()
+
+    def test_the_gpu_keeps_its_model_for_the_next_card_only(self):
+        k = FakeKarte([ERSTE])
+        k.warten = {"bonsai-27b"}
+        r = routing(k, AN)
+        self.assertEqual(r.halten("bonsai-27b"), "bonsai-27b")
+        self.assertEqual(r.halten("qwen4-q3"), "")
+        calls = []
+        lease = arbeiter.Lease("http://l", "k", http=lambda *a: (calls.append(a), (200, {}))[1])
+        lease.posted, lease.held = "bonsai-27b", True
+        lease.give_back("bonsai-27b")
+        self.assertEqual(calls[-1][1:], ("POST", "k", {"model": "bonsai-27b", "ttl_s": arbeiter.NACHLAUF_S, "holder": "werkstatt"}))
+        lease.posted, lease.held = "qwen4-q3", True
+        lease.give_back("bonsai-27b")
+        self.assertEqual(calls[-1][1], "DELETE", "never kept for a model it does not hold")
+        lease.posted, lease.held = "bonsai-27b", True
+        lease.give_back()
+        self.assertEqual(calls[-1][1], "DELETE")
+
+
+class Bild(unittest.TestCase):
+    def test_the_image_has_the_command_and_the_module(self):
+        cf = (HERE / "Containerfile").read_text()
+        self.assertIn("COPY brett_route.py /opt/werkstatt/brett_route.py", cf)
+        self.assertIn("/usr/local/bin/werkstatt-weitergeben", cf)
+        self.assertTrue(os.access(HERE / "brett_route.py", os.X_OK))
+        self.assertEqual(arbeiter.route_modul({}).__file__, str(HERE / "brett_route.py"))
+
+    def test_the_soul_names_the_command_only_with_a_tier_above(self):
+        self.assertIn("werkstatt-weitergeben", brett.WEITER)
+        self.assertIn("{weiter}", brett.SOUL)
+
+
+if __name__ == "__main__":
+    unittest.main()

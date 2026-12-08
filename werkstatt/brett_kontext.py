@@ -20,6 +20,11 @@ werkstatt-brett-arbeiter names (BRETT_KONTEXT_DATEI), which writes it into
 the ended run once the worker is gone. Outside a kanban worker it does
 nothing. Stdlib only; a failure never stops the turn.
 
+And, while routing gives the card a stronger tier (laib ADR 0040, BRETT_WEITERGEBEN_DATEI set by the
+arbeiter), it holds the two ends a weaker model gets wrong (tor): kanban_complete while the card's own check
+(pruefe.py) is red, and kanban_block that asks nothing. Neither happens; the signal goes to the arbeiter, which
+hands the card up.
+
 It also keeps a conversation from looking like a loop: Hermes routes a card
 to `triage` when it is blocked twice with the same kind after an unblock
 (BLOCK_RECURRENCE_LIMIT 2, kanban_db._route_block), and a question answered
@@ -52,7 +57,7 @@ map of tool names and their arguments (schritt): no model, nothing of a
 message, no path, no value; only a name from a known namespace (a service,
 a skill) that looks like one. Homes shows it as the card's one live line.
 """
-import difflib, json, os, re, shlex, sqlite3, time
+import difflib, json, os, re, shlex, sqlite3, subprocess, time
 
 _last = {"session": None, "verdichtet_um": None}
 
@@ -399,8 +404,58 @@ def stand_schreiben(tool_name, args):
         pass
 
 
+def ohne_frage(text, wahl=None):
+    """a block that asks nothing: no question mark, no choices (brett_route.block_ohne_frage, the same rule)"""
+    t = text or ""
+    return not wahl and "?" not in t and not re.search(r"(?im)^\s*wahl:", t)
+
+
+PRUEFUNG_S = 180
+
+
+def tor(tool_name, args, env=None, run=subprocess.run):
+    """The gate of routing (laib ADR 0040), only while the card has a stronger tier (the arbeiter sets
+    BRETT_WEITERGEBEN_DATEI then): kanban_complete while the card's own check (pruefe.py in its folder) is red,
+    or kanban_block that asks nothing, does not happen; the signal goes into the file for the arbeiter, which
+    hands the card up within seconds, and the worker reads why. None lets the call through."""
+    env = os.environ if env is None else env
+    datei = env.get("BRETT_WEITERGEBEN_DATEI")
+    if not datei or tool_name not in ("kanban_complete", "kanban_block"):
+        return None
+    if tool_name == "kanban_block":
+        wahl = ((args or {}).get("metadata") or {}).get("wahl") if isinstance((args or {}).get("metadata"), dict) else None
+        if not ohne_frage((args or {}).get("reason"), wahl):
+            return None
+        signal, text = {"art": "block_ohne_frage"}, ("Nicht blockiert: ohne Frage an den Admin übernimmt ein stärkeres "
+                                                     "Modell die Karte. Hör jetzt auf.")
+    else:
+        ws = env.get("HERMES_KANBAN_WORKSPACE") or ""
+        if not ws or not os.path.isfile(os.path.join(ws, "pruefe.py")):
+            return None
+        try:
+            gruen = run(["python3", "pruefe.py"], cwd=ws, capture_output=True, timeout=PRUEFUNG_S).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            gruen = False
+        if gruen:
+            return None
+        signal, text = {"art": "pruefung"}, ("Nicht abgeschlossen: die Prüfung (python3 pruefe.py) ist rot. Ein stärkeres "
+                                             "Modell übernimmt die Karte. Hör jetzt auf.")
+    try:
+        with open(datei, "w") as f:
+            json.dump(signal, f)
+    except OSError:
+        return None
+    return {"action": "block", "message": text}
+
+
 def on_tool_call(tool_name="", args=None, **_):
     stand_schreiben(tool_name, args)
+    try:
+        gesperrt = tor(tool_name, args)
+    except Exception:
+        gesperrt = None
+    if gesperrt:
+        return gesperrt
     if tool_name not in ("kanban_block", "kanban_comment") or not isinstance(args, dict):
         return None
     db, task = os.environ.get("HERMES_KANBAN_DB"), os.environ.get("HERMES_KANBAN_TASK")

@@ -102,6 +102,9 @@ RUN curl -fsSL -o /tmp/uv.tgz "https://github.com/astral-sh/uv/releases/download
 COPY brett.py /usr/local/bin/werkstatt-brett
 COPY brett_arbeiter.py /usr/local/bin/werkstatt-brett-arbeiter
 COPY brett_kontext.py /opt/werkstatt/brett_kontext.py
+# routing and escalation (laib ADR 0040): the arbeiter loads it, a worker hands its card up with werkstatt-weitergeben
+COPY brett_route.py /opt/werkstatt/brett_route.py
+RUN chmod 755 /opt/werkstatt/brett_route.py && ln -s /opt/werkstatt/brett_route.py /usr/local/bin/werkstatt-weitergeben
 # the Werkstatt's knowledge (laib#1347) and the Laib review cards (laib#1357)
 COPY wissen.py /usr/local/bin/werkstatt-wissen
 COPY pruefung.py /usr/local/bin/werkstatt-laib-pruefung
