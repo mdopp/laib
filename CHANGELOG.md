@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.74.0](https://github.com/mdopp/laib/compare/v2.73.0...v2.74.0) (2026-12-08)
+
+
+### Features
+
+* **modelltest:** does the fast model know, and what a switch costs — calibration, switch cost and a tier's thinking in route: ([#1509](https://github.com/mdopp/laib/issues/1509)) ([d585480](https://github.com/mdopp/laib/commit/d58548098d2f63055029193d157e93ab2736e42d))
+* **modelltest:** measure a route — route:a&gt;b through the routing and escalation, hops per task (ADR 0040 §6) ([#1507](https://github.com/mdopp/laib/issues/1507)) ([7b3e8e3](https://github.com/mdopp/laib/commit/7b3e8e309fa0800a3f235b89014fc91128992bc8))
+* **werkstatt:** a fast model first, and up a tier on objective signals (ADR 0040), off by default ([#1506](https://github.com/mdopp/laib/issues/1506)) ([b70bbdc](https://github.com/mdopp/laib/commit/b70bbdcbcf6af8d9dc95b191a8d1a11cf250a806))
+* **werkstatt:** modelltest suite haushalt, the Bote's daily work against a fake house ([#1505](https://github.com/mdopp/laib/issues/1505)) ([54b9512](https://github.com/mdopp/laib/commit/54b9512c196d5c752c49b0f931d8a59de06e3a55)), closes [#1504](https://github.com/mdopp/laib/issues/1504)
+
+
+### Bug Fixes
+
+* **werkstatt:** a route run places its cards by their kind, as the setting would on the owner's ([#1510](https://github.com/mdopp/laib/issues/1510)) ([b496757](https://github.com/mdopp/laib/commit/b4967572f0087ee05818ee6e4fdd8cd92044f1ab))
+
 ## [2.73.0](https://github.com/mdopp/laib/compare/v2.72.0...v2.73.0) (2026-12-08)
 
 
