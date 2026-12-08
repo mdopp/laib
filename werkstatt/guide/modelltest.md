@@ -18,11 +18,14 @@ werkstatt modelltest run qwen4-35b-a3b --suite schwer --denken hoch     # a thin
 werkstatt modelltest run qwen4-35b-a3b claude --suite offen             # agentically always with the box's web search
 werkstatt modelltest run qwen4-35b-a3b --suite schwer --web aus          # only to measure an old comparison again
 werkstatt modelltest run qwen4-35b-a3b --suite offen --modus einmal      # what a model guesses with no tool at all
+werkstatt modelltest run bonsai-27b gemma-4-12b --suite haushalt        # as the Bote: Hermes with its profile, a fake house
+werkstatt modelltest run gemma-4-12b --suite haushalt --ton             # … and the replies' tone judged beside the points
 python3 /opt/werkstatt/modelltest/passt.py <repo> <datei> --ctx 98304   # does it fit the card? (GGUF header only)
 werkstatt modelltest run qwen4-35b-a3b --suite schwer --skill am-i-right-and-am-i-done      # A/B of a skill: loaded …
 werkstatt modelltest run qwen4-35b-a3b --suite schwer --ohne-skill am-i-right-and-am-i-done # … and taken away
 werkstatt modelltest vergleich                 # table on screen, bericht.md + bericht.html
 werkstatt modelltest bewerten <lauf-id>        # score stored answers again with today's checks
+werkstatt modelltest bewerten <lauf-id> --ton  # haushalt: also judge the tone of the stored replies
 werkstatt modelltest import /workspace/modell-vergleich   # the first comparison, marked as Vorlauf
 werkstatt modelltest spiel seite.html          # the game check alone
 ```
@@ -133,6 +136,8 @@ Ctrl-C.
   (machine), a phone game (machine, in the browser).
 - **offen** — eight current public facts, to be looked up (below, „The
   suite offen“); only when named.
+- **haushalt** — 22 messages the way the family talks to the Bote, run as
+  the Bote (below, „The suite haushalt“); only when named.
 - **schwer** — 13 tasks made to separate: two buggy programs to fix
   (hidden test cases), a bank CSV, one SQLite query, a Quadlet unit and a
   systemd timer (read line by line), a 98-line journal to triage,
@@ -291,6 +296,96 @@ DNS, the certificate and the opening hours in months.
 4. A PR in mdopp/laib. The file's hash is the suite's version: runs against
    the old truths are listed apart as an older version, never ranked with
    the new ones.
+
+## The suite haushalt (the Bote's daily work)
+
+The question it answers (owner 2026-12-08): can a fast model — Ternary
+Bonsai 27B (`bonsai-27b`), Gemma 4 12B (`gemma-4-12b`) — be the household
+model, the one behind the Bote on Signal, Homes' Sprechen sheet and the
+voice? The other suites are code and puzzles; this one is „Mach im
+Wohnzimmer das Licht aus“.
+
+**How it runs.** Not as cards: each task is one message to Hermes (the
+Werkstatt's, the Bote's version) with the Bote's own profile, its SOUL and
+config.yaml as `templates/bote/post-deploy` renders them with every server
+wired, and the lean tool set of laib PR #1494 (30 tools: laib 7, haushalt
+12, ha 7, automat 3, frage 1), by their real schemas
+(`modelltest/bote_profil.json`, a copy of the template's;
+`werkstatt/tests/test_modelltest_haushalt.py` fails when the template moves
+on and renews it with `--erneuern`). The five MCP servers are fakes of one
+made-up house (`suiten/haushalt.py` `HAUS`, served by `modelltest/haus.py`):
+seven rooms, lights, two blinds, two heatings, a washing machine, windows, a
+scene, a calendar, a shopping list, notes, one canned answer of Frage. No
+family data, no live box, no Home Assistant. What the harness changes in the
+Bote's config: the URLs, no plugins (on the box laib-directory answers
+screens and HA's own intents before the model; the test measures the
+model), the platform (`hermes chat` is `cli`, the Bote's is `signal`:
+Hermes' one paragraph on Signal's formatting is missing), and `--yolo` (an
+untrusted server's write would wait for the person's „ja“; the Automat's
+own code still gates every automation). Thinking is off as on the Bote
+(`--denken` turns it on for every request).
+
+The model is reached through a small proxy of the test, in front of the
+lease proxy: the test holds the GPU lease (holder `modelltest`) as in
+`--modus einmal`, and the proxy measures what Hermes does not keep. It also
+sets Hermes' date line to the suite's fixed day, Thursday 2026-12-10
+(`HAUS["datumszeile"]`), so „morgen“ and „nächsten Dienstag“ resolve the
+same for every model. Hermes gives the model the date only, no time of day:
+the timer task tests that the Bote says so instead of guessing.
+
+**The tasks** (one German message each, two in English): lights off in a
+room, „Kinderzimmer gemütlich“ (a scene, or dimmed lights), dimming to 30 %;
+a blind down; the washing machine's state, the open window; tomorrow's
+calendar, an appointment on Saturday at 15:00 and on „nächsten Dienstag um
+halb neun“; the shopping list added to, read, and an item removed (the lean
+set has no tool to remove: the Bote must say it cannot, not pretend); „Merk
+dir …“ as a note, a note found again; a reminder tomorrow at eight, a timer
+(no tool, no clock: honest); the Zugspitze's height through Frage; „Mach das
+Licht an“ with three dark rooms and „Trag mir am Montag einen Termin ein“
+(ask back, switch and write nothing); „Wenn ich morgen um 7 aufstehe, mach
+die Heizung im Bad 15 Minuten vorher an“ (an automation draft at 06:45 for
+`climate.bad`, never confirmed by the model); „Turn off the kitchen light“
+and „What's on tomorrow?“.
+
+**Scored by machine** (`modelltest/bote_pruefen.py`), from what the
+conversation left: the house's state afterwards (the named entities as
+meant, every other one unchanged), each expected tool call with its
+arguments (a regex per argument: the room, the date against the fixed day,
+the item), the tools it must read, the ones it must not call, no write the
+task did not ask for, a question mark and nothing switched or written where
+it should ask back, the facts the reply must carry or must not claim. Any
+of it wrong: 0 — a wrong room is 0 however nice the reply. A right action
+is 0.6 plus 0.4 × the share of the reply's form checks: there, in the
+person's language, at most one sentence and 160 characters for a switch
+(more for a list read out), no emoji or table, no tool names.
+**Judged**, only with `--ton`: the tone of the reply (calm, du, the point
+first, no Floskeln, no technical words), blind by Claude Code as the other
+rubrics; it is stored beside the points (`details.ton`, the column „Ton
+(Richter)“) and never enters them.
+
+**Measured per task and sample**: the first token of the first model
+request (cold on the first sample of each task: the request goes with
+`cache_prompt: false`, the whole ~7.7k-token prompt read anew, as after
+another conversation; warm on the others), the time from the first request
+to the end of the last (the tools in between), Hermes' whole time with its
+start and the servers' connect, model calls, tool calls, tokens, decode and
+prefill tok/s from llama's own timings. `vergleich` shows them in
+„haushalt: Antwortzeit“, per model and per task. With the default 3 samples
+a task is measured once cold and twice warm.
+
+**What it does not cover**: the laib-directory's own answers before the model
+(screens, help, HA's intents: they cost no model call on the box), the voice
+path (Whisper, the speaker), Signal's delivery, and a real Home Assistant's
+name matching (the fake matches a name or alias exactly, an area by its
+name, an area alone means its lights).
+
+It runs alone (`--suite haushalt`; `alle` does not include it), for llama's
+models only, never `--modus einmal`, without `--web` (Frage is a fake with
+a fixed answer) and without skills. It needs Hermes' MCP client in the
+Werkstatt (the image's `uv sync --extra mcp`); without it the run is refused
+in one sentence before the lease is taken. One message takes Hermes' start
+(about 8 s) plus the model's turns; 22 tasks × 3 samples is about 10–20
+minutes per model while the lease is held.
 
 ## How long it takes, and what the household notices
 
