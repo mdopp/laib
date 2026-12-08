@@ -836,6 +836,8 @@ class Routing:
 
     def vorbereiten(self, model):
         """the next tier for this run's model; the signal file the worker and the plugin's gate write to"""
+        if self.route is None:   # off: not even the board is asked
+            return
         bisher = self.karte.wahlen() + ([self.wahl] if self.wahl else [])
         if not route_gilt(self.route, model, bisher, self.aus_rahmen):
             return

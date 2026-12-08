@@ -382,6 +382,7 @@ class Aus(unittest.TestCase):
         r.einteilen(lambda t: self.fail("asked the model while off"))
         self.assertIsNone(r.wahl)
         self.assertIsNone(k.model, "a card without a model keeps the lane's as before")
+        k.wahlen = lambda: self.fail("the board was asked while off")
         r.vorbereiten("bonsai-27b")
         self.assertIsNone(r.weiter)
         k.n = 1000
