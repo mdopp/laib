@@ -125,8 +125,31 @@ when). An incomplete run is reported as incomplete, never as a result.
 
 ```
 werkstatt modelltest bewerten <lauf-id>…   # only if the checks changed since the run
-werkstatt modelltest vergleich             # bericht.md and bericht.html in /workspace/modelltest
+werkstatt modelltest vergleich             # the tables on screen (bericht.md/.html: a local working copy only)
 ```
+
+**The page is where results live: https://apps.<domain>/modelltest/**
+(the app `modelltest` of mdopp/laib-apps, admins). Every run sends itself
+there (`senden.py`): after every task and at its end, and its progress.
+The page shows what runs now (model, task n of m), each finished task
+(start, end, duration, tokens, tok/s, steps, hand-overs, score), the
+comparison per suite with its charts, „Welches Modell für mich?“, and the
+history with filters. Nothing to run for it.
+
+**When sending fails** the run is not harmed: what the app did not take
+waits in `/workspace/modelltest/senden/` (the newest copy of each run) and
+goes first with the next send. Check it: `ls /workspace/modelltest/senden/`
+is empty when everything arrived; the run's id is on the page under
+Verlauf. If files stay there, `werkstatt modelltest senden` sends every
+stored run again and names each one the app refused (no key in this
+Werkstatt: „Keine Seite eingerichtet“; the app away: its status).
+
+**A new suite or a new metric** is a change in two places: the runner
+(mdopp/laib `werkstatt/modelltest/`, which records it in the run) and, if
+the page is to show it, the app (mdopp/laib-apps `apps/modelltest/`,
+`auswertung.py` for the numbers, `seite.py` for the page). The app reads
+the run as the runner writes it (format 1); a new field is shown nowhere
+until the app learns it.
 
 Two scorers, both in every number: **machine** (code with hidden tests,
 numbers, JSON, units, SQL, the game in Chromium) and the **judge** (Claude
@@ -135,15 +158,18 @@ Claude: say so where a Claude row is compared with a local one. Read per
 model and setting: points ± spread / of how many, per suite; errors and
 „offen“; tokens per task, tokens per point, decode tok/s, the kept
 share of guessed-ahead tokens („Vorausgeraten: behalten“), minutes;
-self-repairs. `–` is „nicht gemessen“, never 0. Look at `bericht.html`
-once in light and once in dark (headless Chromium, `--force-dark-mode` for
-the dark one): it is what the owner reads.
+self-repairs. `–` is „nicht gemessen“, never 0. Look at the page as the
+owner will (`laib-app look https://apps.<domain>/modelltest/ --phone`;
+behind the login that is Authelia's page, so check that the run arrived:
+the `senden/` queue is empty): it is what the owner reads.
 
 ## e. The report for the owner
 
-A short German text a CEO or CTO who drops by understands, with
-`bericht.html` beside it (publish it as a page if the owner wants to
-share it). It says:
+A short German text a CEO or CTO who drops by understands. It links the
+page, https://apps.<domain>/modelltest/ (the run's own page is
+`…/modelltest/lauf/<lauf-id>`), and every number in it is quoted from
+there, never from bericht.md or bericht.html, so the owner finds the same
+figures where he looks. It says:
 
 - **Which model for which job**: household (Bote, voice, cards), code
   cards, documents and scans, „nur zum Vergleich“ — one line each, with
