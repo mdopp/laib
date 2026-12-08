@@ -454,6 +454,52 @@ class Brett(unittest.TestCase):
             conn.close()
         self.assertIsNone(karte.model(), "a blocked card is still this run's")
 
+    def first_turn(self):
+        """(estimated tokens, tool names) of a worker's first request, as Hermes builds it under the lane's profile:
+        the CLI's own toolset choice (`hermes -p qwen chat`), the dispatcher's HERMES_KANBAN_TASK, an empty
+        workspace. Tokens from characters: the model's tokenizer gave 4.17 characters a token for these
+        schemas and 4.0-4.1 for the prompt's text on 2026-12-08, so 4.0 and 3.9 err high."""
+        home = self.d / "werkstatt" / "profiles" / "qwen"
+        ws = self.d / "ws"
+        ws.mkdir(exist_ok=True)
+        cwd = os.getcwd()
+        self.addCleanup(os.chdir, cwd)
+        os.chdir(ws)
+        os.environ.update(HERMES_HOME=str(home), HERMES_KANBAN_TASK="t_mess", HERMES_KANBAN_RUN_ID="1",
+                          HERMES_KANBAN_WORKSPACE=str(ws), OPENAI_API_KEY="x", SEARXNG_URL="http://127.0.0.1:9/searxng")
+        from hermes_cli.config import invalidate_env_cache, load_config
+        invalidate_env_cache()
+        from hermes_cli.tools_config import _get_platform_tools
+        from run_agent import AIAgent
+        from agent.system_prompt import build_system_prompt_parts
+        a = AIAgent(model="qwen4-35b-a3b", base_url="http://127.0.0.1:1/v1", api_key="x", platform="cli", quiet_mode=True,
+                    enabled_toolsets=sorted(_get_platform_tools(load_config(), "cli")))
+        js = "".join("\n" + json.dumps(t, ensure_ascii=False) for t in a.tools or [])
+        text = "\n\n".join(v for v in build_system_prompt_parts(a).values() if v)
+        return round(len(js) / 4.0 + len(text) / 3.9), [t["function"]["name"] for t in a.tools or []]
+
+    def test_a_workers_first_turn_stays_lean(self):
+        # owner 2026-12-08: a card's first request was ~18.5k tokens before its first word (the model test's first
+        # card of a run, 24k with its later turns); 10.9k measured with the tokenizer after. Cold tools wait behind
+        # tool_search, the coding-agent guidance is off, the SOUL carries the guide's rules and points at the rest.
+        cap = 12000
+        self.brett.profil(dict(os.environ, SUCHE_URL="http://127.0.0.1:9/searxng"), self.d / "werkstatt",
+                          ask=lambda u, k: None, lesen=lambda: "")
+        n, names = self.first_turn()
+        self.assertLessEqual(n, cap, "a worker's first turn grew to about %d tokens: %s" % (n, names))
+        for need in ("terminal", "read_file", "write_file", "patch", "search_files", "web_search", "skill_view", "skills_list",
+                     "kanban_show", "kanban_complete", "kanban_block", "kanban_comment", "kanban_attachments", "tool_search"):
+            self.assertIn(need, names)
+        for cold in ("kanban_create", "skill_manage", "kanban_heartbeat", "memory", "delegate_task"):
+            self.assertNotIn(cold, names)
+        # the check can go red: the lane as it was (the whole guide, Hermes' defer list, its guidance)
+        self.brett.DEFER, self.brett.regeln = ("todo_list",), (lambda g: g.strip())
+        self.brett.profil(dict(os.environ, SUCHE_URL="http://127.0.0.1:9/searxng"), self.d / "werkstatt",
+                          ask=lambda u, k: None, lesen=lambda: "")
+        cfg = self.d / "werkstatt" / "profiles" / "qwen" / "config.yaml"
+        cfg.write_text(cfg.read_text().replace("agent:\n  execution_guidance: false\n  parallel_tool_call_guidance: false\n", ""))
+        self.assertGreater(self.first_turn()[0], cap, "the lane as it was fits under the cap: the cap measures nothing")
+
     def test_hermes_reads_each_models_real_window_from_the_lanes_config(self):
         # laib#1348: the window Hermes compresses at, and the gauge's `fenster`, is presets.json's ctx
         import hermes_yaml as yaml   # Hermes reads its config with this
