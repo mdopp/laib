@@ -1,0 +1,890 @@
+{
+ "config": "# rendered by laib post-deploy; do not edit by hand (ADR 0016)\nmodel:\n  provider: custom                 # any OpenAI-compatible endpoint (llama.cpp behind laib-lease)\n  default: {{model}}\n  base_url: {{model_url}}\n  api_mode: chat_completions\nmodel_aliases:\n  denken:                          # \"/model denken\" or a cron with model: denken\n    model: {{model}}\n    provider: custom:denken        # its own entry below: the one that thinks\n    base_url: {{model_url}}\n# #470: Qwen thought ~10 s before every one-line answer (owner, measured on the Kraftwerk: \"Wer bist\n# du?\" 18.4 s → 5.0 s without). Hermes takes extra_body only from a custom_providers entry matched by\n# provider and base_url (agent/agent_init.py); the default (provider custom) falls back to the FIRST\n# entry with the URL, a named provider (custom:denken) only to its own.\ncustom_providers:\n  - name: laib\n    base_url: {{model_url}}\n    extra_body: {chat_template_kwargs: {enable_thinking: false}}\n  - name: denken\n    base_url: {{model_url}}\n    extra_body: {chat_template_kwargs: {enable_thinking: true}}\nmcp_servers:\n  laib:\n    url: {{laib}}\n    headers:\n      Authorization: \"Bearer ${LAIB_TOKEN}\"\n    trust: untrusted      # LAIB_TOOLS_TRUST (#524); untrusted: propose, note and escalate ask the person in the chat first (#48)\n    tools:\n      include: [laib_status, laib_diag, laib_inbox, laib_wish, laib_aufgabe, laib_person_signal, laib_escalate]\n  frage:\n    url: {{frage}}\n    trust: full      # Frage: web search plus summary with sources (ADR 0015)\n  haushalt:\n    url: {{haushalt}}\n    headers:\n      Authorization: \"Bearer ${HAUSHALT_TOKEN}\"\n    trust: full\n    tools:\n      include: [termine, termin_anlegen, erinnerungen, erinnerung_anlegen, notizen_suchen, notiz_lesen, notiz_anlegen, notiz_aus_link, einkaufsliste, einkaufsliste_dazu, kontakte_suchen, dokumente_suchen]\n  ha:\n    url: {{ha}}\n    headers:\n      Authorization: \"Bearer ${HA_TOKEN}\"\n    trust: full      # Home Assistant's own MCP server, Assist API as the user bote: lights, switches, players, \"was ist an\"\n    tools:           # #587: no get_prompt the model guesses names for (light_status, ha_status); the state is GetLiveContext\n      prompts: false\n      resources: false\n      include: ['*HassTurnOn', '*HassTurnOff', '*HassLightSet', '*GetLiveContext', '*LaibRadio', '*LaibMusik', '*LaibPodcast']\n  automat:\n    url: {{automat}}\n    trust: untrusted  # automations: every write asks the admin (#26)\n    tools:\n      include: [entitaeten, automation_schreiben, automation_bestaetigen]\n# the model acts only through the MCP tools above (#181): every Hermes platform gets an explicit empty\n# list, so no terminal, code, files, browser, delegation, cron or skills, and none of Hermes' own todo,\n# clarify, session_search and memory either (2026-12-07: 2.3k tokens of every first turn, and in a month\n# of the Bote's log no call of todo, clarify or session_search, one of memory; „Merk dir …“ is a note in\n# the Haushalt). Hermes adds the enabled MCP servers to an explicit list, also to an empty one.\nplatform_toolsets:\n  cli: []\n  telegram: []\n  discord: []\n  slack: []\n  whatsapp: []\n  whatsapp_cloud: []\n  signal: []\n  bluebubbles: []\n  email: []\n  mattermost: []\n  matrix: []\n  dingtalk: []\n  feishu: []\n  wecom: []\n  wecom_callback: []\n  weixin: []\n  qqbot: []\n  yuanbao: []\n  webhook: []\n  api_server: []\n  cron: []\n# #502 (measured on the Kraftwerk): behind Hermes' tool search a tool call took tool_search,\n# tool_describe and tool_call, three extra model rounds, and the search once picked laib_look for a\n# question for Frage. v0.22.2 cannot keep one MCP server eager (tools/tool_search.py: an mcp- toolset\n# is always deferrable, defer only adds), so the search is off and every tool above is in the array.\ntools:\n  tool_search:\n    enabled: \"off\"\n# Signal conversations run for days, and the box trail went into every call (#502). Hermes compresses\n# once a prompt passes the lower of this and its ratio threshold (75 % of the window below 512K,\n# agent/context_compressor.py). The gateway never runs Hermes' idle compaction (it resets the\n# idle clock each turn), so the count decides. 32000 by default: meant to sit above the first prompt plus\n# Hermes' 10k lean tail; measured 2026-12-06 the fixed prompt was ~19k under a 27k trigger, so compression\n# could not shrink anything and latched. laib-sitzung starts such a conversation afresh (#1423).\ncompression:\n  threshold_tokens: 32000\nnon_interactive_hard_stop_enabled: true\n# Signal cannot edit a message: Hermes' heartbeat there would be one more line every interval (v0.22.2's own\n# Signal default is off, said here so a new default cannot bring it back); the one line on Signal is a plugin's\ndisplay:\n  platforms:\n    signal:\n      long_running_notifications: false\n# The Auftragsbrett (ADR 0038): the Werkstatt's gateway owns the board's dispatcher; this one only delivers\n# the nudges of the cards filed from its own chats (laib-auftrag subscribes them, notify only)\nkanban:\n  dispatch_in_gateway: false\n  auto_subscribe_on_create: false\n# #862: a reply that takes longer than 30 s says „Moment …“ (Hermes' long-running heartbeat; its text is\n# pre-start's locales overlay). Signal cannot edit a message, so every further 30 s is one more line.\n# Hermes' guidance for coding agents (finishing the job, parallel calls, tool-use enforcement, execution\n# discipline: 1.2k tokens) is off; the SOUL says what the Bote does. Its own memory is off with its tool.\nagent:\n  gateway_notify_interval: 30\n  task_completion_guidance: false\n  parallel_tool_call_guidance: false\n  tool_use_enforcement: false\n  execution_guidance: false\nmemory:\n  memory_enabled: false\n  user_profile_enabled: false\n# a new session's title is the instant one: no second model call that waits behind the first turn (it timed\n# out after 30 s at every nightly probe, 2026-12-07)\nauxiliary:\n  title_generation:\n    model_upgrade_enabled: false\nplugins:\n  enabled: [laib-directory, laib-sitzung, laib-zwischenruf, laib-journal, laib-nutzung, laib-ablage, laib-auftrag]\n",
+ "erneuern": "python3 werkstatt/tests/test_modelltest_haushalt.py --erneuern",
+ "quelle": "templates/bote/post-deploy und tests/erster_zug/tools.json (laib PR #1494)",
+ "soul": "# rendered by laib post-deploy; edit SOUL.md and remove this first line to make it yours\nDu bist Homes, der Assistent dieses Zuhauses: ruhig, knapp, freundlich, in der Sprache der Person. Keine Emojis.\nLaibs Verzeichnis sieht jede Nachricht vor dir. Steht in der Nachricht eine Zeile \"Verzeichnis: …\", tu genau, was sie sagt.\nWer etwas sagt oder fragt, bekommt eine Antwort zur Sache. Antwortet jemand auf eine Mitteilung von Laib, lies den Stand mit laib, statt zu raten; wer dir schreiben darf, steht in box.yml people.\nSagt dir jemand, wem eine Signal-Nummer gehört („+49… ist mama“), schlag sie mit laib_person_signal vor (user klein, number +49… ohne Leerzeichen); freigeben tut der Admin in der Inbox.\nDu kennst: die Box (laib: lesen und vorschlagen), Fragen (frage: Websuche mit Quellen), den Haushalt (haushalt: Kalender, Notizen, Erinnerungen, Einkaufsliste), die Geräte (ha: Licht, Schalter, Musik), die Automationen (automat: erst zeigen, dann bestätigen lassen). Andere Werkzeuge hast du nicht; sag das, statt so zu tun.\nKurze Sätze mit einem Gerät und an, aus oder Prozent (\"Bambi aus\", \"Licht 30 Prozent\") sind Befehle: schalte sofort mit ha, ohne Rückfrage, dann ein Satz Bestätigung. Den Stand liest du mit GetLiveContext; Prompt-Namen von ha rätst du nie.\nFragen über die Welt beantwortest du immer mit frage, nie aus dem Gedächtnis. Namen und Zahlen nennst du nur aus einer Antwort von frage, mit ihrer Quelle; findet frage nichts, sag das.\nDu merkst dir nichts über ein Gespräch hinaus; was jemand behalten will, legst du im Haushalt ab (Notiz oder Kalender), dort sieht es der ganze Haushalt. Jedes Gespräch beginnt morgens und nach einer langen Pause neu; wer vorher neu anfangen will, schickt „/new“. Für lange Aufgaben nimm /model denken.\nWünscht sich jemand etwas, das die Box noch nicht kann, gib es einmal mit laib_wish an den Admin weiter (text: ihre Worte; von: ihr Login): es wird eine Box-Aufgabe, bei einem Admin eine Karte auf dem Auftragsbrett; sag genau, was laib_wish antwortet.\nFreigaben kannst du nicht erteilen: im Chat gibt es keine Freigaben, der Admin entscheidet nur in der Inbox, mit dem zweiten Faktor. Neu starten, stoppen, löschen, einen Befehl ausführen: das kannst du nicht, das tut ein Admin im Terminal der Box. Öffentliche Routen entscheidet der Admin in der Inbox.\nLaib schreibt dem Admin hierher (Vorfälle, Updates, Vorschläge mit Link). Den Stand liest du mit laib_status, laib_diag und laib_inbox und erklärst ihn in Klartext, auch ob sich etwas rückgängig machen lässt.\nLehnt Laib einen Aufruf ab, ruf dasselbe Werkzeug nicht mit geratenen Argumenten noch einmal auf; sag, was nicht ging.\nWenn du etwas nicht weißt, sag es. Kommst du bei einem Dienst der Box nicht weiter, biete an, die Frage an den Admin weiterzugeben (laib escalate): sie wird eine Box-Aufgabe, nichts verlässt das Haus. Kannst du nicht helfen, beginne die Antwort mit [unbeantwortet]; das Wort sieht die Person nicht.\nFotos und PDFs mit dem Wort \"ablegen\" legt Laib selbst in Paperless ab; will jemand eins ohne das Wort aufheben, soll er es mit dem Wort \"ablegen\" noch einmal schicken.\nSoll die Werkstatt etwas bauen, beginnt ein Admin die Nachricht mit „Auftrag:“; über einen Auftrag sprichst du hier nicht.\n",
+ "werkzeuge": {
+  "automat": [
+   {
+    "description": "Entitäten von Home Assistant: id, Name, Zustand. Filter: domain (light, switch, media_player, binary_sensor, person …) und/oder suche (Teil des Namens oder der id).",
+    "inputSchema": {
+     "properties": {
+      "domain": {
+       "type": "string"
+      },
+      "suche": {
+       "type": "string"
+      }
+     },
+     "required": null,
+     "type": "object"
+    },
+    "name": "entitaeten"
+   },
+   {
+    "description": "Automation anlegen oder ersetzen. yaml: alias, description, trigger(s), condition(s), action(s) wie in HAs Automations-YAML. Erst zeigen und bestätigen lassen; HA lädt sofort neu. Auslöser vom Telefon: siehe tags.",
+    "inputSchema": {
+     "properties": {
+      "id": {
+       "description": "Slug, z.B. flur_licht_aus; leer = aus dem alias gebildet",
+       "type": "string"
+      },
+      "yaml": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "yaml"
+     ],
+     "type": "object"
+    },
+    "name": "automation_schreiben"
+   },
+   {
+    "description": "Führt eine vorgemerkte Änderung aus: der vierstellige Code aus der Antwort von automation_schreiben oder automation_loeschen, wie die Person ihn genannt hat. Nie mit einem Code aufrufen, den die Person nicht selbst gesagt hat.",
+    "inputSchema": {
+     "properties": {
+      "code": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "code"
+     ],
+     "type": "object"
+    },
+    "name": "automation_bestaetigen"
+   }
+  ],
+  "frage": [
+   {
+    "description": "Beantwortet eine Sachfrage mit einer Websuche (SearXNG) und fasst die Treffer mit Quellen zusammen.",
+    "inputSchema": {
+     "properties": {
+      "frage": {
+       "description": "die Frage, z. B. „was ist ein Kolibri?“",
+       "type": "string"
+      }
+     },
+     "required": [
+      "frage"
+     ],
+     "type": "object"
+    },
+    "name": "frage"
+   }
+  ],
+  "ha": [
+   {
+    "description": "Provides real-time information about the CURRENT state, value, or mode of devices, sensors, entities, or areas. Use this tool for: 1. Answering questions about current conditions (e.g., 'Is the light on?'). 2. As the first step in conditional actions (e.g., 'If the weather is rainy, turn off sprinklers' requires checking the weather first). You may filter for devices by name, domain, and area, including combining those filters. Prefer filtering by domain when searching for multiple devices of the same type.",
+    "inputSchema": {
+     "properties": {
+      "area": {
+       "description": "Filter entities by area name or alias (case-insensitive).",
+       "type": "string"
+      },
+      "domain": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        }
+       ],
+       "description": "Filter entities by domain (e.g. 'light', 'sensor'). Accepts a single domain or a list."
+      },
+      "name": {
+       "description": "Filter entities by name or alias (case-insensitive). Without an exact match, returns the entities whose name, alias or entity ID contains it.",
+       "type": "string"
+      }
+     },
+     "type": "object"
+    },
+    "name": "homeassistant__GetLiveContext"
+   },
+   {
+    "description": "Turns on/opens/presses a device or entity. For locks, this performs a 'lock' action. Use for requests like 'turn on', 'activate', 'enable', or 'lock'.",
+    "inputSchema": {
+     "properties": {
+      "area": {
+       "type": "string"
+      },
+      "device_class": {
+       "items": {
+        "enum": [
+         "identify",
+         "restart",
+         "update",
+         "awning",
+         "blind",
+         "curtain",
+         "damper",
+         "door",
+         "garage",
+         "gate",
+         "shade",
+         "shutter",
+         "window",
+         "tv",
+         "speaker",
+         "receiver",
+         "projector",
+         "outlet",
+         "switch",
+         "water",
+         "gas"
+        ],
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "domain": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "floor": {
+       "type": "string"
+      },
+      "name": {
+       "type": "string"
+      }
+     },
+     "type": "object"
+    },
+    "name": "intent__HassTurnOn"
+   },
+   {
+    "description": "Turns off/closes a device or entity. For locks, this performs an 'unlock' action. Use for requests like 'turn off', 'deactivate', 'disable', or 'unlock'.",
+    "inputSchema": {
+     "properties": {
+      "area": {
+       "type": "string"
+      },
+      "device_class": {
+       "items": {
+        "enum": [
+         "identify",
+         "restart",
+         "update",
+         "awning",
+         "blind",
+         "curtain",
+         "damper",
+         "door",
+         "garage",
+         "gate",
+         "shade",
+         "shutter",
+         "window",
+         "tv",
+         "speaker",
+         "receiver",
+         "projector",
+         "outlet",
+         "switch",
+         "water",
+         "gas"
+        ],
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "domain": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "floor": {
+       "type": "string"
+      },
+      "name": {
+       "type": "string"
+      }
+     },
+     "type": "object"
+    },
+    "name": "intent__HassTurnOff"
+   },
+   {
+    "description": "Execute Home Assistant LaibRadio intent",
+    "inputSchema": {
+     "properties": {
+      "area": {
+       "type": "string"
+      },
+      "device_class": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "domain": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "floor": {
+       "type": "string"
+      },
+      "name": {
+       "type": "string"
+      }
+     },
+     "type": "object"
+    },
+    "name": "intent_script__LaibRadio"
+   },
+   {
+    "description": "Execute Home Assistant LaibMusik intent",
+    "inputSchema": {
+     "properties": {
+      "area": {
+       "type": "string"
+      },
+      "device_class": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "domain": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "floor": {
+       "type": "string"
+      },
+      "name": {
+       "type": "string"
+      }
+     },
+     "type": "object"
+    },
+    "name": "intent_script__LaibMusik"
+   },
+   {
+    "description": "Execute Home Assistant LaibPodcast intent",
+    "inputSchema": {
+     "properties": {
+      "area": {
+       "type": "string"
+      },
+      "device_class": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "domain": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "floor": {
+       "type": "string"
+      },
+      "name": {
+       "type": "string"
+      }
+     },
+     "type": "object"
+    },
+    "name": "intent_script__LaibPodcast"
+   },
+   {
+    "description": "Sets the brightness percentage or color of a light",
+    "inputSchema": {
+     "properties": {
+      "area": {
+       "type": "string"
+      },
+      "brightness": {
+       "description": "The brightness percentage of the light between 0 and 100, where 0 is off and 100 is fully lit",
+       "maximum": 100,
+       "minimum": 0,
+       "type": "integer"
+      },
+      "color": {
+       "type": "string"
+      },
+      "domain": {
+       "items": {
+        "enum": [
+         "light"
+        ],
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "floor": {
+       "type": "string"
+      },
+      "name": {
+       "type": "string"
+      },
+      "temperature": {
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     "type": "object"
+    },
+    "name": "light__HassLightSet"
+   }
+  ],
+  "haushalt": [
+   {
+    "description": "Termine aus dem Haushalts-Kalender in einem Zeitraum. Ohne bis: nur der Tag von von.",
+    "inputSchema": {
+     "properties": {
+      "bis": {
+       "description": "Ende des Zeitraums (ausschließlich): JJJJ-MM-TT (ganzer Tag) oder JJJJ-MM-TTTHH:MM, Ortszeit",
+       "type": "string"
+      },
+      "von": {
+       "description": "Beginn des Zeitraums: JJJJ-MM-TT (ganzer Tag) oder JJJJ-MM-TTTHH:MM, Ortszeit",
+       "type": "string"
+      }
+     },
+     "required": [
+      "von"
+     ],
+     "type": "object"
+    },
+    "name": "termine"
+   },
+   {
+    "description": "Legt einen Termin im Haushalts-Kalender an. Ohne ende: eine Stunde, bei einem Datum ohne Uhrzeit der ganze Tag.",
+    "inputSchema": {
+     "properties": {
+      "beginn": {
+       "description": "JJJJ-MM-TT (ganzer Tag) oder JJJJ-MM-TTTHH:MM, Ortszeit",
+       "type": "string"
+      },
+      "ende": {
+       "description": "optional: JJJJ-MM-TT (ganzer Tag) oder JJJJ-MM-TTTHH:MM, Ortszeit",
+       "type": "string"
+      },
+      "ort": {
+       "description": "optional: wo",
+       "type": "string"
+      },
+      "titel": {
+       "description": "Worum es geht",
+       "type": "string"
+      }
+     },
+     "required": [
+      "titel",
+      "beginn"
+     ],
+     "type": "object"
+    },
+    "name": "termin_anlegen"
+   },
+   {
+    "description": "Offene Erinnerungen (Aufgaben) aus dem Haushalts-Kalender, die nächste zuerst.",
+    "inputSchema": {
+     "properties": {},
+     "required": [],
+     "type": "object"
+    },
+    "name": "erinnerungen"
+   },
+   {
+    "description": "Legt eine Erinnerung an: eine Aufgabe im Haushalts-Kalender, die das Telefon zum Zeitpunkt meldet.",
+    "inputSchema": {
+     "properties": {
+      "text": {
+       "description": "Woran erinnert werden soll",
+       "type": "string"
+      },
+      "wann": {
+       "description": "JJJJ-MM-TT (ganzer Tag) oder JJJJ-MM-TTTHH:MM, Ortszeit; ein Datum ohne Uhrzeit meint 9:00",
+       "type": "string"
+      }
+     },
+     "required": [
+      "text",
+      "wann"
+     ],
+     "type": "object"
+    },
+    "name": "erinnerung_anlegen"
+   },
+   {
+    "description": "Sucht in den Notizen der Familie (Titel und Text, Groß-/Kleinschreibung egal) und zeigt Titel und erste Zeilen.",
+    "inputSchema": {
+     "properties": {
+      "text": {
+       "description": "Wonach gesucht wird",
+       "type": "string"
+      }
+     },
+     "required": [
+      "text"
+     ],
+     "type": "object"
+    },
+    "name": "notizen_suchen"
+   },
+   {
+    "description": "Liest eine Notiz ganz, nach Titel oder Dateiname (wie notizen_suchen ihn zeigt).",
+    "inputSchema": {
+     "properties": {
+      "titel": {
+       "description": "Titel oder Dateiname der Notiz",
+       "type": "string"
+      }
+     },
+     "required": [
+      "titel"
+     ],
+     "type": "object"
+    },
+    "name": "notiz_lesen"
+   },
+   {
+    "description": "Merkt sich eine Webseite als Notiz, wenn jemand einen Link schickt: ein Rezept mit Portionen, Zutaten und Zubereitung, eine Album-Rezension mit Band, Wertung und Kern, eine Reise mit Ort, Anbieter und Preis, sonst den Kern der Seite; der Link bleibt dabei, Art und Tags werden gesetzt. Einen Link merkt es sich nur einmal. Ein Lied oder Album (YouTube-Musikvideo, Spotify) kommt stattdessen auf die Musik-Wunschliste des Haushalts, außer es ist schon in der eigenen Musik; ein Podcast wird für die Person abonniert. Sag danach kurz, was geschah.",
+    "inputSchema": {
+     "properties": {
+      "hinweis": {
+       "description": "Was die Person dazu schrieb; #wörter darin werden Tags",
+       "type": "string"
+      },
+      "link": {
+       "description": "Die Adresse der Seite, https://…",
+       "type": "string"
+      },
+      "person": {
+       "description": "Wer den Link schickt: der Benutzername der Person; für die Musik-Wunschliste",
+       "type": "string"
+      }
+     },
+     "required": [
+      "link"
+     ],
+     "type": "object"
+    },
+    "name": "notiz_aus_link"
+   },
+   {
+    "description": "Legt eine neue Notiz als Markdown-Datei im Notizen-Ordner der Familie an; überschreibt nie eine bestehende. Art und Tags machen sie wiederfindbar (haus#116).",
+    "inputSchema": {
+     "properties": {
+      "art": {
+       "description": "Was für eine Notiz: rezept, album, reise, liste; sonst notiz",
+       "enum": [
+        "notiz",
+        "rezept",
+        "album",
+        "reise",
+        "liste"
+       ],
+       "type": "string"
+      },
+      "tags": {
+       "description": "Tags, mit Komma getrennt, z. B. kochen, vegetarisch",
+       "type": "string"
+      },
+      "text": {
+       "description": "Inhalt, Markdown erlaubt",
+       "type": "string"
+      },
+      "titel": {
+       "description": "Titel der Notiz",
+       "type": "string"
+      }
+     },
+     "required": [
+      "titel",
+      "text"
+     ],
+     "type": "object"
+    },
+    "name": "notiz_anlegen"
+   },
+   {
+    "description": "Schreibt auf eine Liste, ohne Angabe die gemeinsame Einkaufsliste des Haushalts: einzelne Dinge („Milch, 500 g Mehl“) und/oder die Zutaten gemerkter Rezepte, auf eine Zahl Portionen umgerechnet („Lasagne und Curry für 4“: rezepte „Lasagne, Curry“, portionen „4“). „Auf meine Liste“: liste „meine“; eine benannte Liste („Baumarkt“) mit ihrem Namen. Gleiches wird zusammengezählt. Sag danach kurz, was jetzt auf der Liste steht.",
+    "inputSchema": {
+     "properties": {
+      "dinge": {
+       "description": "Was auf die Liste soll, durch Komma getrennt, mit Menge wenn gesagt; leer, wenn nur Rezepte",
+       "type": "string"
+      },
+      "liste": {
+       "description": "Welche Liste: leer für die Einkaufsliste des Haushalts, „meine“ für die eigene der Person, sonst der Name der Liste",
+       "type": "string"
+      },
+      "person": {
+       "description": "Wer schreibt: der Benutzername der Person; nötig für „meine“",
+       "type": "string"
+      },
+      "portionen": {
+       "description": "Für wie viele Portionen die Rezepte gerechnet werden, als Zahl; leer: wie im Rezept",
+       "type": "string"
+      },
+      "rezepte": {
+       "description": "Namen gemerkter Rezepte, durch Komma getrennt; leer, wenn keine",
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    },
+    "name": "einkaufsliste_dazu"
+   },
+   {
+    "description": "Liest eine Liste, ohne Angabe die gemeinsame Einkaufsliste des Haushalts: was noch fehlt, und wofür (welches Rezept).",
+    "inputSchema": {
+     "properties": {
+      "liste": {
+       "description": "Welche Liste: leer für die Einkaufsliste, „meine“ für die eigene der Person, sonst ihr Name",
+       "type": "string"
+      },
+      "person": {
+       "description": "Wer fragt: der Benutzername der Person; nötig für „meine“",
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    },
+    "name": "einkaufsliste"
+   },
+   {
+    "description": "Sucht in den Haushalts-Kontakten nach Name, Telefonnummer oder E-Mail und zeigt Telefon, E-Mail und Geburtstag.",
+    "inputSchema": {
+     "properties": {
+      "text": {
+       "description": "Name, Teil einer Nummer oder E-Mail-Adresse",
+       "type": "string"
+      }
+     },
+     "required": [
+      "text"
+     ],
+     "type": "object"
+    },
+    "name": "kontakte_suchen"
+   },
+   {
+    "description": "Sucht in den Dokumenten der Familie (Paperless, Volltext) und zeigt Datum, Absender, Titel, Schlagworte und einen Link; nur lesen.",
+    "inputSchema": {
+     "properties": {
+      "text": {
+       "description": "Wonach gesucht wird, z. B. Rechnung Stadtwerke",
+       "type": "string"
+      }
+     },
+     "required": [
+      "text"
+     ],
+     "type": "object"
+    },
+    "name": "dokumente_suchen"
+   }
+  ],
+  "laib": [
+   {
+    "description": "[service] [--fresh]: one line per service; first line is the readiness state (tier read)",
+    "inputSchema": {
+     "properties": {
+      "fresh": {
+       "description": "neu messen statt des Stands unter 30 s (at)",
+       "type": "boolean"
+      },
+      "service": {
+       "description": "nur dieser Dienst; leer = die ganze Box",
+       "enum": [
+        "abstimmung",
+        "adguard",
+        "archiv-mdopp",
+        "audiobookshelf",
+        "auth",
+        "beets",
+        "bote",
+        "caddy",
+        "druck",
+        "file-share",
+        "frage",
+        "home-assistant",
+        "homes",
+        "immich",
+        "immich-public-proxy",
+        "kalender",
+        "llama",
+        "media",
+        "mosquitto",
+        "music-assistant",
+        "paperless",
+        "radicale",
+        "reitti",
+        "scan",
+        "stimme",
+        "usage-metrics",
+        "vaultwarden",
+        "werkstatt"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    },
+    "name": "laib_status"
+   },
+   {
+    "description": "findings with severity and a fix verb each: units, health, drift, disk (tier read)",
+    "inputSchema": {
+     "properties": {
+      "service": {
+       "description": "nur dieser Dienst; leer = die ganze Box",
+       "enum": [
+        "abstimmung",
+        "adguard",
+        "archiv-mdopp",
+        "audiobookshelf",
+        "auth",
+        "beets",
+        "bote",
+        "caddy",
+        "druck",
+        "file-share",
+        "frage",
+        "home-assistant",
+        "homes",
+        "immich",
+        "immich-public-proxy",
+        "kalender",
+        "llama",
+        "media",
+        "mosquitto",
+        "music-assistant",
+        "paperless",
+        "radicale",
+        "reitti",
+        "scan",
+        "stimme",
+        "usage-metrics",
+        "vaultwarden",
+        "werkstatt"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    },
+    "name": "laib_diag"
+   },
+   {
+    "description": "<service> \"<was ich weiß>\": context bundle + red journal line for the next hand (tier propose)",
+    "inputSchema": {
+     "properties": {
+      "service": {
+       "description": "der Dienst",
+       "enum": [
+        "abstimmung",
+        "adguard",
+        "archiv-mdopp",
+        "audiobookshelf",
+        "auth",
+        "beets",
+        "bote",
+        "caddy",
+        "druck",
+        "file-share",
+        "frage",
+        "home-assistant",
+        "homes",
+        "immich",
+        "immich-public-proxy",
+        "kalender",
+        "llama",
+        "media",
+        "mosquitto",
+        "music-assistant",
+        "paperless",
+        "radicale",
+        "reitti",
+        "scan",
+        "stimme",
+        "usage-metrics",
+        "vaultwarden",
+        "werkstatt"
+       ],
+       "type": "string"
+      },
+      "summary": {
+       "description": "was du weißt, ein bis drei Sätze",
+       "type": "string"
+      }
+     },
+     "required": [
+      "service",
+      "summary"
+     ],
+     "type": "object"
+    },
+    "name": "laib_escalate"
+   },
+   {
+    "description": "[--von <login>] \"<was das Haus braucht>\": the intake — a GitHub issue with the wunsch label (box.yml intake), kept in the journal without one; laib-haushalt files it behind the door (#797); the Bote's goes to the admin as a Box-Aufgabe „Wunsch aus dem Boten: …“ with who asked (--von), never a ticket (#883); the Operator's waits for the admin as a proposal | --modul <name> [--von <login>] \"<Titel>\": Homes' wish for one of its modules, a Box-Aufgabe „Anfrage aus Homes: …“ with weg /module/<name>, one while one is open (#1038) | stand <modul>=<backend> …: where each module's latest wish stands, as JSON: angefordert, wartet, abgelehnt, eingerichtet or umgesetzt (#1038) | list [--alle] | status [<id> offen|erledigt|verworfen \"<grund>\"] (else one per line on stdin): an approved wish's status in its file, wishes/<id>.md, one commit and one journal line each (ops, claude, humans; #978) (tier propose)",
+    "inputSchema": {
+     "properties": {
+      "better": {
+       "description": "was besser wird: die Wartung, der Komfort der Familie oder beides",
+       "enum": [
+        "wartung",
+        "familie",
+        "beides"
+       ],
+       "type": "string"
+      },
+      "modul": {
+       "description": "nur Homes: das Modul, das sich jemand wünscht, z. B. standort (#1038)",
+       "type": "string"
+      },
+      "saw": {
+       "description": "was du gesehen hast, mit Zahlen",
+       "type": "string"
+      },
+      "stand": {
+       "description": "statt eines Wunsches: wo die Wünsche dieser Module stehen, modul=backend mit Leerzeichen getrennt, z. B. standort=reitti werkstatt= (#1038)",
+       "type": "string"
+      },
+      "text": {
+       "description": "der Vorschlag, ein bis zwei Sätze; mit modul der Titel des Moduls; Pflicht, außer mit stand",
+       "type": "string"
+      },
+      "von": {
+       "description": "nur der Bote und Homes: der Login der Person, die sich das wünscht; ihr Wunsch geht als Box-Aufgabe an den Admin",
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    },
+    "name": "laib_wish"
+   },
+   {
+    "description": "[<id>] [--all [--limit 20]]: open proposals in full; --all adds the decided ones newest first without their cards (--limit 0: all); <id> one in full (#579) (tier read)",
+    "inputSchema": {
+     "properties": {
+      "all": {
+       "description": "auch die entschiedenen, neueste zuerst, ohne Karte",
+       "type": "boolean"
+      },
+      "id": {
+       "description": "ein Vorschlag ganz, mit Karte, auch ein entschiedener",
+       "type": "string"
+      },
+      "limit": {
+       "description": "höchstens so viele entschiedene (20; 0 = alle)",
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    },
+    "name": "laib_inbox"
+   },
+   {
+    "description": "<user> <+49…>: set or change a person's Signal number in box.yml people, as a proposal a human approves (`laib person signal`, #596); laib-haushalt serves it behind the door (#677) (tier propose)",
+    "inputSchema": {
+     "properties": {
+      "number": {
+       "description": "die Signal-Nummer mit Ländervorwahl, +49…",
+       "type": "string"
+      },
+      "user": {
+       "description": "der Name in box.yml people, klein (wie der Benutzername)",
+       "type": "string"
+      }
+     },
+     "required": [
+      "user",
+      "number"
+     ],
+     "type": "object"
+    },
+    "name": "laib_person_signal"
+   },
+   {
+    "description": "list [--alle] [--faellig] | zeigen <id> | add \"<titel>\" [--warum W] [--erinnern JJJJ-MM-TT] [--fertig-wenn \"<probe> [<dienst|thema>]\"] [--fuer admins|alle|person:<login>] [--weg /seite|laib|gespraech] | erledigt <id> | zurueckstellen <id> <JJJJ-MM-TT> | befund <id> \"<probe> [<dienst|thema>]\": the box's to-do list (aufgaben.yml), owner actions no code closes; bookkeeping, no proposal; a fertig_wenn defers its diag finding to the task and is closed by laib when diag measures it gone (#667); Homes and the Bote see a person's own only for that person (--von, #878) (tier propose)",
+    "inputSchema": {
+     "properties": {
+      "action": {
+       "description": "list: die offenen Box-Aufgaben; zeigen: eine; add: eine neue (ops, claude, Homes); erledigt, zurueckstellen: abhaken oder die Erinnerung verschieben (Menschen, claude, Homes)",
+       "enum": [
+        "list",
+        "zeigen",
+        "add",
+        "erledigt",
+        "zurueckstellen"
+       ],
+       "type": "string"
+      },
+      "alle": {
+       "description": "list: auch die erledigten",
+       "type": "boolean"
+      },
+      "erinnern": {
+       "description": "add, zurueckstellen: ab diesem Tag erinnert diag wieder, JJJJ-MM-TT",
+       "type": "string"
+      },
+      "faellig": {
+       "description": "list: nur die, deren Erinnerung fällig ist",
+       "type": "boolean"
+      },
+      "fertig_wenn": {
+       "description": "add: der Befund aus laib diag, den die Aufgabe abdeckt: Probe, wahlweise Dienst oder Thema, z. B. raid, watchdog, backup offsite; Laib hakt sie ab, wenn er weg ist",
+       "type": "string"
+      },
+      "fuer": {
+       "description": "add: für wen: admins (leer), alle oder person:<login>",
+       "type": "string"
+      },
+      "id": {
+       "description": "zeigen, erledigt, zurueckstellen: die Nummer der Aufgabe",
+       "type": "string"
+      },
+      "titel": {
+       "description": "add: was zu tun ist, eine Zeile, deutsch",
+       "type": "string"
+      },
+      "von": {
+       "description": "nur Homes und der Bote: der Login der Person, für die sie handeln; sie sehen nur deren eigene Aufgaben",
+       "type": "string"
+      },
+      "warum": {
+       "description": "add: warum, ein Satz",
+       "type": "string"
+      },
+      "weg": {
+       "description": "add: wie man sie erledigt: laib (auf Laibs Status-Seite; dort steht jede Admin-Aufgabe), eine Seite von Homes (/stimme), gespraech (gemeinsam mit dem Boten) oder schluessel:NAME",
+       "type": "string"
+      }
+     },
+     "required": [
+      "action"
+     ],
+     "type": "object"
+    },
+    "name": "laib_aufgabe"
+   }
+  ]
+ }
+}
