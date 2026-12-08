@@ -367,10 +367,17 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     card's worker gets the box's web search (either lane); the default agentically (owner 2026-12-07: a model is
     tested with its tools), refused at the start when the box has no search; aus only to measure again as before
     (and always one request each, which has no tool)"""
+    route = agent.route_von(modell)
+    if route is not None:
+        route_pruefen(route, modus)
+    start = route[0] if route else modell   # a route's card starts on its first model (laib ADR 0040)
     ref = agent.claude(modell)
     alle = katalog(env) if not ref or modus != "agent" else []
     eintrag = {"id": modell, "lane": "claude"} if ref and modus == "agent" else \
-        next((e for e in alle if e.get("id") == modell), None)
+        next((e for e in alle if e.get("id") == start), None)
+    for m in route or []:
+        if not any(e.get("id") == m for e in alle):
+            raise Abgelehnt(f"llama kennt kein Modell {m} (aus {modell}).")
     if eintrag is None:
         raise Abgelehnt(f"llama kennt kein Modell {modell}." + (f" {modell} gibt es nur agentisch." if ref else ""))
     if denken is not None and denken not in DENKSTUFEN:
@@ -393,10 +400,11 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     if modus == "einmal" and denken is None:
         denken = "aus"
     think = None if denken is None else denken != "aus"
-    fenster = int(eintrag.get("ctx") or eintrag.get("context_length") or 0)
-    if modus == "agent" and not ref and fenster < agent.MIN_FENSTER:
-        raise Abgelehnt(f"{modell} hat ein Fenster von {fenster} Tokens; Hermes' Arbeiter braucht mindestens "
-                        f"{agent.MIN_FENSTER}. Agentisch nicht messbar, nur --modus einmal.")
+    for e in [eintrag] + [e for e in alle if e.get("id") in (route or [])[1:]]:
+        fenster = int(e.get("ctx") or e.get("context_length") or 0)
+        if modus == "agent" and not ref and fenster < agent.MIN_FENSTER:
+            raise Abgelehnt(f"{e.get('id')} hat ein Fenster von {fenster} Tokens; Hermes' Arbeiter braucht mindestens "
+                            f"{agent.MIN_FENSTER}. Agentisch nicht messbar, nur --modus einmal.")
     jetzt = datetime.now().astimezone()
     lid = f"{jetzt:%Y%m%d-%H%M%S}-{re.sub(r'[^A-Za-z0-9.-]+', '_', modell)}-{modus}-" \
         + ('arbeiter' if denken is None else 'direkt' if denken == 'aus' else f'denken-{denken}') \
@@ -413,6 +421,8 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
            "anfrage": {"wiederholungen": n, "temperature": TEMPERATUR, "seeds": [SEED + k for k in range(n)], "cache_prompt": False,
                        "denken_extra_tokens": denk_extra(denken) if modus == "einmal" else None},
            "preset": preset(eintrag), "lease": None, "vollstaendig": False, "abbruch": None, "aufgaben": []}
+    if route:
+        erg["route"] = route
     lease = brett = None
     try:
         if modus == "agent":
@@ -420,8 +430,8 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
                 "(sie nimmt die Grafikkarte selbst)" + (f", Skill: {skill_name(skill)}" if skill else "")
                 + (f", Denken {denken_name(denken)}" if denken is not None else "") + (", mit Websuche" if web == "an" else "") + " …")
             try:
-                brett = agent.Brett(agent.karten_ordner() / lid, modell, skill=skill, denken=None if ref else think,
-                                    budget=erg["denkbudget"], aufwand=erg["aufwand"], web=web == "an")
+                brett = agent.Brett(agent.karten_ordner() / lid, start, skill=skill, denken=None if ref else think,
+                                    budget=erg["denkbudget"], aufwand=erg["aufwand"], web=web == "an", route=route)
             except RuntimeError as e:
                 raise Abgelehnt(str(e)) from None
         elif not eintrag.get("household"):
@@ -458,7 +468,7 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
         if brett:
             brett.wegraeumen()
             if not ref:   # the lane loaded it: the preset llama ran
-                eintrag = next((e for e in katalog(env) if e.get("id") == modell), eintrag)
+                eintrag = next((e for e in katalog(env) if e.get("id") == start), eintrag)
                 erg["preset"] = preset(eintrag)
         if lease:
             lease.zurueckgeben()
@@ -481,6 +491,42 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     erg["vollstaendig"] = len(erg["aufgaben"]) == len(liste) and not any(t.get("fehler") for t in erg["aufgaben"])
     schreiben(datei, erg)
     return erg
+
+
+def route_pruefen(route: list[str], modus: str):
+    """`route:a>b` (laib ADR 0040): agentic, two models or more, the box's own (the Claude lane is no tier here yet)"""
+    if modus != "agent":
+        raise Abgelehnt("Eine Route gibt es nur agentisch: das Weiterreichen geschieht zwischen den Läufen einer Karte.")
+    if len(route) < 2:
+        raise Abgelehnt("Eine Route braucht mindestens zwei Modelle, schnellstes zuerst: route:bonsai-27b>qwen4-q3.")
+    if any(agent.claude(m) for m in route):
+        raise Abgelehnt("Claude ist in einer Route des Modelltests noch keine Stufe: nur Modelle der Box.")
+
+
+ROUTE_ERKLAERUNG = ("Eine Route (route:a>b, laib ADR 0040) beginnt jede Karte auf dem ersten Modell und reicht sie bei einem "
+                    "Signal an das nächste weiter (12 Schritte ohne Fortschritt, „fertig“ mit roter Prüfung, eine Blockade "
+                    "ohne Frage, ein Abbruch, den ein stärkeres Modell ändern kann, oder das eigene „weitergeben“). Ein Hop "
+                    "ist ein Weiterreichen (das erste Modell ist keiner), je Stufe höchstens eins; je Aufgabe das Mittel über "
+                    "die Proben. Minuten: vom Start des ersten Laufs der Karte bis zum Ende des letzten, Wechsel der "
+                    "Grafikkarte und Warten eingeschlossen.")
+
+
+def routen(suite: str, rang: list[dict]) -> tuple[list[str], list[list[str]]] | None:
+    """per task, points · minutes · hops of every run of the ranking side by side, when one of them is a route"""
+    if not any(z["lauf"].get("route") for z in rang):
+        return None
+    kopf, rows = ["Aufgabe"] + [spalte(z["lauf"]) for z in rang], []
+    for a in aufgaben(suite):
+        row = [a["id"]]
+        for z in rang:
+            ts = [t for t in z["lauf"]["aufgaben"] if t["suite"] == suite and t["id"] == a["id"]]
+            p = mittel([None if t.get("fehler") else (t.get("bewertung") or {}).get("punkte") for t in ts])
+            m = mittel([t.get("zeit_s") for t in ts])
+            h = mittel([t.get("hops") for t in ts]) if z["lauf"].get("route") else None
+            row.append("–" if not ts else " · ".join([f"{p:.2f}" if p is not None else "–", f"{m / 60:.1f} min" if m else "– min"]
+                                                     + ([f"{h:.1f} Hops"] if h is not None else [])))
+        rows.append(row)
+    return kopf, rows
 
 
 def llama_nachtragen(erg: dict, say=print, lesen=llamalog.lesen) -> int:
@@ -836,6 +882,9 @@ def vergleich(suite: str, say=print) -> str:
             mk, mr = matrix(s, rang)
             teil += [f"### {s}: je Aufgabe", md(mk, mr)]
             hteil += [f"<h3>{html.escape(s)}: je Aufgabe</h3>", htm(mk, mr)]
+            if r := routen(s, rang):
+                teil += [f"### {s}: Punkte · Minuten · Hops je Aufgabe", ROUTE_ERKLAERUNG, md(*r)]
+                hteil += [f"<h3>{html.escape(s)}: Punkte · Minuten · Hops je Aufgabe</h3><p>{html.escape(ROUTE_ERKLAERUNG)}</p>", htm(*r)]
             sk, sr, _ = verbrauch_zeilen(laeufe_je_spalte({s: rang}))
             teil += [f"### {s}: Verbrauch", md(sk, sr)]
             hteil += [f"<h3>{html.escape(s)}: Verbrauch</h3>", htm(sk, sr)]
@@ -960,7 +1009,7 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="werkstatt modelltest", description="Die Modelle der Box testen und vergleichen.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
-    r.add_argument("modelle", nargs="+")
+    r.add_argument("modelle", nargs="+", help="Presets von llama, claude(-sonnet|-opus) oder eine Route route:a>b (schnellstes zuerst)")
     r.add_argument("--suite", choices=SUITEN + ("alle",), default="alle",
                    help="alle: basis, real und schwer; offen (aktuelle öffentliche Fakten) nur, wenn genannt")
     r.add_argument("--web", choices=WEB, default=None,

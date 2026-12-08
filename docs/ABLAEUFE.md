@@ -621,6 +621,12 @@ Und hat die Karte ein Modell, das sich zu wenig merken kann, stellt die Werkstat
 Und derselbe Fehler steht nur einmal da, von einem Absender, nicht nach jedem neuen Versuch noch einmal; nach dem dritten gleichen Fehler auf demselben Modell startet der Arbeiter nicht mehr von selbst, bis die Karte ein anderes Modell bekommt.
 Und in der Homes-App steht die Karte dann auf „Fehler“, mit diesem Satz.
 
+### L-160 Der Modelltest misst das Weiterreichen, bevor der Owner es einschaltet
+Wenn der Owner „werkstatt modelltest run route:bonsai-27b>qwen4-q3 --suite schwer“ startet,
+Dann beginnt jede Aufgabe auf dem ersten Modell und wird bei denselben Signalen wie seine eigenen Karten an das zweite weitergereicht, auch solange das Weiterreichen für seine Karten aus ist.
+Und „werkstatt modelltest vergleich“ zeigt je Aufgabe Punkte, Minuten und wie oft weitergereicht wurde, neben den einzelnen Modellen.
+Und eine Route, die sich nicht messen lässt (nur ein Modell, Claude darin, ein Modell, das die Box nicht hat oder dessen Gedächtnis zu klein ist), lehnt der Modelltest mit einem deutschen Satz ab, bevor eine Karte entsteht.
+
 ### L-99 Die Anzeige einer Karte zeigt das echte Gedächtnis ihres Modells
 Wenn ein Arbeiter der Box eine Karte bearbeitet,
 Dann zeigt die Karte in der Homes-App, wie voll sein Gedächtnis ist, gemessen an dem, was das Modell der Karte wirklich fasst (beim Hausmodell 131072), nicht an einer Schätzung.
