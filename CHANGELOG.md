@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.75.0](https://github.com/mdopp/laib/compare/v2.74.0...v2.75.0) (2026-12-08)
+
+
+### Features
+
+* **automat:** verlauf, the numeric history of named entities ([#1517](https://github.com/mdopp/laib/issues/1517)) ([8d0d031](https://github.com/mdopp/laib/commit/8d0d0315901356b5aa2a3302264ceffdc4cfe1c1))
+* **modelltest:** each run and its progress go to the page Modelltest (laib-apps' app) ([#1513](https://github.com/mdopp/laib/issues/1513)) ([f179660](https://github.com/mdopp/laib/commit/f179660a583ac26b6ab3fd71b4fc46ad945efe4a))
+
+
+### Bug Fixes
+
+* **inbox:** propose takes --pr through its guard, so laib-app ship files its card ([#1512](https://github.com/mdopp/laib/issues/1512)) ([c839e47](https://github.com/mdopp/laib/commit/c839e4724802a021492cbe86e5cdd50d9af572b9))
+
 ## [2.74.0](https://github.com/mdopp/laib/compare/v2.73.0...v2.74.0) (2026-12-08)
 
 
