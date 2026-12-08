@@ -182,6 +182,14 @@ class Suche(unittest.TestCase):
         self.assertEqual(p.returncode, 1)
         self.assertIn("Die Suche der Box antwortet nicht", p.stdout)
 
+# the Automat's verlauf as it answers (laib automat/verlauf.go): compact JSON, numbers only
+VERLAUF = {"raster": "tag", "von": "2025-12-01", "bis": "2025-12-02", "zeit": "UTC", "entitaeten": [
+    {"id": "sensor.roller_shutter_2_electric_consumption_kwh_2", "name": "Rollo Esszimmer", "einheit": "kWh",
+     "statistik_ab": "2023-04-01T00:00", "detail_ab": "2025-11-08T10:53", "detail_punkte": 412,
+     "spalten": ["start", "sum", "change"], "werte": [["2025-12-01T00:00", 1.22, 0.02], ["2025-12-02T00:00", 1.235, None]]},
+    {"id": "cover.esszimmer", "detail_punkte": 0, "spalten": ["start"], "werte": []}]}
+
+
 class EntwurfAutomat:
     """the Automat's Werkstatt listener as far as the proxy sees it (laib automat/automat.go): reading
     answers at once, a change is only drafted and its code goes to the owner (here: self.code, never in
@@ -215,6 +223,8 @@ class EntwurfAutomat:
                         if fake.wrong >= 3:
                             fake.pending, fake.wrong = [], 0
                             text = "Drei falsche Codes hintereinander: alle vorgemerkten Änderungen sind verworfen."
+                elif name == "verlauf":
+                    text = json.dumps(VERLAUF)
                 else:
                     text = f"{name}: ok"
                 out = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": text}], "isError": err}}).encode()
@@ -274,6 +284,22 @@ class UeberProxy(unittest.TestCase):
                            capture_output=True, text=True, timeout=60)
         self.assertEqual(p.returncode, code, p.stdout + p.stderr)
         return p
+
+    def test_a_workers_verlauf_goes_through_as_a_table_or_its_json(self):
+        # Ablauf L-163
+        p = self.run_als_arbeiter("verlauf", "--id", "sensor.roller_shutter_2_electric_consumption_kwh_2,cover.esszimmer",
+                                  "--von", "2025-12-01", "--bis=2025-12-02", "--raster", "tag")
+        self.assertEqual(self.f.calls[-1][2]["params"], {"name": "verlauf", "arguments": {
+            "id": "sensor.roller_shutter_2_electric_consumption_kwh_2,cover.esszimmer", "von": "2025-12-01", "bis": "2025-12-02", "raster": "tag"}})
+        self.assertIn("Statistik ab 2023-04-01T00:00; genaue Werte ab 2025-11-08T10:53 (412 Punkte)", p.stdout)
+        self.assertRegex(p.stdout, r"2025-12-02T00:00\s+1.235\s+–")
+        self.assertIn("keine Statistik in diesem Zeitraum", p.stdout)
+        p = self.run_als_arbeiter("verlauf", "--id", "cover.esszimmer", "--json")
+        self.assertEqual(json.loads(p.stdout), VERLAUF)
+        self.assertEqual(self.f.calls[-1][2]["params"]["arguments"], {"id": "cover.esszimmer"})   # --json stays here
+        self.run_als_arbeiter("lesen", "--id", "x", "--von", "2025-12-01", code=1)               # --von is verlauf's only
+        for args in ({"id": "x", "json": True}, {"id": "x", "raster": "jahrzehnt"}, {"id": "x" * 1001}):
+            self.assertTrue(self.w.ueber_proxy("verlauf", args, self.sock)[1]["result"]["isError"], args)
 
     def test_a_workers_draft_goes_through_and_nothing_is_saved_without_the_code(self):
         # Ablauf L-155

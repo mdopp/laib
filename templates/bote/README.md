@@ -260,7 +260,9 @@ no app.
    #349), in its container only; Hermes never holds it. Tools: entitaeten,
    tags (HA's NFC tags by name), automationen, automation_lesen,
    automation_schreiben, automation_loeschen, automation_wiederherstellen,
-   automation_schalten, automation_bestaetigen, automation_verwerfen. On
+   automation_schalten, automation_bestaetigen, automation_verwerfen,
+   verlauf (read-only: the numeric history of up to 8 entities, no person,
+   tracker, zone or place; docs/DATA.md). On
    Signal a write and a delete wait for the four-digit code its answer
    names and run only on automation_bestaetigen with it; switching and
    restoring happen at once, as always; reading needs none.

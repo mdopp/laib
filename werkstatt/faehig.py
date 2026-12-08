@@ -82,7 +82,8 @@ FAEHIGKEITEN = [
     ("geraete-lesen", "Geräte und Automationen von Home Assistant nachsehen",
      {"dev": "ja", "qwen": "ja", "claude": "ja"},
      "nur lesen, über den Automaten des Boten; die Arbeiter über den Vermittler der Werkstatt, ohne Schlüssel (#1482)",
-     "`werkstatt automat entitaeten --suche <wort>`, `tags`, `automationen`, `lesen --id <id>`; Skill geraete-im-haus",
+     "`werkstatt automat entitaeten --suche <wort>`, `tags`, `automationen`, `lesen --id <id>`, "
+     "`verlauf --id <entity>[,…]` (der Verlauf, nur Zahlen); Skill geraete-im-haus",
      {s: [p("werkstatt automat tags")] for s in SPUREN}),
     ("automation", "Eine Automation von Home Assistant anlegen, ändern, löschen, schalten",
      {"dev": "ja", "qwen": "ja", "claude": "ja"},

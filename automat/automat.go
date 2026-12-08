@@ -344,6 +344,9 @@ func Server(cfg Config, version string) *mcpserver.Server {
 			{Name: "tags", Description: "Die NFC-Tags aus Home Assistants Tag-Liste: id · Name (benannt in der Homes-App). " + PhoneTriggers,
 				Schema: obj(map[string]any{}),
 				Call:   func(ctx context.Context, a map[string]any) (string, error) { return c.tags(ctx) }},
+			{Name: "verlauf", Description: "Der aufgezeichnete Verlauf einzelner Entitäten, nur Zahlen, als JSON: Home Assistants Langzeit-Statistik im Raster (stunde, tag, monat: mean, min, max, sum, state, change) und die genauen Werte der letzten Tage; je Entität, ab wann es Daten gibt (statistik_ab, detail_ab). id: bis zu 8 entity_ids mit Komma; von/bis: JJJJ-MM-TT (UTC). Nur sensor, cover, light, switch, climate, binary_sensor; nichts, was einen Ort zeigt.",
+				Schema: obj(map[string]any{"id": map[string]any{"type": "string"}, "von": map[string]any{"type": "string"}, "bis": map[string]any{"type": "string"}, "raster": map[string]any{"type": "string", "enum": []string{"stunde", "tag", "monat"}}}, "id"),
+				Call:   c.verlauf},
 			{Name: "automation_verwerfen", Description: "Verwirft eine vorgemerkte Änderung (code), ohne sie auszuführen.",
 				Schema: obj(map[string]any{"code": map[string]any{"type": "string"}}, "code"),
 				Call: func(ctx context.Context, a map[string]any) (string, error) {
