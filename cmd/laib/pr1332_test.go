@@ -126,6 +126,21 @@ func asActor(env *cliEnv, actor string) *cliEnv {
 	return &e
 }
 
+// laib-app ship files its card as `laib propose --add <name> --pr <registry>#<n>` over the CLI and MCP, where
+// every verb is guarded (#590): --pr must be a flag propose takes, or the card is never filed (field bug
+// 2026-12-08: „unknown flag --pr, nothing ran“). Ablauf L-103.
+func TestProposeTakesThePullRequestFlagThroughItsGuard(t *testing.T) {
+	env, _ := prBox(t)
+	rc, out, _ := runVerb(t, asActor(env, "claude:werkstatt"), verb(t, "propose"), "--add", "spiel", "--pr", "laib-apps#7", "Ein Weltraumspiel")
+	if rc != cli.ExitOK || strings.Contains(out, "unknown flag") {
+		t.Fatalf("propose --pr through the guard: rc %d, %q", rc, out)
+	}
+	open, _ := proposal.List(cli.InboxDir(env), true)
+	if len(open) == 0 || open[len(open)-1].PR != "laib-apps#7" {
+		t.Fatalf("no card for the pull request: %+v", open)
+	}
+}
+
 // Ablauf L-103: one wish, one card. The Werkstatt's card for a new page
 // names its pull request and is the owner's alone; it waits for the bot's
 // key; the owner's approve merges exactly the head the card shows, then
