@@ -262,9 +262,12 @@ guesses with nothing at all.
 
 `werkstatt modelltest run route:bonsai-27b>qwen4-q3 --suite schwer`
 measures the routing and escalation of ADR 0040 with the same cards as a
-single model: each task's card starts on the route's first model and
-carries the route in its frame (`"route": [...]` in
-`<folder>.rahmen.json`); werkstatt-brett-arbeiter hands it up along it on
+single model: each task's card names no model and carries the route in
+its frame (`"route": [...]` in `<folder>.rahmen.json`) with the task's own
+words (`auftrag`); werkstatt-brett-arbeiter places it by its kind with
+the owner's table, as it would his card (the label and the tier it
+started on: `art_der_karte`, `einteilung`, the first of `modelle`; the
+column „Art → Start“), and hands it up along it on
 the same signals as on the owner's cards — 12 steps without progress,
 `kanban_complete` with the task's `pruefe.py` red, a block without a
 question, an end a stronger model can change, the worker's own

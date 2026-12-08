@@ -182,8 +182,8 @@ class Brett:
         g = grenzen()
         args = ["create", PREFIX + titel, "--body", text, "--assignee", self.spur, "--workspace", f"dir:{ws}",
                 "--max-retries", "1", "--max-runtime", str(g["zeit_s"] + g["laden_s"]), "--created-by", AUTOR, "--priority", "-1"]
-        if self.modell != CLAUDE:   # claude: the lane's default, no model on the card
-            args += ["--model", self.modell]
+        if self.modell != CLAUDE and not self.route:   # claude: the lane's default, no model on the card; a route:
+            args += ["--model", self.modell]           # none either, the arbeiter places it by its kind (ADR 0040 §1)
         if self.skill and self.skill["wie"] == "geladen":   # Hermes preloads it into the worker (--skills)
             args += ["--skill", self.skill["name"]]
         self.offen = json.loads(self.hermes(args + ["--json"]))["id"]
@@ -488,12 +488,16 @@ def route_lauf(route: list[str], runs: list[dict]) -> dict:
     metas = [r.get("metadata") if isinstance(r.get("metadata"), dict) else {} for r in runs]
     wahlen = [m.get("modellwahl") for m in metas]
     weiter = [w for w in wahlen if isinstance(w, dict) and w.get("art") == "weitergabe"]
-    out: dict = {"hops": len(weiter), "modelle": [route[0]] + [w.get("nach") for w in weiter],
-                 "signale": [w.get("signal") for w in weiter]}
+    # where the arbeiter placed it by its kind (ADR 0040 §1): its label and how (regel, modell, standard)
+    ein = next((w for w in wahlen if isinstance(w, dict) and w.get("art") == "einteilung"), {})
+    start = ein.get("nach") or route[0]
+    out: dict = {"hops": len(weiter), "modelle": [start] + [w.get("nach") for w in weiter],
+                 "signale": [w.get("signal") for w in weiter], "art_der_karte": ein.get("art_der_karte"),
+                 "einteilung": ein.get("wie")}
     kal = next((m["kalibrierung"] for m in metas if isinstance(m.get("kalibrierung"), dict)), None)
     if kal is not None:
         out["kalibrierung"] = kal
-    modell, wechsel = route[0], []
+    modell, wechsel = start, []
     for i, r in enumerate(runs):
         w = wahlen[i - 1] if i else None
         if isinstance(w, dict) and w.get("art") == "weitergabe" and w.get("nach"):
@@ -519,10 +523,14 @@ def aufgabe(brett: Brett, a: dict, k: int, stamm: str, say=print, sleep=time.sle
     ws = brett.ordner / stamm
     ordner_anlegen(ws, a)
     rahmen = Path(f"{ws}.rahmen.json")   # beside the folder, not in it: the worker does not see it
-    if brett.rahmen():
-        neu_schreiben(rahmen, json.dumps(brett.rahmen()))
+    r = brett.rahmen()
+    if brett.route:   # what the arbeiter classifies: the task as a person would write it, not the brief's bookkeeping
+        r["auftrag"] = a["prompt"][:4000]
+    if r:
+        neu_schreiben(rahmen, json.dumps(r))
     try:
-        kid = brett.anlegen(f"{a['suite']}/{a['id']} ({k + 1}) · {brett.modell}", brief(a, ABLAGE[a["art"]][0]), ws)
+        wer = "Route " + ">".join(brett.route) if brett.route else brett.modell
+        kid = brett.anlegen(f"{a['suite']}/{a['id']} ({k + 1}) · {wer}", brief(a, ABLAGE[a["art"]][0]), ws)
     except (RuntimeError, ValueError, KeyError, subprocess.TimeoutExpired) as e:
         brett.kaputt = f"Das Auftragsbrett nahm keine Karte an: {e}"
         return {"fehler": brett.kaputt}, ""

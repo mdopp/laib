@@ -1076,7 +1076,9 @@ class Route(Base):
             if args[0] == "show":
                 plan = test.plan[int(args[1].split("_")[1]) - 1] if test.plan else {"hop": test.hop}
                 weiter = {"art": "weitergabe", "von": "bonsai-27b", "nach": "qwen4-q3", "signal": "stillstand", "satz": "…"}
-                erste = {"sitzung_auszug": auszug("bonsai-27b", 12 if plan["hop"] else 4)}
+                erste = {"sitzung_auszug": auszug((plan.get("ein") or {}).get("nach", "bonsai-27b"), 12 if plan["hop"] else 4)}
+                if plan.get("ein"):   # the arbeiter placed the card by its kind
+                    erste["modellwahl"] = plan["ein"]
                 if plan.get("kal"):
                     erste["kalibrierung"] = plan["kal"]
                 if plan["hop"]:   # the fast model got stuck after 100 s, the strong one finished at 400 s
@@ -1086,7 +1088,7 @@ class Route(Base):
                     karte = "qwen4-q3"
                 else:
                     runs = [{"started_at": 1000, "ended_at": 1060, "outcome": "completed", "metadata": erste}]
-                    karte = "bonsai-27b"
+                    karte = (plan.get("ein") or {}).get("nach", "bonsai-27b")
                 return json.dumps({"task": {"status": "done", "model_override": karte}, "runs": runs, "comments": []})
             return ""
         for obj, name, val in ((mt.agent.Brett, "hermes", hermes), (mt, "katalog", lambda env: self.KATALOG),
@@ -1095,6 +1097,7 @@ class Route(Base):
             setattr(obj, name, val)
             self.addCleanup(setattr, obj, name, orig)
         pal, orig = task("basis", "pal"), mt.aufgaben
+        self.aufgaben_echt = orig
         mt.aufgaben = lambda s: [pal] if s == "basis" else []
         self.addCleanup(setattr, mt, "aufgaben", orig)
 
@@ -1105,7 +1108,9 @@ class Route(Base):
         # Ablauf L-160
         erg = self.run_route("route:bonsai-27b>qwen4-q3", n=2)
         args = self.created[-1]
-        self.assertEqual((args[args.index("--assignee") + 1], args[args.index("--model") + 1]), ("qwen", "bonsai-27b"))
+        self.assertEqual(args[args.index("--assignee") + 1], "qwen")
+        self.assertNotIn("--model", args, "the arbeiter places a route's card by its kind, as on the owner's cards")
+        self.assertEqual(self.rahmen[-1]["auftrag"], task("basis", "pal")["prompt"])
         self.assertEqual(self.rahmen[-1]["route"], ["bonsai-27b", "qwen4-q3"])
         self.assertEqual((erg["modell"], erg["route"]), ("route:bonsai-27b>qwen4-q3", ["bonsai-27b", "qwen4-q3"]))
         t = erg["aufgaben"][0]
@@ -1184,6 +1189,29 @@ class Route(Base):
         self.assertIn("### basis: Was ein Wechsel kostet", text)
         self.assertRegex(text, r"\| pal \(1\) \| bonsai-27b → qwen4-q3 \| stillstand \| 8.0 \| 31.5 \| – \| – \|")
         self.assertRegex(text, r"\| Summe \| +\| 2 Wechsel \| +\| 10.0 \| 60.0 \| – \| – \|")
+
+    def test_each_hard_task_gets_the_label_a_person_would_give_it(self):
+        # what the arbeiter's rules say for each task of schwer on its own words (ADR 0040 §1, 2026-12-08)
+        spec = importlib.util.spec_from_file_location("brett_route_t", HERE / "brett_route.py")
+        route = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(route)
+        soll = {"scan": "dokumente", "muell": "termine", "einkauf": "code", "bank": "code", "strom_sql": "code",
+                "quadlet": "code", "timer": "code", "journal": "code", "termine": "termine", "heizkosten": "termine",
+                "strom_rechnung": "termine", "urlaub": "termine", "dns": "code", "karte": "code"}
+        self.assertEqual({a["id"]: route.einordnen(a["prompt"])[0] for a in self.aufgaben_echt("schwer")}, soll)
+        e = route.Einstellung.aus_rahmen({"route": ["bonsai-27b", "qwen4-q4"]})
+        self.assertEqual(sorted(i for i, k in soll.items() if e.ziel(k) == "bonsai-27b"), ["scan"],
+                         "on schwer only the scan starts on the fast model")
+
+    def test_the_label_and_the_start_are_recorded_and_shown(self):
+        self.plan = [{"hop": False, "ein": {"art": "einteilung", "nach": "qwen4-q4", "art_der_karte": "termine", "wie": "regel"},
+                      "kal": {"sicher": 90, "weitergeben": False, "s": 1.0}}]
+        t = self.run_route("route:bonsai-27b>qwen4-q4")["aufgaben"][0]
+        self.assertEqual((t["art_der_karte"], t["einteilung"], t["modelle"], t["hops"]), ("termine", "regel", ["qwen4-q4"], 0))
+        text = mt.vergleich("basis", say=self.out.append)
+        self.assertRegex(text, r"\| pal \| termine → qwen4-q4 \| 1.00 · ")
+        kal = next(z for z in text.splitlines() if "die Signale (weitergereicht)" in z)
+        self.assertTrue(kal.rstrip().endswith("| 0 |"), "a card its kind started higher is not the fast model's")
 
     def test_no_route_no_table(self):
         self.hop = False

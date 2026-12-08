@@ -640,6 +640,12 @@ Dann arbeitet das stärkere Modell mit seiner eigenen Denkstufe (Qwen 4 Q4, hoch
 Und „werkstatt modelltest vergleich“ zählt, wie oft weitergereicht wurde, als die eigene Lösung des schnellen Modells falsch war, und wie oft, als sie richtig war, und wie oft eine falsche nicht weitergereicht wurde, für die heutigen Signale und für ein Selbstvertrauen unter 70.
 Und es zeigt je Wechsel, wie lange die Grafikkarte wartete und lud und wie lange das stärkere Modell die Karte neu las.
 
+### L-162 Eine Route im Modelltest teilt jede Karte so ein, wie die Box die Karte des Owners einteilen würde
+Wenn der Owner „werkstatt modelltest run route: --suite schwer“ startet,
+Dann bekommt jede Aufgabe ihre Art aus ihrem eigenen Text (nicht aus dem, was der Modelltest dazuschreibt) und ihr Modell aus der Tabelle des Owners: Datumsrechnen und Fehlersuche beginnen gleich auf dem starken Modell.
+Und die Tabelle nennt die Stufen nach ihrem Platz (schnell, stark), so dass sie auch nach einem Wechsel der Modelle gilt.
+Und „werkstatt modelltest vergleich“ zeigt je Aufgabe ihre Art und wo sie begann.
+
 ### L-99 Die Anzeige einer Karte zeigt das echte Gedächtnis ihres Modells
 Wenn ein Arbeiter der Box eine Karte bearbeitet,
 Dann zeigt die Karte in der Homes-App, wie voll sein Gedächtnis ist, gemessen an dem, was das Modell der Karte wirklich fasst (beim Hausmodell 131072), nicht an einer Schätzung.
