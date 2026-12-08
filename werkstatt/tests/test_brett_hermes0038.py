@@ -66,7 +66,7 @@ class Brett(unittest.TestCase):
             os.environ["PYTHONPATH"] = os.environ["HERMES_SRC"]
         self.brett = load("brett", HERE / "brett.py")
         self.brett.BRETT, self.brett.GID, self.brett.HERMES = self.d / "brett", os.getgid(), str(shim)
-        self.brett.GUIDE, self.brett.KONTEXT = HERE / "guide", HERE / "brett_kontext.py"
+        self.brett.GUIDE, self.brett.SKILLS, self.brett.KONTEXT = HERE / "guide", HERE.parent / "skills", HERE / "brett_kontext.py"
         self.brett.einrichten(dict(os.environ, MODEL_URL="http://127.0.0.1:1/v1"))
         self.db = self.d / "brett" / "kanban" / "boards" / "haus" / "kanban.db"
 

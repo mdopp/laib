@@ -44,7 +44,8 @@ func skillEdit(st *state.State, name, hand, decke string, md []byte) (proposal.E
 		if hand != "" {
 			return proposal.Edit{}, fmt.Errorf("ein Skill mit wer: %s läuft unter keiner Hand von Laib (eine Routine in ihrer Spur, metadata.lane): ohne --hand", wer)
 		}
-		return proposal.Edit{Files: map[string][]byte{"skills/" + name + "/" + skill.PflichtFile: md}}, nil
+		// At empty, not nil: the edit is its folder alone, no binding in policy.yml
+		return proposal.Edit{Files: map[string][]byte{"skills/" + name + "/" + skill.PflichtFile: md}, At: map[string]*yaml.Node{}}, nil
 	}
 	h, ok := st.Policy.Hands[hand]
 	if !ok || policy.IsHuman(hand) {

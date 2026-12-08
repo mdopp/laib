@@ -421,7 +421,7 @@ class Agent(Base):
             f.chmod(0o755)
         self.env = dict(os.environ, HOME=str(w / "home"), HERMES_HOME=str(self.gw_home), HERMES_KANBAN_HOME=str(self.brett),
                         HERMES_KANBAN_BOARD="haus", BRETT_ENV=str(envf), BRETT_GID=str(os.getgid()), BRETT_BIN=str(w / "brett"),
-                        BRETT_KONTEXT_PLUGIN=str(HERE / "brett_kontext.py"), BRETT_GUIDE=str(HERE / "guide"),
+                        BRETT_KONTEXT_PLUGIN=str(HERE / "brett_kontext.py"), BRETT_GUIDE=str(HERE / "guide"), BRETT_SKILLS=str(HERE.parent / "skills"),
                         BRETT_HERMES=shutil.which("hermes") or "/usr/local/bin/hermes", HERMES_BIN=str(w / "arbeiter"))
         for k in ("MODEL_URL", "MODEL_KEY", "MODEL_LEASE"):
             self.env.pop(k, None)
