@@ -3,6 +3,7 @@ name: vorfall
 description: Wenn etwas rot wird — nachsehen, Ursache finden, rückgängig machbar reparieren oder eskalieren.
 compatibility: Laibs Operator (laib-operator) mit seinem run.py; allowed-tools begrenzt, was der Kern der Pflicht gewährt (geschnitten mit der Hand), die übrigen Regeln stehen im Skript (RULES).
 metadata:
+  wer: laib
   trigger: "ereignis: rot"
 allowed-tools: laib_diag laib_logs laib_inspect laib_restart laib_propose laib_repair laib_wahl laib_escalate laib_note laib_look laib_read laib_journal laib_plan laib_apply laib_planned
 ---

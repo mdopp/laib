@@ -9,6 +9,7 @@ name: routineblick
 description: Alle zehn Minuten ein Blick auf die Box — eine Zeile, wenn sich etwas geändert hat.
 compatibility: Laibs Operator (laib-operator); allowed-tools begrenzt, was der Kern der Pflicht gewährt (geschnitten mit der Hand); den Blick vorher (diag; unverändert heißt kein Modell) macht der Operator selbst.
 metadata:
+  wer: laib
   trigger: "takt"
 allowed-tools: laib_status laib_diag laib_repair laib_aufgabe laib_note
 ---

@@ -102,13 +102,16 @@ warns on it and fails a file over 230 lines.
 
 ## The Werkstatt's routines
 
-A routine of the Werkstatt (ADR 0039 §5) has the same form — a folder
-with a `SKILL.md`, its time in `metadata.trigger` — but Laib does not run
-it: `werkstatt-routinen` (`werkstatt/routinen/`) lays its card when its
-time has come. An image routine may bring a `run.py` (laib#1433): the
+A routine of the Werkstatt (ADR 0039 §5, §8) is a skill like every other —
+a folder of `skills/` with a `SKILL.md`, its time in `metadata.trigger` —
+whose `metadata.wer` is `werkstatt`: Laib does not run it,
+`werkstatt-routinen` (`werkstatt/routinen/`, the runner) lays its card when
+its time has come. An image routine may bring a `run.py` (laib#1433): the
 runner then runs it instead, with the slot's key and the lane, and the
 script lays the card itself or only notes; a box routine brings none.
-The image's own routines live in `werkstatt/routinen/eingebaut/`.
+The built-in ones live in `skills/` beside the Pflichten (the image
+carries the folder as `/opt/werkstatt/skills`); `metadata.wer: lesen`
+marks a Grundsatz there, which nobody runs.
 
 | Trigger | Routine | Produces | Read by |
 |---|---|---|---|

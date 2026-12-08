@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-ORDNER = HERE / "routinen" / "eingebaut" / "modellausschau"
+ORDNER = HERE.parent / "skills" / "modellausschau"   # laib's skills/, wer: werkstatt (ADR 0039, Addendum 3)
 spec = importlib.util.spec_from_file_location("modellausschau", ORDNER / "run.py")
 ma = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ma)

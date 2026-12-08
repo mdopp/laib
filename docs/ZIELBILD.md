@@ -131,7 +131,7 @@ They are gone: `laib diag` names no paused OS update
   Laib's layout (ADR 0010). The scripts, the runbook and their rehearsal
   were removed on 2026-10-22 and are in git history.
 - **Its assist catalog:** the general checklists became Werkstatt skills
-  (`werkstatt/guide/skills/`, #394). The rest stays behind. There is no
+  (`skills/`, `metadata.wer: lesen`, #394, ADR 0039 §8). The rest stays behind. There is no
   `laib migrate assists` (#160).
 - **Its disk import** is a Werkstatt skill with `scripts/laib-import.py`
   (#456). Its Google import is `scripts/import-google.py` (#372).

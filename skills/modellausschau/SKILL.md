@@ -3,6 +3,7 @@ name: modellausschau
 description: Montags um 7 — neue lokale Modelle der Familien der Box (Qwen, Gemma, das Einbettungsmodell), was das Web hoch bewertet, und neue Serving-Engines und Techniken (MTP, Drafter, Quant-Typen), geprüft auf die RTX 2000 Ada mit 16 GB. Nur wenn etwas neu ist und passt, eine Karte auf dem Auftragsbrett mit Rangfolge und Wahl; sonst eine Notiz im Journal.
 compatibility: Eine Routine der Werkstatt (ADR 0039 §5), gestartet von werkstatt-routinen; ihr run.py holt nur, was quellen.json erlaubt, und legt die Karte selbst. Die Karte arbeitet die Claude-Spur als Hand arbeiter. allowed-tools beschreibt nur, die Werkstatt prüft es nicht.
 metadata:
+  wer: werkstatt
   trigger: "0 7 * * 1"
 allowed-tools: laib_note
 ---

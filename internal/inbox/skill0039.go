@@ -40,6 +40,12 @@ func skillEdit(st *state.State, name, hand, decke string, md []byte) (proposal.E
 	if why := skill.Check(name, md); why != "" {
 		return proposal.Edit{}, fmt.Errorf("SKILL.md: %s", why)
 	}
+	if wer := skill.WerOf(md); wer != "laib" { // the Werkstatt's lane or nobody runs it: no hand to bind
+		if hand != "" {
+			return proposal.Edit{}, fmt.Errorf("ein Skill mit wer: %s läuft unter keiner Hand von Laib (eine Routine in ihrer Spur, metadata.lane): ohne --hand", wer)
+		}
+		return proposal.Edit{Files: map[string][]byte{"skills/" + name + "/" + skill.PflichtFile: md}}, nil
+	}
 	h, ok := st.Policy.Hands[hand]
 	if !ok || policy.IsHuman(hand) {
 		return proposal.Edit{}, fmt.Errorf("%q ist keine Hand, unter der eine Pflicht laufen kann", hand)

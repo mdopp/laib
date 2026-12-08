@@ -727,6 +727,11 @@ Dann beantwortet der Bote die Nachricht in einem neuen Gespräch: was er sich ge
 Und konnte Hermes nicht mehr verdichten, steht im Journal eine Zeile mit dem Login der Person, ohne ihre Worte.
 Und „/new“ beginnt jederzeit ein neues Gespräch.
 
+### L-163 Alle Skills stehen in der Homes-App, auch die Routinen der Werkstatt
+Wenn der Owner in der Homes-App die Skills öffnet,
+Dann steht dort jeder Skill der Box aus einem Ort: die Pflichten des Operators, mit Werkstatt auch ihre Routinen als Pflicht, etwa die Modellausschau „montags 07:00“ mit ihrer Spur (Hand: claude) und dem nächsten Mal, und die Grundsätze zum Lesen.
+Und wann eine Routine zuletzt lief, steht dabei, sobald die Werkstatt es sich gemerkt hat; ein älterer Ordner routinen/ der Box zieht beim Start einmal nach skills/ um und steht im Journal. Der Operator führt nur seine eigenen aus.
+
 ### L-112 Eine Routine der Werkstatt legt zu ihrer Zeit genau eine Karte aufs Auftragsbrett
 Wenn der Owner der Werkstatt eine Routine gibt („jeden Samstag um 10 Uhr: schau in den Garten“, ADR 0039),
 Dann liegt dafür zuerst eine Karte in der Inbox, die die Zeit nennt: „gibt der Werkstatt die Routine gartenblick, Zeit „0 10 * * 6““, und erst sein Ja legt sie in den Zustand der Box.

@@ -86,7 +86,8 @@ WIEDERHOLUNGEN = 3
 DENKSTUFEN = {"aus": 0, "niedrig": 1024, "mittel": 4096, "hoch": 16384, "maximal": -1}
 CLAUDE_AUFWAND = {"niedrig": "low", "mittel": "medium", "hoch": "high", "maximal": "max"}   # Claude Code's --effort
 DENKEN_OFFEN = 32768           # one-shot, maximal: the reasoning gets this many tokens on top of the task's own
-SKILLS = HERE.parent / "guide" / "skills"   # the guide's skills, as the lanes get them (/opt/werkstatt/guide/skills)
+# every skill, as the lanes get them: /opt/werkstatt/skills in the image, laib's skills/ in the repo (ADR 0039, Addendum 3)
+SKILLS = next((p for p in (HERE.parent / "skills", HERE.parent.parent / "skills") if p.is_dir()), HERE.parent / "skills")
 
 
 class Abgelehnt(Exception):

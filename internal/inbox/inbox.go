@@ -183,7 +183,7 @@ func Propose(ctx context.Context, env *cli.Env, args []string) int {
 		return env.Fail(fmt.Errorf("Befund %q steht nicht in laib diag: nenne probe und Dienst eines Befunds, den diag jetzt zeigt", anchor.Finding))
 	}
 	var p *proposal.Proposal
-	if edit.Patch == "" && edit.Set == nil && edit.Add == nil && edit.Grant == nil && edit.At == nil {
+	if edit.Patch == "" && edit.Set == nil && edit.Add == nil && edit.Grant == nil && edit.At == nil && edit.Files == nil {
 		if env.MCP {
 			return env.Fail(errors.New("over MCP a proposal needs content: --patch (with the patch property), --set path:KEY=VALUE, --path file:a.b=VALUE, --add <template> or --grant <hand> <verb>"))
 		}

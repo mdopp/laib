@@ -209,6 +209,9 @@ func TestEveryToolAPromptNamesIsOnItsMenu(t *testing.T) {
 		t.Fatalf("the built-in skills: %d read", len(yml)+len(md))
 	}
 	for _, f := range append(yml, md...) {
+		if b, _ := os.ReadFile(f); filepath.Ext(f) == ".md" && !strings.Contains(string(b), "\n  wer: laib\n") {
+			continue // the Werkstatt's or a Grundsatz: the Operator runs only wer laib
+		}
 		sk := skillFor(t, Trigger{}, filepath.Base(filepath.Dir(f)))
 		if sk.Modell == "nein" {
 			continue // no model reads it

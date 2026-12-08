@@ -78,7 +78,7 @@ func TestEachPflichtRunsUnderTheNarrowestHand(t *testing.T) {
 func TestTheBoundHandNarrowsASkill(t *testing.T) {
 	dir := t.TempDir()
 	os.MkdirAll(filepath.Join(dir, "skills", "eigen"), 0o755)
-	md := "---\nname: eigen\ndescription: Liest und schlägt vor.\nmetadata:\n  trigger: \"0 9 * * 1\"\nallowed-tools: laib_status laib_propose laib_note\n---\nLies und schlag vor.\n"
+	md := "---\nname: eigen\ndescription: Liest und schlägt vor.\nmetadata:\n  wer: laib\n  trigger: \"0 9 * * 1\"\nallowed-tools: laib_status laib_propose laib_note\n---\nLies und schlag vor.\n"
 	if err := os.WriteFile(filepath.Join(dir, "skills", "eigen", "SKILL.md"), []byte(md), 0o644); err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,8 @@
 ---
 name: modell-pruefen
 description: "Bringing a new local model to the box and testing it: the owner names a model or quant („probier Qwen 5“, „ist Q4 besser?“, „welches Modell für was?“) or asks to compare thinking levels. Read this before you write a preset, download anything or start werkstatt modelltest: you find the quant that fits the 16 GB card, the preset is a box change the owner approves, then the same tests as always, scored by the scripts and against Claude as the reference, and a report a visitor understands."
+metadata:
+  wer: lesen
 ---
 
 # Prüfen, ob ein neues Modell taugt

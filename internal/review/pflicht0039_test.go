@@ -6,7 +6,11 @@ import (
 )
 
 func pflichtMD(trigger, text string) string {
-	return "---\nname: gartenblick\ndescription: Schaut in den Garten.\nmetadata:\n  trigger: \"" + trigger + "\"\n---\n" + text + "\n"
+	return "---\nname: gartenblick\ndescription: Schaut in den Garten.\nmetadata:\n  wer: laib\n  trigger: \"" + trigger + "\"\n---\n" + text + "\n"
+}
+
+func routineMD(trigger, text string) string {
+	return strings.Replace(pflichtMD(trigger, text), "wer: laib", "wer: werkstatt", 1)
 }
 
 func mitWerkzeugen(tools string) string {
@@ -47,19 +51,20 @@ func TestAChangedPflichtTimeIsAHumansProposal(t *testing.T) {
 	}
 }
 
-// Ablauf L-112 (ADR 0039 §5): a Werkstatt routine the owner sets on the box
-// enters routinen/ only by a human's proposal, its time on the card as a
-// Pflicht's; a file there that is no routine says so.
+// Ablauf L-112 (ADR 0039 §5, Addendum 3): a Werkstatt routine the owner
+// sets on the box (skills/, metadata.wer werkstatt) enters the state repo
+// only by a human's proposal, its time on the card as a Pflicht's; a
+// Grundsatz (wer lesen) is said as one.
 func TestARoutineOfTheWerkstattIsAHumansProposalWithItsTime(t *testing.T) {
 	for _, c := range []struct {
 		name, path    string
 		before, after string
 		want          string
 	}{
-		{"new", "routinen/gartenblick/SKILL.md", "", pflichtMD("0 10 * * 6", "Schau."), "gibt der Werkstatt die Routine gartenblick, Zeit „0 10 * * 6“"},
-		{"its time", "routinen/gartenblick/SKILL.md", pflichtMD("0 10 * * 6", "Schau."), pflichtMD("0 9 * * 1", "Schau."), "ändert die Zeit der Routine gartenblick: „0 10 * * 6“ → „0 9 * * 1“"},
-		{"its text", "routinen/gartenblick/SKILL.md", pflichtMD("0 10 * * 6", "Schau."), pflichtMD("0 10 * * 6", "Schau genauer."), "ändert den Text der Routine gartenblick, nicht ihre Zeit"},
-		{"no routine", "routinen/notiz.txt", "", "x", "bei den Routinen der Werkstatt, die keine Routine ist (routinen/notiz.txt)"},
+		{"new", "skills/gartenblick/SKILL.md", "", routineMD("0 10 * * 6", "Schau."), "gibt der Werkstatt die Routine gartenblick, Zeit „0 10 * * 6“"},
+		{"its time", "skills/gartenblick/SKILL.md", routineMD("0 10 * * 6", "Schau."), routineMD("0 9 * * 1", "Schau."), "ändert die Zeit der Routine gartenblick: „0 10 * * 6“ → „0 9 * * 1“"},
+		{"its text", "skills/gartenblick/SKILL.md", routineMD("0 10 * * 6", "Schau."), routineMD("0 10 * * 6", "Schau genauer."), "ändert den Text der Routine gartenblick, nicht ihre Zeit"},
+		{"a Grundsatz", "skills/gartenblick/SKILL.md", "", strings.Replace(pflichtMD("", "Lies."), "wer: laib", "wer: lesen", 1), "gibt der Werkstatt den Grundsatz gartenblick"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			base, changed := copyTree(t, golden), copyTree(t, golden)

@@ -11,7 +11,7 @@ import (
 )
 
 func md(name, trigger, extra string) string {
-	return "---\nname: " + name + "\ndescription: Wochenblick auf den Garten\nmetadata:\n  trigger: \"" + trigger + "\"\n" + extra + "---\nSchau in den Garten und schreib, was fehlt.\n"
+	return "---\nname: " + name + "\ndescription: Wochenblick auf den Garten\nmetadata:\n  wer: werkstatt\n  trigger: \"" + trigger + "\"\n" + extra + "---\nSchau in den Garten und schreib, was fehlt.\n"
 }
 
 func parsed(t *testing.T, trigger string) Routine {
@@ -118,8 +118,11 @@ func TestOnlyACronTimeAndAKnownLaneMakeARoutine(t *testing.T) {
 		{"no time", "---\nname: garten\ndescription: x\n---\ntext\n"},
 		{"another name", md("rasen", "0 10 * * 6", "")},
 		{"a lane that is none", md("garten", "0 10 * * 6", "  lane: bote\n")},
-		{"no text", "---\nname: garten\ndescription: x\nmetadata:\n  trigger: \"0 10 * * 6\"\n---\n"},
-		{"an unknown field", "---\nname: garten\ndescription: x\nzeit: jetzt\nmetadata:\n  trigger: \"0 10 * * 6\"\n---\ntext\n"},
+		{"no text", "---\nname: garten\ndescription: x\nmetadata:\n  wer: werkstatt\n  trigger: \"0 10 * * 6\"\n---\n"},
+		{"an unknown field", "---\nname: garten\ndescription: x\nzeit: jetzt\nmetadata:\n  wer: werkstatt\n  trigger: \"0 10 * * 6\"\n---\ntext\n"},
+		{"the Operator's", strings.Replace(md("garten", "0 10 * * 6", ""), "wer: werkstatt", "wer: laib", 1)},
+		{"a Grundsatz", strings.Replace(md("garten", "0 10 * * 6", ""), "wer: werkstatt", "wer: lesen", 1)},
+		{"nobody named", strings.Replace(md("garten", "0 10 * * 6", ""), "  wer: werkstatt\n", "", 1)},
 	} {
 		if _, err := Parse("garten", "box", []byte(c.text)); err == nil {
 			t.Errorf("%s: taken", c.name)
@@ -134,12 +137,15 @@ func TestOnlyACronTimeAndAKnownLaneMakeARoutine(t *testing.T) {
 	}
 }
 
-// The image's routines and the box's (laib state, routinen/<name>/SKILL.md):
-// the box's win, a refused file is a problem and no routine, a gone
-// routine is forgotten, and only that folder is read.
+// The image's routines and the box's (laib state, skills/<name>/SKILL.md,
+// ADR 0039 Addendum 3): only wer werkstatt is a routine, everyone else's
+// skill is passed over without a problem; the box's win, a refused file is
+// a problem and no routine, a gone routine is forgotten, and only skills/ is
+// read.
 func TestLoadReadsTheImageAndTheBox(t *testing.T) {
 	dir := t.TempDir()
-	for name, text := range map[string]string{"garten": md("garten", "0 9 * * 6", ""), "kaputt": "kein Kopf"} {
+	for name, text := range map[string]string{"garten": md("garten", "0 9 * * 6", ""), "kaputt": "kein Kopf",
+		"lies": "---\nname: lies\ndescription: x\nmetadata:\n  wer: lesen\n---\ntext\n"} {
 		os.MkdirAll(filepath.Join(dir, name), 0o755)
 		os.WriteFile(filepath.Join(dir, name, "SKILL.md"), []byte(text), 0o644)
 	}
@@ -147,9 +153,12 @@ func TestLoadReadsTheImageAndTheBox(t *testing.T) {
 	state := func(args ...string) ([]byte, error) {
 		asked = append(asked, strings.Join(args, " "))
 		if len(args) == 0 {
-			return json.Marshal([]string{"box.yml", "routinen/garten/SKILL.md", "routinen/rasen/SKILL.md", "skills/x/SKILL.md", "routinen/README.md"})
+			return json.Marshal([]string{"box.yml", "skills/garten/SKILL.md", "skills/rasen/SKILL.md", "skills/eigen/SKILL.md", "routinen/alt/SKILL.md", "skills/README.md"})
 		}
 		name := strings.Split(args[0], "/")[1]
+		if name == "eigen" {
+			return json.Marshal(map[string]string{"content": strings.Replace(md(name, "takt", ""), "wer: werkstatt", "wer: laib", 1)})
+		}
 		return json.Marshal(map[string]string{"content": md(name, "0 10 * * 6", "")})
 	}
 	rs, probleme := Load(dir, state)
@@ -159,7 +168,7 @@ func TestLoadReadsTheImageAndTheBox(t *testing.T) {
 	if len(probleme) != 1 || !strings.HasPrefix(probleme[0], "kaputt (werkstatt)") {
 		t.Errorf("problems %v", probleme)
 	}
-	if strings.Join(asked, "|") != "|routinen/garten/SKILL.md|routinen/rasen/SKILL.md" {
+	if strings.Join(asked, "|") != "|skills/garten/SKILL.md|skills/rasen/SKILL.md|skills/eigen/SKILL.md" {
 		t.Errorf("laib state was asked %q", asked)
 	}
 	last := map[string]time.Time{"weg": time.Now()}
@@ -201,7 +210,7 @@ func TestAScriptRoutineRunsItsScript(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "ausschau", "run.py"), []byte("import os, json\nopen("+strconvQuote(env)+", 'w').write(os.environ['ROUTINE_KEY'] + ' ' + os.environ['ROUTINE_LANE'] + ' ' + os.environ['LAIB_SESSION'])\nprint(json.dumps({'karte': 't_9'}))\n"), 0o644)
 	state := func(args ...string) ([]byte, error) {
 		if len(args) == 0 {
-			return json.Marshal([]string{"routinen/rasen/SKILL.md"})
+			return json.Marshal([]string{"skills/rasen/SKILL.md"})
 		}
 		return json.Marshal(map[string]string{"content": md("rasen", "0 10 * * 6", "")})
 	}
@@ -233,10 +242,12 @@ func TestAScriptRoutineRunsItsScript(t *testing.T) {
 
 func strconvQuote(s string) string { b, _ := json.Marshal(s); return string(b) }
 
-// The routines the image ships parse, and the Modellausschau runs its script (laib#1433).
+// The routines the image ships (laib's skills/, wer werkstatt) parse, every
+// other skill there is passed over, and the Modellausschau runs its script
+// (laib#1433).
 func TestTheImagesRoutinesParse(t *testing.T) {
-	rs, probleme := Load("eingebaut", nil)
-	if len(probleme) != 0 || len(rs) == 0 {
+	rs, probleme := Load("../../skills", nil)
+	if len(probleme) != 0 || len(rs) != 1 {
 		t.Fatalf("%v %v", rs, probleme)
 	}
 	for _, r := range rs {

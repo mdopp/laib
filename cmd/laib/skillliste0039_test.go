@@ -70,9 +70,15 @@ func TestSkillListIsHomesContract(t *testing.T) {
 	if a.LastRun == nil || !a.LastRun.At.Equal(ran) || a.LastRun.Result != "green" || a.NextRun == nil || a.NextRun.Weekday() != time.Saturday {
 		t.Errorf("aktualisierung's runs: last %+v next %v", a.LastRun, a.NextRun)
 	}
-	guides, _ := filepath.Glob("../../werkstatt/guide/skills/*/SKILL.md")
+	var guides []string
+	all, _ := filepath.Glob("../../skills/*/SKILL.md")
+	for _, f := range all {
+		if b, _ := os.ReadFile(f); strings.Contains(string(b), "\n  wer: lesen\n") {
+			guides = append(guides, f)
+		}
+	}
 	if len(guides) == 0 {
-		t.Fatal("no guide skill in werkstatt/guide/skills")
+		t.Fatal("no Grundsatz (wer: lesen) in skills/")
 	}
 	for _, f := range guides {
 		g := by[filepath.Base(filepath.Dir(f))]
@@ -133,5 +139,60 @@ func TestHomesHandListsTheSkills(t *testing.T) {
 	env.Actor = "homes"
 	if code := mcp.Skill(t.Context(), env, []string{"pause", "vorfall"}); code == 0 || mustState(t, env).Policy.Skills["vorfall"] == "paused" {
 		t.Error("homes paused a skill")
+	}
+}
+
+// ADR 0039, Addendum 3: with a Werkstatt on the box, laib skill list carries
+// its Pflichten (wer werkstatt) with their lane as hand — the shipped
+// Modellausschau and a box skill of the state repo's skills/ — each last run
+// from werkstatt-routinen's memory in dev's home and the next after it; a
+// box without a Werkstatt lists none, and the Operator's list never.
+// Ablauf L-163
+func TestSkillListCarriesTheWerkstattsPflichten(t *testing.T) {
+	env, dataDir := testBox(t)
+	env.Actor = "homes"
+	list := func() map[string]listedSkill {
+		var got []listedSkill
+		if err := json.Unmarshal([]byte(runJSON(t, env, mcp.Skill, "list")), &got); err != nil {
+			t.Fatal(err)
+		}
+		by := map[string]listedSkill{}
+		for _, s := range got {
+			by[s.Name] = s
+		}
+		return by
+	}
+	if _, ok := list()["modellausschau"]; ok {
+		t.Fatal("no Werkstatt on the box, and its Pflicht is listed")
+	}
+	svc := filepath.Join(env.Paths.State, "services", "werkstatt")
+	os.MkdirAll(svc, 0o755)
+	os.WriteFile(filepath.Join(svc, "laib.yml"), []byte("name: werkstatt\ndata:\n  - path: ${DATA_DIR}/werkstatt/home\n"), 0o644)
+	os.WriteFile(filepath.Join(svc, "werkstatt.container"), []byte("[Container]\nImage=ghcr.io/mdopp/werkstatt:latest\n"), 0o644)
+	garten := filepath.Join(env.Paths.State, "skills", "garten")
+	os.MkdirAll(garten, 0o755)
+	os.WriteFile(filepath.Join(garten, "SKILL.md"), []byte("---\nname: garten\ndescription: Schau in den Garten\nmetadata:\n  wer: werkstatt\n  trigger: \"0 10 * * 6\"\n  lane: qwen\n---\nSchau in den Garten.\n"), 0o644)
+
+	m := list()["modellausschau"]
+	if m.Kind != "pflicht" || m.Source != "laib" || m.Hand != "claude" || m.Status != "active" || m.TriggerText != "montags 07:00" || m.LastRun != nil || m.NextRun == nil || m.NextRun.Weekday() != time.Monday {
+		t.Errorf("modellausschau before werkstatt-routinen ran: %+v", m)
+	}
+	ran := time.Now().Add(-time.Hour).Truncate(time.Second)
+	mem := filepath.Join(dataDir, "werkstatt", "home", ".local", "state", "werkstatt")
+	os.MkdirAll(mem, 0o755)
+	b, _ := json.Marshal(map[string]time.Time{"modellausschau": ran})
+	os.WriteFile(filepath.Join(mem, "routinen.json"), b, 0o644)
+	by := list()
+	m = by["modellausschau"]
+	if m.LastRun == nil || !m.LastRun.At.Equal(ran) || m.NextRun == nil || !m.NextRun.After(ran) || m.NextRun.Weekday() != time.Monday {
+		t.Errorf("modellausschau's runs: last %+v next %v", m.LastRun, m.NextRun)
+	}
+	if g := by["garten"]; g.Kind != "pflicht" || g.Source != "box" || g.Hand != "qwen" || g.TriggerText != "samstags 10:00" {
+		t.Errorf("the box's Werkstatt Pflicht: %+v", g)
+	}
+
+	env.Actor = "ops"
+	if out := runJSON(t, env, mcp.Skill, "list"); strings.Contains(out, "modellausschau") || strings.Contains(out, "garten") || strings.Contains(out, "schreib-fuer-menschen") {
+		t.Error("the Operator's list carries a skill it does not run")
 	}
 }

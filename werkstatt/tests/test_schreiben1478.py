@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE / "modelltest"))
 import lesbar  # noqa: E402
 
-SKILL = HERE / "guide" / "skills" / "schreib-fuer-menschen" / "SKILL.md"
+SKILL = HERE.parent / "skills" / "schreib-fuer-menschen" / "SKILL.md"
 BAD = ("Die Prüfung von v2.58.0 ist fertig: Ich habe zwei Befunde gemeldet, neue Verben, Hände, Programme oder "
        "Verbindungen im Kern gibt es nicht. Die Karte bleibt angehalten, bis Sie über die zwei Issues entschieden "
        "haben: #1442 und #1443. Soll ich die Issues so lassen oder haben Sie eine andere Gewichtung?")
@@ -72,7 +72,7 @@ class Schreiben(unittest.TestCase):
         for f in ("brett.py", "claudelane.py", "guide/AGENTS.md"):
             self.assertIn("schreib-fuer-menschen", (HERE / f).read_text(), f)
         for f in ("fuehre-mich", "when-to-ask-and-how-to-put-a-decision-to-the-operator"):
-            self.assertIn("schreib-fuer-menschen", (HERE / "guide" / "skills" / f / "SKILL.md").read_text(), f)
+            self.assertIn("schreib-fuer-menschen", (HERE.parent / "skills" / f / "SKILL.md").read_text(), f)
 
 
 if __name__ == "__main__":

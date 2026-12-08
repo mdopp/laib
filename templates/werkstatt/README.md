@@ -386,15 +386,17 @@ holds the two equal), installed from the git tag into `/opt/hermes`.
   The cards wait in `ready` while `CLAUDELANE_ENABLED` is false.
 - **The routines (ADR 0039 §5).** Every pass of the five-minute loop runs
   `werkstatt-routinen` (Go, `werkstatt/routinen`, built from this repo
-  into the image): a routine is a folder with a `SKILL.md` whose
-  `metadata.trigger` is a cron time on the box's clock (`WERKSTATT_TZ`,
+  into the image): a routine is a skill whose `metadata.wer` is
+  `werkstatt` (ADR 0039 §8; the image carries every skill, laib's
+  `skills/`, as `/opt/werkstatt/skills`, and links them for Claude Code and
+  pi) and whose `metadata.trigger` is a cron time on the box's clock (`WERKSTATT_TZ`,
   the box's zone); when it has come since the last run, one card for its
   lane (`metadata.lane`, `claude` by default) with the description as the
   title and the body as the text, keyed `routine:<name>:<slot>` so a pass
   that died halfway files nothing twice; at most every ten minutes, a
   routine seen first waits for its next time, no model decides. Sources:
-  the image's `/opt/werkstatt/routinen/<name>/SKILL.md` (none yet) and the
-  box's `routinen/<name>/SKILL.md` in the state repo, read with `laib state`,
+  the image's `/opt/werkstatt/skills/<name>/SKILL.md` (`modellausschau`) and the
+  box's `skills/<name>/SKILL.md` in the state repo, read with `laib state`,
   which wins by name; the box's enter only by a proposal the owner approves
   (`docs/STATE.md`). Its memory: `~/.local/state/werkstatt/routinen.json`.
   Laib runs no routine and holds no client of the Auftragsbrett.

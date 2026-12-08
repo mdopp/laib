@@ -1,6 +1,8 @@
 ---
 name: a-measurement-carries-its-own-limits
 description: "What a measurement does not carry is a field, not a subordinate clause. You are about to report a measurement, a probe result or a verify verdict — or you are reading one and deciding whether to act on it. Especially when a green result is about to close something and nobody has shown the check could have gone red."
+metadata:
+  wer: lesen
 ---
 
 # A measurement carries its own limits as fields

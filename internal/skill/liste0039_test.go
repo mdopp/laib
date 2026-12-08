@@ -79,20 +79,56 @@ func TestTheNextRun(t *testing.T) {
 	}
 }
 
-// A guide skill is listed read only, as Laib ships it; one without a head
-// is left out, not invented.
-func TestAGuideSkillIsListedReadOnly(t *testing.T) {
-	fsys := fstest.MapFS{
-		"skills/am-i-done/SKILL.md": {Data: []byte("---\nname: am-i-done\ndescription: \"Am I done?\"\n---\n\n# Done\n\nFive checks.\n")},
-		"skills/kaputt/SKILL.md":    {Data: []byte("kein Kopf\n")},
+// ADR 0039, Addendum 3: one loader reads every skill of laib's skills/ and
+// the state repo's, and metadata.wer says who runs it — a Grundsatz (lesen)
+// is read only, a Werkstatt Pflicht (werkstatt) carries its lane as its
+// hand and its time; the shipped Modellausschau is one, montags 07:00.
+// Ablauf L-163
+func TestOneLoaderReadsEverySkillByWhoRunsIt(t *testing.T) {
+	sks := Load(os.DirFS("../../skills"), t.TempDir())
+	byWer := map[string]int{}
+	for _, s := range sks {
+		byWer[s.Wer]++
+		if s.Refused != "" {
+			t.Errorf("%s (wer %q) refused: %s", s.Name, s.Wer, s.Refused)
+		}
 	}
-	g := Guide(fsys)
-	if len(g) != 1 {
-		t.Fatalf("want one guide skill: %+v", g)
+	if byWer["laib"] < 10 || byWer["lesen"] < 10 || byWer["werkstatt"] < 1 || len(byWer) != 3 {
+		t.Errorf("every built-in skill names who runs it: %v", byWer)
 	}
-	s := g[0]
-	if s.Name != "am-i-done" || s.Kind != "grundsatz" || s.Source != "laib" || s.Status != "read" || s.Description != "Am I done?" || !strings.HasPrefix(s.Body, "# Done") || s.Hand != "" || len(s.Granted) != 0 {
-		t.Errorf("guide skill: %+v", s)
+	g := Find(sks, "schreib-fuer-menschen")
+	if g == nil || g.Kind != "grundsatz" || g.Status != "read" || g.Source != "laib" || g.Body == "" || g.Hand != "" || g.Trigger != (Trigger{}) {
+		t.Errorf("a Grundsatz: %+v", g)
+	}
+	m := Find(sks, "modellausschau")
+	if m == nil || m.Kind != "pflicht" || m.Status != "active" || m.Hand != "claude" || m.Trigger.Pflicht != "0 7 * * 1" || !strings.Contains(m.Body, "Modellausschau der Woche") {
+		t.Fatalf("modellausschau: %+v", m)
+	}
+	loc := time.FixedZone("box", 3600)
+	now := time.Date(2026, 12, 8, 9, 0, 0, 0, loc) // a Tuesday
+	Times(sks, now, 10*time.Minute, "07:00", map[string]Run{"modellausschau": {At: time.Date(2026, 12, 7, 7, 0, 20, 0, loc)}})
+	m = Find(sks, "modellausschau")
+	if want := time.Date(2026, 12, 14, 7, 0, 0, 0, loc); m.TriggerText != "montags 07:00" || m.NextRun == nil || !m.NextRun.Equal(want) || m.LastRun == nil {
+		t.Errorf("modellausschau's time: %q next %v last %+v", m.TriggerText, m.NextRun, m.LastRun)
+	}
+	dir := t.TempDir()
+	for name, md := range map[string]string{
+		"garten": "---\nname: garten\ndescription: Garten\nmetadata:\n  wer: werkstatt\n  trigger: \"0 10 * * 6\"\n  lane: qwen\n---\nSchau in den Garten.\n",
+		"takt":   "---\nname: takt\ndescription: x\nmetadata:\n  wer: werkstatt\n  trigger: takt\n---\nText.\n",
+		"spur":   "---\nname: spur\ndescription: x\nmetadata:\n  wer: werkstatt\n  trigger: \"0 10 * * 6\"\n  lane: gpt\n---\nText.\n",
+		"ohne":   "---\nname: ohne\ndescription: x\nmetadata:\n  trigger: \"0 10 * * 6\"\nallowed-tools: laib_note\n---\nText.\n",
+	} {
+		os.MkdirAll(dir+"/skills/"+name, 0o755)
+		os.WriteFile(dir+"/skills/"+name+"/SKILL.md", []byte(md), 0o644)
+	}
+	box := Load(fstest.MapFS{}, dir)
+	if g := Find(box, "garten"); g == nil || g.Source != "box" || g.Hand != "qwen" || g.Status != "active" || g.Kind != "pflicht" {
+		t.Errorf("a box skill of the Werkstatt with its lane: %+v", g)
+	}
+	for _, name := range []string{"takt", "spur", "ohne"} {
+		if s := Find(box, name); s == nil || s.Status != "refused" && s.Refused == "" {
+			t.Errorf("%s: want refused, got %+v", name, s)
+		}
 	}
 }
 

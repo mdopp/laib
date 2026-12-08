@@ -1,6 +1,8 @@
 ---
 name: schreib-fuer-menschen
 description: "Write so a person wants to read it and understands it cold. Load this before you write anything the owner or the family reads: a card comment, a block question, the summary of kanban_complete or kanban_block, a report or a note, an Inbox reason (laib propose), a Signal message. The effect first, everyday words, du, ask only on a real trade-off, what each button does, what happens if he does nothing."
+metadata:
+  wer: lesen
 ---
 
 # Write for people

@@ -1,6 +1,8 @@
 ---
 name: am-i-right-and-am-i-done
 description: "Am I right, and am I done? Load this before you finish any task: before kanban_complete, before writing the final answer or result file, before saying done, fixed or correct — and whenever you are deciding whether to stop or keep checking. Five checks: where each claim comes from, a second route, every given fact used, one test per sentence of the requirement (the edges first), and an honest stop rule."
+metadata:
+  wer: lesen
 ---
 
 # Am I right, and am I done?

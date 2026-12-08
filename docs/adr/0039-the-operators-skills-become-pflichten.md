@@ -27,7 +27,9 @@ file's prose decide what an agent may do.
   that changes an overridden one is a card with the diff; above `propose`
   only with an explicit yes, `destroy` never; Laib's part is store, list,
   bind, evaluate the trigger. The line caps lifted for this work: „Ja
-  darfst du für die ganze Aktion“.
+  darfst du für die ganze Aktion“. Addendum 3 (owner, 2026-12-08, „ein
+  Ort für alle Skills“): one folder for every built-in skill, one loader,
+  `metadata.wer` says who runs it (§8).
 - **One deliberate step beside „Laib reads only that field“** (the
   coordinator, before the owner decides: the PR must make nothing weaker):
   the kernel also reads `allowed-tools`, but only as a narrowing — a
@@ -307,6 +309,51 @@ Addendum 2 of the owner, 2026-12-06:
   source, time and hand, holds the binding in `policy.yml`, evaluates
   `metadata.trigger`. Writing a skill with the owner is the Werkstatt's
   card; running it is the Operator's (or the Werkstatt's, for a routine).
+
+### 8. One place for all skills, one loader, and who runs it in the file
+
+Addendum 3 of the owner, 2026-12-08, approved on the design page „Ein Ort
+für alle Skills“. **Why:** the skills already had one format, but four
+folders (laib `skills/`, the box's `skills/`, `werkstatt/guide/skills/`,
+`werkstatt/routinen/`) and three readers (`skill.Load`, `skill.Guide`,
+werkstatt-routinen's own). The folder added last, the Werkstatt's
+routines, was never joined to the list: the owner found no weekly
+Modellausschau in the Homes app's Skills area.
+
+- **One folder.** Every built-in skill is `skills/<name>/SKILL.md` in this
+  repo: the Operator's Pflichten, the Werkstatt's routines and the
+  Werkstatt's guide skills. The box's own stay the state repo's `skills/`,
+  same format. `werkstatt/guide/skills/` and `werkstatt/routinen/eingebaut/`
+  are gone, and so is the state repo's `routinen/`.
+- **Who runs it is in the file:** `metadata.wer` — `laib` (the Operator),
+  `werkstatt` (werkstatt-routinen lays its card for `metadata.lane`) or
+  `lesen` (nobody: a Grundsatz the Werkstatt's agents read). Required; a
+  skill without it is refused. The Operator is handed only `wer: laib`
+  (`SkillsFor`), werkstatt-routinen takes only `wer: werkstatt` and passes
+  over the rest without a problem.
+- **One loader:** `skill.Load` reads both folders for everyone; `Guide`
+  is gone. `laib skill list` gives Homes the Operator's Pflichten, with a
+  Werkstatt on the box its Pflichten (kind `pflicht`, hand = its lane, its
+  last run from werkstatt-routinen's `routinen.json` in dev's home, read
+  inside that data path as the knowledge is), the Grundsätze (kind
+  `grundsatz`) and the knowledge (kind `wissen`, still its own entry). The
+  app needs no change.
+- **One time notation** stays the leaf `trigger/`'s (cron, `takt`,
+  `berichtszeit`, `ereignis: …`), which the Operator and werkstatt-routinen
+  already shared: Modellausschau's `0 7 * * 1` is the same notation as
+  aktualisierung's `0 10 * * 6`. Nothing is converted.
+- **The Werkstatt's image** carries laib's `skills/` as
+  `/opt/werkstatt/skills` (copied into the build context before the
+  image) and links every skill for Claude Code and pi as it linked the
+  guide's; the image is rebuilt when `skills/` changes.
+- **A box routine** is proposed like any box skill (`laib propose --skill`
+  with `wer: werkstatt`), without a hand: it runs in its lane, not under a
+  hand of Laib's; the content review names its time (L-112).
+- **No compatibility path** (owner 2026-11-28): `laib serve` rewrites the
+  state repo once at start (`skill.Umzug`): each `routinen/<name>/` moves to
+  `skills/<name>/` with `wer: werkstatt`, each `skills/<name>/SKILL.md`
+  without `wer` gets `wer: laib`, committed and journaled; a second start
+  finds nothing.
 
 ## What stays out of Laib
 

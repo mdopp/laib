@@ -167,27 +167,29 @@ var boxlessSays = map[string]string{
 // Pflicht's time is a box change (ADR 0039), so the card names it — a new
 // Pflicht's, a changed one's before and after; a change of its text alone
 // says so.
-// A Werkstatt routine (routinen/<name>/SKILL.md, ADR 0039 §5) is said the
-// same way: its time lays a card on the Auftragsbrett.
-var agentFolders = map[string]bool{"skills": true, "routinen": true}
+// A Werkstatt routine (metadata.wer werkstatt, ADR 0039 §5 and Addendum 3)
+// is said the same way: its time lays a card on the Auftragsbrett; a
+// Grundsatz (wer lesen) is what the Werkstatt's agents read.
+var agentFolders = map[string]bool{"skills": true}
 
 func skillReason(p, base, changed string, existed bool) string {
 	parts := strings.Split(p, "/")
-	routine := parts[0] == "routinen"
 	switch {
-	case !routine && len(parts) == 4 && parts[2] == ".laib": // the shipped version a box skill overrides (ADR 0039 §7)
+	case len(parts) == 4 && parts[2] == ".laib": // the shipped version a box skill overrides (ADR 0039 §7)
 		return fmt.Sprintf("hält fest, welche Fassung der Pflicht %s Laib mitbringt; die eigene Fassung der Box bleibt, bis du sie änderst (ADR 0039 §7)", parts[1])
-	case routine && (len(parts) != 3 || parts[2] != skill.PflichtFile):
-		return fmt.Sprintf("ändert eine Datei bei den Routinen der Werkstatt, die keine Routine ist (%s): eine Routine ist routinen/<name>/SKILL.md (ADR 0039)", p)
 	case len(parts) != 3 || parts[2] != skill.PflichtFile:
 		return fmt.Sprintf("gibt dem Operator eine Fähigkeit oder ändert eine (%s): was er tun darf, entscheidet ein Mensch (ADR 0023)", p)
 	}
-	name, what, to := parts[1], "Pflicht", "dem Operator"
-	if routine {
-		what, to = "Routine", "der Werkstatt"
-	}
 	b, _ := os.ReadFile(filepath.Join(base, p))
 	a, _ := os.ReadFile(filepath.Join(changed, p))
+	name, what, to := parts[1], "Pflicht", "dem Operator"
+	switch skill.WerOf(a) {
+	case "werkstatt":
+		what, to = "Routine", "der Werkstatt"
+	case "lesen":
+		return fmt.Sprintf("gibt der Werkstatt den Grundsatz %s oder ändert ihn: was ihre Agenten lesen, entscheidet ein Mensch (ADR 0039)", name)
+	}
+	routine := what == "Routine"
 	was, wt, _ := skill.HeadOf(b)
 	is, it, ok := skill.HeadOf(a)
 	over := ""

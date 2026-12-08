@@ -1,6 +1,8 @@
 ---
 name: a-page-is-not-done-until-you-looked
 description: "A page is not done until you looked at it. You changed a page, a style, a script or anything a person sees in a browser or the app's web view — or you are about to say a page works, is fixed or looks right. Read this before the summary: green tests and a 200 are not a look."
+metadata:
+  wer: lesen
 ---
 
 # A page is not done until you looked

@@ -36,7 +36,7 @@ import (
 // client that could ask that service itself) is not a reason: the relays
 // below are the ones there were on 2026-12-04, each with its issue to move
 // out, and their list only shrinks. The Werkstatt's judgment on a change is
-// the skill werkstatt/guide/skills/does-this-belong-in-laib.
+// the skill skills/does-this-belong-in-laib.
 
 // verbRow is one verb as the table must have it: tier, on MCP, served
 // behind the door, whose kernel part, and why Laib has it.

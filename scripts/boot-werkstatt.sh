@@ -34,6 +34,7 @@ mkdir -p "$LAIB_QUADLET" "$(dirname "$REGCONF")"
 printf '[[registry]]\nlocation = "%s"\ninsecure = true\n' "$REG" > "$REGCONF"
 podman run -d --name laib-boot-registry -p "$REG:5000" docker.io/library/registry:2 >/dev/null
 (cd "$ROOT" && CGO_ENABLED=0 go build -o werkstatt/werkstatt-routinen ./werkstatt/routinen)   # the routines' runner the image copies (ADR 0039 §5)
+rm -rf "$ROOT/werkstatt/skills" && cp -r "$ROOT/skills" "$ROOT/werkstatt/skills"   # every skill the image carries (ADR 0039, Addendum 3)
 podman build -q -t "$IMG:1" "$ROOT/werkstatt" >/dev/null
 mkdir -p "$WORK/v2"
 # a rebuilt image is a new filesystem: here also new host keys in /etc/ssh, as a fresh build of the old image had

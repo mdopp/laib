@@ -127,7 +127,9 @@ COPY pi /usr/local/bin/pi
 # the guide both agents read (#262): pi appends it to its system prompt, Claude Code reads it as the managed CLAUDE.md
 COPY guide /opt/werkstatt/guide
 COPY guide/AGENTS.md /etc/claude-code/CLAUDE.md
-# the guide's skills, linked for pi and Claude Code at every start (#394)
+# every skill, laib's skills/ (ADR 0039, Addendum 3: one place; copied into the build context before the image),
+# linked for pi and Claude Code at every start (#394); werkstatt-routinen runs those with metadata.wer werkstatt
+COPY skills /opt/werkstatt/skills
 COPY skills.sh /usr/local/bin/werkstatt-skills
 COPY scaffold /opt/werkstatt/scaffold
 COPY laibapp.py /usr/local/bin/laib-app
@@ -142,8 +144,6 @@ COPY boxcheck.py /usr/local/bin/werkstatt-boxcheck
 COPY docprobe.py /usr/local/bin/werkstatt-docprobe
 # the routines' runner (ADR 0039 §5), built from this repo before the image (go build -o werkstatt/werkstatt-routinen ./werkstatt/routinen)
 COPY werkstatt-routinen /usr/local/bin/werkstatt-routinen
-# the image's own routines (laib#1433: the Modellausschau, with its run.py and its quellen.json)
-COPY routinen/eingebaut /opt/werkstatt/routinen
 COPY tmux.conf /etc/tmux.conf
 # pi in the browser (#384): pi-web-ui with the Werkstatt's provider, guide and hand
 COPY piweb.sh /usr/local/bin/werkstatt-pi-web

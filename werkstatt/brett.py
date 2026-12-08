@@ -40,6 +40,7 @@ PRESET = os.environ.get("BRETT_PRESET") or "qwen4-35b-a3b"
 HERMES = os.environ.get("BRETT_HERMES") or "/usr/local/bin/hermes"
 ARBEITER = os.environ.get("BRETT_ARBEITER") or "/usr/local/bin/werkstatt-brett-arbeiter"
 GUIDE = Path(os.environ.get("BRETT_GUIDE") or "/opt/werkstatt/guide")
+SKILLS = Path(os.environ.get("BRETT_SKILLS") or "/opt/werkstatt/skills")   # every skill, laib's skills/ (ADR 0039, Addendum 3)
 KONTEXT = Path(os.environ.get("BRETT_KONTEXT_PLUGIN") or "/opt/werkstatt/brett_kontext.py")
 WISSEN = os.environ.get("BRETT_WISSEN") or "/usr/local/bin/werkstatt-wissen"   # the Werkstatt's knowledge (laib#1347)
 FAEHIG = os.environ.get("BRETT_FAEHIG") or "/usr/local/bin/werkstatt-faehig"   # what the lane can do (laib#1489)
@@ -345,11 +346,11 @@ def einrichten(env=os.environ, run=subprocess.run, ask=fenster, lesen=wissen):
     plug.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(KONTEXT, plug / "__init__.py")
     write(plug / "plugin.yaml", 'name: laib-kontext\nversion: "1"\ndescription: how full a card\'s context is, into its run (laib ADR 0038)\n')
-    # the guide's skills, a copy per start (a newer image's set is what the worker sees, #394)
+    # every skill, a copy per start (a newer image's set is what the worker sees, #394)
     skills = prof / "skills" / "laib"
     shutil.rmtree(skills, ignore_errors=True)
-    if (GUIDE / "skills").is_dir():
-        shutil.copytree(GUIDE / "skills", skills)
+    if SKILLS.is_dir():
+        shutil.copytree(SKILLS, skills)
     if not (BRETT / "kanban" / "boards" / BOARD / "board.json").exists():
         # the shared folder by name: the entrypoint starts this in a clean login shell (env -i), which
         # drops the unit's HERMES_KANBAN_HOME, and Hermes then made the board in dev's own home, where

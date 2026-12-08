@@ -9,7 +9,7 @@ import os, re, subprocess, tempfile, unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-SKILLS = HERE / "guide" / "skills"
+SKILLS = HERE.parent / "skills"   # laib's skills/, every skill (ADR 0039, Addendum 3)
 SCRIPT = HERE / "skills.sh"
 
 
@@ -20,12 +20,13 @@ def front(text):
 
 class Skills(unittest.TestCase):
     def test_every_skill_is_an_agent_skill(self):
-        dirs = sorted(p for p in SKILLS.iterdir() if p.is_dir())
+        dirs = sorted(p for p in SKILLS.iterdir() if (p / "SKILL.md").is_file())
         self.assertGreaterEqual(len(dirs), 5, "the general entries of ServiceBay's catalog are not carried")
         for d in dirs:
             f = front((d / "SKILL.md").read_text())
             self.assertEqual(f.get("name"), d.name, d)
             self.assertGreater(len(f.get("description", "")), 40, f"{d.name}: the description decides whether an agent opens it")
+            self.assertRegex((d / "SKILL.md").read_text(), r"\n  wer: (laib|werkstatt|lesen)\n", f"{d.name}: metadata.wer says who runs it")
 
     def test_the_skills_are_linked_for_pi_and_claude_and_stale_links_go(self):
         with tempfile.TemporaryDirectory() as home:
@@ -38,7 +39,7 @@ class Skills(unittest.TestCase):
             for _ in range(2):   # every start, idempotent
                 p = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=30)
                 self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-            for d in (p for p in SKILLS.iterdir() if p.is_dir()):
+            for d in (p for p in SKILLS.iterdir() if (p / "SKILL.md").is_file()):
                 self.assertTrue((h / ".claude" / "skills" / d.name / "SKILL.md").is_file(), d.name)
             for agent in (".pi/agent", ".pi/web"):
                 self.assertEqual(os.readlink(h / agent / "skills" / "laib"), str(SKILLS), agent)
@@ -47,6 +48,8 @@ class Skills(unittest.TestCase):
 
     def test_the_image_and_the_start_carry_them(self):
         self.assertIn("COPY skills.sh /usr/local/bin/werkstatt-skills", (HERE / "Containerfile").read_text())
+        self.assertIn("COPY skills /opt/werkstatt/skills", (HERE / "Containerfile").read_text())
+        self.assertIn("cp -r skills werkstatt/skills", (HERE.parent / ".github/workflows/werkstatt-image.yml").read_text())
         self.assertIn("werkstatt-skills", (HERE / "entrypoint.sh").read_text())
         guide = (HERE / "guide" / "AGENTS.md").read_text()
         self.assertIn("skills/", guide)

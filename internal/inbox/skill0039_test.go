@@ -17,7 +17,7 @@ import (
 	"github.com/mdopp/laib/skills"
 )
 
-const gartenblickMD = "---\nname: gartenblick\ndescription: Schaut jeden Morgen, ob der Rasensprenger lief.\nmetadata:\n  trigger: \"0 7 * * *\"\nallowed-tools: laib_status laib_note\n---\nSieh nach und schreib eine Notiz.\n"
+const gartenblickMD = "---\nname: gartenblick\ndescription: Schaut jeden Morgen, ob der Rasensprenger lief.\nmetadata:\n  wer: laib\n  trigger: \"0 7 * * *\"\nallowed-tools: laib_status laib_note\n---\nSieh nach und schreib eine Notiz.\n"
 
 // skillBox: the golden basic state as a git repo with a policy that has
 // pflicht-lesen (propose) and ops (apply); git is real, the rest faked.
@@ -197,5 +197,25 @@ func TestAReleaseThatChangesAnOverriddenSkillMakesACardWithTheDiff(t *testing.T)
 	os.RemoveAll(cli.InboxDir(env))
 	if again, err := ProposeOverrides(context.Background(), env, st); len(again) != 0 || err != nil {
 		t.Errorf("a base equal to the shipped version made a card: %v %v", again, err)
+	}
+}
+
+// ADR 0039, Addendum 3, Ablauf L-112: a Werkstatt routine is a box skill
+// with wer werkstatt — its folder alone, no hand of Laib's bound, its time
+// on the card; one with a --hand is refused.
+func TestARoutineIsABoxSkillWithoutAHand(t *testing.T) {
+	env := skillBox(t)
+	env.Actor = "arbeiter"
+	md := strings.Replace(strings.Replace(gartenblickMD, "wer: laib", "wer: werkstatt", 1), "allowed-tools: laib_status laib_note\n", "", 1)
+	if code, out := proposeSkill(t, env, md, "--skill", "gartenblick", "--hand", "pflicht-lesen", "x"); code == cli.ExitOK || !strings.Contains(out, "ohne --hand") {
+		t.Errorf("a routine bound to a hand: exit %d: %s", code, out)
+	}
+	code, out := proposeSkill(t, env, md, "--skill", "gartenblick", "--hand", "", "Gartenblick für die Werkstatt")
+	if code != cli.ExitOK {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	ps, _ := proposal.List(cli.InboxDir(env), true)
+	if len(ps) != 1 || ps[0].Class != "human" || !slices.Equal(ps[0].Files, []string{"skills/gartenblick/SKILL.md"}) || !strings.Contains(strings.Join(ps[0].Reasons, " "), "gibt der Werkstatt die Routine gartenblick, Zeit „0 7 * * *“") {
+		t.Errorf("the routine's card: %+v", ps)
 	}
 }

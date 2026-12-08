@@ -1,6 +1,8 @@
 ---
 name: geraete-im-haus
 description: "Find the home's devices yourself before you ask. Load this whenever a wish or a card concerns the home's devices, lights, switches, sensors, rooms or a Home Assistant automation („wenn das Licht im Flur angeht …“, „mach die Lampe rot und danach wieder wie vorher“): look the devices up (werkstatt automat entitaeten), propose the matching ones for a yes, ask only on a real ambiguity, know the „wie vorher“ pattern, and put the automation in yourself: draft it, ask the owner for the code from Signal, confirm. Never hand him a YAML file to install."
+metadata:
+  wer: lesen
 ---
 
 # The home's devices: look them up, don't ask for them
