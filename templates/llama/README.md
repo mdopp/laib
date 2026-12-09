@@ -133,6 +133,7 @@ foundry-chronicle. All address `127.0.0.1:<PORT>` from host services and
 | `gemma-4-12b` | `gemma-4-12B-it-Q4_0.gguf` (7.2 GB) + drafter + mmproj | `shared` | reads images |
 | `qwen3.8-27b` | `Qwen3.8-27B-UD-IQ3_XXS.gguf` + MTP drafter | `full` | the Werkstatt's coding model |
 | `bonsai-27b` | `Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf` (7.4 GB, ternary Qwen3.8-27B, MTP head inside; stock llama.cpp ≥ b11556) | `full` | test: a 27B that fits the card whole (passt.py: ~15.2 GB at ctx 96k, estimated) |
+| `inkling-2-mini` | `Inkling-2-Mini-UD-IQ3_XXS.gguf` (11.7 GB) + mmproj (0.6 GB) | `full` | **test only**, reads images; `nCpuMoe 6`, thinks only when a request asks (`reasoning_effort`) |
 | `qwen4-35b-a3b` | `UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-0000{1,2}-of-00002.gguf` (11.9 + 11.5 GB) | `full` | **test only**, to measure against the household model |
 | `qwen4-q3` | `UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-0000{1,2}-of-00002.gguf` (17.2 + 11.5 GB) | `full` | **test only**, `nCpuMoe 20`; measured half as fast as Q2 |
 | `qwen4-q4` | `UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-0000{1,2}-of-00002.gguf` (20.5 + 11.5 GB) | `full` | **test only**, `nCpuMoe 22`; not measured yet |
@@ -157,6 +158,25 @@ drafter file). `nCpuMoe 4` keeps the experts of 4 of its 41 layers in RAM
 estimate from the file's tensor sizes, not a measurement — the llama log's
 `CUDA0` and `CPU_Mapped` buffers are the answer, and a lower `nCpuMoe` is
 faster if it fits.
+
+**Inkling 2 Mini (owner 2026-12-09).** Thinking Machines' looped MoE,
+Apache 2.0: 24 layers, 128 experts with 8 active (~3.4B active), image
+input, a 1M window. Layers 6–17 run three times per token, each pass with
+its own KV cache. llama.cpp knows it (`inkling2_loop`, ggml-org/llama.cpp
+#32694 and #32217 for vision, both before the pinned b12973; later builds
+only add CUDA speed). Thinking goes by effort, not by `enable_thinking`:
+the template defaults to 0.9 („high“), so the preset sets
+`reasoningEffort none` (`--reasoning-effort none`), and a request asks for
+more with `reasoning_effort` `minimal`, `low`, `medium`, `high`, `xhigh`
+or `max` (the card: the lowest level does not switch thinking off
+entirely). Its weights: unsloth's UD-IQ3_XXS, 10.85 GB. passt.py at
+131072 with a q8_0 cache counts 1.1 GB of KV, but its global attention
+layers 11 and 17 sit in the loop, so the cache is about twice that
+(~2.3 GB); with that and the mmproj as `--extra 1.83` it says `nCpuMoe 6`,
+15.9 GB on the card, 2.5 GB of experts in RAM. Those six are layers 0–5,
+outside the loop: an expert in RAM inside the loop is read three times
+per token. Q4_K_M (16.6 GB) would need `nCpuMoe 12`, six loop layers in
+RAM. An estimate; the first load's `CUDA0` and `CPU_Mapped` are the answer.
 
 **Qwen 4's window is 98304, measured on the box 2026-12-05 (laib#1348).**
 IQ2_XXS, `nCpuMoe 4`, q8_0 K and V cache, flash attention, under the full
@@ -223,7 +243,7 @@ the line `weights for … presets complete: True`.
 
 ## Images (#697)
 
-Presets that read images: `gemma-4-12b`, `gemma-4-e4b`.
+Presets that read images: `gemma-4-12b`, `gemma-4-e4b`, `inkling-2-mini`.
 
 A preset reads images when it has an `mmproj` in `presets.json` (the
 vision projector, from the preset's own repo; post-deploy fetches it,
@@ -234,6 +254,7 @@ are text only here, and the router refuses an `image_url` for them.
 |---|---|---|
 | `gemma-4-12b` | `gemma-4-12B-it-Q4_0.gguf` (7.2 GB) + drafter `mtp-gemma-4-12B-it-Q8_0.gguf` (465 MB) | `mmproj-gemma-4-12B-it-Q8_0.gguf` (159 MB) |
 | `gemma-4-e4b` | `gemma-4-E4B-it-Q4_0.gguf` (4.6 GB) + drafter (99 MB) | `mmproj-gemma-4-E4B-it-Q8_0.gguf` (560 MB) |
+| `inkling-2-mini` | `Inkling-2-Mini-UD-IQ3_XXS.gguf` (11.7 GB) | `mmproj-F16.gguf` (630 MB) |
 
 Neither is the household model, so a consumer takes a lease for it
 first, sends the images, renews while it works and gives the card back
@@ -274,6 +295,7 @@ unset key keeps llama.cpp's default):
 | `nCpuMoe` | `n-cpu-moe` | MoE expert layers kept on the CPU; `0` asks for all on the GPU |
 | `mtp` | `spec-type = draft-mtp` | `true`: the MTP head inside the weights drafts, no `draft` file |
 | `parallel` | `parallel` | slots; `ctx` is shared among them |
+| `reasoningEffort` | `reasoning-effort` | the default effort for a template that thinks by effort (Inkling 2); a request's `reasoning_effort` wins |
 
 The household preset ships `batch 4096, ubatch 2048, flashAttn true`.
 That is the starting point to measure, **not a measured result**: whether
