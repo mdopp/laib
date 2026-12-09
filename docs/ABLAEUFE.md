@@ -297,6 +297,7 @@ Und bis der Owner ihn freigibt, darf die Hand auf der Box, was sie vorher durfte
 Wenn nachts nach neuen Versionen gesucht wird,
 Dann fragt ein eigener Helfer ohne Schlüssel die Register und Änderungsnotizen, nicht der Kern, und die Karte „Neue Versionen“ sieht aus wie immer.
 Und bevor ein freigegebenes Update eingespielt wird, prüft der Kern selbst die Prüfsumme und bei Laibs eigenen Programmen die Unterschrift.
+Und ein Programm einer App aus einer Vorlagen-Sammlung (box.yml `registries`) gilt nur mit der Unterschrift aus der CI genau dieser Sammlung, nicht aus Laibs oder einer anderen (#1520).
 Und stimmt eins davon nicht, läuft nichts davon, die Box bleibt auf ihrer Version und die Karte sagt, warum.
 
 ## Sicherung

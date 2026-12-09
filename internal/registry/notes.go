@@ -26,26 +26,6 @@ const SignedBy = `^https://github\.com/mdopp/[A-Za-z0-9_.-]+/\.github/workflows/
 // Own: an image the owner's repositories build and sign.
 func Own(image string) bool { return strings.HasPrefix(image, "ghcr.io/mdopp/") }
 
-// Verify is "" when an own image, by digest, carries SignedBy's signature;
-// else why not, in words.
-func Verify(image string) string {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
-	name, digest, _ := strings.Cut(image, "@")
-	if i := strings.LastIndex(name, ":"); i > strings.LastIndex(name, "/") {
-		name = name[:i]
-	}
-	if digest == "" {
-		return "kein Digest, nichts zu prüfen"
-	}
-	out, err := sysd.Run(ctx, "podman", "run", "--rm", Cosign, "verify", "--certificate-oidc-issuer", "https://token.actions.githubusercontent.com",
-		"--certificate-identity-regexp", SignedBy, name+"@"+digest)
-	if err != nil {
-		return "keine gültige Signatur aus Laibs CI: " + cli.Tail(strings.TrimSpace(out), 200)
-	}
-	return ""
-}
-
 // Runs: the box runs this image by digest, among its tag's RepoDigests — a
 // pin of what runs brings nothing new and needs no signature check.
 func Runs(image string) bool {
@@ -60,22 +40,33 @@ var digestForm = regexp.MustCompile(`^[a-z0-9][a-z0-9._/-]*(?::[0-9]+/[a-z0-9._/
 
 // Check is "" when the kernel may run image in place of old (ADR 0035): a
 // value with a digest has the digest's form, and our own image by a new
-// digest carries our CI's signature — checked here, whatever laib-updater
-// said. A digest the box already runs, or the old value already had, is
-// nothing new.
-func Check(old, image string) string {
-	_, d, pinned := strings.Cut(image, "@")
+// digest carries our CI's signature, by the pinned cosign — an image a
+// registry's owner publishes for a service of that registry, repo
+// (owner/name), its CI's (#1520) — checked here, whatever laib-updater
+// said. A digest the box already runs, or the old value had, is nothing new.
+func Check(repo, old, image string) string {
+	name, d, pinned := strings.Cut(image, "@")
 	if !pinned {
 		return ""
 	}
 	if !digestForm.MatchString(image) {
 		return image + " ist kein Image mit gültigem Digest (name:tag@sha256: und 64 Hex-Zeichen)"
 	}
-	if !Own(image) || strings.HasSuffix(old, "@"+d) || Runs(image) {
+	signer, who := SignedBy, "Laibs CI"
+	if repo != "" {
+		signer, who = `^https://github\.com/(?i:`+regexp.QuoteMeta(repo)+`)/\.github/workflows/[A-Za-z0-9_.-]+@refs/heads/main$`, "der CI von "+repo
+	}
+	if repo == "" && !Own(image) || strings.HasSuffix(old, "@"+d) || Runs(image) {
 		return ""
 	}
-	if why := Verify(image); why != "" {
-		return image + " ist nicht von Laibs CI signiert: " + why
+	if i := strings.LastIndex(name, ":"); i > strings.LastIndex(name, "/") {
+		name = name[:i]
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if out, err := sysd.Run(ctx, "podman", "run", "--rm", Cosign, "verify", "--certificate-oidc-issuer", "https://token.actions.githubusercontent.com",
+		"--certificate-identity-regexp", signer, name+"@"+d); err != nil {
+		return image + " ist nicht von " + who + " signiert, keine gültige Signatur: " + cli.Tail(strings.TrimSpace(out), 200)
 	}
 	return ""
 }

@@ -265,8 +265,15 @@ https://apps.<domain>/<name>/, anmelden mit dem Familien-Login.“ (or
 - **Code:** a PR as in step 4. With `:latest` and `AutoUpdate=registry`
   the box picks the new image up the next night (laib-images.timer, #528),
   verified, the previous image back on red; an app with a
-  database pins `IMAGE: ghcr.io/<owner>/<name>:<sha>` and moves by
-  `laib propose --set services/<name>/values.yml:IMAGE=… "<grund>"`.
+  database pins `IMAGE: ghcr.io/<owner>/<name>:<sha>@sha256:…` and moves by
+  `laib propose --set services/<name>/values.yml:IMAGE=… "<grund>"`. Laib
+  takes the new digest only with the signature of this repo's `apps.yml`
+  on main (laib ADR 0034, #1520): the scaffold's workflow signs each image
+  it publishes from main (`cosign sign`, `id-token: write`). A repo made
+  before that copies the steps from the scaffold's `apps.yml`; until a
+  signed build of the commit exists, Laib refuses the proposal with „nicht
+  von der CI von <owner>/<repo> signiert“ (re-run that commit's `apps`
+  workflow on main). The digest is in the log of that run's sign step.
 - **Template** (route, secret, data): a PR, then `laib template sync`
   and `laib template update <name>` — a proposal like any other.
 - **A site's page:** a PR with a new line on top of its `news`; after the
