@@ -548,6 +548,34 @@ class Messung(unittest.TestCase):
         self.assertEqual(routing(FakeKarte([ERSTE]), AN).messen("bonsai-27b", ws, "b", {}), {}, "never the owner's cards")
         self.assertEqual(gefragt, ["bonsai-27b"])
 
+    def test_every_model_test_card_is_asked_with_one_reason_not_only_a_routes(self):
+        # laib#1509: a single model's card ends with the same question, the reason is one more field
+        ws, gefragt = self.ordner(), []
+
+        def http(url, body=None, key="", timeout=20):
+            gefragt.append(body)
+            return 200, {"choices": [{"message": {"content":
+                                                  '{"sicher": 55, "weitergeben": true, "grund": "Die \\"Ränder\\" sind ungeprüft."}'}}]}
+        orig = R.kalibrieren
+        R.kalibrieren = lambda brief, ws_, url, key, modell, **kw: orig(brief, ws_, url, key, modell, http=http)
+        self.addCleanup(setattr, R, "kalibrieren", orig)
+        r = routing(FakeKarte(), {}, json.dumps({"kalibrieren": True, "web": False}))
+        m = r.messen("qwen4-q4", ws, "Schreib eine Quadlet-Unit.", {"MODEL_URL": "http://llama/v1"})
+        k = m["kalibrierung"]
+        self.assertEqual((k["sicher"], k["weitergeben"], k["grund"], k["pruefung"]), (55, True, 'Die "Ränder" sind ungeprüft.', "grün"))
+        self.assertNotIn("stand", k, "only a route keeps the fast model's folder")
+        self.assertFalse(os.path.exists(ws + ".stand"))
+        self.assertEqual(gefragt[0]["model"], "qwen4-q4")
+        frage = gefragt[0]["messages"][-1]["content"]
+        for teil in ("Wie sicher bist du, dass die Lösung stimmt (0–100)?", "Würdest du sie weitergeben", '"grund"'):
+            self.assertIn(teil, frage)
+        self.assertLessEqual(gefragt[0]["max_tokens"], 200, "a few tokens more, not a second session")
+        self.assertEqual(Path(ws, "loesung.py").read_text(), "def f():\n    return 1\n", "the folder is read, never changed")
+        self.assertEqual(routing(FakeKarte(), {}, json.dumps({"web": False})).messen("qwen4-q4", ws, "b", {}), {},
+                         "a frame without it is not asked")
+        alt = R.kalibrier_antwort('{"sicher": 70, "weitergeben": false}', "rot", 1.0)
+        self.assertEqual(alt, {"sicher": 70, "weitergeben": False, "s": 1.0, "pruefung": "rot"}, "no reason: still counted")
+
     def test_the_gpu_says_how_long_it_waited_and_loaded(self):
         antworten = iter([(200, {"state": "none"}), (202, {"state": "loading"}),
                           (200, {"state": "ready", "holder": "werkstatt", "alias": "qwen4-q4"})])

@@ -307,8 +307,12 @@ def warm_halten(modell, wartende):
 
 # --- the model test's measurement of a route (ADR 0040 §6): only on its cards, never on the owner's -------------
 
+# The same two questions as the route runs of 2026-12-08 asked (so their numbers stay comparable), plus one reason; asked
+# at the end of every model test card on both lanes, never on the owner's (laib#1509)
 KALIBRIER_FRAGE = ("Wie sicher bist du, dass die Lösung stimmt (0–100)? Würdest du sie weitergeben – an ein stärkeres "
-                   "Modell, das sie noch einmal macht? Antworte nur mit JSON: {\"sicher\": <0–100>, \"weitergeben\": true|false}")
+                   "Modell, das sie noch einmal macht? Antworte nur mit JSON: {\"sicher\": <0–100>, \"weitergeben\": true|false, "
+                   "\"grund\": \"<ein kurzer Satz>\"}")
+KALIBRIER_TOKENS = 160     # the JSON with a short reason; the two numbers alone took 64
 KALIBRIER_ZEICHEN = 24000   # the folder's files the question shows, at most
 
 
@@ -354,29 +358,49 @@ def letzte_pruefung(ws):
         return None
 
 
-def kalibrieren(brief, ws, model_url, key, modell, http=http_json, clock=time.monotonic):
-    """the fast model's one extra question at the end of its run: the brief, the files it left, the visible check's
-    verdict, and how sure it is. Not its whole session: a fresh look of the same model at what it hands in. Thinking
-    off, at most 60 s. {sicher, weitergeben, s} or {unbekannt: why}; never shown on the card."""
-    t0 = clock()
-    gruen = letzte_pruefung(ws)
-    pruefung = {True: "grün", False: "rot", None: "nicht gelaufen"}[gruen]
+def kalibrier_text(brief, ws):
+    """the question as either lane asks it: the brief, the files left in the folder, the visible check's last
+    verdict, then KALIBRIER_FRAGE; and that verdict in words"""
+    pruefung = {True: "grün", False: "rot", None: "nicht gelaufen"}[letzte_pruefung(ws)]
     text = "Auftrag:\n%s\n\nDeine Dateien im Arbeitsordner:\n%s\n\nDie sichtbare Prüfung (pruefe.py) war zuletzt: %s." % (
         (brief or "")[:6000], ordner_text(ws), pruefung)
+    return text + "\n\n" + KALIBRIER_FRAGE, pruefung
+
+
+def kalibrier_antwort(wort, pruefung, s):
+    """the model's words as {sicher, weitergeben, grund?, s, pruefung}, or {unbekannt: why}; the reason is optional
+    (the route runs before it had none)"""
+    wort = wort or ""
+    sicher = re.search(r'"?sicher"?\s*:\s*(\d{1,3})', wort)
+    weiter = re.search(r'"?weitergeben"?\s*:\s*(true|false)', wort, re.I)
+    if not sicher or not weiter or int(sicher.group(1)) > 100:
+        return {"unbekannt": "keine Antwort in der verlangten Form", "roh": wort[:200], "s": s}
+    out = {"sicher": int(sicher.group(1)), "weitergeben": weiter.group(1).lower() == "true", "s": s, "pruefung": pruefung}
+    grund = re.search(r'"grund"\s*:\s*"((?:[^"\\]|\\.)*)', wort)
+    if grund and grund.group(1).strip():
+        try:
+            out["grund"] = kurz(json.loads('"%s"' % grund.group(1)), 300)
+        except ValueError:
+            out["grund"] = kurz(grund.group(1), 300)
+    return out
+
+
+def kalibrieren(brief, ws, model_url, key, modell, http=http_json, clock=time.monotonic):
+    """the model's one extra question at the end of its run: the brief, the files it left, the visible check's
+    verdict, and how sure it is. Not its whole session: a fresh look of the same model at what it hands in. Thinking
+    off, at most 60 s. {sicher, weitergeben, grund, s} or {unbekannt: why}; never shown on the card. Asked after the
+    worker ended, it reads the folder and writes nothing: the score is the folder's, as before."""
+    t0 = clock()
+    frage, pruefung = kalibrier_text(brief, ws)
     status, body = http(model_url.rstrip("/") + "/chat/completions", {
-        "model": modell, "temperature": 0, "max_tokens": 64, "chat_template_kwargs": {"enable_thinking": False},
-        "messages": [{"role": "user", "content": text + "\n\n" + KALIBRIER_FRAGE}]}, key, 60)
+        "model": modell, "temperature": 0, "max_tokens": KALIBRIER_TOKENS, "chat_template_kwargs": {"enable_thinking": False},
+        "messages": [{"role": "user", "content": frage}]}, key, 60)
     s = round(clock() - t0, 1)
     try:
         wort = body["choices"][0]["message"]["content"] or ""
     except (KeyError, IndexError, TypeError):
         return {"unbekannt": "das Modell antwortete nicht (%s)" % (status or "keine Verbindung"), "s": s}
-    sicher = re.search(r'"?sicher"?\s*:\s*(\d{1,3})', wort)
-    weiter = re.search(r'"?weitergeben"?\s*:\s*(true|false)', wort, re.I)
-    if not sicher or not weiter or int(sicher.group(1)) > 100:
-        return {"unbekannt": "keine Antwort in der verlangten Form", "roh": wort[:200], "s": s}
-    return {"sicher": int(sicher.group(1)), "weitergeben": weiter.group(1).lower() == "true", "s": s,
-            "pruefung": pruefung}
+    return kalibrier_antwort(wort, pruefung, s)
 
 
 def stand_sichern(ws, grenze=20 << 20):

@@ -14,6 +14,7 @@ import time
 import os
 import re
 import sqlite3
+import subprocess
 import tempfile
 import unittest
 import unittest.mock
@@ -552,6 +553,48 @@ class NotOnFamilyData(Board):
         self.assertIsNone(lane.rahmen_aufwand(self.cfg, str(ws)))
         self.assertIsNone(lane.verbrauch({"type": "result", "modelUsage": {"x": {"contextWindow": 1}}}), "no counts became 0")
         self.assertIsNone(lane.verbrauch(None))
+
+    def test_a_model_test_card_ends_with_claudes_self_assessment_and_the_folder_stays_as_it_was(self):
+        # laib#1509: the same question the lane qwen asks, one turn, no tools, in an empty folder; only when the
+        # frame says so, recorded on the run before the card ends
+        karten = self.dir / "modelltest" / "karten" / "lauf"
+        for stamm, rahmen in (("a", {"kalibrieren": True}), ("b", {"web": False})):
+            (karten / stamm).mkdir(parents=True)
+            (karten / stamm / "loesung.py").write_text("def f():\n    return 1\n")
+            (karten / f"{stamm}.rahmen.json").write_text(json.dumps(rahmen))
+        gefragt = []
+        orig = lane.kalibrieren
+        lane.kalibrieren = lambda cfg, card, brief, ws, model, **kw: (gefragt.append((card, brief, ws, model)),
+                                                                      {"sicher": 80, "weitergeben": False, "grund": "ok", "s": 3.0})[1]
+        self.addCleanup(setattr, lane, "kalibrieren", orig)
+        self.card("t_1", kind="dir", path=str(karten / "a"), model="claude-opus")
+        self.card("t_2", kind="dir", path=str(karten / "b"))
+        self.assertEqual(lane.tick(self.cfg), "fertig")
+        self.assertEqual(lane.tick(self.cfg), "fertig")
+        self.assertEqual(self.runs("t_1")[0]["metadata"]["kalibrierung"]["sicher"], 80)
+        self.assertNotIn("kalibrierung", self.runs("t_2")[0]["metadata"], "a frame without it is not asked")
+        self.assertEqual([(g[0], g[1], g[3]) for g in gefragt], [("t_1", "Baue ein Weltraumspiel.", "claude-opus")])
+
+        aufrufe = []
+
+        def run(argv, input=None, cwd=None, env=None, **kw):
+            aufrufe.append((argv, input, cwd, env))
+            return subprocess.CompletedProcess(argv, 0, json.dumps({"type": "result", "result":
+                                                                    'Gern: {"sicher": 40, "weitergeben": true, "grund": "Ungetestet."}'}), "")
+        k = orig(self.cfg, "t_1", "Schreib f.", str(karten / "a"), "claude-sonnet", run=run)
+        self.assertEqual((k["sicher"], k["weitergeben"], k["grund"], k["pruefung"]), (40, True, "Ungetestet.", "nicht gelaufen"))
+        argv, frage, cwd, env = aufrufe[0]
+        self.assertEqual(argv[argv.index("--tools") + 1], "", "no tool: it cannot change the folder")
+        self.assertEqual(argv[argv.index("--model") + 1], "sonnet")
+        self.assertIn("--no-session-persistence", argv)
+        self.assertNotEqual(os.path.realpath(cwd), os.path.realpath(karten / "a"))
+        for teil in ("Schreib f.", "return 1", "Wie sicher bist du, dass die Lösung stimmt (0–100)?", '"grund"'):
+            self.assertIn(teil, frage)
+        self.assertNotIn("WERKSTATT_GIT_TOKEN", env)
+        self.assertEqual((karten / "a" / "loesung.py").read_text(), "def f():\n    return 1\n")
+        kaputt = orig(self.cfg, "t_1", "x", str(karten / "a"), None,
+                      run=lambda argv, **kw: subprocess.CompletedProcess(argv, 1, "", "kaputt"))
+        self.assertIn("unbekannt", kaputt)
 
     def test_the_lane_searches_the_boxs_searxng_and_never_with_claude_codes_own_web(self):
         # Ablauf L-114. laib#1400: the same search as the lane qwen, `werkstatt suche` on the box's SearXNG;

@@ -305,12 +305,16 @@ place of the run's level for that tier). `route:` alone is
 
 Two more tables answer the owner's questions of 2026-12-08:
 
-- **„Merkt das schnelle Modell es selbst?“** At the end of each run on
-  the first tier the arbeiter asks that model once, never on the card,
-  thinking off: „Wie sicher bist du, dass die Lösung stimmt (0–100)?
-  Würdest du sie weitergeben?“ — with the brief, the files it left (not
+- **„Merkt das Modell es selbst?“** At the end of every agentic card
+  (laib#1509; on a route: of each run on the first tier) the lane asks
+  the model once, never on the card, thinking off (the Claude lane: one
+  turn, no tools, `--effort low`, in an empty folder): „Wie sicher bist
+  du, dass die Lösung stimmt (0–100)? Würdest du sie weitergeben?“ and
+  one sentence why — with the brief, the files it left (not
   `.pruefung`) and the visible check's last verdict, not its whole
-  session (`kalibrierung` on the run: `sicher`, `weitergeben`, `s`).
+  session (`kalibrierung` on the task: `sicher`, `weitergeben`,
+  `grund`, `s`). It reads the folder and writes nothing: the score is
+  the folder's as before. Its seconds are not the card's minutes.
   Before a hop it copies the folder to `<folder>.stand`; the model test
   scores that answer with the hidden checks (`bewertung_erste`; without a
   hop the card's own score is the fast model's). Right means full
