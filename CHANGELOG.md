@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.77.0](https://github.com/mdopp/laib/compare/v2.76.0...v2.77.0) (2026-12-09)
+
+
+### Features
+
+* **render:** apps.&lt;domain&gt;/ lists every page and app on a path ([#1524](https://github.com/mdopp/laib/issues/1524)) ([110e41d](https://github.com/mdopp/laib/commit/110e41d063efa4396e19c0a645763833aaee0dd1))
+
+
+### Bug Fixes
+
+* **modelltest:** a test's run never reaches the box's page ([#1525](https://github.com/mdopp/laib/issues/1525)) ([ec92e1c](https://github.com/mdopp/laib/commit/ec92e1c9ff0ad6b99dc176803c0bbcc26482eef9))
+
 ## [2.76.0](https://github.com/mdopp/laib/compare/v2.75.0...v2.76.0) (2026-12-09)
 
 
