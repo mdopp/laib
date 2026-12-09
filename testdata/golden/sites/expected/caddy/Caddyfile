@@ -126,6 +126,16 @@ apps.example.home {
 		}
 		import lanonly
 	}
+	handle / {
+		handle @lan {
+			route {
+				import authelia
+				root * /srv/sites
+				file_server
+			}
+		}
+		import lanonly
+	}
 	handle {
 		import unknown
 	}

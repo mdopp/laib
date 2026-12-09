@@ -9,7 +9,10 @@ in where), `docs/DESIGN.md` "When there is no template".
 **Where it lives, by default:** under the one name of the household's
 pages, `https://apps.<domain>/<name>/` (box.yml `sites.host`, `apps` by
 default; laib#1330). No Strato record per page, no certificate name per
-page. Three kinds, pick the smallest that does the job:
+page. `https://apps.<domain>/` itself lists every page and app on a path
+(name, `title`/`beschreibung` or the newest `news` line, link; at home and
+signed in, Ablauf L-164): give yours a `beschreibung:`. Three kinds, pick
+the smallest that does the job:
 
 | What | Command | Address | Runs |
 |---|---|---|---|

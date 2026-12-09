@@ -94,3 +94,13 @@ func TestRootKubeFileConflictsWithAService(t *testing.T) {
 		}
 	}
 }
+
+// The apps' list (sites/index.html) is the box's own, not a service's: a
+// scoped apply of any service still writes it.
+func TestServiceOfAppsIndex(t *testing.T) {
+	for path, want := range map[string]string{"sites/index.html": "", "sites/rezepte/index.html": "rezepte", "quadlet/spiel/spiel.container": "spiel", "caddy/Caddyfile": ""} {
+		if got := ServiceOf(path); got != want {
+			t.Errorf("ServiceOf(%s) = %q, want %q", path, got, want)
+		}
+	}
+}

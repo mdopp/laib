@@ -3,7 +3,12 @@ package render
 import (
 	"cmp"
 	"fmt"
+	"html"
+	"os"
+	"path/filepath"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/mdopp/laib/internal/state"
 )
@@ -65,6 +70,9 @@ func pathResource(p string) string { return "^/" + p + "([/?].*)?$" }
 // host has none, so anything else on it is denied by default.
 func pathRules(st *state.State) []accessRule {
 	var rules []accessRule
+	if len(pathRoutes(st)) > 0 { // the apps' list at / is the family's, as most of its pages
+		rules = append(rules, accessRule{Domain: fqdn(st, st.Box.SitesHost()), Policy: "one_factor", Subjects: []string{"family", "admins"}, Resource: "^/([?].*)?$"})
+	}
 	for _, p := range pathRoutes(st) {
 		rule := accessRule{Domain: fqdn(st, p.route.Host), Policy: policyOf(p.route), Resource: pathResource(p.route.Path)}
 		if rule.Policy != "bypass" {
@@ -110,6 +118,12 @@ func sitesSite(st *state.State, secrets map[string]string) string {
 		}
 		b.WriteString("\t}\n")
 	}
+	// the apps' list (appsIndex): / alone, at home and signed in, as the family's pages
+	b.WriteString("\thandle / {\n\t\thandle @lan {\n\t\t\troute {\n")
+	if st.Box.Roles.SSO != "" {
+		b.WriteString("\t\t\t\timport authelia\n")
+	}
+	b.WriteString("\t\t\t\troot * " + SitesRoot + "\n\t\t\t\tfile_server\n\t\t\t}\n\t\t}\n\t\timport lanonly\n\t}\n")
 	b.WriteString("\thandle {\n\t\timport unknown\n\t}\n}\n\n")
 	return b.String()
 }
@@ -150,4 +164,41 @@ func pathNames(st *state.State, rules []accessRule) []NetName {
 			Policy: a.Policy, Subject: strings.Join(a.Subjects, ", "), Upstream: up, LoginProbe: r.LoginProbe, Site: p.svc.Contract.Kind == "site"})
 	}
 	return out
+}
+
+// appsIndex is the list at sites.host's / (owner 2026-12-09: nobody has to
+// remember a link): each page and app on a path with its name, its line
+// and its link, rendered with the routes. One file for every viewer, so it
+// is behind what the family's pages ask: at home, signed in.
+func appsIndex(st *state.State) Output {
+	var b strings.Builder
+	for _, p := range pathRoutes(st) {
+		c, r := p.svc.Contract, p.route
+		note := map[string]string{"internal": "nur zu Hause"}[r.Exposure]
+		if r.Group == "admins" {
+			note = strings.TrimPrefix(note+", nur für Admins", ", ")
+		}
+		fmt.Fprintf(&b, `<li><a href="/%s/">%s</a><br>%s <span class=muted>%s</span></li>`, r.Path, html.EscapeString(cmp.Or(c.Title, upper(p.svc.Name))), html.EscapeString(cmp.Or(c.Beschreibung, newsLine(p.svc))), note)
+	}
+	if b.Len() == 0 {
+		return nil
+	}
+	return Output{"sites/index.html": page("Apps", "ul{list-style:none;padding:0}li{padding:.6rem 0;border-top:1px solid var(--muted)}li a{font-weight:600}",
+		"<h1>Apps</h1><p class=muted>Die Seiten und kleinen Programme der Box an einem Ort. Merk dir nur diese Adresse.</p><ul>"+b.String()+"</ul>")}
+}
+
+// newsLine: the newest line of a service's news (#687), for one without beschreibung.
+func newsLine(svc *state.Service) string {
+	b, _ := os.ReadFile(filepath.Join(svc.Dir, "news"))
+	for _, l := range strings.Split(string(b), "\n") {
+		if l = strings.TrimSpace(l); l != "" && l[0] != '#' {
+			return upper(strings.TrimPrefix(l, "Neu: "))
+		}
+	}
+	return ""
+}
+
+func upper(s string) string {
+	r, n := utf8.DecodeRuneInString(s)
+	return string(unicode.ToUpper(r)) + s[n:]
 }

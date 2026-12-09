@@ -7,6 +7,10 @@ access_control:
       policy: two_factor
       subject: "group:admins"
     - domain: apps.example.home
+      policy: one_factor
+      resources: ["^/([?].*)?$"]
+      subject: ["group:family", "group:admins"]
+    - domain: apps.example.home
       policy: bypass
       resources: ["^/einladung([/?].*)?$"]
     - domain: apps.example.home

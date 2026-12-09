@@ -560,6 +560,11 @@ Dann ist sie unter `https://apps.<domain>/<name>/` erreichbar – der Name `apps
 Und jede Seite hat ihre eigene Regel: eine Familienseite schickt erst zur Anmeldung, eine Admin-Seite lässt die Familie nicht hinein, eine öffentliche öffnet ohne Anmeldung, und ein gefälschter Anmeldename im Aufruf ändert daran nichts.
 Und eine Seite ohne Server (nur HTML und Skript) läuft ohne Container: die Box liefert ihre Dateien aus, und eine geänderte Seite kommt als gewöhnliche Vorlagen-Aktualisierung in die Inbox.
 
+### L-164 Unter apps.<domain>/ steht die Liste aller Apps der Box
+Wenn jemand aus der Familie zu Hause `https://apps.<domain>/` öffnet (oder in der Homes-App auf „Apps“ tippt) und sich anmeldet,
+Dann sieht er jede Seite und jedes kleine Programm unter dieser Adresse mit Namen, einer Zeile, was es ist, und dem Link; dazu steht „nur zu Hause“ oder „nur für Admins“, wo das gilt.
+Und die Liste kommt mit jeder Änderung der Seiten von selbst auf den neuesten Stand; von unterwegs sagt die Box „nur zu Hause“ statt der Liste.
+
 ### L-101 Die Box lädt die eigenen Programme aus GitHub, ohne dass ein Paket öffentlich sein muss
 Wenn der Owner einmal den Lesezugang für GitHub als Schlüssel hinterlegt („GitHub: Programme der Werkstatt laden“, nur Leserecht auf Pakete),
 Dann lädt die Box jedes Programm der Werkstatt, auch ein privates Paket, ohne dass der Owner es auf GitHub öffentlich stellt; der Schlüssel steht nur verschlüsselt auf der Box und wird nie angezeigt.
