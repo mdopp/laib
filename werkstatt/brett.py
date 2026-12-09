@@ -143,6 +143,8 @@ def rahmen_lesen(text):
         out["web"] = r["web"]
     if r.get("weitergeben") is True:   # a stronger tier above the card (laib ADR 0040): the SOUL names the command
         out["weitergeben"] = True
+    if r.get("aufwand") in AUFWAENDE:   # a preset that thinks by reasoning_effort (inkling-2-mini, laib#1530)
+        out["aufwand"] = r["aufwand"]
     if isinstance(r.get("denken"), bool):
         out["denken"] = r["denken"]
         b = r.get("budget")
@@ -151,14 +153,19 @@ def rahmen_lesen(text):
     return out
 
 
+AUFWAENDE = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
+
+
 def rahmen_config(rahmen):
     """The frame as config lines: a skill disabled is neither in the worker's skill index nor loadable
     (Hermes' skills.disabled); thinking goes to llama as chat_template_kwargs on every request (the
     provider's extra_body: Hermes sends no reasoning field to a custom endpoint), and its budget as llama's
     reasoning_budget_tokens (llama.cpp b12973: the thinking is cut off after that many tokens per answer)."""
     budget = ", reasoning_budget_tokens: %d" % rahmen["budget"] if rahmen.get("budget") else ""
-    anbieter = ("    extra_body: {chat_template_kwargs: {enable_thinking: %s}%s}\n" % (json.dumps(rahmen["denken"]), budget)
-                if "denken" in rahmen else "")
+    aufwand = "reasoning_effort: %s" % rahmen["aufwand"] if rahmen.get("aufwand") in AUFWAENDE else ""
+    teile = ([f"chat_template_kwargs: {{enable_thinking: {json.dumps(rahmen['denken'])}}}{budget}"] if "denken" in rahmen else []) \
+        + ([aufwand] if aufwand else [])
+    anbieter = "    extra_body: {%s}\n" % ", ".join(teile) if teile else ""
     skills = "skills:\n  disabled: %s\n" % json.dumps(rahmen["ohne_skills"]) if rahmen.get("ohne_skills") else ""
     return anbieter, skills
 

@@ -470,7 +470,7 @@ def bewerten_lauf(brett: Brett, status: str, d: dict, ws: Path) -> dict:
         rec["hinweis"] = "bestellt war --web an, die Spur meldete nichts dazu: das Web dieser Karte ist nicht belegt"
     elif not brett.web and rec["web"] is True:
         rec["fehler"] = "bestellt war --web aus, die Spur hatte die Suche: diese Karte zählt nicht"
-    elif brett.aufwand and rec.get("aufwand") != brett.aufwand:
+    elif brett.aufwand and brett.spur == CLAUDE and rec.get("aufwand") != brett.aufwand:
         rec["hinweis"] = (f"bestellt war --effort {brett.aufwand}, die Claude-Spur meldete "
                           f"{rec.get('aufwand') or 'keinen Aufwand'}: die Denkstufe dieser Karte ist nicht belegt")
     elif brett.denken and s and not s.get("gedacht"):
