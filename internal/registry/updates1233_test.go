@@ -107,14 +107,14 @@ func TestCheckRefusesADigestOrSignatureTheUpdaterGotWrong(t *testing.T) {
 	d := func(c string) string { return "@sha256:" + strings.Repeat(c, 64) }
 	for _, bad := range []string{"ghcr.io/mdopp/homes:latest@sha256:abc", "docker.io/x/y:1@sha256:" + strings.Repeat("A", 64), "docker.io/x/y:1@sha256:" + strings.Repeat("a", 64) + "\nExec=evil",
 		"docker.io/x/y:1@sha512:" + strings.Repeat("a", 64), "docker.io/x/y:1" + d("a") + d("b")} {
-		if why := Check("docker.io/x/y:1", bad); !strings.Contains(why, "kein Image mit gültigem Digest") {
+		if why := Check("", "docker.io/x/y:1", bad); !strings.Contains(why, "kein Image mit gültigem Digest") {
 			t.Errorf("%q passed: %q", bad, why)
 		}
 	}
 	if len(cosign) != 0 {
 		t.Fatalf("cosign ran for a digest of the wrong form: %q", cosign)
 	}
-	if why := Check("ghcr.io/mdopp/homes:latest"+d("a"), "ghcr.io/mdopp/homes:latest"+d("b")); !strings.Contains(why, "nicht von Laibs CI signiert") || !strings.Contains(why, "no matching signatures") {
+	if why := Check("", "ghcr.io/mdopp/homes:latest"+d("a"), "ghcr.io/mdopp/homes:latest"+d("b")); !strings.Contains(why, "nicht von Laibs CI signiert") || !strings.Contains(why, "no matching signatures") {
 		t.Fatalf("an unsigned own digest passed: %q", why)
 	}
 	for _, ok := range [][2]string{
@@ -125,7 +125,7 @@ func TestCheckRefusesADigestOrSignatureTheUpdaterGotWrong(t *testing.T) {
 		{"docker.io/x/y:1", "localhost:5000/x/y" + d("b")},                             // a registry port, no tag
 		{"docker.io/x/y:1", "docker.io/x/y:2"},                                         // no digest: nothing to check
 	} {
-		if why := Check(ok[0], ok[1]); why != "" {
+		if why := Check("", ok[0], ok[1]); why != "" {
 			t.Errorf("%s → %s refused: %q", ok[0], ok[1], why)
 		}
 	}

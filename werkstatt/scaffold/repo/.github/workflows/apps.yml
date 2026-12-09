@@ -1,6 +1,6 @@
 # Written by `laib-app new` (Werkstatt guide: apps.md). Every app under apps/
 # is tested; on main its image is published to ghcr — only after its tests
-# are green. Every template under templates/ passes `laib template lint`,
+# are green — and signed, so the box takes its new digest (laib ADR 0034). Every template under templates/ passes `laib template lint`,
 # the same check the box runs before it proposes the service.
 name: apps
 on:
@@ -10,6 +10,7 @@ on:
 permissions:
   contents: read
   packages: write
+  id-token: write # cosign signs keyless with this workflow's identity (laib ADR 0034, laib#1520)
 jobs:
   list:
     runs-on: ubuntu-24.04
@@ -57,13 +58,19 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+      - id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: apps/${{ matrix.app }}
           file: apps/${{ matrix.app }}/Containerfile
           push: true
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           tags: ${{ github.event_name == 'push' && format('ghcr.io/{0}/{1}:latest,ghcr.io/{0}/{1}:{2}', github.repository_owner, matrix.app, github.sha) || format('ghcr.io/{0}/{1}:{2}', github.repository_owner, matrix.app, github.event.pull_request.head.sha) }}
+      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        if: github.event_name == 'push'
+      - name: sign the image; the box takes a new digest of this repo's app only with this repo's signature from main (laib ADR 0034, laib#1520)
+        if: github.event_name == 'push'
+        run: cosign sign --yes --new-bundle-format=false --use-signing-config=false ghcr.io/${{ github.repository_owner }}/${{ matrix.app }}@${{ steps.build.outputs.digest }}
   templates:
     runs-on: ubuntu-24.04
     steps:

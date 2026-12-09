@@ -218,6 +218,8 @@ wasPassiert:
     folge: nur seine Bereiche, nur solange die Person den Tresor offen hat; Nachrichten bleiben für den Stammbaum unerreichbar
   - fall: eine Registry oder ein Changelog ist manipuliert
     folge: der Updater liefert höchstens falsche Angaben; der Kern fragt nie selbst im Netz und prüft Prüfsumme und Signatur vor dem Vorschlag und noch einmal vor dem Einspielen selbst (#1233)
+  - fall: das Repo einer Vorlagen-Sammlung (box.yml registries) oder seine CI wird übernommen
+    folge: "ein neues Programm ihrer Apps gilt nur mit der Unterschrift der CI genau dieses Repos auf main, nie für eine andere Sammlung; es kommt nur mit einer Karte auf die Box, die das Image nennt. Offen: Laibs eigene Dienste nehmen noch die Unterschrift jedes Repos des Besitzers (#1522)"
   - fall: laib-haushalt wird übernommen
     folge: "es schlägt vor wie bisher; einen Kern-Teil erreicht es nur mit dem Auftrag eines echten Aufrufs, also höchstens, was dieser Aufrufer in diesem Aufruf durfte (ein Admin-Konto nur, wenn ein Mensch es anlegt); eine Kalender-Adresse sieht es, während sie abonniert wird (#1234); Schlüssel des Boten oder von Homes hält es keine mehr: Nachrichten, Automationen und Messungen am Telefon laufen nicht durch Laib (laib#1360, #1358, #1359)"
   - fall: eine Seite der Werkstatt bringt fremden Code mit

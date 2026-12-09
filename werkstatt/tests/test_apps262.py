@@ -112,7 +112,14 @@ class Scaffold(unittest.TestCase):
         # main publishes; a pull request of this repo (never a fork's) builds the image its card names (#1332)
         self.assertIn("github.event_name == 'push'", image["if"])
         self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", image["if"])
-        self.assertIn("github.event.pull_request.head.sha", image["steps"][-1]["with"]["tags"])
+        build = next(s for s in image["steps"] if s.get("id") == "build")
+        self.assertIn("github.event.pull_request.head.sha", build["with"]["tags"])
+        # laib#1520: main's image is signed by this workflow, a pull request's is not
+        sign = image["steps"][-1]
+        self.assertIn("cosign sign", sign["run"])
+        self.assertIn("steps.build.outputs.digest", sign["run"])
+        self.assertEqual(sign["if"], "github.event_name == 'push'")
+        self.assertEqual(wf["permissions"]["id-token"], "write")
         self.assertIn("templates", wf["jobs"])
 
     def test_a_new_repo_pins_its_actions_and_base_images(self):

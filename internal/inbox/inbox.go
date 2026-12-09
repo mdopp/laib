@@ -263,7 +263,7 @@ func JudgeFor(st *state.State, actor string) proposal.Judge {
 			}
 		}
 		for i := range r.Changes {
-			if err := judgeImage(&r.Changes[i]); err != nil {
+			if err := judgeImage(st, &r.Changes[i]); err != nil {
 				return proposal.Verdict{}, err
 			}
 		}
@@ -277,16 +277,17 @@ func JudgeFor(st *state.State, actor string) proposal.Judge {
 var ImageVersion func(image string) string
 
 // CheckImage is "" when the kernel may run an image in place of the old
-// value: a digest of the right form, our own image signed by our CI — the
-// kernel's own check, never the updater's word; Runs whether the box runs
-// an image by digest; main sets both (ADR 0034, 0035).
-var CheckImage func(old, image string) string
+// value: a digest of the right form, our own image signed by our CI or a
+// registry's by repo's CI (#1520) — the kernel's own check, never the
+// updater's word; Runs whether the box runs an image by digest; main sets
+// both (ADR 0034, 0035).
+var CheckImage func(repo, old, image string) string
 var Runs func(image string) bool
 
 // judgeImage: a new digest carries the versions it names, for the card's
 // words (#959), and whether it pins what runs; our own image comes only
 // with our CI's signature, a digest it already runs passes (ADR 0034).
-func judgeImage(c *proposal.Change) error {
+func judgeImage(st *state.State, c *proposal.Change) error {
 	if !imageChange(*c) {
 		return nil
 	}
@@ -294,7 +295,7 @@ func judgeImage(c *proposal.Change) error {
 		c.OldVersion, c.NewVersion = ImageVersion(c.Old), ImageVersion(c.New)
 	}
 	c.Pin = Runs != nil && strings.HasPrefix(c.New, c.Old+"@") && Runs(c.New)
-	if why := checkImage(*c); why != "" {
+	if why := checkImage(st, *c); why != "" {
 		return fmt.Errorf("%s: %s, Laib schlägt es nicht vor (ADR 0034)", c.Service, why)
 	}
 	return nil
@@ -304,17 +305,25 @@ func imageChange(c proposal.Change) bool {
 	return c.Op == "~" && strings.HasSuffix(c.Key, "IMAGE") && strings.Contains(c.New, "@")
 }
 
-func checkImage(c proposal.Change) string {
+func checkImage(st *state.State, c proposal.Change) string {
 	if CheckImage == nil || c.Pin {
 		return ""
 	}
-	return CheckImage(c.Old, c.New)
+	repo := "" // #1520: the registry's whose template it is, when its owner publishes the image
+	if svc := st.Services[c.Service]; svc != nil {
+		for _, r := range st.Box.Registries {
+			if g := ghRepo.FindStringSubmatch(r.URL); g != nil && r.Name == svc.Contract.Template.Registry && strings.HasPrefix(c.New, "ghcr.io/"+strings.ToLower(g[1])+"/") {
+				repo = g[1] + "/" + g[2]
+			}
+		}
+	}
+	return CheckImage(repo, c.Old, c.New)
 }
 
 // checked is the run's code and reason after checkBatch: refused, with
 // its reason journaled, when an image does not hold; else as they were.
 func checked(env *cli.Env, st *state.State, batch []*proposal.Proposal, code int, because string) (int, string) {
-	if why := checkBatch(batch); why != "" {
+	if why := checkBatch(st, batch); why != "" {
 		cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "apply", Result: "red", Detail: why})
 		return cli.ExitRefused, why
 	}
@@ -325,13 +334,13 @@ func checked(env *cli.Env, st *state.State, batch []*proposal.Proposal, code int
 // every new image digest they bring, checked again by the kernel itself
 // — the proposal's word and the updater's count for nothing here. The
 // first that fails, in the owner's words; "" when all hold.
-func checkBatch(batch []*proposal.Proposal) string {
+func checkBatch(st *state.State, batch []*proposal.Proposal) string {
 	for _, p := range batch {
 		for _, c := range p.Changes {
 			if !imageChange(c) {
 				continue
 			}
-			if why := checkImage(c); why != "" {
+			if why := checkImage(st, c); why != "" {
 				return "weil Laib das neue Programm für " + c.Service + " vor dem Einspielen geprüft hat und es nicht stimmt: " + why
 			}
 		}

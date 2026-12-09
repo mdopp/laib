@@ -3,7 +3,7 @@
 Applies when you add an image to a template, when you touch the nightly
 image run (`laib-images.timer`, `apply.ImageRun`), the nightly `versionen`
 skill or the weekly `aktualisierung`, Laib's self-update, an image
-workflow's signing step, or when you weigh what a taken-over GitHub or
+workflow's signing step (Laib's or a registry's, #1520), or when you weigh what a taken-over GitHub or
 registry account could put on the box.
 
 - **Status:** Accepted, 2026-11-09 — the direction is the owner's (security
@@ -199,3 +199,45 @@ but images of running services (the kernel's `routineWhy`). Snapshot,
 verify, rollback, the pins, the signatures and the checks before the run
 are this ADR's, unchanged. „Aufpassen“ and every change of rights stay a
 card; box.yml `updates.auto: aus` brings back (c) for everything.
+
+## Amendment 2026-12-09 (#1520): a registry's image is signed by that registry's CI
+
+A service from a box.yml registry (laib-apps, any repo `laib-app new`
+makes) pins `IMAGE: ghcr.io/<owner>/<app>:<sha>@sha256:…` and moves by
+`laib propose --set …:IMAGE=…` (Werkstatt guide `apps.md` §8). Until now
+no registry's CI signed, so the kernel refused every new digest of such an
+app as „nicht von Laibs CI signiert“, and the documented path could not
+work.
+
+- **The registry's CI signs.** The scaffold's `apps.yml` (and with it
+  every app repo, laib-apps included) signs each image it publishes from
+  main as Laib's image workflows do: `cosign sign` keyless, the
+  workflow's GitHub identity (`id-token: write`), the same pinned
+  installer and flags. A pull request's image (`:<head>`, laib#1332) is
+  built, not signed: it runs only by its card's tap, never as a new digest.
+- **The kernel checks against the repo the template came from.** For a
+  change of a service's image, `inbox.checkImage` looks up the service's
+  `template.registry` in box.yml `registries`; when the registry is a
+  GitHub repo `<owner>/<repo>` and the image lies under
+  `ghcr.io/<owner>/`, `registry.Check` asks the pinned cosign for a
+  signature by `https://github.com/<owner>/<repo>/.github/workflows/…@refs/heads/main`
+  (owner and repo case-insensitive, as GitHub names them) and refuses
+  anything else, Laib's own CI's included, saying „nicht von der CI von
+  <owner>/<repo> signiert“. Such an image of another owner than mdopp is
+  checked too: the registry vouches for its own images, not by our name.
+- **Laib's own keep Laib's identity.** A built-in template's service, an
+  image of a third party in a registry's template (a database), and a
+  service whose registry left box.yml are checked as before: our own
+  (`ghcr.io/mdopp/`) against `SignedBy`, the rest by digest only.
+- **The boundary.** A new digest is accepted only with a signature from
+  the CI on main of the repo the service's template came from; a
+  registry's CI cannot vouch for another registry's app. Its limit:
+  `SignedBy` is still every repo of the owner's, so a registry repo of
+  the owner's could sign an image of a built-in's name. ghcr lets a repo's
+  CI push only to packages linked to that repo, and a change of an
+  image's name is never routine (ADR 0037: only the digest `laib updates`
+  found), so it reaches the box only by a card that names the new image.
+  Narrowing `SignedBy` to the repos that build the built-ins' images is
+  laib#1522.
+- The kernel's line count is unchanged: `registry.Verify` went into
+  `Check`, its one caller, and the repo is looked up where the check is.
