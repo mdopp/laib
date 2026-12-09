@@ -248,6 +248,13 @@ class Base(unittest.TestCase):
         # never the box's board: a test that reached /auftragsbrett would put cards before the real lanes
         os.environ.update(WERKSTATT_MODELLTEST_DIR=self.dir, WERKSTATT_MODELLTEST_RICHTER=f"{sys.executable} {self.stub}",
                           RICHTER_LOG=str(Path(self.dir) / "richter.log"), HERMES_KANBAN_HOME=str(Path(self.dir) / "kein-brett"))
+        # never the box's page either: in a Werkstatt /run/laib/dienste.json names the live app, and every run a test
+        # made went there (field bug 2026-12-09: 15 test runs on apps.<domain>/modelltest/, a second „Bonsai 27B“)
+        for k in ("WERKSTATT_MODELLTEST_URL", "WERKSTATT_MODELLTEST_TOKEN", "WERKSTATT_DIENSTE"):
+            alt = os.environ.get(k)
+            self.addCleanup(lambda k=k, alt=alt: os.environ.__setitem__(k, alt) if alt is not None else os.environ.pop(k, None))
+            os.environ.pop(k, None)
+        os.environ["WERKSTATT_DIENSTE"] = str(Path(self.dir) / "keine-dienste.json")
         self.out, self.gesucht = [], []
         self.suche_echt = mt.suche_pruefen   # the box's search is asked before a run with the web; here it answers
         mt.suche_pruefen = lambda env: self.gesucht.append(env.get("SUCHE_URL"))
@@ -1039,6 +1046,12 @@ class AgentClaude(Base):
 def auszug(served, zuege):
     return {"skills_gelesen": [], "gedacht": 0, "zuege": zuege, "werkzeuge": zuege, "verdichtet": 0, "served": served,
             "tokens": {"prompt": 100 * zuege, "antwort": 10 * zuege}, "web": True}
+
+
+class NieDieSeite(Base):
+    def test_a_tests_run_never_reaches_the_boxs_page(self):
+        import senden
+        self.assertIsNone(senden.ziel(), "a test run would be sent to the live page")
 
 
 class Route(Base):
