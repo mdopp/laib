@@ -243,5 +243,8 @@ func TestTheImagesRoutinesParse(t *testing.T) {
 		if r.Name == "modellausschau" && (r.Zeit != "0 7 * * 1" || r.Skript == "" || r.Lane != "claude") {
 			t.Errorf("%+v", r)
 		}
+		if r.Name == "modelltest-plan" && (r.Zeit != "0 1-5 * * *" || r.Skript == "") {
+			t.Errorf("the plan of the model test runs at night by its script: %+v", r)
+		}
 	}
 }

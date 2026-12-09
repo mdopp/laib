@@ -144,8 +144,10 @@ class Brett:
 
     def __init__(self, ordner: Path, modell: str, skill: dict | None = None, denken: bool | None = None,
                  budget: int | None = None, aufwand: str | None = None, web: bool = False, route: list[str] | None = None,
-                 stufen: dict | None = None):
+                 stufen: dict | None = None, kalibrieren: bool = True, zusatz: str = ""):
         self.ordner, self.modell, self.skill, self.denken = ordner, modell, skill, denken
+        self.kalibrieren = kalibrieren          # the self-assessment at the card's end (laib#1509); a ladder's rework has none
+        self.zusatz = zusatz                    # said after the model in the card's title (a ladder's step)
         self.route = route                      # the ladder the arbeiter hands the card up (laib ADR 0040); modell is its first
         self.stufen = stufen or {}              # a tier's own thinking {model: {denken, budget}} (route:a>b@hoch)
         self.budget, self.aufwand, self.web = budget, aufwand, web
@@ -195,7 +197,7 @@ class Brett:
         model test's card without it as web off, so it is said either way"""
         # every card ends with the model's self-assessment, on both lanes (laib#1509): how sure, would it hand
         # the card on, why; on a route the fast model's, with its folder kept (ADR 0040 §6)
-        r: dict = {"web": self.web, "kalibrieren": True}
+        r: dict = {"web": self.web, "kalibrieren": self.kalibrieren}
         if self.route:   # the arbeiter routes and escalates this card along it, while the setting is off too
             r["route"] = self.route
             if self.stufen:
@@ -475,6 +477,8 @@ def bewerten_lauf(brett: Brett, status: str, d: dict, ws: Path) -> dict:
         rec["hinweis"] = "Denken war an, aber keine Antwort des Modells enthielt Gedanken (das Preset kann es abschalten)"
     if s.get("blick"):
         rec["blick_in_loesung"] = s["blick"]
+    if isinstance(meta.get("gpu"), dict) and meta["gpu"]:   # the lane's wait for the GPU and the model's load (a switch)
+        rec["gpu"] = meta["gpu"]
     if route:
         rec.update(route_lauf(route, runs))
     elif isinstance(meta.get("kalibrierung"), dict):   # the model's own look at what it handed in (laib#1509)
@@ -536,7 +540,7 @@ def aufgabe(brett: Brett, a: dict, k: int, stamm: str, say=print, sleep=time.sle
     if r:
         neu_schreiben(rahmen, json.dumps(r))
     try:
-        wer = "Route " + ">".join(brett.route) if brett.route else brett.modell
+        wer = ("Route " + ">".join(brett.route) if brett.route else brett.modell) + getattr(brett, "zusatz", "")
         kid = brett.anlegen(f"{a['suite']}/{a['id']} ({k + 1}) · {wer}", brief(a, ABLAGE[a["art"]][0]), ws)
     except (RuntimeError, ValueError, KeyError, subprocess.TimeoutExpired) as e:
         brett.kaputt = f"Das Auftragsbrett nahm keine Karte an: {e}"

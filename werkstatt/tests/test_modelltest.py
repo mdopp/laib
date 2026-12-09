@@ -6,6 +6,7 @@ shown once with the right answer (full score) and once with a wrong one (less):
 a check that cannot fail is no check. With the image's browser at
 /opt/werkstatt/browser the game check runs on two small pages too."""
 import importlib.util, json, os, re, shutil, sqlite3, struct, subprocess, sys, tempfile, threading, time, unittest
+from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -1278,6 +1279,176 @@ class Route(Base):
         self.assertEqual(mt.agent.route_von("route: a > b >a"), ["a", "b"])
         self.assertIsNone(mt.agent.route_von("bonsai-27b"))
 
+
+
+class Leiter(Base):
+    """the owner's ladder (2026-12-09): each task first without thinking; not fully sure, a check at maximal; the
+    check says no, the checker's model works it again at maximal. One card per step, so the same model twice works"""
+
+    KATALOG = [{"id": "haus-m", "household": True, "ctx": 131072, "label": "Haus M"},
+               {"id": "gross-m", "ctx": 98304, "label": "Großmodell X"}, {"id": "stark-m", "ctx": 98304},
+               {"id": "klein-m", "ctx": 32768}]
+    FALSCH = "def is_palindrome(s):\n    return s == s[::-1]\n"
+
+    def setUp(self):
+        super().setUp()
+        brett = Path(os.environ["HERMES_KANBAN_HOME"]) / "kanban" / "boards" / "haus"
+        brett.mkdir(parents=True)
+        (brett / "board.json").write_text("{}")
+        os.environ["WERKSTATT_MODELLTEST_TAKT"] = "0"
+        self.addCleanup(os.environ.pop, "WERKSTATT_MODELLTEST_TAKT", None)
+        self.fake = Fake()
+        self.created, self.rahmen, self.karten, self.fragen = [], [], [], []
+        self.antworten = []   # per check: the checker's words
+        test = self
+
+        def hermes(brett_, args, check=True, timeout=120):
+            if args[0] == "create":
+                n = len(test.created)
+                test.created.append(args)
+                ws = args[args.index("--workspace") + 1].removeprefix("dir:")
+                test.rahmen.append(json.loads(Path(ws + ".rahmen.json").read_text()))
+                k = test.karten[n]
+                (Path(ws) / "loesung.py").write_text(k.get("loesung", BASIS["pal"] + "\n"))
+                with open(Path(ws) / ".pruefungen.jsonl", "w") as f:
+                    f.write(json.dumps({"gruen": k.get("gruen", True)}) + "\n")
+                return json.dumps({"id": "t_%d" % (n + 1)})
+            if args[0] == "show":
+                k = test.karten[int(args[1].split("_")[1]) - 1]
+                meta = {"sitzung_auszug": auszug(k["modell"], k.get("zuege", 4)), "gpu": k.get("gpu", {"warten_s": 0.5, "laden_s": 20.0})}
+                if k.get("kal"):
+                    meta["kalibrierung"] = k["kal"]
+                return json.dumps({"task": {"status": "done", "model_override": k["modell"]}, "comments": [],
+                                   "runs": [{"started_at": 1000, "ended_at": 1000 + k.get("s", 60), "outcome": "completed", "metadata": meta}]})
+            return ""
+
+        def anfrage(env, body, timeout):
+            test.fragen.append(body)
+            wort = test.antworten.pop(0)
+            return ({"zeit_s": 42.0, "tokens": {"prompt": 900, "antwort": 300}, "zuege": 1, "served": body["model"]}, wort, "gedacht")
+        for obj, name, val in ((mt.agent.Brett, "hermes", hermes), (mt, "katalog", lambda env: self.KATALOG),
+                               (mt, "llama_nachtragen", lambda erg, say=None: 0), (mt, "anfrage", anfrage)):
+            orig = getattr(obj, name)
+            setattr(obj, name, val)
+            self.addCleanup(setattr, obj, name, orig)
+        pal, orig = task("basis", "pal"), mt.aufgaben
+        mt.aufgaben = lambda s: [pal] if s == "basis" else []
+        self.addCleanup(setattr, mt, "aufgaben", orig)
+
+    def run_leiter(self, modell, n=1, **kw):
+        return mt.lauf(self.fake.env, modell, ["basis"], None, say=self.out.append, sleep=lambda s: None, n=n, modus="agent", **kw)
+
+    def test_a_sure_model_ends_at_step_one_without_a_check(self):
+        self.karten = [{"modell": "gross-m", "kal": {"sicher": 100, "weitergeben": False, "pruefung": "grün", "s": 3}}]
+        erg = self.run_leiter("leiter:gross-m")
+        self.assertEqual((erg["modell"], erg["leiter"]["pruefer"], erg["denken"]), ("leiter:gross-m", "gross-m", "aus"))
+        self.assertIn("-leiter-web", erg["id"])
+        self.assertEqual(self.rahmen[0]["denken"], False, "step 1 thinks not at all")
+        self.assertTrue(self.rahmen[0]["kalibrieren"])
+        self.assertIn("· Leiter 1", self.created[0][1])
+        t = erg["aufgaben"][0]
+        self.assertEqual((t["leiter"]["ende"], t["leiter"]["unsicher"], len(t["leiter"]["schritte"])), (1, [], 1))
+        self.assertEqual(t["leiter"]["schritte"][0]["punkte"], 1.0)
+        self.assertEqual(t["leiter"]["schritte"][0]["laden_s"], 20.0, "the lane's load of the model is the step's")
+        self.assertEqual(self.fragen, [])
+        self.assertTrue(erg["vollstaendig"])
+
+    def test_not_sure_the_same_model_checks_at_maximal_and_its_yes_ends_it(self):
+        self.karten = [{"modell": "gross-m", "kal": {"sicher": 90, "weitergeben": False, "pruefung": "grün", "s": 3}, "s": 100}]
+        self.antworten = ['{"ok": true, "grund": "alle Fälle stimmen"}']
+        erg = self.run_leiter("leiter:gross-m")
+        t = erg["aufgaben"][0]
+        self.assertEqual((t["leiter"]["ende"], t["leiter"]["unsicher"]), (2, ["sicher 90"]))
+        s2 = t["leiter"]["schritte"][1]
+        self.assertEqual((s2["modell"], s2["denken"], s2["ok"], s2["grund"]), ("gross-m", "maximal", True, "alle Fälle stimmen"))
+        self.assertTrue(s2["urteil_richtig"], "it said ok, and step 1 had full points")
+        body = self.fragen[0]
+        self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": True})
+        self.assertNotIn("reasoning_budget_tokens", body, "maximal: no budget")
+        frage = body["messages"][0]["content"]
+        self.assertIn("is_palindrome", frage)                     # the brief as the model got it
+        self.assertIn("--- loesung.py ---", frage)                 # the files it left
+        self.assertIn("war zuletzt: grün", frage)                  # the visible check's verdict
+        self.assertNotIn("pruefe.py ---", frage)
+        lease = [c for c in self.fake.calls if c[0] == "POST" and c[1] == "/api/model-lease"]
+        self.assertEqual(lease[0][2]["model"], "gross-m")          # not the household's: the lease for the check
+        self.assertEqual(len(self.fake.deletes()), 1)              # and given back at once
+        self.assertIsNotNone(s2["laden_s"])
+        self.assertEqual(t["zeit_s"], 100 + 42.0 + s2["laden_s"], "the card's minutes, the check and its load")
+        self.assertEqual(t["tokens"]["prompt"], 400 + 900)
+        self.assertEqual(len(self.created), 1)
+
+    def test_a_no_reworks_the_task_from_scratch_and_both_answers_are_scored(self):
+        self.karten = [{"modell": "gross-m", "loesung": self.FALSCH, "kal": {"sicher": 95, "weitergeben": True, "pruefung": "grün"}},
+                       {"modell": "gross-m", "s": 300, "zuege": 9}]
+        self.antworten = ['Nach langem Nachdenken: {"ok": false, "grund": "Satzzeichen werden nicht entfernt"}']
+        erg = self.run_leiter("leiter:gross-m")
+        t = erg["aufgaben"][0]
+        self.assertEqual(t["leiter"]["ende"], 3)
+        self.assertEqual(t["leiter"]["unsicher"], ["würde weitergeben", "sicher 95"])
+        self.assertEqual(self.rahmen[1]["denken"], True)
+        self.assertNotIn("budget", self.rahmen[1], "the rework thinks at maximal")
+        self.assertFalse(self.rahmen[1]["kalibrieren"])
+        self.assertIn("· Leiter 3", self.created[1][1])
+        ws1, ws3 = (a[a.index("--workspace") + 1] for a in self.created)
+        self.assertEqual(ws3, ws1 + "-neu", "a fresh folder")
+        self.assertEqual(t["bewertung"]["punkte"], 1.0)
+        self.assertLess(t["bewertung_erste"]["punkte"], 1.0)
+        pk = [s.get("punkte") for s in t["leiter"]["schritte"]]
+        self.assertEqual((pk[0] < 1, pk[2]), (True, 1.0))
+        self.assertTrue(t["leiter"]["schritte"][1]["urteil_richtig"], "it said no, and step 1 was wrong")
+        self.assertEqual(t["kalibrierung"]["sicher"], 95, "step 1's own look stays the task's")
+        self.assertEqual(t["zuege"], 4 + 1 + 9)
+        self.assertTrue(erg["vollstaendig"])
+
+    def test_pass_two_checks_and_reworks_on_another_model(self):
+        self.karten = [{"modell": "gross-m", "gruen": False, "kal": {"sicher": 100, "weitergeben": False, "pruefung": "rot"}},
+                       {"modell": "stark-m"}]
+        self.antworten = ["kein JSON"]   # out of form: reworked, as a no
+        erg = mt.lauf(self.fake.env, "gross-m", ["basis"], None, say=self.out.append, sleep=lambda s: None, n=1, modus="agent")
+        self.assertNotIn("leiter", erg)
+        self.karten, self.created, self.rahmen = self.karten * 2, [], []
+        self.antworten = ["kein JSON"]
+        erg = self.run_leiter("leiter:gross-m>stark-m")
+        t = erg["aufgaben"][-1]
+        self.assertEqual((erg["leiter"]["modell"], erg["leiter"]["pruefer"]), ("gross-m", "stark-m"))
+        self.assertEqual(t["leiter"]["unsicher"], ["Prüfung rot"])
+        self.assertEqual((t["leiter"]["schritte"][1]["ok"], t["leiter"]["schritte"][2]["modell"]), (None, "stark-m"))
+        self.assertEqual(self.created[1][self.created[1].index("--model") + 1], "stark-m")
+        self.assertEqual(self.fragen[0]["model"], "stark-m")
+
+    def test_a_check_that_gets_no_gpu_is_an_error_not_a_score(self):
+        self.fake = Fake(post_status=409)
+        self.karten = [{"modell": "gross-m", "kal": {"sicher": 50, "weitergeben": True, "pruefung": "grün"}}]
+        erg = self.run_leiter("leiter:gross-m")
+        t = erg["aufgaben"][0]
+        self.assertIn("bekam die Grafikkarte nicht", t["fehler"])
+        self.assertIsNone(t["bewertung"])
+        self.assertFalse(erg["vollstaendig"])
+
+    def test_a_ladder_is_refused_where_it_cannot_run(self):
+        for modell, denken, modus, satz in (("leiter:", None, "agent", "braucht ein Modell"),
+                                            ("leiter:gross-m", "hoch", "agent", "ohne --denken"),
+                                            ("leiter:gross-m", "aus", "einmal", "nur agentisch"),
+                                            ("leiter:gross-m>claude", None, "agent", "nicht auf Claude"),
+                                            ("leiter:gross-m>qwen9", None, "agent", "kein Modell qwen9"),
+                                            ("leiter:klein-m", None, "agent", "klein-m hat ein Fenster von 32768")):
+            with self.assertRaises(mt.Abgelehnt, msg=modell) as e:
+                mt.lauf(self.fake.env, modell, ["basis"], denken, say=self.out.append, n=1, modus=modus)
+            self.assertIn(satz, str(e.exception))
+        self.assertEqual(self.created, [])
+
+    def test_the_cli_flag_is_the_model_name(self):
+        seen = []
+        orig = mt.lauf
+        mt.lauf = lambda env, m, *a, **kw: seen.append(m) or {"vollstaendig": True, "id": "x", "suiten": {}, "aufgaben": []}
+        self.addCleanup(setattr, mt, "lauf", orig)
+        os.environ["WERKSTATT_MODELLTEST_ENV"] = "/nonexistent"
+        self.addCleanup(os.environ.pop, "WERKSTATT_MODELLTEST_ENV", None)
+        with mock.patch.dict(os.environ, {"MODEL_KEY": KEY}), mock.patch.object(mt, "kurz", lambda erg: ""):
+            mt.main(["run", "gross-m", "bonsai", "--leiter", "--suite", "basis"])
+            mt.main(["run", "gross-m", "--leiter", "stark-m", "--suite", "basis"])
+        self.assertEqual(seen, ["leiter:gross-m", "leiter:bonsai", "leiter:gross-m>stark-m"])
 
 class Offen(unittest.TestCase):
     """the suite offen (laib#1400): current public facts, each with its truth, source, day and expiry; scored by

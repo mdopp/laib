@@ -27,6 +27,9 @@ werkstatt modelltest vergleich                 # table on screen; bericht.md/.ht
 werkstatt modelltest senden                    # every stored run to the page again (the backfill)
 werkstatt modelltest bewerten <lauf-id>        # score stored answers again with today's checks
 werkstatt modelltest bewerten <lauf-id> --ton  # haushalt: also judge the tone of the stored replies
+werkstatt modelltest run leiter:qwen4-q4 --suite schwer      # the ladder: off, not sure → check at maximal → redo
+werkstatt modelltest run leiter:bonsai-27b>qwen4-q4 --suite schwer   # … with another model as the checker
+werkstatt modelltest plan --stunden 6          # the tests queued on the page, one after the other
 werkstatt modelltest import /workspace/modell-vergleich   # the first comparison, marked as Vorlauf
 werkstatt modelltest spiel seite.html          # the game check alone
 ```
@@ -330,6 +333,50 @@ Two more tables answer the owner's questions of 2026-12-08:
   `–` when the log has none).
 
 The question's seconds are taken out of the card's minutes.
+
+## A ladder (`leiter:a`, `leiter:a>b`, `--leiter [<prüfer>]`)
+
+The owner's question of 2026-12-09: „teste es mit No reasoning, dann wenn es nicht ganz sicher ist, einmal mit
+xhigh/max reasoning den Output verifizieren lassen und dann entscheiden ob es mit max reasoning noch einmal neu
+durchgerechnet [wird]“. Pass 1 is the ladder in one model (`werkstatt modelltest run leiter:qwen4-q4`, or
+`run qwen4-q4 --leiter`); pass 2, once the best model is known, the model with that one as the checker
+(`leiter:bonsai-27b>qwen4-q4`, or `--leiter qwen4-q4`). Agentic only, the box's own models, no `--denken` (the
+ladder sets it). Per task (`modelltest/leiter.py`):
+
+1. the model works the card with thinking off; its self-assessment at the end is the one every card gives;
+2. **not fully sure** — it would hand the card on, it is less than 100 sure, the visible check was not green (a
+   judged task has none), or it gave no answer in form — the checker reads the folder in one request with thinking
+   maximal (the brief, the files, the check's last verdict, as the self-assessment does) and answers `{"ok",
+   "grund"}`. A checker that is not the household model gets the GPU lease (holder `modelltest`) for it, waiting
+   while the card's lane still gives it back, and gives it back at once; the seconds until it is ready are its load;
+3. the checker says no, or answers out of form: the checker's model works the task again from scratch, in a fresh
+   folder (`<folder>-neu`), thinking maximal, without a self-assessment.
+
+One card per step, so the same model twice needs no route syntax. The final folder is scored, and step 1's on its
+own when step 3 replaced it (`bewertung_erste`, as a route's first tier). Each task's `leiter`: the checker, which
+step ended it (`ende` 1, 2 or 3), why step 1 was not sure (`unsicher`), and per step its model, thinking, card,
+minutes, tokens, model calls, the lane's load and wait (`laden_s`, `warten_s`; a card's minutes include them as
+every card's do), its points (step 1's folder, step 3's), the checker's `ok` and `grund` and whether it was right
+(`urteil_richtig`: ok exactly when step 1 had full points). The task's own minutes, tokens and calls are the steps'
+sum, the check's load added; a step that did not measure one leaves the sum unknown. The run's model is
+`leiter:a[>b]`, its own row, its id ends in `-leiter-web`.
+
+## The task catalogue and the plan from the page
+
+With every run it sends, the test sends the catalogue of its suites (`modelltest/plan.py`): per suite its version
+and per task its id, a title (the brief's first sentence), its kind, the brief as the model reads it (the card's
+text, or the Bote's message), how it is scored (machine and what, or the judge with the rubric's must and must
+not) and how many hidden checks it has; never a hidden case, a truth or the owner's reference. At a run's start it
+sends llama's presets (`POST /api/modelle`), so the page can offer every model of the box.
+
+The page's „Planen“ (admins) queues tests: per chosen model a plain run, a ladder in the same model or a ladder
+with a checker, a suite, repetitions. `werkstatt modelltest plan [--stunden N]` asks the page for that queue
+(`GET /api/plan` with the Werkstatt's key, the same senden uses), runs the next item, says „läuft“, then „fertig“
+with the run's id or „Fehler“ with its sentence (`POST /api/plan/<nr>`), and the next one, until nothing is
+queued, someone else holds the GPU, or N hours passed (then no new item starts). An item left „läuft“ by a test
+that never ended is closed as „unterbrochen“ when the next plan starts. The routine `modelltest-plan`
+(`werkstatt/routinen/eingebaut/`, every hour from 1 to 5) starts it in the background, only while nobody holds the
+GPU and no other model test runs; its output goes to `/workspace/modelltest/plan.log`.
 
 ## The suite offen (current public facts)
 
