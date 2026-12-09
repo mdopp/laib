@@ -166,6 +166,14 @@ func pathNames(st *state.State, rules []accessRule) []NetName {
 	return out
 }
 
+// appsURL is the apps' list (${APPS_URL}), "" while no route has a path.
+func appsURL(st *state.State) string {
+	if len(pathRoutes(st)) == 0 {
+		return ""
+	}
+	return "https://" + fqdn(st, st.Box.SitesHost()) + "/"
+}
+
 // appsIndex is the list at sites.host's / (owner 2026-12-09: nobody has to
 // remember a link): each page and app on a path with its name, its line
 // and its link, rendered with the routes. One file for every viewer, so it

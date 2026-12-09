@@ -548,6 +548,7 @@ var Builtins = []string{"DOMAIN", "DATA_DIR", "TZ", "SERVICE", "LAN_IP", "MODEL_
 	"PEOPLE_REV",    // box.yml people (ADR 0022 §3): a unit that carries it gets render/people/people.json
 	"BASE_PATH",     // an app on a path of box.yml sites.host: /<path>, else empty (#1330)
 	"BOTE_SIGNAL",   // the number the household writes to on Signal, a service's channels.signal value (haus#175)
+	"APPS_URL",      // the apps' list, https://<box.yml sites.host>.<domain>/, empty while no route has a path
 	"LAIB_PAGE_URL"} // the box page, https://<box.yml laib.host>.<domain>/ (#381, #480)
 
 // ModelURL is where a service on this box finds the LLM: the local model

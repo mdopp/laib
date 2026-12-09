@@ -355,6 +355,7 @@ func variables(st *state.State, svc *state.Service, secrets map[string]string) m
 		"BASE_PATH": svc.BasePath(),
 		// the box page, never a hard-coded laib.<domain> (#381)
 		"LAIB_PAGE_URL": "https://" + fqdn(st, st.Box.Laib.Host) + "/",
+		"APPS_URL":      appsURL(st),
 	}
 	maps.Copy(vars, ModelVars(st, secrets))
 	maps.Copy(vars, state.LegacyBuiltins) // a unit from before ADR 0030 renders as 0.x rendered it (#1024)

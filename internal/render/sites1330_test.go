@@ -329,4 +329,14 @@ func TestAppsIndexListsEveryPath(t *testing.T) {
 	if b, _ := Render(basic, nil); b["sites/index.html"] != "" {
 		t.Error("a list without a path on it")
 	}
+	// ${APPS_URL}: Homes' tile „Apps“ opens it; empty while there is no list
+	if got := variables(st, st.Services["spiel"], nil)["APPS_URL"]; got != "https://apps.example.home/" {
+		t.Errorf("APPS_URL = %q", got)
+	}
+	if got, ok := variables(basic, basic.Services[basic.ServiceNames()[0]], nil)["APPS_URL"]; !ok || got != "" {
+		t.Errorf("APPS_URL without a path = %q, %v: empty, and declared", got, ok)
+	}
+	if b, _ := os.ReadFile("../../templates/homes/homes.container"); !strings.Contains(string(b), "Environment=HOMES_APPS_URL=${APPS_URL}\n") {
+		t.Error("Homes gets the list's address as HOMES_APPS_URL")
+	}
 }

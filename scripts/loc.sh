@@ -201,8 +201,9 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # did not help is not filed again; kernel at 25,538 before, 25,598 with it, the cap one above.
 # kernel 25,656: the apps' list at apps.<domain>/ (owner 2026-12-09, „apps.dopp.cloud zeigt eine Übersicht der
 # Apps, damit niemand Links merken muss“, the request counts as the owner's yes): render's appsIndex, its Caddy
-# handle and Authelia rule, the denial's page look shared; kernel at 25,598 before, 25,655 with it, the cap one above.
-budget kernel 25656 cmd internal
+# handle and Authelia rule, the denial's page look shared, ${APPS_URL} for Homes' tile; kernel at 25,598 before, 25,665
+# with it, the cap one above.
+budget kernel 25666 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above
