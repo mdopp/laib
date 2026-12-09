@@ -285,7 +285,9 @@ func TestSitesInCaddyItself(t *testing.T) {
 		{"/einladung/../rezepte/", "", "302 https://auth.example.home/?rd=x"},
 		{"/spiel/", "", "302 https://auth.example.home/?rd=x"},
 		{"/spiel/a/b", "anna", "200 app /a/b user=anna"},
-		{"/", "anna", "404 unbekannt"},
+		{"/", "", "302 https://auth.example.home/?rd=x"},
+		{"/", "anna", "200 " + strings.TrimSpace(out["sites/index.html"])},
+		{"/index.html", "anna", "404 unbekannt"},
 		{"/anderes/", "anna", "404 unbekannt"},
 	} {
 		if got := get(c.path, c.cookie); got != c.want {
@@ -294,5 +296,47 @@ func TestSitesInCaddyItself(t *testing.T) {
 	}
 	if !slices.Contains(judged, "/rezepte/") || !slices.Contains(judged, "/spiel/a/b") {
 		t.Errorf("Authelia must judge the whole path, its rule is per path: %v", judged)
+	}
+}
+
+// Ablauf L-164: the apps' list at apps.<domain>/: every path with its name,
+// its line (beschreibung, else its newest news) and its link, what limits
+// it said; behind the LAN and the family's login; none without a path.
+func TestAppsIndexListsEveryPath(t *testing.T) {
+	st := sitesState(t, func(dir string) {
+		appendFile(t, filepath.Join(dir, "services/rezepte/laib.yml"), "title: Rezepte <Familie>\nbeschreibung: Was wir gern kochen\n")
+		os.WriteFile(filepath.Join(dir, "services/spiel/news"), []byte("# news\nNeu: ein Spiel für die Admins.\nNeu: älter.\n"), 0o644)
+	})
+	out, _ := Render(st, nil)
+	idx := out["sites/index.html"]
+	for _, want := range []string{
+		`<li><a href="/rezepte/">Rezepte &lt;Familie&gt;</a><br>Was wir gern kochen <span class=muted>nur zu Hause</span></li>`,
+		`<li><a href="/spiel/">Spiel</a><br>Ein Spiel für die Admins. <span class=muted>nur zu Hause, nur für Admins</span></li>`,
+		`<li><a href="/einladung/">Einladung</a><br> <span class=muted></span></li>`,
+		`<meta name=viewport`, `var(--accent)`,
+	} {
+		if !strings.Contains(idx, want) {
+			t.Errorf("the list lacks %s:\n%s", want, idx)
+		}
+	}
+	if !strings.Contains(sitesSiteOf(t, st), "\thandle / {\n\t\thandle @lan {\n\t\t\troute {\n\t\t\t\timport authelia\n\t\t\t\troot * /srv/sites\n\t\t\t\tfile_server\n\t\t\t}\n\t\t}\n\t\timport lanonly\n\t}\n\thandle {\n\t\timport unknown") {
+		t.Error("/ is the list, at home and signed in, before the unknown page")
+	}
+	if !strings.Contains(out["authelia/laib-access.yml"], "- domain: apps.example.home\n      policy: one_factor\n      resources: [\"^/([?].*)?$\"]\n      subject: [\"group:family\", \"group:admins\"]\n") {
+		t.Errorf("Authelia's rule for /:\n%s", out["authelia/laib-access.yml"])
+	}
+	basic, _ := state.Load("../../testdata/golden/basic/state")
+	if b, _ := Render(basic, nil); b["sites/index.html"] != "" {
+		t.Error("a list without a path on it")
+	}
+	// ${APPS_URL}: Homes' tile „Apps“ opens it; empty while there is no list
+	if got := variables(st, st.Services["spiel"], nil)["APPS_URL"]; got != "https://apps.example.home/" {
+		t.Errorf("APPS_URL = %q", got)
+	}
+	if got, ok := variables(basic, basic.Services[basic.ServiceNames()[0]], nil)["APPS_URL"]; !ok || got != "" {
+		t.Errorf("APPS_URL without a path = %q, %v: empty, and declared", got, ok)
+	}
+	if b, _ := os.ReadFile("../../templates/homes/homes.container"); !strings.Contains(string(b), "Environment=HOMES_APPS_URL=${APPS_URL}\n") {
+		t.Error("Homes gets the list's address as HOMES_APPS_URL")
 	}
 }

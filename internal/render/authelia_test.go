@@ -164,7 +164,12 @@ func TestAutheliaPolicyOnTheRealBinary(t *testing.T) {
 	check(sites, "/werkzeug/a", "admins", "two_factor")
 	check(sites, "/werkzeug/a", "family", "deny")
 	check(sites, "/einladung/", "", "bypass")
-	check(sites, "/", "admins", "deny")
+	// the apps' list at / (Ablauf L-164): the family's login, / alone
+	check(sites, "/", "admins", "one_factor")
+	check(sites, "/", "family", "one_factor")
+	check(sites, "/?x=1", "family", "one_factor")
+	check(sites, "/", "lldap_strict_readonly", "deny")
+	check(sites, "/index.html", "admins", "deny")
 	check(sites, "/anderes/", "admins", "deny")
 	if outside == 0 {
 		t.Fatal("no built-in route asks more from outside: Homes's www should (laib#1131)")

@@ -83,6 +83,7 @@ func Render(st *state.State, secrets map[string]string) (Output, error) {
 		out["caddy/Caddyfile"] = caddyfile(st, secrets)
 	}
 	maps.Copy(out, lanFallback(st))
+	maps.Copy(out, appsIndex(st))
 	if st.Box.Roles.SSO != "" {
 		out["authelia/laib-access.yml"] = autheliaAccess(st)
 		out["authelia/laib-clients.yml"] = autheliaClients(st, secrets)
@@ -354,6 +355,7 @@ func variables(st *state.State, svc *state.Service, secrets map[string]string) m
 		"BASE_PATH": svc.BasePath(),
 		// the box page, never a hard-coded laib.<domain> (#381)
 		"LAIB_PAGE_URL": "https://" + fqdn(st, st.Box.Laib.Host) + "/",
+		"APPS_URL":      appsURL(st),
 	}
 	maps.Copy(vars, ModelVars(st, secrets))
 	maps.Copy(vars, state.LegacyBuiltins) // a unit from before ADR 0030 renders as 0.x rendered it (#1024)
@@ -655,10 +657,15 @@ func portalHost(st *state.State) string {
 // (#382), the reason and the way out, with its status. Caddy fills
 // {http.request.host}.
 func denyPage(indent, title, body, status string) string {
-	const css = `:root{--bg:#070709;--card:#14141A;--ink:#F0F0F0;--muted:#94A3B8;--accent:#F97316}@media (prefers-color-scheme: light){:root{--bg:#F1F5F9;--card:#FFFFFF;--ink:#0F172A;--muted:#64748B;--accent:#EA580C}}` +
-		`body{margin:0 auto;max-width:34rem;padding:1.5rem 1rem;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}main{background:var(--card);border-left:4px solid var(--accent);border-radius:12px;padding:.25rem 1.25rem}h1{font-size:1.15rem}a{color:var(--accent)}.muted{color:var(--muted)}`
-	return indent + "header Content-Type \"text/html; charset=utf-8\"\n" + indent + "respond <<HTML\n" + indent + "\t<!doctype html><html lang=de><head><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><meta name=color-scheme content=\"dark light\"><title>" +
-		title + "</title><style>" + css + "</style></head><body><main>" + body + "</main></body></html>\n" + indent + "\tHTML " + status + "\n"
+	return indent + "header Content-Type \"text/html; charset=utf-8\"\n" + indent + "respond <<HTML\n" + indent + "\t" + page(title, "", body) + "\n" + indent + "\tHTML " + status + "\n"
+}
+
+// page is a page of the household's look (#382): a denial, the apps' list.
+func page(title, css, body string) string {
+	css = `:root{--bg:#070709;--card:#14141A;--ink:#F0F0F0;--muted:#94A3B8;--accent:#F97316}@media (prefers-color-scheme: light){:root{--bg:#F1F5F9;--card:#FFFFFF;--ink:#0F172A;--muted:#64748B;--accent:#EA580C}}` +
+		`body{margin:0 auto;max-width:34rem;padding:1.5rem 1rem;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}main{background:var(--card);border-left:4px solid var(--accent);border-radius:12px;padding:.25rem 1.25rem}h1{font-size:1.15rem}a{color:var(--accent)}.muted{color:var(--muted)}` + css
+	return `<!doctype html><html lang=de><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="dark light"><title>` +
+		title + "</title><style>" + css + "</style></head><body><main>" + body + "</main></body></html>"
 }
 
 // denySnippets are the denials as snippets: lanonly for a LAN-only name

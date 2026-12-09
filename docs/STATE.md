@@ -117,6 +117,8 @@ sites:                            # the household's small pages under one name (
 
 Builtins for units: `${LAIB_PAGE_URL}` is the box page,
 `https://<laib.host>.<domain>/` (never a hard-coded `laib.<domain>`, #381).
+`${APPS_URL}` is the apps' list, `https://<sites.host>.<domain>/` (Ablauf
+L-164), empty while no route has a path.
 `${PERSON}` is a person's instance's person (#986, "A template per
 person" below), empty elsewhere. `${BASE_PATH}` is `/<path>` for an app
 on a path of `sites.host` (#1330, "Pages under one name" below), empty

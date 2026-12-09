@@ -58,8 +58,8 @@ func Target(paths boxfs.Paths, outPath string) string {
 // ServiceOf returns the service an output path belongs to, or "".
 func ServiceOf(outPath string) string {
 	for _, dir := range []string{"quadlet/", "sites/"} { // a site's files are its own (#1333)
-		if rest, ok := strings.CutPrefix(outPath, dir); ok {
-			return strings.SplitN(rest, "/", 2)[0]
+		if svc, _, ok := strings.Cut(strings.TrimPrefix(outPath, dir), "/"); ok && strings.HasPrefix(outPath, dir) {
+			return svc // sites/index.html, the apps' list, is the box's own
 		}
 	}
 	return ""
