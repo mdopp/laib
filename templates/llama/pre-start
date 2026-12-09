@@ -28,6 +28,8 @@ for p in presets["presets"]:
     lines.append(f"ctx-size = {p.get('ctx', 32768)}")
     # #501: no thinking unless the preset opts in; a request's chat_template_kwargs.enable_thinking still wins (the Bote's /model denken)
     lines.append(f"reasoning = {'on' if p.get('thinking') else 'off'}")
+    if p.get("reasoningEffort"):  # a template that thinks by effort, not by enable_thinking (Inkling 2: "high" unless told); a request's reasoning_effort still wins
+        lines.append(f"reasoning-effort = {p['reasoningEffort']}")
     # #525: prompt-eval knobs per preset, measured with measure.py; unset leaves llama.cpp's default
     for k, key in (("cacheK", "cache-type-k"), ("cacheV", "cache-type-v"), ("batch", "batch-size"), ("ubatch", "ubatch-size"),
                    ("ngl", "n-gpu-layers"), ("nCpuMoe", "n-cpu-moe"), ("parallel", "parallel")):

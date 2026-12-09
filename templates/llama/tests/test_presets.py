@@ -127,6 +127,20 @@ class Presets(unittest.TestCase):
         self.assertEqual((q.get("batch-size"), q.get("ubatch-size"), q.get("flash-attn")), ("4096", "2048", "on"), q)
 
 
+    def test_an_effort_template_starts_without_thinking(self):
+        """#501 for Inkling 2 Mini: its chat template ignores enable_thinking
+        and thinks at effort 0.9 ("high") unless reasoning_effort says
+        otherwise, so `reasoning = off` alone left it thinking before every
+        answer. The preset sets the server's default effort to none; a
+        request's reasoning_effort (none … max) overrides it in llama.cpp
+        b12973 (server-common.cpp merges the request's kwargs over the
+        server's)."""
+        shipped = json.loads((T / "presets.json").read_text())
+        got = sections(render(shipped))
+        self.assertEqual((got["inkling-2-mini"].get("reasoning-effort"), got["inkling-2-mini"]["reasoning"]), ("none", "off"))
+        self.assertEqual(got["inkling-2-mini"].get("mmproj"), "/models/mmproj-F16.gguf")
+        self.assertNotIn("reasoning-effort", got[shipped["household"]])
+
     def test_gemma_12b_reads_images(self):
         """#697: Homes reads a record's catalogue number off 1-4 photos. Gemma 4
         12B is multimodal, but without an mmproj the router loads it text only
