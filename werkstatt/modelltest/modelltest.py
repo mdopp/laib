@@ -70,7 +70,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import agent, bote, bote_pruefen, llamalog, metriken, pruefen, senden  # noqa: E402
+import agent, bote, bote_pruefen, leiter, llamalog, metriken, plan, pruefen, senden  # noqa: E402
 
 SUITEN = ("basis", "real", "schwer", "offen", "haushalt")
 ALLE = ("basis", "real", "schwer")      # `run --suite alle`: offen and haushalt only when named (offen's truths expire; haushalt is the Bote)
@@ -270,15 +270,26 @@ def schreiben(p: Path, data: dict):
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1))
     tmp.replace(p)
-    if p.parent.name == "laeufe":   # a run: to its page too (senden.py; never fails the run)
-        senden.lauf(data, ablage())
+    if p.parent.name == "laeufe":   # a run: to its page too, with its tasks' catalogue (senden.py; never fails the run)
+        senden.lauf(mit_katalog(data), ablage())
+
+
+def mit_katalog(erg: dict) -> dict:
+    """the run as the page gets it: with the catalogue of its suites (plan.py), never stored in the run's file"""
+    suiten = [s for s in erg.get("suiten") or {} if s in SUITEN]
+    try:
+        return dict(erg, katalog=plan.katalog(suiten, aufgaben, version)) if suiten else erg
+    except Exception:   # noqa: BLE001 — a suite file that does not load: the run goes without it
+        return erg
 
 
 def stand(erg: dict, n: int, von: int, a: dict | None = None, k: int = 0, laeuft: bool = True) -> dict:
     """what runs now, for the page (senden.fortschritt): the run, task n of m, which task since when"""
     jetzt = datetime.now().astimezone().isoformat(timespec="seconds")
     return {"laeuft": laeuft, "lauf": erg["id"], "modell": erg["modell"], "suiten": list(erg["suiten"]), "n": n, "von": von,
-            "bedingungen": " · ".join([erg["modus"], f"Denken {denken_name(stufe_von(erg))}",
+            "plan": erg.get("plan"),
+            "bedingungen": " · ".join([erg["modus"], "Leiter: ohne Denken, dann Prüfung und Neuversuch maximal" if erg.get("leiter")
+                                       else f"Denken {denken_name(stufe_von(erg))}",
                                        "mit Websuche" if web_von(erg) == "an" else "ohne Websuche"]
                                       + ([skill_name(erg["skill"])] if erg.get("skill") else [])),
             "aufgabe": {"suite": a["suite"], "id": a["id"], "probe": k, "seit": jetzt} if a else None,
@@ -302,9 +313,15 @@ def fragen(env: dict, modell: str, a: dict, stufe: str, timeout: float, seed: in
             "seed": seed, "cache_prompt": False, "chat_template_kwargs": {"enable_thinking": think}}
     if think and DENKSTUFEN[stufe] > 0:
         body["reasoning_budget_tokens"] = DENKSTUFEN[stufe]
+    return anfrage(env, body, timeout)
+
+
+def anfrage(env: dict, body: dict, timeout: float) -> tuple[dict, str, str]:
+    """one request to llama's chat API: (record, answer, reasoning); a failure is an error in the record"""
+    modell = body["model"]
     t0 = time.monotonic()
     st, r = http(env["MODEL_URL"] + "/chat/completions", "POST", env["MODEL_KEY"], body, timeout)
-    rec = {"zeit_s": round(time.monotonic() - t0, 1), "max_tokens": body["max_tokens"], "seed": seed}
+    rec = {"zeit_s": round(time.monotonic() - t0, 1), "max_tokens": body["max_tokens"], "seed": body.get("seed")}
     if st != 200:
         rec["fehler"] = f"HTTP {st}: {str(r.get('error') or r.get('fehler') or r)[:300]}" if st else f"keine Antwort: {r.get('fehler')}"
         return rec, "", ""
@@ -399,7 +416,8 @@ def bote_lauf_pruefen(suiten: list[str], modus: str, ref: bool, skill: dict | No
 
 
 def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=print, sleep=time.sleep, n: int = WIEDERHOLUNGEN,
-         modus: str = "einmal", skill: dict | None = None, web: str | None = None, ton: bool = False) -> dict:
+         modus: str = "einmal", skill: dict | None = None, web: str | None = None, ton: bool = False,
+         plan_nr: int | None = None) -> dict:
     """one model, every task n times, then the scores. haushalt: each task one message to Hermes with the Bote's
     profile against the fakes of a made-up house (bote.py), the test holding the lease; the first sample of a task
     cold, the others warm; ton: the reply's tone judged beside the points. einmal: one request per task, the test holds the GPU lease.
@@ -409,7 +427,11 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     skill {"name", "wie": "geladen"|"aus"}: the A/B of one guide skill (agentically, llama's lane). web an: the
     card's worker gets the box's web search (either lane); the default agentically (owner 2026-12-07: a model is
     tested with its tools), refused at the start when the box has no search; aus only to measure again as before
-    (and always one request each, which has no tool)"""
+    (and always one request each, which has no tool). `leiter:a[>b]`: the ladder (leiter.py), thinking off, then a check
+    and a rework at maximal. plan_nr: the page's plan item this run is (plan.py)"""
+    if (lt := leiter.teile(modell)) is not None:
+        leiter_pruefen_auftrag(lt, modus, denken)
+        modell, denken = leiter.name(*lt), "aus"
     if (teile := agent.route_teile(modell)) is not None:   # written out: `route:` alone is the standard ladder
         modell = agent.ROUTE + ">".join(n + (f"@{st}" if st else "") for n, st in teile)
     route = agent.route_von(modell)
@@ -418,16 +440,17 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
         for stufe_modell, st in teile:
             if st is not None and st not in DENKSTUFEN:
                 raise Abgelehnt(f"Die Denkstufe {st} (bei {stufe_modell}) gibt es nicht ({', '.join(DENKSTUFEN)}).")
-    start = route[0] if route else modell   # a route's card starts on its first model (laib ADR 0040)
+    start = route[0] if route else lt[0] if lt else modell   # a route's card starts on its first model (laib ADR 0040)
     ref = agent.claude(modell)
     if BOTE in suiten:
         modus, web = bote_lauf_pruefen(suiten, modus, ref, skill, web)
     alle = katalog(env) if not ref or modus != "agent" else []
     eintrag = {"id": modell, "lane": "claude"} if ref and modus == "agent" else \
         next((e for e in alle if e.get("id") == start), None)
-    for m in route or []:
+    for m in route or lt or []:
         if not any(e.get("id") == m for e in alle):
             raise Abgelehnt(f"llama kennt kein Modell {m} (aus {modell}).")
+    plan.modelle_senden(alle)   # the page offers every model of the box (plan.py)
     if eintrag is None:
         raise Abgelehnt(f"llama kennt kein Modell {modell}." + (f" {modell} gibt es nur agentisch." if ref else ""))
     if denken is not None and denken not in DENKSTUFEN:
@@ -452,14 +475,14 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     if modus in ("einmal", "bote") and denken is None:
         denken = "aus"   # the Bote thinks only on „/model denken“
     think = None if denken is None else denken != "aus"
-    for e in [eintrag] + [e for e in alle if e.get("id") in (route or [])[1:]]:
+    for e in [eintrag] + [e for e in alle if e.get("id") in (route or [])[1:] + list(lt or ())[1:]]:
         fenster = int(e.get("ctx") or e.get("context_length") or 0)
         if modus in ("agent", "bote") and not ref and fenster < agent.MIN_FENSTER:
             raise Abgelehnt(f"{e.get('id')} hat ein Fenster von {fenster} Tokens; Hermes' Arbeiter braucht mindestens "
                             f"{agent.MIN_FENSTER}. Agentisch nicht messbar, nur --modus einmal.")
     jetzt = datetime.now().astimezone()
     lid = f"{jetzt:%Y%m%d-%H%M%S}-{re.sub(r'[^A-Za-z0-9.-]+', '_', modell)}-{modus}-" \
-        + ('arbeiter' if denken is None else 'direkt' if denken == 'aus' else f'denken-{denken}') \
+        + ('leiter' if lt else 'arbeiter' if denken is None else 'direkt' if denken == 'aus' else f'denken-{denken}') \
         + (f"-{'mit' if skill['wie'] == 'geladen' else 'ohne'}-{skill['name']}" if skill else "") + ("-web" if web == "an" else "")
     datei, antworten = ablage() / "laeufe" / f"{lid}.json", ablage() / "antworten" / lid
     antworten.mkdir(parents=True, exist_ok=True)
@@ -479,7 +502,11 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     if route:
         erg["route"] = route
         erg["route_denken"] = {m: st for m, st in teile if st}
-    lease = brett = None
+    if lt:
+        erg["leiter"] = {"modell": lt[0], "pruefer": lt[1], "denken": {"erst": "aus", "pruefen": "maximal", "neu": "maximal"}}
+    if plan_nr is not None:
+        erg["plan"] = plan_nr
+    lease = brett = brett3 = None
     try:
         if modus == "agent":
             say(f"{modell}: Karten auf dem Auftragsbrett, Spur {'claude' if ref else 'qwen'} "
@@ -488,7 +515,11 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
             try:
                 brett = agent.Brett(agent.karten_ordner() / lid, start, skill=skill, denken=None if ref else think,
                                     budget=erg["denkbudget"], aufwand=erg["aufwand"], web=web == "an", route=route,
-                                    stufen={m: stufe_rahmen(st) for m, st in (teile or []) if st})
+                                    stufen={m: stufe_rahmen(st) for m, st in (teile or []) if st},
+                                    zusatz=" · Leiter 1" if lt else "")
+                if lt:   # step 3: the checker's model, thinking maximal, no self-assessment
+                    brett3 = agent.Brett(agent.karten_ordner() / lid, lt[1], skill=skill, denken=True, budget=None,
+                                         web=web == "an", kalibrieren=False, zusatz=" · Leiter 3")
             except RuntimeError as e:
                 raise Abgelehnt(str(e)) from None
         elif not eintrag.get("household"):
@@ -512,7 +543,13 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
                     rec["fehler"] = lease.verloren + " Diese Antwort zählt nicht."
             elif brett:
                 say(f"  [{i}/{len(liste)}] {a['suite']}/{a['id']} ({k + 1}/{n}) als Karte …")
-                rec, text = agent.aufgabe(brett, a, k, stamm, say=say, sleep=sleep)
+                if lt:
+                    rec, text, erste = leiter.aufgabe(brett, brett3, a, k, stamm, lambda a_, ws: leiter_pruefen(
+                        env, lt[1], a_, ws, alle, say=say, sleep=sleep), say=say, sleep=sleep)
+                    if erste is not None:
+                        rec["erste_text"] = erste
+                else:
+                    rec, text = agent.aufgabe(brett, a, k, stamm, say=say, sleep=sleep)
                 gedanken = ""
                 if "erste_text" in rec:   # the fast model's answer before the hop (scored on its own)
                     (antworten / f"{stamm}.erste.md").write_text(rec.pop("erste_text"))
@@ -530,10 +567,12 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
                 (antworten / f"{stamm}.denken.md").write_text(gedanken)
             erg["aufgaben"].append({"suite": a["suite"], "id": a["id"], "art": a["art"], "probe": k, **rec})
             schreiben(datei, erg)
-            if brett and brett.abbruch:
-                say("  " + brett.abbruch)
+            if brett and (abbruch := brett.abbruch or (brett3.abbruch if brett3 else "")):
+                say("  " + abbruch)
                 break
     finally:
+        if brett3:
+            brett3.wegraeumen()
         if brett:
             brett.wegraeumen()
             if not ref:   # the lane loaded it: the preset llama ran
@@ -547,8 +586,8 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
         senden.fortschritt(stand(erg, len(erg["aufgaben"]), len(liste), laeuft=False))
         if lease and lease.verloren:
             erg["abbruch"] = lease.verloren
-        elif brett and brett.abbruch:
-            erg["abbruch"] = brett.abbruch
+        elif brett and (brett.abbruch or (brett3 and brett3.abbruch)):
+            erg["abbruch"] = brett.abbruch or brett3.abbruch
         elif len(erg["aufgaben"]) < len(liste):
             erg["abbruch"] = f"abgebrochen nach {len(erg['aufgaben'])} von {len(liste)} Aufgaben"
         if erg["aufgaben"]:
@@ -567,6 +606,56 @@ def stufe_rahmen(stufe: str) -> dict:
     """a route tier's thinking level as the arbeiter's frame says it: thinking on or off and its budget"""
     b = DENKSTUFEN[stufe]
     return {"denken": b != 0, **({"budget": b} if b > 0 else {})}
+
+
+def leiter_pruefen_auftrag(lt: tuple[str, str], modus: str, denken: str | None):
+    """`leiter:a[>b]`: agentic, the box's own models, the thinking its own (off, then maximal)"""
+    if not lt[0]:
+        raise Abgelehnt("Eine Leiter braucht ein Modell: leiter:qwen4-q4, oder mit Prüfer leiter:bonsai-27b>qwen4-q4.")
+    if modus != "agent":
+        raise Abgelehnt("Eine Leiter gibt es nur agentisch: ihre Schritte sind Karten.")
+    if any(agent.claude(m) or m.startswith(("route", "leiter")) for m in lt):
+        raise Abgelehnt("Eine Leiter läuft auf Modellen der Box (llama), nicht auf Claude oder einer Route.")
+    if denken is not None:
+        raise Abgelehnt("Eine Leiter setzt das Denken selbst (erst aus, dann Prüfung und Neuversuch maximal): ohne --denken.")
+
+
+LEITER_WARTEN = 30   # s between asks while the GPU is still another's (the step-1 card's lane giving it back)
+
+
+def leiter_pruefen(env: dict, modell: str, a: dict, ws: Path, alle: list[dict], say=print, sleep=time.sleep) -> dict:
+    """step 2 of a ladder (leiter.py): the checker's one request, thinking maximal. A model that is not the household's
+    gets the GPU lease (holder modelltest) for it, waited for while another still holds it, and given back at once;
+    the seconds from asking to ready are its load"""
+    out: dict = {"schritt": 2, "modell": modell, "denken": "maximal"}
+    eintrag, lease, t0 = next((e for e in alle if e.get("id") == modell), {}), None, time.monotonic()
+    try:
+        if not eintrag.get("household"):
+            lease = Lease(env["MODEL_LEASE"], env["MODEL_KEY"], say=say, sleep=sleep)
+            for versuch in range(max(1, agent.grenzen()["laden_s"] // LEITER_WARTEN)):
+                try:
+                    lease.nehmen(modell)
+                    break
+                except Abgelehnt as e:
+                    if "belegt" not in str(e) or versuch == max(1, agent.grenzen()["laden_s"] // LEITER_WARTEN) - 1:
+                        raise
+                    sleep(LEITER_WARTEN)
+        out["laden_s"] = round(time.monotonic() - t0, 1)
+        body = {"model": modell, "messages": [{"role": "user", "content": leiter.pruef_text(a, ws)}],
+                "max_tokens": leiter.PRUEF_TOKENS + DENKEN_OFFEN, "temperature": 0, "cache_prompt": False,
+                "chat_template_kwargs": {"enable_thinking": True}}
+        rec, wort, _ = anfrage(env, body, float(os.environ.get("WERKSTATT_MODELLTEST_TIMEOUT") or 1800))
+        out.update({k: rec.get(k) for k in ("zeit_s", "tokens", "zuege", "served")})
+        if rec.get("fehler") or (lease and lease.verloren):
+            out["fehler"] = "Die Prüfung der Leiter: " + (rec.get("fehler") or lease.verloren)
+        else:
+            out.update(leiter.urteil(wort))
+    except Abgelehnt as e:
+        out["fehler"] = f"Die Prüfung der Leiter bekam die Grafikkarte nicht: {e}"
+    finally:
+        if lease:
+            lease.zurueckgeben()
+    return out
 
 
 SCHWELLE = 70   # „Selbstvertrauen unter 70“ as a signal (owner 2026-12-08)
@@ -735,6 +824,7 @@ def bewerten(erg: dict, say=print, ton: bool | None = None):
         t["bewertung"] = pruefen.pruefen(a, pfad.read_text(), ablage=pfad.parent, namen=namen, stamm=pfad.stem)
         if ton and a["art"] == "haushalt":
             t["bewertung"]["details"]["ton"] = bote_pruefen.ton(a, pfad.read_text(), namen=namen)
+    leiter.punkte_eintragen(erg)
     erg["bewertet"] = {"pruefer": pruefer_version(), "datum": datetime.now().astimezone().isoformat(timespec="seconds")}
 
 
@@ -1242,6 +1332,9 @@ def main(argv: list[str]) -> int:
                    help="Denkstufe: llama Denken aus oder an mit Budget (niedrig 1k, mittel 4k, hoch 16k, maximal ohne "
                         "Grenze), die Claude-Spur --effort low bis max. Standard: einmal aus; agent wie die Spur")
     r.add_argument("--wiederholungen", type=int, default=WIEDERHOLUNGEN, help="Proben je Aufgabe (Standard 3)")
+    r.add_argument("--leiter", nargs="?", const="", default=None, metavar="PRUEFER",
+                   help="jede Aufgabe erst ohne Denken; ist das Modell nicht ganz sicher, prüft PRUEFER (ohne Angabe dasselbe "
+                        "Modell) mit Denken maximal und rechnet, wenn er nein sagt, neu; dasselbe wie das Modell leiter:a>b")
     sk = r.add_mutually_exclusive_group()
     sk.add_argument("--skill", metavar="NAME", help="agentisch: diesen Skill des Leitfadens jedem Arbeiter vorab laden")
     sk.add_argument("--ohne-skill", metavar="NAME", help="agentisch: diesen Skill dem Arbeiter wegnehmen (nicht angeboten)")
@@ -1257,6 +1350,8 @@ def main(argv: list[str]) -> int:
     sp = sub.add_parser("spiel")
     sp.add_argument("datei")
     sub.add_parser("senden", help="jeden gespeicherten Lauf an die Seite Modelltest senden (apps.<domain>/modelltest/)")
+    pl = sub.add_parser("plan", help="den Plan der Seite abarbeiten: den nächsten geplanten Test, dann den nächsten")
+    pl.add_argument("--stunden", type=float, default=0, help="nach so vielen Stunden keinen neuen Test mehr beginnen")
     a = ap.parse_args(argv)
     say = lambda s: print(s, flush=True)   # noqa: E731
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))   # the lease is given back in lauf's finally
@@ -1264,6 +1359,8 @@ def main(argv: list[str]) -> int:
         if a.cmd == "run":
             env, code = umgebung(), 0
             for m in a.modelle:
+                if a.leiter is not None and not m.startswith(leiter.LEITER):
+                    m = leiter.name(m, a.leiter or m)
                 try:
                     skill = {"name": a.skill, "wie": "geladen"} if a.skill else \
                         {"name": a.ohne_skill, "wie": "aus"} if a.ohne_skill else None
@@ -1296,7 +1393,11 @@ def main(argv: list[str]) -> int:
                     schreiben(p, erg)
             return 0
         if a.cmd == "senden":
-            return senden.alle(ablage() / "laeufe", say=say)
+            return senden.alle(ablage() / "laeufe", say=say, vorher=mit_katalog)
+        if a.cmd == "plan":
+            env = umgebung()
+            return plan.abarbeiten(lambda m, suiten, n, nr: lauf(env, m, suiten, None, say=say, n=n, modus="agent", plan_nr=nr),
+                                   lambda s: gewaehlt(s, zum_lauf=True), lambda: plan.gpu_frei(env, http), say=say, stunden=a.stunden)
         if a.cmd == "import":
             ids = importieren(Path(a.ordner), say=say)
             say(f"{len(ids)} Läufe importiert, als Vorlauf markiert.")

@@ -88,8 +88,9 @@ def fortschritt(stand: dict) -> str | None:
         return str(e)[:200]
 
 
-def alle(laeufe_ordner: Path, say=print) -> int:
-    """the backfill: every stored run, read only; returns how many the app did not take"""
+def alle(laeufe_ordner: Path, say=print, vorher=lambda erg: erg) -> int:
+    """the backfill: every stored run, read only (vorher: what goes with it, the task catalogue); returns how many the
+    app did not take"""
     z = ziel()
     if z is None:
         say("Keine Seite eingerichtet (WERKSTATT_MODELLTEST_URL und der Schlüssel fehlen): nichts gesendet.")
@@ -102,7 +103,7 @@ def alle(laeufe_ordner: Path, say=print) -> int:
             say(f"{p.name}: nicht lesbar ({e}), übersprungen.")
             fehlt += 1
             continue
-        if (grund := post(z, "/api/lauf", erg)) is not None:
+        if (grund := post(z, "/api/lauf", vorher(erg))) is not None:
             say(f"{p.name}: nicht angenommen ({grund}).")
             fehlt += 1
     say(f"{len(list(laeufe_ordner.glob('*.json'))) - fehlt} Läufe an die Seite gesendet" + (f", {fehlt} nicht." if fehlt else "."))

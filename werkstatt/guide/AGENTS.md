@@ -128,7 +128,9 @@ the search is the tool, not a wall.
   `/opt/werkstatt/guide/modelltest.md`. A new model or quant: the skill
   `modell-pruefen` (fit, the owner's yes on the preset, the tests, the
   report). A model that is not the household's holds the GPU lease and
-  slows the voice while it runs.
+  slows the voice while it runs. Tests the owner queues on the page Modelltest („Planen“: models,
+  plain run or ladder, suite) run at night by the routine `modelltest-plan`
+  (`werkstatt modelltest plan`); never start one beside it.
 - **Which new models and engines are worth a look:** the routine
   `modellausschau` (Mondays 07:00, `werkstatt-routinen`) lays at most one
   card a week, „Modellausschau KW …“, only when a new model of the box's
