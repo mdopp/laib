@@ -298,13 +298,24 @@ def stand(erg: dict, n: int, von: int, a: dict | None = None, k: int = 0, laeuft
 
 # --- one run ----------------------------------------------------------------
 
+AUFWAND = {"aus": "none", "niedrig": "low", "mittel": "medium", "hoch": "high", "maximal": "max"}
+
+
+def aufwand_von(e: dict, stufe: str | None) -> str | None:
+    """a preset that thinks by reasoning_effort (none … max; inkling-2-mini, laib#1530) ignores enable_thinking and
+    the budget: its level as that word; None for every other preset, or the lane's own level"""
+    st = e.get("status") or {}
+    text = " ".join(str(a) for a in st.get("args") or []) + " " + str(st.get("preset") or "")
+    return AUFWAND.get(stufe or "") if re.search(r"reasoning[-_]effort|reasoningEffort", text) else None
+
+
 def denk_extra(stufe: str) -> int:
     """the tokens a one-shot answer gets on top of the task's own for its thinking"""
     b = DENKSTUFEN[stufe]
     return DENKEN_OFFEN if b < 0 else b
 
 
-def fragen(env: dict, modell: str, a: dict, stufe: str, timeout: float, seed: int = SEED) -> tuple[dict, str, str]:
+def fragen(env: dict, modell: str, a: dict, stufe: str, timeout: float, seed: int = SEED, aufwand: str | None = None) -> tuple[dict, str, str]:
     """(record, answer, reasoning); a request that failed is an error in the record, never a wrong answer.
     stufe: a thinking level; on, llama gets enable_thinking and the level's budget (reasoning_budget_tokens)"""
     think = stufe != "aus"
@@ -313,6 +324,8 @@ def fragen(env: dict, modell: str, a: dict, stufe: str, timeout: float, seed: in
             "seed": seed, "cache_prompt": False, "chat_template_kwargs": {"enable_thinking": think}}
     if think and DENKSTUFEN[stufe] > 0:
         body["reasoning_budget_tokens"] = DENKSTUFEN[stufe]
+    if aufwand:
+        body["reasoning_effort"] = aufwand
     return anfrage(env, body, timeout)
 
 
@@ -489,7 +502,7 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     liste = [(a, k) for s in suiten for a in aufgaben(s) for k in range(n)]
     erg = {"format": 1, "id": lid, "datum": jetzt.isoformat(timespec="seconds"), "ende": None, "modell": modell, "think": think,
            "denken": denken, "denkbudget": None if denken is None or ref else DENKSTUFEN[denken],
-           "aufwand": CLAUDE_AUFWAND.get(denken or "") if ref else None,
+           "aufwand": CLAUDE_AUFWAND.get(denken or "") if ref else aufwand_von(eintrag, "aus" if lt else denken),
            "skill": skill, "web": web, "modus": modus, "ton": ton,
            "harness": agent.harness(modell) if modus == "agent" else bote.harness() if modus == "bote" else "eine Anfrage je Aufgabe (chat/completions)",
            "budget": agent.grenzen() if modus == "agent" else None,
@@ -519,6 +532,7 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
                                     zusatz=" · Leiter 1" if lt else "")
                 if lt:   # step 3: the checker's model, thinking maximal, no self-assessment
                     brett3 = agent.Brett(agent.karten_ordner() / lid, lt[1], skill=skill, denken=True, budget=None,
+                                         aufwand=aufwand_von(next((e for e in alle if e.get("id") == lt[1]), {}), "maximal"),
                                          web=web == "an", kalibrieren=False, zusatz=" · Leiter 3")
             except RuntimeError as e:
                 raise Abgelehnt(str(e)) from None
@@ -556,7 +570,7 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
                     rec["antwort_erste"] = f"antworten/{lid}/{stamm}.erste.md"
             else:
                 say(f"  [{i}/{len(liste)}] {a['suite']}/{a['id']} ({k + 1}/{n}) …")
-                rec, text, gedanken = fragen(env, modell, a, denken, timeout, SEED + k)
+                rec, text, gedanken = fragen(env, modell, a, denken, timeout, SEED + k, aufwand_von(eintrag, denken))
                 if lease and lease.verloren and not rec.get("fehler"):
                     rec["fehler"] = lease.verloren + " Diese Antwort zählt nicht."
             if text:
@@ -644,6 +658,8 @@ def leiter_pruefen(env: dict, modell: str, a: dict, ws: Path, alle: list[dict], 
         body = {"model": modell, "messages": [{"role": "user", "content": leiter.pruef_text(a, ws)}],
                 "max_tokens": leiter.PRUEF_TOKENS + DENKEN_OFFEN, "temperature": 0, "cache_prompt": False,
                 "chat_template_kwargs": {"enable_thinking": True}}
+        if aufwand := aufwand_von(eintrag, "maximal"):
+            body["reasoning_effort"] = aufwand
         rec, wort, _ = anfrage(env, body, float(os.environ.get("WERKSTATT_MODELLTEST_TIMEOUT") or 1800))
         out.update({k: rec.get(k) for k in ("zeit_s", "tokens", "zuege", "served")})
         if rec.get("fehler") or (lease and lease.verloren):

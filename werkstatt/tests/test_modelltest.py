@@ -1426,6 +1426,22 @@ class Leiter(Base):
         self.assertIsNone(t["bewertung"])
         self.assertFalse(erg["vollstaendig"])
 
+    def test_a_preset_that_thinks_by_reasoning_effort_gets_none_then_max(self):   # inkling-2-mini, laib#1530
+        self.KATALOG = self.KATALOG + [{"id": "eff-m", "ctx": 98304, "status": {"preset": "reasoningEffort = none\n"}}]
+        self.karten = [{"modell": "eff-m", "loesung": self.FALSCH, "kal": {"sicher": 60, "weitergeben": False, "pruefung": "grün"}},
+                       {"modell": "eff-m"}]
+        self.antworten = ['{"ok": false, "grund": "falsch"}']
+        erg = self.run_leiter("leiter:eff-m")
+        self.assertEqual((self.rahmen[0]["aufwand"], self.rahmen[1]["aufwand"]), ("none", "max"))
+        self.assertEqual(self.fragen[0]["reasoning_effort"], "max")
+        self.assertEqual(erg["aufgaben"][0]["leiter"]["ende"], 3)
+        self.assertNotIn("--effort", erg["aufgaben"][0].get("hinweis") or "", "the qwen lane reports no effort: no Claude hint")
+        self.karten, self.rahmen, self.created = [{"modell": "gross-m", "kal": {"sicher": 100, "weitergeben": False, "pruefung": "grün"}}], [], []
+        self.run_leiter("leiter:gross-m")
+        self.assertNotIn("aufwand", self.rahmen[0], "every other preset: enable_thinking as before")
+        self.assertEqual(mt.aufwand_von({"status": {"args": ["--reasoning-effort", "none"]}}, "hoch"), "high")
+        self.assertIsNone(mt.aufwand_von({"status": {"args": ["-m", "x.gguf"]}}, "maximal"))
+
     def test_a_ladder_is_refused_where_it_cannot_run(self):
         for modell, denken, modus, satz in (("leiter:", None, "agent", "braucht ein Modell"),
                                             ("leiter:gross-m", "hoch", "agent", "ohne --denken"),

@@ -606,3 +606,18 @@ class Bild(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Aufwand(unittest.TestCase):
+    """a preset that thinks by reasoning_effort (inkling-2-mini, laib#1530): the frame names the word, the worker's
+    config sends it beside or instead of enable_thinking"""
+
+    def test_the_word_reaches_the_workers_requests_and_nothing_else_does(self):
+        r = brett.rahmen_lesen(json.dumps({"denken": False, "aufwand": "none"}))
+        self.assertEqual(r, {"denken": False, "aufwand": "none"})
+        anbieter, _ = brett.rahmen_config(r)
+        self.assertEqual(anbieter, "    extra_body: {chat_template_kwargs: {enable_thinking: false}, reasoning_effort: none}\n")
+        self.assertEqual(brett.rahmen_config(brett.rahmen_lesen('{"aufwand": "max"}'))[0], "    extra_body: {reasoning_effort: max}\n")
+        self.assertEqual(brett.rahmen_lesen('{"aufwand": "max; rm -rf /"}'), {})
+        self.assertEqual(brett.rahmen_config({"denken": True, "budget": 4096})[0],
+                         "    extra_body: {chat_template_kwargs: {enable_thinking: true}, reasoning_budget_tokens: 4096}\n")
