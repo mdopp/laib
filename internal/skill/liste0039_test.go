@@ -83,7 +83,7 @@ func TestTheNextRun(t *testing.T) {
 // the state repo's, and metadata.wer says who runs it — a Grundsatz (lesen)
 // is read only, a Werkstatt Pflicht (werkstatt) carries its lane as its
 // hand and its time; the shipped Modellausschau is one, montags 07:00.
-// Ablauf L-163
+// Ablauf L-164
 func TestOneLoaderReadsEverySkillByWhoRunsIt(t *testing.T) {
 	sks := Load(os.DirFS("../../skills"), t.TempDir())
 	byWer := map[string]int{}
