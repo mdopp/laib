@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.78.0](https://github.com/mdopp/laib/compare/v2.77.0...v2.78.0) (2026-12-09)
+
+
+### Features
+
+* **llama:** Gemma 4 E4B with a 128k window, so the model test can measure it ([#1527](https://github.com/mdopp/laib/issues/1527)) ([0b13db6](https://github.com/mdopp/laib/commit/0b13db6ea809d6d4e862b125ee0bf0d737814b6a))
+
 ## [2.77.0](https://github.com/mdopp/laib/compare/v2.76.0...v2.77.0) (2026-12-09)
 
 
