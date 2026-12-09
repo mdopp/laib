@@ -3,6 +3,7 @@ name: morgenbericht
 description: Jeden Morgen ein Bericht — was nachts passiert ist und was ansteht, Rot zuerst.
 compatibility: Laibs Operator (laib-operator) mit seinem run.py; allowed-tools begrenzt, was der Kern der Pflicht gewährt (geschnitten mit der Hand), die übrigen Regeln stehen im Skript (RULES).
 metadata:
+  wer: laib
   trigger: "berichtszeit"
 allowed-tools: laib_status laib_diag laib_journal laib_note laib_inbox
 ---

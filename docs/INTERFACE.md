@@ -323,9 +323,12 @@ the ceiling and verb list of both its own hand and the caller's reach it.
 
 **For Homes' Skills area (ADR 0039 §6).** Asked by any hand but ops (the
 Operator reads the Pflichten alone, every minute), `laib skill list --json`
-answers one list, the Pflichten first, then the Werkstatt's guide skills
-Laib ships (`werkstatt/guide/skills`, embedded in `laib`), then the
-Werkstatt's knowledge. Each entry, beside the fields above:
+answers one list from one loader (ADR 0039 §8): the Operator's Pflichten,
+with a Werkstatt on the box its Pflichten (`wer: werkstatt`, kind
+`pflicht`, hand its lane, last run from werkstatt-routinen), the
+Grundsätze (`wer: lesen`, kind `grundsatz`), all from `skills/` (embedded in
+`laib`) and the state repo's `skills/`, then the Werkstatt's knowledge.
+Each entry also says `wer`. Each entry, beside the fields above:
 
 ```json
 {"name": "aktualisierung", "kind": "pflicht", "source": "laib", "hand": "pflicht-vorschlagen",

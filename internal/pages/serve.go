@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -30,6 +31,7 @@ import (
 	"github.com/mdopp/laib/internal/proposal"
 	"github.com/mdopp/laib/internal/render"
 	"github.com/mdopp/laib/internal/secrets"
+	"github.com/mdopp/laib/internal/skill"
 	"github.com/mdopp/laib/internal/state"
 	"github.com/mdopp/laib/internal/sysd"
 )
@@ -80,6 +82,16 @@ func Serve(ctx context.Context, env *cli.Env, args []string) int {
 		fmt.Fprintln(env.Errw(), "laib serve: journal scrub:", err)
 	} else if n > 0 {
 		journal.Append(env.Paths.Journal, journal.Entry{Actor: "laib", Verb: "serve", Result: "info", Detail: fmt.Sprintf("journal: %d Einträge von Geheimnissen bereinigt (#1012)", n)})
+	}
+	if done, err := skill.Umzug(env.Paths.State); err != nil || len(done) > 0 { // the skills' one place (ADR 0039, Addendum 3), once
+		for _, p := range []string{"routinen", "skills"} {
+			err = errors.Join(err, proposal.CommitPath(ctx, env.Paths.State, p, "skills: one place, metadata.wer (ADR 0039, Addendum 3)", "laib"))
+		}
+		e := journal.Entry{Actor: "laib", Verb: "serve", Result: "info", Detail: "skills: an einen Ort umgeschrieben: " + strings.Join(done, "; ")}
+		if err != nil {
+			e.Result, e.Detail = "red", e.Detail+"; nicht fertig: "+proposal.Plain(err.Error())
+		}
+		journal.Append(env.Paths.Journal, e)
 	}
 	go inbox.Carry(context.Background(), &cli.Env{Paths: env.Paths, Actor: "laib"}) // a run a restart cut off before it applied what waits (#609)
 	mux := Routes(env, guard)

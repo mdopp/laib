@@ -3,6 +3,7 @@ name: nutzung
 description: Einmal pro Woche — was die Familie nutzt und was ihr fehlt; Vorschläge, die der Admin freigibt.
 compatibility: Laibs Operator (laib-operator) mit seinem run.py; allowed-tools begrenzt, was der Kern der Pflicht gewährt (geschnitten mit der Hand), die übrigen Regeln stehen im Skript (RULES).
 metadata:
+  wer: laib
   trigger: "0 8 * * 1"
 allowed-tools: laib_wish laib_note
 ---

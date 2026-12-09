@@ -81,11 +81,11 @@ class Einrichten(unittest.TestCase):
     def setUp(self):
         self.d = Path(tempfile.mkdtemp())
         self.calls = []
-        self.old = (brett.BRETT, brett.GID, brett.GUIDE, brett.KONTEXT)
-        brett.BRETT, brett.GID, brett.GUIDE, brett.KONTEXT = self.d / "brett", os.getgid(), HERE / "guide", HERE / "brett_kontext.py"
+        self.old = (brett.BRETT, brett.GID, brett.GUIDE, brett.SKILLS, brett.KONTEXT)
+        brett.BRETT, brett.GID, brett.GUIDE, brett.SKILLS, brett.KONTEXT = self.d / "brett", os.getgid(), HERE / "guide", HERE.parent / "skills", HERE / "brett_kontext.py"
 
     def tearDown(self):
-        brett.BRETT, brett.GID, brett.GUIDE, brett.KONTEXT = self.old
+        brett.BRETT, brett.GID, brett.GUIDE, brett.SKILLS, brett.KONTEXT = self.old
 
     def run_fake(self, argv, check=False, env=None):
         self.calls.append(argv[1:])

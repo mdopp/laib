@@ -1,8 +1,11 @@
-// Command werkstatt-routinen is the Werkstatt's routines (ADR 0039 §5): a
-// routine is a folder with a SKILL.md in the Agent Skills form — name (the
-// folder's), description (the card's title), metadata.trigger (when, a cron
-// expression of five fields on the box's clock), optionally metadata.lane
-// (claude or qwen, claude by default) — and its body is the card's text.
+// Command werkstatt-routinen is the Werkstatt's routines (ADR 0039 §5 and
+// Addendum 3): a routine is a skill like every other, a folder with a
+// SKILL.md in the Agent Skills form whose metadata.wer is werkstatt — name
+// (the folder's), description (the card's title), metadata.trigger (when, a
+// cron expression of five fields on the box's clock), optionally
+// metadata.lane (claude or qwen, claude by default) — and its body is the
+// card's text. Every other skill (wer laib, the Operator's; wer lesen, a
+// Grundsatz) it passes over.
 // When a routine's time has come, it lays exactly one card on the
 // Auftragsbrett with an idempotency key per slot, so a pass that died
 // halfway files nothing twice. No model decides: the time is the leaf
@@ -10,10 +13,10 @@
 // than trigger.MinGap after the last run; a routine seen first waits for its
 // next time.
 //
-// Sources: the image's own routines (-eingebaut, /opt/werkstatt/routinen)
-// and the box's, routinen/<name>/SKILL.md in the state repo, read with
-// laib state (a read verb); the box's override the image's of the same
-// name. A box routine enters the state repo only by a proposal a human
+// Sources: laib's skills/, which the image carries (-eingebaut,
+// /opt/werkstatt/skills), and the box's, skills/<name>/SKILL.md in the state
+// repo, read with laib state (a read verb); the box's override the image's
+// of the same name. A box routine enters the state repo only by a proposal a human
 // approves, its time named on the card (internal/review). Laib runs no
 // routine and holds no client of the Auftragsbrett: this command does,
 // called by the Werkstatt's own loop (entrypoint.sh, every five minutes).
@@ -52,6 +55,9 @@ var nameRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 // Lanes are the Auftragsbrett's lanes a routine may name (ADR 0038 §3).
 var Lanes = []string{"claude", "qwen"}
 
+// ErrNichtWerkstatt: a skill someone else runs (metadata.wer laib or lesen).
+var ErrNichtWerkstatt = errors.New("kein Skill der Werkstatt")
+
 // Parse reads one routine's SKILL.md, or says in German why it is none.
 func Parse(name, quelle string, b []byte) (Routine, error) {
 	r := Routine{Name: name, Quelle: quelle}
@@ -77,6 +83,8 @@ func Parse(name, quelle string, b []byte) (Routine, error) {
 	r.Lane = cmpOr(strings.TrimSpace(fm.Metadata["lane"]), "claude")
 	var err error
 	switch {
+	case fm.Metadata["wer"] != "werkstatt":
+		return r, ErrNichtWerkstatt
 	case fm.Name != name || !nameRe.MatchString(name) || len(name) > 64:
 		return r, fmt.Errorf("name %q muss der Name des Ordners sein (%s)", fm.Name, name)
 	case r.Titel == "" || r.Text == "":
@@ -143,7 +151,9 @@ func Key(r Routine, slot time.Time) string {
 func Load(dir string, state func(args ...string) ([]byte, error)) ([]Routine, []string) {
 	by, probleme := map[string]Routine{}, []string{}
 	add := func(name, quelle, skript string, b []byte) {
-		if r, err := Parse(name, quelle, b); err != nil {
+		if r, err := Parse(name, quelle, b); errors.Is(err, ErrNichtWerkstatt) {
+			return
+		} else if err != nil {
 			probleme = append(probleme, fmt.Sprintf("%s (%s): %v", name, quelle, err))
 		} else {
 			r.Skript = skript
@@ -171,7 +181,7 @@ func Load(dir string, state func(args ...string) ([]byte, error)) ([]Routine, []
 		}
 		for _, p := range list {
 			parts := strings.Split(p, "/")
-			if len(parts) != 3 || parts[0] != "routinen" || parts[2] != "SKILL.md" {
+			if len(parts) != 3 || parts[0] != "skills" || parts[2] != "SKILL.md" {
 				continue
 			}
 			var f struct {
@@ -261,7 +271,7 @@ func Skript(r Routine, slot time.Time, brett string) (string, error) {
 
 func main() {
 	home, _ := os.UserHomeDir()
-	dir := flag.String("eingebaut", "/opt/werkstatt/routinen", "the image's routines, <name>/SKILL.md")
+	dir := flag.String("eingebaut", "/opt/werkstatt/skills", "laib's skills in the image, <name>/SKILL.md; only wer: werkstatt is a routine")
 	mem := flag.String("gedaechtnis", filepath.Join(home, ".local/state/werkstatt/routinen.json"), "each routine's last run")
 	laib := flag.String("laib", "laib", "the laib command (laib state), empty: only the image's routines")
 	hermes := flag.String("hermes", cmpOr(os.Getenv("BRETT_HERMES"), "/usr/local/bin/hermes"), "the Auftragsbrett's command")

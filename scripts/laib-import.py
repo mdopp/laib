@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """#456: the disk import's copy tool, the mechanics under the Werkstatt skill
-`importing-an-old-disk` (werkstatt/guide/skills/): the agent judges what goes
+`importing-an-old-disk` (skills/): the agent judges what goes
 where and asks; this copies, the same way every time. Outside the kernel.
 
   laib-import.py scan <mounted disk> [--json]

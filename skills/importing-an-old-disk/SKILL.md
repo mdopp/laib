@@ -1,6 +1,8 @@
 ---
 name: importing-an-old-disk
 description: "Importing an old disk: someone plugged a USB disk or an old drive into the box and wants its photos, documents and music in the household's apps (Immich, Paperless, the music folder, the file share). Read this before you copy anything: you judge what goes where and ask; scripts/laib-import.py does the copying, dry run first."
+metadata:
+  wer: lesen
 ---
 
 # Importing an old disk

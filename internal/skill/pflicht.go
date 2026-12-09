@@ -2,6 +2,7 @@ package skill
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"regexp"
@@ -21,7 +22,18 @@ import (
 // tools were (ADR 0023). The description is shown, the body is the model's
 // text; the session's other rules are its script's RULES.
 
-// PflichtFile is the file that makes a folder a Pflicht.
+// Every built-in skill is a folder of laib's skills/ and every box skill one
+// of the state repo's skills/ (ADR 0039, Addendum 3: one place, one
+// loader). metadata.wer says who runs it: laib, the Operator; werkstatt,
+// werkstatt-routinen, which lays its card on the Auftragsbrett for its lane
+// (metadata.lane, claude by default); lesen, nobody — a Grundsatz the
+// Werkstatt's agents read.
+var Wer = []string{"laib", "werkstatt", "lesen"}
+
+// Lanes are the Auftragsbrett's lanes a Werkstatt skill may name (ADR 0038 §3).
+var Lanes = []string{"claude", "qwen"}
+
+// PflichtFile is the file that makes a folder a skill.
 const PflichtFile = "SKILL.md"
 
 // the standard's name: lowercase, digits, single hyphens, at most 64
@@ -59,6 +71,12 @@ func HeadOf(b []byte) (trigger, tools string, ok bool) {
 	return fm.Metadata["trigger"], fm.AllowedTools, err == nil
 }
 
+// WerOf is who runs a SKILL.md (metadata.wer), "" when its head does not parse or names none.
+func WerOf(b []byte) string {
+	fm, _, _ := split(b)
+	return fm.Metadata["wer"]
+}
+
 // pflicht reads one SKILL.md; script says the folder brings a run.py, both
 // that it has a skill.yml too.
 func pflicht(name, source string, b []byte, err error, script, both bool) Skill {
@@ -68,11 +86,14 @@ func pflicht(name, source string, b []byte, err error, script, both bool) Skill 
 		fm, s.Prompt, err = split(b)
 	}
 	tr, terr := trigger.Parse(fm.Metadata["trigger"])
-	s.Description, s.Trigger.Pflicht = strings.TrimSpace(fm.Description), strings.TrimSpace(fm.Metadata["trigger"])
+	s.Wer, s.Description, s.Trigger.Pflicht = fm.Metadata["wer"], strings.TrimSpace(fm.Description), strings.TrimSpace(fm.Metadata["trigger"])
 	tools, bad := allowed(fm.AllowedTools)
 	s.Tools = tools
 	if script {
 		s.Run = "run.py"
+	}
+	if s.Wer == "werkstatt" {
+		s.Hand = cmp.Or(fm.Metadata["lane"], "claude")
 	}
 	switch {
 	case err != nil:
@@ -81,12 +102,21 @@ func pflicht(name, source string, b []byte, err error, script, both bool) Skill 
 		s.Refused = "ein Ordner ist eine Pflicht (SKILL.md) oder eine Fähigkeit alter Art (skill.yml), nicht beides (ADR 0039)"
 	case fm.Name != name || len(name) > 64 || !specName.MatchString(name):
 		s.Refused = fmt.Sprintf("name %q muss der Name des Ordners sein (%s: Kleinbuchstaben, Ziffern, einzelne Bindestriche)", fm.Name, name)
+	case !slices.Contains(Wer, s.Wer):
+		s.Refused = fmt.Sprintf("metadata.wer %q: laib (der Operator führt sie aus), werkstatt (die Werkstatt legt zu ihrer Zeit eine Karte) oder lesen (ein Grundsatz)", s.Wer)
 	case s.Description == "" || len(s.Description) > 1024 || s.Prompt == "":
 		s.Refused = "description (höchstens 1024 Zeichen) und eine Anleitung unter dem Kopf sind Pflicht"
+	case s.Wer == "lesen":
+		s.Trigger, s.Tools = Trigger{}, nil // a Grundsatz runs nowhere
 	case terr != nil:
 		s.Refused = terr.Error()
 	case bad != "":
 		s.Refused = "allowed-tools: " + bad
+	case s.Wer == "werkstatt" && (tr.Takt || tr.Ereignis != ""):
+		s.Refused = fmt.Sprintf("trigger %q: eine Pflicht der Werkstatt läuft nach der Uhr, ein Cron-Ausdruck wie „0 10 * * 6“", s.Trigger.Pflicht)
+	case s.Wer == "werkstatt" && !slices.Contains(Lanes, s.Hand):
+		s.Refused = fmt.Sprintf("metadata.lane %q: %s", s.Hand, strings.Join(Lanes, " oder "))
+	case s.Wer == "werkstatt":
 	case !slices.Contains(tools, "note"):
 		s.Refused = "allowed-tools braucht laib_note: es begrenzt, was die Pflicht darf, und jede Sitzung endet mit einer Notiz"
 	case tr.Ereignis == "rot":

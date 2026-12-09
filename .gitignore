@@ -6,6 +6,7 @@
 /laib-haushalt
 /laib-updater
 /werkstatt/werkstatt-routinen
+/werkstatt/skills/
 /frage/frage
 /dist/
 *.test

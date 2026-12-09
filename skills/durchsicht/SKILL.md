@@ -3,6 +3,7 @@ name: durchsicht
 description: Jeden Morgen die Fehlerzeilen der Dienste nach Muster — wiederkehrende echte Fehler als Notiz oder Vorschlag, Rauschen nicht.
 compatibility: Laibs Operator (laib-operator) mit seinem run.py; allowed-tools begrenzt, was der Kern der Pflicht gewährt (geschnitten mit der Hand), die übrigen Regeln stehen im Skript (RULES).
 metadata:
+  wer: laib
   trigger: "30 6 * * *"
 allowed-tools: laib_status laib_logs laib_state laib_planned laib_wish laib_note
 ---

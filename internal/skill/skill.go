@@ -39,6 +39,7 @@ type Skill struct {
 	// (ADR 0039 §6)
 	Kind   string `yaml:"-" json:"kind"`
 	Source string `yaml:"-" json:"source"` // laib: shipped with Laib | box: the state repo's (ADR 0039 §7)
+	Wer    string `yaml:"-" json:"wer"`    // who runs it: laib | werkstatt | lesen (ADR 0039, Addendum 3)
 	// Format: "pflicht" for a SKILL.md (ADR 0039) — the kernel reads its
 	// name, metadata.trigger and allowed-tools (its Tools, which narrow the
 	// hand's verbs), the body is the prompt; "" for a skill.yml, the old way
@@ -100,8 +101,11 @@ var (
 	weeklyRe = regexp.MustCompile(`^(Mo|Di|Mi|Do|Fr|Sa|So) ([01][0-9]|2[0-3]):[0-5][0-9]$`)
 )
 
-// Load reads the built-in skills and the state repo's skills/<name>/skill.yml;
-// a state folder with a built-in's name replaces it. A file that does not
+// Load is the one loader of every skill (ADR 0039, Addendum 3): the
+// built-in folders (laib's skills/) and the state repo's skills/<name>/,
+// whoever runs them (metadata.wer: laib, werkstatt, lesen); a state folder
+// with a built-in's name replaces it. Laib's own (wer laib, and a
+// skill.yml) are the Operator's; SkillsFor hands it only those. A file that does not
 // parse is a refused skill, never an error for the box; so is a state
 // folder with a script (only the image brings one) and a file the old way,
 // skills/<name>.yml, which says where it goes now.
@@ -153,6 +157,16 @@ func Load(builtin fs.FS, stateDir string) []Skill {
 	out := make([]Skill, 0, len(byName))
 	for _, s := range byName {
 		s.Kind, s.Body = "pflicht", s.Prompt
+		switch {
+		case s.Format == "":
+			s.Wer = "laib" // a skill.yml is the Operator's
+		case s.Wer == "lesen":
+			s.Kind, s.Status = "grundsatz", "read"
+		case s.Wer == "werkstatt" && s.Refused != "":
+			s.Status = "refused"
+		case s.Wer == "werkstatt":
+			s.Status = "active" // werkstatt-routinen runs it; policy.yml's switches are the Operator's
+		}
 		out = append(out, s)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })

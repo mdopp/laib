@@ -1,6 +1,8 @@
 ---
 name: a-probe-that-cannot-fail-is-not-a-check
 description: "A probe that cannot fail is not a check. You are writing a health check, a test, a probe or any automated check that will report green or red — or you are about to trust one that reported green. Also when a check has been green for a long time."
+metadata:
+  wer: lesen
 ---
 
 # Green means nothing until the check has failed on purpose

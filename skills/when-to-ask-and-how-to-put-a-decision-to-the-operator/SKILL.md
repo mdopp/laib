@@ -1,6 +1,8 @@
 ---
 name: when-to-ask-and-how-to-put-a-decision-to-the-operator
 description: "When to ask the operator, and how to put a decision to them. You need something from the operator — a decision, a review, a device test, a piece of manual work, or an approval — or you are wondering whether you need one. Also before you end a turn, and before you write a closing summary."
+metadata:
+  wer: lesen
 ---
 
 # Decide what is reversible and defensible; ask when the answer changes what gets built

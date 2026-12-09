@@ -1,6 +1,8 @@
 ---
 name: fuehre-mich
 description: "Guide the owner through a set of decisions one question at a time, interview style („führ mich“), instead of handing him a long text to read. Use it whenever several things wait for his yes or no: the card „Wissen“ (proposed lines), a „Bearbeiten“ card (a skill or the knowledge reworded), a talk about the Inbox, or any list of choices you were about to post at once."
+metadata:
+  wer: lesen
 ---
 
 # Guide him, one question at a time

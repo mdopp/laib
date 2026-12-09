@@ -1,45 +1,24 @@
 package skill
 
 import (
-	"bytes"
 	"fmt"
-	"io/fs"
-	"path"
 	"strings"
 	"time"
 
 	"github.com/mdopp/laib/trigger"
-	"gopkg.in/yaml.v3"
 )
 
 // What laib skill list shows Homes besides each skill's verdict (ADR 0039
 // §6): its kind, its text, its time in words and its last and next run. A
-// guide skill of the Werkstatt (grundsatz) and the Werkstatt's knowledge
-// (wissen) are listed beside the Pflichten, read only: no trigger, no hand,
-// nothing the Operator runs.
+// Pflicht is the Operator's (wer laib) or the Werkstatt's (wer werkstatt,
+// its hand the lane that works its card); a Grundsatz (wer lesen) and the
+// Werkstatt's knowledge (wissen) are listed beside them, read only: no
+// trigger, no hand, nothing anyone runs.
 
 // Run is a skill's last run as the Operator reported it.
 type Run struct {
 	At     time.Time `json:"at"`
 	Result string    `json:"result"`
-}
-
-// Guide reads the Werkstatt's guide skills Laib ships (werkstatt/guide).
-func Guide(fsys fs.FS) []Skill {
-	var out []Skill
-	files, _ := fs.Glob(fsys, "skills/*/SKILL.md")
-	for _, f := range files {
-		b, err := fs.ReadFile(fsys, f)
-		rest, ok := bytes.CutPrefix(b, []byte("---\n"))
-		head, body, ok2 := bytes.Cut(rest, []byte("\n---\n"))
-		var fm frontmatter
-		if err != nil || !ok || !ok2 || yaml.Unmarshal(head, &fm) != nil {
-			continue
-		}
-		out = append(out, Skill{Name: path.Base(path.Dir(f)), Kind: "grundsatz", Source: "laib", Status: "read",
-			Description: strings.TrimSpace(fm.Description), Body: strings.TrimSpace(string(body))})
-	}
-	return out
 }
 
 // Wissen is the Werkstatt's knowledge as one read-only entry.

@@ -13,7 +13,7 @@ func md(name, trigger, extra string) string {
 	if !strings.Contains(extra, "allowed-tools") {
 		extra += "allowed-tools: laib_note laib_propose\n"
 	}
-	return "---\nname: " + name + "\ndescription: Eine Pflicht zum Prüfen.\nmetadata:\n  trigger: \"" + trigger + "\"\n" + extra + "---\nTu das.\n"
+	return "---\nname: " + name + "\ndescription: Eine Pflicht zum Prüfen.\nmetadata:\n  wer: laib\n  trigger: \"" + trigger + "\"\n" + extra + "---\nTu das.\n"
 }
 
 // ADR 0039: a Pflicht is a folder with a SKILL.md; the kernel reads its name
@@ -31,9 +31,9 @@ func TestAPflichtIsASkillMDAndLaibReadsItsTrigger(t *testing.T) {
 		"doppelt/SKILL.md":     {Data: []byte(md("doppelt", "0 10 * * 6", ""))},
 		"doppelt/skill.yml":    {Data: []byte("description: x\ntrigger: {every: 10m}\ntools: [note]\noutput: note\nprompt: p\n")},
 		"ohne/SKILL.md":        {Data: []byte(md("ohne", "", ""))},
-		"leer/SKILL.md":        {Data: []byte("---\nname: leer\ndescription: x\nmetadata: {trigger: takt}\nallowed-tools: laib_note\n---\n")},
+		"leer/SKILL.md":        {Data: []byte("---\nname: leer\ndescription: x\nmetadata: {wer: laib, trigger: takt}\nallowed-tools: laib_note\n---\n")},
 		"ohnenotiz/SKILL.md":   {Data: []byte(md("ohnenotiz", "takt", "allowed-tools: laib_propose\n"))},
-		"keintool/SKILL.md":    {Data: []byte("---\nname: keintool\ndescription: x\nmetadata: {trigger: takt}\n---\nTu das.\n")},
+		"keintool/SKILL.md":    {Data: []byte("---\nname: keintool\ndescription: x\nmetadata: {wer: laib, trigger: takt}\n---\nTu das.\n")},
 		"freigabe/SKILL.md":    {Data: []byte(md("freigabe", "takt", "allowed-tools: laib_note laib_approve\n"))},
 		"fremdtool/SKILL.md":   {Data: []byte(md("fremdtool", "takt", "allowed-tools: laib_note Bash\n"))},
 	}

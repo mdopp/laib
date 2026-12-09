@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# werkstatt-skills (#394): the guide's skills, where pi and Claude Code look.
-# The skills are /opt/werkstatt/guide/skills in the image, one source,
+# werkstatt-skills (#394): every skill, where pi and Claude Code look.
+# The skills are laib's skills/, /opt/werkstatt/skills in the image (ADR 0039,
+# Addendum 3: the Operator's, the Werkstatt's and the Grundsätze), one source,
 # rebuilt on every push to main and auto-updated on the box: no timer, no
 # copy that ages. At every start this links them, so a newer image's set is
 # what the agents see:
@@ -10,7 +11,7 @@
 # A link into the folder whose skill is gone is removed; a person's own
 # skills are never touched. Safe to repeat.
 set -euo pipefail
-SRC="${WERKSTATT_SKILLS:-/opt/werkstatt/guide/skills}"
+SRC="${WERKSTATT_SKILLS:-/opt/werkstatt/skills}"
 for agent in "$HOME/.pi/agent" "$HOME/.pi/web"; do
   mkdir -p "$agent/skills"
   ln -sfn "$SRC" "$agent/skills/laib"

@@ -1,6 +1,8 @@
 ---
 name: does-this-gate-separate-by-place-or-by-effect
 description: "Does this gate separate by place or by effect?. You are defining, auditing or debugging a gate — a review requirement, a human approval, a permission scope, a release barrier. Also when a gate has never once fired and you assumed that meant nothing dangerous happened."
+metadata:
+  wer: lesen
 ---
 
 # A gate keyed on place decides differently for identical work

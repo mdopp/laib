@@ -3,6 +3,7 @@ package mcp
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -19,7 +20,6 @@ import (
 	"github.com/mdopp/laib/internal/skill"
 	"github.com/mdopp/laib/internal/state"
 	"github.com/mdopp/laib/skills"
-	"github.com/mdopp/laib/werkstatt/guide"
 )
 
 // The Operator's skills (ADR 0023): the kernel holds the registry and
@@ -48,7 +48,13 @@ func SkillsFor(env *cli.Env, st *state.State, hand string) []skill.Skill {
 		return ""
 	}
 	handOf := func(name string) string { return policy.SkillHand(st.Policy, name) }
-	return skill.Grant(skill.Load(skills.FS, env.Paths.State), st.Policy.Skills, handOf, func(h, v string) string {
+	var ops []skill.Skill
+	for _, s := range skill.Load(skills.FS, env.Paths.State) {
+		if s.Wer == "laib" {
+			ops = append(ops, s)
+		}
+	}
+	return skill.Grant(ops, st.Policy.Skills, handOf, func(h, v string) string {
 		if why := one(h, v); why != "" || h == hand {
 			return why
 		}
@@ -148,8 +154,10 @@ func Skill(ctx context.Context, env *cli.Env, args []string) int {
 var Runs = func() map[string]skill.Run { return nil }
 
 // listed is laib skill list for Homes' Skills area (ADR 0039 §6): the
-// Pflichten with their time in words and their last and next run, then the
-// Werkstatt's guide skills Laib ships and its knowledge, read only. The
+// Operator's Pflichten with their time in words and their last and next
+// run; with a Werkstatt on the box its Pflichten (wer werkstatt), their
+// last run as werkstatt-routinen keeps it; the Grundsätze (wer lesen) and
+// the Werkstatt's knowledge, read only. The
 // Operator (ops) reads the list every minute and needs none of that: it
 // gets the Pflichten alone and /ready is not asked for its own runs.
 func listed(env *cli.Env, st *state.State, sks []skill.Skill) []skill.Skill {
@@ -157,8 +165,16 @@ func listed(env *cli.Env, st *state.State, sks []skill.Skill) []skill.Skill {
 		return sks
 	}
 	tick, _ := time.ParseDuration(st.Box.Operator.Tick)
-	skill.Times(sks, time.Now(), cmp.Or(tick, 10*time.Minute), cmp.Or(st.Box.Operator.ReportAt, "07:00"), Runs())
-	sks = append(sks, skill.Guide(guide.Skills)...)
+	tick, reportAt := cmp.Or(tick, 10*time.Minute), cmp.Or(st.Box.Operator.ReportAt, "07:00")
+	skill.Times(sks, time.Now(), tick, reportAt, Runs())
+	var more []skill.Skill
+	for _, s := range skill.Load(skills.FS, env.Paths.State) {
+		if s.Wer == "lesen" || s.Wer == "werkstatt" && st.Services["werkstatt"] != nil {
+			more = append(more, s)
+		}
+	}
+	skill.Times(more, time.Now(), tick, reportAt, werkstattRuns(st))
+	sks = append(sks, more...)
 	if text := wissen(env, st); text != "" {
 		sks = append(sks, skill.Wissen(text))
 	}
@@ -166,31 +182,54 @@ func listed(env *cli.Env, st *state.State, sks []skill.Skill) []skill.Skill {
 }
 
 // wissen is the Werkstatt's knowledge (laib#1347), WISSEN.md in its
-// declared data path …/werkstatt/wissen, read inside that folder as laib
-// read reads (os.Root), at most 1 MiB, the box's secrets scrubbed; "" when
-// the box has no Werkstatt or no knowledge yet.
+// declared data path …/werkstatt/wissen, the box's secrets scrubbed; ""
+// when the box has no Werkstatt or no knowledge yet.
 func wissen(env *cli.Env, st *state.State) string {
-	svc := st.Services["werkstatt"]
-	if svc == nil {
+	b := werkstattFile(st, "wissen", "WISSEN.md")
+	if len(b) == 0 {
 		return ""
 	}
+	sec, _ := secrets.Load(env.Paths.Secrets, env.Paths.Key)
+	return journal.Scrub(string(b), sec)
+}
+
+// werkstattRuns is each Werkstatt Pflicht's last run as werkstatt-routinen
+// keeps it, routinen.json in dev's home (its first sight of a skill starts
+// the clock there too); nil when Laib cannot read it.
+func werkstattRuns(st *state.State) map[string]skill.Run {
+	var last map[string]time.Time
+	json.Unmarshal(werkstattFile(st, "home", ".local/state/werkstatt/routinen.json"), &last)
+	runs := map[string]skill.Run{}
+	for name, at := range last {
+		runs[name] = skill.Run{At: at}
+	}
+	return runs
+}
+
+// werkstattFile is one file in the Werkstatt's declared data path named
+// dir, read inside that folder as laib read reads (os.Root), at most 1 MiB;
+// nil when the box has no Werkstatt or the file is not there.
+func werkstattFile(st *state.State, dir, name string) []byte {
+	svc := st.Services["werkstatt"]
+	if svc == nil {
+		return nil
+	}
 	for _, p := range state.DataPaths(st, svc) {
-		if filepath.Base(p) != "wissen" {
+		if filepath.Base(p) != dir {
 			continue
 		}
 		root, err := os.OpenRoot(p)
 		if err != nil {
-			return ""
+			return nil
 		}
 		defer root.Close()
-		f, err := root.Open("WISSEN.md")
+		f, err := root.Open(name)
 		if err != nil {
-			return ""
+			return nil
 		}
 		defer f.Close()
 		b, _ := io.ReadAll(io.LimitReader(f, 1<<20))
-		sec, _ := secrets.Load(env.Paths.Secrets, env.Paths.Key)
-		return journal.Scrub(string(b), sec)
+		return b
 	}
-	return ""
+	return nil
 }

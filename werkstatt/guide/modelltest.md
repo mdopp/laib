@@ -5,7 +5,7 @@ The box's local models, tested the same way any time and compared (owner
 jederzeit mit anderen Modellen wiederholen können und die Ergebnisse
 verglichen werden können.“). It lives in the Werkstatt, not in Laib, and
 changes nothing on the box. To bring in a new model, follow the skill
-`modell-pruefen` (`guide/skills/modell-pruefen/`): it finds the quant that
+`modell-pruefen` (laib `skills/modell-pruefen/`): it finds the quant that
 fits, stops for the owner's yes on the preset, runs these tests and writes
 the report.
 

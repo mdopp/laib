@@ -1,6 +1,8 @@
 ---
 name: a-deployment-is-not-done-until-you-looked
 description: "A deployment is not done until you looked. You are about to report a service as deployed, live, or working — or you just ran install/deploy/update and want to know what still has to be true before you say so. Read this before writing the summary, not after someone asks."
+metadata:
+  wer: lesen
 ---
 
 # A deployment is not done until you looked

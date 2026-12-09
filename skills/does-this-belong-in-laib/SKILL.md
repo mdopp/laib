@@ -1,6 +1,8 @@
 ---
 name: does-this-belong-in-laib
 description: "Does this belong in Laib? You are reviewing a Laib diff, a release or the whole kernel for functions that do not belong on the box's control plane — a new MCP tool or verb, a hand's verb list, a kernel part that runs a program or a container, opens a connection, reads another service's files — or a card on the Auftragsbrett asks for this audit. Also before you add any such thing to Laib yourself."
+metadata:
+  wer: lesen
 ---
 
 # Every function in Laib is a risk, every connection one more

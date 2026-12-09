@@ -17,6 +17,7 @@ trap cleanup EXIT
 fail() { echo "FAIL: $*" >&2; echo "--- what reached the fake:" >&2; cat "$WORK/log.jsonl" >&2 || true; exit 1; }
 
 [ -n "${WERKSTATT_IMAGE:-}" ] || (cd "$ROOT" && CGO_ENABLED=0 go build -o werkstatt/werkstatt-routinen ./werkstatt/routinen)   # the routines' runner the image copies (ADR 0039 §5)
+[ -n "${WERKSTATT_IMAGE:-}" ] || { rm -rf "$ROOT/werkstatt/skills" && cp -r "$ROOT/skills" "$ROOT/werkstatt/skills"; }   # every skill the image carries (ADR 0039, Addendum 3)
 [ -n "${WERKSTATT_IMAGE:-}" ] || podman build -q -t "$IMG" "$ROOT/werkstatt" >/dev/null
 
 # the lease (lease/: POST/GET/DELETE /api/model-lease, the key as bearer)

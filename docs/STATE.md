@@ -17,8 +17,8 @@ services/
     .template/        the template's files as the last add or update copied them in (#511)
     rendered/         written only by laib: the files as they are on the box
 skills/<name>/skill.yml  an Operator skill added or replaced on this box (ADR 0023, #839)
-skills/<name>/SKILL.md   or a Pflicht in the Agent Skills form, its time in metadata.trigger (ADR 0039)
-routinen/<name>/SKILL.md a Werkstatt routine: at its time one card on the Auftragsbrett (ADR 0039 §5)
+skills/<name>/SKILL.md   or a skill in the Agent Skills form, metadata.wer who runs it: laib (a Pflicht), werkstatt
+                         (a routine: at its time one card on the Auftragsbrett) or lesen (ADR 0039 §5, §8)
 wishes/<time>.md      an Operator's wish, added by its proposal; approving it files the intake issue (#270)
                       and its status under a `---` trailer (status: offen|erledigt|verworfen, grund, am, von),
                       kept by `laib wish status`, one commit each; no trailer is offen (#978)
@@ -372,20 +372,23 @@ When a release changes that shipped skill, `laib updates --run` files one
 card whose diff is the shipped version the box overrode → the new one; its
 approval records the new one as seen, the box's version stays (Ablauf L-151).
 
-## routinen/<name>/SKILL.md (optional) — a Werkstatt routine (ADR 0039 §5)
+## skills/<name>/SKILL.md with wer: werkstatt (optional) — a Werkstatt routine (ADR 0039 §5, §8)
 
 A routine the owner gives the Werkstatt: at its time it lays one card on
 the Auftragsbrett, the card's title the `description`, its text the body.
 The same Agent Skills form and the same parser of the time as a Pflicht's
-(the leaf `trigger/`), but only a cron time (`takt` and events are the
-Operator's), and one more `metadata` key, `lane` (`claude`, the default, or
-`qwen`):
+(the leaf `trigger/`), `metadata.wer: werkstatt`, only a cron time (`takt`
+and events are the Operator's), and one more `metadata` key, `lane`
+(`claude`, the default, or `qwen`). It is proposed without a hand. A
+`routinen/` folder of an older box is moved here once at start
+(`skill.Umzug`):
 
 ```yaml
 ---
 name: gartenblick
 description: Wochenblick auf den Garten
 metadata:
+  wer: werkstatt
   trigger: "0 10 * * 6"     # Saturdays 10:00 on the box's clock, at most every 10 minutes
   lane: claude
 ---
@@ -395,7 +398,7 @@ Schau, was im Garten diese Woche ansteht, und schreib es auf die Karte.
 Laib does not run it: it only keeps the file. Adding or changing one is class
 `human` in the review, and the card names its time like a Pflicht's („gibt
 der Werkstatt die Routine gartenblick, Zeit „0 10 * * 6““, L-112). The
-Werkstatt reads the folder with `laib state` on every pass of its
+Werkstatt reads `skills/` with `laib state` on every pass of its
 five-minute loop (`werkstatt-routinen`, `templates/werkstatt/README.md`),
 lays the card when the time has come since the routine's last run (one per
 slot, by an idempotency key), and keeps each routine's last run in its own
