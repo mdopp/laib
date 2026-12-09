@@ -852,6 +852,8 @@ class Routing:
         self.wahl, self.weiter, self.kind, self.signal, self.datei, self.fort = None, None, None, {}, "", None
         # a model test's route: each tier's thinking, and the fast model's calibration at its end (ADR 0040 §6)
         self.rahmen_test = r if self.aus_rahmen else {}
+        # every model test card ends with the same self-assessment, routed or not (laib#1509); the frame says it
+        self.kalibrieren = r.get("kalibrieren") is True
 
     def einteilen(self, frag=None):
         """a card that names no model: its first tier by its kind, the setting's or a model test's route alike (a
@@ -894,12 +896,16 @@ class Routing:
         return json.dumps(r)
 
     def messen(self, model, ws, brief, env):
-        """a model test's route at the end of a run on its first tier: the fast model asked how sure it is, and its
-        folder kept for the hidden checks (before a hop, while its model is still on the GPU); {} otherwise"""
-        if not self.rahmen_test.get("kalibrieren") or self.route is None or model != self.route.leiter[0] or not ws:
+        """a model test's card at the end of its run: the model asked how sure it is and whether someone else should
+        do it (laib#1509), while it is still on the GPU. On a route only its first tier, whose folder is kept for the
+        hidden checks too (before a hop); {} otherwise"""
+        if not self.kalibrieren or not ws:
+            return {}
+        if self.aus_rahmen and model != self.route.leiter[0]:
             return {}
         k = self.R.kalibrieren(brief, ws, env.get("MODEL_URL") or "", env.get("MODEL_KEY") or "", model)
-        k["stand"] = self.R.stand_sichern(ws)
+        if self.aus_rahmen:
+            k["stand"] = self.R.stand_sichern(ws)
         return {"kalibrierung": k}
 
     def wache(self, ws):

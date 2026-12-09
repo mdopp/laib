@@ -193,10 +193,11 @@ class Brett:
         """what the arbeiter renders for this card's worker (werkstatt-brett rahmen_lesen), or the Claude lane
         reads (claudelane.py rahmen: aufwand and web). The web is always named (laib#1400): both lanes take a
         model test's card without it as web off, so it is said either way"""
-        r: dict = {"web": self.web}
+        # every card ends with the model's self-assessment, on both lanes (laib#1509): how sure, would it hand
+        # the card on, why; on a route the fast model's, with its folder kept (ADR 0040 §6)
+        r: dict = {"web": self.web, "kalibrieren": True}
         if self.route:   # the arbeiter routes and escalates this card along it, while the setting is off too
             r["route"] = self.route
-            r["kalibrieren"] = True   # the fast model's confidence at its end, and its folder kept (ADR 0040 §6)
             if self.stufen:
                 r["stufen"] = self.stufen
         if self.skill and self.skill["wie"] == "aus":
@@ -476,6 +477,12 @@ def bewerten_lauf(brett: Brett, status: str, d: dict, ws: Path) -> dict:
         rec["blick_in_loesung"] = s["blick"]
     if route:
         rec.update(route_lauf(route, runs))
+    elif isinstance(meta.get("kalibrierung"), dict):   # the model's own look at what it handed in (laib#1509)
+        rec["kalibrierung"] = meta["kalibrierung"]
+        frage_s = meta["kalibrierung"].get("s")
+        # the Claude lane asks before it ends the run: its seconds are not the model's work (the lane qwen asks after)
+        if brett.spur == CLAUDE and isinstance(rec["zeit_s"], (int, float)) and isinstance(frage_s, (int, float)):
+            rec["zeit_s"] = max(0, rec["zeit_s"] - frage_s)
     return rec
 
 

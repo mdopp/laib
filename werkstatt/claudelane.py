@@ -573,6 +573,51 @@ def rahmen_web(cfg: dict, workspace: str) -> bool:
     return True if r is None else r.get("web") is True
 
 
+def rahmen_kalibrieren(cfg: dict, workspace: str) -> bool:
+    """Does this model test card end with the self-assessment (laib#1509)? Only when its frame says so."""
+    return (rahmen(cfg, workspace) or {}).get("kalibrieren") is True
+
+
+def _route_modul():
+    """brett_route.py beside this file: the question the lane qwen asks, word for word (laib#1509)"""
+    spec = importlib.util.spec_from_file_location("brett_route", os.path.join(os.path.dirname(os.path.realpath(__file__)), "brett_route.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+KALIBRIER_S = 120   # Claude Code's start included; the lane qwen's question has 60 s on a loaded model
+
+
+def kalibrieren(cfg: dict, card: str, brief: str, workspace: str, model: str | None, run=subprocess.run,
+                clock=time.monotonic) -> dict:
+    """The model test's self-assessment at the end of a Claude card, as the lane qwen asks it (brett_route
+    kalibrier_text): a fresh look of the same model at the brief, the folder's files and the visible check, one
+    turn, no tools, no session kept, run in an empty folder: it reads, it writes nothing, so the score stays
+    the folder's. {sicher, weitergeben, grund, s, pruefung} or {unbekannt: why}."""
+    t0 = clock()
+    try:
+        R = _route_modul()
+        frage, pruefung = R.kalibrier_text(brief, workspace)
+    except Exception as e:   # noqa: BLE001 — the card is scored without it
+        return {"unbekannt": f"die Frage ließ sich nicht stellen ({type(e).__name__})", "s": 0.0}
+    argv = [cfg["claude"], "-p", "--output-format", "json", "--tools", "", "--no-session-persistence",
+            "--strict-mcp-config", "--effort", "low"]
+    if MODELLE.get(model or ""):
+        argv += ["--model", MODELLE[model]]
+    with tempfile.TemporaryDirectory(prefix="claudelane-frage-") as leer:
+        try:
+            p = run(argv, input=frage, cwd=leer, env=claude_env(cfg, card), capture_output=True, text=True,
+                    timeout=KALIBRIER_S)
+            wort = (json.loads(p.stdout or "{}") or {}).get("result") if p.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError, ValueError, AttributeError) as e:
+            return {"unbekannt": f"Claude antwortete nicht ({type(e).__name__})", "s": round(clock() - t0, 1)}
+    s = round(clock() - t0, 1)
+    if not isinstance(wort, str):
+        return {"unbekannt": f"Claude antwortete nicht (Code {p.returncode})", "s": s}
+    return R.kalibrier_antwort(wort, pruefung, s)
+
+
 def kontext(result: dict | None, compacted: str | None) -> dict:
     """Tokens in the window at the run's last model call, the window, the compaction."""
     usage = (result or {}).get("usage") or {}
@@ -825,6 +870,8 @@ def work(cfg: dict, task: dict) -> str:
             effort, is_probe(show.get("task")), web)
     meta = {"kontext": kontext(result, compacted), "sitzung": session, "arbeiter": LANE, "modell": answered or None,
             "verbrauch": verbrauch(result), "aufwand": effort, "web": web}
+    if rahmen_kalibrieren(cfg, workspace) and still_mine(cfg, card, run):   # a model test's card: how sure (laib#1509)
+        meta["kalibrierung"] = kalibrieren(cfg, card, (show.get("task") or {}).get("body") or "", workspace, model)
     if not still_mine(cfg, card, run):
         # „Anhalten“ (or Hermes took the run back): nothing to end; the session stays for the next „Los“
         set_run_metadata(cfg, card, run, dict(meta, ergebnis="angehalten"))

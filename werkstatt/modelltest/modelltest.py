@@ -584,19 +584,22 @@ def erste_richtig(t: dict, schnell: str | None = None) -> bool | None:
 
 
 def kalibrierung(rang: list[dict], suite: str) -> tuple[list[str], list[list[str]]] | None:
-    """per route run and signal, the four outcomes over its cards: handed up when wrong (good), handed up when right
-    (wasted), kept when wrong (missed), kept when right (good)"""
-    kopf, rows = ["Route", "Signal", "weiter, war falsch (gut)", "weiter, war richtig (verschwendet)",
+    """per run and signal, the four outcomes over its cards: handed up when wrong (good), handed up when right
+    (wasted), kept when wrong (missed), kept when right (good). A route's rows are its fast model's (the signals,
+    confidence, „würde weitergeben“); every other agentic run's are its model's own answer to the same question at
+    the end of each card (laib#1509): would it have handed the card on?"""
+    kopf, rows = ["Lauf", "Signal", "weiter, war falsch (gut)", "weiter, war richtig (verschwendet)",
                   "behalten, war falsch (verpasst)", "behalten, war richtig (gut)", "Karten"], []
+    kal = lambda t: t.get("kalibrierung") if isinstance(t.get("kalibrierung"), dict) and "sicher" in t["kalibrierung"] else None  # noqa: E731
     for z in rang:
-        if not z["lauf"].get("route"):
-            continue
-        schnell = z["lauf"]["route"][0]
+        route = z["lauf"].get("route")
+        schnell = route[0] if route else None
         ts = [t for t in z["lauf"]["aufgaben"] if t["suite"] == suite and erste_richtig(t, schnell) is not None]
-        kal = lambda t: t.get("kalibrierung") if isinstance(t.get("kalibrierung"), dict) and "sicher" in t["kalibrierung"] else None  # noqa: E731
-        for name, signal in (("die Signale (weitergereicht)", lambda t: bool(t.get("hops"))),
-                             (f"Selbstvertrauen unter {SCHWELLE}", lambda t: kal(t)["sicher"] < SCHWELLE if kal(t) else None),
-                             ("„würde weitergeben“", lambda t: kal(t)["weitergeben"] if kal(t) else None)):
+        if not route and not any(kal(t) for t in ts):
+            continue
+        signale = [("die Signale (weitergereicht)", lambda t: bool(t.get("hops")))] if route else []
+        for name, signal in signale + [(f"Selbstvertrauen unter {SCHWELLE}", lambda t: kal(t)["sicher"] < SCHWELLE if kal(t) else None),
+                                       ("„würde weitergeben“", lambda t: kal(t)["weitergeben"] if kal(t) else None)]:
             fall = [(signal(t), erste_richtig(t, schnell)) for t in ts]
             fall = [(w, r) for w, r in fall if w is not None]
             zahl = lambda w, r: str(sum(1 for f in fall if f == (w, r)))  # noqa: E731
@@ -627,12 +630,13 @@ def wechselkosten(rang: list[dict], suite: str) -> tuple[list[str], list[list[st
 
 
 KALIBRIER_ERKLAERUNG = (
-    "Merkt das schnelle Modell selbst, dass es Hilfe braucht? „Falsch“ und „richtig“ sind die verdeckten Prüfungen seiner "
+    "Merkt ein Modell selbst, dass es Hilfe braucht? „Falsch“ und „richtig“ sind die verdeckten Prüfungen seiner "
     "eigenen Lösung, so wie es die Karte abgab oder weiterreichte (eine Lösung zählt richtig nur mit vollen Punkten). Am Ende "
-    "seines Laufs fragt der Modelltest es einmal, ohne dass der Besitzer es sieht: „Wie sicher bist du, dass die Lösung "
-    "stimmt (0–100)? Würdest du sie weitergeben?“ – mit dem Auftrag, seinen Dateien und dem Stand der sichtbaren Prüfung, "
-    "nicht der ganzen Sitzung. Die erste Zeile sind die Signale, die heute weiterreichen; die anderen zeigen, was "
-    "Selbstvertrauen als Signal täte. Karten ohne Antwort auf die Frage oder ohne Bewertung zählen dort nicht.")
+    "jeder Karte fragt der Modelltest das Modell einmal, ohne dass der Besitzer es sieht: „Wie sicher bist du, dass die Lösung "
+    "stimmt (0–100)? Würdest du sie weitergeben?“ und warum – mit dem Auftrag, seinen Dateien und dem Stand der sichtbaren "
+    "Prüfung, nicht der ganzen Sitzung; die Punkte ändert das nicht. Bei einer Route ist es das schnelle Modell, und die "
+    "erste Zeile sind die Signale, die heute weiterreichen; die anderen zeigen, was Selbstvertrauen als Signal täte. Karten "
+    "ohne Antwort auf die Frage oder ohne Bewertung zählen dort nicht.")
 WECHSEL_ERKLAERUNG = (
     "Was ein Wechsel kostet: Warten (die Grafikkarte noch beim Lauf davor, mit der Frage an das schnelle Modell), Laden "
     "(vom Auftrag an llama bis das stärkere Modell bereit ist: das schnelle entladen, das stärkere laden) und Einlesen (die "
@@ -1089,7 +1093,7 @@ def vergleich(suite: str, say=print) -> str:
             teil += [f"### {s}: je Aufgabe", md(mk, mr)]
             hteil += [f"<h3>{html.escape(s)}: je Aufgabe</h3>", htm(mk, mr)]
             for titel, erkl, tab in (("Punkte · Minuten · Hops je Aufgabe", ROUTE_ERKLAERUNG, routen(s, rang)),
-                                     ("Merkt das schnelle Modell es selbst?", KALIBRIER_ERKLAERUNG, kalibrierung(rang, s)),
+                                     ("Merkt das Modell es selbst?", KALIBRIER_ERKLAERUNG, kalibrierung(rang, s)),
                                      ("Was ein Wechsel kostet", WECHSEL_ERKLAERUNG, wechselkosten(rang, s))):
                 if tab:
                     teil += [f"### {s}: {titel}", erkl, md(*tab)]

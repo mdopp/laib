@@ -925,11 +925,11 @@ class AgentClaude(Base):
         self.answered = {"claude-opus": "claude-opus-5-5"}
         alt = self.run_claude("claude-opus")                              # a lane that reports no usage (before this)
         self.assertNotIn("tokens", alt["aufgaben"][0])
-        self.assertEqual(self.rahmen[-1], {"web": True})                  # no level: the frame says only the web (on)
+        self.assertEqual(self.rahmen[-1], {"web": True, "kalibrieren": True})                  # no level: the frame says only the web (on)
         self.meta = {"verbrauch": {"prompt": 40000, "antwort": 3000, "denken": 2000, "cache": 30000, "zuege": 6,
                                    "kosten_usd": 0.4}, "aufwand": "high"}
         erg = mt.lauf({}, "claude-opus", ["basis"], "hoch", say=self.out.append, sleep=lambda s: None, n=1, modus="agent")
-        self.assertEqual(self.rahmen[-1], {"web": True, "aufwand": "high"})   # the lane's --effort, beside the folder
+        self.assertEqual(self.rahmen[-1], {"web": True, "kalibrieren": True, "aufwand": "high"})   # the lane's --effort, beside the folder
         self.assertEqual((erg["denken"], erg["aufwand"], erg["denkbudget"]), ("hoch", "high", None))
         t = erg["aufgaben"][0]
         self.assertEqual((t["tokens"], t["zuege"], t["aufwand"]), (
@@ -953,7 +953,7 @@ class AgentClaude(Base):
         # only measures again as before, and a run without the setting (every run before) is aus: its own row and column
         self.answered = {"claude": "claude-standard-1"}
         an = self.run_claude("claude")
-        self.assertEqual((an["web"], self.rahmen[-1]), ("an", {"web": True}))
+        self.assertEqual((an["web"], self.rahmen[-1]), ("an", {"web": True, "kalibrieren": True}))
         self.assertTrue(an["id"].endswith("-web"))
         self.assertEqual(len(self.gesucht), 1, "the box's search was not asked before the run")
         t = an["aufgaben"][0]
@@ -961,7 +961,7 @@ class AgentClaude(Base):
         self.assertNotIn("hinweis", t)
         self.assertIsNone(t.get("fehler"))
         aus = mt.lauf({}, "claude", ["basis"], None, say=self.out.append, sleep=lambda s: None, n=1, modus="agent", web="aus")
-        self.assertEqual((aus["web"], self.rahmen[-1], len(self.gesucht)), ("aus", {"web": False}, 1))
+        self.assertEqual((aus["web"], self.rahmen[-1], len(self.gesucht)), ("aus", {"web": False, "kalibrieren": True}, 1))
         self.assertFalse(aus["id"].endswith("-web"))
         self.assertIsNone(aus["aufgaben"][0].get("fehler"))
         self.meta = {"web": None}            # a lane that does not say: the web of the card is not established
@@ -1185,10 +1185,42 @@ class Route(Base):
         self.assertIn("| 1 | 1 | 1 | 1 | 4 |", zeilen["die Signale (weitergereicht)"])
         self.assertIn("| 2 | 0 | 0 | 2 | 4 |", zeilen["Selbstvertrauen unter 70"])
         self.assertIn("| 2 | 0 | 0 | 2 | 4 |", zeilen["„würde weitergeben“"])
-        self.assertIn("Merkt das schnelle Modell es selbst?", text)
+        self.assertIn("Merkt das Modell es selbst?", text)
         self.assertIn("### basis: Was ein Wechsel kostet", text)
         self.assertRegex(text, r"\| pal \(1\) \| bonsai-27b → qwen4-q3 \| stillstand \| 8.0 \| 31.5 \| – \| – \|")
         self.assertRegex(text, r"\| Summe \| +\| 2 Wechsel \| +\| 10.0 \| 60.0 \| – \| – \|")
+
+    def test_every_card_of_a_single_model_ends_with_the_self_assessment_and_it_never_changes_the_score(self):
+        # laib#1509 (owner 2026-12-09): per task how sure the model was and whether it wanted someone else to do it,
+        # on every agentic card, not only a route's; asked the same way, recorded per task, sent with the run
+        self.plan = [{"hop": False, "loesung": self.FALSCH, "kal": {"sicher": 60, "weitergeben": True, "grund": "Randfälle offen",
+                                                                   "s": 2.0, "pruefung": "grün"}},
+                     {"hop": False, "kal": {"sicher": 95, "weitergeben": False, "grund": "Prüfung grün", "s": 2.0}},
+                     {"hop": False}]   # a lane that did not answer: the card is scored all the same
+        erg = self.run_route("bonsai-27b", n=3)
+        self.assertTrue(all(r["kalibrieren"] for r in self.rahmen), "every card's frame asks for it")
+        self.assertNotIn("route", self.rahmen[-1])
+        ts = erg["aufgaben"]
+        self.assertEqual(ts[0]["kalibrierung"]["grund"], "Randfälle offen")
+        self.assertEqual((ts[1]["kalibrierung"]["sicher"], ts[1]["kalibrierung"]["weitergeben"]), (95, False))
+        self.assertNotIn("kalibrierung", ts[2])
+        self.assertLess(ts[0]["bewertung"]["punkte"], 1.0, "a model sure of a wrong answer still scores what it left")
+        self.assertEqual([t["bewertung"]["punkte"] for t in ts[1:]], [1.0, 1.0])
+        self.assertEqual(ts[0]["zeit_s"], 60, "the lane qwen asks after the run ended: not the card's time")
+        text = mt.vergleich("basis", say=self.out.append)
+        zeilen = {z.split("|")[2].strip(): z for z in text.splitlines() if z.startswith("| bonsai-27b (")}
+        self.assertNotIn("die Signale (weitergereicht)", zeilen, "a single model has no route's signals")
+        # weiter & falsch · weiter & richtig · behalten & falsch · behalten & richtig · Karten
+        self.assertIn("| 1 | 0 | 0 | 1 | 2 |", zeilen["„würde weitergeben“"])
+        self.assertIn("| 1 | 0 | 0 | 1 | 2 |", zeilen["Selbstvertrauen unter 70"])
+
+    def test_the_claude_lane_asks_before_it_ends_so_its_seconds_leave_the_card_time(self):
+        brett = mt.agent.Brett.__new__(mt.agent.Brett)
+        brett.route, brett.spur, brett.modell, brett.web, brett.aufwand, brett.denken = None, "claude", "claude-opus", False, None, None
+        d = {"task": {"status": "done"}, "runs": [{"started_at": 1000, "ended_at": 1300, "outcome": "completed", "metadata": {
+            "modell": "claude-opus-5", "web": False, "kalibrierung": {"sicher": 80, "weitergeben": False, "grund": "ok", "s": 12.5}}}]}
+        rec = mt.agent.bewerten_lauf(brett, "done", d, Path(tempfile.mkdtemp()))
+        self.assertEqual((rec["zeit_s"], rec["kalibrierung"]["sicher"]), (287.5, 80))
 
     def test_each_hard_task_gets_the_label_a_person_would_give_it(self):
         # what the arbeiter's rules say for each task of schwer on its own words (ADR 0040 §1, 2026-12-08)
