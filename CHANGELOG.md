@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.76.0](https://github.com/mdopp/laib/compare/v2.75.0...v2.76.0) (2026-12-09)
+
+
+### Features
+
+* **modelltest:** every agentic card ends with the model's self-assessment ([#1509](https://github.com/mdopp/laib/issues/1509)) ([#1519](https://github.com/mdopp/laib/issues/1519)) ([bf75e06](https://github.com/mdopp/laib/commit/bf75e0614bb75936c7f06abbd795cdee579e6aa7))
+
+
+### Bug Fixes
+
+* **registry:** a registry's app image is signed by its own repo's CI and checked against it ([#1520](https://github.com/mdopp/laib/issues/1520)) ([#1523](https://github.com/mdopp/laib/issues/1523)) ([924e742](https://github.com/mdopp/laib/commit/924e74203cf667445ca3996303dfd8a0900bd502))
+
 ## [2.75.0](https://github.com/mdopp/laib/compare/v2.74.0...v2.75.0) (2026-12-08)
 
 
