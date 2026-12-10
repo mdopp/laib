@@ -273,6 +273,19 @@ Laib's switches):
   the answer to the question above, which Home Assistant's own intents hear,
   since they asked it; the lights it named are on after „aus“, off after
   „an“.
+- **A light's colour by its name** (`HassLightSet`, owner 2026-12-10: „der
+  Speaker kann immer noch nicht Bambi schalten“): Whisper heard „Mache Bambi
+  weiß“ and „Bambi auf weißes Licht“ right; Home Assistant's German takes
+  „Bambi weiß“, „Bambi auf weiß“ and „Setze Bambi auf weiß“, but no „mach“
+  before a colour and no colour with an ending, so both went to Frage, which
+  never switches. Laib's sentences add a verb (mach, schalte, stell, setz,
+  dreh, färb), „auf“/„in“, the ending (weiße, weißes) and „Licht“, for a
+  colour (`{color}`) and a white (`{color_temperature_names}`: Warmweiß,
+  Kaltweiß, Tageslicht, Kerzenlicht), both Home Assistant's own lists, and
+  only for a light (`requires_context: domain light`, as its own colour
+  sentences). Checked by hand under hassil 3.13.1 and
+  home-assistant-intents 2026.12.1 (HA 2026.12.1); the test reads the
+  rendered sentences with those lists copied in.
 - **„Nein“, „Danke“, „Schon gut“** end the conversation silently
   (`HassNevermind`). „Stopp“ stays Home Assistant's: it pauses what plays
   in the satellite's room.

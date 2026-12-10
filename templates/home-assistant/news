@@ -1,6 +1,7 @@
 # What each change of this template brings the household, newest first: one
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
+„Mach Bambi weiß“, „Bambi auf weißes Licht“ und „Mach Bambi warmweiß“ stellen jetzt die Farbe des Lichts ein
 Das Aktivierungswort ist jetzt eine Einstellung der Box: „Okay Nabu“, „Hey Jarvis“ oder „Hey Mycroft“; bei einem Wechsel werden die Lautsprecher einmal umgestellt, ein selbst gewähltes Wort bleibt
 Das Aktivierungswort heißt jetzt „Okay Nabu“: ein Lautsprecher, der noch auf „Hey Mycroft“ hört, wird einmal umgestellt, ein selbst gewähltes Wort bleibt
 Nach jedem Update prüft Laib, ob alle Geräte in Home Assistant noch antworten; geht etwas nicht mehr, wie das Garagentor, nimmt es das Update selbst zurück und sucht die passende Version der Erweiterung

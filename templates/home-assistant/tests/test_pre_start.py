@@ -111,7 +111,8 @@ class PreStart(unittest.TestCase):
         self.assertTrue((self.c / ".laib-sentences-changed").exists(), "post-deploy reloads the sentences")
         doc = json.loads(text.split("\n", 1)[1])
         it = doc["intents"]
-        self.assertEqual(sorted(it), ["HassGetState", "HassNevermind", "HassToggle", "HassTurnOff", "HassTurnOn"], "Home Assistant's own intents only")
+        self.assertEqual(sorted(it), ["HassGetState", "HassLightSet", "HassNevermind", "HassToggle", "HassTurnOff", "HassTurnOn"],
+                         "Home Assistant's own intents only")
         self.assertFalse(list(self.c.glob("packages/laib_licht*")), "no intent_script: nothing of Laib's switches")
         room_off = it["HassTurnOff"]["data"][0]
         self.assertEqual((room_off["slots"], room_off["response"]), ({"domain": "light"}, "lights_area"))
@@ -130,6 +131,44 @@ class PreStart(unittest.TestCase):
         (self.c / ".laib-sentences-changed").unlink()
         self.run_hook()
         self.assertFalse((self.c / ".laib-sentences-changed").exists(), "a second run changes nothing")
+
+    # Ablauf L-81
+    def test_a_lights_colour_by_its_name(self):
+        """Owner 2026-12-10, „der Speaker kann immer noch nicht Bambi schalten“: Whisper heard „Mache Bambi weiß“ and „Bambi auf
+        weißes Licht“ right, Home Assistant's German missed both (it takes „Bambi weiß“, never „mach“ before a colour nor a
+        colour with an ending), and the miss went to Frage, which never switches (ADR 0015). Laib's sentences hand them to
+        Home Assistant's own HassLightSet, the intent that sets the light; its lists are Home Assistant's, here as
+        home-assistant-intents 2026.12.1 has them (HA 2026.12.1), and {name} carries the entity's domain as HA's does."""
+        p = self.run_hook()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        doc = json.loads((self.c / "custom_sentences/de/laib_licht.yaml").read_text().split("\n", 1)[1])
+        self.assertNotIn("lists", doc, "no list of Laib's own: the colours are Home Assistant's")
+        self.assertFalse(list(self.c.glob("packages/laib_licht*")), "no intent_script: Home Assistant's intent sets the light")
+        for d in doc["intents"]["HassLightSet"]["data"]:
+            self.assertEqual(d["requires_context"], {"domain": "light"}, "a light's name only, as Home Assistant's own colour sentences")
+        doc["lists"] = {
+            "name": {"values": [{"in": "Bambi", "out": "Bambi", "context": {"domain": "light"}},
+                                {"in": "Sofalicht", "out": "Sofalicht", "context": {"domain": "light"}},
+                                {"in": "Garagentor", "out": "Garagentor", "context": {"domain": "cover"}}]},
+            "area": {"values": [{"in": "Wohnzimmer", "out": "Wohnzimmer"}]},
+            "color": {"values": [{"in": "wei(ß|ss)", "out": "white"}, {"in": "rot", "out": "red"}, {"in": "blau", "out": "blue"}, {"in": "grün", "out": "green"}]},
+            "color_temperature_names": {"values": [{"in": "Kerze[nlicht]", "out": 1900}, {"in": "Warm[ ]wei(ss|ß)", "out": 2700},
+                                                   {"in": "kalt[ ]wei(ss|ß)", "out": 4000}, {"in": "Tageslicht", "out": 6500}]}}
+        for text, want in {"Mache Bambi weiß": {"color": "white"}, "Bambi auf weißes Licht": {"color": "white"},   # Whisper's, 2026-12-10
+                           "Mach Bambi weiß.": {"color": "white"}, "Schalte Bambi auf weiß": {"color": "white"}, "Mach das Bambi rot": {"color": "red"},
+                           "Bambi in Blau": {"color": "blue"}, "Stelle Bambi auf grünes Licht": {"color": "green"}, "Mach das Sofalicht weiß": {"color": "white"},
+                           "Mach Bambi warmweiß": {"temperature": 2700}, "Bambi auf warmweißes Licht": {"temperature": 2700},
+                           "Mache Bambi kaltweiß": {"temperature": 4000}, "Mach Bambi Tageslicht": {"temperature": 6500}}.items():
+            intent, slots = self.heard(doc, text)
+            self.assertEqual(intent, "HassLightSet", text)
+            self.assertEqual({k: v for k, v in slots.items() if k != "name"}, want, text)
+            self.assertIn(slots["name"], ("Bambi", "Sofalicht"), text)
+        self.assertEqual(self.heard(doc, "Mach Bambi weiß"), self.heard(doc, "Mache Bambi weiß"))
+        # what is no colour stays where it was: on/off by name is Home Assistant's own, a bare name toggles, a cover is no light,
+        # and a word Whisper got wrong is no command
+        for text, want in {"Bambi": "HassToggle", "Wohnzimmer aus": "HassTurnOff", "Mach Garagentor rot": None, "Bambi ausschreiben": None,
+                           "Mach Bambi heller": None, "Mach Bambi aus": None}.items():
+            self.assertEqual(self.heard(doc, text)[0], want, text)
 
     def test_the_tone_for_a_wake_nobody_meant_is_short_quiet_and_falling(self):
         import array, wave
@@ -292,37 +331,46 @@ class PreStart(unittest.TestCase):
 
     def heard(self, doc, text):
         """which of Laib's intents takes a sentence, and with which slots: hassil's templates as far as pre-start
-        writes them ([optional], (a|b), {list} as a wildcard, a range or values), a fixed text before a wildcard's"""
-        def rx(tpl, lists):
+        writes them ([optional], (a|b), {list} or {list:slot} as a wildcard, a range or values), a fixed text before a
+        wildcard's; a value's context (Home Assistant's {name}: the entity's domain) against the data's requires_context"""
+        def rx(tpl, lists, slot_of):
             out, i = "", 0
-            for m in re.finditer(r"\{(\w+)\}|[\[\]()|]", tpl):
+            for m in re.finditer(r"\{(\w+)(?::(\w+))?\}|[\[\]()|]", tpl):
                 out += re.escape(tpl[i:m.start()])
-                i, name, l = m.end(), m.group(1), doc["lists"].get(m.group(1) or "", {})
-                if not name:
+                i, name, l = m.end(), m.group(2) or m.group(1), doc["lists"].get(m.group(1) or "", {})
+                if not m.group(1):
                     out += {"[": "(?:", "]": ")?", "(": "(?:", ")": ")", "|": "|"}[m.group()]
-                elif l.get("wildcard"):
+                    continue
+                slot_of[name] = m.group(1)
+                if l.get("wildcard"):
                     out += f"(?P<{name}>\\S.*?)"
                 elif "range" in l:
                     out += f"(?P<{name}>\\d+)"
                 else:
-                    lists[name] = [(re.compile(rx(v["in"], {}), re.I), v["out"]) for v in l["values"]]
-                    out += f"(?P<{name}>" + "|".join(rx(v["in"], {}) for v in l["values"]) + ")"
+                    lists[name] = [(re.compile(rx(v["in"], {}, {}), re.I), v["out"], v.get("context") or {}) for v in l["values"]]
+                    out += f"(?P<{name}>" + "|".join(rx(v["in"], {}, {}) for v in l["values"]) + ")"
             return out + re.escape(tpl[i:])
         said, hits = re.sub(r"\s+", " ", text.strip().rstrip(".!?")), []
         for intent, body in doc["intents"].items():
             for d in body["data"]:
                 for s in d["sentences"]:
-                    lists = {}
-                    if not (m := re.fullmatch(rx(s, lists), said, re.I)):
+                    lists, slot_of = {}, {}
+                    if not (m := re.fullmatch(rx(s, lists, slot_of), said, re.I)):
                         continue
-                    slots = dict(d.get("slots") or {})
+                    slots, need = dict(d.get("slots") or {}), {k: v for k, v in (d.get("requires_context") or {}).items() if isinstance(v, str)}
                     for k, v in m.groupdict().items():
-                        r = doc["lists"][k].get("range")
+                        r = doc["lists"][slot_of[k]].get("range")
                         if r and not r["from"] <= int(v) <= r["to"]:
                             break
-                        slots[k] = int(v) if r else next(out for pat, out in lists[k] if pat.fullmatch(v)) if k in lists else v
+                        if k in lists:
+                            out, ctx = next((out, ctx) for pat, out, ctx in lists[k] if pat.fullmatch(v))
+                            if any(c in ctx and ctx[c] != want for c, want in need.items()):
+                                break
+                            slots[k] = out
+                        else:
+                            slots[k] = int(v) if r else v
                     else:
-                        free = sum(len(v) for k, v in m.groupdict().items() if doc["lists"][k].get("wildcard"))
+                        free = sum(len(v) for k, v in m.groupdict().items() if doc["lists"][slot_of[k]].get("wildcard"))
                         hits.append((free, intent, slots))
         return min(hits, key=lambda h: h[0])[1:] if hits else (None, {})
 
