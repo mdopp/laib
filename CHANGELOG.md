@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.80.0](https://github.com/mdopp/laib/compare/v2.79.0...v2.80.0) (2026-12-10)
+
+
+### Features
+
+* **modelltest:** the suite spiele (voxel world with model agents, pinball) and the Spielhalle ([#1536](https://github.com/mdopp/laib/issues/1536)) ([68ac0f4](https://github.com/mdopp/laib/commit/68ac0f4ee20b973f4ddad3bbc6cabf783fb1683e))
+* **template:** a new model preset is one card, no Laib release (ADR 0041) ([#1535](https://github.com/mdopp/laib/issues/1535)) ([d2a7d35](https://github.com/mdopp/laib/commit/d2a7d350f12ca3f4fc68e48c2bb0fae941750495))
+
 ## [2.79.0](https://github.com/mdopp/laib/compare/v2.78.0...v2.79.0) (2026-12-09)
 
 
