@@ -6,7 +6,11 @@ And lease/voice-device.env, when it is missing: Stimme's Whisper reads it
 as a required EnvironmentFile (#557), and laib-lease writes it only on a
 mode change. The lease's own gpu default; one it wrote is kept. And a copy of
 presets.json for laib-lease's container, which may not read laib's config
-folder under SELinux (#106)."""
+folder under SELinux (#106). The box's own presets (ADR 0041), values.yml's
+PRESET_<ALIAS>, one JSON object each and checked by laib at load, join
+presets.json here: a new alias at the end, one presets.json has in its place.
+The copy is the merged list, so the router, the lease and llama-laden see
+the same presets."""
 import json, os
 
 DATA = os.environ["LAIB_DATA_DIR"]
@@ -14,6 +18,23 @@ MODELS = os.path.join(DATA, "llama", "models")
 here = os.path.dirname(os.path.abspath(__file__))
 presets = json.load(open(os.path.join(here, "presets.json")))
 os.makedirs(MODELS, exist_ok=True)
+
+
+def merge(presets, env):
+    """presets.json with the box's presets (ADR 0041): each in the place of its alias, or appended"""
+    out = dict(presets, presets=list(presets["presets"]))
+    for key in sorted(k for k in env if k.startswith("PRESET_") and env[k].strip()):
+        p = json.loads(env[key])
+        at = [i for i, q in enumerate(out["presets"]) if q["alias"] == p["alias"]]
+        if at:
+            out["presets"][at[0]] = p
+        else:
+            out["presets"].append(p)
+        print(f"preset {p['alias']} from the box ({key}), {'in place of the template' if at else 'added'}")
+    return out
+
+
+presets = merge(presets, os.environ)
 
 lines = []
 for p in presets["presets"]:

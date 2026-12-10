@@ -65,7 +65,8 @@ type Change struct {
 	// the proposal is made (#959); "" when it has none
 	OldVersion string `json:"oldVersion,omitempty"`
 	NewVersion string `json:"newVersion,omitempty"`
-	Pin        bool   `json:"pin,omitempty"` // a floating image pinned to the digest the box runs: nothing new (ADR 0034)
+	Pin        bool   `json:"pin,omitempty"`  // a floating image pinned to the digest the box runs: nothing new (ADR 0034)
+	Says       string `json:"says,omitempty"` // an entry of the box's in words (ADR 0041): Modell „Qwen 5“ kommt dazu
 }
 
 // VerbTier is each verb's tier, from the verb table (cmd/laib sets it): it
@@ -344,6 +345,9 @@ func Card(p *Proposal, domain string, box ...string) Decision {
 		default:
 			d.Summary += "wird " + valueWord(v.Old) + " → " + valueWord(v.New)
 		}
+		if v.Says != "" { // an entry of the box's (ADR 0041)
+			d.Summary = Named(v.Service) + ": " + v.Says
+		}
 	case images(values) != "":
 		d.Summary = fmt.Sprintf(images(values), who)
 	case len(values) > 1 && len(svcs) == 1:
@@ -376,18 +380,8 @@ func Card(p *Proposal, domain string, box ...string) Decision {
 	}
 	var technical []string
 	for _, v := range values {
-		if len(p.News) > 0 && v.Op == "-" { // #696: a value whose secret the template retired
-			technical = append(technical, Named(v.Service)+": "+v.Key+" entfällt, die Vorlage braucht es nicht mehr (bisher "+valueWord(v.Old)+")")
-		} else if len(p.News) > 0 { // the template's values: its news says what they bring
-			technical = append(technical, Named(v.Service)+": "+v.Key+": "+valueWord(v.Old)+" → "+valueWord(v.New))
-		} else if v.Op == "-" {
-			d.Changes = append(d.Changes, Line{"−", Named(v.Service) + ": " + v.Key + " (bisher " + valueWord(strings.Split(v.Old, "@")[0]) + ")"})
-		} else if strings.HasSuffix(v.Key, "IMAGE") { // in words; the exact image under Details (#959)
-			d.Changes = append(d.Changes, imageLines(p, v)...)
-			technical = append(technical, v.Key+": "+valueWord(v.Old)+" → "+valueWord(v.New))
-		} else {
-			d.Changes = append(d.Changes, Line{"→", Named(v.Service) + ": " + v.Key + ": " + valueWord(v.Old) + " → " + valueWord(v.New)})
-		}
+		lines, tech := valueLines(p, v)
+		d.Changes, technical = append(d.Changes, lines...), append(technical, tech...)
 	}
 	for _, s := range svcs {
 		if slices.ContainsFunc(values, func(v Change) bool { return v.Service == s }) {
@@ -538,6 +532,27 @@ func Card(p *Proposal, domain string, box ...string) Decision {
 	}
 	d.karte(p, names)
 	return d
+}
+
+// valueLines: one value's lines of „Was sich ändert“, and what goes under Details.
+func valueLines(p *Proposal, v Change) ([]Line, []string) {
+	was := valueWord(v.Old) + " → " + valueWord(v.New)
+	if len(p.News) > 0 && v.Op == "-" { // #696: a value whose secret the template retired
+		return nil, []string{Named(v.Service) + ": " + v.Key + " entfällt, die Vorlage braucht es nicht mehr (bisher " + valueWord(v.Old) + ")"}
+	}
+	if len(p.News) > 0 { // the template's values: its news says what they bring
+		return nil, []string{Named(v.Service) + ": " + v.Key + ": " + was}
+	}
+	if v.Says != "" { // an entry of the box's (ADR 0041): what it is, its JSON under Details
+		return []Line{{"→", Named(v.Service) + ": " + v.Says}}, []string{v.Key + ": " + was}
+	}
+	if v.Op == "-" {
+		return []Line{{"−", Named(v.Service) + ": " + v.Key + " (bisher " + valueWord(strings.Split(v.Old, "@")[0]) + ")"}}, nil
+	}
+	if strings.HasSuffix(v.Key, "IMAGE") { // in words; the exact image under Details (#959)
+		return imageLines(p, v), []string{v.Key + ": " + was}
+	}
+	return []Line{{"→", Named(v.Service) + ": " + v.Key + ": " + was}}, nil
 }
 
 // consent: approving HA's extensions is the owner's consent to the warning

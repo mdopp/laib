@@ -157,6 +157,12 @@ Wenn ein neueres Image für einen Dienst mit Daten vorgeschlagen wird und es kei
 Dann muss ein Mensch es freigeben.
 Und vor dem Update sichert Laib die Daten des Dienstes, auch bei einer Routine.
 
+### L-165 Ein neues Sprachmodell ist eine Karte, kein Update von Laib
+Wenn die Werkstatt ein neues Modell (oder eine andere Quantisierung, ein anderes Fenster) auf die Box bringen will (ADR 0041),
+Dann liegt dafür eine Karte in der Inbox: „Sprachmodell: Modell „Qwen 5 27B (Test)“ kommt dazu“, mit dem Hinweis, dass die Box die Gewichte im Hintergrund lädt; nur der Owner gibt sie frei, auch wo Laib eine Einstellung sonst selbst einspielt.
+Und ist der Eintrag falsch (ein Feld, das die Vorlage nicht kennt, ein Fenster unter 64000, ein fehlendes repo oder file, ein Pfad mit „..“), entsteht keine Karte: Laib sagt dem Vorschlagenden auf Deutsch, was falsch ist.
+Und nach dem Ja startet das Sprachmodell neu, lädt die Gewichte im Hintergrund, und das Modell steht in der Liste, die der Modelltest und das Auftragsbrett lesen; ein Release von Laib braucht es nicht.
+
 ## Schlüssel
 
 ### L-16 Schlüssel hinterlegen, ohne Konsole

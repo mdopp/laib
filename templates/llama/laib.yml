@@ -36,3 +36,19 @@ ports:
   - {port: 11436, lan: false}    # embeddings
   # 11435 is deliberately reachable from the LAN (operator decision in
   # solarisbay #1420): the house may use its models without a login.
+# The box's own presets (ADR 0041): values.yml PRESET_<ALIAS> holds one preset
+# as JSON, added to presets.json or, under an alias it has, in its place; laib
+# checks each at load, so `laib propose --set` refuses a wrong one, and a change
+# of one is the owner's card. pre-start merges them; the lease, the router and
+# llama-laden read the merged list.
+entries:
+  PRESET_:
+    name: alias
+    label: label
+    word: Modell
+    note: "Die Box lädt die Gewichte im Hintergrund herunter (bei 30 GB etwa eine Dreiviertelstunde); bis dahin lehnt das Sprachmodell dieses Modell ab, die anderen laufen weiter."
+    required: [alias, label, repo, file, ctx]
+    min: {ctx: 64000}              # the Auftragsbrett's workers and werkstatt modelltest's agentic runs refuse less (Hermes' minimum)
+    fields: {alias: name, label: text, short: text, repo: pfad, file: pfad, draft: pfad, draftRepo: pfad, mmproj: pfad, mtp: ja/nein,
+             draftMax: zahl, ctx: zahl, thinking: ja/nein, reasoningEffort: text, cacheK: text, cacheV: text, batch: zahl,
+             ubatch: zahl, ngl: zahl, nCpuMoe: zahl, parallel: zahl, flashAttn: ja/nein|auto}

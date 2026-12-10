@@ -52,18 +52,39 @@ cards first) and never touch a run that is going.
    other preset (that is what „kept“ means: the household model is not
    replaced, only unloaded while the test runs). Name the download size.
 
-## b. The preset — stop here for the owner
+## b. The preset — one card, stop here for the owner
 
-Adding a preset changes the box: it is a pull request to mdopp/laib —
-`templates/llama/presets.json` (alias, label with „(Test)“, repo, file,
-`ctx`, `cacheK`/`cacheV`, `flashAttn`, `nCpuMoe` from step a, `mtp` or
-`draft`), the preset table in `templates/llama/README.md`, and a German
-line on top of `templates/llama/news`. After the merge it reaches the box
-as a template update the owner approves: `laib template sync`, then
-`laib template update llama` — a proposal in the Inbox. The weights then
-download in the background (`llama-laden`, every 30 minutes; 30 GB take
-about 45 minutes at the box's ~12 MB/s); wait for
-`laib logs llama --grep download` to say `weights for … presets complete: True`.
+A preset is a box setting, not a template change (laib ADR 0041): one
+value in llama's values.yml, `PRESET_<ALIAS>` (the alias upper-cased,
+every other sign `_`), holding the preset as JSON on one line. Propose it,
+one line:
+
+```
+laib propose "Qwen 5 27B zum Testen" --set 'services/llama/values.yml:PRESET_QWEN5_27B={"alias":"qwen5-27b","label":"Qwen 5 27B (Test)","repo":"unsloth/Qwen5-27B-GGUF","file":"Qwen5-27B-Q4_K_M.gguf","ctx":98304,"cacheK":"q8_0","cacheV":"q8_0","flashAttn":true,"mtp":true}'
+```
+
+- **The fields** are llama's `laib.yml` `entries: PRESET_` (and the
+  template's README): `alias`, `label` with „(Test)“, `repo`, `file`,
+  `ctx` (≥ 64000, step a) must be there; `cacheK`/`cacheV`, `flashAttn`,
+  `nCpuMoe` from step a, `mtp` or `draft` (+ `draftRepo`), `mmproj`,
+  `thinking`, `reasoningEffort` as the model needs. Another quant or
+  window of a preset the box has: the same alias, the whole preset again.
+- **Laib checks it when you propose.** A wrong field, kind, missing key or
+  a window under 64000 is no card: `laib propose` answers in German what
+  is wrong; fix it and propose again.
+- **The card** says „Sprachmodell: Modell „…“ kommt dazu“ and that the
+  box loads the weights in the background; only the owner approves it.
+  The reason (`schreib-fuer-menschen`) says what the test is for, in one
+  sentence.
+- **After the yes** llama restarts and the weights download in the
+  background (`llama-laden`, every 30 minutes; 30 GB take about 45
+  minutes at the box's ~12 MB/s); wait for `laib logs llama --grep
+  download` to say `weights for … presets complete: True`, and for the
+  alias in llama's `/models`.
+- **A preset worth keeping for every box** goes into
+  `templates/llama/presets.json` by a pull request (the preset table in
+  the README, a line in `news`); its `PRESET_` value then comes off the
+  box with an empty value. That is the exception, not step b.
 
 Then **stop and ask**, in German, one sentence per step, with the
 options: which quant (and why: fits / tighter but more exact), the
@@ -73,7 +94,7 @@ missing yes, and do not test a preset the box has not loaded once.
 
 ## c. The tests, the same sequence as always
 
-After the yes, the template update applied and the weights complete:
+After the yes, the card applied and the weights complete:
 
 ```
 werkstatt modelltest run <alias> --suite real   --wiederholungen 3
@@ -185,8 +206,8 @@ figures where he looks. It says:
   `passt.py`'s estimate against the measured load.
 - **The decision it supports**, as a choice for the owner: keep the
   preset as a test, make it the household model (its own proposal), or
-  remove it (a PR and a template update; nothing deletes the weights
-  on disk by itself, so name their size and ask).
+  remove it (the same `--set` with an empty value, one card; nothing
+  deletes the weights on disk by itself, so name their size and ask).
 
 Close with the measurement, not with „done“: a preset is in use only when
 the box loaded it and a run is complete.

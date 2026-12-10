@@ -348,6 +348,25 @@ type Contract struct {
 	// Updates (ADR 0037 §9): how far a new Image of the value named here
 	// may apply itself, and the value that installs its extensions.
 	Updates ImageRule `yaml:"updates"`
+	// Entries (ADR 0041): values.yml keys starting with this prefix hold one
+	// JSON object each, an entry the box adds to a list the template ships
+	// (llama's presets): checked at load, a change of one a person's card.
+	Entries map[string]Entries `yaml:"entries"`
+}
+
+// Entries: Fields an entry may have and their kind (text, name, pfad,
+// zahl, ja/nein, a word, or several joined by |), the ones Required, a
+// number's Min. The key's rest is the Name field upper-cased, every other
+// sign an underscore, so a name is there once; the card calls it Word
+// „<the Label field>“.
+type Entries struct {
+	Name     string             `yaml:"name"`
+	Label    string             `yaml:"label"`
+	Word     string             `yaml:"word"`
+	Note     string             `yaml:"note"` // what the card says an approval brings
+	Fields   map[string]string  `yaml:"fields"`
+	Required []string           `yaml:"required"`
+	Min      map[string]float64 `yaml:"min"`
 }
 
 // Measure is a oneshot of the template (Unit, without [Install]) that

@@ -292,14 +292,19 @@ func Hold(env *cli.Env) func() {
 	return Mu.Unlock
 }
 
-// SplitArgs splits a command-line string, honouring double quotes.
+// SplitArgs splits a command-line string, honouring double quotes; \"
+// is a quote inside a word (a JSON value, ADR 0041).
 func SplitArgs(s string) []string {
 	var out []string
 	var cur strings.Builder
 	inQuote := false
 	has := false
+	s = strings.ReplaceAll(s, `\"`, "\x00")
 	for _, c := range s {
 		switch {
+		case c == 0:
+			cur.WriteRune('"')
+			has = true
 		case c == '"':
 			inQuote = !inQuote
 			has = true

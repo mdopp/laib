@@ -203,7 +203,12 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # Apps, damit niemand Links merken muss“, the request counts as the owner's yes): render's appsIndex, its Caddy
 # handle and Authelia rule, the denial's page look shared, ${APPS_URL} for Homes' tile; kernel at 25,598 before, 25,665
 # with it, the cap one above.
-budget kernel 25666 cmd internal
+# kernel 25,821: ADR 0041, a new model is one card (owner 2026-12-09, „Was für ein bescheidener Architekt verlangt
+# ein System-Upgrade, um ein neues Modell hinzuzufügen? Das ist unendlich dumm.“, the request counts as the owner's yes):
+# a template's entries: (values.yml keys of one JSON object each, llama's PRESET_) checked at load with a German
+# sentence per fault, the review's words and the card's line for a changed one, SplitArgs' \"; kernel at 25,665
+# before, 25,820 with it, the cap one above.
+budget kernel 25821 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above

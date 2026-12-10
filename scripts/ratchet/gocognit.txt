@@ -24,7 +24,7 @@
 54 internal/plan/plan.go: plan.Compute
 48 internal/plan/plan.go: plan.Conflicts
 38 internal/policy/policy.go: policy.Validate
-98 internal/proposal/card.go: proposal.Card
+93 internal/proposal/card.go: proposal.Card
 35 internal/proposal/content.go: proposal.addService
 41 internal/proposal/content.go: proposal.prepare
 48 internal/proposal/content.go: proposal.updateService

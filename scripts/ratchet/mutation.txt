@@ -1,6 +1,6 @@
 # scripts/ratchet.py mutation: surviving mutants, the number is how many on that line's text
 # written by `scripts/ratchet.py --update`; lowered in the PR that fixes one, raised only with --accept
-# total 482
+# total 481
 3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: Warum: "Der Bote kam bei " + svc.Name + " nicht weiter; was er wusste und der Stand liegen in " + p}, env.Actor, time.Now())
 2 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: bad = append(bad, c.What+" "+c.Detail)
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: case args[i] == "--container" && i+1 < len(args):
@@ -312,7 +312,6 @@
 1 internal/proposal/card.go: lived CONDITIONALS_BOUNDARY: if len(h.added) > 0 {
 1 internal/proposal/card.go: lived CONDITIONALS_BOUNDARY: if len(h.kept) > 0 {
 2 internal/proposal/card.go: lived CONDITIONALS_BOUNDARY: if len(h.removed) > 0 {
-1 internal/proposal/card.go: lived CONDITIONALS_BOUNDARY: if len(p.News) > 0 && v.Op == "-" { // #696: a value whose secret the template retired
 1 internal/proposal/card.go: lived CONDITIONALS_BOUNDARY: if len(p.News) > 0 {
 1 internal/proposal/card.go: lived CONDITIONALS_BOUNDARY: if len(self) > 0 {
 1 internal/proposal/card.go: lived CONDITIONALS_BOUNDARY: if len(technical) > 0 {

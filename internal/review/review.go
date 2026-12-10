@@ -324,6 +324,7 @@ func dirs(base, changed string) Result {
 		r.values(name, ast, b, a, existed)
 		if existed {
 			r.Changes = append(r.Changes, valueChanges(name, b.Values, a.Values)...)
+			r.entries(name, a.Contract)
 		}
 		if existed && !maps.Equal(b.Values, a.Values) && slices.ContainsFunc(a.Contract.Data, func(d state.DataPath) bool { return d.Quiesce }) {
 			r.data(name, "ändert die Werte (ein Image, eine Einstellung) von "+name+", einem Dienst mit Datenbank")
@@ -473,6 +474,28 @@ func valueChanges(svc string, b, a map[string]state.Value) []proposal.Change {
 		}
 	}
 	return out
+}
+
+// entries: an entry of the box's that changed (ADR 0041) is a person's
+// card, said as what it is: Modell „Qwen 5 27B (Test)“ kommt dazu.
+func (r *Result) entries(svc string, c state.Contract) {
+	for i, v := range r.Changes {
+		prefix, e, obj := c.Entry(v.Key, v.New)
+		if v.Service != svc || prefix == "" {
+			continue
+		}
+		_, _, old := c.Entry(v.Key, v.Old)
+		how := map[bool]string{true: "kommt dazu", false: "ändert sich"}[old == nil]
+		if obj == nil {
+			obj, how = old, "entfällt"
+		}
+		label, _ := obj[e.Label].(string)
+		r.Changes[i].Says = fmt.Sprintf("%s „%s“ %s", e.Word, label, how)
+		r.Human = append(r.Human, fmt.Sprintf("%s: %s, nur auf deinen Tipp (ADR 0041)", svc, r.Changes[i].Says))
+		if e.Note != "" && !slices.Contains(r.Facts, e.Note) {
+			r.Facts = append(r.Facts, e.Note)
+		}
+	}
 }
 
 // removed records a service the change takes off the box, and what becomes of
