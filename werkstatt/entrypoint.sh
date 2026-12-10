@@ -101,7 +101,7 @@ fi
 # Automat with this container's own keys, never through Laib; a 0600 file in this tmpfs, never on argv
 # or in the sessions' environment. Empty without Homes or the Bote: the command says so. modelltest: the
 # page of werkstatt modelltest (laib-apps' app, its own port), where each run goes; empty without it.
-python3 -c 'import json, os, sys; e = os.environ; json.dump({n: {"url": e.get("WERKSTATT_%s_URL" % n.upper(), ""), "token": e.get("WERKSTATT_%s_TOKEN" % n.upper(), "")} for n in ("messen", "automat", "modelltest")}, sys.stdout)' > /run/laib/dienste.json
+python3 -c 'import json, os, sys; e = os.environ; json.dump({n: {"url": e.get("WERKSTATT_%s_URL" % n.upper(), ""), "token": e.get("WERKSTATT_%s_TOKEN" % n.upper(), "")} for n in ("messen", "automat", "modelltest", "spielhalle")}, sys.stdout)' > /run/laib/dienste.json
 chmod 600 /run/laib/dienste.json && chown dev:dev /run/laib/dienste.json
 if [ -n "${WERKSTATT_GIT_TOKEN:-}" ]; then
   printf 'https://x-access-token:%s@github.com\n' "$WERKSTATT_GIT_TOKEN" > /run/laib/git-credentials

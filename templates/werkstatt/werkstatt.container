@@ -49,6 +49,8 @@ Environment=WERKSTATT_AUTOMAT_URL=${AUTOMAT_URL}
 Environment=WERKSTATT_AUTOMAT_TOKEN=${AUTOMAT_TOKEN}
 Environment=WERKSTATT_MODELLTEST_URL=${MODELLTEST_URL}
 Environment=WERKSTATT_MODELLTEST_TOKEN=${MODELLTEST_KEY}
+Environment=WERKSTATT_SPIELHALLE_URL=${SPIELHALLE_URL}
+Environment=WERKSTATT_SPIELHALLE_TOKEN=${SPIELHALLE_KEY}
 # the sessions' door's bearer (laib#1421): the entrypoint moves it into dev's /run/laib
 Environment=WERKSTATT_SITZUNGEN_TOKEN=${SITZUNGEN_TOKEN}
 # the web pi (#384): its hand and the name it answers to

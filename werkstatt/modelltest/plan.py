@@ -30,6 +30,13 @@ WIE = {"code": "Maschine: Python-Tests in einer Sandbox; ein Fall steht im Ordne
        "menschen": "Maschine: Pflichtangaben und die Regeln, wie man für Menschen schreibt (lesbar.py)",
        "spiel": "Maschine: das Spiel im Browser auf Handygröße (verlässt den Start, bewegt sich, vier Knöpfe, kein Skriptfehler)",
        "rubrik": "Richter: Claude bewertet blind gegen eine Referenzlösung des Besitzers und diese Rubrik",
+       "spiel_flipper": "Halb Maschine, halb Richter: der Flipper im Browser auf Handygröße (verlässt den Start, die Kugel "
+                        "bewegt sich, beide Flipper per Touch und Pfeiltasten, kein Skriptfehler), dazu Claude blind auf den "
+                        "Quelltext mit dieser Rubrik",
+       "spiel_voxel": "Halb Maschine, halb Richter: die Welt im Browser auf Handygröße mit einem gespielten ./agent, der erst "
+                      "antwortet, dann hängt, dann Fehler meldet (WebGL, läuft von selbst, Ziehen dreht, Vertrag und Grenzen, "
+                      "Begründung sichtbar, geänderter Prompt wirkt, läuft in jedem Fall weiter), dazu Claude blind auf den "
+                      "Quelltext mit dieser Rubrik",
        "haushalt": "Maschine: was das Gespräch im erfundenen Haus hinterließ (Geräte, Kalender, Liste) und die Antwort"}
 
 
@@ -50,11 +57,12 @@ def titel(a: dict) -> str:
 
 
 def eintrag(a: dict) -> dict:
-    out = {"id": a["id"], "titel": titel(a), "art": a["art"], "wie": WIE.get(a["art"], a["art"]),
-           "richter": a["art"] == "rubrik", "verdeckt": verdeckt(a),
+    wie = WIE.get(f"{a['art']}_{a['pruefung']}" if a.get("pruefung") else a["art"]) or WIE.get(a["art"], a["art"])
+    out = {"id": a["id"], "titel": titel(a), "art": a["art"], "wie": wie,
+           "richter": a["art"] == "rubrik" or bool(a.get("muss")), "verdeckt": verdeckt(a),
            # the brief as the model reads it: a card's text, or the Bote's message
            "auftrag": agent.brief(a, agent.ABLAGE[a["art"]][0]) if a["art"] in agent.ABLAGE else a["prompt"]}
-    if a["art"] == "rubrik":
+    if a["art"] == "rubrik" or a.get("muss"):
         out["rubrik"] = {"muss": list(a.get("muss") or []), "nicht": list(a.get("nicht") or [])}
     return out
 
