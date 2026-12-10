@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Voxel-Leben: vier Seiten</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #070b14; color: #e8eefc; font: 12px/1.35 system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+  .panel { position: fixed; left: 6px; right: 6px; background: rgba(8,12,24,0.78); border-radius: 8px; padding: 6px 8px; }
+  #oben { top: 6px; }
+  #unten { bottom: 6px; max-height: 30vh; overflow: auto; }
+  .zu > .inhalt { display: none; }
+  .kopf { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+  button { background: #1d2a44; color: #e8eefc; border: 1px solid #34466c; border-radius: 6px; padding: 4px 8px; font: inherit; }
+  table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  td, th { padding: 1px 3px; text-align: right; } td:first-child, th:first-child { text-align: left; }
+  .seite { margin-top: 6px; }
+  .seite textarea { width: 100%; box-sizing: border-box; height: 34px; background: #0e1626; color: #e8eefc; border: 1px solid #34466c; border-radius: 4px; font: inherit; }
+  .farbe { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
+  #log { max-height: 80px; overflow: auto; margin-top: 4px; font-size: 11px; color: #b9c6e4; }
+  .regeln { font-size: 11px; color: #b9c6e4; margin-top: 4px; }
+</style>
+</head>
+<body>
+<canvas id="welt"></canvas>
+<div id="oben" class="panel">
+  <div class="kopf"><b>Voxel-Leben</b><span id="status"></span>
+    <span><button id="pause">Pause</button> <button id="tempo">Tempo 1×</button> <button id="obenZu">▾</button></span></div>
+  <div class="inhalt"><table id="stat"></table>
+    <div class="regeln">Regeln: 3D-Leben mit 26 Nachbarn. Eine leere Zelle wird geboren, wenn 4–5 Zellen einer Seite sie umgeben;
+      eine Zelle überlebt mit 3–6 eigenen Nachbarn und verliert Energie, wenn mehr Feinde als Freunde an sie grenzen.
+      Züge: wachsen (Geburt schon bei 3), angreifen (doppelter Druck an der Grenze), verteidigen (Zellen halten länger), halten.</div></div>
+</div>
+<div id="unten" class="panel">
+  <div class="kopf"><b>Seiten, Prompts und Protokoll</b><button id="untenZu">▾</button></div>
+  <div class="inhalt"><div id="seiten"></div><div id="log"></div></div>
+</div>
+<script>
+'use strict';
+const N = 24, TICKS_JE_S = 5;
+const SEITEN = [
+  { name: 'Glut', farbe: [0.95, 0.30, 0.25], prompt: 'Wachse schnell in leere Gebiete.' },
+  { name: 'Moos', farbe: [0.35, 0.85, 0.35], prompt: 'Verteidige dein Gebiet und wachse vorsichtig.' },
+  { name: 'Eis', farbe: [0.30, 0.55, 1.00], prompt: 'Greif die größte Seite an der Grenze an.' },
+  { name: 'Sand', farbe: [0.98, 0.82, 0.25], prompt: 'Halte dich aus Kämpfen heraus und wachse in Lücken.' },
+].map((s, i) => ({ ...s, id: i + 1, zug: 'halten', grund: '–', offen: false, letzterTick: -99, letzteZeit: -1e9,
+  gesendet: 0, beantwortet: 0, standard: 0, pop: 0, geb: 0, tod: 0, gebiet: 0, tot: false }));
+
+// --- the simulation ---------------------------------------------------------
+let zellen = new Uint8Array(N * N * N), energie = new Uint8Array(N * N * N), tick = 0;
+const idx = (x, y, z) => (x * N + y) * N + z;
+function saeen() {
+  zellen.fill(0); energie.fill(0);
+  const ecken = [[5, 5, 5], [18, 5, 18], [5, 18, 18], [18, 18, 5]];
+  SEITEN.forEach((s, i) => {
+    const [cx, cy, cz] = ecken[i];
+    for (let k = 0; k < 260; k++) {
+      const x = cx + Math.floor(Math.random() * 9) - 4, y = cy + Math.floor(Math.random() * 9) - 4, z = cz + Math.floor(Math.random() * 9) - 4;
+      zellen[idx(x, y, z)] = s.id; energie[idx(x, y, z)] = 6;
+    }
+  });
+}
+function schritt() {
+  const neu = new Uint8Array(zellen.length), neuE = new Uint8Array(zellen.length), n = [0, 0, 0, 0, 0];
+  for (const s of SEITEN) { s.geb = 0; s.tod = 0; }
+  for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) for (let z = 0; z < N; z++) {
+    n.fill(0);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+      if (!dx && !dy && !dz) continue;
+      const a = x + dx, b = y + dy, c = z + dz;
+      if (a < 0 || b < 0 || c < 0 || a >= N || b >= N || c >= N) continue;
+      n[zellen[idx(a, b, c)]]++;
+    }
+    const i = idx(x, y, z), wer = zellen[i];
+    if (wer) {
+      const s = SEITEN[wer - 1], eigene = n[wer];
+      let feinde = 0; for (let k = 1; k <= 4; k++) if (k !== wer) feinde += n[k] * (SEITEN[k - 1].zug === 'angreifen' ? 2 : 1);
+      let e = energie[i];
+      if (eigene < 3 || eigene > (s.zug === 'verteidigen' ? 9 : 7)) e -= 2;
+      if (feinde > eigene) e -= s.zug === 'verteidigen' ? 1 : 3;
+      if (Math.random() < 0.04) e -= 1;        // age
+      if (e > 0) { neu[i] = wer; neuE[i] = Math.min(9, e + (eigene >= 3 && eigene <= 6 ? 1 : 0)); }
+      else s.tod++;
+    } else {
+      let best = 0, bestN = 0;
+      for (let k = 1; k <= 4; k++) if (n[k] > bestN) { bestN = n[k]; best = k; }
+      if (best) {
+        const s = SEITEN[best - 1], lo = s.zug === 'wachsen' ? 3 : 4;
+        if (bestN >= lo && bestN <= 5 && Math.random() < 0.55) { neu[i] = best; neuE[i] = 5; s.geb++; }
+      }
+    }
+  }
+  zellen = neu; energie = neuE; tick++;
+  zaehlen();
+  for (const s of SEITEN) if (s.pop < 8 && !s.tot) { s.tot = true; protokoll(`${s.name} stirbt aus.`); }
+    else if (s.pop >= 8 && s.tot) { s.tot = false; protokoll(`${s.name} kehrt zurück.`); }
+  for (const s of SEITEN) if (s.pop < 8) {        // a seed now and then: no side stays gone for good
+    if (Math.random() < 0.05) { const x = 2 + Math.floor(Math.random() * 20), y = 2 + Math.floor(Math.random() * 20), z = 2 + Math.floor(Math.random() * 20);
+      for (let k = 0; k < 30; k++) { const j = idx(Math.min(N - 1, x + k % 3), Math.min(N - 1, y + (k >> 2) % 3), Math.min(N - 1, z + (k >> 4))); zellen[j] = s.id; energie[j] = 6; } }
+  }
+  fuehrung();
+  for (const s of SEITEN) fragen(s);
+  neuBauen = true;
+}
+function zaehlen() {
+  for (const s of SEITEN) { s.pop = 0; s.gebiet = 0; }
+  const saeule = new Uint8Array(N * N * 5);
+  for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) for (let z = 0; z < N; z++) {
+    const w = zellen[idx(x, y, z)];
+    if (w) { SEITEN[w - 1].pop++; saeule[(x * N + z) * 5 + w]++; }
+  }
+  for (let c = 0; c < N * N; c++) {      // territory: who holds the most cells of a column
+    let best = 0, bn = 0; for (let k = 1; k <= 4; k++) if (saeule[c * 5 + k] > bn) { bn = saeule[c * 5 + k]; best = k; }
+    if (best) SEITEN[best - 1].gebiet++;
+  }
+}
+let fuehrer = null;
+function fuehrung() {
+  const f = SEITEN.reduce((a, b) => (b.pop > a.pop ? b : a));
+  if (fuehrer && f !== fuehrer) protokoll(`${f.name} überholt ${fuehrer.name} (${f.pop} gegen ${fuehrer.pop} Zellen).`);
+  fuehrer = f;
+}
+
+// --- the agents: POST ./agent, the contract ----------------------------------
+const ZUEGE = ['wachsen', 'angreifen', 'verteidigen', 'halten'];
+function lage(s) {
+  return { tick, eigene: s.pop, gebiet: s.gebiet, geburten: s.geb, tode: s.tod, zug: s.zug,
+           andere: SEITEN.filter(o => o !== s).map(o => ({ seite: o.name, zellen: o.pop, gebiet: o.gebiet })) };
+}
+function fragen(s) {
+  if (s.offen || tick - s.letzterTick < 10 || performance.now() - s.letzteZeit < 3000) return;
+  s.offen = true; s.letzterTick = tick; s.letzteZeit = performance.now(); s.gesendet++;
+  const ac = new AbortController(), uhr = setTimeout(() => ac.abort(), 8000);
+  fetch('./agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
+                     body: JSON.stringify({ seite: s.name, prompt: s.feld.value.slice(0, 300), lage: lage(s) }) })
+    .then(r => { if (!r.ok) throw new Error('Antwort ' + r.status); return r.json(); })
+    .then(j => {
+      if (!j || !ZUEGE.includes(j.zug)) throw new Error('kein gültiger Zug');
+      s.beantwortet++;
+      if (j.zug !== s.zug) protokoll(`${s.name} wechselt die Strategie: ${s.zug} → ${j.zug}.`);
+      s.zug = j.zug; s.grund = String(j.begruendung || '').slice(0, 160) || '(ohne Begründung)';
+    })
+    .catch(e => {
+      s.standard++;
+      if (s.zug !== 'halten') protokoll(`${s.name} wechselt die Strategie: ${s.zug} → halten.`);
+      s.zug = 'halten'; s.grund = 'Standardzug halten';
+      protokoll(`Der Endpunkt antwortet nicht für ${s.name} (${e.name === 'AbortError' ? 'Zeitlimit' : e.message}): Standardzug halten.`);
+    })
+    .finally(() => { clearTimeout(uhr); s.offen = false; });
+}
+
+// --- the HUD ------------------------------------------------------------------
+const $ = id => document.getElementById(id), logZeilen = [];
+function protokoll(t) {
+  logZeilen.unshift(`Tick ${tick}: ${t}`); logZeilen.length = Math.min(logZeilen.length, 40);
+  $('log').textContent = logZeilen.join('\n'); $('log').style.whiteSpace = 'pre-line';
+}
+const hex = f => '#' + f.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+for (const s of SEITEN) {
+  const d = document.createElement('div'); d.className = 'seite';
+  d.innerHTML = `<div><span class="farbe" style="background:${hex(s.farbe)}"></span><b>${s.name}</b> · Zug: <span class="zug"></span> · <span class="grund"></span></div>`;
+  const t = document.createElement('textarea'); t.value = s.prompt; t.maxLength = 300; t.setAttribute('aria-label', 'Prompt von ' + s.name);
+  t.addEventListener('input', () => protokoll(`Neuer Prompt für ${s.name}.`));
+  d.appendChild(t); $('seiten').appendChild(d); s.feld = t; s.el = d;
+}
+function hud() {
+  $('status').textContent = `Tick ${tick}` + (pausiert ? ' · Pause' : '');
+  $('stat').innerHTML = '<tr><th>Seite</th><th>Zellen</th><th>Geb.</th><th>Tode</th><th>Gebiet</th><th>Aufrufe</th><th>Antw.</th><th>Std.</th></tr>' +
+    SEITEN.map(s => `<tr><td><span class="farbe" style="background:${hex(s.farbe)}"></span>${s.name}</td><td>${s.pop}</td><td>${s.geb}</td><td>${s.tod}</td><td>${s.gebiet}</td><td>${s.gesendet}</td><td>${s.beantwortet}</td><td>${s.standard}</td></tr>`).join('');
+  for (const s of SEITEN) { s.el.querySelector('.zug').textContent = s.zug; s.el.querySelector('.grund').textContent = s.grund; }
+}
+let pausiert = false, tempo = 1;
+$('pause').onclick = () => { pausiert = !pausiert; $('pause').textContent = pausiert ? 'Weiter' : 'Pause'; hud(); };
+$('tempo').onclick = () => { tempo = tempo === 1 ? 2 : tempo === 2 ? 4 : 1; $('tempo').textContent = `Tempo ${tempo}×`; takt(); };
+$('obenZu').onclick = () => $('oben').classList.toggle('zu');
+$('untenZu').onclick = () => $('unten').classList.toggle('zu');
+let uhr = null;
+function takt() { clearInterval(uhr); uhr = setInterval(() => { if (!pausiert) { schritt(); hud(); } }, 1000 / (TICKS_JE_S * tempo)); }
+
+// --- WebGL: one cube per living cell, lit ---------------------------------------
+const cv = $('welt'), gl = cv.getContext('webgl', { antialias: true });
+const VS = `attribute vec3 p; attribute vec3 nrm; attribute vec3 col; uniform mat4 mvp; varying vec3 v; varying vec3 n;
+  void main(){ gl_Position = mvp * vec4(p,1.0); v = col; n = nrm; }`;
+const FS = `precision mediump float; varying vec3 v; varying vec3 n;
+  void main(){ vec3 l = normalize(vec3(0.5,0.8,0.3)); float d = max(dot(normalize(n), l), 0.0); gl_FragColor = vec4(v*(0.35+0.75*d),1.0); }`;
+function shader(t, src) { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+const prog = gl.createProgram(); gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog); gl.useProgram(prog);
+const aP = gl.getAttribLocation(prog, 'p'), aN = gl.getAttribLocation(prog, 'nrm'), aC = gl.getAttribLocation(prog, 'col'), uM = gl.getUniformLocation(prog, 'mvp');
+const puffer = gl.createBuffer();
+const FLAECHEN = [[[1,0,0],[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]], [[-1,0,0],[[0,0,1],[0,1,1],[0,1,0],[0,0,0]]], [[0,1,0],[[0,1,0],[0,1,1],[1,1,1],[1,1,0]]],
+                  [[0,-1,0],[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]], [[0,0,1],[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]], [[0,0,-1],[[1,0,0],[0,0,0],[0,1,0],[1,1,0]]]];
+let neuBauen = true, ecken = 0, daten = new Float32Array(0);
+function bauen() {
+  const out = []; const g = 0.86;
+  for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) for (let z = 0; z < N; z++) {
+    const w = zellen[idx(x, y, z)]; if (!w) continue;
+    const f = SEITEN[w - 1].farbe, e = 0.6 + energie[idx(x, y, z)] / 22;
+    for (const [nv, q] of FLAECHEN) {
+      const a = x + nv[0], b = y + nv[1], c = z + nv[2];
+      if (a >= 0 && b >= 0 && c >= 0 && a < N && b < N && c < N && zellen[idx(a, b, c)]) continue;   // hidden face
+      for (const k of [0, 1, 2, 0, 2, 3]) out.push(x - N / 2 + q[k][0] * g, y - N / 2 + q[k][1] * g, z - N / 2 + q[k][2] * g, ...nv, f[0] * e, f[1] * e, f[2] * e);
+    }
+  }
+  daten = new Float32Array(out); ecken = out.length / 9;
+  gl.bindBuffer(gl.ARRAY_BUFFER, puffer); gl.bufferData(gl.ARRAY_BUFFER, daten, gl.DYNAMIC_DRAW);
+  neuBauen = false;
+}
+function mal(a, b) { const r = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; r[i * 4 + j] = s; } return r; }
+function perspektive(f, asp, n, fa) { const t = 1 / Math.tan(f / 2); return new Float32Array([t / asp,0,0,0, 0,t,0,0, 0,0,(fa + n) / (n - fa),-1, 0,0,2 * fa * n / (n - fa),0]); }
+function blick(gier, nick, abst) {
+  const cx = Math.cos(nick) * Math.sin(gier) * abst, cy = Math.sin(nick) * abst, cz = Math.cos(nick) * Math.cos(gier) * abst;
+  const f = [-cx, -cy, -cz], fl = Math.hypot(...f); f.forEach((v, i) => f[i] = v / fl);
+  let s = [f[1] * 0 - f[2] * 1, f[2] * 0 - f[0] * 0, f[0] * 1 - f[1] * 0]; const sl = Math.hypot(...s); s = s.map(v => v / sl);
+  const u = [s[1] * f[2] - s[2] * f[1], s[2] * f[0] - s[0] * f[2], s[0] * f[1] - s[1] * f[0]];
+  return new Float32Array([s[0],u[0],-f[0],0, s[1],u[1],-f[1],0, s[2],u[2],-f[2],0, -(s[0]*cx+s[1]*cy+s[2]*cz), -(u[0]*cx+u[1]*cy+u[2]*cz), f[0]*cx+f[1]*cy+f[2]*cz, 1]);
+}
+let gier = 0.7, nick = 0.45, abst = 64;
+function zeichnen() {
+  const d = Math.min(devicePixelRatio || 1, 2);
+  if (cv.width !== innerWidth * d || cv.height !== innerHeight * d) { cv.width = innerWidth * d; cv.height = innerHeight * d; }
+  if (tasten.size) { if (tasten.has('l')) gier -= 0.03; if (tasten.has('r')) gier += 0.03; if (tasten.has('o')) nick = Math.min(1.4, nick + 0.03); if (tasten.has('u')) nick = Math.max(-1.4, nick - 0.03); }
+  if (neuBauen) bauen();
+  gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0.03, 0.045, 0.08, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.uniformMatrix4fv(uM, false, mal(perspektive(0.9, cv.width / cv.height, 1, 300), blick(gier, nick, abst)));
+  gl.bindBuffer(gl.ARRAY_BUFFER, puffer);
+  gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 36, 0);
+  gl.enableVertexAttribArray(aN); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 36, 12);
+  gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 3, gl.FLOAT, false, 36, 24);
+  if (ecken) gl.drawArrays(gl.TRIANGLES, 0, ecken);
+  requestAnimationFrame(zeichnen);
+}
+
+// --- navigation: one finger turns, two pinch, mouse drag and wheel, arrows and WASD ----------------------
+const finger = new Map(); let spreiz = 0;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); finger.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+cv.addEventListener('pointermove', e => {
+  const alt = finger.get(e.pointerId); if (!alt) return;
+  if (finger.size === 1) { gier -= (e.clientX - alt.x) * 0.01; nick = Math.max(-1.4, Math.min(1.4, nick + (e.clientY - alt.y) * 0.01)); }
+  finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (finger.size === 2) {
+    const [a, b] = [...finger.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (spreiz) abst = Math.max(18, Math.min(120, abst * spreiz / d)); spreiz = d;
+  }
+});
+const loslassen = e => { finger.delete(e.pointerId); spreiz = 0; };
+cv.addEventListener('pointerup', loslassen); cv.addEventListener('pointercancel', loslassen);
+cv.addEventListener('wheel', e => { e.preventDefault(); abst = Math.max(18, Math.min(120, abst * (1 + e.deltaY * 0.001))); }, { passive: false });
+const tasten = new Set(), TASTE = { ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r', ArrowUp: 'o', w: 'o', W: 'o', ArrowDown: 'u', s: 'u', S: 'u' };
+addEventListener('keydown', e => { if (e.target.tagName === 'TEXTAREA') return; if (TASTE[e.key]) tasten.add(TASTE[e.key]); if (e.key === '+') abst *= 0.9; if (e.key === '-') abst *= 1.1; });
+addEventListener('keyup', e => { if (TASTE[e.key]) tasten.delete(TASTE[e.key]); });
+
+saeen(); zaehlen(); fuehrung(); hud(); protokoll('Die Welt beginnt: vier Seiten, je ein Agent.');
+takt(); requestAnimationFrame(zeichnen);
+</script>
+</body>
+</html>

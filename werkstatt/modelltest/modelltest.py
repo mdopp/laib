@@ -242,7 +242,7 @@ def version(suite: str) -> str:
 
 
 def pruefer_version() -> str:
-    return hashlib.sha256(b"".join((HERE / f).read_bytes() for f in ("pruefen.py", "lesbar.py", "spiel.mjs", "bote_pruefen.py"))).hexdigest()[:12]
+    return hashlib.sha256(b"".join((HERE / f).read_bytes() for f in ("pruefen.py", "lesbar.py", "spiel.mjs", "blick.mjs", "bote_pruefen.py"))).hexdigest()[:12]
 
 
 def modul(suite: str) -> dict:
@@ -891,7 +891,7 @@ def bewerten(erg: dict, say=print, ton: bool | None = None):
                                                + t["blick_in_loesung"])
             continue
         pfad = ablage() / t["antwort"]
-        say(f"  bewertet {t['suite']}/{t['id']} ({'Richter' if a['art'] == 'rubrik' else 'Maschine'}) …")
+        say(f"  bewertet {t['suite']}/{t['id']} ({art_name(a)}) …")
         t["bewertung"] = pruefen.pruefen(a, pfad.read_text(), ablage=pfad.parent, namen=namen, stamm=pfad.stem)
         if ton and a["art"] == "haushalt":
             t["bewertung"]["details"]["ton"] = bote_pruefen.ton(a, pfad.read_text(), namen=namen)
@@ -899,6 +899,11 @@ def bewerten(erg: dict, say=print, ton: bool | None = None):
     erg["bewertet"] = {"pruefer": pruefer_version(), "datum": datetime.now().astimezone().isoformat(timespec="seconds")}
     if (grund := spielhalle.lauf(erg, ablage())) and grund != spielhalle.KEINE:   # each scored game to the Spielhalle
         say(f"  Spielhalle: {grund}")
+
+
+def art_name(a: dict) -> str:
+    """who scores a task: the judge (a rubric), both (a game with a rubric: the suite spiele) or the machine"""
+    return "Richter" if a["art"] == "rubrik" else "Maschine und Richter" if a.get("muss") else "Maschine"
 
 
 def je_aufgabe(erg: dict, suite: str) -> dict:
@@ -935,7 +940,11 @@ def summe(erg: dict, suite: str) -> dict:
     n = {"maschine": 0, "richter": 0}
     for d in je_aufgabe(erg, suite).values():
         m = mittel(d["punkte"])
-        if m is not None and d["wie"] in pk:
+        if m is not None and d["wie"] == pruefen.BEIDE:   # a game of spiele: half the machine's, half the judge's
+            for k in pk:
+                pk[k] += m / 2
+                n[k] += 0.5
+        elif m is not None and d["wie"] in pk:
             pk[d["wie"]] += m
             n[d["wie"]] += 1
     proben = sorted({t.get("probe", 0) for t in ts})
@@ -945,7 +954,7 @@ def summe(erg: dict, suite: str) -> dict:
     ms = sum(t.get("gen_ms") or 0 for t in ts)
     return {"punkte": round(pk["maschine"] + pk["richter"], 2), "streuung": round(streuung(durchgaenge), 2), "proben": len(proben),
             "von": len({t["id"] for t in ts}), "maschine": round(pk["maschine"], 2),
-            "n_maschine": n["maschine"], "richter": round(pk["richter"], 2), "n_richter": n["richter"],
+            "n_maschine": round(n["maschine"], 1), "richter": round(pk["richter"], 2), "n_richter": round(n["richter"], 1),
             "fehler": sum(1 for t in ts if t.get("fehler")),
             "offen": sum(1 for t in ts if not t.get("fehler") and (t.get("bewertung") or {}).get("punkte") is None),
             "tok_s": round(tok / ms * 1000, 1) if ms else erg.get("tok_s_gesamt"),
@@ -1012,7 +1021,7 @@ def zellen(z: dict, alt: str = "") -> list[str]:
     e, s = z["lauf"], z["s"]
     return [e["modell"], preset_kurz(e.get("preset")), e.get("modus", "einmal"), denken_name(stufe_von(e)), skill_name(e.get("skill")),
             web_von(e), f"{s['punkte']:g} ± {s['streuung']:g} / {s['von']}", str(s["proben"]),
-            f"{s['maschine']:g} / {s['n_maschine']}", f"{s['richter']:g} / {s['n_richter']}" if s["n_richter"] else "–",
+            f"{s['maschine']:g} / {s['n_maschine']:g}", f"{s['richter']:g} / {s['n_richter']:g}" if s["n_richter"] else "–",
             f"{s['fehler']} / {s['offen']}", f"{s['zuege']:g}" if s["zuege"] is not None else "–",
             f"{s['websuchen']:g}" if s["websuchen"] is not None else "–",
             f"{s['repariert']} von {s['geprueft']}" if s["agentisch"] else "–", f"{s['tok_s']:g}" if s["tok_s"] else "–", f"{s['zeit_min']:g}" if s["zeit_min"] else "–",
@@ -1031,7 +1040,7 @@ def spalte(e: dict) -> str:
 def matrix(suite: str, rang: list[dict]) -> tuple[list[str], list[list[str]]]:
     ids = [a["id"] for a in aufgaben(suite)]
     kopf = ["Aufgabe", "Art"] + [spalte(z["lauf"]) for z in rang]
-    arten = {a["id"]: ("Richter" if a["art"] == "rubrik" else "Maschine") for a in aufgaben(suite)}
+    arten = {a["id"]: art_name(a) for a in aufgaben(suite)}
     rows = []
     for i in ids:
         row = [i, arten[i]]
@@ -1105,7 +1114,9 @@ def htm(kopf: list[str], rows: list[list[str]], klassen: list[list[str]] | None 
 
 ERKLAERUNG = ("Punkte: je Aufgabe 0 bis 1, gemittelt über die Proben (Temperatur 0.3, je Probe ein anderer Seed); "
               "± ist die Standardabweichung der Summen je Probe, in der Tabelle je Aufgabe steht Mittel (kleinster–größter Wert). „Maschine“ ist automatisch geprüft (Code mit Tests, Zahlen, JSON, Units, SQL, "
-              "Spiel im Browser), „Richter“ blind nach Rubrik von Claude Code bewertet (das Modell als „Modell A“). "
+              "Spiel im Browser), „Richter“ blind nach Rubrik von Claude Code bewertet (das Modell als „Modell A“); ein Spiel der Suite "
+              "spiele zählt halb in jeder Spalte (halb Maschine, halb Richter, der dazu die Bildschirmfotos sieht; fehlt der Kern des "
+              "Spiels, höchstens 0,1). "
               "„Fehler“ sind Anfragen, die keine Antwort brachten (zählen nicht als falsch, der Lauf ist dann unvollständig); "
               "„offen“ sind Antworten, die nicht bewertet werden konnten (eine Karte, die ohne ihre Datei endete, zählt 0 mit dem Grund). Modus „agent“: jede Aufgabe als Karte für den "
               "Hermes-Arbeiter der Werkstatt (Werkzeuge, eigene Prüfung, Budget Züge und Zeit); „Züge Ø“ sind seine Anfragen an "

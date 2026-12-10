@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Nebelglück Flipper</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width:100%; height:100%; overflow:hidden; background:#0a0a1a; }
+canvas { display:block; touch-action:none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function(){
+"use strict";
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+// --- Responsive sizing ---
+let W, H;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// --- Constants (in table coords, 0..TABLE_W, TABLE_H..0) ---
+const TABLE_W = 500;
+const TABLE_H = 800;
+
+// --- Physics ---
+const GRAVITY = 1800; // pixels/s^2 toward bottom
+const BOUNCE = 0.6;
+const FRICTION = 0.995;
+const BALL_R = 10;
+const FLIPPER_LEN = 70;
+const FLIPPER_W = 12;
+const FLIPPER_SPEED = 8;
+const MAX_DT = 0.02;
+
+// --- Game state ---
+let score = 0;
+let ballsLeft = 3;
+let gameOver = false;
+let started = false;
+
+// --- Ball ---
+let ball = { x: TABLE_W - 30, y: TABLE_H - 60, vx: 0, vy: 0, active: false };
+
+// --- Bumpers (circles that give points) ---
+const bumpers = [
+  { x: TABLE_W/2, y: 200, r: 30, pts: 100, glow: 0 },
+  { x: TABLE_W/3, y: 300, r: 28, pts: 100, glow: 0 },
+  { x: TABLE_W*2/3, y: 300, r: 28, pts: 100, glow: 0 },
+  { x: TABLE_W/2, y: 400, r: 25, pts: 150, glow: 0 },
+  { x: TABLE_W/4, y: 150, r: 22, pts: 200, glow: 0 },
+  { x: TABLE_W*3/4, y: 150, r: 22, pts: 200, glow: 0 },
+];
+
+// --- Target circles (smaller, more points) ---
+const targets = [
+  { x: TABLE_W/2, y: 120, r: 15, pts: 500, hit: false },
+  { x: 80, y: 450, r: 12, pts: 300, hit: false },
+  { x: TABLE_W-80, y: 450, r: 12, pts: 300, hit: false },
+];
+
+// --- Walls ---
+const walls = [
+  // Left wall (curved top)
+  { type:'curve', cx: TABLE_W/2, cy: 100, r: TABLE_W/2 - 20, start: Math.PI*0.7, end: Math.PI*1.3, side:'left' },
+  // Right wall (curved top)
+  { type:'curve', cx: TABLE_W/2, cy: 100, r: TABLE_W/2 - 20, start: -Math.PI*0.3, end: Math.PI*0.3, side:'right' },
+  // Bottom sides
+  { type:'line', x1:40, y1:600, x2:120, y2:720 },
+  { type:'line', x1:TABLE_W-40, y1:600, x2:TABLE_W-120, y2:720 },
+  // Side walls straight
+  { type:'line', x1:20, y1:300, x2:40, y2:600 },
+  { type:'line', x1:TABLE_W-20, y1:300, x2:TABLE_W-40, y2:600 },
+  // Plunger lane
+  { type:'line', x1:TABLE_W-55, y1:650, x2:TABLE_W-55, y2:TABLE_H },
+  { type:'line', x1:TABLE_W-15, y1:650, x2:TABLE_W-15, y2:TABLE_H },
+  // Bottom slings
+  { type:'line', x1:50, y1:550, x2:100, y2:650 },
+  { type:'line', x1:TABLE_W-50, y1:550, x2:TABLE_W-100, y2:650 },
+];
+
+// --- Flippers ---
+let leftFlipper = { x: 150, y: 720, angle: Math.PI/6, angVel: 0, target: Math.PI/6, side:'left' };
+let rightFlipper = { x: TABLE_W-150, y: 720, angle: -Math.PI/6, angVel: 0, target: -Math.PI/6, side:'right' };
+
+// --- Input ---
+let leftPressed = false;
+let rightPressed = false;
+let touchLeft = false;
+let touchRight = false;
+
+// Keyboard
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft' || e.key === 'z' || e.key === 'Z') leftPressed = true;
+  if (e.key === 'ArrowRight' || e.key === 'm' || e.key === 'M') rightPressed = true;
+  if (e.key === ' ' && !started) launchBall();
+  e.preventDefault();
+});
+document.addEventListener('keyup', (e) => {
+  if (e.key === 'ArrowLeft' || e.key === 'z' || e.key === 'Z') leftPressed = false;
+  if (e.key === 'ArrowRight' || e.key === 'm' || e.key === 'M') rightPressed = false;
+  e.preventDefault();
+});
+
+// Touch
+canvas.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  for (let t of e.changedTouches) {
+    if (t.clientY > H * 0.4) {
+      if (t.clientX < W/2) touchLeft = true;
+      else touchRight = true;
+    }
+    if (!started) launchBall();
+  }
+}, { passive: false });
+canvas.addEventListener('touchend', (e) => {
+  e.preventDefault();
+  for (let t of e.changedTouches) {
+    if (t.clientX < W/2) touchLeft = false;
+    else touchRight = false;
+  }
+}, { passive: false });
+
+// --- Launch ---
+function launchBall() {
+  ball.x = TABLE_W - 35;
+  ball.y = TABLE_H - 30;
+  ball.vx = -50;
+  ball.vy = -900 - Math.random()*200;
+  ball.active = true;
+  started = true;
+}
+
+// --- Physics helpers ---
+function pointInCircle(px, py, cx, cy, r) {
+  const dx = px - cx, dy = py - cy;
+  return dx*dx + dy*dy < r*r;
+}
+
+function distToSegment(px, py, x1, y1, x2, y2) {
+  const dx = x2-x1, dy = y2-y1;
+  const len2 = dx*dx + dy*dy;
+  if (len2 === 0) return { x: x1, y: y1, dist: Math.sqrt((px-x1)*(px-x1)+(py-y1)*(py-y1)) };
+  let t = ((px-x1)*dx + (py-y1)*dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  const mx = x1 + t*dx, my = y1 + t*dy;
+  return { x: mx, y: my, dist: Math.sqrt((px-mx)*(px-mx)+(py-my)*(py-my)) };
+}
+
+// --- Flipper tip position ---
+function flipperEndpoints(f) {
+  const pivotX = f.x, pivotY = f.y;
+  const endX = pivotX + Math.cos(f.angle) * FLIPPER_LEN;
+  const endY = pivotY + Math.sin(f.angle) * FLIPPER_LEN;
+  return { px: pivotX, py: pivotY, ex: endX, ey: endY };
+}
+
+function updateFlipper(f, pressed, dt) {
+  if (pressed) {
+    f.target = f.side === 'left' ? -Math.PI/3.5 : Math.PI/3.5;
+  } else {
+    f.target = f.side === 'left' ? Math.PI/6 : -Math.PI/6;
+  }
+  const diff = f.target - f.angle;
+  f.angVel += diff * 25 * dt;
+  f.angVel *= 0.85;
+  f.angle += f.angVel;
+}
+
+// --- Collision: ball vs bumper ---
+function collideBumper(b, bmr) {
+  const dx = b.x - bmr.x, dy = b.y - bmr.y;
+  const dist = Math.sqrt(dx*dx + dy*dy);
+  const minDist = BALL_R + bmr.r;
+  if (dist < minDist && dist > 0.1) {
+    const nx = dx/dist, ny = dy/dist;
+    const overlap = minDist - dist;
+    b.x += nx * overlap;
+    b.y += ny * overlap;
+    const speed = Math.sqrt(b.vx*b.vx + b.vy*b.vy);
+    const reflect = 600 + speed * 0.5;
+    b.vx = nx * reflect;
+    b.vy = ny * reflect;
+    score += bmr.pts;
+    bmr.glow = 1.0;
+    return true;
+  }
+  return false;
+}
+
+// --- Collision: ball vs target ---
+function collideTarget(b, t) {
+  if (t.hit) return false;
+  const dx = b.x - t.x, dy = b.y - t.y;
+  const dist = Math.sqrt(dx*dx + dy*dy);
+  if (dist < BALL_R + t.r) {
+    t.hit = true;
+    score += t.pts;
+    const nx = dx/dist, ny = dy/dist;
+    b.vx = nx * 500;
+    b.vy = ny * 500;
+    return true;
+  }
+  return false;
+}
+
+// --- Collision: ball vs flipper ---
+function collideFlipper(b, f) {
+  const { px, py, ex, ey } = flipperEndpoints(f);
+  const seg = distToSegment(b.x, b.y, px, py, ex, ey);
+  const hitDist = BALL_R + FLIPPER_W/2;
+  if (seg.dist < hitDist) {
+    const nx = (b.x - seg.x), ny = (b.y - seg.y);
+    const len = Math.sqrt(nx*nx + ny*ny);
+    if (len < 0.1) { b.x += 5; return false; }
+    const nnx = nx/len, nny = ny/len;
+    const overlap = hitDist - seg.dist;
+    b.x += nnx * overlap;
+    b.y += nny * overlap;
+
+    // Add flipper velocity
+    const vel = Math.abs(f.angVel) * FLIPPER_LEN * 0.5;
+    const tangentX = -Math.sin(f.angle);
+    const tangentY = Math.cos(f.angle);
+    const flipperVel = f.angVel * FLIPPER_LEN;
+
+    const dot = b.vx*nnx + b.vy*nny;
+    b.vx -= 2 * dot * nnx;
+    b.vy -= 2 * dot * nny;
+    b.vx += tangentX * flipperVel * 0.8;
+    b.vy += tangentY * flipperVel * 0.8;
+
+    // Minimum bounce
+    const minBounce = 300;
+    const speed = Math.sqrt(b.vx*b.vx + b.vy*b.vy);
+    if (speed < minBounce) {
+      const s = minBounce / speed;
+      b.vx *= s;
+      b.vy *= s;
+    }
+    return true;
+  }
+  return false;
+}
+
+// --- Collision: ball vs line wall ---
+function collideWall(b, w) {
+  if (w.type === 'line') {
+    const seg = distToSegment(b.x, b.y, w.x1, w.y1, w.x2, w.y2);
+    if (seg.dist < BALL_R) {
+      const nx = (b.x - seg.x), ny = (b.y - seg.y);
+      const len = Math.sqrt(nx*nx + ny*ny);
+      if (len < 0.01) { b.x += 5; return; }
+      const nnx = nx/len, nny = ny/len;
+      const overlap = BALL_R - seg.dist;
+      b.x += nnx * overlap;
+      b.y += nny * overlap;
+      const dot = b.vx*nnx + b.vy*nny;
+      if (dot < 0) {
+        b.vx -= 2 * dot * nnx;
+        b.vy -= 2 * dot * nny;
+        b.vx *= BOUNCE;
+        b.vy *= BOUNCE;
+      }
+    }
+  } else if (w.type === 'curve') {
+    const dx = b.x - w.cx, dy = b.y - w.cy;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const minDist = BALL_R + w.r;
+    if (dist < minDist && dist > 0.1) {
+      const nnx = dx/dist, nny = dy/dist;
+      b.x += nnx * (minDist - dist);
+      b.y += nny * (minDist - dist);
+      const dot = b.vx*nnx + b.vy*nny;
+      if (dot < 0) {
+        b.vx -= 2*dot*nnx;
+        b.vy -= 2*dot*nny;
+        b.vx *= BOUNCE;
+        b.vy *= BOUNCE;
+      }
+    }
+  }
+}
+
+// --- Reset ball if lost ---
+function resetBall() {
+  if (ballsLeft > 0 && !gameOver) {
+    ballsLeft--;
+    ball.active = false;
+    ball.x = TABLE_W - 35;
+    ball.y = TABLE_H - 30;
+    ball.vx = 0;
+    ball.vy = 0;
+    // Auto-launch after a moment
+    setTimeout(() => {
+      if (ball.active === false && !gameOver) {
+        launchBall();
+      }
+    }, 1000);
+  } else if (ballsLeft <= 0) {
+    gameOver = true;
+  }
+}
+
+// --- Particles for visual flair ---
+let particles = [];
+function spawnParticles(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 50 + Math.random() * 200;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 0.5 + Math.random() * 0.5,
+      color,
+      r: 1 + Math.random() * 3
+    });
+  }
+}
+
+// --- Draw helpers ---
+function worldToScreen(wx, wy) {
+  const scale = Math.min(W / TABLE_W, H / TABLE_H);
+  const offsetX = (W - TABLE_W * scale) / 2;
+  const offsetY = (H - TABLE_H * scale) / 2;
+  return {
+    x: offsetX + wx * scale,
+    y: offsetY + (TABLE_H - wy) * scale,
+    s: scale
+  };
+}
+
+// --- Main loop ---
+let lastTime = 0;
+function loop(time) {
+  if (!lastTime) lastTime = time;
+  const dt = Math.min((time - lastTime) / 1000, MAX_DT);
+  lastTime = time;
+
+  update(dt);
+  draw();
+
+  requestAnimationFrame(loop);
+}
+
+function update(dt) {
+  // Update flippers
+  updateFlipper(leftFlipper, leftPressed || touchLeft, dt);
+  updateFlipper(rightFlipper, rightPressed || touchRight, dt);
+
+  // Update bumpers glow
+  for (let b of bumpers) {
+    if (b.glow > 0) b.glow -= dt * 2;
+    if (b.glow < 0) b.glow = 0;
+  }
+
+  // Update particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 200 * dt;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+
+  if (!ball.active) return;
+
+  // Apply gravity
+  ball.vy += GRAVITY * dt;
+  ball.vx *= FRICTION;
+  ball.vy *= FRICTION;
+
+  // Sub-stepping for stability
+  const steps = 4;
+  const subDt = dt / steps;
+  for (let s = 0; s < steps; s++) {
+    ball.x += ball.vx * subDt;
+    ball.y += ball.vy * subDt;
+
+    // Walls
+    for (let w of walls) {
+      collideWall(ball, w);
+    }
+
+    // Bumpers
+    for (let bm of bumpers) {
+      if (collideBumper(ball, bm)) {
+        spawnParticles(bm.x, bm.y, '#ffdd44', 12);
+      }
+    }
+
+    // Targets
+    for (let t of targets) {
+      if (!t.hit) collideTarget(ball, t);
+    }
+
+    // Flippers
+    collideFlipper(ball, leftFlipper);
+    collideFlipper(ball, rightFlipper);
+  }
+
+  // Table boundaries
+  if (ball.x < BALL_R + 20) { ball.x = BALL_R + 20; ball.vx = Math.abs(ball.vx) * BOUNCE; }
+  if (ball.x > TABLE_W - BALL_R - 20) { ball.x = TABLE_W - BALL_R - 20; ball.vx = -Math.abs(ball.vx) * BOUNCE; }
+  if (ball.y < BALL_R) { ball.y = BALL_R; ball.vy = Math.abs(ball.vy) * BOUNCE; }
+
+  // Ball lost (bottom)
+  if (ball.y > TABLE_H + 50) {
+    resetBall();
+  }
+
+  // Cap velocity
+  const maxV = 2000;
+  const speed = Math.sqrt(ball.vx*ball.vx + ball.vy*ball.vy);
+  if (speed > maxV) {
+    ball.vx = (ball.vx/speed) * maxV;
+    ball.vy = (ball.vy/speed) * maxV;
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  const tr = worldToScreen(0, 0);
+  const scale = tr.s;
+
+  // Background gradient
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#0a0a2e');
+  bg.addColorStop(0.5, '#0d1530');
+  bg.addColorStop(1, '#0a0a1a');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Draw table area
+  ctx.save();
+  ctx.translate(tr.x, tr.y);
+  ctx.scale(scale, scale);
+
+  // Table background
+  const tb = ctx.createRadialGradient(TABLE_W/2, TABLE_H/2, 100, TABLE_W/2, TABLE_H/2, TABLE_H*0.6);
+  tb.addColorStop(0, '#1a1a3a');
+  tb.addColorStop(1, '#0f0f25');
+  ctx.fillStyle = tb;
+  ctx.beginPath();
+  // Rounded table
+  const margin = 20;
+  const topCurveR = TABLE_W/2 - 20;
+  const topCurveCY = 100;
+  ctx.moveTo(margin, TABLE_H);
+  ctx.lineTo(margin, 300);
+  ctx.lineTo(TABLE_W/2 - topCurveR + 20, topCurveCY);
+  ctx.arc(TABLE_W/2, topCurveCY, topCurveR, Math.PI*0.7, Math.PI*1.3, false);
+  ctx.lineTo(TABLE_W - margin, 300);
+  ctx.lineTo(TABLE_W - margin, TABLE_H);
+  ctx.closePath();
+  ctx.fill();
+
+  // Table border glow
+  ctx.strokeStyle = '#3355aa';
+  ctx.lineWidth = 3;
+  ctx.shadowColor = '#4466cc';
+  ctx.shadowBlur = 15;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Draw walls
+  ctx.strokeStyle = '#4488ff';
+  ctx.lineWidth = 4;
+  ctx.shadowColor = '#6699ff';
+  ctx.shadowBlur = 8;
+  for (let w of walls) {
+    if (w.type === 'line') {
+      ctx.beginPath();
+      ctx.moveTo(w.x1, w.y1);
+      ctx.lineTo(w.x2, w.y2);
+      ctx.stroke();
+    } else if (w.type === 'curve') {
+      ctx.beginPath();
+      ctx.arc(w.cx, w.cy, w.r, w.start, w.end, false);
+      ctx.stroke();
+    }
+  }
+  ctx.shadowBlur = 0;
+
+  // Draw bumpers
+  for (let bm of bumpers) {
+    const glowIntensity = Math.max(0, bm.glow);
+    ctx.beginPath();
+    ctx.arc(bm.x, bm.y, bm.r, 0, Math.PI*2);
+
+    if (glowIntensity > 0) {
+      ctx.shadowColor = '#ffdd00';
+      ctx.shadowBlur = glowIntensity * 40;
+    }
+
+    const grad = ctx.createRadialGradient(bm.x - bm.r*0.3, bm.y - bm.r*0.3, bm.r*0.2, bm.x, bm.y, bm.r);
+    grad.addColorStop(0, '#ffee88');
+    grad.addColorStop(0.5, '#ffaa22');
+    grad.addColorStop(1, '#cc6600');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.strokeStyle = '#ffdd44';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Points text
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 9px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(bm.pts, bm.x, bm.y);
+  }
+
+  // Draw targets
+  for (let t of targets) {
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.r, 0, Math.PI*2);
+    if (t.hit) {
+      ctx.fillStyle = '#333';
+      ctx.strokeStyle = '#666';
+    } else {
+      ctx.shadowColor = '#ff0088';
+      ctx.shadowBlur = 10;
+      const tg = ctx.createRadialGradient(t.x, t.y, 2, t.x, t.y, t.r);
+      tg.addColorStop(0, '#ff88cc');
+      tg.addColorStop(1, '#cc0066');
+      ctx.fillStyle = tg;
+    }
+    ctx.fill();
+    ctx.strokeStyle = t.hit ? '#555' : '#ff44aa';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    if (!t.hit) {
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 8px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(t.pts, t.x, t.y);
+    }
+  }
+
+  // Draw flippers
+  drawFlipper(leftFlipper);
+  drawFlipper(rightFlipper);
+
+  // Draw ball
+  if (ball.active) {
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI*2);
+    const ballGrad = ctx.createRadialGradient(ball.x - 3, ball.y - 3, 2, ball.x, ball.y, BALL_R);
+    ballGrad.addColorStop(0, '#ffffff');
+    ballGrad.addColorStop(0.7, '#ccccdd');
+    ballGrad.addColorStop(1, '#8888aa');
+    ctx.fillStyle = ballGrad;
+    ctx.shadowColor = '#ffffff';
+    ctx.shadowBlur = 15;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // Particles
+  for (let p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.fillStyle = p.color;
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+
+  // HUD (always at top of screen)
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.fillRect(0, 0, W, 50);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`Punkte: ${score}`, 15, 25);
+  ctx.textAlign = 'right';
+  ctx.fillText(`Bälle: ${ballsLeft}`, W - 15, 25);
+
+  // Instructions
+  if (!started && !gameOver) {
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText('Nebelglück Flipper', W/2, H/2 - 40);
+    ctx.font = '16px sans-serif';
+    ctx.fillText('Drücke LEERTASTE oder tippe zum Starten', W/2, H/2);
+    ctx.fillText('Pfeiltasten oder Z / M zum Steuern', W/2, H/2 + 30);
+    ctx.fillText('Berührkugel: links / rechts', W/2, H/2 + 60);
+  }
+
+  // Game over
+  if (gameOver) {
+    ctx.fillStyle = 'rgba(0,0,0,0.8)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffdd44';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Spiel vorbei!', W/2, H/2 - 40);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText(`Punkte: ${score}`, W/2, H/2);
+    ctx.font = '16px sans-serif';
+    ctx.fillText('Drücke LEERTASTE zum Neustarten', W/2, H/2 + 50);
+  }
+}
+
+function drawFlipper(f) {
+  const { px, py, ex, ey } = flipperEndpoints(f);
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = FLIPPER_W;
+  ctx.strokeStyle = '#66aaff';
+  ctx.shadowColor = '#4488ff';
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.moveTo(px, py);
+  ctx.lineTo(ex, ey);
+  ctx.stroke();
+
+  // Pivot
+  ctx.beginPath();
+  ctx.arc(px, py, 6, 0, Math.PI*2);
+  ctx.fillStyle = '#88ccff';
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
+// --- Game over restart ---
+document.addEventListener('keydown', (e) => {
+  if (e.key === ' ' && gameOver) {
+    score = 0;
+    ballsLeft = 3;
+    gameOver = false;
+    started = false;
+    for (let t of targets) t.hit = false;
+    for (let b of bumpers) b.glow = 0;
+    particles = [];
+    ball.active = false;
+    ball.x = TABLE_W - 35;
+    ball.y = TABLE_H - 30;
+    ball.vx = 0;
+    ball.vy = 0;
+  }
+});
+
+// Touch restart
+canvas.addEventListener('touchstart', (e) => {
+  if (gameOver) {
+    score = 0;
+    ballsLeft = 3;
+    gameOver = false;
+    started = false;
+    for (let t of targets) t.hit = false;
+    for (let b of bumpers) b.glow = 0;
+    particles = [];
+    ball.active = false;
+    ball.x = TABLE_W - 35;
+    ball.y = TABLE_H - 30;
+    ball.vx = 0;
+    ball.vy = 0;
+  }
+});
+
+// --- Start loop ---
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>

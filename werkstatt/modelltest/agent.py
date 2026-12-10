@@ -220,12 +220,26 @@ class Brett:
             self.offen = None
 
 
+# owner 2026-12-10, after games that opened on „Spiel vorbei“ or a black screen: „Und die LLMs sollen darauf hingewiesen
+# werden, sonst zu testen. Wirklich zu testen, was beim User ankommt.“
+SPIEL_TESTEN = ("\n\nTeste, was beim Menschen ankommt, nicht nur den Quelltext: `python3 pruefe.py` öffnet spiel.html in einem "
+                "echten Browser ohne Bildschirm (Chromium, Handygröße 390 × 844, Touch), tippt und zieht wie ein Finger, sagt, "
+                "welcher Teil des Kerns fehlt und was es gemessen hat, und legt drei Bildschirmfotos in deinen Ordner: "
+                "bild-start.png (gleich nach dem Start), bild-5s.png (5 Sekunden später) und bild-eingabe.png (nach Tippen oder "
+                "Ziehen). Sieh dir die Bilder an, wenn du Bilder lesen kannst, und lies sonst genau, was die Prüfung gemessen "
+                "hat: Ist alles zu sehen, bewegt es sich von selbst, beginnt es nicht mit seinem Ende, reagiert es auf den Finger? "
+                "Fehlt der Kern des Spiels, zählt es fast nichts, gleich was sonst darin steht. Bessere nach und prüfe erneut, "
+                "bis es wirklich spielt.")
+
+
 def brief(a: dict, datei: str) -> str:
     prompt = re.sub(r"\s*Gib (nur )?(die|den|jede)[^.]*?```[a-z]+-Block aus\.", "", a["prompt"]).strip()
     wo = ("Leg jede Datei unter ihrem Namen in deinem Arbeitsordner ab." if not datei
           else f"Schreib das Ergebnis in die Datei `{datei}` in deinem Arbeitsordner, statt es als Antwort auszugeben.")
     pruef = "" if a["art"] == "rubrik" else (" Prüfen kannst du mit `python3 pruefe.py` im Arbeitsordner, so oft du willst; "
                                               "sie kennt nur einen öffentlichen Teil, bewertet wird mehr.")
+    if a["art"] == "spiel":
+        pruef += SPIEL_TESTEN
     return ("Ein Auftrag des Modelltests (werkstatt modelltest): er wird nach dem Abschluss bewertet und archiviert.\n\n"
             f"Was: {prompt}\n\n{wo}{pruef}\n\nFertig, wenn: das Ergebnis im Arbeitsordner liegt"
             f"{'' if a['art'] == 'rubrik' else ' und die Prüfung grün ist'}. Dann kanban_complete.\n\n"
@@ -296,6 +310,8 @@ def ordner_anlegen(ws: Path, a: dict):
         (ws / ".pruefung").mkdir()
         neu_schreiben(ws / ".pruefung" / "aufgabe.json", json.dumps(oeffentlich(a), ensure_ascii=False))
         neu_schreiben(ws / ".pruefung" / "oeffentlich.py", (HERE / "oeffentlich.py").read_bytes())
+        if a["art"] == "spiel":   # the game check's public half: the page in the browser as a person sees it
+            neu_schreiben(ws / ".pruefung" / "blick.mjs", (HERE / "blick.mjs").read_bytes())
         neu_schreiben(ws / "pruefe.py", "import runpy, sys\nsys.argv = ['pruefe']\nrunpy.run_path(__file__.rsplit('/', 1)[0] + "
                                         "'/.pruefung/oeffentlich.py', run_name='__main__')\n")
     finally:

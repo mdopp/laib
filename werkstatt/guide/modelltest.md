@@ -66,8 +66,15 @@ The card's folder is a throwaway folder on the board
 workers run as another user than dev, #1402) with the task's public check: `python3
 pruefe.py`, as often as the model likes. It knows only a public part (one
 visible test case of several, the shape of the answer, the SQL on sample
-data, the game page's console and a screenshot); the scoring cases, the
-rubric and the game's rules are not in the folder. Every check is noted,
+data; for a game what a person sees: `blick.mjs`, the public half of the
+scoring's own browser check, opens the page in the Werkstatt's Chromium at
+phone size, taps and drags like a finger, says which part of the game's
+core is missing and what it measured, and leaves three screenshots in the
+folder, `bild-start.png`, `bild-5s.png`, `bild-eingabe.png`); the scoring
+cases, the rubric and the game's hidden checks are not in the folder. A
+game's brief tells the model to test what reaches the person, look at the
+pictures and fix until it really plays (owner 2026-12-10: „Wirklich zu
+testen, was beim User ankommt.“). Every check is noted,
 so the result says whether the model found a failure itself and fixed it
 (`selbst repariert`: first check red, a later one green).
 
@@ -195,22 +202,41 @@ schwer run an older version, and a game's card takes an hour. Each card gets
 75 minutes of work (the task's `zeit_s`, Hermes' max-runtime) instead of 20;
 one request (`--modus einmal`) 32000 tokens.
 
-**Scored half by machine, half by the judge.** The machine is `spiel.mjs` with
-its own look per game (`pruefung`): the pinball's start, its ball moving, the
-left and right half of the screen and the arrow keys each running a listener,
-still running after; the voxel world served from a made-up origin inside the
-sandbox's cell (Playwright's routes, so the cell stays without network) whose
-`./agent` is the check's own fake — first it answers, then it hangs longer than
-the timeout, then it fails — and the world must draw with WebGL, fill the
-screen, run by itself, turn when dragged (more than the simulation moves it),
-ask in the contract from two factions or more, keep the limits (the page's own
-fetch counts the open calls), show the reason it got, send an edited prompt
-with the next call, and keep running with no uncaught error while the endpoint
-hangs (asking again after the timeout) and while it fails. The judge reads the
-source blind against the task's rubric. A judge out of form leaves the task
-„offen“, as every rubric does. In the card's folder `pruefe.py` shows the
-voxel page from a server on loopback with a `./agent` that answers, and lists
-what the page sent.
+**Scored half by machine, half by the judge; the core is a gate.** Each
+game has a core, its one thing (owner 2026-12-10, after the first run's
+black world at tick 0 scored 40 % and a pinball that opened on „Spiel
+vorbei“ 54 %): the pinball does not open on its end (the page's text and the
+text it draws on its canvas), a ball gets into play on a tap and moves (a
+changed spot that wanders, not a light that pulses), and the whole table is
+in sight (its drawing over half the height or more, each half of the screen
+visibly moving something below the middle when held); the voxel world is in
+sight (3 % of the canvas coloured or more, two hues or more), runs by itself,
+and two of the HUD's numbers or more change within 5 s. If one of these
+fails, the machine's points and the task's (machine and judge together) are at most 0.1
+(`pruefen.KERN_DECKEL`). The machine's points weigh the core most and what
+any page passes (no console error, a canvas that fills the screen, a start
+screen left) little (`spiele_urteil`).
+
+The machine is `spiel.mjs` with its own look per game (`pruefung`), on top of
+`blick.mjs` (loading, the fake clock, the frames, the text, the core and its
+three screenshots: right after the start, 5 s later, after the input; the
+public half, which the card's folder holds too). Besides the core: the
+pinball's left and right half of the screen and the arrow keys each running a
+listener, still running after; the voxel world served from a made-up origin
+inside the sandbox's cell (Playwright's routes, so the cell stays without
+network) whose `./agent` is the check's own fake — first it answers, then it
+hangs longer than the timeout, then it fails — and the world must draw with
+WebGL, turn when dragged (more than the simulation moves it), ask in the
+contract from two factions or more, keep the limits (the page's own fetch
+counts the open calls), show the reason it got, send an edited prompt with the
+next call, and keep running with no uncaught error while the endpoint hangs
+(asking again after the timeout) and while it fails. The judge reads the
+source blind against the task's rubric and looks at the three screenshots
+(`pruefen.BILD_RUBRIK`: what a person must see; the pictures go to `claude -p`
+as one stream-json message, still without any tool); the source and the
+pictures are half its points each. The result says `wie: beide`, and the
+comparison counts such a game half under Maschine, half under Richter. A judge
+out of form leaves the task „offen“, as every rubric does.
 
 **The Spielhalle** (`https://apps.<domain>/spielhalle/`, the family; the app
 `spielhalle` of mdopp/laib-apps). Once a run is scored, each of its games — the

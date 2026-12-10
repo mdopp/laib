@@ -2,10 +2,11 @@
 """The task's own check, which the model may run in its folder as often as it
 likes (werkstatt modelltest --modus agent): `python3 pruefe.py`. It knows only
 the public part (aufgabe.json beside it): a few visible test cases, the shape
-an answer must have, the page's console. The scoring cases and the rubric are
+an answer must have, a game as a person sees it (blick.mjs: the game's core,
+three screenshots in the folder). The scoring cases and the rubric are
 not in the folder. Every call is noted in .pruefungen.jsonl (time, green or red)
 so the result can say whether the model found a failure and fixed it."""
-import json, re, sqlite3, subprocess, sys, time
+import json, os, re, sqlite3, subprocess, sys, time
 from pathlib import Path
 
 HIER = Path(__file__).resolve().parent
@@ -96,72 +97,69 @@ def text(a):
 
 
 def spiel(a):
+    """the page as a person sees it: blick.mjs (beside this file, the public half of the scoring's check) opens it
+    in the Werkstatt's headless Chromium at phone size, taps and drags like a finger, and leaves three screenshots
+    in the folder; for voxel it is served with a ./agent that answers in the contract (the scoring also tries a slow
+    and a failing one)"""
     f = ORDNER / "spiel.html"
     if not f.exists():
         return False, "spiel.html fehlt."
-    if a.get("art") == "voxel":
-        return voxel(f)
+    art = a.get("art") or "asteroid"
+    browser = os.environ.get("WERKSTATT_MODELLTEST_BROWSER") or "/opt/werkstatt/browser"
+    env = dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=f"{browser}/ms-playwright", MODELLTEST_BROWSER=browser)
     try:
-        p = subprocess.run(["laib-app", "look", f"file://{f}", "--phone", "--out", str(ORDNER / "bildschirm.png")],
-                           capture_output=True, text=True, timeout=120)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return False, f"Der Browser startete nicht: {e}"
-    return p.returncode == 0, (p.stdout + p.stderr).strip()[-2500:] + "\nDas Bildschirmfoto liegt in bildschirm.png."
+        p = subprocess.run(["node", str(HIER / "blick.mjs"), json.dumps({"file": str(f), "art": art, "ordner": str(ORDNER)})],
+                           capture_output=True, text=True, timeout=170, env=env)
+        got = json.loads((p.stdout.strip().splitlines() or ["{}"])[-1])
+    except (OSError, subprocess.TimeoutExpired, ValueError) as e:
+        return False, f"Der Browser lief nicht zu Ende: {e}"
+    if not got.get("ok"):
+        return False, f"Der Browser konnte die Seite nicht prüfen: {got.get('error') or (p.stderr or p.stdout).strip()[-800:]}"
+    return bericht(art, got)
 
 
-def voxel(f):
-    """the page from a server on loopback with a ./agent that answers in the contract (the scoring also tries a slow
-    and a failing one): the console, a screenshot, and what the page sent to ./agent"""
-    import http.server, threading
-    anrufe = []
+def ja(ok) -> str:
+    return "ok    " if ok else "FEHLT "
 
-    class Seite(http.server.BaseHTTPRequestHandler):
-        def log_message(self, *_):
-            pass
 
-        def do_GET(self):
-            if self.path.split("?")[0] not in ("/", "/spiel.html"):
-                self.send_error(404)
-                return
-            body = f.read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def do_POST(self):
-            n = int(self.headers.get("Content-Length") or 0)
-            roh = self.rfile.read(min(n, 1 << 16))
-            try:
-                j = json.loads(roh)
-                ok = isinstance(j, dict) and isinstance(j.get("seite"), str) and isinstance(j.get("prompt"), str) and "lage" in j
-            except ValueError:
-                j, ok = None, False
-            anrufe.append(("ok " if ok else "FEHLER ") + roh.decode(errors="replace")[:160])
-            if self.path.split("?")[0] != "/agent":
-                self.send_error(404)
-                return
-            body = json.dumps({"zug": "wachsen", "begruendung": "Öffentliche Prüfung: wachsen."}).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Seite)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    try:
-        p = subprocess.run(["laib-app", "look", f"http://127.0.0.1:{srv.server_port}/spiel.html", "--phone", "--out",
-                            str(ORDNER / "bildschirm.png")], capture_output=True, text=True, timeout=120)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return False, f"Der Browser startete nicht: {e}"
-    finally:
-        srv.shutdown()
-    agent = (f"POST ./agent: {len(anrufe)} Aufrufe" + ("".join("\n  " + x for x in anrufe[:6]) if anrufe else
-             " (keiner, während die Seite offen war)"))
-    ok = p.returncode == 0 and bool(anrufe) and all(x.startswith("ok") for x in anrufe)
-    return ok, (p.stdout + p.stderr).strip()[-2000:] + "\n" + agent + "\nDas Bildschirmfoto liegt in bildschirm.png."
+def bericht(art: str, got: dict) -> tuple[bool, str]:
+    """what the browser saw, in words: the core first (each with what was measured), then the rest"""
+    kern, lines = got.get("kern") or {}, ["Der Kern des Spiels (fehlt einer, zählt das Spiel fast nichts):"]
+    if art == "flipper":
+        k, fb, lk, rk = got["kugel"], got["farben"], got["links"], got["rechts"]
+        mess = {"startet nicht im Spielende": f"gelesen auf Seite und Leinwand: {got['ende']!r}" if got.get("ende")
+                else "kein „Spiel vorbei“ oder „Game over“ zu lesen",
+                "die Kugel kommt ins Spiel und bewegt sich": f"ohne Eingabe bewegt: {'ja' if k['bewegt'] else 'nein'}, die bewegte "
+                f"Stelle wandert {k['wandert']} px (mindestens 30)" + (" — erst nach einem weiteren Tipp" if k.get("nach_tipp") else ""),
+                "der ganze Tisch ist zu sehen": f"gezeichnet auf {round(fb['zeilen'] * 100)} % der Höhe (mindestens 50 %); linke Hälfte "
+                f"gehalten: {lk['mit']} Blöcke unten links bewegt, rechte: {rk['mit']} (je mindestens 8, mehr als ohne Halten)"}
+    elif art == "voxel":
+        fb, hud = got["farben"], got["hud"]
+        mess = {"die Welt ist zu sehen (viele Würfel, mehrere Seiten)": f"farbig: {round(fb['bunt'] * 100, 1)} % der Leinwand "
+                f"(mindestens 3 %), {fb['farben']} Farben (mindestens 2)",
+                "die Simulation läuft von selbst": f"das Bild nach 5 s: {round(got['bewegung'] * 100, 2)} % anders",
+                "das HUD zeigt Zahlen, die sich ändern": f"{hud['geaendert']} Zahlen anders nach 5 s (mindestens 2)"}
+    else:
+        mess = {}
+    for name, ok in kern.items():
+        lines.append(f"{ja(ok)}{name}" + (f"\n       {mess[name]}" if name in mess else ""))
+    fehler = got.get("errors") or []
+    lines.append(f"{ja(not fehler)}ohne Fehler in der Konsole" + "".join(f"\n       {e[:200]}" for e in fehler[:5]))
+    ok = all(kern.values()) and not fehler
+    if art == "voxel":
+        ag = got["agent"]
+        anruf = ag["aufrufe"] > 0 and ag["gueltig"] == ag["aufrufe"]
+        lines.append(f"{ja(anruf)}POST ./agent nach dem Vertrag: {ag['aufrufe']} Aufrufe, {ag['gueltig']} gültig"
+                     + "".join(f"\n       {x}" for x in ag["beispiele"]))
+        lines.append(f"{ja(got['begruendung_sichtbar'])}die Begründung des Modells steht auf der Seite")
+        ok = ok and anruf and got["begruendung_sichtbar"]
+    text = got.get("text") or {}
+    if text.get("seite") or text.get("gemalt"):
+        lines.append("Zu lesen nach 5 s: " + " | ".join(t for t in (text.get("seite", "")[:300], text.get("gemalt", "")[:300]) if t))
+    bilder = [Path(b).name for b in (got.get("bilder") or {}).values() if b]
+    lines.append("Bildschirmfotos (390 × 844, wie ein Handy): " + ", ".join(bilder) + ". Sieh sie dir an: so sieht es beim Menschen aus.")
+    lines.append("Hinweis: bewertet wird mehr, als hier steht, und ein Richter sieht dieselben drei Bilder.")
+    return ok, "\n".join(lines)
 
 
 def main() -> int:
