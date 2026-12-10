@@ -220,6 +220,14 @@ class Plan(unittest.TestCase):
         self.assertEqual(m[5], [{"status": "fehler", "satz": "unbekannter Eintrag: x; rm -rf (einfach)"}], "never run, never a shell word")
         self.assertIn("Nichts mehr geplant.", self.out)
 
+    def test_the_log_says_each_items_end_with_the_pages_sentence(self):
+        """2026-12-10: plan 2 (a preset llama no longer has) ended with nothing in plan.log"""
+        self.app.plan = [{"nr": 2, "modell": "kaputt", "art": "einfach", "suite": "schwer", "status": "geplant"},
+                         {"nr": 3, "modell": "gemma", "art": "einfach", "suite": "schwer", "status": "geplant"}]
+        plan.abarbeiten(self.lauf, lambda s: [s], lambda: None, say=self.out.append)
+        self.assertIn("Plan 2: Fehler: llama kennt kein Modell kaputt.", self.out)
+        self.assertIn("Plan 3: Fehler: abgebrochen nach 2 von 13 Aufgaben (lauf-3)", self.out)
+
     def test_a_held_gpu_or_the_hours_stop_before_the_next_item_and_an_old_running_one_is_closed(self):
         self.app.plan = [{"nr": 7, "modell": "a", "art": "einfach", "suite": "schwer", "status": "laeuft"},
                          {"nr": 8, "modell": "b", "art": "einfach", "suite": "schwer", "status": "geplant"}]
@@ -248,36 +256,73 @@ class Plan(unittest.TestCase):
         self.assertNotIn("status", json.dumps(self.app.modelle))
 
 
-class Katalog(unittest.TestCase):
-    """the tasks go with every run: what the model reads and how it is scored, never a hidden case or a truth"""
+def modelltest_modul():
+    spec = importlib.util.spec_from_file_location("modelltest", HERE.parent / "modelltest" / "modelltest.py")
+    mt = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mt)
+    return mt
 
-    def test_each_suite_describes_its_tasks_without_their_answers(self):
-        spec = importlib.util.spec_from_file_location("modelltest", HERE.parent / "modelltest" / "modelltest.py")
-        mt = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mt)
+
+class Katalog(unittest.TestCase):
+    """the tasks go with every run: what the model reads, what its folder holds beside it, how it is scored and what the
+    scoring expects (owner 2026-12-10: „fehlen da Anhänge und Antworten?“); the page is an admin's, the suites made up"""
+
+    def test_each_suite_describes_its_tasks_with_what_the_scoring_expects(self):
+        mt = modelltest_modul()
         k = plan.katalog(list(mt.SUITEN), mt.aufgaben, mt.version)
         self.assertEqual(set(k), set(mt.SUITEN))
         for s, v in k.items():
             self.assertEqual(v["version"], mt.version(s))
             for e, a in zip(v["aufgaben"], mt.aufgaben(s), strict=True):
                 self.assertTrue(e["titel"] and e["wie"] and e["auftrag"], (s, e["id"]))
-                text = json.dumps(e, ensure_ascii=False)
-                daten = (a.get("schema") or "").partition("INSERT")[2]   # the tables are in the task, their rows are not
-                for geheim in (a.get("tests"), a.get("referenz"), daten):
-                    if isinstance(geheim, str) and len(geheim.strip()) > 20:
-                        self.assertNotIn(geheim.strip()[:40], text, (s, e["id"]))
-                for wert in (a.get("soll"), a.get("wahr")):
-                    if wert is not None and not isinstance(wert, (int, float)):
-                        self.assertNotIn(json.dumps(wert, ensure_ascii=False)[:60], text, (s, e["id"]))
+                for feld in ("tests", "referenz", "soll", "wahr", "pruefungen", "fakten", "schema"):   # the hidden parts too
+                    if feld in a:
+                        self.assertEqual(e["erwartet"][feld], a[feld], (s, e["id"], feld))
+                self.assertFalse({"prompt", "id", "suite"} & set(e["erwartet"]), (s, e["id"]))
+                json.dumps(e)   # as the page gets it
+                if a["art"] in mt.agent.ABLAGE:   # a card: its folder holds the brief's result file and the visible check
+                    self.assertEqual(e["ordner"], {"ergebnis": mt.agent.ABLAGE[a["art"]][0], "pruefe": mt.agent.oeffentlich(a)})
+                else:
+                    self.assertNotIn("ordner", e)
         schwer = {e["id"]: e for e in k["schwer"]["aufgaben"]}
         self.assertIn("pruefe.py", schwer["muell"]["auftrag"], "the card's brief, as the model gets it")
-        self.assertEqual(schwer["muell"]["verdeckt"], len([z for z in mt.aufgaben("schwer")[1]["tests"].splitlines() if z.strip()])
-                         if isinstance(mt.aufgaben("schwer")[1]["tests"], str) else len(mt.aufgaben("schwer")[1]["tests"]))
+        muell = next(a for a in mt.aufgaben("schwer") if a["id"] == "muell")
+        self.assertEqual(schwer["muell"]["verdeckt"], len(muell["tests"]))
+        self.assertEqual(schwer["muell"]["ordner"]["pruefe"]["faelle"], muell["tests"][:1], "the one public case")
         self.assertTrue(schwer["dns"]["richter"])
         self.assertTrue(schwer["dns"]["rubrik"]["muss"] and schwer["dns"]["rubrik"]["nicht"])
-        self.assertNotIn("referenz", schwer["dns"])
+        self.assertTrue(schwer["dns"]["erwartet"]["referenz"], "the owner's reference, for him")
         haus = k["haushalt"]["aufgaben"][0]
         self.assertEqual(haus["auftrag"], "Mach im Wohnzimmer das Licht aus", "the Bote's message as it is")
+        self.assertEqual(haus["erwartet"]["soll"], mt.aufgaben("haushalt")[0]["soll"])
+
+
+class Antworten(unittest.TestCase):
+    """each task's answers go with the run to its page, read from antworten/ and nowhere else"""
+
+    def test_the_answers_text_the_first_tiers_and_a_games_picture_go_along_and_nothing_outside(self):
+        mt = modelltest_modul()
+        with tempfile.TemporaryDirectory() as t, mock.patch.dict(os.environ, {"WERKSTATT_MODELLTEST_DIR": t}):
+            d = Path(t) / "antworten" / "l"
+            d.mkdir(parents=True)
+            (d / "basis-pal-1.md").write_text("```python\ndef is_palindrome(s): ...\n```")
+            (d / "basis-pal-1.erste.md").write_text("erst")
+            (d / "real-asteroid-1.md").write_text("x" * (mt.ANTWORT_ZEICHEN + 5))
+            (d / "real-asteroid-1.png").write_bytes(b"\x89PNG")
+            (Path(t) / "geheim.txt").write_text("nicht")
+            erg = {"id": "l", "suiten": {}, "aufgaben": [
+                {"id": "pal", "antwort": "antworten/l/basis-pal-1.md", "antwort_erste": "antworten/l/basis-pal-1.erste.md"},
+                {"id": "asteroid", "antwort": "antworten/l/real-asteroid-1.md"},
+                {"id": "weg", "antwort": "antworten/l/../../geheim.txt"}, {"id": "keine"}]}
+            out = mt.mit_katalog(erg)
+        pal, ast, weg, keine = out["aufgaben"]
+        self.assertIn("def is_palindrome", pal["antwort_text"])
+        self.assertEqual(pal["antwort_erste_text"], "erst")
+        self.assertTrue(ast["antwort_text"].endswith("(gekürzt)"))
+        self.assertEqual(ast["antwort_bild"], "iVBORw==")
+        self.assertNotIn("antwort_text", weg, "never a file outside antworten/")
+        self.assertEqual(keine, {"id": "keine"})
+        self.assertNotIn("antwort_text", erg["aufgaben"][0], "the run's own file keeps only the paths")
 
 
 class Routine(unittest.TestCase):

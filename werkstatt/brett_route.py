@@ -313,6 +313,10 @@ KALIBRIER_FRAGE = ("Wie sicher bist du, dass die Lösung stimmt (0–100)? Würd
                    "Modell, das sie noch einmal macht? Antworte nur mit JSON: {\"sicher\": <0–100>, \"weitergeben\": true|false, "
                    "\"grund\": \"<ein kurzer Satz>\"}")
 KALIBRIER_TOKENS = 160     # the JSON with a short reason; the two numbers alone took 64
+# a model that thinks even with thinking off (Inkling 2 at reasoning_effort none, 2026-12-10: every answer empty, its
+# 160 tokens spent in thought) gets this many more, its thinking cut there (reasoning_budget_tokens), and the time
+KALIBRIER_DENKEN = 512
+KALIBRIER_S = 150
 KALIBRIER_ZEICHEN = 24000   # the folder's files the question shows, at most
 
 
@@ -388,18 +392,24 @@ def kalibrier_antwort(wort, pruefung, s):
 def kalibrieren(brief, ws, model_url, key, modell, http=http_json, clock=time.monotonic):
     """the model's one extra question at the end of its run: the brief, the files it left, the visible check's
     verdict, and how sure it is. Not its whole session: a fresh look of the same model at what it hands in. Thinking
-    off, at most 60 s. {sicher, weitergeben, grund, s} or {unbekannt: why}; never shown on the card. Asked after the
-    worker ended, it reads the folder and writes nothing: the score is the folder's, as before."""
+    off (a model that thinks anyway: at most KALIBRIER_DENKEN tokens of it), at most KALIBRIER_S. {sicher, weitergeben,
+    grund, s} or {unbekannt: why}; never shown on the card. Asked after the worker ended, it reads the folder and
+    writes nothing: the score is the folder's, as before."""
     t0 = clock()
     frage, pruefung = kalibrier_text(brief, ws)
     status, body = http(model_url.rstrip("/") + "/chat/completions", {
-        "model": modell, "temperature": 0, "max_tokens": KALIBRIER_TOKENS, "chat_template_kwargs": {"enable_thinking": False},
-        "messages": [{"role": "user", "content": frage}]}, key, 60)
+        "model": modell, "temperature": 0, "max_tokens": KALIBRIER_TOKENS + KALIBRIER_DENKEN,
+        "reasoning_budget_tokens": KALIBRIER_DENKEN,
+        "chat_template_kwargs": {"enable_thinking": False, "reasoning_effort": "none"},
+        "messages": [{"role": "user", "content": frage}]}, key, KALIBRIER_S)
     s = round(clock() - t0, 1)
     try:
-        wort = body["choices"][0]["message"]["content"] or ""
+        msg = body["choices"][0]["message"]
+        wort = msg["content"] or ""
     except (KeyError, IndexError, TypeError):
         return {"unbekannt": "das Modell antwortete nicht (%s)" % (status or "keine Verbindung"), "s": s}
+    if not wort.strip() and (msg.get("reasoning_content") or "").strip():
+        return {"unbekannt": "das Modell dachte nur und antwortete nicht", "roh": msg["reasoning_content"][-200:], "s": s}
     return kalibrier_antwort(wort, pruefung, s)
 
 

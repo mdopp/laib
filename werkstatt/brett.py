@@ -151,14 +151,27 @@ def rahmen_lesen(text):
     return out
 
 
+# a template that thinks by effort, not by enable_thinking (Inkling 2, laib templates/llama/README.md): the frame's
+# level as its reasoning_effort, the same words as werkstatt/modelltest/modelltest.py AUFWAND
+EFFORT = {1024: "low", 4096: "medium", 16384: "high"}
+
+
+def aufwand(rahmen):
+    """the frame's thinking as reasoning_effort: off none, a budget its level, on without one max"""
+    if not rahmen["denken"]:
+        return "none"
+    return EFFORT.get(rahmen.get("budget"), "high") if rahmen.get("budget") else "max"
+
+
 def rahmen_config(rahmen):
     """The frame as config lines: a skill disabled is neither in the worker's skill index nor loadable
     (Hermes' skills.disabled); thinking goes to llama as chat_template_kwargs on every request (the
     provider's extra_body: Hermes sends no reasoning field to a custom endpoint), and its budget as llama's
-    reasoning_budget_tokens (llama.cpp b12973: the thinking is cut off after that many tokens per answer)."""
+    reasoning_budget_tokens (llama.cpp b12973: the thinking is cut off after that many tokens per answer); the level
+    also as reasoning_effort, for a template that thinks by effort (aufwand)."""
     budget = ", reasoning_budget_tokens: %d" % rahmen["budget"] if rahmen.get("budget") else ""
-    anbieter = ("    extra_body: {chat_template_kwargs: {enable_thinking: %s}%s}\n" % (json.dumps(rahmen["denken"]), budget)
-                if "denken" in rahmen else "")
+    anbieter = ("    extra_body: {chat_template_kwargs: {enable_thinking: %s, reasoning_effort: %s}%s}\n"
+                % (json.dumps(rahmen["denken"]), aufwand(rahmen), budget) if "denken" in rahmen else "")
     skills = "skills:\n  disabled: %s\n" % json.dumps(rahmen["ohne_skills"]) if rahmen.get("ohne_skills") else ""
     return anbieter, skills
 

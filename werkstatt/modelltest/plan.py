@@ -3,8 +3,10 @@ takes from there (owner 2026-12-09: „gib mir die Möglichkeit die Modelle die 
 mir im Frontend die Tests die ausgeführt werden sollen“):
 
 - the task catalogue, with every run it sends: per suite its version and each task's id, title, kind, the brief as the
-  model gets it and how it is scored (machine and what, or the judge with its rubric). Never a hidden case, a truth
-  or a reference: only that they exist and how many;
+  model gets it, how it is scored (machine and what, or the judge with its rubric), what its folder holds besides the
+  brief (the visible check and the one public case it knows), and what the scoring expects: the hidden cases, the
+  truth, the owner's reference (owner 2026-12-10: „fehlen da Anhänge und Antworten?“). The page is an admin's behind
+  Authelia and its proxy secret; no worker reads it, and the suites are made up, nothing of a person (DATA.md);
 - llama's presets, at a run's start and with the plan (POST /api/modelle), so the page can offer every model of the box;
 - `werkstatt modelltest plan`: asks the page for its queue (GET /api/plan, the same key senden uses), runs the next
   item, says „laeuft“, then „fertig“ or „fehler“ with the run's id or the sentence (POST /api/plan/<nr>), and the next,
@@ -56,12 +58,19 @@ def titel(a: dict) -> str:
     return satz if len(satz) <= 90 else satz[:89].rstrip() + "…"
 
 
+NICHT_ERWARTET = ("id", "art", "suite", "prompt", "max_tokens", "nachricht")   # said elsewhere in the entry, or no check
+
+
 def eintrag(a: dict) -> dict:
     wie = WIE.get(f"{a['art']}_{a['pruefung']}" if a.get("pruefung") else a["art"]) or WIE.get(a["art"], a["art"])
     out = {"id": a["id"], "titel": titel(a), "art": a["art"], "wie": wie,
            "richter": a["art"] == "rubrik" or bool(a.get("muss")), "verdeckt": verdeckt(a),
            # the brief as the model reads it: a card's text, or the Bote's message
-           "auftrag": agent.brief(a, agent.ABLAGE[a["art"]][0]) if a["art"] in agent.ABLAGE else a["prompt"]}
+           "auftrag": agent.brief(a, agent.ABLAGE[a["art"]][0]) if a["art"] in agent.ABLAGE else a["prompt"],
+           # what the scoring holds, as the suite says it: hidden cases, the truth, the reference, the rubric
+           "erwartet": {k: v for k, v in a.items() if k not in NICHT_ERWARTET}}
+    if a["art"] in agent.ABLAGE:   # a card's folder: the brief is the task's whole input, beside it only the check
+        out["ordner"] = {"ergebnis": agent.ABLAGE[a["art"]][0], "pruefe": agent.oeffentlich(a)}
     if a["art"] == "rubrik" or a.get("muss"):
         out["rubrik"] = {"muss": list(a.get("muss") or []), "nicht": list(a.get("nicht") or [])}
     return out
@@ -154,9 +163,12 @@ def ausfuehren(z, p: dict, lauf, gewaehlt, say=print):
         satz = None if erg.get("vollstaendig") else erg.get("abbruch") or "nicht vollständig: einige Aufgaben endeten mit einem Fehler"
         senden.post(z, ziel, {"status": "fertig" if satz is None else "fehler", "lauf": erg.get("id"), "satz": satz})
         gemeldet = True
+        say(f"Plan {p.get('nr')}: " + ("fertig" if satz is None else f"Fehler: {satz}") + f" ({erg.get('id')})")
     except Exception as e:   # noqa: BLE001 — a refusal or a bad item is the item's end, not the plan's
-        senden.post(z, ziel, {"status": "fehler", "satz": str(e)[:300] or type(e).__name__})
+        satz = str(e)[:300] or type(e).__name__
+        senden.post(z, ziel, {"status": "fehler", "satz": satz})
         gemeldet = True
+        say(f"Plan {p.get('nr')}: Fehler: {satz}")   # the page's sentence in the log too (2026-12-10: plan 2 said none)
     finally:
         if not gemeldet:   # stopped (SIGTERM): never left „läuft“
             senden.post(z, ziel, {"status": "fehler", "satz": "abgebrochen"})

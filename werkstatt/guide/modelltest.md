@@ -412,8 +412,18 @@ ladder sets it). Per task (`modelltest/leiter.py`):
    maximal (the brief, the files, the check's last verdict, as the self-assessment does) and answers `{"ok",
    "grund"}`. A checker that is not the household model gets the GPU lease (holder `modelltest`) for it, waiting
    while the card's lane still gives it back, and gives it back at once; the seconds until it is ready are its load;
-3. the checker says no, or answers out of form: the checker's model works the task again from scratch, in a fresh
-   folder (`<folder>-neu`), thinking maximal, without a self-assessment.
+3. the checker says no, answers out of form, or gives no verdict at all (no answer within
+   `WERKSTATT_MODELLTEST_TIMEOUT`, 30 minutes, or the check could not be put together): the checker's model works
+   the task again from scratch, in a fresh folder (`<folder>-neu`), thinking maximal, without a self-assessment.
+   Only a checker that never got the GPU, or lost it, makes the task an error.
+
+„Maximal“ goes to llama as `enable_thinking` and, for a template that thinks by effort rather than by that switch
+(Inkling 2), as `reasoning_effort: max`; „aus“ as `reasoning_effort: none` (`denk_kwargs`, brett.py `aufwand`).
+Inkling thinks a little even at none (laib `templates/llama/README.md`), so the self-assessment gives a model
+up to 512 tokens of thought (`reasoning_budget_tokens`) and 150 s before its 160 for the JSON; when it still only
+thought, the run says so (`das Modell dachte nur und antwortete nicht`). A fault of the test itself in one task
+(2026-12-10: a worker's `__pycache__` in the folder) is that task's error, `Fehler im Test selbst (…)`; the run
+goes on and is scored.
 
 One card per step, so the same model twice needs no route syntax. The final folder is scored, and step 1's on its
 own when step 3 replaced it (`bewertung_erste`, as a route's first tier). Each task's `leiter`: the checker, which
@@ -429,13 +439,20 @@ sum, the check's load added; a step that did not measure one leaves the sum unkn
 With every run it sends, the test sends the catalogue of its suites (`modelltest/plan.py`): per suite its version
 and per task its id, a title (the brief's first sentence), its kind, the brief as the model reads it (the card's
 text, or the Bote's message), how it is scored (machine and what, or the judge with the rubric's must and must
-not) and how many hidden checks it has; never a hidden case, a truth or the owner's reference. At a run's start it
-sends llama's presets (`POST /api/modelle`), so the page can offer every model of the box.
+not), how many hidden checks it has, what the card's folder holds beside the brief (the file the result goes in,
+and what `pruefe.py` knows: one public case, the keys, a sample table) and what the scoring expects (`erwartet`:
+the hidden cases, the truth, the owner's reference, as the suite has them; owner 2026-12-10: „fehlen da Anhänge
+und Antworten?“). A task has no attachment of its own: its input (mails, a CSV, a scanned stack's text) is in the
+brief. Each task of the run goes with its answers' text (`antwort_text`, `antwort_erste_text`, cut at 40000
+characters) and a game's screenshot (`antwort_bild`), read from `antworten/` only; the run's own file keeps the
+paths. The page is an admin's, behind Authelia and its proxy secret; no worker reads it. At a run's start, also
+one that is refused, it sends llama's presets (`POST /api/modelle`), so the page offers only the models llama has.
 
 The page's „Planen“ (admins) queues tests: per chosen model a plain run, a ladder in the same model or a ladder
 with a checker, a suite, repetitions. `werkstatt modelltest plan [--stunden N]` asks the page for that queue
 (`GET /api/plan` with the Werkstatt's key, the same senden uses), runs the next item, says „läuft“, then „fertig“
-with the run's id or „Fehler“ with its sentence (`POST /api/plan/<nr>`), and the next one, until nothing is
+with the run's id or „Fehler“ with its sentence (`POST /api/plan/<nr>`; the log says the same line, `Plan <nr>:
+Fehler: …`), and the next one, until nothing is
 queued, someone else holds the GPU, or N hours passed (then no new item starts). An item left „läuft“ by a test
 that never ended is closed as „unterbrochen“ when the next plan starts. The routine `modelltest-plan`
 (`werkstatt/routinen/eingebaut/`, every hour from 1 to 5) starts it in the background, only while nobody holds the

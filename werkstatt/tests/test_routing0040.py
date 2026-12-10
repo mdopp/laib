@@ -522,7 +522,8 @@ class Messung(unittest.TestCase):
         url, body, key = gesendet[0]
         frage = body["messages"][-1]["content"]
         self.assertEqual((url, body["model"], key), ("http://llama/v1/chat/completions", "bonsai-27b", "k"))
-        self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": False})
+        self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": False, "reasoning_effort": "none"})
+        self.assertEqual((body["max_tokens"], body["reasoning_budget_tokens"]), (R.KALIBRIER_TOKENS + R.KALIBRIER_DENKEN, R.KALIBRIER_DENKEN))
         for teil in ("Schreib eine Quadlet-Unit.", "return 1", "Wie sicher bist du, dass die Lösung stimmt (0–100)?",
                      "Würdest du sie weitergeben", "zuletzt: grün"):
             self.assertIn(teil, frage)
@@ -532,6 +533,10 @@ class Messung(unittest.TestCase):
                               http=lambda *a, **kw: (status, {"choices": [{"message": {"content": antwort}}]} if antwort else {}))
             self.assertIn("unbekannt", k, antwort)
             self.assertNotIn("sicher", k)
+        # 2026-12-10: Inkling 2 thinks even at effort none, and its 160 tokens ended in thought: said so, not „out of form“
+        k = R.kalibrieren("x", ws, "http://llama/v1", "k", "inkling-2-mini", http=lambda *a, **kw: (
+            200, {"choices": [{"message": {"content": "", "reasoning_content": "Ich prüfe die Datei …"}}]}))
+        self.assertEqual(k["unbekannt"], "das Modell dachte nur und antwortete nicht")
 
     def test_only_a_model_tests_first_tier_is_asked_and_its_folder_kept(self):
         ws, gefragt = self.ordner(), []
@@ -569,7 +574,7 @@ class Messung(unittest.TestCase):
         frage = gefragt[0]["messages"][-1]["content"]
         for teil in ("Wie sicher bist du, dass die Lösung stimmt (0–100)?", "Würdest du sie weitergeben", '"grund"'):
             self.assertIn(teil, frage)
-        self.assertLessEqual(gefragt[0]["max_tokens"], 200, "a few tokens more, not a second session")
+        self.assertLessEqual(gefragt[0]["max_tokens"], 700, "a few tokens more (and room for a model that thinks anyway), not a second session")
         self.assertEqual(Path(ws, "loesung.py").read_text(), "def f():\n    return 1\n", "the folder is read, never changed")
         self.assertEqual(routing(FakeKarte(), {}, json.dumps({"web": False})).messen("qwen4-q4", ws, "b", {}), {},
                          "a frame without it is not asked")
