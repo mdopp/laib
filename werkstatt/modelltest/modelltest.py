@@ -346,22 +346,33 @@ def denk_extra(stufe: str) -> int:
 
 
 # a template that thinks by effort, not by enable_thinking (Inkling 2; laib templates/llama/README.md): the level as
-# its reasoning_effort too, so „maximal“ is maximal there and „aus“ its lowest; a template without it ignores the word
+# its reasoning_effort too, so „maximal“ is maximal there and „aus“ its lowest. Only to such a preset: another
+# template may refuse the word (2026-12-10: Bonsai 27B's raises on „max“, it knows low, medium and high; llama: HTTP 500)
 AUFWAND = {"aus": "none", "niedrig": "low", "mittel": "medium", "hoch": "high", "maximal": "max"}
 
 
-def denk_kwargs(stufe: str) -> dict:
-    """llama's chat_template_kwargs for a thinking level"""
-    return {"enable_thinking": stufe != "aus", "reasoning_effort": AUFWAND[stufe]}
+def nach_aufwand(e: dict | None) -> bool:
+    """does this preset think by effort? Its llama args carry --reasoning-effort (or its preset text the key), as
+    llama's list gives them (katalog); the same test as werkstatt/brett_route.py nach_aufwand"""
+    st = (e or {}).get("status") or {}
+    return "--reasoning-effort" in [str(a) for a in st.get("args") or []] \
+        or bool(re.search(r"^\s*reasoning-effort\s*=", str(st.get("preset") or ""), re.M))
 
 
-def fragen(env: dict, modell: str, a: dict, stufe: str, timeout: float, seed: int = SEED) -> tuple[dict, str, str]:
+def denk_kwargs(stufe: str, aufwand: bool = False) -> dict:
+    """llama's chat_template_kwargs for a thinking level; aufwand: the preset thinks by effort (nach_aufwand)"""
+    return {"enable_thinking": stufe != "aus", **({"reasoning_effort": AUFWAND[stufe]} if aufwand else {})}
+
+
+def fragen(env: dict, modell: str, a: dict, stufe: str, timeout: float, seed: int = SEED,
+           eintrag: dict | None = None) -> tuple[dict, str, str]:
     """(record, answer, reasoning); a request that failed is an error in the record, never a wrong answer.
-    stufe: a thinking level; on, llama gets enable_thinking and the level's budget (reasoning_budget_tokens)"""
+    stufe: a thinking level; on, llama gets enable_thinking and the level's budget (reasoning_budget_tokens);
+    eintrag: the preset's entry in llama's list, its effort too when it thinks by effort"""
     think = stufe != "aus"
     body = {"model": modell, "messages": [{"role": "user", "content": a["prompt"]}],
             "max_tokens": a["max_tokens"] + denk_extra(stufe), "temperature": TEMPERATUR,
-            "seed": seed, "cache_prompt": False, "chat_template_kwargs": denk_kwargs(stufe)}
+            "seed": seed, "cache_prompt": False, "chat_template_kwargs": denk_kwargs(stufe, nach_aufwand(eintrag))}
     if think and DENKSTUFEN[stufe] > 0:
         body["reasoning_budget_tokens"] = DENKSTUFEN[stufe]
     return anfrage(env, body, timeout)
@@ -609,7 +620,7 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
                         rec["antwort_erste"] = f"antworten/{lid}/{stamm}.erste.md"
                 else:
                     say(f"  [{i}/{len(liste)}] {a['suite']}/{a['id']} ({k + 1}/{n}) …")
-                    rec, text, gedanken = fragen(env, modell, a, denken, timeout, SEED + k)
+                    rec, text, gedanken = fragen(env, modell, a, denken, timeout, SEED + k, eintrag)
                     if lease and lease.verloren and not rec.get("fehler"):
                         rec["fehler"] = lease.verloren + " Diese Antwort zählt nicht."
             except Exception as e:   # noqa: BLE001
@@ -699,7 +710,7 @@ def leiter_pruefen(env: dict, modell: str, a: dict, ws: Path, alle: list[dict], 
         out["laden_s"] = round(time.monotonic() - t0, 1)
         body = {"model": modell, "messages": [{"role": "user", "content": leiter.pruef_text(a, ws)}],
                 "max_tokens": leiter.PRUEF_TOKENS + DENKEN_OFFEN, "temperature": 0, "cache_prompt": False,
-                "chat_template_kwargs": denk_kwargs("maximal")}
+                "chat_template_kwargs": denk_kwargs("maximal", nach_aufwand(eintrag))}
         rec, wort, _ = anfrage(env, body, float(os.environ.get("WERKSTATT_MODELLTEST_TIMEOUT") or 1800))
         out.update({k: rec.get(k) for k in ("zeit_s", "tokens", "zuege", "served")})
         if lease and lease.verloren:

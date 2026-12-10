@@ -389,18 +389,28 @@ def kalibrier_antwort(wort, pruefung, s):
     return out
 
 
-def kalibrieren(brief, ws, model_url, key, modell, http=http_json, clock=time.monotonic):
+def nach_aufwand(eintrag):
+    """does this preset think by effort (Inkling 2)? Its llama args carry --reasoning-effort (or its preset text the
+    key), as llama's list gives them; the same test as werkstatt/modelltest/modelltest.py nach_aufwand. Only such a
+    preset gets reasoning_effort: another template may refuse the word (Bonsai 27B's raises, llama answers 500)"""
+    st = (eintrag or {}).get("status") if isinstance(eintrag, dict) else None
+    st = st if isinstance(st, dict) else {}
+    return "--reasoning-effort" in [str(a) for a in st.get("args") or []] \
+        or bool(re.search(r"^\s*reasoning-effort\s*=", str(st.get("preset") or ""), re.M))
+
+
+def kalibrieren(brief, ws, model_url, key, modell, http=http_json, clock=time.monotonic, eintrag=None):
     """the model's one extra question at the end of its run: the brief, the files it left, the visible check's
     verdict, and how sure it is. Not its whole session: a fresh look of the same model at what it hands in. Thinking
     off (a model that thinks anyway: at most KALIBRIER_DENKEN tokens of it), at most KALIBRIER_S. {sicher, weitergeben,
-    grund, s} or {unbekannt: why}; never shown on the card. Asked after the worker ended, it reads the folder and
+    grund, s} or {unbekannt: why}; never shown on the card. eintrag: the preset in llama's list (nach_aufwand). Asked after the worker ended, it reads the folder and
     writes nothing: the score is the folder's, as before."""
     t0 = clock()
     frage, pruefung = kalibrier_text(brief, ws)
     status, body = http(model_url.rstrip("/") + "/chat/completions", {
         "model": modell, "temperature": 0, "max_tokens": KALIBRIER_TOKENS + KALIBRIER_DENKEN,
         "reasoning_budget_tokens": KALIBRIER_DENKEN,
-        "chat_template_kwargs": {"enable_thinking": False, "reasoning_effort": "none"},
+        "chat_template_kwargs": {"enable_thinking": False, **({"reasoning_effort": "none"} if nach_aufwand(eintrag) else {})},
         "messages": [{"role": "user", "content": frage}]}, key, KALIBRIER_S)
     s = round(clock() - t0, 1)
     try:

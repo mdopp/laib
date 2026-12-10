@@ -522,7 +522,8 @@ class Messung(unittest.TestCase):
         url, body, key = gesendet[0]
         frage = body["messages"][-1]["content"]
         self.assertEqual((url, body["model"], key), ("http://llama/v1/chat/completions", "bonsai-27b", "k"))
-        self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": False, "reasoning_effort": "none"})
+        self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": False},
+                         "no effort word to a template that does not think by effort (Bonsai's raises on one it does not know)")
         self.assertEqual((body["max_tokens"], body["reasoning_budget_tokens"]), (R.KALIBRIER_TOKENS + R.KALIBRIER_DENKEN, R.KALIBRIER_DENKEN))
         for teil in ("Schreib eine Quadlet-Unit.", "return 1", "Wie sicher bist du, dass die Lösung stimmt (0–100)?",
                      "Würdest du sie weitergeben", "zuletzt: grün"):
@@ -533,6 +534,14 @@ class Messung(unittest.TestCase):
                               http=lambda *a, **kw: (status, {"choices": [{"message": {"content": antwort}}]} if antwort else {}))
             self.assertIn("unbekannt", k, antwort)
             self.assertNotIn("sicher", k)
+        # a preset that thinks by effort (its args carry --reasoning-effort, as llama's list gives them): effort none
+        for eintrag in ({"status": {"args": ["--model", "/m.gguf", "--reasoning-effort", "none"]}},
+                        {"status": {"preset": "[inkling-2-mini]\nreasoning-effort = none\n"}}):
+            gesendet.clear()
+            R.kalibrieren("x", ws, "http://llama/v1", "k", "inkling-2-mini", http=http, eintrag=eintrag)
+            self.assertEqual(gesendet[0][1]["chat_template_kwargs"], {"enable_thinking": False, "reasoning_effort": "none"})
+        for eintrag in (None, {}, {"status": {"args": ["--reasoning", "off"], "preset": "reasoning = off\n"}}, {"status": "kaputt"}):
+            self.assertFalse(R.nach_aufwand(eintrag), eintrag)
         # 2026-12-10: Inkling 2 thinks even at effort none, and its 160 tokens ended in thought: said so, not „out of form“
         k = R.kalibrieren("x", ws, "http://llama/v1", "k", "inkling-2-mini", http=lambda *a, **kw: (
             200, {"choices": [{"message": {"content": "", "reasoning_content": "Ich prüfe die Datei …"}}]}))
@@ -562,10 +571,16 @@ class Messung(unittest.TestCase):
             return 200, {"choices": [{"message": {"content":
                                                   '{"sicher": 55, "weitergeben": true, "grund": "Die \\"Ränder\\" sind ungeprüft."}'}}]}
         orig = R.kalibrieren
-        R.kalibrieren = lambda brief, ws_, url, key, modell, **kw: orig(brief, ws_, url, key, modell, http=http)
+        R.kalibrieren = lambda brief, ws_, url, key, modell, **kw: orig(brief, ws_, url, key, modell, http=http, **kw)
         self.addCleanup(setattr, R, "kalibrieren", orig)
         r = routing(FakeKarte(), {}, json.dumps({"kalibrieren": True, "web": False}))
-        m = r.messen("qwen4-q4", ws, "Schreib eine Quadlet-Unit.", {"MODEL_URL": "http://llama/v1"})
+        m = r.messen("qwen4-q4", ws, "Schreib eine Quadlet-Unit.", {"MODEL_URL": "http://llama/v1"},
+                     {"id": "qwen4-q4", "status": {"args": ["--reasoning", "off"]}})
+        self.assertEqual(gefragt[0]["chat_template_kwargs"], {"enable_thinking": False})
+        r.messen("inkling-2-mini", ws, "b", {"MODEL_URL": "http://llama/v1"},
+                 {"id": "inkling-2-mini", "status": {"args": ["--reasoning-effort", "none"]}})
+        self.assertEqual(gefragt[1]["chat_template_kwargs"], {"enable_thinking": False, "reasoning_effort": "none"},
+                         "the arbeiter hands the preset's entry on")
         k = m["kalibrierung"]
         self.assertEqual((k["sicher"], k["weitergeben"], k["grund"], k["pruefung"]), (55, True, 'Die "Ränder" sind ungeprüft.', "grün"))
         self.assertNotIn("stand", k, "only a route keeps the fast model's folder")

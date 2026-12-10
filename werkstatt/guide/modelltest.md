@@ -419,6 +419,9 @@ ladder sets it). Per task (`modelltest/leiter.py`):
 
 „Maximal“ goes to llama as `enable_thinking` and, for a template that thinks by effort rather than by that switch
 (Inkling 2), as `reasoning_effort: max`; „aus“ as `reasoning_effort: none` (`denk_kwargs`, brett.py `aufwand`).
+The one request, the ladder's check and the self-assessment send the effort only to a preset whose llama args
+carry `--reasoning-effort` (`nach_aufwand`, from llama's list): another template may refuse a word it does not
+know (2026-12-10: Bonsai 27B's raised on `max`, llama answered HTTP 500 to every check at maximal).
 Inkling thinks a little even at none (laib `templates/llama/README.md`), so the self-assessment gives a model
 up to 512 tokens of thought (`reasoning_budget_tokens`) and 150 s before its 160 for the JSON; when it still only
 thought, the run says so (`das Modell dachte nur und antwortete nicht`). A fault of the test itself in one task
