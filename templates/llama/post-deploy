@@ -6,4 +6,8 @@ timer, and is red here only when the house needs it now (laden.py)."""
 import os, sys
 
 here = os.path.dirname(os.path.abspath(__file__))
+# pre-start's merged copy, with the box's own presets (ADR 0041), as llama-laden reads it
+merged = os.path.join(os.environ["LAIB_DATA_DIR"], "llama", "presets", "presets.json")
+if os.path.exists(merged):
+    os.environ.setdefault("LLAMA_PRESETS", merged)
 os.execv(sys.executable, [sys.executable, os.path.join(here, "laden.py")])

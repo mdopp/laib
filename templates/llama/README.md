@@ -4,8 +4,9 @@
 are `cmd/laib-lease`, in its container (ADR 0027; Go, tested with a fake router: household only,
 a foreign preset refused without a lease, a named holder, 409 with the holder named, the
 catalogue marked, exclusive, release by holder). The pre-start hook
-writes the router's `presets.ini` from `presets.json` before every start
-(the router reads it only then, #512); the post-deploy hook fetches every
+writes the router's `presets.ini` from `presets.json` and the box's own
+`PRESET_` values (ADR 0041) before every start (the router reads it only
+then, #512); the post-deploy hook fetches every
 preset's weights idempotently (`laden.py`), for eight of its ten minutes,
 and `llama-laden.timer` finishes what is left (see *Downloads* below). The broker and the expiry unit of the
 old script are gone: the sidecar is a long-running process and expires
@@ -125,6 +126,44 @@ foundry-chronicle. All address `127.0.0.1:<PORT>` from host services and
   the providing service does not have is still refused at start.
 
 ## The presets
+
+The table below is what the template ships, `presets.json`. **The box adds
+its own, or replaces one, without a release (ADR 0041):** each is one
+value in `services/llama/values.yml`, `PRESET_<ALIAS>` (the alias
+upper-cased, every other sign `_`), holding the preset as JSON on one line.
+It is one card:
+
+```
+laib propose "Qwen 5 27B zum Testen" --set 'services/llama/values.yml:PRESET_QWEN5_27B={"alias":"qwen5-27b","label":"Qwen 5 27B (Test)","repo":"unsloth/Qwen5-27B-GGUF","file":"Qwen5-27B-Q4_K_M.gguf","ctx":98304,"cacheK":"q8_0","cacheV":"q8_0","flashAttn":true,"mtp":true}'
+```
+
+- **Checked when proposed.** `laib.yml`'s `entries: PRESET_` names every
+  field a preset may have and its kind (`alias` a name, `repo`/`file`/
+  `draft`/`mmproj` a relative path without `..`, `ctx` a whole number,
+  `flashAttn` yes/no or `auto` …); `alias`, `label`, `repo`, `file` and
+  `ctx` must be there, and `ctx` is at least 64000 (the Auftragsbrett's
+  workers and `werkstatt modelltest`'s agentic runs refuse less, Hermes'
+  minimum). Laib checks it at load, so a wrong preset is no card: `laib
+  propose` says in German what is wrong. A new field this template's
+  pre-start reads goes into `entries` in the same change (the test
+  `test_laib_knows_every_key_pre_start_reads` holds that).
+- **Merged by pre-start.** A new alias is appended, an alias `presets.json`
+  has is replaced whole (restate `repo`, `file` and `ctx`); `household`,
+  `modes` and `voiceUnits` stay the template's. pre-start writes the merged
+  list to `presets.ini` and to the lease's copy
+  (`${DATA_DIR}/llama/presets/presets.json`), and `laden.py` (post-deploy
+  and `llama-laden.service`) fetches from that copy. So `/v1/models`, the
+  lease's windows (`full` lists every preset), `werkstatt modelltest` and
+  the Auftragsbrett's model choice see a box preset like any other.
+- **One card, a person's.** Values otherwise apply themselves (the dial's
+  `values: auto`); a changed `PRESET_` is the owner's card, „Sprachmodell:
+  Modell „Qwen 5 27B (Test)“ kommt dazu“, the JSON under Details. After the
+  yes llama restarts and the weights come in the background as below.
+- **Removing** is the same with an empty value (`…:PRESET_QWEN5_27B=`); the
+  weights stay on disk until someone deletes them.
+- A box preset that replaces a template preset keeps replacing it after a
+  template update: what the template changes about that alias does not
+  reach the box until the value goes.
 
 | Preset | Weights | Window | Note |
 |---|---|---|---|
@@ -308,7 +347,7 @@ installed next to `presets.json`):
 
 ```
 python3 ~/.config/containers/systemd/llama/measure.py --label before
-# change presets.json, laib apply llama (pre-start rewrites presets.ini, the router restarts)
+# change the preset (a PRESET_ value, ADR 0041), approve the card (pre-start rewrites presets.ini, the router restarts)
 python3 ~/.config/containers/systemd/llama/measure.py --label after
 ```
 

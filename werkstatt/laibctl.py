@@ -147,7 +147,7 @@ def main(argv: list[str]) -> int:
         # the kernel refuses it too (in English): said here in the worker's words, nothing is called
         sys.stderr.write(refused(verb))
         return 3
-    args = {"args": " ".join(f'"{a}"' if " " in a else a for a in rest)}
+    args = {"args": argstring(rest)}
     if verb == "propose" and "--patch" in rest:
         args["patch"] = piped()
     elif sys.stdin is not None and not sys.stdin.isatty() and not any(a.split("=")[0] in FLAG_INPUT for a in rest):
@@ -163,6 +163,10 @@ def main(argv: list[str]) -> int:
     for c in res.get("content", []):
         sys.stdout.write(c.get("text", ""))
     return 3 if res.get("isError") else 0
+
+def argstring(rest):
+    """argv as laib_<verb>'s args: a word with a blank in quotes, a quote inside as \\" (a JSON value, laib ADR 0041)"""
+    return " ".join('"%s"' % a.replace('"', '\\"') if " " in a or '"' in a else a for a in rest)
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

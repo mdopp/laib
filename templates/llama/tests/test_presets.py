@@ -9,8 +9,8 @@ from pathlib import Path
 T = Path(__file__).resolve().parent.parent
 
 
-def render(presets):
-    """Runs pre-start on presets and returns presets.ini."""
+def render(presets, **values):
+    """Runs pre-start on presets, with values.yml's values as laib hands them to a hook, and returns presets.ini."""
     with tempfile.TemporaryDirectory() as d:
         models = Path(d, "llama", "models")
         models.mkdir(parents=True)
@@ -18,11 +18,13 @@ def render(presets):
         hook.mkdir()
         (hook / "pre-start").write_text((T / "pre-start").read_text())
         (hook / "presets.json").write_text(json.dumps(presets))
-        r = subprocess.run([sys.executable, str(hook / "pre-start")], env=dict(os.environ, LAIB_DATA_DIR=d), capture_output=True, text=True, timeout=60)
+        r = subprocess.run([sys.executable, str(hook / "pre-start")], env=dict(os.environ, LAIB_DATA_DIR=d, **values), capture_output=True, text=True, timeout=60)
         if r.returncode != 0:
             raise AssertionError(r.stdout + r.stderr)
-        if presets.get("presets") and json.loads(Path(d, "llama", "presets", "presets.json").read_text()) != presets:
+        copy = json.loads(Path(d, "llama", "presets", "presets.json").read_text())
+        if presets.get("presets") and not values and copy != presets:
             raise AssertionError("the lease's copy of presets.json differs")
+        render.copy = copy
         return (models / "presets.ini").read_text()
 
 
@@ -245,6 +247,52 @@ class Measure(unittest.TestCase):
         self.assertEqual(r["prompt_per_second"], 2000.0)
         self.assertGreater(len(seen["messages"][0]["content"].split()), 5000)
 
+
+
+class BoxPresets(unittest.TestCase):
+    """ADR 0041: a new model is one card, not a Laib release. values.yml's
+    PRESET_<ALIAS> holds a preset as JSON (laib checks it at load against
+    laib.yml's entries); pre-start merges it into the list the router, the
+    lease and llama-laden read."""
+    NEW = {"alias": "qwen5-27b", "label": "Qwen 5 27B (Test)", "repo": "unsloth/Qwen5-27B-GGUF",
+           "file": "Qwen5-27B-Q4_K_M.gguf", "ctx": 98304, "cacheK": "q8_0", "cacheV": "q8_0", "flashAttn": True, "mtp": True}
+
+    def test_a_box_preset_is_added_and_one_with_a_known_alias_replaces_it(self):
+        presets = json.loads((T / "presets.json").read_text())
+        own = dict(presets["presets"][0], ctx=65536, label="Gemma klein")
+        ini = sections(render(presets, PRESET_QWEN5_27B=json.dumps(self.NEW), PRESET_GEMMA_4_E4B=json.dumps(own), PRESET_LEER=""))
+        self.assertEqual(ini["qwen5-27b"]["model"], "/models/Qwen5-27B-Q4_K_M.gguf")
+        self.assertEqual((ini["qwen5-27b"]["ctx-size"], ini["qwen5-27b"]["spec-type"], ini["qwen5-27b"]["flash-attn"]), ("98304", "draft-mtp", "on"))
+        self.assertEqual(ini["gemma-4-e4b"]["ctx-size"], "65536")
+        aliases = [p["alias"] for p in render.copy["presets"]]
+        self.assertEqual(aliases, [p["alias"] for p in presets["presets"]] + ["qwen5-27b"], "the template's order, the new one last, the replaced one in its place")
+        self.assertEqual(render.copy["presets"][0]["label"], "Gemma klein", "the lease shows the box's label")
+        self.assertEqual((render.copy["household"], render.copy["modes"]), (presets["household"], presets["modes"]))
+
+    def test_the_weights_of_a_box_preset_are_fetched_from_the_merged_list(self):
+        """post-deploy and llama-laden.service read pre-start's merged copy: a box preset's weights come like any other's"""
+        with tempfile.TemporaryDirectory() as d:
+            hook = hook_dir(d, {"household": "h", "presets": []})
+            copy = Path(d, "llama", "presets", "presets.json")
+            copy.parent.mkdir(parents=True)
+            copy.write_text(json.dumps({"household": "h", "presets": [self.NEW]}))
+            env = dict(os.environ, LAIB_DATA_DIR=d, HF_ENDPOINT="http://127.0.0.1:9", LLAMA_DOWNLOAD_STALL_SECONDS="5")
+            r = subprocess.run([sys.executable, str(hook / "post-deploy")], env=env, capture_output=True, text=True, timeout=60)
+            self.assertIn("download Qwen5-27B-Q4_K_M.gguf from unsloth/Qwen5-27B-GGUF", r.stdout)
+
+    def test_laib_knows_every_key_pre_start_reads(self):
+        """laib refuses a field its entries do not name: every key pre-start and presets.json use is there, of the kind they use"""
+        laib = (T / "laib.yml").read_text()
+        fields = dict(re.findall(r"(\w+): ([\w/|]+)", laib[laib.index("fields: {"):]))
+        pre = (T / "pre-start").read_text()
+        read = set(re.findall(r"p(?:\.get\(|\[)[\"'](\w+)[\"']", pre)) | set(re.findall(r'\("(\w+)", "[a-z-]+"\)', pre))
+        used = {k for p in json.loads((T / "presets.json").read_text())["presets"] for k in p}
+        self.assertGreater(len(read), 15, read)
+        self.assertEqual(sorted((read | used) - set(fields)), [], "a key laib.yml's entries lack: a box preset could not set it")
+        self.assertEqual(sorted(set(fields) - read - {"label", "short", "repo", "draftRepo"}), [], "a field nobody reads")
+        for k in ("alias", "label", "repo", "file", "ctx"):
+            self.assertIn(k, re.search(r"required: \[(.*)\]", laib).group(1))
+        self.assertIn("min: {ctx: 64000}", laib)
 
 
 class EmbedWeights(unittest.TestCase):

@@ -72,6 +72,13 @@ class Stdin(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr.read())
         return time.monotonic() - start, self.fake.calls[-1]
 
+    def test_a_json_value_keeps_its_quotes(self):
+        # laib ADR 0041: a preset of the box is JSON in one value; its quotes reach laib as \" inside a word
+        # (cmd/laib TestSplitArgsKeepsAQuotedJSONValue splits exactly this string back)
+        name, args = self.laib("propose", "Qwen 5", "--set", 'services/llama/values.yml:PRESET_Q={"alias":"q","label":"Q 5 (Test)"}')
+        self.assertEqual(name, "laib_propose")
+        self.assertEqual(args["args"], '"Qwen 5" --set "services/llama/values.yml:PRESET_Q={\\"alias\\":\\"q\\",\\"label\\":\\"Q 5 (Test)\\"}"')
+
     def test_yaml_given_as_a_flag_never_waits_for_stdin(self):
         # #1291: `automat schreiben --yaml` hung for ten minutes on an open stdin
         took, (name, args) = self.laib_open_stdin("automat", "schreiben", "--yaml", "alias: x")

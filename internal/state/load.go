@@ -168,7 +168,7 @@ func loadService(dir string) (*Service, error) {
 			}
 		}
 	}
-	return svc, svc.checkMeasure()
+	return svc, errors.Join(svc.checkMeasure(), svc.checkEntries())
 }
 
 // checkMeasure: measure: and updates: as ADR 0037 §9 reads them.

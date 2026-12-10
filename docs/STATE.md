@@ -446,6 +446,15 @@ updates:                               # optional (ADR 0037 §9): how a new imag
   auto: patch                           # only a patch step (2026.12.1) applies itself; 2026.12.0 is a card
   extensions: INSTALL                   # the value that installs the service's extensions, "<update>=<version>,…"
 soak: 3                                # days a third party's new digest waits before it may apply itself (ADR 0037)
+entries:                               # optional (ADR 0041): values.yml keys with this prefix hold one JSON object each, an entry the box adds to a list the template ships
+  PRESET_:                              # llama's presets: PRESET_QWEN5_27B: '{"alias": "qwen5-27b", …}'
+    name: alias                         # the key's rest is this field upper-cased, every other sign _: a name is there once
+    label: label                        # the field the card names it by: „Modell „Qwen 5 27B (Test)“ kommt dazu“
+    word: Modell
+    note: Die Box lädt die Gewichte im Hintergrund herunter …   # a fact on the card
+    required: [alias, label, repo, file, ctx]
+    min: {ctx: 64000}
+    fields: {alias: name, label: text, repo: pfad, file: pfad, ctx: zahl, flashAttn: ja/nein|auto}   # text (one line), name ([a-z0-9._-]), pfad (relative, no ..), zahl (whole), ja/nein, a word, or several by |
 ports:
   - { port: 8000, lan: false }          # nftables drop on physical interfaces
   - { port: 8025, lan: false, when: [MAIL_HOST] }   # only while MAIL_HOST is set (#190)
@@ -671,6 +680,16 @@ line and key. A builtin inside a value renders as it does in a unit, for
 the unit and for the hooks alike: `RADICALE_PUBLIC_URL:
 https://caldav.${DOMAIN}` reaches the container as the box's own name
 (#647). Only builtins: a value that names another value stays as written.
+
+A key under a prefix the contract's `entries:` names (ADR 0041) holds one
+JSON object on one line: the load checks it against those rules (only the
+fields named, each of its kind, the required ones, a number's least, the
+key its name makes) and fails with a German sentence per fault, so `laib
+propose --set` refuses a wrong one before a card exists. An empty value is
+no entry. Changing one is a person's card, never the dial's (`values:
+auto`), said as what it is („Sprachmodell: Modell „…“ kommt dazu“); the
+JSON is under Details. The template's hook reads it from its environment,
+as every value.
 
 `laib add` writes values.yml from the template's `values.example.yml`. A
 template update keeps it and appends each key the new example has and
