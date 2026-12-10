@@ -334,8 +334,6 @@ func Card(p *Proposal, domain string, box ...string) Decision {
 		if head == "ein Update" && p.Reason != "" && !Technical(p.Reason) { // no version to name: what it brings, in the proposer's words
 			d.Summary += ": " + p.Reason
 		}
-	case len(values) == 1 && values[0].Says != "": // an entry of the box's (ADR 0041)
-		d.Summary = Named(values[0].Service) + ": " + values[0].Says
 	case len(values) == 1:
 		v := values[0]
 		d.Summary = Named(v.Service) + ": " + v.Key + " "
@@ -346,6 +344,9 @@ func Card(p *Proposal, domain string, box ...string) Decision {
 			d.Summary += "wird " + valueWord(v.New)
 		default:
 			d.Summary += "wird " + valueWord(v.Old) + " → " + valueWord(v.New)
+		}
+		if v.Says != "" { // an entry of the box's (ADR 0041)
+			d.Summary = Named(v.Service) + ": " + v.Says
 		}
 	case images(values) != "":
 		d.Summary = fmt.Sprintf(images(values), who)
@@ -536,16 +537,19 @@ func Card(p *Proposal, domain string, box ...string) Decision {
 // valueLines: one value's lines of „Was sich ändert“, and what goes under Details.
 func valueLines(p *Proposal, v Change) ([]Line, []string) {
 	was := valueWord(v.Old) + " → " + valueWord(v.New)
-	switch {
-	case len(p.News) > 0 && v.Op == "-": // #696: a value whose secret the template retired
+	if len(p.News) > 0 && v.Op == "-" { // #696: a value whose secret the template retired
 		return nil, []string{Named(v.Service) + ": " + v.Key + " entfällt, die Vorlage braucht es nicht mehr (bisher " + valueWord(v.Old) + ")"}
-	case len(p.News) > 0: // the template's values: its news says what they bring
+	}
+	if len(p.News) > 0 { // the template's values: its news says what they bring
 		return nil, []string{Named(v.Service) + ": " + v.Key + ": " + was}
-	case v.Says != "": // an entry of the box's (ADR 0041): what it is, its JSON under Details
+	}
+	if v.Says != "" { // an entry of the box's (ADR 0041): what it is, its JSON under Details
 		return []Line{{"→", Named(v.Service) + ": " + v.Says}}, []string{v.Key + ": " + was}
-	case v.Op == "-":
+	}
+	if v.Op == "-" {
 		return []Line{{"−", Named(v.Service) + ": " + v.Key + " (bisher " + valueWord(strings.Split(v.Old, "@")[0]) + ")"}}, nil
-	case strings.HasSuffix(v.Key, "IMAGE"): // in words; the exact image under Details (#959)
+	}
+	if strings.HasSuffix(v.Key, "IMAGE") { // in words; the exact image under Details (#959)
 		return imageLines(p, v), []string{v.Key + ": " + was}
 	}
 	return []Line{{"→", Named(v.Service) + ": " + v.Key + ": " + was}}, nil
