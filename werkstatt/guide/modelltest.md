@@ -218,12 +218,12 @@ asteroid game of `real` too — goes there with its model, points and date
 (`spielhalle.py`, `POST /api/spiel` with the app's key `SPIELHALLE_KEY` to its
 own port 18742; only the game's file). The family opens one and plays it. A
 game is model-written code: the Spielhalle runs it in a sandboxed frame without
-network, and passes on only its `./agent` calls. Those go to the box's smallest
-model in the lease's `shared` window (picked by llama's `meta.size`); while
-the Spielhalle holds the window the household model is not served, so it takes
-the window only on demand, gives it back after two idle minutes and after ten
-at a stretch, and answers the default move at once when another holder has the
-GPU or a person used the household model in the last five minutes (DATA.md
+network, and passes on only its `./agent` calls. Those go to the household
+model that is already loaded, alongside the Bote and the voice (owner
+2026-12-10, option A: „fragt das Haushaltsmodell mit, blockiert nichts“, in
+place of the smallest model of the card): the Spielhalle never takes the GPU
+lease, and answers the default move at once while a lease stands, while the
+household model is loading or busy with another game's call, or slow (DATA.md
 „spielhalle“). Sending never fails a run: what the app did not take waits in
 `/workspace/modelltest/spielhalle/`; `werkstatt modelltest spielhalle` sends
 every stored game again.

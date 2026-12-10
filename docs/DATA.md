@@ -1089,7 +1089,7 @@ with the route's proxy secret (Caddy after Authelia's check), and it reads
 model wrote in `werkstatt modelltest` (the asteroid game of `real`, the voxel
 world and the pinball of `spiele`): the game's HTML as the model wrote it, the
 model and its label, the run's id, the task, the sample, the points and the
-date; `groessen.json` beside it the size llama reported for each model. The
+date. The
 tasks are the test's own; nothing of a person. A game is model-written
 code: it is served with a `Content-Security-Policy` sandbox of its own (an
 opaque origin, no network: `connect-src 'none'`) inside a frame without
@@ -1111,17 +1111,15 @@ the viewer's login; its one way out is the player page, which passes on its call
   games' agents: `POST <game>/agent` with `{seite, prompt, lage}` (a faction's
   name, its strategy prompt of at most 300 characters as the viewer typed it in
   the game, the game's state of at most 2000 characters) goes as one chat
-  completion, thinking off, to the box's smallest model that the lease's
-  `shared` window allows (by llama's own `meta.size`, remembered once seen),
-  under a lease the app takes as holder `spielhalle` (`ttl_s` 300, given back
-  after two idle minutes and after ten at a stretch, then five minutes off).
-  While it holds the window the household model is not served (laib-lease
-  refuses every other preset): the Bote and the voice answer again when it gives
-  it back. It does not take the window while another holder has the GPU or a
-  person asked the household model in the last five minutes; then, and when the
-  model is slow (6 s), it answers the default move at once. At most 20 calls a
-  minute per viewer and 60 in all. Nothing is kept of a call: the answer goes
-  back to the game, the app logs none of it. Nothing leaves the box.
+  completion, thinking off, to the household model that is already loaded,
+  alongside the Bote and the voice (owner 2026-12-10, option A: „fragt das
+  Haushaltsmodell mit, blockiert nichts“): the model llama's list marks
+  `household`, never a name. The app never takes the model lease (it only reads
+  its GET): while a lease stands, while the household model is loading or not
+  loaded, when another game's call is still open after 1.5 s, and when the model
+  is slow (6 s), it answers the default move at once. One call at a time, at
+  most 20 a minute per viewer and 60 in all. Nothing is kept of a call: the
+  answer goes back to the game, the app logs none of it. Nothing leaves the box.
 
 ## Where data crosses from one person to others
 
