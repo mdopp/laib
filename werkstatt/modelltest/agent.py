@@ -142,6 +142,8 @@ class Brett:
     the lane's) with its budget in tokens (llama's lane), and aufwand (the Claude lane's --effort) are the
     run's frame"""
 
+    bei_karte = None                            # told each new card's id (the page links it, modelltest.stand)
+
     def __init__(self, ordner: Path, modell: str, skill: dict | None = None, denken: bool | None = None,
                  budget: int | None = None, aufwand: str | None = None, web: bool = False, route: list[str] | None = None,
                  stufen: dict | None = None, kalibrieren: bool = True, zusatz: str = ""):
@@ -158,7 +160,6 @@ class Brett:
         self.env = dict(os.environ, HERMES_KANBAN_HOME=home, HERMES_KANBAN_BOARD=self.board)
         self.env.pop("MODEL_KEY", None)
         self.offen: str | None = None           # the card on the board now (archived at the end, whatever happens)
-        self.bei_karte = None                   # told each new card's id (the page links it, modelltest.stand)
         self.kaputt = ""                        # a sentence once the board does not take cards: the rest are errors
         self.abbruch = ""                       # a sentence once the lane cannot work at all: the run stops
         self.schnell: list[str] = []            # the first cards' blocks within seconds (what the lane said)
