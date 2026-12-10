@@ -202,17 +202,18 @@ class Einrichten(unittest.TestCase):
                                                          "denken": True, "model": {"default": "anderes"}})), ask=lambda u, k: {"m": 65536})
         text = cfg.read_text()
         self.assertIn('skills:\n  disabled: ["am-i-right-and-am-i-done"]\n', text)
-        self.assertRegex(text, r'models:\n      "m": \{context_length: 65536\}\n    extra_body: \{chat_template_kwargs: \{enable_thinking: true\}\}\n')
+        self.assertRegex(text, r'models:\n      "m": \{context_length: 65536\}\n    extra_body: \{chat_template_kwargs: \{enable_thinking: true, reasoning_effort: max\}\}\n')
         self.assertNotIn("rm -rf", text)
         self.assertNotIn("anderes", text)
         # a thinking level: on, with its budget per answer as llama's reasoning_budget_tokens
         brett.profil(dict(env, BRETT_RAHMEN=json.dumps({"denken": True, "budget": 4096})), ask=lambda u, k: {"m": 65536})
-        self.assertIn("    extra_body: {chat_template_kwargs: {enable_thinking: true}, reasoning_budget_tokens: 4096}\n", cfg.read_text())
+        self.assertIn("    extra_body: {chat_template_kwargs: {enable_thinking: true, reasoning_effort: medium}, reasoning_budget_tokens: 4096}\n",
+                      cfg.read_text())   # and the level as reasoning_effort, for a template that thinks by effort (Inkling 2)
         for budget in ("4096; rm", -1, True, 1 << 30):   # only a plain positive number passes
             brett.profil(dict(env, BRETT_RAHMEN=json.dumps({"denken": True, "budget": budget})), ask=lambda u, k: {"m": 65536})
             self.assertNotIn("reasoning_budget_tokens", cfg.read_text(), budget)
         brett.profil(dict(env, BRETT_RAHMEN=json.dumps({"denken": False, "budget": 4096})), ask=lambda u, k: {"m": 65536})
-        self.assertIn("enable_thinking: false", cfg.read_text())
+        self.assertIn("{enable_thinking: false, reasoning_effort: none}", cfg.read_text())
         self.assertNotIn("reasoning_budget_tokens", cfg.read_text(), "a budget without thinking")
         self.assertNotIn("skills:", cfg.read_text())
         for kaputt in ("", "nicht json", "[1]"):

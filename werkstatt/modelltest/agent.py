@@ -276,9 +276,11 @@ def lesen(f: Path) -> str | None:
         fd = os.open(f, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except OSError:
         return None
+    # a folder opens too (a worker's __pycache__, 2026-12-10), and os.fdopen refuses it: ask the fd first, close it always
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        return None
     with os.fdopen(fd, "rb") as fh:
-        if not stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
-            return None
         return fh.read(MAX_ERGEBNIS).decode(errors="replace")
 
 

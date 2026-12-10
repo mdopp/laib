@@ -313,7 +313,7 @@ class Runs(Base):
         erg = mt.lauf(fake.env, "haus-m", ["basis"], "niedrig", say=self.out.append, sleep=lambda s: None, n=1)
         posts = [c[2] for c in fake.calls if c[0] == "POST" and c[1].endswith("/chat/completions")]
         a = {x["id"]: x for x in mt.aufgaben("basis")}
-        self.assertTrue(all(b["chat_template_kwargs"] == {"enable_thinking": True} and b["reasoning_budget_tokens"] == 1024
+        self.assertTrue(all(b["chat_template_kwargs"] == {"enable_thinking": True, "reasoning_effort": "low"} and b["reasoning_budget_tokens"] == 1024
                             for b in posts))
         self.assertEqual(posts[0]["max_tokens"], a["pal"]["max_tokens"] + 1024)
         self.assertEqual((erg["denken"], erg["denkbudget"]), ("niedrig", 1024))
@@ -576,16 +576,19 @@ class Agent(Base):
         self.assertEqual((erg["think"], erg["denken"], erg["denkbudget"]), (True, "maximal", -1))
         self.assertIn("-agent-denken-maximal", erg["id"])
         self.assertIn("keine Antwort des Modells enthielt Gedanken", erg["aufgaben"][0].get("hinweis", ""))
-        self.assertTrue(all(b.get("chat_template_kwargs") == {"enable_thinking": True} for b in self.reqs), self.reqs[0].keys())
+        self.assertTrue(all(b.get("chat_template_kwargs") == {"enable_thinking": True, "reasoning_effort": "max"} for b in self.reqs),
+                        self.reqs[0].keys())   # an effort template (Inkling 2) thinks at its maximum too
         self.assertFalse(any("reasoning_budget_tokens" in b for b in self.reqs))     # maximal: no budget
         erg, _, _, _ = self.frame_lauf(denken="mittel")   # a level is thinking on with its budget, on every request
-        self.assertTrue(all(b.get("chat_template_kwargs") == {"enable_thinking": True} and b.get("reasoning_budget_tokens") == 4096
+        self.assertTrue(all(b.get("chat_template_kwargs") == {"enable_thinking": True, "reasoning_effort": "medium"}
+                            and b.get("reasoning_budget_tokens") == 4096
                             for b in self.reqs), self.reqs[0].keys())
         self.assertEqual((erg["denken"], erg["denkbudget"]), ("mittel", 4096))
         self.frame_lauf()   # without --denken nothing is sent: the preset decides
         self.assertFalse(any("chat_template_kwargs" in b or "reasoning_budget_tokens" in b for b in self.reqs))
         self.frame_lauf(denken="aus")
-        self.assertTrue(all(b.get("chat_template_kwargs") == {"enable_thinking": False} and "reasoning_budget_tokens" not in b
+        self.assertTrue(all(b.get("chat_template_kwargs") == {"enable_thinking": False, "reasoning_effort": "none"}
+                            and "reasoning_budget_tokens" not in b
                             for b in self.reqs))
         mt.vergleich("basis", say=self.out.append)                       # each level its own row, and side by side
         bericht = (Path(self.dir) / "bericht.md").read_text()
@@ -1363,7 +1366,7 @@ class Leiter(Base):
         self.assertEqual((s2["modell"], s2["denken"], s2["ok"], s2["grund"]), ("gross-m", "maximal", True, "alle Fälle stimmen"))
         self.assertTrue(s2["urteil_richtig"], "it said ok, and step 1 had full points")
         body = self.fragen[0]
-        self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": True})
+        self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": True, "reasoning_effort": "max"})
         self.assertNotIn("reasoning_budget_tokens", body, "maximal: no budget")
         frage = body["messages"][0]["content"]
         self.assertIn("is_palindrome", frage)                     # the brief as the model got it
@@ -1424,6 +1427,61 @@ class Leiter(Base):
         t = erg["aufgaben"][0]
         self.assertIn("bekam die Grafikkarte nicht", t["fehler"])
         self.assertIsNone(t["bewertung"])
+        self.assertFalse(erg["vollstaendig"])
+
+    def test_a_folder_among_the_workers_files_does_not_end_the_night(self):
+        """2026-12-10: the worker's __pycache__ in the folder made the check's prompt raise (os.fdopen on a folder); the
+        run ended after 8 of 44 tasks, none of them scored"""
+        self.karten = [{"modell": "gross-m", "kal": {"sicher": 90, "weitergeben": False, "pruefung": "grün"}}]
+        self.antworten = ['{"ok": true, "grund": "stimmt"}']
+        erstellt = mt.agent.Brett.hermes   # the card's folder gets a folder of the worker's beside its answer
+
+        def mit_ordner(brett_, args, **kw):
+            out = erstellt(brett_, args, **kw)
+            if args[0] == "create":
+                (Path(args[args.index("--workspace") + 1].removeprefix("dir:")) / "__pycache__").mkdir()
+            return out
+        mt.agent.Brett.hermes = mit_ordner   # setUp's cleanup puts the real one back
+        erg = self.run_leiter("leiter:gross-m")
+        t = erg["aufgaben"][0]
+        self.assertEqual((t["leiter"]["ende"], t["leiter"]["schritte"][1]["ok"]), (2, True))
+        self.assertNotIn("__pycache__", self.fragen[0]["messages"][0]["content"])
+        self.assertEqual(t["bewertung"]["punkte"], 1.0)
+        self.assertTrue(erg["vollstaendig"])
+
+    def test_a_check_that_gives_no_verdict_in_its_time_reworks_and_is_no_error(self):
+        """2026-12-10: Inkling thought for 30 minutes at 5 tokens a second, the request timed out, and the task was an
+        error; no verdict is treated as one out of form: step 3 works it again, and the task is scored"""
+        self.karten = [{"modell": "gross-m", "kal": {"sicher": 80, "weitergeben": False, "pruefung": "grün"}}, {"modell": "gross-m"}]
+        mt.anfrage = lambda env, body, timeout: (self.fragen.append(body) or {"zeit_s": 1800.0, "fehler": "keine Antwort: timed out"}, "", "")
+        erg = self.run_leiter("leiter:gross-m")
+        t = erg["aufgaben"][0]
+        s2 = t["leiter"]["schritte"][1]
+        self.assertEqual((s2["ok"], t["leiter"]["ende"]), (None, 3))
+        self.assertIn("timed out", s2["unbekannt"])
+        self.assertNotIn("fehler", t)
+        self.assertEqual(t["bewertung"]["punkte"], 1.0)
+        self.assertTrue(any("gab kein Urteil" in z for z in self.out), self.out[-3:])
+        self.assertTrue(erg["vollstaendig"])
+
+    def test_a_fault_of_the_test_itself_is_that_tasks_error_and_the_rest_runs_and_is_scored(self):
+        pal = task("basis", "pal")
+        mt.aufgaben = lambda s: [pal, dict(pal, id="pal2")] if s == "basis" else []
+        self.karten = [{"modell": "gross-m", "kal": {"sicher": 100, "weitergeben": False, "pruefung": "grün"}}] * 2
+        orig, calls = mt.leiter.aufgabe, []
+
+        def einmal_kaputt(*a, **kw):
+            calls.append(1)
+            if len(calls) == 1:
+                raise IsADirectoryError(21, "Is a directory")
+            return orig(*a, **kw)
+        mt.leiter.aufgabe = einmal_kaputt
+        self.addCleanup(setattr, mt.leiter, "aufgabe", orig)
+        erg = self.run_leiter("leiter:gross-m")
+        a, b = erg["aufgaben"]
+        self.assertIn("Fehler im Test selbst (IsADirectoryError", a["fehler"])
+        self.assertEqual(b["bewertung"]["punkte"], 1.0, "the rest runs, and it is scored")
+        self.assertIsNone(erg["abbruch"])
         self.assertFalse(erg["vollstaendig"])
 
     def test_a_ladder_is_refused_where_it_cannot_run(self):

@@ -69,7 +69,7 @@ MODEL_KEY (else /run/laib/brett.env); it is never printed or stored. Exit 0
 every run complete, 1 a run incomplete or failed, 3 refused (no key, the GPU
 held by someone else, no board).
 """
-import argparse, hashlib, html, json, os, re, shutil, signal, sys, threading, time, urllib.error, urllib.request
+import argparse, base64, hashlib, html, json, os, re, shutil, signal, sys, threading, time, urllib.error, urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -281,12 +281,47 @@ def schreiben(p: Path, data: dict):
 
 
 def mit_katalog(erg: dict) -> dict:
-    """the run as the page gets it: with the catalogue of its suites (plan.py), never stored in the run's file"""
+    """the run as the page gets it: with the catalogue of its suites (plan.py) and each task's answers (mit_antworten),
+    never stored in the run's file"""
+    erg = mit_antworten(erg)
     suiten = [s for s in erg.get("suiten") or {} if s in SUITEN]
     try:
         return dict(erg, katalog=plan.katalog(suiten, aufgaben, version)) if suiten else erg
     except Exception:   # noqa: BLE001 — a suite file that does not load: the run goes without it
         return erg
+
+
+ANTWORT_ZEICHEN = 40000     # an answer's text on the page, at most (the largest so far: a game, 29 KB)
+BILD_BYTES = 256 << 10      # a game's screenshot beside its answer, at most
+
+
+def antwort_lesen(rel, binaer: bool = False) -> str | None:
+    """a stored answer for the page, only from antworten/: its text (cut at ANTWORT_ZEICHEN), or a picture as base64"""
+    basis = (ablage() / "antworten").resolve()
+    p = (ablage() / str(rel)).resolve()
+    if not isinstance(rel, str) or basis not in p.parents or not p.is_file():
+        return None
+    if binaer:
+        return base64.b64encode(p.read_bytes()).decode() if p.stat().st_size <= BILD_BYTES else None
+    t = p.read_text(errors="replace")
+    return t if len(t) <= ANTWORT_ZEICHEN else t[:ANTWORT_ZEICHEN] + "\n… (gekürzt)"
+
+
+def mit_antworten(erg: dict) -> dict:
+    """each task with its answers' text (owner 2026-12-10: „fehlen da … Antworten?“): the final one, the first tier's
+    when it was replaced, and a game's screenshot beside it; read from antworten/, which only dev writes"""
+    if not erg.get("aufgaben"):
+        return erg
+    aufg = []
+    for t in erg["aufgaben"]:
+        t = dict(t)
+        for feld in ("antwort", "antwort_erste"):
+            if (text := antwort_lesen(t.get(feld))) is not None:
+                t[feld + "_text"] = text
+        if isinstance(t.get("antwort"), str) and (bild := antwort_lesen(re.sub(r"\.\w+$", ".png", t["antwort"]), True)):
+            t["antwort_bild"] = bild
+        aufg.append(t)
+    return dict(erg, aufgaben=aufg)
 
 
 def stand(erg: dict, n: int, von: int, a: dict | None = None, k: int = 0, laeuft: bool = True) -> dict:
@@ -310,13 +345,23 @@ def denk_extra(stufe: str) -> int:
     return DENKEN_OFFEN if b < 0 else b
 
 
+# a template that thinks by effort, not by enable_thinking (Inkling 2; laib templates/llama/README.md): the level as
+# its reasoning_effort too, so „maximal“ is maximal there and „aus“ its lowest; a template without it ignores the word
+AUFWAND = {"aus": "none", "niedrig": "low", "mittel": "medium", "hoch": "high", "maximal": "max"}
+
+
+def denk_kwargs(stufe: str) -> dict:
+    """llama's chat_template_kwargs for a thinking level"""
+    return {"enable_thinking": stufe != "aus", "reasoning_effort": AUFWAND[stufe]}
+
+
 def fragen(env: dict, modell: str, a: dict, stufe: str, timeout: float, seed: int = SEED) -> tuple[dict, str, str]:
     """(record, answer, reasoning); a request that failed is an error in the record, never a wrong answer.
     stufe: a thinking level; on, llama gets enable_thinking and the level's budget (reasoning_budget_tokens)"""
     think = stufe != "aus"
     body = {"model": modell, "messages": [{"role": "user", "content": a["prompt"]}],
             "max_tokens": a["max_tokens"] + denk_extra(stufe), "temperature": TEMPERATUR,
-            "seed": seed, "cache_prompt": False, "chat_template_kwargs": {"enable_thinking": think}}
+            "seed": seed, "cache_prompt": False, "chat_template_kwargs": denk_kwargs(stufe)}
     if think and DENKSTUFEN[stufe] > 0:
         body["reasoning_budget_tokens"] = DENKSTUFEN[stufe]
     return anfrage(env, body, timeout)
@@ -453,10 +498,10 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     alle = katalog(env) if not ref or modus != "agent" else []
     eintrag = {"id": modell, "lane": "claude"} if ref and modus == "agent" else \
         next((e for e in alle if e.get("id") == start), None)
+    plan.modelle_senden(alle)   # the page offers the box's models (plan.py), also when this run is refused below
     for m in route or lt or []:
         if not any(e.get("id") == m for e in alle):
             raise Abgelehnt(f"llama kennt kein Modell {m} (aus {modell}).")
-    plan.modelle_senden(alle)   # the page offers every model of the box (plan.py)
     if eintrag is None:
         raise Abgelehnt(f"llama kennt kein Modell {modell}." + (f" {modell} gibt es nur agentisch." if ref else ""))
     if denken is not None and denken not in DENKSTUFEN:
@@ -538,33 +583,38 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
         for i, (a, k) in enumerate(liste, 1):
             stamm = f"{a['suite']}-{a['id']}-{k + 1}"
             senden.fortschritt(stand(erg, i, len(liste), a, k))
-            if lease and lease.verloren:
-                rec, text, gedanken = {"fehler": lease.verloren}, "", ""
-            elif modus == "bote":
-                say(f"  [{i}/{len(liste)}] {a['suite']}/{a['id']} ({k + 1}/{n}, {'kalt' if k == 0 else 'warm'}) an den Boten …")
-                rec, ergebnis = bote.gespraech(a, modul(BOTE)["HAUS"], modell, env, kalt=k == 0, denken=denken,
-                                               budget=max(0, DENKSTUFEN[denken]), seed=SEED + k, temperatur=TEMPERATUR)
-                text, gedanken = json.dumps(ergebnis, ensure_ascii=False, indent=1), ""
-                if lease and lease.verloren and not rec.get("fehler"):
-                    rec["fehler"] = lease.verloren + " Diese Antwort zählt nicht."
-            elif brett:
-                say(f"  [{i}/{len(liste)}] {a['suite']}/{a['id']} ({k + 1}/{n}) als Karte …")
-                if lt:
-                    rec, text, erste = leiter.aufgabe(brett, brett3, a, k, stamm, lambda a_, ws: leiter_pruefen(
-                        env, lt[1], a_, ws, alle, say=say, sleep=sleep), say=say, sleep=sleep)
-                    if erste is not None:
-                        rec["erste_text"] = erste
+            try:   # a fault of the test itself is this task's error, never the run's end (2026-12-10: a folder in the
+                # worker's files ended a night's ladder after 8 of 44, unscored)
+                if lease and lease.verloren:
+                    rec, text, gedanken = {"fehler": lease.verloren}, "", ""
+                elif modus == "bote":
+                    say(f"  [{i}/{len(liste)}] {a['suite']}/{a['id']} ({k + 1}/{n}, {'kalt' if k == 0 else 'warm'}) an den Boten …")
+                    rec, ergebnis = bote.gespraech(a, modul(BOTE)["HAUS"], modell, env, kalt=k == 0, denken=denken,
+                                                   budget=max(0, DENKSTUFEN[denken]), seed=SEED + k, temperatur=TEMPERATUR)
+                    text, gedanken = json.dumps(ergebnis, ensure_ascii=False, indent=1), ""
+                    if lease and lease.verloren and not rec.get("fehler"):
+                        rec["fehler"] = lease.verloren + " Diese Antwort zählt nicht."
+                elif brett:
+                    say(f"  [{i}/{len(liste)}] {a['suite']}/{a['id']} ({k + 1}/{n}) als Karte …")
+                    if lt:
+                        rec, text, erste = leiter.aufgabe(brett, brett3, a, k, stamm, lambda a_, ws: leiter_pruefen(
+                            env, lt[1], a_, ws, alle, say=say, sleep=sleep), say=say, sleep=sleep)
+                        if erste is not None:
+                            rec["erste_text"] = erste
+                    else:
+                        rec, text = agent.aufgabe(brett, a, k, stamm, say=say, sleep=sleep)
+                    gedanken = ""
+                    if "erste_text" in rec:   # the fast model's answer before the hop (scored on its own)
+                        (antworten / f"{stamm}.erste.md").write_text(rec.pop("erste_text"))
+                        rec["antwort_erste"] = f"antworten/{lid}/{stamm}.erste.md"
                 else:
-                    rec, text = agent.aufgabe(brett, a, k, stamm, say=say, sleep=sleep)
-                gedanken = ""
-                if "erste_text" in rec:   # the fast model's answer before the hop (scored on its own)
-                    (antworten / f"{stamm}.erste.md").write_text(rec.pop("erste_text"))
-                    rec["antwort_erste"] = f"antworten/{lid}/{stamm}.erste.md"
-            else:
-                say(f"  [{i}/{len(liste)}] {a['suite']}/{a['id']} ({k + 1}/{n}) …")
-                rec, text, gedanken = fragen(env, modell, a, denken, timeout, SEED + k)
-                if lease and lease.verloren and not rec.get("fehler"):
-                    rec["fehler"] = lease.verloren + " Diese Antwort zählt nicht."
+                    say(f"  [{i}/{len(liste)}] {a['suite']}/{a['id']} ({k + 1}/{n}) …")
+                    rec, text, gedanken = fragen(env, modell, a, denken, timeout, SEED + k)
+                    if lease and lease.verloren and not rec.get("fehler"):
+                        rec["fehler"] = lease.verloren + " Diese Antwort zählt nicht."
+            except Exception as e:   # noqa: BLE001
+                say(f"    Fehler im Test selbst: {type(e).__name__}: {e}")
+                rec, text, gedanken = {"fehler": f"Fehler im Test selbst ({type(e).__name__}: {str(e)[:200]})"}, "", ""
             if text:
                 endung = "json" if modus == "bote" else "md"
                 (antworten / f"{stamm}.{endung}").write_text(text)
@@ -649,15 +699,19 @@ def leiter_pruefen(env: dict, modell: str, a: dict, ws: Path, alle: list[dict], 
         out["laden_s"] = round(time.monotonic() - t0, 1)
         body = {"model": modell, "messages": [{"role": "user", "content": leiter.pruef_text(a, ws)}],
                 "max_tokens": leiter.PRUEF_TOKENS + DENKEN_OFFEN, "temperature": 0, "cache_prompt": False,
-                "chat_template_kwargs": {"enable_thinking": True}}
+                "chat_template_kwargs": denk_kwargs("maximal")}
         rec, wort, _ = anfrage(env, body, float(os.environ.get("WERKSTATT_MODELLTEST_TIMEOUT") or 1800))
         out.update({k: rec.get(k) for k in ("zeit_s", "tokens", "zuege", "served")})
-        if rec.get("fehler") or (lease and lease.verloren):
-            out["fehler"] = "Die Prüfung der Leiter: " + (rec.get("fehler") or lease.verloren)
+        if lease and lease.verloren:
+            out["fehler"] = "Die Prüfung der Leiter: " + lease.verloren
+        elif rec.get("fehler"):   # no verdict (2026-12-10: Inkling thought 30 minutes at 5 tokens/s): as one out of form
+            out.update(ok=None, unbekannt=f"die Prüfung gab kein Urteil ({rec['fehler']})")
         else:
             out.update(leiter.urteil(wort))
     except Abgelehnt as e:
         out["fehler"] = f"Die Prüfung der Leiter bekam die Grafikkarte nicht: {e}"
+    except Exception as e:   # noqa: BLE001 — a fault of the test itself: no verdict, the task goes on (step 3)
+        out.update(ok=None, unbekannt=f"die Prüfung lief nicht ({type(e).__name__}: {str(e)[:200]})")
     finally:
         if lease:
             lease.zurueckgeben()

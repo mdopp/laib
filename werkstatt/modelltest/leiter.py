@@ -7,8 +7,8 @@ mit max reasoning noch einmal neu durchgerechnet [wird]“). Per task, on llama'
    (a judged task has none), or it gave no answer in the asked form — the checker reviews the folder in one request
    with thinking maximal (the task as the model got it, the files it left, the check's last verdict) and answers
    {"ok", "grund"}; the checker is the same model (`leiter:a`, pass 1) or another one (`leiter:a>b`, pass 2);
-3. when the checker says not ok (or answers out of form), the checker's model works the task again from scratch, in
-   a fresh folder, thinking maximal.
+3. when the checker says not ok (or answers out of form, or gives no verdict at all: no answer in its time, or the
+   check could not run), the checker's model works the task again from scratch, in a fresh folder, thinking maximal.
 
 The final folder is scored, and step 1's folder on its own when step 3 replaced it (`antwort_erste`, as a route's
 first tier). Each task records which step ended it and, per step, its time, tokens, model calls and the GPU's load
@@ -138,11 +138,12 @@ def aufgabe(b1, b3, a: dict, k: int, stamm: str, pruefen, say=print, sleep=None)
     s2 = pruefen(a, Path(rec["ordner"]))
     lt["schritte"].append(s2)
     lt["ende"] = 2
-    if s2.get("fehler"):   # the check could not run: an error, the run incomplete
+    if s2.get("fehler"):   # the checker never got the GPU, or lost it: an error, the run incomplete
         return dict(zusammen(rec, lt["schritte"]), leiter=lt, fehler=s2["fehler"]), text, None
     if s2.get("ok") is True:
         return dict(zusammen(rec, lt["schritte"]), leiter=lt), text, None
-    say(f"    die Prüfung sagt nein ({s2.get('grund') or s2.get('unbekannt') or '?'}): {b3.modell} macht es neu, Denken maximal …")
+    wie = "sagt nein" if s2.get("ok") is False else "gab kein Urteil"
+    say(f"    die Prüfung {wie} ({s2.get('grund') or s2.get('unbekannt') or '?'}): {b3.modell} macht es neu, Denken maximal …")
     rec3, text3 = agent.aufgabe(b3, a, k, stamm + "-neu", **kw)
     lt["schritte"].append(schritt(3, b3, rec3))
     lt["ende"] = 3
