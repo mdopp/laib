@@ -327,17 +327,37 @@ def mit_antworten(erg: dict) -> dict:
     return dict(erg, aufgaben=aufg)
 
 
-def stand(erg: dict, n: int, von: int, a: dict | None = None, k: int = 0, laeuft: bool = True) -> dict:
-    """what runs now, for the page (senden.fortschritt): the run, task n of m, which task since when"""
+def stand(erg: dict, n: int, von: int, a: dict | None = None, k: int = 0, laeuft: bool = True, karte: str | None = None,
+          danach: list[str] | None = None) -> dict:
+    """what runs now, for the page (senden.fortschritt), from the plan and the command line alike: the run, task n of
+    m with its name and its card on the Auftragsbrett once it has one, since when, how often each task runs, and the
+    models a command line still has after this one"""
     jetzt = datetime.now().astimezone().isoformat(timespec="seconds")
     return {"laeuft": laeuft, "lauf": erg["id"], "modell": erg["modell"], "suiten": list(erg["suiten"]), "n": n, "von": von,
-            "plan": erg.get("plan"),
+            "plan": erg.get("plan"), "wiederholungen": (erg.get("anfrage") or {}).get("wiederholungen") or 1,
+            "danach": list(danach or []),
             "bedingungen": " · ".join([erg["modus"], "Leiter: ohne Denken, dann Prüfung und Neuversuch maximal" if erg.get("leiter")
                                        else f"Denken {denken_name(stufe_von(erg))}",
                                        "mit Websuche" if web_von(erg) == "an" else "ohne Websuche"]
                                       + ([skill_name(erg["skill"])] if erg.get("skill") else [])),
-            "aufgabe": {"suite": a["suite"], "id": a["id"], "probe": k, "seit": jetzt} if a else None,
+            "aufgabe": {"suite": a["suite"], "id": a["id"], "titel": _titel(a), "probe": k, "seit": jetzt, "karte": karte}
+            if a else None,
             "start": erg["datum"], "ende": None if laeuft else jetzt}
+
+
+def _titel(a: dict) -> str | None:
+    """the task's name as the page's catalogue has it (plan.titel); None when it has no prompt to take it from"""
+    try:
+        return plan.titel(a)
+    except (KeyError, TypeError):
+        return None
+
+
+def abgelehnt(modell: str, grund: str):
+    """a test the Werkstatt refused before its first task (the GPU someone else's, a model it does not know): said on
+    the page too, as the plan's items say theirs"""
+    senden.fortschritt({"laeuft": False, "modell": modell, "abgelehnt": str(grund)[:400],
+                        "ende": datetime.now().astimezone().isoformat(timespec="seconds")})
 
 
 # --- one run ----------------------------------------------------------------
@@ -482,7 +502,7 @@ def bote_lauf_pruefen(suiten: list[str], modus: str, ref: bool, skill: dict | No
 
 def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=print, sleep=time.sleep, n: int = WIEDERHOLUNGEN,
          modus: str = "einmal", skill: dict | None = None, web: str | None = None, ton: bool = False,
-         plan_nr: int | None = None) -> dict:
+         plan_nr: int | None = None, danach: list[str] | None = None) -> dict:
     """one model, every task n times, then the scores. haushalt: each task one message to Hermes with the Bote's
     profile against the fakes of a made-up house (bote.py), the test holding the lease; the first sample of a task
     cold, the others warm; ton: the reply's tone judged beside the points. einmal: one request per task, the test holds the GPU lease.
@@ -493,7 +513,8 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
     card's worker gets the box's web search (either lane); the default agentically (owner 2026-12-07: a model is
     tested with its tools), refused at the start when the box has no search; aus only to measure again as before
     (and always one request each, which has no tool). `leiter:a[>b]`: the ladder (leiter.py), thinking off, then a check
-    and a rework at maximal. plan_nr: the page's plan item this run is (plan.py)"""
+    and a rework at maximal. plan_nr: the page's plan item this run is (plan.py); danach: the models a command line
+    runs after this one (said on the page)"""
     if (lt := leiter.teile(modell)) is not None:
         leiter_pruefen_auftrag(lt, modus, denken)
         modell, denken = leiter.name(*lt), "aus"
@@ -596,7 +617,10 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
         timeout = float(os.environ.get("WERKSTATT_MODELLTEST_TIMEOUT") or 1800)
         for i, (a, k) in enumerate(liste, 1):
             stamm = f"{a['suite']}-{a['id']}-{k + 1}"
-            senden.fortschritt(stand(erg, i, len(liste), a, k))
+            senden.fortschritt(stand(erg, i, len(liste), a, k, danach=danach))
+            for b in (brett, brett3):   # the page links the card once the board has it
+                if b:
+                    b.bei_karte = lambda kid, i=i, a=a, k=k: senden.fortschritt(stand(erg, i, len(liste), a, k, karte=kid, danach=danach))
             try:   # a fault of the test itself is this task's error, never the run's end (2026-12-10: a folder in the
                 # worker's files ended a night's ladder after 8 of 44, unscored)
                 if lease and lease.verloren:
@@ -656,7 +680,7 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
             erg["lease"] = {"holder": HOLDER, "erneuert": lease.erneuert, "verloren": lease.verloren or None}
             say(f"{modell}: Grafikkarte zurückgegeben.")
         erg["ende"] = datetime.now().astimezone().isoformat(timespec="seconds")
-        senden.fortschritt(stand(erg, len(erg["aufgaben"]), len(liste), laeuft=False))
+        senden.fortschritt(stand(erg, len(erg["aufgaben"]), len(liste), laeuft=False, danach=danach))
         if lease and lease.verloren:
             erg["abbruch"] = lease.verloren
         elif brett and (brett.abbruch or (brett3 and brett3.abbruch)):
@@ -1470,16 +1494,18 @@ def main(argv: list[str]) -> int:
     try:
         if a.cmd == "run":
             env, code = umgebung(), 0
-            for m in a.modelle:
+            for nr, m in enumerate(a.modelle):
                 if a.leiter is not None and not m.startswith(leiter.LEITER):
                     m = leiter.name(m, a.leiter or m)
                 try:
                     skill = {"name": a.skill, "wie": "geladen"} if a.skill else \
                         {"name": a.ohne_skill, "wie": "aus"} if a.ohne_skill else None
                     erg = lauf(env, m, gewaehlt(a.suite, zum_lauf=True), a.denken, say=say,
-                               n=max(1, a.wiederholungen), modus=a.modus, skill=skill, web=a.web, ton=a.ton)
+                               n=max(1, a.wiederholungen), modus=a.modus, skill=skill, web=a.web, ton=a.ton,
+                               danach=a.modelle[nr + 1:])
                 except Abgelehnt as e:
                     say(f"{m}: {e}")
+                    abgelehnt(m, str(e))
                     code = 3 if code == 0 else code
                     continue
                 say(kurz(erg))

@@ -142,6 +142,8 @@ class Brett:
     the lane's) with its budget in tokens (llama's lane), and aufwand (the Claude lane's --effort) are the
     run's frame"""
 
+    bei_karte = None                            # told each new card's id (the page links it, modelltest.stand)
+
     def __init__(self, ordner: Path, modell: str, skill: dict | None = None, denken: bool | None = None,
                  budget: int | None = None, aufwand: str | None = None, web: bool = False, route: list[str] | None = None,
                  stufen: dict | None = None, kalibrieren: bool = True, zusatz: str = ""):
@@ -191,6 +193,8 @@ class Brett:
         if self.skill and self.skill["wie"] == "geladen":   # Hermes preloads it into the worker (--skills)
             args += ["--skill", self.skill["name"]]
         self.offen = json.loads(self.hermes(args + ["--json"]))["id"]
+        if self.bei_karte:
+            self.bei_karte(self.offen)
         return self.offen
 
     def rahmen(self) -> dict:
