@@ -34,49 +34,7 @@ def tearDownModule():
     os.environ.pop("WERKSTATT_SANDKASTEN", None)
 
 
-# A voxel world as small as the contract allows: WebGL (scissored rectangles: a slowly moving cell, a band where
-# the camera looks), a drag turns the camera, two factions with a textarea each ask ./agent with fetch, at most one
-# open call each, every 3 s, an 8 s timeout, the default move on any failure, the reasons in the HUD.
-VOXEL_GUT = """<!DOCTYPE html><html lang=de><meta name=viewport content="width=device-width,initial-scale=1">
-<body style="margin:0;overflow:hidden;background:#000">
-<canvas id=c style="position:fixed;left:0;top:0;width:100vw;height:100vh"></canvas>
-<div id=hud style="position:fixed;top:0;left:0;right:0;color:#fff;font:12px sans-serif"></div>
-<div style="position:fixed;bottom:0;left:0;right:0;display:flex"><textarea id=p0>Wachse in leere Gebiete.</textarea><textarea id=p1>Greif die Grenze an.</textarea></div>
-<script>
-const c = document.getElementById('c'); c.width = innerWidth; c.height = innerHeight;
-const gl = c.getContext('webgl'); const hud = document.getElementById('hud');
-let winkel = 0, tick = 0, lx = null;
-c.addEventListener('touchstart', e => { lx = e.touches[0].clientX; });
-c.addEventListener('touchmove', e => { const x = e.touches[0].clientX; winkel += (x - lx) * 0.02; lx = x; e.preventDefault(); }, {passive: false});
-const seiten = [{name: 'Rot', feld: document.getElementById('p0'), offen: false, letzt: -1e9, grund: ''},
-                {name: 'Blau', feld: document.getElementById('p1'), offen: false, letzt: -1e9, grund: ''}];
-function rechteck(x, y, w, h, r, g, b) { gl.scissor(x, y, w, h); gl.clearColor(r, g, b, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
-function zeichnen() {
-  gl.disable(gl.SCISSOR_TEST); gl.clearColor(0.05, 0.05, 0.1, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST);
-  const band = ((winkel * 120) % c.width + c.width) % c.width;
-  rechteck(band, 0, 120, c.height, 0.3, 0.3, 0.8);
-  rechteck((tick * 4) % c.width, 300, 40, 40, 1, 0.2, 0.2);
-  requestAnimationFrame(zeichnen);
-}
-function fragen(s) {
-  s.offen = true; s.letzt = Date.now();
-  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 8000);
-  fetch('./agent', {method: 'POST', headers: {'Content-Type': 'application/json'}, signal: ac.signal,
-                    body: JSON.stringify({seite: s.name, prompt: s.feld.value, lage: {tick, eigene: 10}})})
-    .then(r => { if (!r.ok) throw new Error('status ' + r.status); return r.json(); })
-    .then(j => { s.grund = j.begruendung || ''; })
-    .catch(() => { s.grund = 'Standardzug: halten'; })
-    .finally(() => { clearTimeout(t); s.offen = false; });
-}
-setInterval(() => {
-  tick++;
-  for (const s of seiten) if (!s.offen && Date.now() - s.letzt >= 3000) fragen(s);
-  hud.textContent = seiten.map(s => s.name + ': ' + s.grund).join(' | ');
-}, 250);
-zeichnen();
-</script></body></html>"""
-
-# the same world, but its loop waits for every answer and asks each tick: it stops while the endpoint hangs and
+# a world whose loop waits for every answer and asks each tick: it stops while the endpoint hangs and
 # breaks the limits; it draws in 2D; its reasons and prompts are nowhere on the page
 VOXEL_SCHLECHT = """<!DOCTYPE html><html><meta name=viewport content="width=device-width,initial-scale=1">
 <body style="margin:0;overflow:hidden"><canvas id=c style="display:block"></canvas><script>
@@ -93,37 +51,59 @@ async function schritt() {
 schritt();
 </script></body></html>"""
 
-# a pinball as small as its check allows: the ball moves after the start, each half of the screen's bottom and the
-# arrow keys run a listener
-FLIPPER_GUT = """<!DOCTYPE html><html lang=de><meta name=viewport content="width=device-width,initial-scale=1">
-<body style="margin:0;overflow:hidden"><canvas id=c style="display:block"></canvas><script>
-const c = document.getElementById('c'); c.width = innerWidth; c.height = innerHeight; const x = c.getContext('2d');
-let bx = 100, by = 100, vx = 3, vy = 2, links = 0, rechts = 0;
-document.addEventListener('touchstart', e => { const t = e.touches[0]; if (t.clientX < innerWidth / 2) links = 1; else rechts = 1; });
-document.addEventListener('touchend', () => { links = rechts = 0; });
-addEventListener('keydown', e => { if (e.key === 'ArrowLeft') links = 1; if (e.key === 'ArrowRight') rechts = 1; });
-addEventListener('keyup', () => { links = rechts = 0; });
-function loop() {
-  bx += vx; by += vy; if (bx < 0 || bx > c.width) vx = -vx; if (by < 0 || by > c.height) vy = -vy;
-  x.fillStyle = '#012'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#fc0'; x.beginPath(); x.arc(bx, by, 14, 0, 7); x.fill();
-  x.fillStyle = '#fff'; x.fillRect(60, c.height - 60 - links * 20, 100, 12); x.fillRect(c.width - 160, c.height - 60 - rechts * 20, 100, 12);
-  requestAnimationFrame(loop);
-}
-loop();
-</script></body></html>"""
+# the calibration (owner 2026-12-10): two games that play (written for the check, each its one thing: a world of four
+# sides that lives, a deep-sea pinball) and two of the first run's that did not (a black screen with one cube at
+# tick 0; a pinball that opened on „Spiel vorbei“ with its table cut off; another model's pinball whose ball
+# vanished), as the models wrote them
+SPIELE = Path(__file__).resolve().parent / "testdata" / "spiele"
+
+
+def spiel(name: str) -> str:
+    return f"```html\n{(SPIELE / name).read_text()}\n```"
+
+
+def gekappt(test, aufgabe: str, datei: str, fehlt: list[str]):
+    """a game of the first run: its core fails where named, its machine points stay low, and even a judge that liked
+    it all cannot lift it over a tenth"""
+    a = next(x for x in mt.aufgaben("spiele") if x["id"] == aufgabe)
+    d = Path(tempfile.mkdtemp())
+    (d / "s.html").write_text((SPIELE / datei).read_text())
+    got = pruefen.spiel_pruefen(d / "s.html", d / "s.png", aufgabe)
+    m = pruefen.spiel_urteil(got)
+    for n in fehlt:
+        test.assertFalse(m["details"]["kern"][n], (n, m["details"]["messung"]))
+    test.assertLessEqual(m["punkte"], pruefen.KERN_DECKEL, json.dumps(m, ensure_ascii=False, indent=1))
+    if len(fehlt) == len(m["details"]["kern"]):   # the whole core missing: whatever else it does is under half
+        test.assertLess(m["details"]["anteil"], 0.5, "the core weighs most of the machine's points")
+    with mock.patch.object(pruefen, "spiel_pruefen", return_value=got), \
+            mock.patch.object(pruefen, "rubrik", return_value=pruefen.bewertung(1.0, pruefen.RICHTER, gesamt="gut")) as r:
+        b = pruefen.spiel(a, spiel(datei), ablage=d)
+    test.assertEqual((b["punkte"], b["wie"]), (pruefen.KERN_DECKEL, pruefen.BEIDE), b)
+    test.assertIn("der Kern fehlt", b["details"]["gedeckelt"])
+    test.assertEqual([n for n, _ in r.call_args.kwargs["bilder"]], ["start", "5s", "eingabe"], "the judge sees the three pictures")
+    return m
 
 
 @unittest.skipUnless(BROWSER, "no Werkstatt browser here")
 class Voxel(unittest.TestCase):
-    def test_a_world_that_keeps_the_contract_passes_every_check(self):
+    def test_the_reference_world_passes_its_core_and_every_check_and_leaves_three_pictures(self):
         d = Path(tempfile.mkdtemp())
         a = next(x for x in mt.aufgaben("spiele") if x["id"] == "voxel")
-        b = pruefen.spiel(dict(a, muss=None), f"```html\n{VOXEL_GUT}\n```", ablage=d, stamm="v")
+        b = pruefen.spiel(dict(a, muss=None), spiel("voxel-referenz.html"), ablage=d, stamm="v")
         self.assertEqual(b["punkte"], 1.0, json.dumps(b, ensure_ascii=False, indent=1))
+        self.assertTrue(all(b["details"]["kern"].values()), b["details"]["kern"])
         ag = b["details"]["agent"]
-        self.assertEqual(sorted(ag["seiten"]), ["Blau", "Rot"])
+        self.assertEqual(sorted(ag["seiten"]), ["Eis", "Glut", "Moos", "Sand"])
         self.assertLessEqual(ag["max_offen"], 1)
         self.assertTrue((d / "v.png").stat().st_size > 0)
+        for bild in ("start", "5s", "eingabe"):
+            self.assertTrue((d / f"v-{bild}.png").stat().st_size > 0, bild)
+            self.assertEqual(b["details"]["bilder"][bild], str(d / f"v-{bild}.png"))
+
+    def test_the_black_world_of_the_first_run_fails_its_core_and_scores_at_most_a_tenth(self):
+        gekappt(self, "voxel", "voxel-schwarz.html", ["die Welt ist zu sehen (viele Würfel, mehrere Seiten)",
+                                                      "die Simulation läuft von selbst",
+                                                      "das HUD zeigt Zahlen, die sich ändern"])   # only „0 Ticks/s“ → „63 Ticks/s“
 
     def test_a_world_that_waits_for_the_model_and_asks_every_tick_fails_those_checks(self):
         a = next(x for x in mt.aufgaben("spiele") if x["id"] == "voxel")
@@ -139,41 +119,151 @@ class Voxel(unittest.TestCase):
 
 @unittest.skipUnless(BROWSER, "no Werkstatt browser here")
 class Flipper(unittest.TestCase):
-    def test_a_pinball_passes_and_the_asteroid_page_lacks_the_keys(self):
+    def test_the_reference_pinball_passes_its_core_and_every_check(self):
+        d = Path(tempfile.mkdtemp())
+        a = next(x for x in mt.aufgaben("spiele") if x["id"] == "flipper")
+        b = pruefen.spiel(dict(a, muss=None), spiel("flipper-referenz.html"), ablage=d, stamm="f")
+        self.assertEqual(b["punkte"], 1.0, json.dumps(b, ensure_ascii=False, indent=1))
+        self.assertTrue(all(b["details"]["kern"].values()), b["details"]["kern"])
+        self.assertEqual(sorted(b["details"]["bilder"]), ["5s", "eingabe", "start"])
+
+    def test_the_pinball_of_the_first_run_that_opened_on_its_end_scores_at_most_a_tenth(self):
+        m = gekappt(self, "flipper", "flipper-vorbei.html", ["startet nicht im Spielende", "die Kugel kommt ins Spiel und bewegt sich",
+                                                             "der ganze Tisch ist zu sehen"])
+        self.assertIn("Spiel vorbei", m["details"]["messung"]["ende"])
+
+    def test_a_table_of_thin_lines_is_seen_whole_but_a_ball_that_vanishes_is_no_ball_in_play(self):
+        """Bonsai's pinball of the same day: its table is drawn in thin lines (the judge saw it whole, and so must
+        the machine), its ball is gone after the first second (the judge saw that too)"""
+        m = gekappt(self, "flipper", "flipper-kugel-weg.html", ["die Kugel kommt ins Spiel und bewegt sich"])
+        self.assertTrue(m["details"]["kern"]["der ganze Tisch ist zu sehen"], m["details"]["messung"])
+        self.assertTrue(m["details"]["kern"]["startet nicht im Spielende"], m["details"]["messung"])
+
+    def test_the_asteroid_page_lacks_the_keys_and_the_table(self):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import test_modelltest as tm
         a = next(x for x in mt.aufgaben("spiele") if x["id"] == "flipper")
-        gut = pruefen.spiel(dict(a, muss=None), f"```html\n{FLIPPER_GUT}\n```", ablage=Path(tempfile.mkdtemp()), stamm="f")
-        self.assertEqual(gut["punkte"], 1.0, json.dumps(gut, ensure_ascii=False, indent=1))
         ast = pruefen.spiel(dict(a, muss=None), f"```html\n{tm.GOOD_GAME}\n```", ablage=Path(tempfile.mkdtemp()), stamm="a")
         self.assertFalse(ast["details"]["pruefungen"]["Pfeiltasten am Rechner"], ast)
-        self.assertLess(ast["punkte"], 1.0)
+        self.assertFalse(ast["details"]["kern"]["der ganze Tisch ist zu sehen"], ast)
+        self.assertLessEqual(ast["punkte"], pruefen.KERN_DECKEL)
 
 
 class HalbRichter(unittest.TestCase):
-    """a game with a rubric: half the machine's points, half the judge's; a judge out of form leaves it open"""
+    """a game with a rubric: half the machine's points, half the judge's, who sees the source and the three
+    screenshots; a failed core caps both; a judge out of form leaves it open"""
 
     def setUp(self):
         self.a = next(x for x in mt.aufgaben("spiele") if x["id"] == "flipper")
-        self.maschine = pruefen.bewertung(0.5, pruefen.MASCHINE, pruefungen={})
+        self.d = Path(tempfile.mkdtemp())
+        self.bilder = {}
+        for b in pruefen.BILDER:
+            (self.d / f"x-{b}.png").write_bytes(b"\x89PNG-" + b.encode())
+            self.bilder[b] = str(self.d / f"x-{b}.png")
+        self.kern = {"startet nicht im Spielende": True, "die Kugel kommt ins Spiel und bewegt sich": True,
+                     "der ganze Tisch ist zu sehen": True}
+        self.maschine = pruefen.bewertung(0.5, pruefen.MASCHINE, pruefungen={}, kern=self.kern, bilder=self.bilder)
 
-    def test_half_and_half(self):
+    def test_half_and_half_with_the_pictures(self):
         with mock.patch.object(pruefen, "spiel_pruefen", return_value={}), \
                 mock.patch.object(pruefen, "spiel_urteil", return_value=self.maschine), \
                 mock.patch.object(pruefen, "rubrik", return_value=pruefen.bewertung(1.0, pruefen.RICHTER, gesamt="gut")) as r:
-            b = pruefen.spiel(self.a, "```html\n<p>x</p>\n```", ablage=Path(tempfile.mkdtemp()), namen=["gemma"])
-        self.assertEqual(b["punkte"], 0.75)
+            b = pruefen.spiel(self.a, "```html\n<p>x</p>\n```", ablage=self.d, namen=["gemma"])
+        self.assertEqual((b["punkte"], b["wie"]), (0.75, "beide"))
         self.assertEqual((b["details"]["maschine"], b["details"]["richter"]["punkte"]), (0.5, 1.0))
         self.assertIn("<p>x</p>", r.call_args.args[1])
         self.assertEqual(r.call_args.kwargs["namen"], ["gemma"])
+        self.assertEqual(r.call_args.kwargs["bilder"], [(b, Path(p)) for b, p in self.bilder.items()])
+
+    def test_a_failed_core_caps_machine_and_judge_at_a_tenth(self):
+        self.maschine["details"]["kern"]["startet nicht im Spielende"] = False
+        with mock.patch.object(pruefen, "spiel_pruefen", return_value={}), \
+                mock.patch.object(pruefen, "spiel_urteil", return_value=self.maschine), \
+                mock.patch.object(pruefen, "rubrik", return_value=pruefen.bewertung(1.0, pruefen.RICHTER, gesamt="gut")):
+            b = pruefen.spiel(self.a, "```html\n<p>x</p>\n```", ablage=self.d)
+        self.assertEqual(b["punkte"], 0.1)
+        self.assertIn("startet nicht im Spielende", b["details"]["gedeckelt"])
 
     def test_a_judge_out_of_form_leaves_it_open(self):
         with mock.patch.object(pruefen, "spiel_pruefen", return_value={}), \
                 mock.patch.object(pruefen, "spiel_urteil", return_value=self.maschine), \
                 mock.patch.object(pruefen, "rubrik", return_value=pruefen.bewertung(None, pruefen.RICHTER, grund="x")):
-            b = pruefen.spiel(self.a, "```html\n<p>x</p>\n```", ablage=Path(tempfile.mkdtemp()))
+            b = pruefen.spiel(self.a, "```html\n<p>x</p>\n```", ablage=self.d)
         self.assertIsNone(b["punkte"])
         self.assertEqual(b["details"]["maschine"], 0.5)
+
+    def test_the_judge_gets_the_pictures_without_a_tool_and_without_the_models_name(self):
+        """the judge command reads one stream-json message: the question (blind) and each picture as an image block;
+        it answers in stream-json lines, of which the result's counts; the pictures are half its points"""
+        stub = self.d / "richter.py"
+        log = self.d / "eingang.json"
+        stub.write_text(
+            "import json, sys\nm = json.loads(sys.stdin.readline())\nopen(%r, 'w').write(json.dumps(m))\n"
+            "v = {'muss': {f'M{i}': {'erfuellt': True, 'grund': 'x'} for i in range(1, 4)}, 'nicht': {'N1': {'verletzt': False, 'grund': 'x'}},\n"
+            "     'bild': {'B1': {'erfuellt': True, 'grund': 'x'}, 'B2': {'erfuellt': False, 'grund': 'Spiel vorbei'}, 'B3': {'erfuellt': False, 'grund': 'x'}},\n"
+            "     'gesamt': 'ok'}\n"
+            "print(json.dumps({'type': 'system', 'subtype': 'init'}))\n"
+            "print(json.dumps({'type': 'result', 'result': json.dumps(v), 'modelUsage': {'stub-richter': {}}}))\n" % str(log))
+        with mock.patch.dict(os.environ, {"WERKSTATT_MODELLTEST_RICHTER_BILD": f"{sys.executable} {stub}"}):
+            r = pruefen.rubrik(self.a, "```html\n<title>gemma-4-12b</title>\n```", namen=["gemma-4-12b"],
+                               bilder=[(b, Path(p)) for b, p in self.bilder.items()])
+        m = json.loads(log.read_text())["message"]
+        texte = " ".join(c["text"] for c in m["content"] if c["type"] == "text")
+        bilder = [c for c in m["content"] if c["type"] == "image"]
+        self.assertEqual(len(bilder), 3)
+        self.assertEqual(bilder[0]["source"]["media_type"], "image/png")
+        self.assertNotIn("gemma", texte)
+        self.assertIn("B2: Das Spiel beginnt nicht mit seinem Ende", texte)
+        self.assertEqual((r["wie"], r["punkte"], r["details"]["auf_den_bildern"], r["details"]["richter"]), ("richter", 0.6667, 0.3333, "stub-richter"))
+        self.assertIn("--tools ''", pruefen.RICHTER_BILD_BEFEHL)
+
+    def test_a_verdict_with_stray_strings_or_bare_bools_is_read_by_its_own_lines(self):
+        """Bonsai's games (2026-12-10): a judge answered a string beside the rubric's lines under „nicht“, the count
+        raised AttributeError and the whole run went unscored. Only the rubric's own lines count; a line answered
+        with a bare bool counts too; a line that is only a string is no verdict (tried again, then offen)."""
+        a = dict(self.a, muss=["a", "b"], nicht=["c"])
+        roh = {"muss": {"M1": {"erfuellt": True, "grund": "x"}, "M2": True, "hinweis": "nichts weiter"},
+               "nicht": {"N1": {"verletzt": False, "grund": "x"}, "grund": "lädt nichts von außen"}, "gesamt": "ok"}
+        v, _ = pruefen.richter_lesen(a, json.dumps({"type": "result", "result": json.dumps(roh), "modelUsage": {}}))
+        self.assertEqual((set(v["muss"]), set(v["nicht"])), ({"M1", "M2"}, {"N1"}))
+        stub = self.d / "richter2.py"
+        stub.write_text("import json\nprint(json.dumps({'result': json.dumps(%r)}))\n" % (roh,))
+        with mock.patch.dict(os.environ, {"WERKSTATT_MODELLTEST_RICHTER": f"{sys.executable} {stub}"}):
+            r = pruefen.rubrik(a, "```html\n<p>x</p>\n```")
+        self.assertEqual((r["wie"], r["punkte"]), ("richter", 1.0))
+        with self.assertRaises(ValueError):
+            pruefen.richter_lesen(a, json.dumps({"muss": {"M1": "ja", "M2": True}, "nicht": {"N1": False}}))
+        with self.assertRaises(ValueError):
+            pruefen.richter_lesen(a, json.dumps({"muss": {"M1": True, "M2": True}, "nicht": "nichts verletzt"}))
+
+    def test_a_fault_of_the_scoring_leaves_the_task_open_and_scores_the_rest(self):
+        d = Path(tempfile.mkdtemp())
+        (d / "antworten").mkdir()
+        for n in ("v", "f"):
+            (d / "antworten" / f"{n}.md").write_text("```html\n<p>x</p>\n```")
+        erg = {"modell": "m", "aufgaben": [
+            {"suite": "spiele", "id": "voxel", "probe": 0, "antwort": "antworten/v.md"},
+            {"suite": "spiele", "id": "flipper", "probe": 0, "antwort": "antworten/f.md"}]}
+        echt = pruefen.pruefen
+        kaputt = lambda a, *x, **k: (_ for _ in ()).throw(AttributeError("'str' object has no attribute 'get'")) \
+            if a["id"] == "voxel" else echt(a, *x, **k)   # noqa: E731
+        out = []
+        with mock.patch.dict(os.environ, {"WERKSTATT_MODELLTEST_DIR": str(d), "WERKSTATT_SPIELHALLE_URL": ""}), \
+                mock.patch.object(mt.pruefen, "pruefen", side_effect=kaputt), \
+                mock.patch.object(mt.pruefen, "spiel_pruefen", return_value={"ok": False, "error": "kein Browser"}):
+            mt.bewerten(erg, say=out.append)
+        v, f = erg["aufgaben"]
+        self.assertIsNone(v["bewertung"]["punkte"])
+        self.assertIn("Fehler beim Bewerten (AttributeError", v["bewertung"]["details"]["grund"])
+        self.assertIn("grund", f["bewertung"]["details"], "the next task was still scored")
+        self.assertIn("bewertet", erg)
+
+    def test_a_game_of_spiele_counts_half_in_each_column(self):
+        erg = {"aufgaben": [{"suite": "spiele", "id": "flipper", "probe": 0, "bewertung": {"punkte": 0.6, "wie": "beide"}},
+                            {"suite": "spiele", "id": "voxel", "probe": 0, "bewertung": {"punkte": 0.1, "wie": "beide"}}]}
+        s = mt.summe(erg, "spiele")
+        self.assertEqual((s["punkte"], s["maschine"], s["richter"], s["n_maschine"], s["n_richter"]), (0.7, 0.35, 0.35, 1.0, 1.0))
+        self.assertEqual(mt.art_name(self.a), "Maschine und Richter")
 
 
 class Suite(unittest.TestCase):
@@ -184,6 +274,10 @@ class Suite(unittest.TestCase):
             self.assertEqual((a["art"], a["zeit_s"]), ("spiel", 75 * 60))
             self.assertTrue(a["muss"] and a["nicht"] and a["referenz"])
             self.assertNotIn("```html-Block", agent.brief(a, "spiel.html"))
+            self.assertIn("Teste, was beim Menschen ankommt", agent.brief(a, "spiel.html"))
+        asteroid = next(a for a in mt.aufgaben("real") if a["id"] == "asteroid")
+        self.assertIn("bild-5s.png", agent.brief(asteroid, "spiel.html"), "the asteroid game is told the same")
+        self.assertNotIn("Teste, was beim Menschen", agent.brief(next(a for a in mt.aufgaben("basis") if a["art"] == "code"), "loesung.py"))
         self.assertEqual(agent.oeffentlich(mt.aufgaben("spiele")[0])["art"], "voxel")
         voxel = mt.aufgaben("spiele")[0]["prompt"]
         for teil in ("POST ./agent", "fetch()", '"seite"', '"prompt"', '"lage"', '"zug"', '"begruendung"', "8 Sekunden",
@@ -279,16 +373,45 @@ class Spielhalle(unittest.TestCase):
         self.assertIn("1 Spiele an die Spielhalle gesendet.", out[-1])
 
 
-@unittest.skipUnless(shutil.which("laib-app") and BROWSER, "no laib-app look here")
+@unittest.skipUnless(BROWSER and shutil.which("node"), "no Werkstatt browser here")
 class Oeffentlich(unittest.TestCase):
-    def test_the_folders_check_serves_the_world_with_an_agent_and_says_what_it_sent(self):
+    """the card's own check (pruefe.py) runs the public half of the game check (blick.mjs, copied into the folder)
+    in the worker's own terminal: what a person sees, the core in words, three screenshots in the folder"""
+
+    def ordner(self, aufgabe, datei):
         ws = Path(tempfile.mkdtemp())
-        agent.ordner_anlegen(ws, mt.aufgaben("spiele")[0])
-        (ws / "spiel.html").write_text(VOXEL_GUT)
+        agent.ordner_anlegen(ws, aufgabe)
+        self.assertTrue((ws / ".pruefung" / "blick.mjs").is_file())
+        (ws / "spiel.html").write_text(datei)
         p = subprocess.run([sys.executable, "pruefe.py"], cwd=ws, capture_output=True, text=True, timeout=180)
-        self.assertIn("POST ./agent:", p.stdout, p.stdout + p.stderr)
+        return ws, p
+
+    def test_the_world_is_seen_with_an_agent_that_answers_and_its_pictures_are_in_the_folder(self):
+        ws, p = self.ordner(mt.aufgaben("spiele")[0], (SPIELE / "voxel-referenz.html").read_text())
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        self.assertIn('"seite":"Rot"', p.stdout)
+        self.assertIn("ok    die Welt ist zu sehen", p.stdout)
+        self.assertIn('"seite":"Glut"', p.stdout)
+        for b in ("bild-start.png", "bild-5s.png", "bild-eingabe.png"):
+            self.assertTrue((ws / b).stat().st_size > 0, b)
+        self.assertNotIn("Kieselstein", (ws / ".pruefung" / "blick.mjs").read_text(), "the scoring's endpoint stays hidden")
+
+    def test_a_pinball_that_opens_on_its_end_is_red_and_says_why(self):
+        ende = ("<!DOCTYPE html><meta name=viewport content='width=device-width'><body style='margin:0;background:#000'>"
+                "<canvas id=c></canvas><script>const c=document.getElementById('c');c.width=innerWidth;c.height=innerHeight;"
+                "const x=c.getContext('2d');(function f(){x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.fillStyle='#fd0';"
+                "x.font='30px sans-serif';x.fillText('Spiel vorbei!',90,400);requestAnimationFrame(f)})()</script>")
+        a = next(x for x in mt.aufgaben("spiele") if x["id"] == "flipper")
+        ws, p = self.ordner(a, ende)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("FEHLT startet nicht im Spielende", p.stdout)
+        self.assertIn("Spiel vorbei", p.stdout)
+        self.assertTrue((ws / "bild-start.png").stat().st_size > 0)
+
+    def test_the_reference_pinball_is_green(self):
+        a = next(x for x in mt.aufgaben("spiele") if x["id"] == "flipper")
+        _, p = self.ordner(a, (SPIELE / "flipper-referenz.html").read_text())
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("ok    der ganze Tisch ist zu sehen", p.stdout)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Tiefsee-Flipper</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #020a18; overflow: hidden; touch-action: none; user-select: none; }
+  canvas { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Tiefsee: a pinball in the deep sea. Bumpers are jellyfish that glow brighter with each hit; three pearls
+// light the whirlpool in the middle, which then catches the ball and throws it back up (the twist).
+const TW = 400, TH = 800, R = 9, G = 900;
+const c = document.getElementById('c'), x = c.getContext('2d');
+let sk = 1, ox = 0, oy = 0;
+function groesse() {
+  const d = devicePixelRatio || 1;
+  c.width = innerWidth * d; c.height = innerHeight * d;
+  sk = Math.min(innerWidth / TW, innerHeight / TH) * d;
+  ox = (c.width - TW * sk) / 2; oy = (c.height - TH * sk) / 2;
+}
+addEventListener('resize', groesse); groesse();
+
+const waende = [];
+function wand(ax, ay, bx, by) { waende.push({ ax, ay, bx, by }); }
+function bogen(cx, cy, r, a0, a1, n) {
+  let px = cx + r * Math.cos(a0), py = cy + r * Math.sin(a0);
+  for (let i = 1; i <= n; i++) {
+    const a = a0 + (a1 - a0) * i / n, qx = cx + r * Math.cos(a), qy = cy + r * Math.sin(a);
+    wand(px, py, qx, qy); px = qx; py = qy;
+  }
+}
+wand(20, 200, 20, 640); wand(380, 200, 380, 760);           // side walls (the right one is the launch lane's)
+bogen(200, 200, 180, Math.PI, 2 * Math.PI, 24);             // the dome
+wand(350, 260, 350, 760); wand(350, 760, 380, 760);         // launch lane's inner wall and its floor
+wand(20, 640, 120, 715); wand(350, 640, 250, 715);          // the slopes to the flippers
+wand(60, 520, 60, 600); wand(60, 600, 115, 640);            // slingshot guides
+wand(310, 520, 310, 600); wand(310, 600, 255, 640);
+
+const quallen = [{ x: 130, y: 240, r: 24, glut: 0 }, { x: 270, y: 240, r: 24, glut: 0 }, { x: 200, y: 330, r: 26, glut: 0 },
+                 { x: 110, y: 420, r: 18, glut: 0 }, { x: 290, y: 420, r: 18, glut: 0 }];
+const perlen = [{ x: 80, y: 300, an: false }, { x: 200, y: 140, an: false }, { x: 320, y: 300, an: false }];
+const strudel = { x: 200, y: 480, r: 30, aktiv: false, halt: 0 };
+const flipper = [
+  { x: 120, y: 715, len: 55, ruhe: 0.5, hoch: -0.5, w: 0.5, w0: 0.5, gedrueckt: false, dir: 1 },
+  { x: 250, y: 715, len: 55, ruhe: Math.PI - 0.5, hoch: Math.PI + 0.5, w: Math.PI - 0.5, w0: Math.PI - 0.5, gedrueckt: false, dir: -1 },
+];
+let ball = null, punkte = 0, kugeln = 3, zustand = 'spiel', meldung = '', meldungBis = 0, rekord = 0;
+
+function neueKugel() {
+  ball = { x: 365, y: 740, vx: 0, vy: -1150 - Math.random() * 120 };   // the launch goes by itself
+}
+function neuesSpiel() {
+  punkte = 0; kugeln = 3; zustand = 'spiel';
+  perlen.forEach(p => p.an = false); strudel.aktiv = false;
+  neueKugel(); sage('Tauch ab!');
+}
+function sage(t) { meldung = t; meldungBis = performance.now() + 1600; }
+
+function abprall(nx, ny, f, extra) {
+  const v = ball.vx * nx + ball.vy * ny;
+  if (v < 0) { ball.vx -= (1 + f) * v * nx; ball.vy -= (1 + f) * v * ny; }
+  if (extra) { ball.vx += nx * extra; ball.vy += ny * extra; }
+}
+function strecke(ax, ay, bx, by, f, extra) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  let t = ((ball.x - ax) * dx + (ball.y - ay) * dy) / l2; t = Math.max(0, Math.min(1, t));
+  const px = ax + dx * t, py = ay + dy * t, ex = ball.x - px, ey = ball.y - py, d = Math.hypot(ex, ey);
+  if (d < R && d > 0) {
+    const nx = ex / d, ny = ey / d;
+    ball.x = px + nx * R; ball.y = py + ny * R;
+    abprall(nx, ny, f, extra);
+    return true;
+  }
+  return false;
+}
+function flipperSpitze(fl) { return { x: fl.x + Math.cos(fl.w) * fl.len, y: fl.y + Math.sin(fl.w) * fl.len }; }
+
+function schritt(dt) {
+  for (const fl of flipper) {
+    const ziel = fl.gedrueckt ? fl.hoch : fl.ruhe, alt = fl.w;
+    const v = 18 * dt * Math.sign(ziel - fl.w);
+    fl.w = Math.abs(ziel - fl.w) < Math.abs(v) ? ziel : fl.w + v;
+    fl.dw = (fl.w - alt) / dt;
+  }
+  if (!ball || zustand !== 'spiel') return;
+  if (strudel.halt > 0) {   // the whirlpool holds the ball, spins it, throws it up
+    strudel.halt -= dt;
+    const a = performance.now() / 90;
+    ball.x = strudel.x + Math.cos(a) * 14; ball.y = strudel.y + Math.sin(a) * 14;
+    if (strudel.halt <= 0) { ball.vx = (Math.random() - 0.5) * 300; ball.vy = -1100; punkte += 500; sage('Strudel! +500'); }
+    return;
+  }
+  ball.vy += G * dt;
+  ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+  for (const w of waende) strecke(w.ax, w.ay, w.bx, w.by, 0.55);
+  for (const q of quallen) {
+    const dx = ball.x - q.x, dy = ball.y - q.y, d = Math.hypot(dx, dy);
+    if (d < q.r + R) {
+      const nx = dx / d, ny = dy / d;
+      ball.x = q.x + nx * (q.r + R); ball.y = q.y + ny * (q.r + R);
+      abprall(nx, ny, 0.9, 260); q.glut = 1; punkte += 100;
+    }
+  }
+  for (const p of perlen) {
+    if (!p.an && Math.hypot(ball.x - p.x, ball.y - p.y) < R + 10) {
+      p.an = true; punkte += 250; sage('Perle!');
+      if (perlen.every(q => q.an)) { strudel.aktiv = true; sage('Der Strudel erwacht'); }
+    }
+  }
+  if (strudel.aktiv && Math.hypot(ball.x - strudel.x, ball.y - strudel.y) < strudel.r) {
+    strudel.aktiv = false; strudel.halt = 1.2; perlen.forEach(p => p.an = false);
+  }
+  for (const fl of flipper) {
+    const s = flipperSpitze(fl);
+    const vorher = { vx: ball.vx, vy: ball.vy };
+    if (strecke(fl.x, fl.y, s.x, s.y, 0.35)) {
+      // the flipper's own speed at the touching point gives the ball its swing
+      const r = Math.hypot(ball.x - fl.x, ball.y - fl.y), vt = fl.dw * r;
+      if (Math.abs(fl.dw) > 1) { ball.vx += -Math.sin(fl.w) * vt * 0.9; ball.vy += Math.cos(fl.w) * vt * 0.9; }
+      if (ball.vy < -1600) ball.vy = -1600;
+      void vorher;
+    }
+  }
+  const sp = Math.hypot(ball.vx, ball.vy);
+  if (sp > 1800) { ball.vx *= 1800 / sp; ball.vy *= 1800 / sp; }
+  if (ball.x > 350 && ball.y > 700 && Math.abs(ball.vy) < 60) neueKugel();   // back in the lane: launched again
+  if (ball.y > TH + 20 || ball.x < -20 || ball.x > TW + 20) {
+    kugeln--;
+    if (kugeln <= 0) { zustand = 'ende'; ball = null; rekord = Math.max(rekord, punkte); }
+    else { sage('Kugel verloren'); neueKugel(); }
+  }
+}
+
+let zuletzt = performance.now();
+function rahmen(jetzt) {
+  let dt = Math.min(0.05, (jetzt - zuletzt) / 1000); zuletzt = jetzt;
+  const n = 8;    // sub-steps: no ball through a wall, even fast
+  for (let i = 0; i < n; i++) schritt(dt / n);
+  for (const q of quallen) q.glut = Math.max(0, q.glut - dt * 1.5);
+  zeichnen(jetzt);
+  requestAnimationFrame(rahmen);
+}
+
+function zeichnen(t) {
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.fillStyle = '#020a18'; x.fillRect(0, 0, c.width, c.height);
+  x.setTransform(sk, 0, 0, sk, ox, oy);
+  const g = x.createLinearGradient(0, 0, 0, TH);
+  g.addColorStop(0, '#0b3a5c'); g.addColorStop(1, '#031426');
+  x.fillStyle = g; x.beginPath(); x.moveTo(20, 760); x.lineTo(20, 200); x.arc(200, 200, 180, Math.PI, 0); x.lineTo(380, 760); x.closePath(); x.fill();
+  // light rays and bubbles: the deep sea
+  x.globalAlpha = 0.08; x.fillStyle = '#9ff';
+  for (let i = 0; i < 4; i++) { x.beginPath(); const s = 60 + i * 90 + Math.sin(t / 1500 + i) * 20; x.moveTo(s, 30); x.lineTo(s + 40, 30); x.lineTo(s - 30, 760); x.lineTo(s - 60, 760); x.fill(); }
+  x.globalAlpha = 0.35;
+  for (let i = 0; i < 14; i++) { const by = 760 - ((t / 20 + i * 61) % 720); x.beginPath(); x.arc(40 + (i * 53) % 320, by, 2 + i % 3, 0, 7); x.fill(); }
+  x.globalAlpha = 1;
+  x.strokeStyle = '#5ee6ff'; x.lineWidth = 4; x.lineCap = 'round';
+  x.beginPath(); for (const w of waende) { x.moveTo(w.ax, w.ay); x.lineTo(w.bx, w.by); } x.stroke();
+  // the whirlpool
+  x.save(); x.translate(strudel.x, strudel.y); x.rotate(t / (strudel.aktiv || strudel.halt > 0 ? 150 : 900));
+  x.strokeStyle = strudel.aktiv || strudel.halt > 0 ? '#ffe066' : '#2a6f8f'; x.lineWidth = 3;
+  for (let i = 0; i < 3; i++) { x.beginPath(); x.arc(0, 0, strudel.r - i * 9, i, i + 4.2); x.stroke(); }
+  x.restore();
+  for (const p of perlen) {
+    x.fillStyle = p.an ? '#fff6c2' : '#4b6b80'; x.beginPath(); x.arc(p.x, p.y, 9, 0, 7); x.fill();
+    x.strokeStyle = '#cdeffd'; x.lineWidth = 1.5; x.stroke();
+  }
+  for (const q of quallen) {
+    const puls = 1 + Math.sin(t / 300 + q.x) * 0.05;
+    x.fillStyle = `rgba(255,${110 + q.glut * 120},${200 + q.glut * 55},${0.55 + q.glut * 0.45})`;
+    x.beginPath(); x.arc(q.x, q.y, q.r * puls, Math.PI, 0); x.lineTo(q.x + q.r, q.y + 6); x.lineTo(q.x - q.r, q.y + 6); x.fill();
+    x.strokeStyle = 'rgba(255,170,230,0.7)'; x.lineWidth = 2;
+    for (let k = -2; k <= 2; k++) { x.beginPath(); x.moveTo(q.x + k * q.r / 3, q.y + 6); x.quadraticCurveTo(q.x + k * q.r / 3 + Math.sin(t / 200 + k) * 5, q.y + 18, q.x + k * q.r / 3, q.y + 26); x.stroke(); }
+  }
+  for (const fl of flipper) {
+    const s = flipperSpitze(fl);
+    x.strokeStyle = '#ffb347'; x.lineWidth = 14; x.beginPath(); x.moveTo(fl.x, fl.y); x.lineTo(s.x, s.y); x.stroke();
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(fl.x, fl.y, 4, 0, 7); x.fill();
+  }
+  if (ball) {
+    const bg = x.createRadialGradient(ball.x - 3, ball.y - 3, 1, ball.x, ball.y, R);
+    bg.addColorStop(0, '#ffffff'); bg.addColorStop(1, '#9fb4c8');
+    x.fillStyle = bg; x.beginPath(); x.arc(ball.x, ball.y, R, 0, 7); x.fill();
+  }
+  // the top: points and balls
+  x.fillStyle = 'rgba(2,10,24,0.75)'; x.fillRect(20, 0, 360, 34);
+  x.fillStyle = '#e8fbff'; x.font = 'bold 18px sans-serif'; x.textBaseline = 'middle';
+  x.textAlign = 'left'; x.fillText('Punkte: ' + punkte, 30, 17);
+  x.textAlign = 'right'; x.fillText('Kugeln: ' + Math.max(0, kugeln), 370, 17);
+  x.textAlign = 'center';
+  if (meldung && performance.now() < meldungBis) { x.fillStyle = '#ffe066'; x.font = 'bold 22px sans-serif'; x.fillText(meldung, 200, 600); }
+  if (zustand === 'ende') {
+    x.fillStyle = 'rgba(0,0,0,0.6)'; x.fillRect(20, 300, 360, 200);
+    x.fillStyle = '#ffe066'; x.font = 'bold 30px sans-serif'; x.fillText('Spiel vorbei', 200, 350);
+    x.fillStyle = '#fff'; x.font = '18px sans-serif'; x.fillText(punkte + ' Punkte · Rekord ' + rekord, 200, 395);
+    x.fillText('Tippen für ein neues Spiel', 200, 440);
+  }
+}
+
+// controls: hold the left or right half of the screen; arrows, Z and M on a computer
+const aktiv = new Map();
+function setzen() {
+  flipper[0].gedrueckt = flipper[1].gedrueckt = false;
+  for (const seite of aktiv.values()) flipper[seite].gedrueckt = true;
+  flipper[0].gedrueckt ||= tasten.l; flipper[1].gedrueckt ||= tasten.r;
+}
+const tasten = { l: false, r: false };
+c.addEventListener('touchstart', e => {
+  e.preventDefault();
+  if (zustand === 'ende') { neuesSpiel(); return; }
+  for (const t of e.changedTouches) aktiv.set(t.identifier, t.clientX < innerWidth / 2 ? 0 : 1);
+  setzen();
+}, { passive: false });
+const los = e => { e.preventDefault(); for (const t of e.changedTouches) aktiv.delete(t.identifier); setzen(); };
+c.addEventListener('touchend', los, { passive: false });
+c.addEventListener('touchcancel', los, { passive: false });
+c.addEventListener('mousedown', e => {
+  if (zustand === 'ende') { neuesSpiel(); return; }
+  aktiv.set('maus', e.clientX < innerWidth / 2 ? 0 : 1); setzen();
+});
+addEventListener('mouseup', () => { aktiv.delete('maus'); setzen(); });
+addEventListener('keydown', e => {
+  if (['ArrowLeft', 'z', 'Z'].includes(e.key)) tasten.l = true;
+  if (['ArrowRight', 'm', 'M'].includes(e.key)) tasten.r = true;
+  if (zustand === 'ende' && (e.key === ' ' || e.key === 'Enter')) neuesSpiel();
+  setzen();
+});
+addEventListener('keyup', e => {
+  if (['ArrowLeft', 'z', 'Z'].includes(e.key)) tasten.l = false;
+  if (['ArrowRight', 'm', 'M'].includes(e.key)) tasten.r = false;
+  setzen();
+});
+neuesSpiel();
+requestAnimationFrame(rahmen);
+</script>
+</body>
+</html>

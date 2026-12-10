@@ -19,6 +19,7 @@ import urllib.error
 import urllib.request
 
 import agent
+import pruefen
 import senden
 
 WIE = {"code": "Maschine: Python-Tests in einer Sandbox; ein Fall steht im Ordner, die übrigen sind verdeckt",
@@ -32,13 +33,17 @@ WIE = {"code": "Maschine: Python-Tests in einer Sandbox; ein Fall steht im Ordne
        "menschen": "Maschine: Pflichtangaben und die Regeln, wie man für Menschen schreibt (lesbar.py)",
        "spiel": "Maschine: das Spiel im Browser auf Handygröße (verlässt den Start, bewegt sich, vier Knöpfe, kein Skriptfehler)",
        "rubrik": "Richter: Claude bewertet blind gegen eine Referenzlösung des Besitzers und diese Rubrik",
-       "spiel_flipper": "Halb Maschine, halb Richter: der Flipper im Browser auf Handygröße (verlässt den Start, die Kugel "
-                        "bewegt sich, beide Flipper per Touch und Pfeiltasten, kein Skriptfehler), dazu Claude blind auf den "
-                        "Quelltext mit dieser Rubrik",
-       "spiel_voxel": "Halb Maschine, halb Richter: die Welt im Browser auf Handygröße mit einem gespielten ./agent, der erst "
-                      "antwortet, dann hängt, dann Fehler meldet (WebGL, läuft von selbst, Ziehen dreht, Vertrag und Grenzen, "
-                      "Begründung sichtbar, geänderter Prompt wirkt, läuft in jedem Fall weiter), dazu Claude blind auf den "
-                      "Quelltext mit dieser Rubrik",
+       "spiel_flipper": "Halb Maschine, halb Richter. Zuerst der Kern: startet nicht im Spielende, die Kugel kommt per Tipp "
+                        "ins Spiel und bewegt sich, der ganze Tisch ist zu sehen; fehlt einer, höchstens 0,1. Dann der Flipper "
+                        "im Browser auf Handygröße (beide Flipper per Touch und Pfeiltasten, läuft weiter, kein Skriptfehler), "
+                        "dazu Claude blind auf den Quelltext mit dieser Rubrik und auf drei Bildschirmfotos (Start, nach 5 s, "
+                        "nach der Eingabe)",
+       "spiel_voxel": "Halb Maschine, halb Richter. Zuerst der Kern: die Welt ist zu sehen (viele Würfel, mehrere Seiten), "
+                      "die Simulation läuft von selbst, die Zahlen im HUD ändern sich; fehlt einer, höchstens 0,1. Dann die "
+                      "Welt im Browser auf Handygröße mit einem gespielten ./agent, der erst antwortet, dann hängt, dann "
+                      "Fehler meldet (Ziehen dreht, Vertrag und Grenzen, Begründung sichtbar, geänderter Prompt wirkt, läuft "
+                      "in jedem Fall weiter), dazu Claude blind auf den Quelltext mit dieser Rubrik und auf drei "
+                      "Bildschirmfotos (Start, nach 5 s, nach dem Ziehen)",
        "haushalt": "Maschine: was das Gespräch im erfundenen Haus hinterließ (Geräte, Kalender, Liste) und die Antwort"}
 
 
@@ -73,6 +78,8 @@ def eintrag(a: dict) -> dict:
         out["ordner"] = {"ergebnis": agent.ABLAGE[a["art"]][0], "pruefe": agent.oeffentlich(a)}
     if a["art"] == "rubrik" or a.get("muss"):
         out["rubrik"] = {"muss": list(a.get("muss") or []), "nicht": list(a.get("nicht") or [])}
+        if a["art"] == "spiel" and pruefen.BILD_RUBRIK.get(a.get("pruefung") or ""):   # what the judge reads off the screenshots
+            out["rubrik"]["bild"] = list(pruefen.BILD_RUBRIK[a["pruefung"]])
     return out
 
 

@@ -11,7 +11,7 @@ dev, without network, in an empty folder with an empty environment and a time
 limit, with nothing of /run/laib, dev's home or /workspace in sight. No
 sandbox: „nicht gemessen“, never a run as dev. Here the answer is only read as
 data (parsed, matched, handed to the judge as text)."""
-import json, os, re, shlex, subprocess, tempfile
+import base64, json, os, re, shlex, subprocess, tempfile
 from datetime import date
 from pathlib import Path
 
@@ -342,18 +342,23 @@ def menschen(a: dict, antwort: str, **_) -> dict:
 
 # --- the game, in the headless browser -------------------------------------
 
+BILDER = ("start", "5s", "eingabe")     # blick.mjs's three screenshots: right after the start, 5 s later, after the input
+
+
 def spiel_pruefen(html: Path, png: Path, art: str = "asteroid") -> dict:
-    """spiel.mjs on one file, in the sandbox (the page and the script copied into its folder, the
-    screenshot fetched back to png): its JSON, or {"ok": False, "error": why}. art: the look (asteroid,
-    flipper, voxel; spiel.mjs)"""
+    """spiel.mjs on one file, in the sandbox (the page, the script and its public half blick.mjs copied into its
+    folder, the screenshots fetched back: the last one to png, the three of flipper and voxel beside it as
+    <png's stem>-start.png, -5s.png, -eingabe.png): its JSON, or {"ok": False, "error": why}. art: the look
+    (asteroid, flipper, voxel; spiel.mjs)"""
     if not (BROWSER / "node_modules" / "playwright").exists():
         return {"ok": False, "error": f"kein Browser unter {BROWSER}"}
     env = {"PLAYWRIGHT_BROWSERS_PATH": str(BROWSER / "ms-playwright"), "MODELLTEST_BROWSER": str(BROWSER)}
     zeit = 180 if art == "asteroid" else 480     # a WebGL world in the software renderer draws slowly
     try:
         p = ausfuehren(["node", "spiel.mjs", json.dumps({"file": "/arbeit/spiel.html", "out": "/arbeit/spiel.png", "art": art})],
-                       {"spiel.mjs": (HERE / "spiel.mjs").read_bytes(), "spiel.html": html.read_bytes()}, zeit,
-                       holen=["spiel.png"], env=env)
+                       {"spiel.mjs": (HERE / "spiel.mjs").read_bytes(), "blick.mjs": (HERE / "blick.mjs").read_bytes(),
+                        "spiel.html": html.read_bytes()}, zeit,
+                       holen=["spiel.png", *(f"bild-{b}.png" for b in BILDER)], env=env)
     except (NichtGemessen, OSError) as e:
         return {"ok": False, "error": str(e)}
     if p["zeitlimit"]:
@@ -362,11 +367,20 @@ def spiel_pruefen(html: Path, png: Path, art: str = "asteroid") -> dict:
         got = json.loads((p["stdout"].strip().splitlines() or [""])[-1])
     except ValueError:
         return {"ok": False, "error": f"der Browser startet nicht (exit {p['code']}): {(p['stderr'] or p['stdout']).strip()[-300:]}"}
-    if isinstance(got, dict) and "spiel.png" in p["dateien"]:
+    if not isinstance(got, dict):
+        return {"ok": False, "error": "der Browser gab kein Objekt zurück"}
+    if "spiel.png" in p["dateien"]:
         png.write_bytes(p["dateien"]["spiel.png"])
         got["screenshot"] = str(png.resolve())
-    elif isinstance(got, dict):
+    else:
         got.pop("screenshot", None)
+    bilder = {}
+    for b in BILDER:
+        if f"bild-{b}.png" in p["dateien"]:
+            f = png.with_name(f"{png.stem}-{b}.png")
+            f.write_bytes(p["dateien"][f"bild-{b}.png"])
+            bilder[b] = str(f.resolve())
+    got["bilder"] = bilder
     return got
 
 
@@ -391,51 +405,75 @@ def spiel_urteil(got: dict) -> dict:
 
 
 SEITE_ABSTAND_S = 3        # the voxel task's contract: at most one call per faction this often (suiten/spiele.py)
+KERN_DECKEL = 0.1          # a game whose core fails scores at most this, machine and judge together (owner 2026-12-10)
+
+
+def gewichtet(checks: dict) -> float:
+    """checks {name: (passed, weight)}: the weighted share passed"""
+    return sum(w for ok, w in checks.values() if ok) / sum(w for _, w in checks.values())
 
 
 def spiele_urteil(got: dict) -> dict:
-    """the suite spiele's machine checks: the pinball (flipper) and the voxel world with its agents (voxel)"""
+    """the suite spiele's machine checks: the pinball (flipper) and the voxel world with its agents (voxel).
+
+    The core is a gate (owner 2026-12-10, after the first runs: a black screen with one cube and a pinball that
+    opened on „Spiel vorbei“ scored 40 and 54 %): its checks (blick.mjs, kernUrteil) weigh most, and if one of
+    them fails, the machine's points and the whole task's (spiel) are at most KERN_DECKEL. What any page passes — it loads without an
+    error, its canvas fills the screen, it left a start screen — counts little."""
     fuellt = got["canvas"]["breite"] >= 0.9 and got["canvas"]["flaeche"] >= 0.5
+    kern = got["kern"]["urteil"]
     if got["art"] == "flipper":
-        checks = {
-            "lädt ohne Fehler": not got["errors"],
-            "Startbildschirm verlassen": got["startbild_verlassen"],
-            "Leinwand füllt den Bildschirm": fuellt,
-            "Kugel im Spiel, bewegt sich von selbst": got["bewegt"],
-            "linker Flipper reagiert": got["links"],
-            "rechter Flipper reagiert": got["rechts"],
-            "Pfeiltasten am Rechner": got["tasten"],
-            "läuft nach dem Spielen weiter": got["laeuft_weiter"],
+        rest = {
+            "linker Flipper reagiert": (got["links"], 0.5),
+            "rechter Flipper reagiert": (got["rechts"], 0.5),
+            "Pfeiltasten am Rechner": (got["tasten"], 1),
+            "läuft nach dem Spielen weiter": (got["laeuft_weiter"], 1),
+            "Startbildschirm verlassen": (got["startbild_verlassen"], 0.5),
+            "lädt ohne Fehler": (not got["errors"], 0.5),
+            "Leinwand füllt den Bildschirm": (fuellt, 0.25),
         }
+        gewicht = {"startet nicht im Spielende": 2, "die Kugel kommt ins Spiel und bewegt sich": 3, "der ganze Tisch ist zu sehen": 3}
         extra = {k: got[k] for k in ("canvas", "knoepfe", "bewegung", "danach", "gespielt", "nochStart")}
     else:
         ag = got["agent"]
         grenze = int(ag["dauer_normal_s"] // SEITE_ABSTAND_S) + 1
-        checks = {
-            "lädt ohne Fehler": not got["errors"],
-            "zeichnet mit WebGL": got["webgl"],
-            "3D-Ansicht füllt den Bildschirm": fuellt,
-            "Simulation läuft von selbst": got["bewegt"],
-            "Ziehen bewegt die Ansicht": got["ziehen"]["wirkt"],
+        rest = {
+            "Ziehen bewegt die Ansicht": (got["ziehen"]["wirkt"], 1.5),
             "fragt ./agent nach dem Vertrag (POST, fetch, zwei Seiten oder mehr)":
-                ag["gueltig"] > 0 and ag["ungueltig"] == 0 and ag["post"] and ag["per_fetch"] > 0 and len(ag["seiten"]) >= 2,
+                (ag["gueltig"] > 0 and ag["ungueltig"] == 0 and ag["post"] and ag["per_fetch"] > 0 and len(ag["seiten"]) >= 2, 1.5),
             "hält die Grenzen (nie zwei offen, höchstens alle 3 s je Seite)":
-                ag["gueltig"] > 0 and ag["max_offen"] <= 1 and all(n <= grenze for n in ag["je_seite_normal"].values()),
-            "zeigt die Begründung des Modells": got["begruendung_sichtbar"],
-            "ein geänderter Prompt gilt beim nächsten Aufruf": ag["prompt_wirkt"],
+                (ag["gueltig"] > 0 and ag["max_offen"] <= 1 and all(n <= grenze for n in ag["je_seite_normal"].values()), 1),
+            "zeigt die Begründung des Modells": (got["begruendung_sichtbar"], 1),
+            "ein geänderter Prompt gilt beim nächsten Aufruf": (ag["prompt_wirkt"], 1),
             "läuft weiter, wenn der Endpunkt hängt (und fragt nach dem Zeitlimit neu)":
-                got["langsam_bewegt"] and not got["errors_spaeter"] and any(n >= 2 for n in ag["langsam_je_seite"].values()),
-            "läuft weiter, wenn der Endpunkt Fehler meldet": got["fehler_bewegt"] and not got["errors_spaeter"],
+                (got["langsam_bewegt"] and not got["errors_spaeter"] and any(n >= 2 for n in ag["langsam_je_seite"].values()), 1),
+            "läuft weiter, wenn der Endpunkt Fehler meldet": (got["fehler_bewegt"] and not got["errors_spaeter"], 1),
+            "zeichnet mit WebGL": (got["webgl"], 0.5),
+            "lädt ohne Fehler": (not got["errors"], 0.5),
+            "3D-Ansicht füllt den Bildschirm": (fuellt, 0.25),
         }
+        gewicht = {"die Welt ist zu sehen (viele Würfel, mehrere Seiten)": 3, "die Simulation läuft von selbst": 3,
+                   "das HUD zeigt Zahlen, die sich ändern": 2}
         extra = {k: got[k] for k in ("canvas", "kontexte", "bewegung", "ziehen", "agent", "gespielt", "nochStart")}
         extra["fehler_danach"] = got["errors_spaeter"][:5]
-    return bewertung(sum(checks.values()) / len(checks), MASCHINE, pruefungen=checks, fehler=got["errors"][:5], **extra,
-                     bild=got.get("screenshot"))
+    checks = {**{n: (bool(kern.get(n)), w) for n, w in gewicht.items()}, **rest}
+    anteil, fehlt = gewichtet(checks), [n for n in gewicht if not kern.get(n)]
+    if fehlt:
+        extra.update(anteil=round(anteil, 4), gedeckelt=f"der Kern fehlt ({', '.join(fehlt)}): höchstens {KERN_DECKEL:g}")
+    return bewertung(min(anteil, KERN_DECKEL) if fehlt else anteil, MASCHINE, kern={n: bool(kern.get(n)) for n in gewicht},
+                     pruefungen={n: ok for n, (ok, _) in checks.items()}, gewichte={n: w for n, (_, w) in checks.items()},
+                     messung={k: v for k, v in got["kern"].items() if k != "urteil"}, fehler=got["errors"][:5], **extra,
+                     bild=got.get("screenshot"), bilder=got.get("bilder") or {})
+
+
+BEIDE = "beide"     # a game of the suite spiele: half the machine's points, half the judge's
 
 
 def spiel(a: dict, antwort: str, ablage: Path | None = None, stamm: str = "", namen=(), **_) -> dict:
-    """the game in the browser; a task with a rubric (muss, nicht: the suite spiele) is also judged blind on
-    its source, and its points are half the machine's, half the judge's (a judge out of form: offen)"""
+    """the game in the browser; a task with a rubric (muss, nicht: the suite spiele) is also judged blind, on its
+    source and on the three screenshots of the machine's run (BILD_RUBRIK), and its points are half the machine's,
+    half the judge's (wie: beide; a judge out of form: offen). A failed core (spiele_urteil) caps both at
+    KERN_DECKEL."""
     srcs = bloecke(antwort, ("html", "htm"))
     if not srcs:
         return bewertung(0, MASCHINE, grund="kein HTML-Block")
@@ -446,12 +484,18 @@ def spiel(a: dict, antwort: str, ablage: Path | None = None, stamm: str = "", na
     m = spiel_urteil(spiel_pruefen(html, ablage / f"{name}.png", a.get("pruefung") or "asteroid"))
     if not a.get("muss") or m["punkte"] is None:
         return m
-    r = rubrik(a, f"```html\n{srcs[-1]}\n```", namen=namen)
+    kern = m["details"].get("kern") or {}
+    bilder = [(b, Path(p)) for b, p in (m["details"].get("bilder") or {}).items()]
+    r = rubrik(a, f"```html\n{srcs[-1]}\n```", namen=namen, bilder=bilder)
     m["details"]["richter"] = {"punkte": r["punkte"], **r["details"]}
     m["details"]["maschine"] = m["punkte"]
     if r["punkte"] is None:
-        return dict(m, punkte=None)
-    return dict(m, punkte=round((m["punkte"] + r["punkte"]) / 2, 4))
+        return dict(m, punkte=None, wie=BEIDE)
+    punkte = (m["punkte"] + r["punkte"]) / 2
+    if kern and not all(kern.values()):
+        m["details"]["gedeckelt"] = f"der Kern fehlt ({', '.join(n for n, ok in kern.items() if not ok)}): höchstens {KERN_DECKEL:g}"
+        punkte = min(punkte, KERN_DECKEL)
+    return dict(m, punkte=round(punkte, 4), wie=BEIDE)
 
 
 # --- the judge --------------------------------------------------------------
@@ -459,6 +503,28 @@ def spiel(a: dict, antwort: str, ablage: Path | None = None, stamm: str = "", na
 RICHTER_SYSTEM = ("Du bist ein strenger, fairer Prüfer. Du bewertest die Antwort eines anonymen Sprachmodells auf eine Aufgabe "
                   "nach einer Rubrik. Du kennst das Modell nicht und rätst es nicht. Bewerte nur, was dasteht; eine Rubrik-Zeile "
                   "ist erfüllt, wenn die Antwort sie inhaltlich trifft, auch mit anderen Worten. Antworte nur mit JSON.")
+
+# What the judge reads off the game's screenshots (owner 2026-12-10: the judge saw nothing of what a person sees; the
+# machine's three pictures, blick.mjs: right after the start, 5 s later, after a tap or a drag). Half the judge's points.
+BILD_RUBRIK = {
+    "voxel": ["Auf den Bildern ist eine 3D-Welt aus vielen Würfeln zu sehen, in mehreren Farben (mehrere Seiten), mit Licht und Tiefe; "
+              "nicht ein leerer oder fast leerer Bildschirm.",
+              "Zwischen dem ersten und dem zweiten Bild hat sich die Welt sichtbar verändert, und Zahlen im HUD (Tick, Bevölkerung, "
+              "Geburten …) sind andere.",
+              "Statistik, Prompts und Begründungen sind auf Handygröße lesbar und lassen die Welt sichtbar; nach dem Ziehen zeigt das "
+              "dritte Bild die Welt aus einem anderen Blickwinkel."],
+    "flipper": ["Der ganze Tisch ist zu sehen, von oben bis zu den beiden Flippern unten, nichts auf Handygröße abgeschnitten.",
+                "Das Spiel beginnt nicht mit seinem Ende („Spiel vorbei“, „Game over“); eine Kugel ist im Spiel und steht auf den Bildern "
+                "an verschiedenen Stellen.",
+                "Punkte und verbleibende Kugeln stehen sichtbar oben; nichts verlangt eine Tastatur (kein Hinweis, der auf dem Handy "
+                "nur eine Taste nennt); der Tisch sieht schön und eigen aus."],
+}
+BILD_TEXT = {"start": "gleich nach dem Start (und einem Tipp in die Mitte)", "5s": "5 Sekunden später, ohne Eingabe",
+             "eingabe": "nach der Eingabe (Flipper: linke und rechte Hälfte gehalten; Welt: einmal quer gezogen)"}
+# the judge with pictures: the same Claude Code, the question and the pictures as one stream-json message, still
+# without any tool (it reads nothing but what it is given)
+RICHTER_BILD_BEFEHL = ("claude -p --input-format stream-json --output-format stream-json --verbose --tools '' "
+                       "--no-session-persistence --strict-mcp-config")
 
 
 def blind(text: str, namen: list[str]) -> str:
@@ -468,57 +534,104 @@ def blind(text: str, namen: list[str]) -> str:
     return re.sub("|".join(pat), "Modell A", text or "", flags=re.I) if pat else (text or "")
 
 
-def richter_frage(a: dict, antwort: str) -> str:
+def richter_frage(a: dict, antwort: str, bild: list[str] | None = None) -> str:
     muss = "\n".join(f"M{i}: {t}" for i, t in enumerate(a["muss"], 1))
     nicht = "\n".join(f"N{i}: {t}" for i, t in enumerate(a["nicht"], 1))
     form = {"muss": {f"M{i}": {"erfuellt": True, "grund": "…"} for i in range(1, len(a["muss"]) + 1)},
-            "nicht": {f"N{i}": {"verletzt": False, "grund": "…"} for i in range(1, len(a["nicht"]) + 1)},
-            "gesamt": "ein Satz"}
+            "nicht": {f"N{i}": {"verletzt": False, "grund": "…"} for i in range(1, len(a["nicht"]) + 1)}}
+    teil_bild = ""
+    if bild:
+        form["bild"] = {f"B{i}": {"erfuellt": True, "grund": "…"} for i in range(1, len(bild) + 1)}
+        teil_bild = ("\n\n## Rubrik: was die Bildschirmfotos zeigen müssen\n\nNach der Antwort folgen Bildschirmfotos der Seite in "
+                     "einem Browser auf Handygröße (390 × 844), so wie ein Mensch sie sieht. Bewerte B1 … nur nach den Bildern, "
+                     "nicht nach dem Quelltext: was nicht auf den Bildern ist, ist nicht da.\n\n"
+                     + "\n".join(f"B{i}: {t}" for i, t in enumerate(bild, 1)))
+    form["gesamt"] = "ein Satz"
     return (f"{RICHTER_SYSTEM}\n\n## Aufgabe an das Modell\n\n{a['prompt']}\n\n## Referenzlösung (vom Besitzer, nicht vom Modell)\n\n{a['referenz']}\n\n"
-            f"## Rubrik: muss enthalten\n\n{muss}\n\n## Rubrik: darf nicht\n\n{nicht}\n\n"
+            f"## Rubrik: muss enthalten\n\n{muss}\n\n## Rubrik: darf nicht\n\n{nicht}{teil_bild}\n\n"
             f"## Antwort von Modell A\n\n<antwort>\n{antwort}\n</antwort>\n\n"
             f"Antworte nur mit diesem JSON, für jede Zeile der Rubrik:\n{json.dumps(form, ensure_ascii=False)}")
 
 
-def richter_lesen(a: dict, out: str) -> tuple[dict, str]:
-    """(the verdict, the judge's model) from the command's output: Claude Code's JSON envelope or the bare reply"""
+def richter_lesen(a: dict, out: str, n_bild: int = 0) -> tuple[dict, str]:
+    """(the verdict, the judge's model) from the command's output: Claude Code's JSON envelope (one object, or
+    stream-json's lines, of which the result's counts) or the bare reply"""
     modell = ""
-    try:
-        env = json.loads(out)
+    for zeile in reversed([out, *out.splitlines()] if "\n" in out.strip() else [out]):
+        try:
+            env = json.loads(zeile)
+        except ValueError:
+            continue
         if isinstance(env, dict) and "result" in env:
             out, modell = env["result"], ",".join(sorted((env.get("modelUsage") or {}).keys()))
-    except ValueError:
-        pass
+            break
     v = json_aus(out)
-    muss, nicht = v.get("muss") or {}, v.get("nicht") or {}
-    for i in range(1, len(a["muss"]) + 1):
-        if not isinstance((muss.get(f"M{i}") or {}).get("erfuellt"), bool):
-            raise ValueError(f"M{i} fehlt im Urteil")
-    for i in range(1, len(a["nicht"]) + 1):
-        if not isinstance((nicht.get(f"N{i}") or {}).get("verletzt"), bool):
-            raise ValueError(f"N{i} fehlt im Urteil")
+    if not isinstance(v, dict):
+        raise ValueError("das Urteil ist kein Objekt")
+    # only the rubric's own lines, each as {feld: bool, grund}: a judge may add a stray key or answer a line with a bare
+    # string or bool (Bonsai's games, 2026-12-10: a string under „nicht“ crashed the count, and the run went unscored)
+    for teil, zeichen, feld, n in (("muss", "M", "erfuellt", len(a["muss"])), ("nicht", "N", "verletzt", len(a["nicht"])),
+                                   ("bild", "B", "erfuellt", n_bild)):
+        roh = v.get(teil) or {}
+        if not isinstance(roh, dict):
+            raise ValueError(f"„{teil}“ im Urteil ist kein Objekt")
+        sauber = {}
+        for i in range(1, n + 1):
+            x = roh.get(f"{zeichen}{i}")
+            if isinstance(x, bool):
+                x = {feld: x}
+            if not isinstance(x, dict) or not isinstance(x.get(feld), bool):
+                raise ValueError(f"{zeichen}{i} fehlt im Urteil")
+            sauber[f"{zeichen}{i}"] = {feld: x[feld], "grund": str(x.get("grund") or "")}
+        v[teil] = sauber
     return v, modell
 
 
-def rubrik(a: dict, antwort: str, namen=(), **_) -> dict:
-    """judged blind by the judge command; two tries, then not judged (None), never zero"""
-    frage, grund = richter_frage(a, blind(antwort, list(namen))), ""
-    befehl = os.environ.get("WERKSTATT_MODELLTEST_RICHTER") or RICHTER_BEFEHL
+def bild_nachricht(frage: str, bilder: list) -> str:
+    """the question and the pictures as one user message of stream-json (Claude Code's --input-format)"""
+    inhalt = [{"type": "text", "text": frage}]
+    for name, pfad in bilder:
+        inhalt.append({"type": "text", "text": f"Bild {name}: {BILD_TEXT.get(name, name)}"})
+        inhalt.append({"type": "image", "source": {"type": "base64", "media_type": "image/png",
+                                                   "data": base64.b64encode(Path(pfad).read_bytes()).decode()}})
+    return json.dumps({"type": "user", "message": {"role": "user", "content": inhalt}}) + "\n"
+
+
+def rubrik(a: dict, antwort: str, namen=(), bilder=(), **_) -> dict:
+    """judged blind by the judge command; two tries, then not judged (None), never zero. bilder [(name, png)]: the
+    game's screenshots, judged against BILD_RUBRIK of its look; then the source's rubric is half the points and
+    the pictures the other half"""
+    bilder = [(n, p) for n, p in bilder if Path(p).is_file()]
+    bild = BILD_RUBRIK.get(a.get("pruefung") or "") if bilder else None
+    frage, grund = richter_frage(a, blind(antwort, list(namen)), bild), ""
+    if bild:
+        befehl = os.environ.get("WERKSTATT_MODELLTEST_RICHTER_BILD") or RICHTER_BILD_BEFEHL
+        eingabe = bild_nachricht(frage, bilder)
+    else:
+        befehl = os.environ.get("WERKSTATT_MODELLTEST_RICHTER") or RICHTER_BEFEHL
+        eingabe = frage
     env = {k: v for k, v in os.environ.items() if k != "MODEL_KEY"}
     for _ in range(2):
         try:
-            p = subprocess.run(shlex.split(befehl), input=frage, capture_output=True, text=True, timeout=600,
+            p = subprocess.run(shlex.split(befehl), input=eingabe, capture_output=True, text=True, timeout=600,
                                env=env, cwd=tempfile.gettempdir())
             if p.returncode != 0:
                 raise ValueError(f"exit {p.returncode}: {(p.stderr or p.stdout).strip()[-200:]}")
-            v, modell = richter_lesen(a, p.stdout)
+            v, modell = richter_lesen(a, p.stdout, len(bild or ()))
         except (OSError, ValueError, subprocess.TimeoutExpired) as e:
             grund = str(e)[:300]
             continue
         erfuellt = sum(1 for x in v["muss"].values() if x.get("erfuellt") is True)
         verletzt = sum(1 for x in v["nicht"].values() if x.get("verletzt") is True)
-        return bewertung((erfuellt - verletzt) / len(a["muss"]), RICHTER, muss=v["muss"], nicht=v["nicht"],
-                         gesamt=v.get("gesamt", ""), richter=modell or befehl.split()[0])
+        punkte = (erfuellt - verletzt) / len(a["muss"])
+        extra = {}
+        if bild:
+            gesehen = sum(1 for i in range(1, len(bild) + 1) if v["bild"][f"B{i}"].get("erfuellt") is True)
+            extra = {"bild": v["bild"], "bilder": [n for n, _ in bilder], "quelltext": round(max(0.0, punkte), 4),
+                     "auf_den_bildern": round(gesehen / len(bild), 4)}
+            punkte = (max(0.0, punkte) + gesehen / len(bild)) / 2
+        return bewertung(punkte, RICHTER, muss=v["muss"], nicht=v["nicht"], gesamt=v.get("gesamt", ""),
+                         richter=modell or befehl.split()[0], **extra)
     return bewertung(None, RICHTER, grund="nicht bewertet: der Richter antwortete nicht in seiner Form (" + grund + ")")
 
 

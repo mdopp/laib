@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Luna &ndash; Sternflipper</title>
+<style>
+  :root{
+    --bg0:#0b0e1a; --bg1:#141a30; --panel:#1a2138; --line:#2c3555;
+    --ink:#e8ecff; --dim:#9aa3c4; --accent:#ffd76a; --accent2:#7ee0ff;
+    --danger:#ff6b6b; --ok:#7ee0a0;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:radial-gradient(120% 100% at 50% 0%,var(--bg1) 0%,var(--bg0) 60%);color:var(--ink);overflow:hidden}
+  body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  #stage{position:relative;width:100%;height:100%;touch-action:none;user-select:none}
+  canvas{display:block;width:100%;height:100%}
+  /* HUD */
+  #hud{position:absolute;top:10px;left:12px;right:12px;display:flex;gap:10px;justify-content:center;pointer-events:none;z-index:5}
+  .chip{background:rgba(10,14,26,.72);border:1px solid var(--line);border-radius:14px;padding:8px 14px;text-align:center;backdrop-filter:blur(6px)}
+  .chip .lab{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+  .chip .val{font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+  #score .val{color:var(--accent)}
+  #balls .val{color:var(--accent2)}
+  #best .val{color:var(--dim)}
+  /* buttons */
+  #controls{position:absolute;bottom:12px;left:12px;right:12px;display:flex;gap:10px;justify-content:center;z-index:6;pointer-events:auto}
+  .btn{pointer-events:auto;cursor:pointer;border:1px solid var(--line);background:rgba(16,21,38,.85);color:var(--ink);border-radius:12px;padding:10px 16px;font-size:15px;font-weight:700;letter-spacing:.02em}
+  .btn:active{transform:translateY(1px)}
+  #start{display:block}
+  #msg{position:absolute;top:40%;left:0;right:0;text-align:center;z-index:7;pointer-events:none;opacity:0;transition:opacity .2s}
+  #msg.show{opacity:1}
+  #msg h2{margin:0 0 6px;font-size:30px;font-weight:800}
+  #msg p{margin:0;color:var(--dim);font-size:15px}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hud">
+      <div class="chip" id="score"><div class="lab">Punkte</div><div class="val">0</div></div>
+      <div class="chip" id="best"><div class="lab">Beste</div><div class="val">0</div></div>
+      <div class="chip" id="balls"><div class="lab">Kugeln</div><div class="val">&#9679;&#9679;&#9679;</div></div>
+    </div>
+    <div id="msg"><h2></h2><p></p></div>
+    <div id="controls">
+      <button class="btn" id="start">&#9654; Los</button>
+      <button class="btn" id="reset">Neu starten</button>
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+/* ============================================================
+   Luna – Sternflipper
+   Single-file HTML/CSS/JS flipper. German UI. No external
+   assets. Physics with sub-steps so the ball never tunnels.
+   ============================================================ */
+
+const canvas = document.getElementById("cv");
+const ctx = canvas.getContext("2d");
+const stage = document.getElementById("stage");
+const hudScore = document.querySelector("#score .val");
+const hudBest = document.querySelector("#best .val");
+const hudBalls = document.querySelector("#balls .val");
+const msgBox = document.getElementById("msg");
+const msgH2 = msgBox.querySelector("h2");
+const msgP = msgBox.querySelector("p");
+const startBtn = document.getElementById("start");
+const resetBtn = document.getElementById("reset");
+
+let W = 0, H = 0, DPR = 1;
+function resize(){
+  const r = stage.getBoundingClientRect();
+  W = r.width; H = r.height;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  build();
+}
+window.addEventListener("resize", resize);
+
+/* ---------- Geometry (built in logical px, scaled by build) ---------- */
+// Everything is laid out relative to W and H so it fits any screen.
+let G = null; // geometry
+
+function build(){
+  const m = Math.min(W, H) * 0.02;
+  const left = m*1.4, right = W - m*1.4;
+  const playTop = m*1.6;
+  // Flippers near the bottom; leave room for the button bar.
+  const flipY = H * 0.82;
+  const flipGap = W * 0.16;
+  const flipLen = W * 0.24;
+  const flipR = W * 0.018;
+  const flipPadY = flipY + W*0.01;
+  const pivotX = flipGap*0.5 + (W - flipGap)/2 * 0; // placeholder
+  // pivot positions:
+  const px1 = left + flipGap*0.5;
+  const px2 = right - flipGap*0.5;
+  // Lane walls converge from the top funnel down to the flippers.
+  const funnelTop = playTop;
+  const funnelBottom = flipY - W*0.03;
+
+  // Bumpers: three in a triangle up top.
+  const cx = (left+right)/2;
+  const bumperR = W * 0.032;
+  const bumpers = [
+    {x: cx,            y: funnelTop + H*0.16, r: bumperR},
+    {x: cx - W*0.13,   y: funnelTop + H*0.30, r: bumperR},
+    {x: cx + W*0.13,   y: funnelTop + H*0.30, r: bumperR},
+  ];
+
+  // Slingshot walls (diagonal) on the left and right.
+  // Targets (scoring) placed in the funnel.
+
+  G = {
+    m, left, right, playTop, flipY, flipGap, flipLen, flipR, flipPadY,
+    px1, px2, funnelTop, funnelBottom, cx,
+    bumpers,
+    ballR: Math.max(W*0.024, 8),
+    // scoring targets: two small rings in the upper funnel
+    targets: [
+      {x: cx - W*0.09, y: funnelTop + H*0.10, r: W*0.028, scored:false},
+      {x: cx + W*0.09, y: funnelTop + H*0.10, r: W*0.028, scored:false},
+    ],
+  };
+}
+
+/* ---------- Physics constants ---------- */
+const GRAV = 1500;       // px/s^2
+const BALL_REST = 0.55;  // restitution vs walls
+const BUMPER_REST = 1.15; // bumpers can add energy
+const FLIP_SPEED = 950;  // max tip velocity (px/s)
+const FLIP_RAMP = 9;     // accel factor
+const SUBSTEPS = 4;
+const MAXV = 2400;
+
+// flipper angles: rest (down) and active (up), relative to horizontal
+// pivot at bottom, flippers point up-outward. We model each flipper as a
+// line segment from pivot to tip.
+const FLIP_REST = 0.50;  // radians below horizontal (down)
+const FLIP_ACTIVE = -1.05; // radians above horizontal (up)
+
+/* ---------- State ---------- */
+let state = null;
+
+function newBall(){
+  // start at the launch funnel, slightly left of center, with a small nudge
+  return {
+    x: G.cx - G.ballR*0.5,
+    y: G.funnelTop + G.ballR,
+    r: G.ballR,
+    vx: 60,
+    vy: 0,
+    alive: true,
+    spin: 0,
+  };
+}
+
+function newGame(){
+  state = {
+    score: 0,
+    best: 0,
+    balls: 3,
+    ball: null,
+    running: false,
+    over: false,
+    launch: 0, // frames until auto-launch
+    flip: { l:false, r:false },
+    time: 0,
+  };
+  // best persisted
+  const b = localStorage.getItem("luna-best") || "0";
+  state.best = parseInt(b,10) || 0;
+  updateHud();
+}
+
+function startGame(){
+  newGame();
+  state.running = true;
+  state.over = false;
+  launchBall();
+  hideMsg();
+  startBtn.style.display = "none";
+}
+
+function launchBall(){
+  if (state.ball && state.ball.alive) return;
+  state.ball = newBall();
+}
+
+function loseBall(){
+  state.ball = null;
+  state.balls--;
+  updateHud();
+  if (state.balls <= 0){
+    endGame();
+  } else {
+    // brief pause then auto relaunch
+    setTimeout(()=>{ if(state.running && !state.over && !state.ball) launchBall(); }, 700);
+  }
+}
+
+function endGame(){
+  state.over = true;
+  state.running = false;
+  if (state.score > state.best){
+    state.best = state.score;
+    localStorage.setItem("luna-best", String(state.best));
+  }
+  updateHud();
+  showMsg("Spiel vorbei", "Punkte: " + state.score + "  \u2022  Bestes: " + state.best);
+  startBtn.style.display = "";
+}
+
+/* ---------- Flipper dynamics ---------- */
+function flipAngle(side){
+  // side 'l' or 'r'
+  const a = state.flip[side] ? FLIP_ACTIVE : FLIP_REST;
+  // for left flipper the tip is to the right-up; for right flipper tip to left-up.
+  // We store the angle so the tip position is computed in physics.
+  return a;
+}
+
+// position of flipper tip
+function flipperTip(side){
+  const px = side === "l" ? G.px1 : G.px2;
+  const py = G.flipY;
+  const a = flipAngle(side);
+  const dir = side === "l" ? 1 : -1; // left flipper points right
+  const tipX = px + dir * Math.cos(a) * G.flipLen;
+  const tipY = py + Math.sin(a) * G.flipLen;
+  return {px, py, tipX, tipY, a, dir};
+}
+
+/* ---------- Collision helpers ---------- */
+function collideCircleBall(ball, cx, cy, r, restitution, impulse=0, normal=null){
+  // returns true if collided
+  const dx = ball.x - cx;
+  const dy = ball.y - cy;
+  const d2 = dx*dx + dy*dy;
+  const d = Math.hypot(dx,dy);
+  const minD = r + ball.r;
+  if (d < minD){
+    // push out
+    if (d < 1e-6){
+      ball.x = cx + minD;
+      ball.y = cy;
+    } else {
+      const nx = dx/d, ny = dy/d;
+      ball.x = cx + nx*minD;
+      ball.y = cy + ny*minD;
+      // velocity relative to surface (surface stationary)
+      const vn = ball.vx*nx + ball.vy*ny;
+      if (vn < 0){
+        const e = restitution;
+        ball.vx -= (1+e)*vn*nx;
+        ball.vy -= (1+e)*vn*ny;
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+/* ---------- Flipper ball collision (segment) ---------- */
+function collideFlipperBall(side){
+  if (!state.ball || !state.ball.alive) return;
+  const b = state.ball;
+  const f = flipperTip(side);
+  // segment pivot -> tip
+  const ax = f.px, ay = f.py;
+  const bx = f.tipX, by = f.tipY;
+  const dx = bx-ax, dy = by-ay;
+  const len2 = dx*dx+dy*dy;
+  let t = ((b.x-ax)*dx + (b.y-ay)*dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  const cx = ax + t*dx, cy = ay + t*dy;
+  const r = G.flipR;
+  const ddx = b.x-cx, ddy = b.y-cy;
+  const d = Math.hypot(ddx, ddy);
+  const minD = r + b.r;
+  if (d < minD){
+    let nx, ny;
+    if (d < 1e-6){
+      nx = -dy; ny = dx;
+      const nl = Math.hypot(nx,ny)||1; nx/=nl; ny/=nl;
+    } else {
+      nx = ddx/d; ny = ddy/d;
+    }
+    // push out
+    b.x = cx + nx*minD;
+    b.y = cy + ny*minD;
+    // flipper tip velocity (for active flipper)
+    // tip moves perpendicular to the segment as angle changes.
+    let tipVx = 0, tipVy = 0;
+    const active = state.flip[side];
+    if (active){
+      // angular velocity while flipping (approx)
+      const w = FLIP_SPEED / G.flipLen; // rad/s approx
+      // velocity of point at distance d from pivot, direction perpendicular to segment
+      const dist = Math.sqrt(dx*dx+dy*dy);
+      // tip speed = w * dist, direction = perpendicular to segment (up)
+      // segment direction (ux,uy); perpendicular (up) is (-uy, ux) for right-handed
+      const ux = dx/dist, uy = dy/dist;
+      const pvx = -uy * w * dist;
+      const pvy =  ux * w * dist;
+      tipVx = pvx; tipVy = pvy;
+    }
+    // relative velocity
+    const rvx = b.vx - tipVx;
+    const rvy = b.vy - tipVy;
+    const vn = rvx*nx + rvy*ny;
+    if (vn < 0){
+      const e = 1.0; // flipper adds full energy (no loss)
+      const jn = (1+e) * -vn;
+      b.vx += jn*nx;
+      b.vy += jn*ny;
+      // add the flipper's own velocity back (since we subtracted)
+      b.vx += tipVx;
+      b.vy += tipVy;
+    }
+  }
+}
+
+/* ---------- Walls ---------- */
+function collideWalls(ball){
+  const r = ball.r;
+  const L = G.left + r;
+  const R = G.right - r;
+  const T = G.playTop + r;
+  // left wall
+  if (ball.x < L){ ball.x = L; if (ball.vx < 0) ball.vx = -ball.vx * BALL_REST; }
+  // right wall
+  if (ball.x > R){ ball.x = R; if (ball.vx > 0) ball.vx = -ball.vx * BALL_REST; }
+  // top wall
+  if (ball.y < T){ ball.y = T; if (ball.vy < 0) ball.vy = -ball.vy * BALL_REST; }
+}
+
+/* ---------- Funnel / lane walls ---------- */
+// The play area is bounded by the left/right walls and the two funnel
+// walls that converge down to the flippers. We approximate the funnel
+// with diagonal line segments (the inner walls of the lane).
+function laneWalls(){
+  // left funnel wall: from (G.left, G.funnelTop) to (G.px1 - G.flipLen*0.5, G.flipY)
+  // Actually, the funnel opens at top and narrows. Let's define the two
+  // diagonal walls that the ball bounces off between the outer walls and
+  // the flippers.
+  return {
+    leftTop: {x: G.left, y: G.funnelTop},
+    leftBot: {x: G.px1 - G.flipR*1.5, y: G.flipY},
+    rightTop: {x: G.right, y: G.funnelTop},
+    rightBot: {x: G.px2 + G.flipR*1.5, y: G.flipY},
+  };
+}
+
+function collideSegmentBall(ball, ax, ay, bx, by, restitution){
+  const dx = bx-ax, dy = by-ay;
+  const len2 = dx*dx+dy*dy;
+  let t = ((ball.x-ax)*dx + (ball.y-ay)*dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  const cx = ax + t*dx, cy = ay + t*dy;
+  const ddx = ball.x-cx, ddy = ball.y-cy;
+  const d = Math.hypot(ddx, ddy);
+  const r = G.ballR;
+  const minD = r;
+  if (d < minD){
+    let nx, ny;
+    if (d < 1e-6){ nx = -dy; ny = dx; const nl=Math.hypot(nx,ny)||1; nx/=nl; ny/=nl; }
+    else { nx = ddx/d; ny = ddy/d; }
+    ball.x = cx + nx*minD;
+    ball.y = cy + ny*minD;
+    const vn = ball.vx*nx + ball.vy*ny;
+    if (vn < 0){
+      ball.vx -= (1+restitution)*vn*nx;
+      ball.vy -= (1+restitution)*vn*ny;
+    }
+  }
+}
+
+/* ---------- Bumpers ---------- */
+function collideBumpers(ball){
+  for (const b of G.bumpers){
+    const dx = ball.x - b.x, dy = ball.y - b.y;
+    const d = Math.hypot(dx,dy);
+    const minD = b.r + ball.r;
+    if (d < minD){
+      let nx, ny;
+      if (d < 1e-6){ nx = 1; ny = 0; }
+      else { nx = dx/d; ny = dy/d; }
+      ball.x = b.x + nx*minD;
+      ball.y = b.y + ny*minD;
+      const vn = ball.vx*nx + ball.vy*ny;
+      if (vn < 0){
+        // bumpers launch the ball outward with extra energy
+        ball.vx -= (1+BUMPER_REST)*vn*nx;
+        ball.vy -= (1+BUMPER_REST)*vn*ny;
+        // add a fixed outward kick so they feel punchy
+        ball.vx += nx * 180;
+        ball.vy += ny * 180;
+        scoreBall(50);
+        b.flash = 1;
+      }
+    }
+  }
+}
+
+/* ---------- Targets ---------- */
+function collideTargets(ball){
+  for (const t of G.targets){
+    const dx = ball.x - t.x, dy = ball.y - t.y;
+    const d = Math.hypot(dx,dy);
+    const minD = t.r + ball.r*0.4;
+    if (d < minD && !t.scored){
+      t.scored = true;
+      scoreBall(100);
+      t.flash = 1;
+      // small pop
+      const nx = dx/d || 1, ny = dy/d || 0;
+      ball.vx += nx*120;
+      ball.vy += ny*120;
+    }
+  }
+}
+
+/* ---------- Scoring ---------- */
+function scoreBall(n){
+  if (!state) return;
+  state.score += n;
+  updateHud();
+}
+
+function updateHud(){
+  hudScore.textContent = state ? state.score : 0;
+  hudBest.textContent = state ? state.best : 0;
+  hudBalls.textContent = state ? ("\u25CF".repeat(state.balls) + "\u25CB".repeat(Math.max(0,3-state.balls))) : "";
+}
+
+/* ---------- Physics step ---------- */
+function stepPhysics(dt){
+  if (!state || !state.running || !state.ball || !state.ball.alive) return;
+  const b = state.ball;
+  const h = dt / SUBSTEPS;
+  for (let s = 0; s < SUBSTEPS; s++){
+    // integrate
+    b.vy += GRAV * h;
+    b.x += b.vx * h;
+    b.y += b.vy * h;
+
+    // clamp velocity
+    const sp = Math.hypot(b.vx, b.vy);
+    if (sp > MAXV){ b.vx *= MAXV/sp; b.vy *= MAXV/sp; }
+
+    // collisions
+    collideWalls(b);
+    const lw = laneWalls();
+    collideSegmentBall(b, lw.leftTop.x, lw.leftTop.y, lw.leftBot.x, lw.leftBot.y, BALL_REST);
+    collideSegmentBall(b, lw.rightTop.x, lw.rightTop.y, lw.rightBot.x, lw.rightBot.y, BALL_REST);
+    collideBumpers(b);
+    collideTargets(b);
+    collideFlipperBall("l");
+    collideFlipperBall("r");
+
+    // out of play: below the flippers in the drain gap, or fallen past
+    if (b.y > H + b.r){
+      b.alive = false;
+    }
+  }
+  // decrement flashes
+  for (const b of G.bumpers) if (b.flash) b.flash = Math.max(0, b.flash - dt*3);
+  for (const t of G.targets) if (t.flash) t.flash = Math.max(0, t.flash - dt*3);
+}
+
+/* ---------- Flipper update ---------- */
+function stepFlipper(dt){
+  if (!state) return;
+  for (const side of ["l","r"]){
+    const target = state.flip[side] ? FLIP_ACTIVE : FLIP_REST;
+    const current = currentFlipAngle(side);
+    const speed = (target - current) * 12; // spring
+    const d = (target - current) * dt * 12;
+    const na = current + d;
+    setFlipAngle(side, na);
+  }
+}
+
+let flipAngles = {l: FLIP_REST, r: FLIP_REST};
+function currentFlipAngle(side){ return flipAngles[side]; }
+function setFlipAngle(side, a){
+  // ease toward target
+  const target = state.flip[side] ? FLIP_ACTIVE : FLIP_REST;
+  const k = 1 - Math.exp(-12*dt_global);
+  flipAngles[side] += (target - flipAngles[side]) * k;
+  // clamp
+  flipAngles[side] = Math.max(FLIP_ACTIVE, Math.min(FLIP_REST, flipAngles[side]));
+}
+let dt_global = 0.016;
+
+/* ---------- Rendering ---------- */
+function draw(){
+  if (!G) return;
+  ctx.clearRect(0,0,W,H);
+  drawBackground();
+  drawWalls();
+  drawBumpers();
+  drawTargets();
+  drawFlippers();
+  drawBall();
+}
+
+function drawBackground(){
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0, "#141a30");
+  grad.addColorStop(1, "#0b0e1a");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,W,H);
+  // stars
+  ctx.save();
+  for (let i=0;i<60;i++){
+    const x = (i*97.3) % W;
+    const y = (i*53.7) % H;
+    const tw = 0.5 + 0.5*Math.sin(state.time*2 + i);
+    ctx.globalAlpha = 0.2 + 0.5*tw;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(x, y, 2, 2);
+  }
+  ctx.restore();
+}
+
+function drawWalls(){
+  const lw = laneWalls();
+  ctx.strokeStyle = "#2c3555";
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(lw.leftTop.x, lw.leftTop.y);
+  ctx.lineTo(lw.leftBot.x, lw.leftBot.y);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(lw.rightTop.x, lw.rightTop.y);
+  ctx.lineTo(lw.rightBot.x, lw.rightBot.y);
+  ctx.stroke();
+  // top wall
+  ctx.strokeStyle = "#2c3555";
+  ctx.beginPath();
+  ctx.moveTo(G.left, G.funnelTop);
+  ctx.lineTo(G.right, G.funnelTop);
+  ctx.stroke();
+}
+
+function drawBumpers(){
+  for (const b of G.bumpers){
+    const flash = b.flash || 0;
+    const r = b.r;
+    ctx.save();
+    const g = ctx.createRadialGradient(b.x, b.y, r*0.2, b.x, b.y, r);
+    g.addColorStop(0, flash>0.5 ? "#fff" : "#ffd76a");
+    g.addColorStop(1, flash>0.5 ? "#ffd76a" : "#8a5a1a");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, r, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.6)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    if (flash > 0.5){
+      ctx.strokeStyle = "rgba(255,215,106,0.5)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, r+8, 0, Math.PI*2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawTargets(){
+  for (const t of G.targets){
+    const flash = t.flash || 0;
+    ctx.save();
+    ctx.strokeStyle = t.scored ? "rgba(126,224,160,0.5)" : "#7ee0ff";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.r, 0, Math.PI*2);
+    ctx.stroke();
+    if (flash > 0.5){
+      ctx.strokeStyle = "rgba(126,224,255,0.6)";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.r+10, 0, Math.PI*2);
+      ctx.stroke();
+    }
+    // inner dot
+    ctx.fillStyle = t.scored ? "rgba(126,224,160,0.5)" : "#7ee0ff";
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, 3, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawFlippers(){
+  for (const side of ["l","r"]){
+    const f = flipperTip(side);
+    ctx.save();
+    ctx.strokeStyle = "#e8ecff";
+    ctx.lineWidth = G.flipR*2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(f.px, f.py);
+    ctx.lineTo(f.tipX, f.tipY);
+    ctx.stroke();
+    // pivot knob
+    ctx.fillStyle = "#7ee0ff";
+    ctx.beginPath();
+    ctx.arc(f.px, f.py, G.flipR, 0, Math.PI*2);
+    ctx.fill();
+    // tip glow when active
+    if (state.flip[side]){
+      ctx.fillStyle = "rgba(255,215,106,0.5)";
+      ctx.beginPath();
+      ctx.arc(f.tipX, f.tipY, G.flipR*1.6, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+function drawBall(){
+  const b = state.ball;
+  if (!b || !b.alive) return;
+  ctx.save();
+  // shadow
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
+  ctx.beginPath();
+  ctx.arc(b.x, b.y+3, b.r, 0, Math.PI*2);
+  ctx.fill();
+  // ball
+  const g = ctx.createRadialGradient(b.x-b.r*0.3, b.y-b.r*0.3, b.r*0.1, b.x, b.y, b.r);
+  g.addColorStop(0, "#fff");
+  g.addColorStop(0.4, "#7ee0ff");
+  g.addColorStop(1, "#1a4a6a");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/* ---------- Message ---------- */
+function showMsg(title, sub){
+  msgH2.textContent = title;
+  msgP.textContent = sub;
+  msgBox.classList.add("show");
+}
+function hideMsg(){
+  msgBox.classList.remove("show");
+}
+
+/* ---------- Input ---------- */
+function press(side){ if (state && state.running) state.flip[side] = true; }
+function release(side){ if (state) state.flip[side] = false; }
+
+// Any first interaction starts the game (and launches the ball).
+function ensureRunning(){
+  if (state && !state.running && !state.over){
+    startGame();
+  }
+}
+
+window.addEventListener("keydown", (e)=>{
+  if (e.key === "ArrowLeft" || e.key === "z" || e.key === "Z"){ e.preventDefault(); ensureRunning(); press("l"); }
+  else if (e.key === "ArrowRight" || e.key === "m" || e.key === "M"){ e.preventDefault(); ensureRunning(); press("r"); }
+  else if (e.key === " " || e.key === "Enter"){ e.preventDefault(); ensureRunning(); }
+});
+window.addEventListener("keyup", (e)=>{
+  if (e.key === "ArrowLeft" || e.key === "z" || e.key === "Z"){ release("l"); }
+  else if (e.key === "ArrowRight" || e.key === "m" || e.key === "M"){ release("r"); }
+});
+
+// Touch: left/right halves of the bottom of the screen
+stage.addEventListener("touchstart", (e)=>{
+  e.preventDefault();
+  ensureRunning();
+  const t = e.touches[0];
+  const rect = stage.getBoundingClientRect();
+  const x = t.clientX - rect.left;
+  const inBottom = t.clientY > rect.height * 0.55;
+  if (inBottom){
+    if (x < rect.width/2) press("l");
+    else press("r");
+  }
+  // tap anywhere to launch if no ball
+  if (!state || !state.ball || !state.ball.alive){
+    launchBall();
+  }
+}, {passive:false});
+stage.addEventListener("touchend", (e)=>{
+  e.preventDefault();
+  const t = e.changedTouches[0];
+  const rect = stage.getBoundingClientRect();
+  const x = t.clientX - rect.left;
+  const inBottom = t.clientY > rect.height * 0.55;
+  if (inBottom){
+    if (x < rect.width/2) release("l");
+    else release("r");
+  }
+}, {passive:false});
+
+// Mouse: hold left/right halves of the bottom area
+stage.addEventListener("mousedown", (e)=>{
+  ensureRunning();
+  const rect = stage.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const inBottom = e.clientY > rect.height * 0.55;
+  if (inBottom){
+    if (x < rect.width/2) press("l");
+    else press("r");
+  }
+  if (!state || !state.ball || !state.ball.alive){
+    launchBall();
+  }
+});
+window.addEventListener("mouseup", ()=>{
+  release("l"); release("r");
+});
+// click to start
+startBtn.addEventListener("click", startGame);
+resetBtn.addEventListener("click", startGame);
+
+/* ---------- Main loop ---------- */
+let last = 0;
+function frame(ts){
+  if (!last) last = ts;
+  let dt = (ts - last) / 1000;
+  last = ts;
+  if (dt > 0.05) dt = 0.05; // clamp
+  dt_global = dt;
+  try {
+    if (state && state.running){
+      state.time += dt;
+      stepFlipper(dt);
+      stepPhysics(dt);
+    }
+    draw();
+  } catch (e) {
+    // Never let one bad frame kill the loop.
+    if (!window.__frameErr) { window.__frameErr = e; console.error("frame error:", e); }
+  }
+  requestAnimationFrame(frame);
+}
+/* ---------- Init ---------- */
+resize();
+newGame();
+showMsg("Luna \u2013 Sternflipper", "Tippe oder dr\u00fccke, um loszugehen. Kugeln: 3");
+startBtn.style.display = "";
+requestAnimationFrame(frame);
+
+</script>
+</body>
+</html>
+
