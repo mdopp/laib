@@ -180,10 +180,12 @@ class Brett:
         except (RuntimeError, ValueError, subprocess.TimeoutExpired):
             return {}
 
-    def anlegen(self, titel: str, text: str, ws: Path) -> str:
+    def anlegen(self, titel: str, text: str, ws: Path, zeit_s: int | None = None) -> str:
+        """zeit_s: the task's own work time (the suite spiele's games), else the run's"""
         g = grenzen()
         args = ["create", PREFIX + titel, "--body", text, "--assignee", self.spur, "--workspace", f"dir:{ws}",
-                "--max-retries", "1", "--max-runtime", str(g["zeit_s"] + g["laden_s"]), "--created-by", AUTOR, "--priority", "-1"]
+                "--max-retries", "1", "--max-runtime", str((zeit_s or g["zeit_s"]) + g["laden_s"]), "--created-by", AUTOR,
+                "--priority", "-1"]
         if self.modell != CLAUDE and not self.route:   # claude: the lane's default, no model on the card; a route:
             args += ["--model", self.modell]           # none either, the arbeiter places it by its kind (ADR 0040 §1)
         if self.skill and self.skill["wie"] == "geladen":   # Hermes preloads it into the worker (--skills)
@@ -246,6 +248,8 @@ def oeffentlich(a: dict) -> dict:
         o["schluessel"] = ["termine"]
     elif a["art"] == "json":
         o["schluessel"] = sorted({p["feld"] for p in a["pruefungen"]})
+    elif a["art"] == "spiel" and a.get("pruefung"):
+        o["art"] = a["pruefung"]      # voxel: the page from loopback with a ./agent of the check's own
     return o
 
 
@@ -373,9 +377,11 @@ def sitzung_claude(sitzung: str | None) -> dict:
 LANE_FEHLER = re.compile(r"Sprachmodell nicht antwortete|hat die Box nicht mehr|mit Fehler \d+ zu Ende")
 
 
-def warten(brett: Brett, kid: str, say, sleep, clock) -> tuple[str, dict]:
-    """until the card ends: (status, its show); nicht_genommen when its lane never took it, zeit when it never let go"""
+def warten(brett: Brett, kid: str, say, sleep, clock, zeit_s: int | None = None) -> tuple[str, dict]:
+    """until the card ends: (status, its show); nicht_genommen when its lane never took it, zeit when it never let go.
+    zeit_s: the task's own work time, else the run's"""
     g = grenzen()
+    g["zeit_s"] = zeit_s or g["zeit_s"]
     t0, start, gesagt = clock(), None, set()
     while True:
         sleep(g["takt_s"])
@@ -541,12 +547,12 @@ def aufgabe(brett: Brett, a: dict, k: int, stamm: str, say=print, sleep=time.sle
         neu_schreiben(rahmen, json.dumps(r))
     try:
         wer = ("Route " + ">".join(brett.route) if brett.route else brett.modell) + getattr(brett, "zusatz", "")
-        kid = brett.anlegen(f"{a['suite']}/{a['id']} ({k + 1}) · {wer}", brief(a, ABLAGE[a["art"]][0]), ws)
+        kid = brett.anlegen(f"{a['suite']}/{a['id']} ({k + 1}) · {wer}", brief(a, ABLAGE[a["art"]][0]), ws, a.get("zeit_s"))
     except (RuntimeError, ValueError, KeyError, subprocess.TimeoutExpired) as e:
         brett.kaputt = f"Das Auftragsbrett nahm keine Karte an: {e}"
         return {"fehler": brett.kaputt}, ""
     try:
-        status, d = warten(brett, kid, say, sleep, clock)
+        status, d = warten(brett, kid, say, sleep, clock, a.get("zeit_s"))
         d = auszug_abwarten(brett, kid, status, d, sleep, clock)
     finally:
         brett.wegraeumen()

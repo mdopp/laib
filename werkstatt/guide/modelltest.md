@@ -31,7 +31,9 @@ werkstatt modelltest run leiter:qwen4-q4 --suite schwer      # the ladder: off, 
 werkstatt modelltest run leiter:bonsai-27b>qwen4-q4 --suite schwer   # … with another model as the checker
 werkstatt modelltest plan --stunden 6          # the tests queued on the page, one after the other
 werkstatt modelltest import /workspace/modell-vergleich   # the first comparison, marked as Vorlauf
-werkstatt modelltest spiel seite.html          # the game check alone
+werkstatt modelltest run qwen4-q4 claude --suite spiele  # the two hardest tasks: a voxel world with agents, a pinball
+werkstatt modelltest spiel seite.html          # the game check alone (--art flipper|voxel for spiele's)
+werkstatt modelltest spielhalle                # every stored game to the Spielhalle again (the backfill)
 ```
 
 Model names are llama's aliases (`GET $MODEL_URL/models`). Each task runs
@@ -149,6 +151,8 @@ Ctrl-C.
   word problems, a harder scanned stack (pages out of order, a
   continuation page without header, OCR noise, two letters from one sender
   back to back), and the phone that misses Homes at home (judged).
+- **spiele** — the two hardest tasks, whole games (below, „The suite spiele
+  and the Spielhalle“); only when named.
 
 **Machine** means checked by code: tests run with `python -I`, an empty
 environment (no key) and a time limit; numbers, JSON fields, unit keys,
@@ -164,6 +168,65 @@ task, the owner's reference and a rubric (must / must not); the model's
 own names in the answer become „Modell A“; the verdict and its reasons are
 stored. A judge that answers out of form leaves the answer „offen“, never
 zero.
+
+## The suite spiele and the Spielhalle
+
+The owner's hardest variant (2026-12-10): „den Bau einer Voxel-Welt (3D),
+durch die ein Zuschauer navigieren kann, bei der er klare Statistiken und
+Vorgänge angezeigt bekommt, und in der eine moderne Game-of-Life-Simulation
+läuft … jede Seite ein einfacher AI-Agent mit einem eigenen Prompt … Dafür
+bekommen sie das kleinste verfügbare Modell der Karte. Jedes Spiel soll seine
+Variante als App veröffentlichen. Und noch einen schönen Flipper.“ Two tasks
+(`suiten/spiele.py`), one HTML file each, nothing loaded from elsewhere:
+
+- **voxel**: a 3D voxel world in raw WebGL, orbit and zoom by finger and mouse,
+  a Game of Life in three dimensions with rules of the model's choosing, three
+  or four factions, each with a short prompt the viewer can edit, whose agent
+  asks a language model through one fixed endpoint, `POST ./agent` with
+  `{seite, prompt, lage}` → `{zug, begruendung}` (the contract is the task's
+  text: `fetch`, at most one call per faction every 10 ticks and every 3 s,
+  never two open, 8 s timeout, the default move `halten` on any failure, the
+  simulation never waits); a HUD with the statistics and an event log.
+- **flipper**: a beautiful, unusual pinball for the phone, its twist the
+  model's choice.
+
+A separate suite, not `schwer`: a task added there would make every stored
+schwer run an older version, and a game's card takes an hour. Each card gets
+75 minutes of work (the task's `zeit_s`, Hermes' max-runtime) instead of 20;
+one request (`--modus einmal`) 32000 tokens.
+
+**Scored half by machine, half by the judge.** The machine is `spiel.mjs` with
+its own look per game (`pruefung`): the pinball's start, its ball moving, the
+left and right half of the screen and the arrow keys each running a listener,
+still running after; the voxel world served from a made-up origin inside the
+sandbox's cell (Playwright's routes, so the cell stays without network) whose
+`./agent` is the check's own fake — first it answers, then it hangs longer than
+the timeout, then it fails — and the world must draw with WebGL, fill the
+screen, run by itself, turn when dragged (more than the simulation moves it),
+ask in the contract from two factions or more, keep the limits (the page's own
+fetch counts the open calls), show the reason it got, send an edited prompt
+with the next call, and keep running with no uncaught error while the endpoint
+hangs (asking again after the timeout) and while it fails. The judge reads the
+source blind against the task's rubric. A judge out of form leaves the task
+„offen“, as every rubric does. In the card's folder `pruefe.py` shows the
+voxel page from a server on loopback with a `./agent` that answers, and lists
+what the page sent.
+
+**The Spielhalle** (`https://apps.<domain>/spielhalle/`, the family; the app
+`spielhalle` of mdopp/laib-apps). Once a run is scored, each of its games — the
+asteroid game of `real` too — goes there with its model, points and date
+(`spielhalle.py`, `POST /api/spiel` with the app's key `SPIELHALLE_KEY` to its
+own port 18742; only the game's file). The family opens one and plays it. A
+game is model-written code: the Spielhalle runs it in a sandboxed frame without
+network, and passes on only its `./agent` calls. Those go to the box's smallest
+model in the lease's `shared` window (picked by llama's `meta.size`); while
+the Spielhalle holds the window the household model is not served, so it takes
+the window only on demand, gives it back after two idle minutes and after ten
+at a stretch, and answers the default move at once when another holder has the
+GPU or a person used the household model in the last five minutes (DATA.md
+„spielhalle“). Sending never fails a run: what the app did not take waits in
+`/workspace/modelltest/spielhalle/`; `werkstatt modelltest spielhalle` sends
+every stored game again.
 
 ## What a task cost (tokens, time, speed)
 

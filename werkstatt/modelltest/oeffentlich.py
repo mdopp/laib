@@ -99,12 +99,69 @@ def spiel(a):
     f = ORDNER / "spiel.html"
     if not f.exists():
         return False, "spiel.html fehlt."
+    if a.get("art") == "voxel":
+        return voxel(f)
     try:
         p = subprocess.run(["laib-app", "look", f"file://{f}", "--phone", "--out", str(ORDNER / "bildschirm.png")],
                            capture_output=True, text=True, timeout=120)
     except (OSError, subprocess.TimeoutExpired) as e:
         return False, f"Der Browser startete nicht: {e}"
     return p.returncode == 0, (p.stdout + p.stderr).strip()[-2500:] + "\nDas Bildschirmfoto liegt in bildschirm.png."
+
+
+def voxel(f):
+    """the page from a server on loopback with a ./agent that answers in the contract (the scoring also tries a slow
+    and a failing one): the console, a screenshot, and what the page sent to ./agent"""
+    import http.server, threading
+    anrufe = []
+
+    class Seite(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def do_GET(self):
+            if self.path.split("?")[0] not in ("/", "/spiel.html"):
+                self.send_error(404)
+                return
+            body = f.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            roh = self.rfile.read(min(n, 1 << 16))
+            try:
+                j = json.loads(roh)
+                ok = isinstance(j, dict) and isinstance(j.get("seite"), str) and isinstance(j.get("prompt"), str) and "lage" in j
+            except ValueError:
+                j, ok = None, False
+            anrufe.append(("ok " if ok else "FEHLER ") + roh.decode(errors="replace")[:160])
+            if self.path.split("?")[0] != "/agent":
+                self.send_error(404)
+                return
+            body = json.dumps({"zug": "wachsen", "begruendung": "Öffentliche Prüfung: wachsen."}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Seite)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        p = subprocess.run(["laib-app", "look", f"http://127.0.0.1:{srv.server_port}/spiel.html", "--phone", "--out",
+                            str(ORDNER / "bildschirm.png")], capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return False, f"Der Browser startete nicht: {e}"
+    finally:
+        srv.shutdown()
+    agent = (f"POST ./agent: {len(anrufe)} Aufrufe" + ("".join("\n  " + x for x in anrufe[:6]) if anrufe else
+             " (keiner, während die Seite offen war)"))
+    ok = p.returncode == 0 and bool(anrufe) and all(x.startswith("ok") for x in anrufe)
+    return ok, (p.stdout + p.stderr).strip()[-2000:] + "\n" + agent + "\nDas Bildschirmfoto liegt in bildschirm.png."
 
 
 def main() -> int:

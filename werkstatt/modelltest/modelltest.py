@@ -5,7 +5,7 @@ so, dass wir diese jederzeit mit anderen Modellen wiederholen können und die
 Ergebnisse verglichen werden können.“). In the Werkstatt, not in Laib: Laib
 stays minimal (owner 2026-12-04), this changes nothing on the box.
 
-  werkstatt modelltest run <modell>… [--suite basis|real|schwer|offen|haushalt|alle] [--modus agent|einmal]
+  werkstatt modelltest run <modell>… [--suite basis|real|schwer|offen|haushalt|spiele|alle] [--modus agent|einmal]
                    [--denken aus|niedrig|mittel|hoch|maximal] [--wiederholungen N] [--skill <name> | --ohne-skill <name>]
                    [--web an|aus] [--ton]
       one model after the other, each task N times (default 3); the table
@@ -36,7 +36,9 @@ stays minimal (owner 2026-12-04), this changes nothing on the box.
       suiten/offen.py) runs only when named, and not past a task's expiry. haushalt (the Bote's daily
       work) runs alone and as the Bote: each task one message to Hermes with the Bote's profile against the fakes
       of a made-up house (bote.py), the test holding the lease; scored by machine (bote_pruefen.py), --ton
-      judges the replies' tone beside the points. Tokens, model calls, time and llama's tok/s
+      judges the replies' tone beside the points. spiele (the two hardest tasks, a voxel world with agents and
+      a pinball, 75 minutes a card) runs only when named; each game, once scored, goes to the Spielhalle
+      (spielhalle.py), where the family plays it. Tokens, model calls, time and llama's tok/s
       are recorded per task (metriken.py) and shown per model.
   werkstatt modelltest vergleich [--suite …]
       the table across all stored runs (the latest per model, preset,
@@ -53,6 +55,9 @@ stays minimal (owner 2026-12-04), this changes nothing on the box.
   werkstatt modelltest senden
       every stored run to the page Modelltest (the app modelltest, apps.<domain>/modelltest/; senden.py): a run
       goes there by itself after every task and at its end; this sends them all again (a backfill).
+  werkstatt modelltest spielhalle
+      every stored game (the asteroid game of real, spiele's voxel and flipper) to the Spielhalle again (the backfill;
+      spielhalle.py): a run sends its games by itself once they are scored.
   werkstatt modelltest import <ordner>
       the prototype's results (/workspace/modell-vergleich), marked as such.
   werkstatt modelltest spiel <datei.html>
@@ -70,10 +75,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import agent, bote, bote_pruefen, leiter, llamalog, metriken, plan, pruefen, senden  # noqa: E402
+import agent, bote, bote_pruefen, leiter, llamalog, metriken, plan, pruefen, senden, spielhalle  # noqa: E402
 
-SUITEN = ("basis", "real", "schwer", "offen", "haushalt")
-ALLE = ("basis", "real", "schwer")      # `run --suite alle`: offen and haushalt only when named (offen's truths expire; haushalt is the Bote)
+SUITEN = ("basis", "real", "schwer", "offen", "haushalt", "spiele")
+ALLE = ("basis", "real", "schwer")      # `run --suite alle`: offen, haushalt and spiele only when named (offen's truths
+                                        # expire; haushalt is the Bote; spiele's two games take an hour a card)
 BOTE = "haushalt"                       # the suite that runs as the Bote (bote.py), not as cards
 WEB = ("aus", "an")
 HOLDER = "modelltest"
@@ -826,6 +832,8 @@ def bewerten(erg: dict, say=print, ton: bool | None = None):
             t["bewertung"]["details"]["ton"] = bote_pruefen.ton(a, pfad.read_text(), namen=namen)
     leiter.punkte_eintragen(erg)
     erg["bewertet"] = {"pruefer": pruefer_version(), "datum": datetime.now().astimezone().isoformat(timespec="seconds")}
+    if (grund := spielhalle.lauf(erg, ablage())) and grund != spielhalle.KEINE:   # each scored game to the Spielhalle
+        say(f"  Spielhalle: {grund}")
 
 
 def je_aufgabe(erg: dict, suite: str) -> dict:
@@ -1319,8 +1327,9 @@ def main(argv: list[str]) -> int:
     r.add_argument("modelle", nargs="+", help="Presets von llama, claude(-sonnet|-opus) oder eine Route route:a>b@stufe (schnellstes zuerst; "
                    f"route: allein ist {agent.ROUTE_STANDARD})")
     r.add_argument("--suite", choices=SUITEN + ("alle",), default="alle",
-                   help="alle: basis, real und schwer; offen (aktuelle öffentliche Fakten) und haushalt (der Bote: Hermes "
-                        "mit seinem Profil gegen ein erfundenes Haus) nur, wenn genannt")
+                   help="alle: basis, real und schwer; offen (aktuelle öffentliche Fakten), haushalt (der Bote: Hermes "
+                        "mit seinem Profil gegen ein erfundenes Haus) und spiele (Voxel-Welt und Flipper, je Karte bis "
+                        "75 Minuten) nur, wenn genannt")
     r.add_argument("--ton", action="store_true", help="haushalt: den Ton jeder Antwort zusätzlich vom Richter bewerten "
                                                      "(neben den Punkten, nie in ihnen)")
     r.add_argument("--web", choices=WEB, default=None,
@@ -1349,7 +1358,9 @@ def main(argv: list[str]) -> int:
     i.add_argument("ordner")
     sp = sub.add_parser("spiel")
     sp.add_argument("datei")
+    sp.add_argument("--art", choices=("asteroid", "flipper", "voxel"), default="asteroid", help="welche Prüfung (spiel.mjs)")
     sub.add_parser("senden", help="jeden gespeicherten Lauf an die Seite Modelltest senden (apps.<domain>/modelltest/)")
+    sub.add_parser("spielhalle", help="jedes gespeicherte Spiel an die Spielhalle senden (apps.<domain>/spielhalle/)")
     pl = sub.add_parser("plan", help="den Plan der Seite abarbeiten: den nächsten geplanten Test, dann den nächsten")
     pl.add_argument("--stunden", type=float, default=0, help="nach so vielen Stunden keinen neuen Test mehr beginnen")
     a = ap.parse_args(argv)
@@ -1394,6 +1405,8 @@ def main(argv: list[str]) -> int:
             return 0
         if a.cmd == "senden":
             return senden.alle(ablage() / "laeufe", say=say, vorher=mit_katalog)
+        if a.cmd == "spielhalle":
+            return spielhalle.alle(ablage(), say=say)
         if a.cmd == "plan":
             env = umgebung()
             return plan.abarbeiten(lambda m, suiten, n, nr: lauf(env, m, suiten, None, say=say, n=n, modus="agent", plan_nr=nr),
@@ -1403,7 +1416,7 @@ def main(argv: list[str]) -> int:
             say(f"{len(ids)} Läufe importiert, als Vorlauf markiert.")
             return 0
         f = Path(a.datei)
-        got = pruefen.spiel_urteil(pruefen.spiel_pruefen(f, f.with_suffix(".png")))
+        got = pruefen.spiel_urteil(pruefen.spiel_pruefen(f, f.with_suffix(".png"), a.art))
         say(json.dumps(got, ensure_ascii=False, indent=1))
         return 0 if got["punkte"] is not None else 1
     except Abgelehnt as e:

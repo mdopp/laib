@@ -342,20 +342,22 @@ def menschen(a: dict, antwort: str, **_) -> dict:
 
 # --- the game, in the headless browser -------------------------------------
 
-def spiel_pruefen(html: Path, png: Path) -> dict:
+def spiel_pruefen(html: Path, png: Path, art: str = "asteroid") -> dict:
     """spiel.mjs on one file, in the sandbox (the page and the script copied into its folder, the
-    screenshot fetched back to png): its JSON, or {"ok": False, "error": why}"""
+    screenshot fetched back to png): its JSON, or {"ok": False, "error": why}. art: the look (asteroid,
+    flipper, voxel; spiel.mjs)"""
     if not (BROWSER / "node_modules" / "playwright").exists():
         return {"ok": False, "error": f"kein Browser unter {BROWSER}"}
     env = {"PLAYWRIGHT_BROWSERS_PATH": str(BROWSER / "ms-playwright"), "MODELLTEST_BROWSER": str(BROWSER)}
+    zeit = 180 if art == "asteroid" else 480     # a WebGL world in the software renderer draws slowly
     try:
-        p = ausfuehren(["node", "spiel.mjs", json.dumps({"file": "/arbeit/spiel.html", "out": "/arbeit/spiel.png"})],
-                       {"spiel.mjs": (HERE / "spiel.mjs").read_bytes(), "spiel.html": html.read_bytes()}, 180,
+        p = ausfuehren(["node", "spiel.mjs", json.dumps({"file": "/arbeit/spiel.html", "out": "/arbeit/spiel.png", "art": art})],
+                       {"spiel.mjs": (HERE / "spiel.mjs").read_bytes(), "spiel.html": html.read_bytes()}, zeit,
                        holen=["spiel.png"], env=env)
     except (NichtGemessen, OSError) as e:
         return {"ok": False, "error": str(e)}
     if p["zeitlimit"]:
-        return {"ok": False, "error": "der Browser antwortet nicht: Zeitlimit 180 s"}
+        return {"ok": False, "error": f"der Browser antwortet nicht: Zeitlimit {zeit} s"}
     try:
         got = json.loads((p["stdout"].strip().splitlines() or [""])[-1])
     except ValueError:
@@ -369,9 +371,12 @@ def spiel_pruefen(html: Path, png: Path) -> dict:
 
 
 def spiel_urteil(got: dict) -> dict:
-    """the seven checks of one look (spiel.mjs says how each is measured)"""
+    """the checks of one look (spiel.mjs says how each is measured): the asteroid game's seven, the
+    pinball's and the voxel world's (spiele_urteil)"""
     if not got.get("ok"):
         return bewertung(None, MASCHINE, grund="nicht gemessen: " + str(got.get("error")))
+    if got.get("art") in ("flipper", "voxel"):
+        return spiele_urteil(got)
     checks = {
         "lädt ohne Fehler": not got["errors"],
         "Startbildschirm verlassen": got["startbild_verlassen"],
@@ -385,7 +390,52 @@ def spiel_urteil(got: dict) -> dict:
                      **{k: got[k] for k in ("canvas", "knoepfe", "ziele", "wirkt", "bewegung", "danach", "gespielt", "nochStart")}, bild=got.get("screenshot"))
 
 
-def spiel(a: dict, antwort: str, ablage: Path | None = None, stamm: str = "", **_) -> dict:
+SEITE_ABSTAND_S = 3        # the voxel task's contract: at most one call per faction this often (suiten/spiele.py)
+
+
+def spiele_urteil(got: dict) -> dict:
+    """the suite spiele's machine checks: the pinball (flipper) and the voxel world with its agents (voxel)"""
+    fuellt = got["canvas"]["breite"] >= 0.9 and got["canvas"]["flaeche"] >= 0.5
+    if got["art"] == "flipper":
+        checks = {
+            "lädt ohne Fehler": not got["errors"],
+            "Startbildschirm verlassen": got["startbild_verlassen"],
+            "Leinwand füllt den Bildschirm": fuellt,
+            "Kugel im Spiel, bewegt sich von selbst": got["bewegt"],
+            "linker Flipper reagiert": got["links"],
+            "rechter Flipper reagiert": got["rechts"],
+            "Pfeiltasten am Rechner": got["tasten"],
+            "läuft nach dem Spielen weiter": got["laeuft_weiter"],
+        }
+        extra = {k: got[k] for k in ("canvas", "knoepfe", "bewegung", "danach", "gespielt", "nochStart")}
+    else:
+        ag = got["agent"]
+        grenze = int(ag["dauer_normal_s"] // SEITE_ABSTAND_S) + 1
+        checks = {
+            "lädt ohne Fehler": not got["errors"],
+            "zeichnet mit WebGL": got["webgl"],
+            "3D-Ansicht füllt den Bildschirm": fuellt,
+            "Simulation läuft von selbst": got["bewegt"],
+            "Ziehen bewegt die Ansicht": got["ziehen"]["wirkt"],
+            "fragt ./agent nach dem Vertrag (POST, fetch, zwei Seiten oder mehr)":
+                ag["gueltig"] > 0 and ag["ungueltig"] == 0 and ag["post"] and ag["per_fetch"] > 0 and len(ag["seiten"]) >= 2,
+            "hält die Grenzen (nie zwei offen, höchstens alle 3 s je Seite)":
+                ag["gueltig"] > 0 and ag["max_offen"] <= 1 and all(n <= grenze for n in ag["je_seite_normal"].values()),
+            "zeigt die Begründung des Modells": got["begruendung_sichtbar"],
+            "ein geänderter Prompt gilt beim nächsten Aufruf": ag["prompt_wirkt"],
+            "läuft weiter, wenn der Endpunkt hängt (und fragt nach dem Zeitlimit neu)":
+                got["langsam_bewegt"] and not got["errors_spaeter"] and any(n >= 2 for n in ag["langsam_je_seite"].values()),
+            "läuft weiter, wenn der Endpunkt Fehler meldet": got["fehler_bewegt"] and not got["errors_spaeter"],
+        }
+        extra = {k: got[k] for k in ("canvas", "kontexte", "bewegung", "ziehen", "agent", "gespielt", "nochStart")}
+        extra["fehler_danach"] = got["errors_spaeter"][:5]
+    return bewertung(sum(checks.values()) / len(checks), MASCHINE, pruefungen=checks, fehler=got["errors"][:5], **extra,
+                     bild=got.get("screenshot"))
+
+
+def spiel(a: dict, antwort: str, ablage: Path | None = None, stamm: str = "", namen=(), **_) -> dict:
+    """the game in the browser; a task with a rubric (muss, nicht: the suite spiele) is also judged blind on
+    its source, and its points are half the machine's, half the judge's (a judge out of form: offen)"""
     srcs = bloecke(antwort, ("html", "htm"))
     if not srcs:
         return bewertung(0, MASCHINE, grund="kein HTML-Block")
@@ -393,7 +443,15 @@ def spiel(a: dict, antwort: str, ablage: Path | None = None, stamm: str = "", **
     name = stamm or f"{a.get('suite', 'spiel')}-{a['id']}"
     html = ablage / f"{name}.html"
     html.write_text(srcs[-1])
-    return spiel_urteil(spiel_pruefen(html, ablage / f"{name}.png"))
+    m = spiel_urteil(spiel_pruefen(html, ablage / f"{name}.png", a.get("pruefung") or "asteroid"))
+    if not a.get("muss") or m["punkte"] is None:
+        return m
+    r = rubrik(a, f"```html\n{srcs[-1]}\n```", namen=namen)
+    m["details"]["richter"] = {"punkte": r["punkte"], **r["details"]}
+    m["details"]["maschine"] = m["punkte"]
+    if r["punkte"] is None:
+        return dict(m, punkte=None)
+    return dict(m, punkte=round((m["punkte"] + r["punkte"]) / 2, 4))
 
 
 # --- the judge --------------------------------------------------------------
