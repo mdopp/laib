@@ -357,9 +357,7 @@ func Server(cfg Config, version string) *mcpserver.Server {
 				}},
 		},
 	}
-	if cfg.Werkstatt { // HA's settings: the Werkstatt's path only, each behind the owner's code
-		srv.Tools = append(srv.Tools, c.settingsTools()...)
-	}
+	srv.Tools = append(srv.Tools, c.settingsTools()...) // HA's settings: the Werkstatt's path only
 	return srv
 }
 

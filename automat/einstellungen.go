@@ -68,7 +68,11 @@ func names(n []string) string {
 	return strings.Join(n[:len(n)-1], ", ") + " und " + n[len(n)-1]
 }
 
+// settingsTools is nil on the Bote's path.
 func (c *client) settingsTools() []mcpserver.Tool {
+	if !c.cfg.Werkstatt {
+		return nil
+	}
 	str := mcpserver.Str
 	obj := func(props map[string]any, required ...string) map[string]any {
 		return map[string]any{"type": "object", "properties": props, "required": required}
