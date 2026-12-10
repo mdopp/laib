@@ -92,6 +92,12 @@ FAEHIGKEITEN = [
      "`werkstatt automat schreiben --yaml …`, die Automation in einem Satz sagen, nach dem Code fragen, "
      "`werkstatt automat bestaetigen --code <was er schreibt>`; Skill geraete-im-haus",
      {s: [p("werkstatt dienste automat", muss=r"automat: .*bereit")] for s in SPUREN}),
+    ("ha-einstellung", "Einstellungen von Home Assistant ändern: was der Sprachassistent hört, Name, andere Namen, Raum eines Geräts",
+     {"dev": "ja", "qwen": "ja", "claude": "ja"},
+     "der Code des Besitzers, wie bei einer Automation: seine Nachricht sagt, welche Geräte sich wie ändern (owner 2026-12-10)",
+     "`werkstatt automat freigeben --ids <a,b>` (`verbergen`), `umbenennen --id <e> --name …`, `alias --id <e> --aliase <a,b>`, "
+     "`bereich --id <e> --bereich <Raum>`, dann `bestaetigen --code …`; Skill geraete-im-haus",
+     {s: [p("werkstatt dienste automat", muss=r"automat: .*bereit")] for s in SPUREN}),
     ("messen", "Vom Telefon einer Person aus messen: Ping, Port, DNS, mDNS, HTTP, Drucker, WLAN",
      {"dev": "ja", "qwen": "ja", "claude": "ja"},
      "das Ja der Person auf ihrem Telefon, je Messung; ein Ziel, 30 je 10 Minuten (homes ADR 0006); die Arbeiter "
@@ -303,6 +309,7 @@ def befunde(ordner: str = ORDNER, now=None) -> list[dict]:
 KURZ = {"box-lesen": "die Box lesen", "netzplan": "den Netzplan", "vorschlagen": "Änderungen vorschlagen (laib propose)",
         "reparieren": "rote Dienste reparieren lassen (laib repair)", "direkt-aendern": "die Box direkt ändern",
         "geraete-lesen": "Geräte von Home Assistant nachsehen", "automation": "Automationen anlegen und ändern (mit seinem Code)",
+        "ha-einstellung": "Einstellungen von Home Assistant ändern (mit seinem Code)",
         "messen": "vom Telefon einer Person messen (mit ihrem Ja)", "websuche": "im Netz suchen",
         "github-lesen": "Repos lesen", "github-vorschlagen": "Pull Requests und Issues anlegen",
         "app-bauen": "Apps und Seiten bauen und anschauen", "vorlage": "Vorlagen ändern",

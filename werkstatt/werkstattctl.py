@@ -16,10 +16,16 @@ local models (owner 2026-12-05), which changes nothing on the box.
                    | schreiben [--id <id>] --yaml <yaml> (or on stdin)
                    | bestaetigen --code <vier Ziffern>
                    | verlauf --id <entity>[,<entity>…] [--von JJJJ-MM-TT] [--bis …] [--raster stunde|tag|monat] [--json]
+                   | freigeben|verbergen --ids <entity>[,<entity>…]
+                   | umbenennen --id <entity> --name <Name> | alias --id <entity> --aliase <a>[,<b>…]
+                   | bereich --id <entity> --bereich <Raum>
       Home Assistant's automations through the Bote's Automat (homes ADR
       0004 §3); verlauf is the recorded history of up to 8 entities, numbers
       only (HA's long-term statistics and the recorder's last days; no person,
-      tracker, zone or place), a table or its JSON. Reading answers at once; every change is drafted, and its
+      tracker, zone or place), a table or its JSON. freigeben/verbergen: which
+      entities Assist (the voice assistant) hears; umbenennen, alias, bereich:
+      an entity's name, other names and area in HA's entity registry (owner
+      2026-12-10). Reading answers at once; every change is drafted, and its
       code goes to the owner (box.yml notify.person) on their channel, never
       here; it happens only on bestaetigen with the code the owner says.
       A worker of the Auftragsbrett (user arbeiter, which cannot read the
@@ -75,7 +81,8 @@ WARTEN = int(os.environ.get("WERKSTATT_MESSEN_WARTEN") or 55)    # one read of H
 DANACH = int(os.environ.get("WERKSTATT_MESSEN_DANACH") or 70)    # the phone's minute after the yes
 AUTOMAT = {"entitaeten": "entitaeten", "tags": "tags", "automationen": "automationen", "lesen": "automation_lesen",
            "schreiben": "automation_schreiben", "loeschen": "automation_loeschen", "wiederherstellen": "automation_wiederherstellen",
-           "einschalten": "automation_schalten", "ausschalten": "automation_schalten", "bestaetigen": "automation_bestaetigen", "verlauf": "verlauf"}
+           "einschalten": "automation_schalten", "ausschalten": "automation_schalten", "bestaetigen": "automation_bestaetigen", "verlauf": "verlauf",
+           "freigeben": "freigeben", "verbergen": "verbergen", "umbenennen": "umbenennen", "alias": "alias", "bereich": "bereich"}
 # the Automat's tools a worker reaches through dev's proxy, and the arguments each takes (name: type,
 # longest text). Reading answers at once; every change is only drafted and waits for the owner's code
 # on Signal, which the Automat never puts in an answer (laib#1358): the effect gate, not this list.
@@ -87,11 +94,16 @@ PROXY = {"entitaeten": {"domain": (str, 200), "suche": (str, 200)}, "tags": {}, 
          "automation_schalten": {"id": (str, 200), "an": (bool, 0)},
          "automation_bestaetigen": {"code": (str, 4)},
          "verlauf": {"id": (str, 1000), "von": (str, 10), "bis": (str, 10), "raster": (str, 6)},
+         # HA's settings (owner 2026-12-10): each a draft for the owner's code, as a change of an automation
+         "freigeben": {"ids": (str, 4000)}, "verbergen": {"ids": (str, 4000)},
+         "umbenennen": {"id": (str, 200), "name": (str, 200)}, "alias": {"id": (str, 200), "aliase": (str, 2000)},
+         "bereich": {"id": (str, 200), "bereich": (str, 200)},
          # a measurement from a phone (laib#1489): filed and read back; the person's yes on her phone is the gate
          "messen_neu": {"an": (str, 64), "art": (str, 16), "ziel": (str, 1000), "port": (int, 0), "tls": (bool, 0),
                         "kopf": (bool, 0), "sekunden": (int, 0)},
          "messen_lesen": {"id": (str, 64), "warten": (int, 0)},
          "bereit": {"dienst": (str, 16)}}
+EINSTELLUNG = {"freigeben": ("--ids",), "verbergen": ("--ids",), "umbenennen": ("--name",), "alias": ("--aliase",), "bereich": ("--bereich",)}
 PROXY_SOCKET = os.environ.get("WERKSTATT_PROXY") or "/run/werkstatt-proxy/dienste.sock"
 NUR_DIESE = "Über die Werkstatt erreichst du nur: " + ", ".join(PROXY) + "."
 VON_ARBEITER = "werkstatt:arbeiter"   # who asked, as the phone shows it: a worker, through dev's proxy
@@ -267,7 +279,7 @@ def automat(args: list[str]) -> int:
     rest = [k for k in rest if not als_json or k != "--json"]
     while rest:
         k = rest.pop(0)
-        if k.split("=", 1)[0] not in ("--id", "--yaml", "--domain", "--suche", "--code") + (("--von", "--bis", "--raster") if act == "verlauf" else ()):
+        if k.split("=", 1)[0] not in ("--id", "--yaml", "--domain", "--suche", "--code") + (("--von", "--bis", "--raster") if act == "verlauf" else ()) + EINSTELLUNG.get(act, ()):
             raise SystemExit("usage: werkstatt automat " + usage)
         if "=" in k:
             k, v = k.split("=", 1)

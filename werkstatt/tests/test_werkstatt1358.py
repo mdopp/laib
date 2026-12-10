@@ -133,6 +133,21 @@ class Werkstatt(unittest.TestCase):
         self.run_cli(f, "automat", "bestaetigen", "--code=4711")
         self.run_cli(f, "automat", "steuern", code=1)
 
+    def test_has_settings_are_drafted_through_the_automat(self):
+        # owner 2026-12-10: the Werkstatt changes HA's settings itself, each behind the owner's code
+        f = self.fake()
+        for args, tool, arguments in [
+                (("freigeben", "--ids", "cover.a,cover.b"), "freigeben", {"ids": "cover.a,cover.b"}),
+                (("verbergen", "--ids=cover.a"), "verbergen", {"ids": "cover.a"}),
+                (("umbenennen", "--id", "cover.a", "--name", "Jalousie Küche"), "umbenennen", {"id": "cover.a", "name": "Jalousie Küche"}),
+                (("alias", "--id", "cover.a", "--aliase", "Rollo,Rollladen"), "alias", {"id": "cover.a", "aliase": "Rollo,Rollladen"}),
+                (("bereich", "--id", "cover.a", "--bereich", "Küche"), "bereich", {"id": "cover.a", "bereich": "Küche"})]:
+            self.run_cli(f, "automat", *args)
+            self.assertEqual(f.calls[-1][2]["params"], {"name": tool, "arguments": arguments})
+        n = len(f.calls)
+        self.run_cli(f, "automat", "lesen", "--id", "x", "--name", "y", code=1)   # --name is umbenennen's only
+        self.assertEqual(len(f.calls), n)
+
 
 
 class Suche(unittest.TestCase):
@@ -210,7 +225,8 @@ class EntwurfAutomat:
                     b = b"{}"
                     self.send_response(401); self.send_header("Content-Length", "2"); self.end_headers(); self.wfile.write(b)
                     return
-                if name in ("automation_schreiben", "automation_loeschen", "automation_wiederherstellen", "automation_schalten"):
+                if name in ("automation_schreiben", "automation_loeschen", "automation_wiederherstellen", "automation_schalten",
+                            "freigeben", "verbergen", "umbenennen", "alias", "bereich"):
                     fake.pending.append((name, a))
                     text = "Vorgemerkt, noch nicht geschrieben. Ich habe dem Besitzer den Code auf Signal geschickt."
                 elif name == "automation_bestaetigen":
@@ -313,12 +329,14 @@ class UeberProxy(unittest.TestCase):
         self.assertEqual(self.f.calls[-1][2]["params"]["arguments"], {"id": "flur_aus", "an": False})
         self.run_als_arbeiter("loeschen", "--id", "alt")
         self.run_als_arbeiter("wiederherstellen", "--id", "alt")
+        self.run_als_arbeiter("freigeben", "--ids", "cover.a,cover.b")
+        self.assertEqual(self.f.calls[-1][2]["params"], {"name": "freigeben", "arguments": {"ids": "cover.a,cover.b"}})
         self.assertEqual(self.f.saved, [])                          # drafts, nothing saved
-        self.assertEqual(len(self.f.pending), 4)
+        self.assertEqual(len(self.f.pending), 5)
         p = self.run_als_arbeiter("bestaetigen", "--code", "4711")   # what the owner typed into the card
         self.assertIn("Ausgeführt", p.stdout)
         self.assertEqual([n for n, _ in self.f.saved], ["automation_schreiben", "automation_schalten",
-                                                         "automation_loeschen", "automation_wiederherstellen"])
+                                                         "automation_loeschen", "automation_wiederherstellen", "freigeben"])
 
     def test_a_wrong_code_counts_and_three_drop_every_draft(self):
         # Ablauf L-155: three wrong codes, as in L-63
