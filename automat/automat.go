@@ -59,11 +59,13 @@ type client struct {
 // Bote's path write and delete wait; on the Werkstatt's (Config.Werkstatt) every
 // change does, restore and switch too (homes ADR 0004 §3).
 type pendingChange struct {
-	Kind    string // write | delete | restore | switch
+	Kind    string // write | delete | restore | switch | expose | registry
 	ID      string
 	Alias   string
 	Config  map[string]any
-	On      bool // switch: on or off
+	On      bool           // switch: on or off; expose: freigeben or verbergen
+	IDs     []string       // expose: the entities (einstellungen.go)
+	Update  map[string]any // registry: the fields of config/entity_registry/update
 	Created time.Time
 }
 
@@ -202,7 +204,7 @@ func Server(cfg Config, version string) *mcpserver.Server {
 	obj := func(props map[string]any, required ...string) map[string]any {
 		return map[string]any{"type": "object", "properties": props, "required": required}
 	}
-	return &mcpserver.Server{
+	srv := &mcpserver.Server{
 		Name: "automat", Version: version,
 		Instructions: "Automationen in Home Assistant lesen, anlegen, ändern, schalten, löschen. Schreiben und Löschen passieren nie sofort: die Antwort nennt einen vierstelligen Code; zeige der Person, was passieren würde, und rufe automation_bestaetigen erst, wenn sie den Code selbst genannt hat — nie von dir aus. Die id ist ein Slug (flur_licht_aus). Jede geschriebene Automation trägt 'laib:' in der Beschreibung. " + PhoneTriggers,
 		Tools: []mcpserver.Tool{
@@ -355,6 +357,10 @@ func Server(cfg Config, version string) *mcpserver.Server {
 				}},
 		},
 	}
+	if cfg.Werkstatt { // HA's settings: the Werkstatt's path only, each behind the owner's code
+		srv.Tools = append(srv.Tools, c.settingsTools()...)
+	}
+	return srv
 }
 
 // draft keeps p for its code. On the Bote's path the answer names the
@@ -446,7 +452,7 @@ func (c *client) run(ctx context.Context, p pendingChange) (string, error) {
 		}
 		return fmt.Sprintf("automation.%s: %s", p.ID, svc), nil
 	}
-	return "", fmt.Errorf("unbekannter Vorgang")
+	return c.runSetting(ctx, p)
 }
 
 // restore brings a deleted automation back: at once on the Bote's path,

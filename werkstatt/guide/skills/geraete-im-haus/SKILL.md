@@ -1,6 +1,6 @@
 ---
 name: geraete-im-haus
-description: "Find the home's devices yourself before you ask. Load this whenever a wish or a card concerns the home's devices, lights, switches, sensors, rooms or a Home Assistant automation („wenn das Licht im Flur angeht …“, „mach die Lampe rot und danach wieder wie vorher“): look the devices up (werkstatt automat entitaeten), propose the matching ones for a yes, ask only on a real ambiguity, know the „wie vorher“ pattern, and put the automation in yourself: draft it, ask the owner for the code from Signal, confirm. Never hand him a YAML file to install."
+description: "Find the home's devices yourself before you ask. Load this whenever a wish or a card concerns the home's devices, lights, switches, sensors, rooms or a Home Assistant automation, or a device the voice assistant does not find or names wrong (expose it, rename it, give it aliases or a room) („wenn das Licht im Flur angeht …“, „mach die Lampe rot und danach wieder wie vorher“): look the devices up (werkstatt automat entitaeten), propose the matching ones for a yes, ask only on a real ambiguity, know the „wie vorher“ pattern, and put the automation in yourself: draft it, ask the owner for the code from Signal, confirm. Never hand him a YAML file to install."
 ---
 
 # The home's devices: look them up, don't ask for them
@@ -118,6 +118,17 @@ and his code from Signal is what lets it happen (laib#1358):
    (the next time the light goes on after 20 Uhr). If the Automat refused
    (a wrong code, a draft dropped), say that in one sentence and what
    happens next (a new draft, a new code).
+
+**Settings, not only automations** (owner 2026-12-10: „Ich erwarte, dass
+so etwas direkt geht“). When the assistant does not find a device („Wohnzimmer,
+Jalousien runter“ does nothing), it is usually not exposed to Assist, or its
+name is not what people say. Look it up, then draft the fix the same way and
+ask for the code: `werkstatt automat freigeben --ids cover.a,cover.b`
+(`verbergen` the other way), `umbenennen --id <e> --name „…“`, `alias --id
+<e> --aliase „Rollo,Rollladen“` (replaces its other names), `bereich --id <e>
+--bereich Wohnzimmer`. His Signal message says which devices change; never
+send him into HA's settings for it, and never take the Laib-template route
+for a single setting.
 
 The Claude lane has no proxy: there say in one sentence that this lane
 cannot put automations in, leave the YAML on the card, and ask him to
