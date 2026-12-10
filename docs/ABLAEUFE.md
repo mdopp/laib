@@ -256,6 +256,7 @@ Und häufen sich die Meldungen, kommt es als Karte mit den Links; ein Sicherheit
 ### L-73 Der Owner schaltet das Selbst-Einspielen aus
 Wenn der Owner `laib updates --auto aus` sagt,
 Dann kommt dafür eine Karte, und nach seiner Freigabe kommt jedes neue Image wieder als Karte.
+Und ist das Modell nachts beschäftigt, kommt das neue Image trotzdem auf die Karte, nur ohne Zusammenfassung; die Nachtnotiz nennt die Kartennummer, und eine abgelehnte Karte meldet sie laut.
 
 ### L-74 Am Morgen steht im Bericht, was sich eingespielt hat, mit dem Weg zurück
 Wenn sich nachts ein Update selbst eingespielt hat,

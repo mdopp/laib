@@ -60,4 +60,8 @@ func TestReadyHoldsAMonthlyReleaseAndAStepBack(t *testing.T) {
 	if ups[0].Ready != "" || ups[0].BrokeParts[0] != "meross_lan" || !strings.Contains(readyWord(ups[0]), "nie von selbst: brachte einen Rückschritt") {
 		t.Fatalf("a step back applied itself again: %+v", ups[0])
 	}
+	// field bug 2026-12-10: the list files no card, it names who does
+	if w := readyWord(ImageUpdate{Digest: "sha256:c9"}); w != " (als Karte der nächtlichen Pflicht versionen: updates.auto ist aus)" {
+		t.Fatalf("updates.auto aus: %q", w)
+	}
 }

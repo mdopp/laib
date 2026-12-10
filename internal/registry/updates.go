@@ -357,9 +357,9 @@ func readyWord(u ImageUpdate) string {
 	case u.Broke != "":
 		return " (nie von selbst: brachte einen Rückschritt — " + u.Broke + ")"
 	case u.Hold != "":
-		return " (als Karte: " + u.Hold + ")"
+		return " (als Karte der nächtlichen Pflicht versionen: " + u.Hold + ")"
 	case err != nil:
-		return " (als Karte: updates.auto ist aus)"
+		return " (als Karte der nächtlichen Pflicht versionen: updates.auto ist aus)" // this run files none (field bug 2026-12-10)
 	case time.Now().Before(t):
 		return " (wartet bis " + t.Local().Format("02.01. 15:04") + ", dann von selbst, wenn das Modell es normal findet)"
 	}
