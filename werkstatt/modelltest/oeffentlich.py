@@ -3,10 +3,13 @@
 likes (werkstatt modelltest --modus agent): `python3 pruefe.py`. It knows only
 the public part (aufgabe.json beside it): a few visible test cases, the shape
 an answer must have, a game as a person sees it (blick.mjs: the game's core,
-three screenshots in the folder). The scoring cases and the rubric are
-not in the folder. Every call is noted in .pruefungen.jsonl (time, green or red)
-so the result can say whether the model found a failure and fixed it."""
-import json, os, re, sqlite3, subprocess, sys, time
+three screenshots in the folder, what the game told in its console as
+log.txt). The scoring cases and the rubric are not in the folder. Every call
+is noted in .pruefungen.jsonl (time, green or red; for a game its core, its
+log's verdict and when erwartung.md and spiel.html were written) so the result
+can say whether the model found a failure and fixed it, and whether it wrote
+its expectations before it built."""
+import hashlib, json, os, re, sqlite3, subprocess, sys, time
 from pathlib import Path
 
 HIER = Path(__file__).resolve().parent
@@ -115,7 +118,65 @@ def spiel(a):
         return False, f"Der Browser lief nicht zu Ende: {e}"
     if not got.get("ok"):
         return False, f"Der Browser konnte die Seite nicht prüfen: {got.get('error') or (p.stderr or p.stdout).strip()[-800:]}"
+    NOTIZ.update(kern=got.get("kern") or {}, protokoll=(got.get("protokoll") or {}).get("urteil") or {})
     return bericht(art, got)
+
+
+NOTIZ: dict = {}    # what a game's check adds to its line in .pruefungen.jsonl
+
+
+def datei_stand(name: str) -> dict:
+    """a file of the folder as the check saw it: there, when written, its hash (erwartung.md is the model's thesis: it is
+    written before the game and stays as it was)"""
+    f = ORDNER / name
+    try:
+        st = os.lstat(f)
+        return {"da": True, "mtime": st.st_mtime, "sha": hashlib.sha256(f.read_bytes()).hexdigest()[:16]}
+    except OSError:
+        return {"da": False}
+
+
+def punkte_in(text: str) -> list[str]:
+    """the items of a markdown list: lines that start with -, *, • or a number"""
+    return [z for z in text.splitlines() if re.match(r"\s*(?:[-*•]|\d+[.)])\s+\S", z)]
+
+
+def erzaehlt(got: dict) -> list[str]:
+    """what the game told in its console ([spiel] lines), in words: the log's verdicts, the events, the first and the last
+    state, warnings and errors; the whole log is log.txt"""
+    pr = got.get("protokoll") or {}
+    if not pr:
+        return []
+    lines = ["Was das Spiel erzählt (console.debug('[spiel]', …), über den ganzen Lauf, "
+             f"{pr.get('dauer_s')} s Spielzeit; das ganze Protokoll steht in log.txt):"]
+    mess = {"[spiel]-Zeilen als JSON": f"{pr['spiel']} Zeilen, davon {pr['ungueltig']} kein JSON-Objekt mit „ereignis“"
+            + "".join(f"\n       {b}" for b in pr.get("ungueltig_beispiele") or []),
+            "ein Zustand mindestens jede Sekunde": f"{pr['zustand']} Zeilen „zustand“, die erste nach {pr['erster_zustand_s']} s, "
+            f"die längste Pause {pr['luecke_s']} s" if pr["zustand"] else "keine Zeile mit \"ereignis\": \"zustand\"",
+            "der Zustand ändert sich und sagt mehr als eine Zahl": f"{pr['felder']} Werte im letzten Zustand, "
+            + ("anders als im ersten" if pr["aendert"] else "gleich wie im ersten"),
+            "Ereignisse einzeln erzählt": ", ".join(f"{k} {v}×" for k, v in pr["ereignisse"].items()) or "keine"}
+    for name, ok in (pr.get("urteil") or {}).items():
+        lines.append(f"{ja(ok)}{name}\n       {mess.get(name, '')}")
+    if pr.get("erster"):
+        lines.append(f"Erster Zustand: {pr['erster'][:300]}")
+        lines.append(f"Letzter Zustand: {pr['letzter'][:300]}")
+    lines.append(f"Warnungen in der Konsole: {pr['warnungen']}, Fehler: {pr['fehler']}")
+    return lines
+
+
+def schleife() -> list[str]:
+    """where the model stands in its loop: its thesis (erwartung.md) and its evaluation (auswertung.md)"""
+    e, a = ORDNER / "erwartung.md", ORDNER / "auswertung.md"
+    n = len(punkte_in(e.read_text(errors="replace"))) if e.is_file() else 0
+    out = [f"{ja(3 <= n <= 6)}erwartung.md: " + (f"{n} Erwartungen" if e.is_file() else
+                                                  "fehlt — schreib deine 3 bis 6 Erwartungen, bevor du weiterbaust")]
+    if not a.is_file():
+        out.append("Noch keine auswertung.md: vergleiche jede Erwartung mit log.txt und den Bildern, dann entscheide.")
+    else:
+        m = re.findall(r"Entscheidung\s*:\s*\**\s*(fertig|nachbessern)", a.read_text(errors="replace"), re.I)
+        out.append("auswertung.md: " + (f"Entscheidung {m[-1].lower()}" if m else "ohne Zeile „Entscheidung: fertig“ oder „… nachbessern“"))
+    return out
 
 
 def ja(ok) -> str:
@@ -158,15 +219,21 @@ def bericht(art: str, got: dict) -> tuple[bool, str]:
         lines.append("Zu lesen nach 5 s: " + " | ".join(t for t in (text.get("seite", "")[:300], text.get("gemalt", "")[:300]) if t))
     bilder = [Path(b).name for b in (got.get("bilder") or {}).values() if b]
     lines.append("Bildschirmfotos (390 × 844, wie ein Handy): " + ", ".join(bilder) + ". Sieh sie dir an: so sieht es beim Menschen aus.")
-    lines.append("Hinweis: bewertet wird mehr, als hier steht, und ein Richter sieht dieselben drei Bilder.")
+    lines += erzaehlt(got) + schleife()
+    lines.append("Hinweis: bewertet wird mehr, als hier steht, und ein Richter sieht dieselben drei Bilder, deine Erwartung, "
+                 "deine Auswertung und das Protokoll.")
     return ok, "\n".join(lines)
 
 
 def main() -> int:
     a = json.loads((HIER / "aufgabe.json").read_text())
     ok, text_ = {"code": code, "zahl": zahl, "json": json_form, "units": units, "sql": sql, "text": text, "spiel": spiel}[a["pruefung"]](a)
+    zeile = {"zeit": time.time(), "gruen": ok}
+    if a["pruefung"] == "spiel":
+        zeile.update(NOTIZ, erwartung=datei_stand("erwartung.md"), spiel=datei_stand("spiel.html"),
+                     auswertung=datei_stand("auswertung.md"))
     with open(ORDNER / ".pruefungen.jsonl", "a") as log:
-        log.write(json.dumps({"zeit": time.time(), "gruen": ok}) + "\n")
+        log.write(json.dumps(zeile, ensure_ascii=False) + "\n")
     print(("GRÜN\n" if ok else "ROT\n") + text_)
     return 0 if ok else 1
 

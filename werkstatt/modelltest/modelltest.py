@@ -318,6 +318,9 @@ def mit_antworten(erg: dict) -> dict:
         for feld in ("antwort", "antwort_erste"):
             if (text := antwort_lesen(t.get(feld))) is not None:
                 t[feld + "_text"] = text
+        for n in ("erwartung", "auswertung"):   # a game's thesis and evaluation (owner 2026-12-10)
+            if (text := antwort_lesen((t.get("protokoll") or {}).get(n))) is not None:
+                t[n + "_text"] = text
         if isinstance(t.get("antwort"), str) and (bild := antwort_lesen(re.sub(r"\.\w+$", ".png", t["antwort"]), True)):
             t["antwort_bild"] = bild
         aufg.append(t)
@@ -615,6 +618,9 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
                     else:
                         rec, text = agent.aufgabe(brett, a, k, stamm, say=say, sleep=sleep)
                     gedanken = ""
+                    for n, t in (rec.pop("protokoll_texte", None) or {}).items():   # a game's thesis and evaluation
+                        (antworten / f"{stamm}.{n}.md").write_text(t)
+                        rec.setdefault("protokoll", {})[n] = f"antworten/{lid}/{stamm}.{n}.md"
                     if "erste_text" in rec:   # the fast model's answer before the hop (scored on its own)
                         (antworten / f"{stamm}.erste.md").write_text(rec.pop("erste_text"))
                         rec["antwort_erste"] = f"antworten/{lid}/{stamm}.erste.md"
@@ -893,7 +899,8 @@ def bewerten(erg: dict, say=print, ton: bool | None = None):
         pfad = ablage() / t["antwort"]
         say(f"  bewertet {t['suite']}/{t['id']} ({art_name(a)}) …")
         try:
-            t["bewertung"] = pruefen.pruefen(a, pfad.read_text(), ablage=pfad.parent, namen=namen, stamm=pfad.stem)
+            t["bewertung"] = pruefen.pruefen(a, pfad.read_text(), ablage=pfad.parent, namen=namen, stamm=pfad.stem,
+                                             protokoll=protokoll(t, a))
         except Exception as e:   # a fault of the scoring is this task's „offen“, never the end of the run's scoring
             t["bewertung"] = pruefen.bewertung(None, pruefen.MASCHINE, grund=f"nicht bewertet: Fehler beim Bewerten ({type(e).__name__}: {e})"[:400])
             say(f"    {t['bewertung']['details']['grund']}")
@@ -904,6 +911,18 @@ def bewerten(erg: dict, say=print, ton: bool | None = None):
     erg["bewertet"] = {"pruefer": pruefer_version(), "datum": datetime.now().astimezone().isoformat(timespec="seconds")}
     if (grund := spielhalle.lauf(erg, ablage())) and grund != spielhalle.KEINE:   # each scored game to the Spielhalle
         say(f"  Spielhalle: {grund}")
+
+
+def protokoll(t: dict, a: dict) -> dict | None:
+    """a game worked as a card: its loop as the card left it (agent.protokoll_lesen) with erwartung.md and auswertung.md
+    read back from antworten/; {} for a card without any (a run before the loop was asked for: it loses the protocol
+    share, nothing more); None for a game asked in one request (--modus einmal), which was never asked for it"""
+    if a["art"] != "spiel" or not t.get("ordner"):
+        return None
+    p = dict(t.get("protokoll") or {})
+    for n in ("erwartung", "auswertung"):
+        p[n] = antwort_lesen(p.get(n)) if isinstance(p.get(n), str) else None
+    return p
 
 
 def art_name(a: dict) -> str:
@@ -1121,7 +1140,8 @@ ERKLAERUNG = ("Punkte: je Aufgabe 0 bis 1, gemittelt über die Proben (Temperatu
               "± ist die Standardabweichung der Summen je Probe, in der Tabelle je Aufgabe steht Mittel (kleinster–größter Wert). „Maschine“ ist automatisch geprüft (Code mit Tests, Zahlen, JSON, Units, SQL, "
               "Spiel im Browser), „Richter“ blind nach Rubrik von Claude Code bewertet (das Modell als „Modell A“); ein Spiel der Suite "
               "spiele zählt halb in jeder Spalte (halb Maschine, halb Richter, der dazu die Bildschirmfotos sieht; fehlt der Kern des "
-              "Spiels, höchstens 0,1). "
+              "Spiels, höchstens 0,1). Ein Spiel als Karte zählt seine Schleife zu einem Zehntel (Erwartung vorher, das Protokoll des "
+              "Spiels, eine ehrliche Auswertung; Läufe ohne sie verlieren nur dieses Zehntel). "
               "„Fehler“ sind Anfragen, die keine Antwort brachten (zählen nicht als falsch, der Lauf ist dann unvollständig); "
               "„offen“ sind Antworten, die nicht bewertet werden konnten (eine Karte, die ohne ihre Datei endete, zählt 0 mit dem Grund). Modus „agent“: jede Aufgabe als Karte für den "
               "Hermes-Arbeiter der Werkstatt (Werkzeuge, eigene Prüfung, Budget Züge und Zeit); „Züge Ø“ sind seine Anfragen an "

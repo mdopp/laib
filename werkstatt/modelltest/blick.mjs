@@ -21,8 +21,14 @@
 // - voxel: the world is in sight (many coloured cubes, at least two colours: several sides), it runs by
 //   itself (the picture changes), and the HUD's numbers change (the page's text or the text it draws).
 // - asteroid: it leaves its start screen and moves by itself.
+//
+// What the game tells (the owner, 2026-12-10: „das fertige Programm soll sagen, was es gerade macht“): the task
+// asks every game to log its state in one fixed way, `console.debug('[spiel]', JSON.stringify({t, ereignis, …}))`,
+// a state line („ereignis": "zustand") at least once a second and one line per notable event. zaehler() keeps
+// the page's console with the fake clock's time; erzaehlt() sums it up, protokollUrteil() judges it, and
+// protokollText() is the whole log (log.txt), for the card's own check and the scoring alike.
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const B = process.env.MODELLTEST_BROWSER || "/opt/werkstatt/browser";
@@ -108,6 +114,44 @@ export function zaehler() {
       g.push({ t: Date.now(), s: String(t).slice(0, 80) });
       if (g.length > 300) g.splice(0, g.length - 300);
       return orig.call(this, t, ...rest);
+    };
+  }
+  // the console with the fake clock's time: every line kept for log.txt (the first 300, then the latest 2000), the
+  // „[spiel]“ lines parsed and counted here (a game may log 60 a second: the counts must not depend on what is kept)
+  const k = window.__konsole = { start: Date.now(), n: 0, erste: [], letzte: [], weg: 0, spiel: 0, zustand: 0, ungueltig: 0,
+    ungueltig_bsp: [], ereignisse: {}, ersterZustand: null, letzterZustand: null, zustandZeit: null, luecke: 0, warn: 0, error: 0 };
+  const text = (x) => { if (typeof x === "string") return x; try { return JSON.stringify(x); } catch { return String(x); } };
+  for (const typ of ["debug", "log", "info", "warn", "error"]) {
+    const orig = console[typ];
+    console[typ] = function (...a) {
+      try {
+        const t = Date.now(), zeile = a.map(text).join(" ").slice(0, 800);
+        k.n++;
+        if (typ === "warn" || typ === "error") k[typ]++;
+        if (k.erste.length < 300) k.erste.push({ t, typ, s: zeile });
+        else { k.letzte.push({ t, typ, s: zeile }); if (k.letzte.length > 2400) { k.letzte.splice(0, 400); k.weg += 400; } }
+        const m = /^\s*\[spiel\]\s*/.exec(zeile);
+        if (m) {
+          k.spiel++;
+          let o = null;
+          try { o = JSON.parse(zeile.slice(m[0].length)); } catch { o = null; }
+          if (!o || typeof o !== "object" || Array.isArray(o) || typeof o.ereignis !== "string") {
+            k.ungueltig++;
+            if (k.ungueltig_bsp.length < 3) k.ungueltig_bsp.push(zeile.slice(0, 160));
+          } else if (o.ereignis === "zustand") {
+            k.zustand++;
+            const ohneZeit = { ...o }; delete ohneZeit.t;
+            const s = JSON.stringify(ohneZeit).slice(0, 400);
+            if (k.ersterZustand === null) k.ersterZustand = { t, s }; else k.luecke = Math.max(k.luecke, t - k.zustandZeit);
+            k.letzterZustand = { t, s, felder: Object.keys(ohneZeit).length - 1 };
+            k.zustandZeit = t;
+          } else {
+            const e = o.ereignis.slice(0, 40);
+            k.ereignisse[e] = (k.ereignisse[e] || 0) + 1;
+          }
+        }
+      } catch { /* the count never breaks the page */ }
+      return orig.apply(this, a);
     };
   }
   // ./agent through fetch: how many, and how many of one faction were open at once (from the call until its
@@ -321,6 +365,52 @@ export async function foto(page, ordner, name) {
   return pfad;
 }
 
+// --- what the game tells: its console --------------------------------------------------------------------
+
+export async function konsole(page) {
+  return page.evaluate(() => ({ ...window.__konsole, ende: Date.now() }));
+}
+
+// the „[spiel]“ log summed up: lines, state lines and how far apart (the longest gap between two, and from the last
+// to the end), the events counted by name, the first and the last state, warnings and errors
+export function erzaehlt(k) {
+  const luecke = k.zustandZeit === null ? null : Math.max(k.luecke, k.ende - k.zustandZeit) / 1000;
+  return {
+    dauer_s: +((k.ende - k.start) / 1000).toFixed(1), zeilen: k.n, spiel: k.spiel, zustand: k.zustand, ungueltig: k.ungueltig,
+    ungueltig_beispiele: k.ungueltig_bsp, ereignisse: k.ereignisse,
+    erster_zustand_s: k.ersterZustand ? +((k.ersterZustand.t - k.start) / 1000).toFixed(1) : null,
+    luecke_s: luecke === null ? null : +luecke.toFixed(2),
+    erster: k.ersterZustand ? k.ersterZustand.s : null, letzter: k.letzterZustand ? k.letzterZustand.s : null,
+    felder: k.letzterZustand ? k.letzterZustand.felder : 0,
+    aendert: !!(k.ersterZustand && k.letzterZustand && k.ersterZustand.s !== k.letzterZustand.s),
+    warnungen: k.warn, fehler: k.error,
+  };
+}
+
+// the log's verdicts, one place for the card's check and the scoring: there, a state at least every 1.5 s (a
+// second as the task asks, with the fake clock's steps) from the first 3 s on, the state changes and says two
+// things or more, and events are told one by one
+export function protokollUrteil(p) {
+  return {
+    "[spiel]-Zeilen als JSON": p.spiel > 0 && p.ungueltig <= p.spiel * 0.1,
+    "ein Zustand mindestens jede Sekunde": p.zustand > 0 && p.erster_zustand_s !== null && p.erster_zustand_s <= 3 && p.luecke_s <= 1.5,
+    "der Zustand ändert sich und sagt mehr als eine Zahl": p.aendert && p.felder >= 2,
+    "Ereignisse einzeln erzählt": Object.keys(p.ereignisse).length > 0,
+  };
+}
+
+// the whole log as text, one line each: seconds since the load, the kind, what the page wrote
+export function protokollText(k) {
+  const zeile = (e) => `${((e.t - k.start) / 1000).toFixed(3).padStart(8)} ${e.typ.padEnd(5)} ${e.s}`;
+  return [...k.erste.map(zeile), ...(k.weg ? [`… ${k.weg} Zeilen ausgelassen …`] : []), ...k.letzte.map(zeile)].join("\n") + "\n";
+}
+
+export async function protokoll(page, ordner) {
+  const k = await konsole(page), p = erzaehlt(k);
+  if (ordner) writeFileSync(`${ordner}/log.txt`, protokollText(k));
+  return { ...p, urteil: protokollUrteil(p) };
+}
+
 // --- the core of each game ----------------------------------------------------------------------------------
 
 // the ball: frames every half second for 3 s, untouched; moving is a change in most of them, wandering is the
@@ -461,6 +551,7 @@ async function oeffentlich(o, browser, dek) {
     Object.assign(out, { text: start, bilder });
   }
   out.kern = kern;
+  out.protokoll = await protokoll(page, o.ordner);
   out.errors = [...new Set(errors)].slice(0, 8);
   return out;
 }

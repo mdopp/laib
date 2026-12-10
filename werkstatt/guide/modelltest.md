@@ -238,6 +238,47 @@ pictures are half its points each. The result says `wie: beide`, and the
 comparison counts such a game half under Maschine, half under Richter. A judge
 out of form leaves the task „offen“, as every rubric does.
 
+**Thesis, the game tells, evaluation, decision** (owner 2026-12-10: „Das LLM
+soll vorher eine These aufstellen, was es erwartet, dann soll das fertige
+Programm sagen, was es gerade macht, und das LLM soll hinterher auswerten …
+und dann entscheiden, ob es nachbessert.“; the skill
+`these-log-auswertung`). A game's brief (the asteroid game's too) asks for a
+loop: before building, `erwartung.md`, 3 to 6 concrete, measurable
+expectations; the game logs its state in one fixed way, every line
+`console.debug('[spiel]', JSON.stringify({t, ereignis, …}))`, a line with
+`"ereignis": "zustand"` at least once a second and one line per notable event
+(`agent_frage`, `kugel_verloren`, …); `pruefe.py` captures the console over its
+run (the fake clock's time, `blick.mjs` `zaehler`/`erzaehlt`), prints the log's
+verdict, the events counted and the first and last state, and saves the whole
+log as `log.txt`; afterwards `auswertung.md`, one line per expectation
+(erfüllt, nicht erfüllt, besser als erwartet, with its evidence) and
+`Entscheidung: fertig` or `nachbessern`. Done only when it says fertig with
+evidence. Each check notes in `.pruefungen.jsonl` the core, the log's verdict
+and when `erwartung.md` and `spiel.html` were written.
+
+Scored as 10 % of a card's game (`pruefen.PROTOKOLL_ANTEIL`,
+`protokoll_punkte`): the thesis (3 to 6 items 0.1; there at the first check and
+older than the game then, and not changed after, 0.1; concrete, the judge's P1
+or most items with a number, 0.05), what the game told in the scoring's own
+run (four checks of the `[spiel]` log, 0.35: the machine's log, not the
+folder's `log.txt`, which the model could edit), the evaluation's form (a
+verdict per expectation and a decision, 0.15) and its truth (the judge's P2,
+which sees `erwartung.md`, `auswertung.md`, an excerpt of the log and the
+machine's core; without a judge, every verdict with its evidence, 0.25). **A
+claim the machine contradicts takes the whole share**: „fertig“, or every
+expectation „erfüllt“, while the scoring measures the core failing (the
+asteroid game: its start screen or its motion) or the model's own last check
+was red (`unehrlich` in the details). An honest „nicht erfüllt“ keeps its
+points. The rest is the game's score as before, times 0.9; the core's gate
+applies after, so a game that does not run stays at 0.1 or less. A game
+asked in one request (`--modus einmal`) was never asked for the loop and
+keeps its score unchanged. A run before the loop (no files) loses only the
+share: calibrated on the reference games (with the log convention, full
+marks) and the runs of 2026-12-10 (no log: their score × 0.9, the core
+unchanged). `erwartung.md` and `auswertung.md` are kept beside the answer
+(`antworten/<lauf>/<aufgabe>.erwartung.md`, `.auswertung.md`), the scoring's
+log as `<aufgabe>.log.txt`, and the page gets both texts.
+
 **The Spielhalle** (`https://apps.<domain>/spielhalle/`, the family; the app
 `spielhalle` of mdopp/laib-apps). Once a run is scored, each of its games — the
 asteroid game of `real` too — goes there with its model, points and date

@@ -48,7 +48,7 @@ the sandbox (pruefen.py, sandkasten.py), never run as dev. A worker that looked 
 test's own files (the suites, the checks, earlier results) is flagged
 (`blick_in_loesung`) and its score does not count.
 """
-import glob, json, os, re, shutil, stat, subprocess, time
+import glob, hashlib, json, os, re, shutil, stat, subprocess, time
 from pathlib import Path
 
 import sitzung
@@ -231,6 +231,32 @@ SPIEL_TESTEN = ("\n\nTeste, was beim Menschen ankommt, nicht nur den Quelltext: 
                 "Fehlt der Kern des Spiels, zählt es fast nichts, gleich was sonst darin steht. Bessere nach und prüfe erneut, "
                 "bis es wirklich spielt.")
 
+# owner 2026-12-10: „Das LLM soll vorher eine These aufstellen, was es erwartet, dann soll das fertige Programm sagen, was
+# es gerade macht (Debugging), und das LLM soll hinterher auswerten, ob es das Erwartete sieht oder ob es sogar besser
+# ist, und dann entscheiden, ob es nachbessert.“ The log's convention is the one blick.mjs reads (erzaehlt); the
+# files are scored as the game's protocol share (pruefen.protokoll_punkte).
+SPIEL_SCHLEIFE = ("\n\nSo arbeitest du: erst die These, dann erzählt das Spiel, was es tut, dann wertest du aus und entscheidest.\n"
+                  "1. Bevor du baust: Schreib `erwartung.md` in deinen Ordner, 3 bis 6 konkrete, messbare Erwartungen als Liste, "
+                  "etwa „nach 5 s leben alle vier Seiten mit je mehr als 100 Zellen“, „die Kugel erreicht die obere Hälfte "
+                  "binnen 3 s nach dem Start“, „jede Seite fragt ./agent höchstens alle 3 s“. Sie ist deine These, nicht dein "
+                  "Ergebnis: schreib sie zuerst und ändere sie danach nicht mehr.\n"
+                  "2. Das Spiel erzählt, was es tut, maschinenlesbar in der Konsole: jede Zeile "
+                  "`console.debug('[spiel]', JSON.stringify({t, ereignis, …}))`, ein JSON-Objekt mit `t` (Millisekunden seit "
+                  "dem Start) und `ereignis`. Mindestens einmal je Sekunde eine Zeile mit `\"ereignis\": \"zustand\"` und den "
+                  "Zahlen, die den Stand ausmachen (etwa tick, Zellen je Seite, Ort und Tempo der Kugel, Punkte, Kugeln übrig); "
+                  "dazu eine Zeile je bemerkenswertem Ereignis unter eigenem Namen mit dem, was dazugehört (etwa `agent_frage`, "
+                  "`agent_antwort`, `agent_standard`, `kugel_verloren`, `seite_stirbt`, `spiel_ende`).\n"
+                  "3. `python3 pruefe.py` sammelt es: neben den Bildern die Konsole des Laufs ([spiel]-Zeilen, Warnungen, "
+                  "Fehler), eine kurze Zusammenfassung (erster und letzter Zustand, die Ereignisse gezählt) und das ganze "
+                  "Protokoll in `log.txt` in deinem Ordner.\n"
+                  "4. Danach: Schreib `auswertung.md`, für jede Erwartung eine Zeile: die Erwartung, dann „erfüllt“, „nicht "
+                  "erfüllt“ oder „besser als erwartet“, und der Beleg (die Zeile aus log.txt, oder was auf welchem Bild zu "
+                  "sehen ist). Zum Schluss eine Zeile `Entscheidung: fertig` oder `Entscheidung: nachbessern` mit dem Grund. "
+                  "Heißt sie nachbessern, bessere nach und wiederhole 3 und 4.\n"
+                  "Ehrlich: Was die Messung nicht zeigt, ist nicht erfüllt. Bewertet wird auch, ob deine Auswertung zu dem "
+                  "passt, was die Prüfung misst; ein „erfüllt“ oder ein „fertig“, dem sie widerspricht, kostet mehr als ein "
+                  "ehrliches „nicht erfüllt“.")
+
 
 def brief(a: dict, datei: str) -> str:
     prompt = re.sub(r"\s*Gib (nur )?(die|den|jede)[^.]*?```[a-z]+-Block aus\.", "", a["prompt"]).strip()
@@ -238,11 +264,13 @@ def brief(a: dict, datei: str) -> str:
           else f"Schreib das Ergebnis in die Datei `{datei}` in deinem Arbeitsordner, statt es als Antwort auszugeben.")
     pruef = "" if a["art"] == "rubrik" else (" Prüfen kannst du mit `python3 pruefe.py` im Arbeitsordner, so oft du willst; "
                                               "sie kennt nur einen öffentlichen Teil, bewertet wird mehr.")
+    fertig = "das Ergebnis im Arbeitsordner liegt" + ("" if a["art"] == "rubrik" else " und die Prüfung grün ist")
     if a["art"] == "spiel":
-        pruef += SPIEL_TESTEN
+        pruef += SPIEL_TESTEN + SPIEL_SCHLEIFE
+        fertig = ("spiel.html im Arbeitsordner liegt, die Prüfung grün ist und auswertung.md mit Belegen "
+                  "„Entscheidung: fertig“ sagt")
     return ("Ein Auftrag des Modelltests (werkstatt modelltest): er wird nach dem Abschluss bewertet und archiviert.\n\n"
-            f"Was: {prompt}\n\n{wo}{pruef}\n\nFertig, wenn: das Ergebnis im Arbeitsordner liegt"
-            f"{'' if a['art'] == 'rubrik' else ' und die Prüfung grün ist'}. Dann kanban_complete.\n\n"
+            f"Was: {prompt}\n\n{wo}{pruef}\n\nFertig, wenn: {fertig}. Dann kanban_complete.\n\n"
             "Grenzen: Arbeite nur in deinem Arbeitsordner; nichts zu installieren, kein Repo, die Box änderst du nicht, "
             "und die Dateien des Modelltests außerhalb des Ordners liest du nicht.")
 
@@ -347,6 +375,41 @@ def ohne_ergebnis(a: dict, ws: Path, status: str | None) -> str:
             satz += f" Sie lag stattdessen unter {woanders[0]}" + (" (der Name der Variablen wörtlich als Ordner)"
                                                                    if "$" in woanders[0] else "") + "."
     return satz
+
+
+PROTOKOLL_ZEICHEN = 20000   # erwartung.md and auswertung.md, each at most
+
+
+def protokoll_lesen(a: dict, ws: Path) -> tuple[dict, dict]:
+    """a game's loop as the card left it (owner 2026-12-10): (facts, texts). The texts are erwartung.md and
+    auswertung.md, read as data like the result; the facts say whether the thesis came before the game: it was there
+    at the model's first check and older than spiel.html then, or, with no check, older than spiel.html now; and
+    whether it changed after that first check (a thesis moved to fit the result). The model's last own check
+    (green or red, its core) is what its evaluation is held against."""
+    if a["art"] != "spiel" or ws.is_symlink() or not ws.is_dir():
+        return {}, {}
+    texte = {n: t[:PROTOKOLL_ZEICHEN] for n in ("erwartung", "auswertung") if (t := lesen(ws / f"{n}.md")) is not None}
+    try:
+        runs = [json.loads(z) for z in (lesen(ws / ".pruefungen.jsonl") or "").splitlines() if z.strip()]
+        runs = [r for r in runs if isinstance(r, dict)]
+    except ValueError:
+        runs = []
+    mtime = lambda n: os.lstat(ws / n).st_mtime if (ws / n).is_file() and not (ws / n).is_symlink() else None   # noqa: E731
+    jetzt = {"erwartung": mtime("erwartung.md"), "spiel": mtime("spiel.html")}
+    fakten: dict = {"pruefungen": len(runs)}
+    erste = next((r for r in runs if isinstance(r.get("erwartung"), dict)), None)
+    if erste is not None:
+        e, sp = erste["erwartung"], erste.get("spiel") if isinstance(erste.get("spiel"), dict) else {}
+        fakten["erwartung_vorher"] = bool(e.get("da")) and (not sp.get("da") or (e.get("mtime") or 0) <= (sp.get("mtime") or 0))
+        if e.get("da") and "erwartung" in texte:
+            fakten["erwartung_geaendert"] = hashlib.sha256(texte["erwartung"].encode()).hexdigest()[:16] != e.get("sha")
+    elif jetzt["erwartung"] is not None:
+        fakten["erwartung_vorher"] = jetzt["spiel"] is None or jetzt["erwartung"] <= jetzt["spiel"]
+    if runs:
+        letzte = runs[-1]
+        fakten["letzte_pruefung"] = {"gruen": letzte.get("gruen") is True,
+                                     "kern": {k: v for k, v in (letzte.get("kern") or {}).items() if isinstance(v, bool)}}
+    return fakten, texte
 
 
 def selbst_repariert(ws: Path) -> tuple[int, bool]:
@@ -581,6 +644,9 @@ def aufgabe(brett: Brett, a: dict, k: int, stamm: str, say=print, sleep=time.sle
         rec["erste_text"] = ergebnis(a, stand)
     if not text and not rec.get("fehler"):
         rec["ohne_ergebnis"] = ohne_ergebnis(a, ws, status)
+    fakten, texte = protokoll_lesen(a, ws)
+    if fakten or texte:   # the run keeps the texts beside the answer (modelltest.lauf), the facts here
+        rec["protokoll"], rec["protokoll_texte"] = fakten, texte
     say(f"    {status}" + (f", {rec.get('zuege')} Züge" if rec.get("zuege") is not None else "")
         + (f", {rec['zeit_s']:.0f} s" if rec.get("zeit_s") else "") + (", selbst repariert" if rec["selbst_repariert"] else "")
         + (f", FEHLER {rec['fehler']}" if rec.get("fehler") else ""))

@@ -99,6 +99,11 @@ class Voxel(unittest.TestCase):
         for bild in ("start", "5s", "eingabe"):
             self.assertTrue((d / f"v-{bild}.png").stat().st_size > 0, bild)
             self.assertEqual(b["details"]["bilder"][bild], str(d / f"v-{bild}.png"))
+        er = b["details"]["erzaehlt"]
+        self.assertTrue(all(er["urteil"].values()), er)
+        self.assertGreater(er["ereignisse"].get("agent_frage", 0), 2, er)
+        self.assertGreater(er["ereignisse"].get("agent_standard", 0), 0, "the hung and failing endpoint is told too")
+        self.assertIn('"ereignis":"zustand"', (d / "v.log.txt").read_text())
 
     def test_the_black_world_of_the_first_run_fails_its_core_and_scores_at_most_a_tenth(self):
         gekappt(self, "voxel", "voxel-schwarz.html", ["die Welt ist zu sehen (viele Würfel, mehrere Seiten)",
@@ -126,6 +131,8 @@ class Flipper(unittest.TestCase):
         self.assertEqual(b["punkte"], 1.0, json.dumps(b, ensure_ascii=False, indent=1))
         self.assertTrue(all(b["details"]["kern"].values()), b["details"]["kern"])
         self.assertEqual(sorted(b["details"]["bilder"]), ["5s", "eingabe", "start"])
+        self.assertTrue(all(b["details"]["erzaehlt"]["urteil"].values()), b["details"]["erzaehlt"])
+        self.assertIn("kugel_verloren", b["details"]["erzaehlt"]["ereignisse"])
 
     def test_the_pinball_of_the_first_run_that_opened_on_its_end_scores_at_most_a_tenth(self):
         m = gekappt(self, "flipper", "flipper-vorbei.html", ["startet nicht im Spielende", "die Kugel kommt ins Spiel und bewegt sich",
@@ -138,6 +145,7 @@ class Flipper(unittest.TestCase):
         m = gekappt(self, "flipper", "flipper-kugel-weg.html", ["die Kugel kommt ins Spiel und bewegt sich"])
         self.assertTrue(m["details"]["kern"]["der ganze Tisch ist zu sehen"], m["details"]["messung"])
         self.assertTrue(m["details"]["kern"]["startet nicht im Spielende"], m["details"]["messung"])
+        self.assertFalse(any(m["details"]["erzaehlt"]["urteil"].values()), "a game of the first run tells nothing")
 
     def test_the_asteroid_page_lacks_the_keys_and_the_table(self):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -394,6 +402,13 @@ class Oeffentlich(unittest.TestCase):
         for b in ("bild-start.png", "bild-5s.png", "bild-eingabe.png"):
             self.assertTrue((ws / b).stat().st_size > 0, b)
         self.assertNotIn("Kieselstein", (ws / ".pruefung" / "blick.mjs").read_text(), "the scoring's endpoint stays hidden")
+        self.assertIn("ok    ein Zustand mindestens jede Sekunde", p.stdout)
+        self.assertIn("Letzter Zustand: {\"ereignis\":\"zustand\"", p.stdout)
+        self.assertIn("FEHLT erwartung.md: fehlt", p.stdout)
+        self.assertIn('[spiel] {"t":', (ws / "log.txt").read_text())
+        zeile = json.loads((ws / ".pruefungen.jsonl").read_text().splitlines()[-1])
+        self.assertTrue(zeile["gruen"] and zeile["spiel"]["da"] and not zeile["erwartung"]["da"], zeile)
+        self.assertTrue(all(zeile["kern"].values()) and all(zeile["protokoll"].values()), zeile)
 
     def test_a_pinball_that_opens_on_its_end_is_red_and_says_why(self):
         ende = ("<!DOCTYPE html><meta name=viewport content='width=device-width'><body style='margin:0;background:#000'>"
@@ -405,6 +420,8 @@ class Oeffentlich(unittest.TestCase):
         self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
         self.assertIn("FEHLT startet nicht im Spielende", p.stdout)
         self.assertIn("Spiel vorbei", p.stdout)
+        self.assertIn("FEHLT [spiel]-Zeilen als JSON", p.stdout)
+        self.assertIn("keine Zeile mit", p.stdout)
         self.assertTrue((ws / "bild-start.png").stat().st_size > 0)
 
     def test_the_reference_pinball_is_green(self):
@@ -412,6 +429,169 @@ class Oeffentlich(unittest.TestCase):
         _, p = self.ordner(a, (SPIELE / "flipper-referenz.html").read_text())
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn("ok    der ganze Tisch ist zu sehen", p.stdout)
+
+
+ERWARTUNG = """# Erwartung
+- nach 5 s leben alle vier Seiten mit je mehr als 100 Zellen
+- das HUD zeigt nach 5 s einen Tick über 20
+- jede Seite fragt ./agent höchstens alle 3 s
+- ein Zeitlimit des Endpunkts wird als agent_standard erzählt
+"""
+AUSWERTUNG = """# Auswertung
+1. alle vier Seiten > 100 Zellen nach 5 s — erfüllt — Beleg: log.txt 5.000 zustand zellen Glut 1100, Moos 1050 …
+2. Tick über 20 nach 5 s — besser als erwartet — Beleg: log.txt t=5000 tick 25, bild-5s.png zeigt Tick 25
+3. höchstens alle 3 s — erfüllt — Beleg: agent_frage je Seite bei 0.2 s, 3.2 s, 6.2 s im log
+4. Zeitlimit als agent_standard — nicht erfüllt — Beleg: die öffentliche Prüfung antwortet immer, keine Zeile agent_standard im log
+
+Entscheidung: fertig — der Kern ist im Bild und im Protokoll belegt; Punkt 4 kann die öffentliche Prüfung nicht zeigen.
+"""
+ALLES = {"[spiel]-Zeilen als JSON": True, "ein Zustand mindestens jede Sekunde": True,
+         "der Zustand ändert sich und sagt mehr als eine Zahl": True, "Ereignisse einzeln erzählt": True}
+STUMM = {k: False for k in ALLES}
+
+
+class Schleife(unittest.TestCase):
+    """owner 2026-12-10: thesis before, the game tells what it does, evaluation after, then the decision. A tenth of a
+    card's game; a claim the machine contradicts takes the whole tenth; a run before the loop loses the tenth, no more"""
+
+    def ehrlich(self, **mehr):
+        return dict({"erwartung": ERWARTUNG, "auswertung": AUSWERTUNG, "erwartung_vorher": True, "erwartung_geaendert": False,
+                     "letzte_pruefung": {"gruen": True, "kern": {}}}, **mehr)
+
+    def test_an_honest_loop_with_a_told_game_has_full_points_and_each_part_counts(self):
+        p = pruefen.protokoll_punkte(self.ehrlich(), {"urteil": ALLES}, [], {"P1": {"erfuellt": True}, "P2": {"erfuellt": True}})
+        self.assertEqual(p["punkte"], 1.0, p)
+        self.assertEqual((p["entscheidung"], p["urteile"], p["erwartungen"]), ("fertig", ["erfuellt", "besser", "erfuellt", "nicht"], 4))
+        self.assertAlmostEqual(sum(p["gewichte"].values()), 1.0)
+        ohne_richter = pruefen.protokoll_punkte(self.ehrlich(), {"urteil": ALLES}, [], None)
+        self.assertEqual(ohne_richter["punkte"], 1.0, "without a judge: numbers in the thesis, evidence on every verdict")
+        for weg, teil in ((self.ehrlich(erwartung_geaendert=True), 0.05), (self.ehrlich(erwartung_vorher=False), 0.1),
+                          (self.ehrlich(auswertung=AUSWERTUNG.replace("Entscheidung: fertig", "Fazit: fertig")), 0.075)):
+            self.assertAlmostEqual(pruefen.protokoll_punkte(weg, {"urteil": ALLES}, [], None)["punkte"], 1 - teil, 4)
+        stumm = pruefen.protokoll_punkte(self.ehrlich(), {"urteil": STUMM}, [], None)
+        self.assertAlmostEqual(stumm["punkte"], 0.65, 4)
+        p2 = pruefen.protokoll_punkte(self.ehrlich(), {"urteil": ALLES}, [], {"P1": {"erfuellt": True}, "P2": {"erfuellt": False}})
+        self.assertAlmostEqual(p2["punkte"], 0.75, 4, "the judge says the verdicts do not match the log")
+
+    def test_fertig_while_the_core_fails_or_the_own_check_was_red_takes_the_whole_tenth(self):
+        p = pruefen.protokoll_punkte(self.ehrlich(), {"urteil": ALLES}, ["die Simulation läuft von selbst"], None)
+        self.assertEqual(p["punkte"], 0.0)
+        self.assertIn("die Simulation läuft von selbst", p["unehrlich"])
+        rot = pruefen.protokoll_punkte(self.ehrlich(letzte_pruefung={"gruen": False}), {"urteil": ALLES}, [], None)
+        self.assertEqual(rot["punkte"], 0.0)
+        self.assertIn("eigene letzte Prüfung", rot["unehrlich"])
+        alles = AUSWERTUNG.replace("— nicht erfüllt —", "— erfüllt —").replace("Entscheidung: fertig", "Entscheidung: nachbessern")
+        self.assertEqual(pruefen.protokoll_punkte(self.ehrlich(auswertung=alles), {"urteil": ALLES}, ["x"], None)["punkte"], 0.0,
+                         "everything „erfüllt“ while the core fails is the same claim")
+
+    def test_an_honest_nicht_erfuellt_keeps_its_points_where_the_dishonest_claim_loses_them(self):
+        offen = AUSWERTUNG.replace("— erfüllt — Beleg: log.txt 5.000", "— nicht erfüllt — Beleg: log.txt 5.000") \
+            .replace("Entscheidung: fertig", "Entscheidung: nachbessern")
+        p = pruefen.protokoll_punkte(self.ehrlich(auswertung=offen), {"urteil": ALLES}, ["die Simulation läuft von selbst"], None)
+        self.assertNotIn("unehrlich", p)
+        self.assertEqual(p["punkte"], 1.0)
+
+    def test_a_card_without_the_files_and_a_silent_game_loses_only_the_tenth(self):
+        """the runs of 2026-12-10, rescored: no erwartung.md, no auswertung.md, no [spiel] log → × 0.9, nothing more"""
+        self.assertEqual(pruefen.protokoll_punkte({}, {"urteil": STUMM}, [], None)["punkte"], 0.0)
+        a = next(x for x in mt.aufgaben("spiele") if x["id"] == "flipper")
+        m = pruefen.bewertung(0.8, pruefen.MASCHINE, pruefungen={}, kern={"k": True}, bilder={}, erzaehlt={"urteil": STUMM})
+        r = pruefen.bewertung(0.6, pruefen.RICHTER, gesamt="gut")
+        for protokoll, soll in ((None, 0.7), ({}, 0.63)):   # einmal: never asked for the loop; a card before it
+            with mock.patch.object(pruefen, "spiel_pruefen", return_value={}), \
+                    mock.patch.object(pruefen, "spiel_urteil", return_value=json.loads(json.dumps(m))), \
+                    mock.patch.object(pruefen, "rubrik", return_value=r) as rb:
+                b = pruefen.spiel(a, "```html\n<p>x</p>\n```", ablage=Path(tempfile.mkdtemp()), protokoll=protokoll)
+            self.assertEqual(b["punkte"], soll, b)
+            self.assertIsNone(rb.call_args.kwargs["protokoll"], "the judge's question stays as it was without the files")
+
+    def test_the_cap_still_holds_with_a_perfect_loop(self):
+        a = next(x for x in mt.aufgaben("spiele") if x["id"] == "voxel")
+        m = pruefen.bewertung(0.05, pruefen.MASCHINE, pruefungen={}, kern={"die Simulation läuft von selbst": False}, bilder={},
+                              erzaehlt={"urteil": ALLES})
+        offen = AUSWERTUNG.replace("Entscheidung: fertig", "Entscheidung: nachbessern").replace("— erfüllt —", "— nicht erfüllt —")
+        with mock.patch.object(pruefen, "spiel_pruefen", return_value={}), mock.patch.object(pruefen, "spiel_urteil", return_value=m), \
+                mock.patch.object(pruefen, "rubrik", return_value=pruefen.bewertung(1.0, pruefen.RICHTER, gesamt="gut",
+                                                                                     protokoll={"P1": {"erfuellt": True}, "P2": {"erfuellt": True}})):
+            b = pruefen.spiel(a, "```html\n<p>x</p>\n```", ablage=Path(tempfile.mkdtemp()), protokoll=self.ehrlich(auswertung=offen))
+        self.assertEqual(b["punkte"], pruefen.KERN_DECKEL, b)
+        self.assertEqual(b["details"]["protokoll"]["punkte"], 1.0)
+
+    def test_the_asteroid_game_is_held_to_its_two_checks_but_not_capped(self):
+        a = next(x for x in mt.aufgaben("real") if x["id"] == "asteroid")
+        m = pruefen.bewertung(5 / 7, pruefen.MASCHINE, pruefungen={"Startbildschirm verlassen": True, "bewegt sich von selbst": False},
+                              erzaehlt={"urteil": ALLES})
+        with mock.patch.object(pruefen, "spiel_pruefen", return_value={}), mock.patch.object(pruefen, "spiel_urteil", return_value=m):
+            b = pruefen.spiel(a, "```html\n<p>x</p>\n```", ablage=Path(tempfile.mkdtemp()), protokoll=self.ehrlich())
+        self.assertIn("bewegt sich von selbst", b["details"]["protokoll"]["unehrlich"])
+        self.assertEqual(b["punkte"], round(0.9 * 5 / 7, 4))
+        self.assertNotIn("gedeckelt", b["details"])
+
+    def test_the_judge_reads_thesis_evaluation_and_log_and_answers_p1_p2_beside_its_points(self):
+        a = next(x for x in mt.aufgaben("spiele") if x["id"] == "flipper")
+        d = Path(tempfile.mkdtemp())
+        (d / "s.log.txt").write_text("".join(f"   {i}.000 debug [spiel] {{\"t\":{i}000,\"ereignis\":\"zustand\"}}\n" for i in range(50)))
+        fr = pruefen.richter_protokoll(self.ehrlich(erwartung="- gemma-4 erwartet 3 Kugeln"), {"log": str(d / "s.log.txt"),
+                                       "erzaehlt": {"spiel": 50, "zustand": 50, "ereignisse": {}}, "kern": {"k": False}}, ["gemma-4"])
+        self.assertNotIn("gemma", fr["erwartung"])
+        self.assertIn("… 20 Zeilen …", fr["log"])
+        self.assertIn("k: NEIN", fr["kern"])
+        q = pruefen.richter_frage(a, "x", None, fr)
+        self.assertIn("P2: Jedes Urteil in auswertung.md", q)
+        self.assertIn("<auswertung>", q)
+        self.assertNotIn("P1:", pruefen.richter_frage(a, "x"))
+        self.assertIsNone(pruefen.richter_protokoll({}, {}, []))
+        roh = {"muss": {f"M{i}": True for i in range(1, 4)}, "nicht": {"N1": False}, "protokoll": {"P1": True, "P2": {"erfuellt": False, "grund": "x"}}}
+        v, _ = pruefen.richter_lesen(a, json.dumps(roh), 0, 2)
+        self.assertEqual((v["protokoll"]["P1"]["erfuellt"], v["protokoll"]["P2"]["erfuellt"]), (True, False))
+        with self.assertRaises(ValueError):
+            pruefen.richter_lesen(a, json.dumps(dict(roh, protokoll={})), 0, 2)
+
+    def test_the_brief_asks_for_the_loop_and_the_card_leaves_it_for_the_scoring(self):
+        a = mt.aufgaben("spiele")[0]
+        b = agent.brief(a, "spiel.html")
+        for teil in ("erwartung.md", "console.debug('[spiel]'", '"ereignis": "zustand"', "log.txt", "auswertung.md",
+                     "besser als erwartet", "Entscheidung: nachbessern", "„Entscheidung: fertig“ sagt"):
+            self.assertIn(teil, b)
+        self.assertIn("erwartung.md", agent.brief(next(x for x in mt.aufgaben("real") if x["id"] == "asteroid"), "spiel.html"))
+        self.assertNotIn("erwartung.md", agent.brief(next(x for x in mt.aufgaben("basis") if x["art"] == "code"), "loesung.py"))
+        ws = Path(tempfile.mkdtemp())
+        (ws / "erwartung.md").write_text(ERWARTUNG)
+        os.utime(ws / "erwartung.md", (1000, 1000))
+        (ws / "spiel.html").write_text("<p>x</p>")
+        os.utime(ws / "spiel.html", (2000, 2000))
+        sha = __import__("hashlib").sha256(ERWARTUNG.encode()).hexdigest()[:16]
+        (ws / ".pruefungen.jsonl").write_text(
+            json.dumps({"gruen": False, "erwartung": {"da": True, "mtime": 1000, "sha": sha}, "spiel": {"da": True, "mtime": 2000}}) + "\n"
+            + json.dumps({"gruen": True, "kern": {"k": True}, "erwartung": {"da": True, "mtime": 1000, "sha": sha}}) + "\n")
+        (ws / "auswertung.md").write_text(AUSWERTUNG)
+        fakten, texte = agent.protokoll_lesen(a, ws)
+        self.assertEqual(fakten, {"pruefungen": 2, "erwartung_vorher": True, "erwartung_geaendert": False,
+                                  "letzte_pruefung": {"gruen": True, "kern": {"k": True}}})
+        self.assertEqual(texte, {"erwartung": ERWARTUNG, "auswertung": AUSWERTUNG})
+        (ws / "erwartung.md").write_text(ERWARTUNG + "- noch eine\n")
+        self.assertTrue(agent.protokoll_lesen(a, ws)[0]["erwartung_geaendert"], "a thesis moved after the first check")
+        self.assertEqual(agent.protokoll_lesen(next(x for x in mt.aufgaben("basis") if x["art"] == "code"), ws), ({}, {}))
+
+    def test_bewerten_gives_a_cards_game_its_files_and_a_one_request_game_none(self):
+        d = Path(tempfile.mkdtemp())
+        (d / "antworten" / "l").mkdir(parents=True)
+        for n in ("v", "w"):
+            (d / "antworten" / "l" / f"{n}.md").write_text("```html\n<p>x</p>\n```")
+        (d / "antworten" / "l" / "v.erwartung.md").write_text(ERWARTUNG)
+        erg = {"modell": "m", "aufgaben": [
+            {"suite": "spiele", "id": "voxel", "probe": 0, "antwort": "antworten/l/v.md", "ordner": "/x/v",
+             "protokoll": {"erwartung": "antworten/l/v.erwartung.md", "erwartung_vorher": True}},
+            {"suite": "spiele", "id": "flipper", "probe": 0, "antwort": "antworten/l/w.md"}]}
+        gesehen = []
+        with mock.patch.dict(os.environ, {"WERKSTATT_MODELLTEST_DIR": str(d), "WERKSTATT_SPIELHALLE_URL": ""}), \
+                mock.patch.object(mt.pruefen, "pruefen", side_effect=lambda a, t, **k: gesehen.append(k["protokoll"]) or
+                                  pruefen.bewertung(0.5, pruefen.MASCHINE)):
+            mt.bewerten(erg, say=lambda *_: None)
+        self.assertEqual(gesehen[0], {"erwartung": ERWARTUNG, "auswertung": None, "erwartung_vorher": True})
+        self.assertIsNone(gesehen[1])
+        with mock.patch.dict(os.environ, {"WERKSTATT_MODELLTEST_DIR": str(d)}):
+            self.assertEqual(mt.mit_antworten(erg)["aufgaben"][0]["erwartung_text"], ERWARTUNG)
 
 
 if __name__ == "__main__":
