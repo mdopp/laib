@@ -187,10 +187,12 @@ the `senden/` queue is empty): it is what the owner reads.
 ## e. The report for the owner
 
 A short German text a CEO or CTO who drops by understands. It links the
-page, https://apps.<domain>/modelltest/ (the run's own page is
-`…/modelltest/lauf/<lauf-id>`), and every number in it is quoted from
-there, never from bericht.md or bericht.html, so the owner finds the same
-figures where he looks. It says:
+page, https://apps.<domain>/modelltest/ (complete runs only; a run's
+answers are on `…/modelltest/aufgaben`), and every score in it is quoted from
+there, with its number of tasks, never from bericht.md or bericht.html, so the
+owner finds the same figures where he looks. The page shows no costs since
+2026-12-10; minutes and tokens come from `werkstatt modelltest vergleich` and
+the report says so. It says:
 
 - **Which model for which job**: household (Bote, voice, cards), code
   cards, documents and scans, „nur zum Vergleich“ — one line each, with

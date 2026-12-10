@@ -308,18 +308,23 @@ where another model answered, or a card the lane could not run (the model
 did not answer, the lane never took it). `vergleich` shows, per model,
 preset, mode, think and skill, the latest complete run; only runs of the same
 suite version are ranked together, older versions are listed below them,
-flagged. The page Modelltest ranks the same way per suite and says
-„Welches Modell für mich?“ from it; `bericht.html` beside the runs is the
-same tables as a local working copy, not where the owner looks.
+flagged. The page Modelltest counts only complete runs at today's version
+(older ones are not shown); `bericht.html` beside the runs is the same
+tables as a local working copy, not where the owner looks.
 
 **The page** (where results are read; reports link it and quote it). Each run goes, whole, to the page Modelltest
 (`https://apps.<domain>/modelltest/`, admins; the app `modelltest` of
-mdopp/laib-apps) after every task and at its end, and with it what runs now
-(task n of m): `senden.py`, with the app's key `MODELLTEST_KEY` to its own
-port. The page shows the progress, each finished task, the comparison with
-its charts, „Welches Modell für mich?“ and the history, filtered by suite,
-thinking, web and mode. Sending never fails a run: what the app did not take
-waits in `/workspace/modelltest/senden/` and goes with the next run;
+mdopp/laib-apps) after every task and at its end, and with it what runs now:
+task n of m with its name, its card on the Auftragsbrett once it is up, how
+often each task runs, and the models a command line still has after it
+(`stand()`, `senden.py`, with the app's key `MODELLTEST_KEY` to its own port);
+a test refused before its first task says so too. A run from the plan and one
+from the command line send the same. The page shows first what runs, what
+waits and what ended in 24 hours, then per suite only complete runs at
+today's version (owner 2026-12-10: „die Zahlen sind wertlos … Weniger ist
+mehr“), then the pairs and the self-assessment per kind over those runs.
+Sending never fails a run: what the app did not take waits in
+`/workspace/modelltest/senden/` and goes with the next run;
 `werkstatt modelltest senden` sends every stored run again.
 
 ## The web (`--web an|aus`)

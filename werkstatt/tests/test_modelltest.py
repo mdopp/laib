@@ -954,6 +954,30 @@ class AgentClaude(Base):
     def run_claude(self, modell):
         return mt.lauf({}, modell, ["basis"], None, say=self.out.append, sleep=lambda s: None, n=1, modus="agent")
 
+    def test_the_page_hears_each_task_and_its_card_from_the_plan_and_the_command_line_alike(self):   # owner 2026-12-10
+        staende = []
+        with mock.patch.object(mt.senden, "fortschritt", staende.append):
+            self.run_claude("claude")                                       # what `werkstatt modelltest run` does
+            mt.lauf({}, "claude", ["basis"], None, say=self.out.append, sleep=lambda s: None, n=1, modus="agent",
+                    plan_nr=7, danach=["claude-opus"])                       # what the plan does, with one model after it
+        laufend = [s for s in staende if s["laeuft"]]
+        self.assertEqual([(s["plan"], (s["aufgabe"] or {}).get("karte")) for s in laufend],
+                         [(None, None), (None, "t_1"), (7, None), (7, "t_2")], "each task, then again once its card is up")
+        for s in laufend:
+            self.assertEqual((s["n"], s["von"], s["wiederholungen"], s["aufgabe"]["id"]), (1, 1, 1, "pal"))
+            self.assertTrue(s["aufgabe"]["titel"])
+        self.assertEqual(laufend[-1]["danach"], ["claude-opus"])
+        self.assertEqual([s["laeuft"] for s in staende if not s["laeuft"]], [False, False], "and each run's end")
+
+    def test_a_refused_test_from_the_command_line_is_said_on_the_page(self):
+        staende = []
+        with mock.patch.object(mt.senden, "fortschritt", staende.append), \
+                mock.patch.object(mt, "lauf", side_effect=mt.Abgelehnt("Die Grafikkarte ist belegt: jemand hält sie.")), \
+                mock.patch.object(mt, "umgebung", return_value={}):
+            self.assertEqual(mt.main(["run", "claude"]), 3)
+        self.assertEqual((staende[0]["laeuft"], staende[0]["modell"]), (False, "claude"))
+        self.assertIn("belegt", staende[0]["abgelehnt"])
+
     def test_each_claude_model_is_the_claude_lane_with_its_model_and_its_own_row(self):
         self.answered = {"claude": "claude-standard-1", "claude-sonnet": "claude-sonnet-5-5", "claude-opus": "claude-opus-5-5"}
         for modell, karte in (("claude", None), ("claude-sonnet", "claude-sonnet"), ("claude-opus", "claude-opus")):

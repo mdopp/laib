@@ -158,6 +158,7 @@ class Brett:
         self.env = dict(os.environ, HERMES_KANBAN_HOME=home, HERMES_KANBAN_BOARD=self.board)
         self.env.pop("MODEL_KEY", None)
         self.offen: str | None = None           # the card on the board now (archived at the end, whatever happens)
+        self.bei_karte = None                   # told each new card's id (the page links it, modelltest.stand)
         self.kaputt = ""                        # a sentence once the board does not take cards: the rest are errors
         self.abbruch = ""                       # a sentence once the lane cannot work at all: the run stops
         self.schnell: list[str] = []            # the first cards' blocks within seconds (what the lane said)
@@ -191,6 +192,8 @@ class Brett:
         if self.skill and self.skill["wie"] == "geladen":   # Hermes preloads it into the worker (--skills)
             args += ["--skill", self.skill["name"]]
         self.offen = json.loads(self.hermes(args + ["--json"]))["id"]
+        if self.bei_karte:
+            self.bei_karte(self.offen)
         return self.offen
 
     def rahmen(self) -> dict:
