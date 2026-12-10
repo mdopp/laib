@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.79.0](https://github.com/mdopp/laib/compare/v2.78.0...v2.79.0) (2026-12-09)
+
+
+### Features
+
+* **llama:** Inkling 2 Mini as a test preset — a looped MoE that reads images ([#1530](https://github.com/mdopp/laib/issues/1530)) ([1fa3662](https://github.com/mdopp/laib/commit/1fa3662a2d79542ee5b853c492602e475623e6ac))
+
 ## [2.78.0](https://github.com/mdopp/laib/compare/v2.77.0...v2.78.0) (2026-12-09)
 
 
