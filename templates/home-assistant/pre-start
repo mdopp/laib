@@ -357,6 +357,11 @@ if changed:
 # Home Assistant's own intents do the switching, its {area} list names the rooms; only the sentences are Laib's.
 TU, AUS, AN = "[(schalt|schalte|mach|mache) ]", "(aus|ab|ausschalten|ausmachen|abschalten)", "(an|ein|anschalten|anmachen|einschalten)"
 RAUM = "[[das |die ](Licht|Lichter|Lampen) ][(im|in der|in dem) ]{area}[ (Licht|Lichter|Lampen)]"
+# a light's colour by its name (owner 2026-12-10, „der Speaker kann immer noch nicht Bambi schalten“): Whisper heard
+# „Mache Bambi weiß“ and „Bambi auf weißes Licht“; Home Assistant's German takes „Bambi weiß“, „Bambi auf weiß“ and
+# „Setze Bambi auf weiß“, but no „mach“ before a colour and no colour with an ending. Its own HassLightSet sets it,
+# with its own lists (color: weiß, rot, …; color_temperature_names: Warmweiß, Kaltweiß, Tageslicht, Kerzenlicht).
+FARBE = "[(schalt|schalte|mach|mache|stell|stelle|setz|setze|dreh|drehe|färb|färbe) ][(das|die|den|der) ]{name} [(auf|in) ]WIE[(e|es|en)][ Licht]"
 # „aus“ alone: which lights are on, at most three by name, as a question; „an“ alone: which are off in the room
 # of the satellite that heard it. HassGetState reads only what is exposed to Assist and switches nothing. The
 # satellite keeps listening after a question, and its answer goes to Home Assistant's own intents only
@@ -370,6 +375,8 @@ light = {"language": "de", "intents": {
                              {"sentences": [TU + "(alles|alle Lichter|überall [das ]Licht) " + AUS], "slots": {"domain": "light"}, "response": "light_all"}]},
     "HassTurnOn": {"data": [{"sentences": [TU + RAUM + " " + AN], "slots": {"domain": "light"}, "response": "lights_area"}]},
     "HassToggle": {"data": [{"sentences": ["[(das|die|den|der) ]{name}"], "slots": {"domain": "light"}, "response": "laib_erledigt"}]},
+    "HassLightSet": {"data": [{"sentences": [FARBE.replace("WIE", w)], "requires_context": {"domain": "light"}, "response": r}
+                              for w, r in (("{color}", "color"), ("{color_temperature_names:temperature}", "temperature"))]},
     "HassGetState": {"data": [{"sentences": [TU + "[(es|das) ]" + AUS], "slots": {"domain": "light", "state": "on"}, "response": "laib_welche_aus"},
                               {"sentences": [TU + "[(es|das) ]" + AN], "slots": {"domain": "light", "state": "off"}, "response": "laib_welche_an",
                                "requires_context": {"area": {"slot": True}}}]},

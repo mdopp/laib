@@ -123,6 +123,9 @@ and „Stopp!“ was searched.
    back by HassGetState with at most three names, a bare light name that
    toggles it (the answer to that question, heard by HA's own intents),
    „nein“/„danke“ that end the conversation.
+   *(2026-12-10: and a light's colour by its name, „Mache Bambi weiß“,
+   „Bambi auf weißes Licht“, to HA's own HassLightSet with its own colour
+   lists: HA's German takes „Bambi weiß“ but no verb „mach“ and no ending.)*
 2. **Frage answers a miss in at most eight words and never with a question
    mark**: a near name, else the tone on a satellite („Nicht verstanden.“
    typed); a word or two that is no question is not searched; a search is

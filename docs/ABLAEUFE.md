@@ -507,6 +507,7 @@ Und ein Lautsprecher, der beim Wechsel aus war, wird umgestellt, sobald er wiede
 Wenn jemand „Wohnzimmer aus“, „Licht Wohnzimmer an“ oder „Alles aus“ sagt,
 Dann schaltet Home Assistant alle Lichter dieses Raums oder alle Lichter, ohne Rückfrage.
 Und sagt jemand nur „aus“, fragt der Lautsprecher „Meinst du Bambi oder Sofalicht?“ mit höchstens drei Lichtern, die gerade an sind; der Name allein schaltet es dann.
+Und „Mache Bambi weiß“, „Bambi auf weißes Licht“ oder „Mach Bambi warmweiß“ stellt die Farbe dieses Lichts ein, wie „Bambi weiß“ es schon tat.
 Und versteht er einen Befehl nicht, spielt er nur den kurzen Ton; getippt steht dort „Nicht verstanden.“ Keine Antwort hat mehr als acht Wörter, und er wiederholt nie, was er gehört hat.
 Und die Prüfung von Home Assistant misst das jede Stunde, ohne etwas zu schalten.
 
