@@ -895,15 +895,15 @@ class Routing:
             r["weitergeben"] = True
         return json.dumps(r)
 
-    def messen(self, model, ws, brief, env):
+    def messen(self, model, ws, brief, env, eintrag=None):
         """a model test's card at the end of its run: the model asked how sure it is and whether someone else should
         do it (laib#1509), while it is still on the GPU. On a route only its first tier, whose folder is kept for the
-        hidden checks too (before a hop); {} otherwise"""
+        hidden checks too (before a hop); {} otherwise. eintrag: the model's preset in llama's list (its effort)"""
         if not self.kalibrieren or not ws:
             return {}
         if self.aus_rahmen and model != self.route.leiter[0]:
             return {}
-        k = self.R.kalibrieren(brief, ws, env.get("MODEL_URL") or "", env.get("MODEL_KEY") or "", model)
+        k = self.R.kalibrieren(brief, ws, env.get("MODEL_URL") or "", env.get("MODEL_KEY") or "", model, eintrag=eintrag)
         if self.aus_rahmen:
             k["stand"] = self.R.stand_sichern(ws)
         return {"kalibrierung": k}
@@ -1041,7 +1041,7 @@ def main(argv, env=os.environ):
             lease, ende = neue_lease(), None
             model = bekommen(lease, karte, katalog)
         if test and model:
-            messung.update(routing.messen(model, ws, karte.text(), env))
+            messung.update(routing.messen(model, ws, karte.text(), env, known.get(model)))   # its effort (llama's list)
         routing.nach_lauf(model, ende)
     finally:
         if frame:   # the next card gets the lane as it is

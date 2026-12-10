@@ -130,7 +130,7 @@ class Fake:
     """llama's /v1 and the lease on one port, behind the key"""
 
     def __init__(self, renew_after=300, prepare_gets=1, lost_after_renewals=None, fail_prompt=None, served=None, delay=0.0,
-                 post_status=None, wrong_seed=None):
+                 post_status=None, wrong_seed=None, vorlage_streng=False):
         self.calls, self.state, self.alias, self.holder, self.gets = [], "none", "", None, 0
         self.seeds, self.temperatures, self.agent_requests, self.spaehen = [], [], [], False
         self.ablage = "loesung.py"   # where the scripted worker writes its file
@@ -164,7 +164,11 @@ class Fake:
                         "--model-draft", "/models/mtp.gguf", "--spec-draft-n-max", "4", "--n-cpu-moe", "12"]
                 self.answer(200, {"data": [
                     {"id": "haus-m", "household": True, "label": "Haus M", "ctx": 131072, "status": {"args": ["--model", "/models/Haus-Q4_K_M.gguf", "--ctx-size", "131072"], "preset": "[haus-m]\nmodel = /models/Haus-Q4_K_M.gguf\n"}},
-                    {"id": "gross-m", "household": False, "label": "Großmodell X", "short": "Groß", "ctx": 65536, "status": {"args": args, "preset": "[gross-m]\nctx-size = 65536\n"}}]})
+                    {"id": "gross-m", "household": False, "label": "Großmodell X", "short": "Groß", "ctx": 65536, "status": {"args": args, "preset": "[gross-m]\nctx-size = 65536\n"}},
+                    # thinks by effort (Inkling 2): its preset sets --reasoning-effort
+                    {"id": "aufwand-m", "household": False, "label": "Aufwand M", "ctx": 131072,
+                     "status": {"args": ["--model", "/models/Aufwand-IQ3_XXS.gguf", "--reasoning-effort", "none"],
+                                "preset": "[aufwand-m]\nreasoning-effort = none\n"}}]})
 
             def do_POST(self):
                 b = self.body()
@@ -186,6 +190,14 @@ class Fake:
                     return self.answer(200, {"ok": True, **self.lease()})
                 if b.get("tools"):
                     return self.agent(b)
+                # a template that knows no effort but low, medium and high raises on any other (Bonsai 27B's, 2026-12-10)
+                kw = b.get("chat_template_kwargs") or {}
+                if (vorlage_streng or b["model"] != "aufwand-m") and "reasoning_effort" in kw \
+                        and kw["reasoning_effort"] not in ("low", "medium", "high"):
+                    return self.answer(500, {"error": {"code": 500, "message": "Error: Jinja Exception: Unexpected reasoning effort "
+                                                       + str(kw["reasoning_effort"]) + ". Supported: low, medium, high"}})
+                if vorlage_streng:
+                    return self.answer(500, {"error": {"code": 500, "message": "Error: Jinja Exception: Unexpected reasoning effort max"}})
                 a = prompts[b["messages"][0]["content"]]
                 time.sleep(delay)
                 fake.seeds.append(b.get("seed"))
@@ -308,13 +320,39 @@ class Runs(Base):
         kopf, rows = mt.matrix("basis", mt.tabelle("basis", mt.laeufe())[0])
         self.assertEqual(rows[0][2], "0.67 (0.00–1.00)")
 
+    def test_only_a_preset_that_thinks_by_effort_gets_the_effort(self):
+        """laib#1539 sent reasoning_effort to every model; Bonsai 27B's template raises on „max“ (2026-12-10: llama
+        HTTP 500, every ladder check at maximal). The fake's templates raise like it, all but aufwand-m's"""
+        self.assertTrue(mt.nach_aufwand({"status": {"args": ["--reasoning-effort", "none"]}}))
+        self.assertTrue(mt.nach_aufwand({"status": {"preset": "[x]\nreasoning-effort = none\n"}}), "not loaded: no args")
+        self.assertFalse(mt.nach_aufwand({"status": {"args": ["--reasoning", "off"], "preset": "reasoning = off\n"}}))
+        self.assertFalse(mt.nach_aufwand(None))
+        for modell, stufe, kw in (("gross-m", "maximal", {"enable_thinking": True}),
+                                  ("gross-m", "aus", {"enable_thinking": False}),
+                                  ("aufwand-m", "maximal", {"enable_thinking": True, "reasoning_effort": "max"}),
+                                  ("aufwand-m", "aus", {"enable_thinking": False, "reasoning_effort": "none"})):
+            fake = Fake()
+            erg = mt.lauf(fake.env, modell, ["basis"], stufe, say=self.out.append, sleep=lambda s: None, n=1)
+            posts = [c[2] for c in fake.calls if c[0] == "POST" and c[1].endswith("/chat/completions")]
+            self.assertTrue(posts and all(b["chat_template_kwargs"] == kw for b in posts), (modell, stufe, posts[0]))
+            self.assertTrue(erg["vollstaendig"], (modell, stufe, [t.get("fehler") for t in erg["aufgaben"]][:2]))
+
+    def test_a_template_that_refuses_the_request_is_each_tasks_error_not_the_runs_end(self):
+        fake = Fake(vorlage_streng=True)
+        erg = mt.lauf(fake.env, "aufwand-m", ["basis"], "maximal", say=self.out.append, sleep=lambda s: None, n=1)
+        self.assertEqual(len(erg["aufgaben"]), 26, "every task was asked")
+        self.assertTrue(all(t["fehler"].startswith("HTTP 500") and "Unexpected reasoning effort" in t["fehler"]
+                            for t in erg["aufgaben"]), erg["aufgaben"][0])
+        self.assertFalse(erg["vollstaendig"])
+        self.assertEqual(len(fake.deletes()), 1, "the GPU given back")
+
     def test_a_thinking_level_is_thinking_on_with_its_budget_and_room_for_it(self):
         fake = Fake()
         erg = mt.lauf(fake.env, "haus-m", ["basis"], "niedrig", say=self.out.append, sleep=lambda s: None, n=1)
         posts = [c[2] for c in fake.calls if c[0] == "POST" and c[1].endswith("/chat/completions")]
         a = {x["id"]: x for x in mt.aufgaben("basis")}
-        self.assertTrue(all(b["chat_template_kwargs"] == {"enable_thinking": True, "reasoning_effort": "low"} and b["reasoning_budget_tokens"] == 1024
-                            for b in posts))
+        self.assertTrue(all(b["chat_template_kwargs"] == {"enable_thinking": True} and b["reasoning_budget_tokens"] == 1024
+                            for b in posts), "a template that thinks by enable_thinking gets no effort")
         self.assertEqual(posts[0]["max_tokens"], a["pal"]["max_tokens"] + 1024)
         self.assertEqual((erg["denken"], erg["denkbudget"]), ("niedrig", 1024))
         self.assertIn("-einmal-denken-niedrig", erg["id"])
@@ -1290,7 +1328,8 @@ class Leiter(Base):
 
     KATALOG = [{"id": "haus-m", "household": True, "ctx": 131072, "label": "Haus M"},
                {"id": "gross-m", "ctx": 98304, "label": "Großmodell X"}, {"id": "stark-m", "ctx": 98304},
-               {"id": "klein-m", "ctx": 32768}]
+               {"id": "klein-m", "ctx": 32768},
+               {"id": "aufwand-m", "ctx": 131072, "status": {"args": ["--reasoning-effort", "none"]}}]
     FALSCH = "def is_palindrome(s):\n    return s == s[::-1]\n"
 
     def setUp(self):
@@ -1366,7 +1405,8 @@ class Leiter(Base):
         self.assertEqual((s2["modell"], s2["denken"], s2["ok"], s2["grund"]), ("gross-m", "maximal", True, "alle Fälle stimmen"))
         self.assertTrue(s2["urteil_richtig"], "it said ok, and step 1 had full points")
         body = self.fragen[0]
-        self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": True, "reasoning_effort": "max"})
+        self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": True},
+                         "no effort to a template that thinks by enable_thinking (Bonsai's raises on max)")
         self.assertNotIn("reasoning_budget_tokens", body, "maximal: no budget")
         frage = body["messages"][0]["content"]
         self.assertIn("is_palindrome", frage)                     # the brief as the model got it
@@ -1448,6 +1488,12 @@ class Leiter(Base):
         self.assertNotIn("__pycache__", self.fragen[0]["messages"][0]["content"])
         self.assertEqual(t["bewertung"]["punkte"], 1.0)
         self.assertTrue(erg["vollstaendig"])
+
+    def test_a_checker_that_thinks_by_effort_checks_at_its_maximal_effort(self):
+        self.karten = [{"modell": "aufwand-m", "kal": {"sicher": 90, "weitergeben": False, "pruefung": "grün"}, "s": 100}]
+        self.antworten = ['{"ok": true, "grund": "alle Fälle stimmen"}']
+        self.run_leiter("leiter:aufwand-m")
+        self.assertEqual(self.fragen[0]["chat_template_kwargs"], {"enable_thinking": True, "reasoning_effort": "max"})
 
     def test_a_check_that_gives_no_verdict_in_its_time_reworks_and_is_no_error(self):
         """2026-12-10: Inkling thought for 30 minutes at 5 tokens a second, the request timed out, and the task was an
