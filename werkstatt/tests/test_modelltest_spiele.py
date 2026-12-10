@@ -208,6 +208,47 @@ class HalbRichter(unittest.TestCase):
         self.assertEqual((r["wie"], r["punkte"], r["details"]["auf_den_bildern"], r["details"]["richter"]), ("richter", 0.6667, 0.3333, "stub-richter"))
         self.assertIn("--tools ''", pruefen.RICHTER_BILD_BEFEHL)
 
+    def test_a_verdict_with_stray_strings_or_bare_bools_is_read_by_its_own_lines(self):
+        """Bonsai's games (2026-12-10): a judge answered a string beside the rubric's lines under „nicht“, the count
+        raised AttributeError and the whole run went unscored. Only the rubric's own lines count; a line answered
+        with a bare bool counts too; a line that is only a string is no verdict (tried again, then offen)."""
+        a = dict(self.a, muss=["a", "b"], nicht=["c"])
+        roh = {"muss": {"M1": {"erfuellt": True, "grund": "x"}, "M2": True, "hinweis": "nichts weiter"},
+               "nicht": {"N1": {"verletzt": False, "grund": "x"}, "grund": "lädt nichts von außen"}, "gesamt": "ok"}
+        v, _ = pruefen.richter_lesen(a, json.dumps({"type": "result", "result": json.dumps(roh), "modelUsage": {}}))
+        self.assertEqual((set(v["muss"]), set(v["nicht"])), ({"M1", "M2"}, {"N1"}))
+        stub = self.d / "richter2.py"
+        stub.write_text("import json\nprint(json.dumps({'result': json.dumps(%r)}))\n" % (roh,))
+        with mock.patch.dict(os.environ, {"WERKSTATT_MODELLTEST_RICHTER": f"{sys.executable} {stub}"}):
+            r = pruefen.rubrik(a, "```html\n<p>x</p>\n```")
+        self.assertEqual((r["wie"], r["punkte"]), ("richter", 1.0))
+        with self.assertRaises(ValueError):
+            pruefen.richter_lesen(a, json.dumps({"muss": {"M1": "ja", "M2": True}, "nicht": {"N1": False}}))
+        with self.assertRaises(ValueError):
+            pruefen.richter_lesen(a, json.dumps({"muss": {"M1": True, "M2": True}, "nicht": "nichts verletzt"}))
+
+    def test_a_fault_of_the_scoring_leaves_the_task_open_and_scores_the_rest(self):
+        d = Path(tempfile.mkdtemp())
+        (d / "antworten").mkdir()
+        for n in ("v", "f"):
+            (d / "antworten" / f"{n}.md").write_text("```html\n<p>x</p>\n```")
+        erg = {"modell": "m", "aufgaben": [
+            {"suite": "spiele", "id": "voxel", "probe": 0, "antwort": "antworten/v.md"},
+            {"suite": "spiele", "id": "flipper", "probe": 0, "antwort": "antworten/f.md"}]}
+        echt = pruefen.pruefen
+        kaputt = lambda a, *x, **k: (_ for _ in ()).throw(AttributeError("'str' object has no attribute 'get'")) \
+            if a["id"] == "voxel" else echt(a, *x, **k)   # noqa: E731
+        out = []
+        with mock.patch.dict(os.environ, {"WERKSTATT_MODELLTEST_DIR": str(d), "WERKSTATT_SPIELHALLE_URL": ""}), \
+                mock.patch.object(mt.pruefen, "pruefen", side_effect=kaputt), \
+                mock.patch.object(mt.pruefen, "spiel_pruefen", return_value={"ok": False, "error": "kein Browser"}):
+            mt.bewerten(erg, say=out.append)
+        v, f = erg["aufgaben"]
+        self.assertIsNone(v["bewertung"]["punkte"])
+        self.assertIn("Fehler beim Bewerten (AttributeError", v["bewertung"]["details"]["grund"])
+        self.assertIn("grund", f["bewertung"]["details"], "the next task was still scored")
+        self.assertIn("bewertet", erg)
+
     def test_a_game_of_spiele_counts_half_in_each_column(self):
         erg = {"aufgaben": [{"suite": "spiele", "id": "flipper", "probe": 0, "bewertung": {"punkte": 0.6, "wie": "beide"}},
                             {"suite": "spiele", "id": "voxel", "probe": 0, "bewertung": {"punkte": 0.1, "wie": "beide"}}]}

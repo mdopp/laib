@@ -566,16 +566,24 @@ def richter_lesen(a: dict, out: str, n_bild: int = 0) -> tuple[dict, str]:
             out, modell = env["result"], ",".join(sorted((env.get("modelUsage") or {}).keys()))
             break
     v = json_aus(out)
-    muss, nicht, bild = v.get("muss") or {}, v.get("nicht") or {}, v.get("bild") or {}
-    for i in range(1, len(a["muss"]) + 1):
-        if not isinstance((muss.get(f"M{i}") or {}).get("erfuellt"), bool):
-            raise ValueError(f"M{i} fehlt im Urteil")
-    for i in range(1, len(a["nicht"]) + 1):
-        if not isinstance((nicht.get(f"N{i}") or {}).get("verletzt"), bool):
-            raise ValueError(f"N{i} fehlt im Urteil")
-    for i in range(1, n_bild + 1):
-        if not isinstance((bild.get(f"B{i}") or {}).get("erfuellt"), bool):
-            raise ValueError(f"B{i} fehlt im Urteil")
+    if not isinstance(v, dict):
+        raise ValueError("das Urteil ist kein Objekt")
+    # only the rubric's own lines, each as {feld: bool, grund}: a judge may add a stray key or answer a line with a bare
+    # string or bool (Bonsai's games, 2026-12-10: a string under „nicht“ crashed the count, and the run went unscored)
+    for teil, zeichen, feld, n in (("muss", "M", "erfuellt", len(a["muss"])), ("nicht", "N", "verletzt", len(a["nicht"])),
+                                   ("bild", "B", "erfuellt", n_bild)):
+        roh = v.get(teil) or {}
+        if not isinstance(roh, dict):
+            raise ValueError(f"„{teil}“ im Urteil ist kein Objekt")
+        sauber = {}
+        for i in range(1, n + 1):
+            x = roh.get(f"{zeichen}{i}")
+            if isinstance(x, bool):
+                x = {feld: x}
+            if not isinstance(x, dict) or not isinstance(x.get(feld), bool):
+                raise ValueError(f"{zeichen}{i} fehlt im Urteil")
+            sauber[f"{zeichen}{i}"] = {feld: x[feld], "grund": str(x.get("grund") or "")}
+        v[teil] = sauber
     return v, modell
 
 

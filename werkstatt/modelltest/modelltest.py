@@ -892,7 +892,12 @@ def bewerten(erg: dict, say=print, ton: bool | None = None):
             continue
         pfad = ablage() / t["antwort"]
         say(f"  bewertet {t['suite']}/{t['id']} ({art_name(a)}) …")
-        t["bewertung"] = pruefen.pruefen(a, pfad.read_text(), ablage=pfad.parent, namen=namen, stamm=pfad.stem)
+        try:
+            t["bewertung"] = pruefen.pruefen(a, pfad.read_text(), ablage=pfad.parent, namen=namen, stamm=pfad.stem)
+        except Exception as e:   # a fault of the scoring is this task's „offen“, never the end of the run's scoring
+            t["bewertung"] = pruefen.bewertung(None, pruefen.MASCHINE, grund=f"nicht bewertet: Fehler beim Bewerten ({type(e).__name__}: {e})"[:400])
+            say(f"    {t['bewertung']['details']['grund']}")
+            continue
         if ton and a["art"] == "haushalt":
             t["bewertung"]["details"]["ton"] = bote_pruefen.ton(a, pfad.read_text(), namen=namen)
     leiter.punkte_eintragen(erg)
