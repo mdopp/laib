@@ -277,7 +277,7 @@ export function aenderung(p, q, feld = null) {
 
 // colours of the canvas (a WebGL one first): the share of coloured pixels (saturated, not dark), how many
 // distinct hues they form (peaks of 24 hue bins, each at least 0.2 % of the canvas, 45° apart), and the share
-// of rows that hold a drawing (2 % of their pixels away from the background, the commonest colour)
+// of rows that hold a drawing (0.5 % of their pixels, three at least, away from the background, the commonest colour)
 export async function farben(page, dek, webgl = false) {
   return dek.evaluate(async (b64) => {
     const bmp = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: "image/png" }));
@@ -303,7 +303,7 @@ export async function farben(page, dek, webgl = false) {
     for (let y = 0; y < h; y++) {
       let m = 0;
       for (let i = y * w * 4, e = i + w * 4; i < e; i += 4) if (Math.abs(d[i] - br) + Math.abs(d[i + 1] - bgg) + Math.abs(d[i + 2] - bb) > 60) m++;
-      if (m >= w * 0.02) zeilen++;
+      if (m >= Math.max(3, w * 0.005)) zeilen++;   // a table drawn in thin lines counts (its walls cross each row)
     }
     const spitzen = [];
     for (const i of [...bins.keys()].sort((a, b) => bins[b] - bins[a])) {

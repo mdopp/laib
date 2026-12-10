@@ -53,7 +53,8 @@ schritt();
 
 # the calibration (owner 2026-12-10): two games that play (written for the check, each its one thing: a world of four
 # sides that lives, a deep-sea pinball) and two of the first run's that did not (a black screen with one cube at
-# tick 0; a pinball that opened on „Spiel vorbei“ with its table cut off), as the model wrote them
+# tick 0; a pinball that opened on „Spiel vorbei“ with its table cut off; another model's pinball whose ball
+# vanished), as the models wrote them
 SPIELE = Path(__file__).resolve().parent / "testdata" / "spiele"
 
 
@@ -72,7 +73,8 @@ def gekappt(test, aufgabe: str, datei: str, fehlt: list[str]):
     for n in fehlt:
         test.assertFalse(m["details"]["kern"][n], (n, m["details"]["messung"]))
     test.assertLessEqual(m["punkte"], pruefen.KERN_DECKEL, json.dumps(m, ensure_ascii=False, indent=1))
-    test.assertLess(m["details"]["anteil"], 0.5, "the core weighs most of the machine's points")
+    if len(fehlt) == len(m["details"]["kern"]):   # the whole core missing: whatever else it does is under half
+        test.assertLess(m["details"]["anteil"], 0.5, "the core weighs most of the machine's points")
     with mock.patch.object(pruefen, "spiel_pruefen", return_value=got), \
             mock.patch.object(pruefen, "rubrik", return_value=pruefen.bewertung(1.0, pruefen.RICHTER, gesamt="gut")) as r:
         b = pruefen.spiel(a, spiel(datei), ablage=d)
@@ -129,6 +131,13 @@ class Flipper(unittest.TestCase):
         m = gekappt(self, "flipper", "flipper-vorbei.html", ["startet nicht im Spielende", "die Kugel kommt ins Spiel und bewegt sich",
                                                              "der ganze Tisch ist zu sehen"])
         self.assertIn("Spiel vorbei", m["details"]["messung"]["ende"])
+
+    def test_a_table_of_thin_lines_is_seen_whole_but_a_ball_that_vanishes_is_no_ball_in_play(self):
+        """Bonsai's pinball of the same day: its table is drawn in thin lines (the judge saw it whole, and so must
+        the machine), its ball is gone after the first second (the judge saw that too)"""
+        m = gekappt(self, "flipper", "flipper-kugel-weg.html", ["die Kugel kommt ins Spiel und bewegt sich"])
+        self.assertTrue(m["details"]["kern"]["der ganze Tisch ist zu sehen"], m["details"]["messung"])
+        self.assertTrue(m["details"]["kern"]["startet nicht im Spielende"], m["details"]["messung"])
 
     def test_the_asteroid_page_lacks_the_keys_and_the_table(self):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
