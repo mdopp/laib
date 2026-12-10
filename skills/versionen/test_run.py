@@ -184,6 +184,34 @@ class Versionen(unittest.TestCase):
         self.assertEqual(s.proposals(), [])
         self.assertIn("nächste Nacht", r["note"])
 
+    def test_switched_off_a_busy_model_still_files_the_card_with_its_number(self):
+        # Ablauf L-73 (field bug 2026-12-10): updates.auto aus, the GPU held all night — modelltest,
+        # spielhalle and werkstatt said „als Karte“ and no card ever came; every image goes on it
+        own = [up(n, "ghcr.io/mdopp/" + n, ready="", notes="- feat: neu") for n in ("modelltest", "spielhalle", "werkstatt")]
+        third = up("radicale", "docker.io/tomsquest/docker-radicale", ready="", notes="Fixes.")
+        s = session(own + [third], ask_error=True)
+        s.replies["laib_propose"] = '{"id": 841, "status": "open"}'
+        r = run.run(s)
+        (card,) = s.proposals()
+        self.assertEqual(card["reason"], "Neue Versionen: modelltest, radicale, spielhalle, werkstatt")
+        self.assertEqual(card["sets"][0], "modelltest/IMAGE=ghcr.io/mdopp/modelltest:latest@sha256:modelltest")
+        self.assertEqual(card["notes"][0], "modelltest/IMAGE=" + run.BUSY)
+        self.assertIn("Karte #841, für einen Menschen", r["note"])
+        self.assertNotIn("nächste Nacht", r["note"])
+        self.assertEqual(r["outcome"], "green")
+        s = session([up(f"s{i}", "docker.io/x/s", ready="", notes="Fixes.") for i in range(run.MAX_ASKS + 2)])
+        run.run(s)
+        (card,) = s.proposals()  # past the model's time for the night still on the card, unasked
+        self.assertEqual((len(card["sets"]), len(s.asks)), (run.MAX_ASKS + 2, run.MAX_ASKS))
+
+    def test_a_refused_card_is_loud(self):
+        s = session([up("modelltest", "ghcr.io/mdopp/modelltest", ready="")])
+        s.replies["laib_propose"] = "error: services/modelltest/values.yml: nichts geändert"
+        r = run.run(s)
+        self.assertEqual(r["outcome"], "red")
+        self.assertIn("ließ sich nicht vorschlagen: error: services/modelltest", r["why"])
+        self.assertEqual(s.calls[-1], ("laib_note", {"kind": "incident", "text": r["note"]}))
+
     def test_once_while_open_and_the_pins(self):
         pin = {"service": "radicale", "key": "IMAGE", "image": "docker.io/tomsquest/docker-radicale", "current": "latest", "pin": "sha256:r1"}
         unsigned = up("dokumente", "ghcr.io/mdopp/dokumente", unsigned="keine gültige Signatur")
