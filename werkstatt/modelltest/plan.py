@@ -31,19 +31,19 @@ WIE = {"code": "Maschine: Python-Tests in einer Sandbox; ein Fall steht im Ordne
        "sql": "Maschine: die Zeilen der Abfrage auf verdeckten Daten",
        "fakten": "Maschine: Pflichtangaben im Text und eine Wortgrenze",
        "menschen": "Maschine: Pflichtangaben und die Regeln, wie man für Menschen schreibt (lesbar.py)",
-       "spiel": "Maschine: das Spiel im Browser auf Handygröße (verlässt den Start, bewegt sich, vier Knöpfe, kein Skriptfehler)",
+       "spiel": "Maschine: das Spiel im Browser auf Handygröße (verlässt den Start, bewegt sich, vier Knöpfe, kein Skriptfehler); als Karte zählt die Schleife ein Zehntel: erwartung.md vorher, das [spiel]-Protokoll des Spiels, auswertung.md ehrlich zur Messung (ein „fertig“, dem die Messung widerspricht, kostet das ganze Zehntel)",
        "rubrik": "Richter: Claude bewertet blind gegen eine Referenzlösung des Besitzers und diese Rubrik",
        "spiel_flipper": "Halb Maschine, halb Richter. Zuerst der Kern: startet nicht im Spielende, die Kugel kommt per Tipp "
                         "ins Spiel und bewegt sich, der ganze Tisch ist zu sehen; fehlt einer, höchstens 0,1. Dann der Flipper "
                         "im Browser auf Handygröße (beide Flipper per Touch und Pfeiltasten, läuft weiter, kein Skriptfehler), "
                         "dazu Claude blind auf den Quelltext mit dieser Rubrik und auf drei Bildschirmfotos (Start, nach 5 s, "
-                        "nach der Eingabe)",
+                        "nach der Eingabe); als Karte zählt die Schleife ein Zehntel: erwartung.md vorher, das [spiel]-Protokoll des Spiels, auswertung.md ehrlich zur Messung (ein „fertig“, dem die Messung widerspricht, kostet das ganze Zehntel)",
        "spiel_voxel": "Halb Maschine, halb Richter. Zuerst der Kern: die Welt ist zu sehen (viele Würfel, mehrere Seiten), "
                       "die Simulation läuft von selbst, die Zahlen im HUD ändern sich; fehlt einer, höchstens 0,1. Dann die "
                       "Welt im Browser auf Handygröße mit einem gespielten ./agent, der erst antwortet, dann hängt, dann "
                       "Fehler meldet (Ziehen dreht, Vertrag und Grenzen, Begründung sichtbar, geänderter Prompt wirkt, läuft "
                       "in jedem Fall weiter), dazu Claude blind auf den Quelltext mit dieser Rubrik und auf drei "
-                      "Bildschirmfotos (Start, nach 5 s, nach dem Ziehen)",
+                      "Bildschirmfotos (Start, nach 5 s, nach dem Ziehen); als Karte zählt die Schleife ein Zehntel: erwartung.md vorher, das [spiel]-Protokoll des Spiels, auswertung.md ehrlich zur Messung (ein „fertig“, dem die Messung widerspricht, kostet das ganze Zehntel)",
        "haushalt": "Maschine: was das Gespräch im erfundenen Haus hinterließ (Geräte, Kalender, Liste) und die Antwort"}
 
 

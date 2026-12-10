@@ -14,7 +14,9 @@
 <script>
 // Tiefsee: a pinball in the deep sea. Bumpers are jellyfish that glow brighter with each hit; three pearls
 // light the whirlpool in the middle, which then catches the ball and throws it back up (the twist).
-const TW = 400, TH = 800, R = 9, G = 900;
+const TW = 400, TH = 800, R = 9, G = 900, T0 = Date.now();
+// the game tells what it does: one JSON object per line, its state every second, each notable event
+const spiellog = (ereignis, o = {}) => console.debug('[spiel]', JSON.stringify({ t: Date.now() - T0, ereignis, ...o }));
 const c = document.getElementById('c'), x = c.getContext('2d');
 let sk = 1, ox = 0, oy = 0;
 function groesse() {
@@ -57,7 +59,7 @@ function neueKugel() {
 function neuesSpiel() {
   punkte = 0; kugeln = 3; zustand = 'spiel';
   perlen.forEach(p => p.an = false); strudel.aktiv = false;
-  neueKugel(); sage('Tauch ab!');
+  neueKugel(); sage('Tauch ab!'); spiellog('spiel_start', { kugeln });
 }
 function sage(t) { meldung = t; meldungBis = performance.now() + 1600; }
 
@@ -103,17 +105,17 @@ function schritt(dt) {
     if (d < q.r + R) {
       const nx = dx / d, ny = dy / d;
       ball.x = q.x + nx * (q.r + R); ball.y = q.y + ny * (q.r + R);
-      abprall(nx, ny, 0.9, 260); q.glut = 1; punkte += 100;
+      abprall(nx, ny, 0.9, 260); q.glut = 1; punkte += 100; spiellog('qualle', { x: q.x, y: q.y, punkte });
     }
   }
   for (const p of perlen) {
     if (!p.an && Math.hypot(ball.x - p.x, ball.y - p.y) < R + 10) {
-      p.an = true; punkte += 250; sage('Perle!');
+      p.an = true; punkte += 250; sage('Perle!'); spiellog('perle', { x: p.x, y: p.y, punkte });
       if (perlen.every(q => q.an)) { strudel.aktiv = true; sage('Der Strudel erwacht'); }
     }
   }
   if (strudel.aktiv && Math.hypot(ball.x - strudel.x, ball.y - strudel.y) < strudel.r) {
-    strudel.aktiv = false; strudel.halt = 1.2; perlen.forEach(p => p.an = false);
+    strudel.aktiv = false; strudel.halt = 1.2; perlen.forEach(p => p.an = false); spiellog('strudel', { punkte });
   }
   for (const fl of flipper) {
     const s = flipperSpitze(fl);
@@ -131,7 +133,8 @@ function schritt(dt) {
   if (ball.x > 350 && ball.y > 700 && Math.abs(ball.vy) < 60) neueKugel();   // back in the lane: launched again
   if (ball.y > TH + 20 || ball.x < -20 || ball.x > TW + 20) {
     kugeln--;
-    if (kugeln <= 0) { zustand = 'ende'; ball = null; rekord = Math.max(rekord, punkte); }
+    spiellog('kugel_verloren', { kugeln, punkte });
+    if (kugeln <= 0) { zustand = 'ende'; ball = null; rekord = Math.max(rekord, punkte); spiellog('spiel_ende', { punkte, rekord }); }
     else { sage('Kugel verloren'); neueKugel(); }
   }
 }
@@ -237,6 +240,8 @@ addEventListener('keyup', e => {
 });
 neuesSpiel();
 requestAnimationFrame(rahmen);
+setInterval(() => spiellog('zustand', { zustand, punkte, kugeln, kugel: ball && { x: Math.round(ball.x), y: Math.round(ball.y),
+  tempo: Math.round(Math.hypot(ball.vx, ball.vy)) }, flipper: flipper.map(f => f.gedrueckt) }), 1000);
 </script>
 </body>
 </html>

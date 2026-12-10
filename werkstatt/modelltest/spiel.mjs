@@ -22,9 +22,12 @@
 //
 // flipper and voxel leave three screenshots beside out for the judge
 // (bild-start.png, bild-5s.png, bild-eingabe.png: right after the start, 5 s
-// later, after a tap or a drag; pruefen.py).
+// later, after a tap or a drag; pruefen.py). Every game leaves its console as
+// log.txt beside out and its „[spiel]“ log summed up (blick.protokoll): what
+// the game tells about itself over the whole run, the same way the card's
+// own check sees it.
 import { chromium, W, H, KAUM, tippen, ziehen, laufen, laden, startknopf, vermessen, bild, anders, halten, foto,
-  kernFlipper, kernVoxel, kernUrteil } from "./blick.mjs";
+  kernFlipper, kernVoxel, kernUrteil, protokoll } from "./blick.mjs";
 
 const HALTEN = 700;
 const zahl = (page, name) => page.evaluate((n) => window[n], name);
@@ -49,6 +52,7 @@ async function asteroid(o, browser, dek) {
   await page.clock.runFor(1500);
   const d = await bild(page, dek);
   await page.screenshot({ path: o.out });
+  const log = await protokoll(page, ordner(o));
   const bewegung = anders(a, b), danach = anders(c, d), gespielt = anders(vorStart, d);
   const nochStart = !!(await startknopf(page));
   return {
@@ -66,6 +70,7 @@ async function asteroid(o, browser, dek) {
     gespielt, nochStart,
     startbild_verlassen: !nochStart && gespielt > 0.005 && bewegung > 0.005,
     screenshot: o.out,
+    protokoll: log,
   };
 }
 
@@ -101,6 +106,7 @@ async function flipper(o, browser, dek) {
   await page.clock.runFor(1500);
   const d = await bild(page, dek);
   await page.screenshot({ path: o.out });
+  const log = await protokoll(page, ordner(o));
   const bewegung = anders(a, b), danach = anders(c, d), gespielt = anders(vorStart, d);
   const nochStart = !!(await startknopf(page));
   return {
@@ -116,6 +122,7 @@ async function flipper(o, browser, dek) {
             seiten: sicht, text: k.fuenf, urteil: kernUrteil("flipper", k) },
     bilder: k.bilder,
     screenshot: o.out,
+    protokoll: log,
   };
 }
 
@@ -216,6 +223,7 @@ async function voxel(o, browser, dek) {
   await laufen(page, 5000);
   const f1 = await bild(page, dek);
   await page.screenshot({ path: o.out });
+  const log = await protokoll(page, ordner(o));
   const nochStart = !!(await startknopf(page));
   const normal = ag.je("normal");
   const gueltig = ag.anrufe.filter((x) => x.gueltig);
@@ -239,6 +247,7 @@ async function voxel(o, browser, dek) {
     kern: { farben: k.farben, hud: k.hud, bewegung: k.bewegung, text: k.fuenf, urteil: kernUrteil("voxel", k) },
     bilder: k.bilder,
     screenshot: o.out,
+    protokoll: log,
   };
 }
 

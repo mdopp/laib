@@ -143,7 +143,9 @@ the search is the tool, not a wall.
   `/opt/werkstatt/guide/skills/` (pi and Claude Code load them by their
   description): a probe that cannot fail, a deployment you have looked at,
   a measurement with its limits, a gate by place or effect, how to put a
-  decision to the owner.
+  decision to the owner, and the loop for anything you build: a thesis
+  first, a program that tells what it does, an evaluation, then the
+  decision (`these-log-auswertung`).
 - **What ServiceBay did** (the old system; the comparison every
   replacement owes, laib `CLAUDE.md`): its templates and its assist
   catalog in the checkout `/workspace/servicebay` (`templates/`,
