@@ -244,7 +244,7 @@ def karte(st, hermes=hermes, modell=modell):
 
     It stays blocked, so he can talk to it at any time; it asks him something exactly while the Werkstatt's
     newest line on it ends with chips (`wahl: [...]`), and only then Homes counts it as waiting for him
-    (homes internal/warten, homes#489): fragen and melden keep that so."""
+    (homes internal/warten, homes#490): fragen and melden keep that so."""
     task = None
     if st.d.get("karte"):
         try:
