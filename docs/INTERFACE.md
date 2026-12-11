@@ -154,6 +154,15 @@ laib propose --add <template> [--name svc] [--person p] [KEY=VALUE…] "<reason>
 laib propose --patch "<reason>"      agent: unified diff on stdin (MCP: the patch property), against the text laib state shows; validated in a worktree
 laib propose --grant <hand> <verb> "<reason>"  one verb added to one hand's verb list in policy.yml, a line edit (#575);
                                      class human; an unknown verb or hand, a hand without a list, a verb it has: refused
+laib propose --rotate [<service>/]<SECRET> ["<reason>"]  a new value for a secret laib makes, as a card (#1548, owner 2026-12-11):
+                                     a repair file naming `laib secret rotate <SECRET>`, class human; the card says what changes, which
+                                     services restart and, for a `devices: true` secret, which devices need the new value by hand (its
+                                     login's note) and that a Box-Aufgabe stays open for it. The human's approve runs the rotation as that
+                                     human: the value is made then, never shown to the proposer, the card or the journal. An external,
+                                     minted or data-bound secret without `rotate: true` is refused before any card; `<service>/` must use it.
+                                     MCP: laib_propose's `rotate`. After a device-held rotation laib adds the Box-Aufgabe „Neues Passwort
+                                     <SECRET> in den Geräten eintragen“ (fertig_wenn `secret <service>`) unless one is open; it covers
+                                     diag's finding, and a person's tick on the newest such task ends that finding
 laib propose … [--finding "<probe> <service>"] [--evidence …] [--undo …] [--source <url>]…
                                      the anchor (#544): the diag finding it answers (diag must show it now),
                                      what was seen, the way back; a --source makes it class human

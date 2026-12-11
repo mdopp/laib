@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mdopp/laib/internal/aufgaben"
 	"github.com/mdopp/laib/internal/cli"
 	"github.com/mdopp/laib/internal/journal"
 	"github.com/mdopp/laib/internal/state"
@@ -33,12 +34,22 @@ func rotated(env *cli.Env) map[string]bool {
 
 // deviceFindings (#665): a secret devices hold that was rotated locks them
 // out (the door lock lost MQTT); the repair puts the value from before back.
+// A person who ticked off its newest Box-Aufgabe (owner 2026-12-11, #1548)
+// carried the new one to the devices: no finding.
 func deviceFindings(env *cli.Env, st *state.State) []Finding {
 	var out []Finding
 	rot := rotated(env)
+	tasks, _ := aufgaben.Load(st.Dir)
 	for _, svc := range st.ServiceNames() {
+		var last *aufgaben.Aufgabe // a rotation opens one, or keeps the open one (cmd/laib deviceTask)
+		for i, a := range tasks {
+			if a.FertigWenn == "secret "+svc {
+				last = &tasks[i]
+			}
+		}
+		carried := last != nil && last.Erledigt != nil && last.Erledigt.Von != "laib"
 		for _, s := range st.Services[svc].Contract.Secrets {
-			if s.Devices && !s.External && rot[s.Name] {
+			if s.Devices && !s.External && rot[s.Name] && !carried {
 				out = append(out, Finding{Severity: "gelb", Probe: "secret", Service: svc, Detail: s.Name + " wurde erneuert, aber Geräte kennen das alte",
 					Fix: "laib repair secret " + svc + ": nach der Freigabe läuft laib secret zurueck " + s.Name + " und gibt ihm den Wert vor der Erneuerung zurück", Repair: []string{"secret", "zurueck", s.Name}})
 			}

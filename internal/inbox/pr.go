@@ -86,9 +86,10 @@ func prTemplate(ctx context.Context, env *cli.Env, st *state.State, pr, name str
 	return nil, "", "", nil, fmt.Errorf("Pull Request %s bringt keine Vorlage %s (templates/%s/ oder sites/%s/)", pr, name, name, name)
 }
 
-// cutPR takes --pr <registry>#<n> out of propose's arguments.
-func cutPR(args []string) ([]string, string) {
-	i := slices.Index(args, "--pr")
+// cutFlag takes a flag and its value out of propose's arguments: --pr
+// <registry>#<n>, --rotate [<service>/]<NAME>.
+func cutFlag(args []string, flag string) ([]string, string) {
+	i := slices.Index(args, flag)
 	if i < 0 || i+1 >= len(args) {
 		return args, ""
 	}

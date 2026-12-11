@@ -956,6 +956,12 @@ hand-back the old value stays and `<NAME>.next` goes; with it, a red apply
 rotates back once, the same way. A hook that finds the new value working
 already only hands it back, so a run after a dropped session finishes it.
 
+A hand proposes a rotation instead of a human typing it: `laib propose
+--rotate <service>/<NAME>` (#1548), approved by a human, who runs it.
+`devices: true` on a secret (MQTT's, Samba's) says devices on the LAN hold
+it: after its rotation a Box-Aufgabe stays open until a person has carried
+the new value to them and ticks it off (docs/INTERFACE.md).
+
 ### Secrets that may stay unset
 
 A contract secret with `external: true` must be in `secrets.age` before

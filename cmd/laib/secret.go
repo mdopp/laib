@@ -6,11 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/mdopp/laib/internal/apply"
+	"github.com/mdopp/laib/internal/aufgaben"
 	"github.com/mdopp/laib/internal/cli"
+	"github.com/mdopp/laib/internal/inbox"
 	"github.com/mdopp/laib/internal/journal"
 	"github.com/mdopp/laib/internal/policy"
 	"github.com/mdopp/laib/internal/proposal"
@@ -112,6 +116,7 @@ func cmdSecret(ctx context.Context, env *cliEnv, args []string) int {
 			return code
 		}
 		fmt.Fprintf(env.W(), "rotiert: %s · betroffen: %s\n", name, strings.Join(touched, ", "))
+		deviceTask(ctx, env, st, name)
 		return code
 	case "zurueck":
 		// #665: the value before the last rotation, from the state repo's
@@ -154,4 +159,30 @@ func secretDecl(st *state.State, name string) (owned, bound, inApp bool) {
 		}
 	}
 	return owned, bound, inApp
+}
+
+// deviceTask (owner 2026-12-11): a secret devices hold, rotated, leaves a
+// Box-Aufgabe open until a person has carried the new value to them and
+// ticks it off; it covers diag's finding meanwhile. One already open for
+// it (fertig_wenn "secret <service>") stays the one.
+func deviceTask(ctx context.Context, env *cliEnv, st *state.State, name string) {
+	svc, d, _ := inbox.Rotatable(st, name)
+	if !d.Devices {
+		return
+	}
+	befund, where := "secret "+svc, "die Geräte im Heimnetz, die es kennen"
+	if d.Login != nil && d.Login.Note != "" {
+		where += " (" + d.Login.Note + ")"
+	}
+	err := aufgaben.Update(ctx, st.Dir, "laib", func(list []aufgaben.Aufgabe) ([]aufgaben.Aufgabe, string, error) {
+		if slices.ContainsFunc(list, func(a aufgaben.Aufgabe) bool { return a.Open() && a.FertigWenn == befund }) {
+			return list, "", nil
+		}
+		list, a := aufgaben.Add(list, aufgaben.Aufgabe{Titel: "Neues Passwort " + name + " in den Geräten eintragen", FertigWenn: befund, Weg: &aufgaben.Weg{Laib: true},
+			Warum: "Die Box hat " + name + " erneuert. Trag das neue in " + where + " ein; du liest es an der Box mit laib recovery-sheet ab. Hak die Aufgabe ab, wenn alle wieder drin sind."}, "laib", time.Now())
+		return list, fmt.Sprintf("aufgabe add #%d: %s erneuert, Geräte nachtragen", a.ID, name), nil
+	})
+	if err != nil {
+		fmt.Fprintf(env.Errw(), "laib: die Box-Aufgabe für die Geräte fehlt: %s\n", err)
+	}
 }

@@ -32,6 +32,10 @@ func Repairable(st *state.State, argv []string) bool {
 	case "apply", "backup", "backup check", "operator enable":
 		return true
 	}
+	if len(argv) == 3 && argv[0] == "secret" && argv[1] == "rotate" { // owner 2026-12-11: a new value, laib's own make
+		_, _, ok := Rotatable(st, argv[2])
+		return ok
+	}
 	if len(argv) == 3 && argv[0] == "secret" && argv[1] == "zurueck" { // #665: a device-held secret goes back
 		for _, svc := range st.Services {
 			for _, s := range svc.Contract.Secrets {

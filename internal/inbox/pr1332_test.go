@@ -54,11 +54,11 @@ func prRegistry(t *testing.T) (*cli.Env, *state.State, string) {
 }
 
 func TestCutPRTakesTheFlagAndItsValueOut(t *testing.T) {
-	if args, pr := cutPR([]string{"--add", "spiel", "--pr", "laib-apps#7", "Grund"}); pr != "laib-apps#7" || !slices.Equal(args, []string{"--add", "spiel", "Grund"}) {
+	if args, pr := cutFlag([]string{"--add", "spiel", "--pr", "laib-apps#7", "Grund"}, "--pr"); pr != "laib-apps#7" || !slices.Equal(args, []string{"--add", "spiel", "Grund"}) {
 		t.Fatalf("%v %q", args, pr)
 	}
 	for _, in := range [][]string{{"--add", "spiel", "Grund"}, {"Grund", "--pr"}} {
-		if args, pr := cutPR(in); pr != "" || !slices.Equal(args, in) {
+		if args, pr := cutFlag(in, "--pr"); pr != "" || !slices.Equal(args, in) {
 			t.Fatalf("%v: %v %q", in, args, pr)
 		}
 	}
@@ -184,7 +184,7 @@ func TestDecidePRCarriesTheDecisionToTheDoor(t *testing.T) {
 }
 
 func TestCutPRFirstInTheArguments(t *testing.T) {
-	if args, pr := cutPR([]string{"--pr", "laib-apps#7", "--add", "spiel"}); pr != "laib-apps#7" || !slices.Equal(args, []string{"--add", "spiel"}) {
+	if args, pr := cutFlag([]string{"--pr", "laib-apps#7", "--add", "spiel"}, "--pr"); pr != "laib-apps#7" || !slices.Equal(args, []string{"--add", "spiel"}) {
 		t.Fatalf("%v %q", args, pr)
 	}
 }
