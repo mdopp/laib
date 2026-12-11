@@ -79,7 +79,7 @@ EINE = ["Übernehmen", "Weglassen", "Ändern …", "Später weiter"]
 STREICHEN = ["Ja, streichen", "Nein, behalten", "Später weiter"]
 GRUPPE = ["Alle übernehmen", "Einzeln", "Keine", "Später weiter"]
 AENDERN = ["Doch so übernehmen", "Später weiter"]
-WEITER_WAHL = ["Weiter"]   # while he said „Später weiter“: the open proposals still wait for him
+WEITER_WAHL = ["Weiter", "Später weiter"]   # paused: the open proposals still wait for him (two to five chips, the app)
 # a line is English when these outweigh the German ones (the owner reads German, laib CLAUDE.md)
 EN = frozenset("a no the and or is are be to of for with without not never before after when from that this it its only must "
                "should wants owner can do does don't on at by as into than them they which how each every first then".split())

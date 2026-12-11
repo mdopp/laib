@@ -146,7 +146,8 @@ class Wissen(Grund):
         # the Werkstatt's newest line on it ends with chips, so that line asks exactly while a proposal is open
         def fragt():
             von_ihr = [c["body"] for c in self.b.comments[tid] if c["author"] == wissen.AUTHOR]
-            return bool(von_ihr) and re.search(r"\nwahl: \[.+\]$", von_ihr[-1]) is not None
+            m = von_ihr and re.search(r"\nwahl: (\[.+\])$", von_ihr[-1])
+            return bool(m) and 2 <= len(json.loads(m.group(1))) <= 5   # chips as Homes and the app take them
 
         tid = self.card()
         wissen.entscheiden(self.b)
@@ -363,7 +364,7 @@ class Themen(Grund):
         self.b.sagt(tid, "Später weiter")
         wissen.entscheiden(self.b)
         self.assertEqual(self.letzte(tid), "Gut, ich warte hier. Tipp „Weiter“ an, dann geht es an derselben Stelle weiter.\n"
-                                            "wahl: [\"Weiter\"]")
+                                            "wahl: [\"Weiter\", \"Später weiter\"]")
         self.assertIn("„weiter“ setzt fort", self.b.tasks[tid]["body"])
         wissen.vorschlagen("neu", "Kurze Antworten.", quelle="aus Auftrag t_9", hermes=self.b)   # a new one waits too
         self.assertIn("Gut, ich warte", self.letzte(tid))
