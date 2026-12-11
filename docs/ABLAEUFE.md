@@ -218,7 +218,7 @@ Und jeder Admin bekommt dazu eine Zeile auf seinem Kanal: von wem, welche Box-Au
 Wenn jemand bei einer Aufgabe „Gemeinsam mit Homes“ tippt,
 Dann beginnt der Bote mit „Aufgabe #N mit dir erledigen“ und führt Schritt für Schritt.
 
-### L-166 Eine Aufgabe lässt sich ablehnen, und sie kommt nicht wieder
+### L-169 Eine Aufgabe lässt sich ablehnen, und sie kommt nicht wieder
 Wenn der Owner eine Aufgabe nicht machen will und in Homes „Ablehnen“ tippt (oder Claude sie für ihn mit `laib aufgabe ablehnen <nr> --grund …` ablehnt),
 Dann ist sie abgelehnt, nicht erledigt, mit wer und wann, und verschwindet aus seiner Liste.
 Und der Befund, für den sie stand, bleibt still; weder der Operator noch eine nächtliche Pflicht noch Claude legen dieselbe Aufgabe unter einer neuen Nummer wieder an.

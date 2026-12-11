@@ -133,7 +133,7 @@ func TestWhatAProposalWaitsFor(t *testing.T) {
 		{"aufgabe:1", []Wait{{Text: "wartet auf Box-Aufgabe #1 „Offen“", Link: "https://laib.example.home/schluessel?name=WHO_MAIL"}}},
 		{"aufgabe:2", nil},
 		{"aufgabe:3", []Wait{{Text: "wartet auf Box-Aufgabe #3 „Ohne Weg“", Link: "https://laib.example.home/#aufgabe-3"}}},                        // on Laib's Status page (#1236)
-		{"aufgabe:4", []Wait{{Text: "wartet auf Box-Aufgabe #4 „Abgelehnt“, die abgelehnt ist: diesen ablehnen oder neu vorschlagen", Nie: true}}}, // never done (L-166)
+		{"aufgabe:4", []Wait{{Text: "wartet auf Box-Aufgabe #4 „Abgelehnt“, die abgelehnt ist: diesen ablehnen oder neu vorschlagen", Nie: true}}}, // never done (L-169)
 		{"aufgabe:5", []Wait{{Text: "wartet auf Box-Aufgabe #5, die es nicht gibt: diesen ablehnen oder neu vorschlagen", Nie: true}}},
 	} {
 		if got := Waits(env, st, &proposal.Proposal{WartetAuf: []string{c.wait}}); !slices.Equal(got, c.want) {

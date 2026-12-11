@@ -9,7 +9,7 @@ import (
 // Owner 2026-12-11: „Ich sollte auch die Möglichkeit haben, eine Aufgabe zu
 // ‚ignorieren‘ oder abzulehnen.“ A rejected task is closed, never done,
 // says who and when, and its subject is never added again, under any id.
-// Ablauf L-166
+// Ablauf L-169
 func TestARejectedTaskIsClosedAndNeverAddedAgain(t *testing.T) {
 	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.Local)
 	list, a, _ := Add(nil, Aufgabe{Titel: "Ein Zertifikat für alle Namen: deSEC-Konto anlegen"}, "claude", now)

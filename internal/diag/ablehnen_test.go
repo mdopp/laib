@@ -10,7 +10,7 @@ import (
 // Owner 2026-12-11: a rejected task mutes its finding for good, at info,
 // naming the task; a red stays red; it is never closed by Laib, and a
 // status finding asks for no new task on its subject.
-// Ablauf L-166
+// Ablauf L-169
 func TestARejectedTaskMutesItsFindingForGood(t *testing.T) {
 	no := &aufgaben.Abgelehnt{Am: "2026-12-11", Von: "homes:mdopp"}
 	tasks := []aufgaben.Aufgabe{

@@ -16,7 +16,7 @@ import (
 // in the owner's session); never by the Operator's hand. It is closed as
 // abgelehnt with who and when, one commit and one journal line without
 // the reason, and nobody adds its subject again.
-// Ablauf L-166
+// Ablauf L-169
 func TestATaskIsRejectedForThePersonAndNotAddedAgain(t *testing.T) {
 	env, _ := testBox(t)
 	withHaushalt(t, env)

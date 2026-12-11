@@ -126,7 +126,7 @@ class Durchgang(unittest.TestCase):
         self.assertIn("Laib hat jede Freigabe allein angewendet; angewendet ist #542, #546.", note["text"])
         self.assertIn("Laib hat die Box-Aufgabe dazu schon angelegt, die Karte wartet darauf", note["text"])
 
-    # Ablauf L-166
+    # Ablauf L-169
     def test_a_task_the_owner_rejected_is_not_asked_again(self):
         s = Fake(steps=2)
         call = s.call
