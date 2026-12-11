@@ -19,15 +19,17 @@ import (
 // red stays red: a deferral silences a nudge, never damage. An unmeasured
 // finding is never covered. A person's task says only that it exists; a status finding asks
 // for one (#1168) until one of its fertig_wenn is open or a person ticked it off.
+// A rejected task (owner 2026-12-11) covers its finding for good, at info,
+// and no status finding asks for it again.
 func cover(fs []Finding, tasks []aufgaben.Aufgabe, today string) []Finding {
 	for i, f := range fs {
 		if f.NeueAufgabe != nil && (f.Unmeasured || slices.ContainsFunc(tasks, func(a aufgaben.Aufgabe) bool {
-			return a.FertigWenn == "status "+f.Topic && (a.Open() || a.Erledigt.Von != "laib")
+			return a.FertigWenn == "status "+f.Topic && (a.Erledigt == nil || a.Erledigt.Von != "laib")
 		})) {
 			fs[i].NeueAufgabe = nil
 		}
 		j := slices.IndexFunc(tasks, func(a aufgaben.Aufgabe) bool {
-			return a.Open() && !f.Unmeasured && aufgaben.Match(a.FertigWenn, f.Probe, f.Service, f.Topic)
+			return (a.Open() || a.Abgelehnt != nil) && !f.Unmeasured && aufgaben.Match(a.FertigWenn, f.Probe, f.Service, f.Topic)
 		})
 		if j < 0 {
 			continue
@@ -35,6 +37,11 @@ func cover(fs []Finding, tasks []aufgaben.Aufgabe, today string) []Finding {
 		a := tasks[j]
 		fs[i].Aufgabe = a.ID
 		switch {
+		case a.Abgelehnt != nil:
+			fs[i].Detail += fmt.Sprintf(" (abgelehnt: Box-Aufgabe #%d, am %s)", a.ID, a.Abgelehnt.Am)
+			if f.Severity == "gelb" {
+				fs[i].Severity = "info"
+			}
 		case strings.HasPrefix(a.Fuer, "person:"):
 			fs[i].Detail += fmt.Sprintf(" (→ Aufgabe #%d für die Person; Laib hakt sie ab, wenn es gemessen ist)", a.ID)
 		case a.Due(today):

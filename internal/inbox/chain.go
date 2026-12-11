@@ -72,7 +72,9 @@ func Waits(env *cli.Env, st *state.State, p *proposal.Proposal) []Wait {
 			i := slices.IndexFunc(list, func(a aufgaben.Aufgabe) bool { return a.ID == n })
 			if i < 0 {
 				out = append(out, Wait{Text: fmt.Sprintf("wartet auf Box-Aufgabe #%d, die es nicht gibt: diesen ablehnen oder neu vorschlagen", n), Nie: true})
-			} else if a := list[i]; a.Open() {
+			} else if a := list[i]; a.Abgelehnt != nil { // a person said no: it will never be done
+				out = append(out, Wait{Text: fmt.Sprintf("wartet auf Box-Aufgabe #%d „%s“, die abgelehnt ist: diesen ablehnen oder neu vorschlagen", n, a.Titel), Nie: true})
+			} else if a.Open() {
 				out = append(out, Wait{Text: fmt.Sprintf("wartet auf Box-Aufgabe #%d „%s“", n, a.Titel), Link: taskLink(st, a)})
 			}
 		}

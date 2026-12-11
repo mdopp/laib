@@ -133,7 +133,8 @@ def new_tasks(texts, known):
         titel, _, warum = (x.strip() for x in spec.partition(" | "))
         if titel in ids:
             continue
-        ids[titel] = next((a["id"] for a in known.values() if a.get("titel") == titel and not a.get("erledigt")), None)
+        # an open one, or one a person rejected: laib adds that subject never again
+        ids[titel] = next((a["id"] for a in known.values() if a.get("titel") == titel and (a.get("abgelehnt") or not a.get("erledigt"))), None)
         if ids[titel] is None:
             code, out = run([LAIB, "aufgabe", "add", titel, *(["--warum", warum] if warum else []), "--fuer", "admins"])
             m = re.search(r"#(\d+)", out)
@@ -174,8 +175,12 @@ def answer(root, today):
 
         new = NEW_TASK.sub(task, BOX.sub(box, text))
         for n in sorted({int(x) for x in TASK_REF.findall(new)}):
-            done = (known or {}).get(n, {}).get("erledigt")
-            if done:
+            done, no = (known or {}).get(n, {}).get("erledigt"), (known or {}).get(n, {}).get("abgelehnt")
+            if no:
+                red.append((f"aufgabe-{n}-{rel}", f"docs: Box-Aufgabe #{n} was rejected, {rel} still waits for it",
+                            f"Box-Aufgabe #{n} („{known[n].get('titel', '')}“) was rejected on {no.get('am', '?')}: it will not be done. "
+                            f"`{rel}` still names it: write into the doc what holds without it and drop the number."))
+            elif done:
                 red.append((f"aufgabe-{n}-{rel}", f"docs: Box-Aufgabe #{n} is done, {rel} still waits for it",
                             f"Box-Aufgabe #{n} („{known[n].get('titel', '')}“) was ticked off on {done.get('am', '?')}. "
                             f"`{rel}` still names it: write its answer into the doc (a probe if the box can now answer it) and drop the number."))

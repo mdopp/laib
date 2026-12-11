@@ -45,6 +45,9 @@ type aufgabe struct {
 		Am  string `json:"am"`
 		Von string `json:"von"`
 	} `json:"erledigt"`
+	Abgelehnt *struct { // an admin's no (owner 2026-12-11): a wish not asked again
+		Am string `json:"am"`
+	} `json:"abgelehnt"`
 }
 
 // vorschlag is a proposal as `laib inbox --all` answers it.
@@ -110,7 +113,10 @@ func modulWish(ctx context.Context, env *Env, args []string) int {
 	if err != nil {
 		return env.fail(err)
 	}
-	if a := latestWish(list, modul); a != nil && a.Erledigt == nil {
+	if a := latestWish(list, modul); a != nil && a.Abgelehnt != nil {
+		return env.answer(map[string]any{"modul": modul, "aufgabe": a.ID, "seit": a.Seit, "von": a.Von, "neu": false,
+			"message": fmt.Sprintf("Diese Anfrage hat ein Admin am %s abgelehnt (Box-Aufgabe #%d).", a.Abgelehnt.Am, a.ID)})
+	} else if a != nil && a.Erledigt == nil {
 		return env.answer(map[string]any{"modul": modul, "aufgabe": a.ID, "seit": a.Seit, "von": a.Von, "neu": false,
 			"message": fmt.Sprintf("Die Anfrage liegt schon beim Admin, als Box-Aufgabe #%d seit %s.", a.ID, a.Seit)})
 	}
@@ -155,7 +161,7 @@ func wishStand(ctx context.Context, env *Env, args []string) int {
 		if w == nil {
 			continue
 		}
-		if w.Erledigt == nil && inbox == nil {
+		if w.Erledigt == nil && w.Abgelehnt == nil && inbox == nil {
 			if err := env.Laib.Read(ctx, env.Ceiling, "laib_inbox", &inbox, "--all", "--limit", "0"); err != nil {
 				return env.fail(fmt.Errorf("die Inbox: %w", err))
 			}
@@ -177,6 +183,9 @@ func wishStand(ctx context.Context, env *Env, args []string) int {
 // the latest decided one says eingerichtet or abgelehnt; „später“ and a
 // change a run rolled back are no answer, and without one it is angefordert.
 func standOf(w *aufgabe, inbox []vorschlag, modul, backend string) (string, int, string) {
+	if w.Abgelehnt != nil {
+		return "abgelehnt", 0, ""
+	}
 	if e := w.Erledigt; e != nil {
 		if e.Von == "homes" {
 			return "umgesetzt", 0, ""

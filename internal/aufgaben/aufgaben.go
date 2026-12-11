@@ -44,6 +44,8 @@ type Aufgabe struct {
 	FertigWenn string    `yaml:"fertig_wenn,omitempty" json:"fertig_wenn,omitempty"`
 	Befund     string    `yaml:"befund,omitempty" json:"-"`
 	Erledigt   *Erledigt `yaml:"erledigt,omitempty" json:"erledigt,omitempty"`
+	// Abgelehnt: a person said no (owner 2026-12-11); it never comes back
+	Abgelehnt *Abgelehnt `yaml:"abgelehnt,omitempty" json:"abgelehnt,omitempty"`
 }
 
 // Weg is how a task is done (#878): a Homes page that leads through it, a
@@ -119,8 +121,17 @@ type Erledigt struct {
 	Wie string `yaml:"wie,omitempty" json:"wie,omitempty"`
 }
 
-// Open: not done yet.
-func (a Aufgabe) Open() bool { return a.Erledigt == nil }
+// Abgelehnt: when, by whom and, if said, why a person said no to a task
+// (owner 2026-12-11: „die Möglichkeit, eine Aufgabe … abzulehnen“): it is
+// closed, never done, and nothing adds it again (Rejected).
+type Abgelehnt struct {
+	Am    string `yaml:"am" json:"am"`
+	Von   string `yaml:"von" json:"von"`
+	Grund string `yaml:"grund,omitempty" json:"grund,omitempty"`
+}
+
+// Open: neither done nor rejected.
+func (a Aufgabe) Open() bool { return a.Erledigt == nil && a.Abgelehnt == nil }
 
 // Due: open, and its reminder day has come.
 func (a Aufgabe) Due(today string) bool { return a.Open() && a.Erinnern != "" && a.Erinnern <= today }
@@ -198,14 +209,40 @@ func Update(ctx context.Context, stateDir, actor string, fn func([]Aufgabe) ([]A
 	return proposal.CommitPath(ctx, stateDir, File, why, actor)
 }
 
-// Add appends a task with the next id; ids are never reused.
-func Add(list []Aufgabe, a Aufgabe, by string, now time.Time) ([]Aufgabe, Aufgabe) {
+// Thema is what a task is about, for telling a new one from a rejected
+// one: for whom, and the finding it covers, else its title without case,
+// spacing and end marks. One person's no is not another's.
+func Thema(a Aufgabe) string {
+	if a.FertigWenn != "" {
+		return cmp.Or(a.Fuer, Admins) + " befund " + a.FertigWenn
+	}
+	return cmp.Or(a.Fuer, Admins) + " " + strings.Trim(strings.Join(strings.Fields(strings.ToLower(a.Titel)), " "), ".!?:;,")
+}
+
+// Rejected is the rejected task on a's subject, nil for none.
+func Rejected(list []Aufgabe, a Aufgabe) *Aufgabe {
+	t := Thema(a)
+	for i := range list {
+		if list[i].Abgelehnt != nil && Thema(list[i]) == t {
+			return &list[i]
+		}
+	}
+	return nil
+}
+
+// Add appends a task with the next id; ids are never reused. A subject a
+// person rejected is not added again, whoever asks (the Operator, a
+// nightly duty, claude).
+func Add(list []Aufgabe, a Aufgabe, by string, now time.Time) ([]Aufgabe, Aufgabe, error) {
+	if r := Rejected(list, a); r != nil {
+		return list, *r, fmt.Errorf("Box-Aufgabe #%d „%s“ hat %s am %s abgelehnt; sie wird nicht neu angelegt", r.ID, r.Titel, r.Abgelehnt.Von, r.Abgelehnt.Am)
+	}
 	a.ID = 1
 	for _, x := range list {
 		a.ID = max(a.ID, x.ID+1)
 	}
-	a.Seit, a.Von, a.Fuer, a.Erledigt = now.Format(time.DateOnly), by, cmp.Or(a.Fuer, Admins), nil
-	return append(list, a), a
+	a.Seit, a.Von, a.Fuer, a.Erledigt, a.Abgelehnt = now.Format(time.DateOnly), by, cmp.Or(a.Fuer, Admins), nil, nil
+	return append(list, a), a, nil
 }
 
 func find(list []Aufgabe, id int) (*Aufgabe, error) {
@@ -213,10 +250,27 @@ func find(list []Aufgabe, id int) (*Aufgabe, error) {
 	if i < 0 {
 		return nil, fmt.Errorf("Box-Aufgabe #%d gibt es nicht", id)
 	}
+	if r := list[i].Abgelehnt; r != nil {
+		return nil, fmt.Errorf("Box-Aufgabe #%d ist abgelehnt (%s, %s)", id, r.Am, r.Von)
+	}
 	if !list[i].Open() {
 		return nil, fmt.Errorf("Box-Aufgabe #%d ist schon erledigt (%s, %s)", id, list[i].Erledigt.Am, list[i].Erledigt.Von)
 	}
 	return &list[i], nil
+}
+
+// Reject closes a task as rejected, with an optional reason. One ticked
+// off as done is corrected to rejected (the commit before keeps the tick).
+func Reject(list []Aufgabe, id int, by, grund string, now time.Time) error {
+	i := slices.IndexFunc(list, func(a Aufgabe) bool { return a.ID == id })
+	switch {
+	case i < 0:
+		return fmt.Errorf("Box-Aufgabe #%d gibt es nicht", id)
+	case list[i].Abgelehnt != nil:
+		return fmt.Errorf("Box-Aufgabe #%d ist schon abgelehnt (%s, %s)", id, list[i].Abgelehnt.Am, list[i].Abgelehnt.Von)
+	}
+	list[i].Erledigt, list[i].Abgelehnt = nil, &Abgelehnt{Am: now.Format(time.DateOnly), Von: by, Grund: grund}
+	return nil
 }
 
 // Done checks an open task off.

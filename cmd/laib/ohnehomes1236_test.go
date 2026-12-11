@@ -21,7 +21,7 @@ import (
 func addTask(t *testing.T, env *cliEnv, a aufgaben.Aufgabe) int {
 	t.Helper()
 	err := aufgaben.Update(context.Background(), env.Paths.State, "human:test", func(list []aufgaben.Aufgabe) ([]aufgaben.Aufgabe, string, error) {
-		list, a = aufgaben.Add(list, a, "human:test", time.Now())
+		list, a, _ = aufgaben.Add(list, a, "human:test", time.Now())
 		return list, "aufgabe add", nil
 	})
 	if err != nil {

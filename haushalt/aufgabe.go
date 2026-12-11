@@ -25,6 +25,9 @@ type Aufgabe struct {
 	Erinnern   string    `json:"erinnern,omitempty"`
 	FertigWenn string    `json:"fertig_wenn,omitempty"`
 	Erledigt   *Erledigt `json:"erledigt,omitempty"`
+	Abgelehnt  *struct {
+		Am, Von, Grund string
+	} `json:"abgelehnt,omitempty"` // a person said no (owner 2026-12-11)
 }
 
 // Weg is how a task is done (#878): a Homes page, the Bote, an owner's key
@@ -44,7 +47,7 @@ type Erledigt struct {
 	Wie string `json:"wie,omitempty"`
 }
 
-func (a Aufgabe) open() bool            { return a.Erledigt == nil }
+func (a Aufgabe) open() bool            { return a.Erledigt == nil && a.Abgelehnt == nil }
 func (a Aufgabe) due(today string) bool { return a.open() && a.Erinnern != "" && a.Erinnern <= today }
 
 var (
@@ -88,13 +91,14 @@ func checkBefund(s string) error {
 	return nil
 }
 
-const aufgabeUsage = `usage: laib aufgabe list [--alle] [--faellig] | zeigen <id> | add "<titel>" [--warum W] [--erinnern JJJJ-MM-TT] [--fertig-wenn "<probe> [<dienst|thema>]"] [--fuer admins|alle|person:<login>] [--weg /seite|laib|gespraech] | erledigt <id> | zurueckstellen <id> <JJJJ-MM-TT> | befund <id> "<probe> [<dienst|thema>]"`
+const aufgabeUsage = `usage: laib aufgabe list [--alle] [--faellig] | zeigen <id> | add "<titel>" [--warum W] [--erinnern JJJJ-MM-TT] [--fertig-wenn "<probe> [<dienst|thema>]"] [--fuer admins|alle|person:<login>] [--weg /seite|laib|gespraech] | erledigt <id> | ablehnen <id> [--grund G] | zurueckstellen <id> <JJJJ-MM-TT> | befund <id> "<probe> [<dienst|thema>]"`
 
 // cmdAufgabe: `laib aufgabe list [--alle] [--faellig] | zeigen <id> | add "<titel>"
 // [--warum W] [--erinnern JJJJ-MM-TT] [--fertig-wenn "<probe> [<dienst|thema>]"]
 // [--fuer admins|alle|person:<login>] [--weg /seite|laib|gespraech] | erledigt <id>
-// | zurueckstellen <id> <JJJJ-MM-TT> | befund <id> "<probe> [<dienst|thema>]"`
-// (#667, #759, #878): the box's to-do list. Here the input is checked and the
+// | ablehnen <id> [--grund G] | zurueckstellen <id> <JJJJ-MM-TT> | befund <id>
+// "<probe> [<dienst|thema>]"` (#667, #759, #878; ablehnen: owner 2026-12-11,
+// a person's no, closed for good and never added again): the box's to-do list. Here the input is checked and the
 // answer worded (#1234); the list is aufgaben.yml in the state repo, and who
 // sees and changes which task the kernel's part decides (aufgabe_kern), as
 // the caller.
@@ -138,6 +142,7 @@ func cmdAufgabe(ctx context.Context, env *Env, args []string) int {
 	msg := map[string]string{
 		"add":            fmt.Sprintf("Box-Aufgabe #%d angelegt: %s", a.ID, a.Titel),
 		"erledigt":       fmt.Sprintf("Box-Aufgabe #%d erledigt.", a.ID),
+		"ablehnen":       fmt.Sprintf("Box-Aufgabe #%d abgelehnt. Laib fragt nicht mehr danach.", a.ID),
 		"befund":         fmt.Sprintf("Box-Aufgabe #%d schließt Laib, wenn der Befund %s weg ist.", a.ID, a.FertigWenn),
 		"zurueckstellen": fmt.Sprintf("Box-Aufgabe #%d zurückgestellt bis %s.", a.ID, a.Erinnern),
 	}[act]
@@ -183,6 +188,15 @@ func aufgabeKernArgs(act string, pos []string, val map[string]string) ([]string,
 		}
 		b, _ := json.Marshal(a)
 		return []string{"add"}, string(b), nil
+	case "ablehnen":
+		g := strings.TrimSpace(val["--grund"])
+		if _, err := strconv.Atoi(strings.TrimPrefix(append(pos, "")[1], "#")); err != nil || len(pos) != 2 || len(g) > 300 || strings.ContainsAny(g, "\n\r") {
+			return nil, "", usage
+		}
+		if g == "" {
+			return []string{act, pos[1]}, "", nil
+		}
+		return []string{act, pos[1], g}, "", nil
 	case "erledigt", "zurueckstellen", "befund":
 		pos = append(pos, "", "")
 		_, err := strconv.Atoi(strings.TrimPrefix(pos[1], "#"))
@@ -242,6 +256,8 @@ func aufgabeList(ctx context.Context, env *Env, act string, pos []string, val ma
 		line := fmt.Sprintf("#%-3d %s", a.ID, a.Titel)
 		if a.Erledigt != nil {
 			line += fmt.Sprintf("  ✓ %s %s %s", a.Erledigt.Am, a.Erledigt.Von, a.Erledigt.Wie)
+		} else if r := a.Abgelehnt; r != nil {
+			line += fmt.Sprintf("  ✗ abgelehnt %s %s %s", r.Am, r.Von, r.Grund)
 		} else if a.Erinnern != "" {
 			line += "  erinnern " + a.Erinnern
 		}

@@ -60,7 +60,7 @@ func TestBoxAufgabenOverMCP(t *testing.T) {
 			t.Errorf("laib_aufgabe lacks %s", p)
 		}
 	}
-	if e := props["action"].(map[string]any)["enum"]; !slices.Equal(e.([]string), []string{"list", "zeigen", "add", "erledigt", "zurueckstellen"}) {
+	if e := props["action"].(map[string]any)["enum"]; !slices.Equal(e.([]string), []string{"list", "zeigen", "add", "erledigt", "ablehnen", "zurueckstellen"}) {
 		t.Errorf("action enum %v", e)
 	}
 	if !slices.Equal(schema["required"].([]string), []string{"action"}) {
