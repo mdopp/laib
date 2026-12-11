@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.81.0](https://github.com/mdopp/laib/compare/v2.80.0...v2.81.0) (2026-12-11)
+
+
+### Features
+
+* **automat:** the Werkstatt changes HA's settings behind the owner's code ([#1543](https://github.com/mdopp/laib/issues/1543)) ([64f50d9](https://github.com/mdopp/laib/commit/64f50d923f413a9571eaa06566f581d219efea7c))
+* **immich,vaultwarden,bote:** whose phone app is signed in, per login and day, for Homes' setup ([#1550](https://github.com/mdopp/laib/issues/1550)) ([72b98c6](https://github.com/mdopp/laib/commit/72b98c64d79473a31f9c37f3a49845c1ae7a976c))
+* **inbox:** renewing a secret is a card, laib propose --rotate ([#1553](https://github.com/mdopp/laib/issues/1553)) ([8074d75](https://github.com/mdopp/laib/commit/8074d75ae7d6b0c47721f6f4a743b724dc38886d)), closes [#1548](https://github.com/mdopp/laib/issues/1548)
+* **modelltest:** a game's core is a gate, the judge sees the screenshots, the model tests what a person sees ([#1542](https://github.com/mdopp/laib/issues/1542)) ([ea3c41c](https://github.com/mdopp/laib/commit/ea3c41c30936ddb41d86e21b9969721a430c1de9))
+* **modelltest:** a game's thesis, its own log and an honest evaluation — the loop as a tenth of the score, and a skill for every card ([#1546](https://github.com/mdopp/laib/issues/1546)) ([a19230b](https://github.com/mdopp/laib/commit/a19230bc25cdac60a0612513a09208a5cf4a0c23))
+* **modelltest:** the page hears each task's name and card, the models still to come, and a refused test ([#1547](https://github.com/mdopp/laib/issues/1547)) ([da2a7c4](https://github.com/mdopp/laib/commit/da2a7c44e374f5020b46d9aaa4d6353138a53198))
+* **template:** the archive reads the document mailbox with Paperless' password, by reference ([#1551](https://github.com/mdopp/laib/issues/1551)) ([d344a02](https://github.com/mdopp/laib/commit/d344a020a5e568bddb3fd431edbe4d23d31677cb))
+
+
+### Bug Fixes
+
+* **home-assistant:** a light's colour by its name, „Mache Bambi weiß“ (owner 2026-12-10) ([#1545](https://github.com/mdopp/laib/issues/1545)) ([8c3060e](https://github.com/mdopp/laib/commit/8c3060ef1cac50f235b2d6af390d966f5465102e))
+* **modelltest:** a night's ladder no longer ends on a folder; no verdict reworks; answers and expectations to the page ([#1539](https://github.com/mdopp/laib/issues/1539)) ([dbe0bc2](https://github.com/mdopp/laib/commit/dbe0bc2cae378af7e32e8b210487a46fe67ad85a))
+* **modelltest:** reasoning_effort only to a preset that thinks by effort ([#1541](https://github.com/mdopp/laib/issues/1541)) ([8f3d397](https://github.com/mdopp/laib/commit/8f3d3971cd661af989289782bd300dbe10be0aeb))
+* **vaultwarden:** no second program reads Vaultwarden's database ([#1555](https://github.com/mdopp/laib/issues/1555)) ([697b01b](https://github.com/mdopp/laib/commit/697b01b0b92c56b586283599535fea89a1dd4dd8))
+* **versionen:** with updates.auto aus, a busy model no longer drops a new image from the card ([#1544](https://github.com/mdopp/laib/issues/1544)) ([adbbd35](https://github.com/mdopp/laib/commit/adbbd35da5786b395009915a75ec07355085ae04))
+
 ## [2.80.0](https://github.com/mdopp/laib/compare/v2.79.0...v2.80.0) (2026-12-10)
 
 
