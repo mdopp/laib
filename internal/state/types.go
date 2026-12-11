@@ -364,6 +364,7 @@ type Entries struct {
 	Label    string             `yaml:"label"`
 	Word     string             `yaml:"word"`
 	Note     string             `yaml:"note"` // what the card says an approval brings
+	Says     map[string]string  `yaml:"says"` // the card's words for dazu, anders, weg where the defaults are wrong (a removal: „wird gelöscht“)
 	Fields   map[string]string  `yaml:"fields"`
 	Required []string           `yaml:"required"`
 	Min      map[string]float64 `yaml:"min"`
