@@ -348,8 +348,8 @@ func (st *State) validate() []error {
 			default:
 				accounts[a] = name
 			}
-			if o := s.Owner; o != nil && (!s.External || s.Mint != "" || o.Label == "" || o.Warum == "" || o.Hilfe == "" || o.Link != "" && !strings.HasPrefix(o.Link, "https://")) {
-				fail("services/%s/laib.yml: %s: owner: wants external, no mint, a label, warum and hilfe, and an https link", name, s.Name)
+			if why := declFault(s); why != "" {
+				fail("services/%s/laib.yml: %s: %s", name, s.Name, why)
 			}
 		}
 		if c.OIDC != nil && c.OIDC.ClientID != "" {
@@ -778,4 +778,15 @@ func underDataDir(k string) bool {
 	rest, ok := strings.CutPrefix(k, "${DATA_DIR}/")
 	parts := strings.Split(rest, "/")
 	return ok && rest != "" && !slices.Contains(parts, "..") && !slices.Contains(parts, "")
+}
+
+// declFault: what a secret's owner: or shared: lacks, "" when nothing.
+func declFault(s Secret) string {
+	if s.Shared && (!s.External || s.Owner != nil) {
+		return "shared: is another's value, read as it is: external, without owner (#1549)"
+	}
+	if o := s.Owner; o != nil && (!s.External || s.Mint != "" || o.Label == "" || o.Warum == "" || o.Hilfe == "" || o.Link != "" && !strings.HasPrefix(o.Link, "https://")) {
+		return "owner: wants external, no mint, a label, warum and hilfe, and an https link"
+	}
+	return ""
 }

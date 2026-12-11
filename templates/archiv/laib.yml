@@ -31,10 +31,14 @@ secrets:
   - name: ARCHIV_HOMES_SECRET     # Homes's way to /intern/… (haus#209: a phone's restore); Homes gets each instance's through its instances: (laib#1016)
   - name: ARCHIV_RADICALE_PASSWORD   # the archive's own Radicale login, archiv-<person> (laib#1009): the auth template seeds it, templates/radicale lets it read the person's contacts and calendars and write nothing
     account: archiv-${PERSON}
-  - name: DOKUMENTE_MAIL_PASSWORD    # the household's document mailbox (Paperless' catch-all, PAPERLESS_MAIL_*) for this person's archive (archiv#34): the archive reads only mail to <person>+doc@<domain>, read-only. Per person (DOKUMENTE_MAIL_PASSWORD_<PERSON>), so the owner decides for whom; a read-only login of the provider where one exists, else the mailbox's own password
+  - name: DOKUMENTE_MAIL_PASSWORD    # the household's document mailbox (Paperless' catch-all, PAPERLESS_MAIL_*) for this person's archive (archiv#34): the archive reads only mail to <person>+doc@<domain>, read-only. A login of its own for this person (DOKUMENTE_MAIL_PASSWORD_<PERSON>), a read-only one of the provider where one exists; values.yml names PAPERLESS_MAIL_PASSWORD instead by default
     owner: {label: "Dokumenten-Mails im Archiv: Passwort des Dokumenten-Postfachs", warum: "Damit liegen die Mails, mit denen diese Person Dokumente an Paperless schickt, auch in ihrem Archiv.", hilfe: "Das Passwort des Postfachs, das Paperless abruft (dasselbe wie bei Paperless), oder ein eigenes Nur-Lese-Passwort, wenn der Anbieter eins anbietet. Dazu im values.yml dieses Archivs DOKUMENTE_MAIL_HOST und DOKUMENTE_MAIL_USER wie bei Paperless eintragen."}
     external: true
     optional: true                   # without it the archive reads no document mail
+  - name: PAPERLESS_MAIL_PASSWORD    # the same mailbox's password as Paperless holds it (laib#1549): the default for DOKUMENTE_MAIL_PASSWORD, the household's one value read as it is, never per person; the owner decides for whom by DOKUMENTE_MAIL_HOST
+    external: true
+    optional: true
+    shared: true
 requires:                            # a document mailbox needs its login and password: refused at plan
   DOKUMENTE_MAIL_HOST: [DOKUMENTE_MAIL_USER, DOKUMENTE_MAIL_PASSWORD]
 data:

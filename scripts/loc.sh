@@ -208,7 +208,11 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # a template's entries: (values.yml keys of one JSON object each, llama's PRESET_) checked at load with a German
 # sentence per fault, the review's words and the card's line for a changed one, SplitArgs' \"; kernel at 25,665
 # before, 25,820 with it, the cap one above.
-budget kernel 25821 cmd internal
+# kernel 25,847: #1549, a secret one template shares with a person's instance (owner 2026-12-11, „Ja“, Laib task #23):
+# shared: true keeps the household's one value's name in a person's instance, and the loader holds it to an
+# external one without owner: (a helper each, so neither instance nor validate grows complex); kernel at 25,820 before,
+# 25,846 with it, the cap one above.
+budget kernel 25847 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above

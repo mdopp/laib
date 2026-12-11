@@ -23,15 +23,19 @@ household's document mailbox (the one Paperless reads, a catch-all for
 the domain) reaches a person's archive only where the owner gives it:
 `DOKUMENTE_MAIL_HOST`, `DOKUMENTE_MAIL_USER` (as Paperless'
 `PAPERLESS_MAIL_*`; `DOKUMENTE_MAIL_DOMAIN` defaults to `${DOMAIN}`) in
-that instance's `values.yml`, and its password with `laib secret set
-DOKUMENTE_MAIL_PASSWORD_<PERSON>` (on stdin), which reaches the container
-as the file `/run/secrets/dokumente-mail-password`, never the environment.
+that instance's `values.yml`. Its password is by default Paperless' own,
+`DOKUMENTE_MAIL_PASSWORD: !secret PAPERLESS_MAIL_PASSWORD`, which the
+template declares `shared: true` (laib#1549): the household's one value,
+not a copy, so nobody types it twice and a new one at Paperless reaches
+the archive with the next apply. A login of its own for that person (a
+read-only one at the provider) is `!secret DOKUMENTE_MAIL_PASSWORD`, set
+with `laib secret set DOKUMENTE_MAIL_PASSWORD_<PERSON>` (on stdin) or on
+the key page. Either reaches the container as the file
+`/run/secrets/dokumente-mail-password`, never the environment.
 The archive then reads only mail addressed to `<person>+doc@<domain>` (or
 `+doc+…`), read-only (`EXAMINE`, `BODY.PEEK`), in that one folder, and
-never deletes there. Why this way and its price: laib has no secret a
-per-person template can share with another template (an instance's
-secrets end in `_<PERSON>`), so the password is set per person, which also
-makes it the owner's decision for each person; the login reads the whole
+never deletes there. Its price: the owner's decision for each person is
+`DOKUMENTE_MAIL_HOST` in that person's instance; the login reads the whole
 mailbox, so the archive's address check, not the provider, keeps another
 person's document mail out. A read-only login at the provider, where one
 exists, is the narrower key; the narrowest would be a fetcher on

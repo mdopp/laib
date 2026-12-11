@@ -112,6 +112,11 @@ func TestShippedTemplatesCarryTheirSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	out = asContainerSees(st, secrets, out) // a podman secret since #224
+	mounted := regexp.MustCompile(`(?m)^Secret=([^,\n]+),type=mount,`)
+	podman := PodmanSecrets(st, secrets)
+	for p, c := range out { // a secret as a file (laib#1009): the file's content, for the check below
+		out[p] = mounted.ReplaceAllStringFunc(c, func(l string) string { return l + " " + podman[mounted.FindStringSubmatch(l)[1]] })
+	}
 	checked := 0
 	for _, name := range st.ServiceNames() {
 		svc := st.Services[name]

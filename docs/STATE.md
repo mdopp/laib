@@ -579,7 +579,12 @@ The loader makes such an instance its own, so that two never meet:
   `proxySecret` naming it, ends in `_<PERSON>` (`MSGVAULT_API_KEY_MARTIN`).
   A hook reads it through its value, not `LAIB_SECRET_<NAME>`. A secret's
   `account:` takes `${PERSON}` (`archiv-${PERSON}`): each instance its own
-  directory account (laib#1009, "A service's own account").
+  directory account (laib#1009, "A service's own account"). A declaration
+  with `shared: true` (external, no `owner:`) is the household's one value
+  that another template makes or the owner sets, and keeps its name: the
+  archive reads the document mailbox with Paperless'
+  `PAPERLESS_MAIL_PASSWORD`, not a copy per person (laib#1549). A new value
+  for it applies every instance that names it.
 - **Ports:** every published host port, `ports`, the routes' `port` and
   the health probe's port move by `portOffset`.
 - **Data:** `${SERVICE}` and `${PERSON}` render in `data` and
