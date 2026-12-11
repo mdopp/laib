@@ -13,16 +13,18 @@ import (
 )
 
 // #665: the Inbox rotated MQTT_PASSWORD, which the door lock holds. A
-// secret the template marks `devices: true` is never offered as a rotate
-// repair; once rotated, diag offers putting the old value back.
+// secret the template marks `devices: true` is never offered by diag as a
+// rotate repair; once rotated, diag offers putting the old value back.
+// #1548 (owner 2026-12-11): a hand may still propose its rotation on
+// purpose, a card that names the devices (cmd/laib rotate1548_test.go).
 func TestADeviceHeldSecretIsNeverARotateRepairAndOffersZurueck(t *testing.T) {
 	st := &state.State{Services: map[string]*state.Service{
 		"mosquitto": {Name: "mosquitto", Contract: state.Contract{Secrets: []state.Secret{{Name: "MQTT_PASSWORD", Devices: true}}}},
 		"ha":        {Name: "ha", Contract: state.Contract{Secrets: []state.Secret{{Name: "MQTT_PASSWORD", External: true}}}},
 	}}
 	env := &cli.Env{Paths: boxfs.Paths{Journal: t.TempDir()}}
-	if inbox.Repairable(st, []string{"secret", "rotate", "MQTT_PASSWORD"}) {
-		t.Fatal("a device-held secret is repairable by rotation")
+	if !inbox.Repairable(st, []string{"secret", "rotate", "MQTT_PASSWORD"}) || inbox.Repairable(st, []string{"secret", "rotate", "NOPE"}) {
+		t.Fatal("a rotation card runs for a secret laib makes, and only for one")
 	}
 	if fs := deviceFindings(env, st); len(fs) != 0 {
 		t.Fatalf("not rotated, no finding: %+v", fs)
@@ -32,7 +34,7 @@ func TestADeviceHeldSecretIsNeverARotateRepairAndOffersZurueck(t *testing.T) {
 	want := []string{"secret", "zurueck", "MQTT_PASSWORD"}
 	if len(fs) != 1 || fs[0].Service != "mosquitto" || fs[0].Severity != "gelb" || !slices.Equal(fs[0].Repair, want) ||
 		!strings.Contains(fs[0].Detail, "MQTT_PASSWORD wurde erneuert, aber Geräte kennen das alte") {
-		t.Fatalf("a rotated device-held secret offers zurück: %+v", fs)
+		t.Fatalf("a rotated device-held secret offers zurück, never a rotation: %+v", fs)
 	}
 	if !inbox.Repairable(st, want) || inbox.Repairable(st, []string{"secret", "zurueck", "NOPE"}) {
 		t.Fatal("zurück is repairable for a declared secret only")

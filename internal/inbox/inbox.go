@@ -51,7 +51,8 @@ func Propose(ctx context.Context, env *cli.Env, args []string) int {
 	var edit proposal.Edit
 	var anchor proposal.Anchor
 	var words, waits []string
-	args, pr := cutPR(args) // a new page from a pull request (#1332): its head's template, merged on the approve
+	args, pr := cutFlag(args, "--pr")         // a new page from a pull request (#1332): its head's template, merged on the approve
+	args, rotate := cutFlag(args, "--rotate") // a secret laib makes anew once a human approves (#1548)
 	usePatch, word, tplName := false, "", ""
 	box := map[string]string{} // --skill, --hand, --decke: a box skill and its binding (ADR 0039 §7)
 	for i := 0; i < len(args); i++ {
@@ -169,8 +170,9 @@ func Propose(ctx context.Context, env *cli.Env, args []string) int {
 		return env.Fail(err)
 	}
 	defer cleanup()
+	words, facts, rotateErr := rotating(st, rotate, usePatch, &edit, &anchor, words)
 	withSkill, skillErr := boxSkill(env, st, box, edit) // the paths a caller may name are its own; a skill's binding is the card's
-	if err := errors.Join(MayPaths(st, env.Actor, edit.At), checkWaits(st, waits), skillErr); err != nil {
+	if err := errors.Join(MayPaths(st, env.Actor, edit.At), checkWaits(st, waits), skillErr, rotateErr); err != nil {
 		return cli.Refused(env, err.Error())
 	}
 	edit = withSkill
@@ -194,7 +196,7 @@ func Propose(ctx context.Context, env *cli.Env, args []string) int {
 	if err != nil {
 		return env.Fail(err)
 	}
-	p.WartetAuf = waits
+	p.WartetAuf, p.Facts = waits, append(p.Facts, facts...)
 	markPR(p, pr, head, link)
 	if err := Anchor(cli.InboxDir(env), p, anchor); err != nil {
 		return env.Fail(err)

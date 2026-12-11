@@ -212,7 +212,11 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # shared: true keeps the household's one value's name in a person's instance, and the loader holds it to an
 # external one without owner: (a helper each, so neither instance nor validate grows complex); kernel at 25,820 before,
 # 25,846 with it, the cap one above.
-budget kernel 25847 cmd internal
+# kernel 25,988: #1548, a rotation is a card (owner 2026-12-11, „Ja“ to renewing a secret as a proposal, Laib tasks
+# #33 and #34): laib propose --rotate files laib secret rotate as a repair a human approves, the card's words (what
+# restarts, which devices need it by hand), the Box-Aufgabe a device-held rotation leaves open and the person's tick
+# that ends diag's finding; kernel at 25,846 before, 25,987 with it, the cap one above.
+budget kernel 25988 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above

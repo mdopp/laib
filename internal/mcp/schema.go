@@ -79,6 +79,7 @@ var mcpParams = map[string][]mcpParam{
 		{name: "verb", typ: "string", desc: "mit hand: das Verb, z. B. scan"},
 		{name: "skill", typ: "string", desc: "ein Skill der Box (ADR 0039 §7): sein Name; die SKILL.md in stdin, mit hand die Hand, unter der er läuft; ein Mensch gibt beides in einer Karte frei"},
 		{name: "decke", typ: "string", enum: []string{"apply"}, desc: "mit skill: die Decke der Hand, wenn sie mehr als vorschlagen darf — ausdrücklich, sonst lehnt Laib ab"},
+		{name: "rotate", typ: "string", desc: "statt einer Änderung: ein Passwort, das die Box nach der Freigabe neu erzeugt, dienst/NAME, z. B. mosquitto/MQTT_PASSWORD; niemand sieht den neuen Wert, die Karte sagt, was neu startet und was du in Geräten nachtragen musst"},
 		{name: "probe", typ: "boolean", desc: "ein Vorschlag aus einem Ausprobieren: er wird gezeigt, aber nie freigegeben oder angewendet (ADR 0039 §6)"}},
 	"wish": {{name: "text", typ: "string", desc: "der Vorschlag, ein bis zwei Sätze; mit modul der Titel des Moduls; Pflicht, außer mit stand"},
 		{name: "saw", typ: "string", desc: "was du gesehen hast, mit Zahlen"},
@@ -267,7 +268,7 @@ func Argv(st *state.State, verb string, a map[string]any) ([]string, string, err
 			return nil, "", err
 		}
 		argv = append(argv, hv...)
-		for _, k := range []string{"finding", "evidence", "undo", "routine"} {
+		for _, k := range []string{"finding", "evidence", "undo", "routine", "rotate"} {
 			if val[k] != "" {
 				argv = append(argv, "--"+k, val[k])
 			}

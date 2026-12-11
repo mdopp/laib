@@ -185,6 +185,18 @@ Wenn das Archiv einer Person die Mails aus dem Dokumenten-Postfach lesen soll, d
 Dann nimmt es dasselbe Passwort, das die Box für Paperless hat; der Owner trägt keins mehr für das Archiv ein, und keine Box-Aufgabe fragt danach.
 Und für wen das gilt, entscheidet der Owner je Person mit einer Karte, die Postfach und Login im Archiv dieser Person einträgt; bekommt Paperless ein neues Passwort, hat es das Archiv mit demselben Lauf.
 
+### L-166 Ein Passwort erneuern ist eine Karte, kein Befehl an der Konsole
+Wenn die Werkstatt ein Passwort erneuern will, das die Box selbst erzeugt (`laib propose --rotate mosquitto/MQTT_PASSWORD`),
+Dann liegt eine Karte in der Inbox: „Das Passwort MQTT_PASSWORD von Mosquitto wird erneuert; den neuen Wert erzeugt die Box, niemand bekommt ihn zu sehen“, dazu, welche Dienste danach neu starten; nur ein Mensch gibt sie frei, kein Agent.
+Und erst nach dem Ja erzeugt die Box den neuen Wert und startet jeden Dienst neu, der ihn nutzt; läuft danach einer nicht, nimmt sie den alten zurück. Der Wert steht nie in der Karte, im Protokoll oder in einer Antwort an den, der vorgeschlagen hat.
+Und ein Passwort, das nicht die Box erzeugt (ein fremdes, eins aus den Daten einer App ohne eigenen Weg zum Ändern), wird keine Karte: Laib sagt auf Deutsch, warum.
+
+### L-167 Ein Passwort, das Geräte kennen, lässt eine Aufgabe offen
+Wenn das erneuerte Passwort auch in Geräten im Heimnetz steht (das Türschloss am MQTT, ein Drucker am Netzlaufwerk),
+Dann sagt die Karte vorher, welche Geräte es sind und dass er das neue dort eintragen muss, und dass er es an der Box mit `laib recovery-sheet` abliest.
+Und nach der Erneuerung steht eine Box-Aufgabe „Neues Passwort … in den Geräten eintragen“ offen (eine schon offene für denselben Dienst bleibt die eine); bis er sie abhakt, zeigt die Box den Hinweis, dass Geräte das alte kennen, nur als zurückgestellt.
+Und hakt er sie ab, ist der Hinweis weg.
+
 ## Aufgaben
 
 ### L-19 Jede sieht nur ihre Aufgaben
