@@ -83,5 +83,5 @@ Junk of four systems is skipped (Thumbs.db, .DS_Store, `._` files,
 `lost+found` …); symlinks are reported, never followed; unreadable folders
 are skipped, not fatal; the source folders are kept below the target; new
 files and folders get the owner of the folder they land in.
-This came from ServiceBay's disk-import worker
-(`/workspace/servicebay/packages/disk-import-worker`).
+This came from ServiceBay's disk-import worker; ServiceBay is retired
+(2026-12-11), nothing of it is read or compared any more.

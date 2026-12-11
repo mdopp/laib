@@ -13,8 +13,6 @@ func TestARepairSaysWhatItDoes(t *testing.T) {
 		{Finding{Service: "authelia", Repair: []string{"secret", "rotate", "AUTHELIA_STORAGE_KEY"}}, "Das Geheimnis AUTHELIA_STORAGE_KEY von Authelia wird erneuert; danach prüft die Box, ob Authelia läuft"},
 		{Finding{Service: "mosquitto", Repair: []string{"secret", "zurueck", "MQTT_PASSWORD"}}, "Das Geheimnis MQTT_PASSWORD von Mosquitto bekommt den Wert vor der Erneuerung zurück"},
 		{Finding{Repair: []string{"restart", "home-assistant"}}, "Home Assistant wird neu gestartet"},
-		{Finding{Repair: []string{"servicebay", "remove"}}, "Der alte ServiceBay-Ordner wird gelöscht (vorher gesichert)"},
-		{Finding{Repair: []string{"servicebay", "remove", "--trotzdem"}}, "Der alte ServiceBay-Ordner wird gelöscht (vorher gesichert)"},
 		{Finding{Repair: []string{"apply"}}, "Die Box wird wieder auf den gespeicherten Stand gebracht"},
 		{Finding{Repair: []string{"backup"}}, "Die Box macht jetzt eine Sicherung"},
 		{Finding{Repair: []string{"backup", "check"}}, "Die Box prüft ihre Sicherung und stellt probeweise daraus wieder her"},

@@ -52,9 +52,10 @@ them.
 - **Weigh a change against what worked before.** Rethinking is welcome, but
   the new solution must be easier to maintain or more pleasant for the family,
   and neither noticeably worse (owner, 2026-10-16, #246). Before replacing a
-  solution, read the one it replaces (for anything ServiceBay did: its
-  template and `assists/`), and say in the PR what was there and which of the
-  two gets better. The Operator's prompts carry the same rule.
+  solution, read the one it replaces, and say in the PR what was there and
+  which of the two gets better. The Operator's prompts carry the same rule.
+  2026-12-11: ServiceBay retired; no comparison owed (owner: „ServiceBay gibt
+  es nicht mehr.“). Its mentions in the ADRs and docs are history.
 - **Every touch answers at once** (#588, `docs/DESIGN.md`): an action
   the family or an agent triggers answers at once, shows its progress and
   ends visibly where it began — done, an error with its reason and the
