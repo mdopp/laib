@@ -3,8 +3,9 @@ page: how many accounts, how many with a second factor, from the admin API
 (POST /admin with the admin token, then GET /admin/users). A fake Vaultwarden
 (the routes and shapes of src/api/admin.rs) stands in; a refused token or a
 silent Vaultwarden gives "nicht gemessen" and why, never a number."""
-import json, os, subprocess, sys, tempfile, threading, unittest, urllib.parse
+import json, os, sqlite3, subprocess, sys, tempfile, threading, unittest, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import shutil
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "vaultwarden-check.py"
@@ -83,9 +84,41 @@ class FakeLLDAP:
         self.url = f"http://127.0.0.1:{self.srv.server_address[1]}"
 
 
-def run(url, lldap=None):
+def vault_db(devices, wal=False):
+    """Vaultwarden's tables as far as the check reads them (src/db/schema.rs): users and devices.
+    wal: the last device stays in the -wal file, not yet checkpointed, as on a running Vaultwarden"""
     d = tempfile.mkdtemp()
-    env = {"PATH": os.environ["PATH"], "VAULTWARDEN_URL": url, "ADMIN_TOKEN": TOKEN, "STATUS_DIR": d}
+    path = os.path.join(d, "db.sqlite3")
+    con = sqlite3.connect(path)
+    if wal:
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("PRAGMA wal_autocheckpoint=0")
+    con.execute("CREATE TABLE users (uuid TEXT PRIMARY KEY, email TEXT)")
+    con.execute("CREATE TABLE devices (uuid TEXT, created_at DATETIME, updated_at DATETIME, user_uuid TEXT, name TEXT, atype INTEGER, refresh_token TEXT)")
+    con.executemany("INSERT INTO users VALUES (?, ?)", [("u-a", "a@x"), ("u-b", "b@x"), ("u-c", "c@x"), ("u-d", "d@x")])
+    con.commit()
+    for i, (user, at, atype) in enumerate(devices):
+        con.execute("INSERT INTO devices VALUES (?, ?, ?, ?, ?, ?, ?)", (f"d{i}", at, at, user, f"Pixel von {user}", atype, "-refresh-"))
+        con.commit()
+    if wal:
+        shutil.copyfile(path, path + ".kept")
+        shutil.copyfile(path + "-wal", path + "-wal.kept")
+    con.close()
+    if wal:   # close checkpoints: put back the files as a running Vaultwarden leaves them
+        os.replace(path + ".kept", path)
+        os.replace(path + "-wal.kept", path + "-wal")
+    return path
+
+
+DEVICES = [("u-b", "2026-11-04 09:12:00", 0),   # anna's Android
+           ("u-b", "2026-10-01 08:00:00", 9),   # and Chrome earlier: no phone app
+           ("u-c", "2026-11-20 18:00:00", 8),   # carl: Linux desktop only
+           ("u-d", "2026-12-01 07:00:00", 1)]   # dora's iPhone (her account is disabled, the app signed in all the same)
+
+
+def run(url, lldap=None, db=None):
+    d = tempfile.mkdtemp()
+    env = {"PATH": os.environ["PATH"], "VAULTWARDEN_URL": url, "ADMIN_TOKEN": TOKEN, "STATUS_DIR": d, "VW_DB": db or vault_db([])}
     if lldap:
         env.update(LLDAP_URL=lldap, LDAP_PASSWORD=LDAP_PW)
     r = subprocess.run([sys.executable, "-"], input=SCRIPT.read_text(), text=True, capture_output=True, env=env, timeout=60)
@@ -138,6 +171,39 @@ class Check(unittest.TestCase):
         self.assertEqual(st["detail"], "3 Konten, 2 mit zweitem Faktor · 1 gesperrt")
         self.assertTrue(st["findings"][0]["unmeasured"], st["findings"])
         self.assertNotIn("neue_aufgabe", st["findings"][0])
+
+    def test_whose_phone_app_is_signed_in(self):
+        # owner 2026-12-11: per login only the day its first Android or iOS app registered; a browser or a
+        # desktop app is none; no device name, no address, no refresh token leaves
+        lldap = FakeLLDAP([{"id": "anna", "email": "B@X"}, {"id": "carl", "email": "c@x"}, {"id": "dora", "email": "d@x"}]).url
+        r, st = run(Fake().url, lldap, vault_db(DEVICES))
+        self.assertEqual(st["gesehen"], {"anna": "2026-11-04", "dora": "2026-12-01"})
+        self.assertEqual(st["detail"], "3 Konten, 2 mit zweitem Faktor · 1 gesperrt")
+        out = json.dumps(st)
+        for word in ("Pixel", "b@x", "-refresh-", LDAP_PW):
+            self.assertNotIn(word, out + r.stdout + r.stderr)
+
+    def test_a_device_still_in_the_wal_counts(self):
+        db = vault_db(DEVICES[:1] + [("u-c", "2026-12-10 20:00:00", 1)], wal=True)
+        self.assertTrue(os.path.getsize(db + "-wal") > 0)
+        _, st = run(Fake().url, FakeLLDAP([{"id": "anna", "email": "b@x"}, {"id": "carl", "email": "c@x"}]).url, db)
+        self.assertEqual(st["gesehen"], {"anna": "2026-11-04", "carl": "2026-12-10"})
+
+    def test_an_address_no_login_has_is_nobodys(self):
+        _, st = run(Fake().url, FakeLLDAP([{"id": "carl", "email": "c@x"}]).url, vault_db(DEVICES))
+        self.assertEqual(st["gesehen"], {})
+
+    def test_without_the_database_the_phones_are_not_measured(self):
+        # the field is left out, never empty: Homes must not read „no app“ from a check that did not look
+        _, st = run(Fake().url, FakeLLDAP([{"id": "anna", "email": "b@x"}]).url, "/nonexistent/db.sqlite3")
+        self.assertNotIn("gesehen", st)
+        self.assertEqual([f["detail"] for f in st["findings"] if f.get("unmeasured")], ["Wessen Handy-App angemeldet ist, nicht gemessen (OSError)"])
+
+    def test_without_lldap_no_phones(self):
+        _, st = run(Fake().url, FakeLLDAP([], refuse=True).url, vault_db(DEVICES))
+        self.assertNotIn("gesehen", st)
+        _, st = run(Fake().url, None, vault_db(DEVICES))
+        self.assertNotIn("gesehen", st)
 
     def test_down_is_not_measured(self):
         _, st = run("http://127.0.0.1:9")

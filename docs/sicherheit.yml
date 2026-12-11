@@ -273,6 +273,8 @@ aenderungen:
     grund: "die Tür des Auftragsbretts für Homes (ADR 0038 §4, Owner 2026-12-04: nicht durch Laib): derselbe Ordner wie bote-hermes, mit Hermes' eigenem Kanban-Code; die Tür lässt nur neun Wege durch, immer das Brett haus und den Autor „du“; keine Familiendaten darin (DATA.md Zeile 37)"
   - fakt: "secret homes BOTE_BRETT_KEY"
     grund: "der Schlüssel der Tür bote-brett (Port 8647, nicht im WLAN), beim Boten erzeugt, nur Homes leiht ihn: er öffnet Karten lesen, anlegen, eine Zeile, eine Datei, den anderen Arbeiter, in der Besprechung den Brief und die Zeile des Hausmodells, „Los“ und „Anhalten“ auf dem Brett haus, nichts am Boten selbst und nichts an Laib (DATA.md, homes)"
+  - fakt: "secret immich IMMICH_LDAP_PASSWORD"
+    grund: "ein Lesekonto in LLDAP wie das von vaultwarden (Owner 2026-12-11 „Homes darf sehen, ob deine Fotos-, Tresor- und Signal-Apps angemeldet sind“): immich-check liest nur Login und Adresse, um eine Immich-Sitzung der Handy-App ihrem Login zuzuordnen; kein Schreibrecht, keine Gruppe, keine Passwörter. Im Status steht nur Login und Tag (DATA.md, Fluss 40)"
   - fakt: "secret bote BOTE_LDAP_PASSWORD"
     grund: "ein Lesekonto in LLDAP wie die von vaultwarden und jellyfin: der Bote liest nur, wer in der Gruppe admins ist, damit nur Admins Aufträge anlegen; kein Schreibrecht, keine Passwörter"
   - fakt: "secret werkstatt MODELLTEST_KEY"

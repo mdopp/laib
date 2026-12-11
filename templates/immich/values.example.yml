@@ -7,5 +7,6 @@ OIDC_SECRET: !secret OIDC_IMMICH_SECRET   # post-deploy sets it as Immich's OAut
 ADMIN_EMAIL: ""                           # Immich's admin; empty: admin@<domain>. On a box from ServiceBay: its IMMICH_ADMIN_EMAIL
 PHOTOS_RO: /mnt/data/stacks/file-share/data/photos
 ADMIN_PW: !secret IMMICH_ADMIN_PASSWORD   # immich-check logs in with it to read the statistics (#785)
+LDAP_PASSWORD: !secret IMMICH_LDAP_PASSWORD   # the read-only LLDAP account immich-check reads whose address an account has (owner 2026-12-11)
 CHECK_IMAGE: docker.io/library/python:3.13-alpine    # immich-check.py, the standard library only (#785)
 SHARE_URL: ""                             # Immich's External domain for share links, e.g. https://fotos.<domain> (immich-public-proxy); set once the proxy answers; empty: left as the admin set it

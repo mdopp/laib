@@ -180,6 +180,9 @@ print(json.dumps({ch: name for name in sorted(people) for ch in people[name]
 PY
 )
 chmod 600 "$H/personen.json"
+# Who has written (owner 2026-12-11): bote-check mounts laib-directory's welcome note read-only, one
+# file, so it is there before the first welcome; laib-directory replaces it whole, adding the day
+[ -f "$H/laib-willkommen-gesendet.json" ] || echo '{"begruesst": []}' > "$H/laib-willkommen-gesendet.json"
 # bote-notify (#177) gets the platform credentials only: no Bote token, no
 # model key, nothing else of HERMES_HOME (sessions, memory).
 N="$LAIB_DATA_DIR/bote/notify"; mkdir -p "$N"

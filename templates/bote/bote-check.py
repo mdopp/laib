@@ -11,6 +11,13 @@
   turns, the bote app's events zug and unbeantwortet (nutzung.py, #266).
 
 - the last night's probes (#862), from proben.json beside the status file.
+- who of the household has written to the Bote (owner 2026-12-11: „Homes darf
+  sehen, ob deine … Signal-App angemeldet ist“): laib-directory's welcome note
+  (laib-willkommen-gesendet.json, the one file of HERMES_HOME mounted here,
+  read-only), as the status field „gesehen“: {login: "YYYY-MM-DD"}, the day of
+  the first answer, "" for a person welcomed before the day was noted. Logins
+  only, no number, no message. Homes reads it with laib status bote and ticks
+  the person's setup. The note missing leaves the field out (not measured).
 
 Only reads. A part not measured says so; no number is made up.
 
@@ -26,7 +33,7 @@ While another window than the household's holds the GPU (a model test), the
 probes are not sent and the night says so: each would swap the model.
 
 Environment: CH_SIGNAL, CH_MATRIX, CH_TELEGRAM, CH_DISCORD (set or empty),
-SIGNAL_URL, USAGE_URL, USAGE_TOKEN, STATUS_DIR; for the probes PROBEN,
+SIGNAL_URL, USAGE_URL, USAGE_TOKEN, WILLKOMMEN, STATUS_DIR; for the probes PROBEN,
 API_URL, BOTE_API_KEY, PROBE_LIMIT, LEASE_URL.
 """
 import datetime, json, os, re, statistics, time, urllib.error, urllib.request, uuid
@@ -39,6 +46,9 @@ PROBEN = os.path.join(os.path.dirname(STATUS), "proben.json")
 API = os.environ.get("API_URL", "http://127.0.0.1:8642/v1").rstrip("/")
 LEASE = os.environ.get("LEASE_URL", "")   # laib-lease's GET (MODEL_LEASE): the probes wait for a night the GPU is home
 LIMIT = float(os.environ.get("PROBE_LIMIT") or 30)
+WILLKOMMEN = os.environ.get("WILLKOMMEN", "/willkommen/laib-willkommen-gesendet.json")
+LOGIN = re.compile(r"^[a-z0-9][a-z0-9._-]{0,48}$")
+DAY = re.compile(r"^\d{4}-\d\d-\d\d$")
 
 
 def has(*words):
@@ -173,8 +183,20 @@ def probed():
         {"severity": "gelb", "detail": f"Bote-Probe „{f['name']}“: {f['why']}" + (f" (Antwort: „{f['answer']}“)" if f.get("answer") else ""), "fix": "templates/bote/README.md, „Proben“; laib logs bote"} for f in r.get("failed") or []]
 
 
-def status(detail, findings=()):
-    s = {"at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "detail": detail, "findings": list(findings)}
+def geschrieben():
+    """{"gesehen": {login: day or ""}} from the welcome note, or {} when it cannot be read"""
+    try:
+        with open(WILLKOMMEN) as f:
+            note = json.load(f)
+        seit = note.get("seit") or {}
+        return {"gesehen": {p: (seit.get(p) if DAY.match(str(seit.get(p) or "")) else "") for p in note.get("begruesst") or []
+                            if isinstance(p, str) and LOGIN.match(p)}}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
+def status(detail, findings=(), **own):
+    s = {"at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "detail": detail, "findings": list(findings), **own}
     os.makedirs(os.path.dirname(STATUS), exist_ok=True)
     with open(STATUS + ".tmp", "w") as f:
         json.dump(s, f, ensure_ascii=False, indent=1)
@@ -219,7 +241,7 @@ def main():
     if part:
         parts.append(part)
         findings += found
-    status(" · ".join(parts) or "kein Kanal eingeschaltet", findings)
+    status(" · ".join(parts) or "kein Kanal eingeschaltet", findings, **geschrieben())
 
 
 if __name__ == "__main__":
