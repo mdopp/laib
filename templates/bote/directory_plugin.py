@@ -156,7 +156,7 @@ def _block(screen):
 # The welcome (owner, 2026-11-09): the Bote's first answer to a person of the household starts with
 # one line (who it is, Homes's address, the app), once per person ever. post-deploy writes the line
 # (laib-willkommen.json, {name} for the person); laib-willkommen-gesendet.json notes who had it, in
-# HERMES_HOME, the Bote's data dir. Only a sender personen.json names (box.yml people) gets it.
+# HERMES_HOME, the Bote's data dir, with the day (seit). Only a sender personen.json names (box.yml people) gets it.
 _welcome = {}  # turn id -> (person, line)
 
 
@@ -188,16 +188,28 @@ def _greeting(platform, sender_id):
     return person, line.replace("{name}", person[:1].upper() + person[1:])
 
 
+def _seit():
+    """the day each person was welcomed (owner 2026-12-11: Homes may see that someone has written, and since
+    when): bote-check hands it to Laib's status; a person welcomed before that day has none"""
+    try:
+        with open(_file("laib-willkommen-gesendet.json")) as f:
+            seit = json.load(f).get("seit") or {}
+        return {k: v for k, v in seit.items() if isinstance(k, str) and isinstance(v, str)}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
 def _welcomed_now(person):
-    """notes the person; False when another turn welcomed them first"""
+    """notes the person and the day; False when another turn welcomed them first"""
     with _lock:
         had = _welcomed()
         if person in had:
             return False
+        seit = {**_seit(), person: time.strftime("%Y-%m-%d")}
         tmp = _file("laib-willkommen-gesendet.json.tmp")
         try:
             with open(tmp, "w") as f:
-                json.dump({"begruesst": sorted(had | {person})}, f)
+                json.dump({"begruesst": sorted(had | {person}), "seit": seit}, f, sort_keys=True)
             os.replace(tmp, _file("laib-willkommen-gesendet.json"))
         except OSError:
             return False   # not noted, not sent: once is the promise

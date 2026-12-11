@@ -7,7 +7,7 @@ pre_llm_call asks the directory and puts its routing into the user turn;
 transform_llm_output answers a screen turn with the engine's screen,
 verbatim, whatever the model wrote. Hermes calls the hooks with keyword
 arguments; here they are called the same way against a fake engine."""
-import asyncio, importlib.util, json, os, shutil, sys, tempfile, threading, unittest
+import asyncio, importlib.util, json, os, shutil, sys, tempfile, threading, time, unittest
 from unittest import mock
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -366,7 +366,8 @@ class Welcome(Base):
         self.assertIsNone(out, "welcomed twice")
         _, out = self.turn("Mach Bambi aus", "Bambi ist aus.", turn="t3", sender="4711", platform="telegram")
         self.assertIsNone(out, "the same person on another channel welcomed again")
-        self.assertEqual(json.loads(Path(self.home, "laib-willkommen-gesendet.json").read_text()), {"begruesst": ["anna"]})
+        self.assertEqual(json.loads(Path(self.home, "laib-willkommen-gesendet.json").read_text()),
+                         {"begruesst": ["anna"], "seit": {"anna": time.strftime("%Y-%m-%d")}})
         self.p = load()   # a restarted Bote reads the note, not its memory
         _, out = self.turn("Mach Bambi aus", "Bambi ist aus.", turn="t4")
         self.assertIsNone(out)
@@ -390,6 +391,14 @@ class Welcome(Base):
         self.assertEqual(res["reply"], self.LINE.replace("{name}", "Anna") + "\n\n```\n" + MENU + "\n```")
         _, out = self.turn("Mach Bambi aus", "Bambi ist aus.")
         self.assertIsNone(out, "welcomed twice")
+
+    def test_a_person_welcomed_before_the_day_was_noted_keeps_no_day(self):
+        # the note before 2026-12-11 had no seit: ben keeps his welcome, without a day; anna gets hers
+        Path(self.home, "laib-willkommen-gesendet.json").write_text('{"begruesst": ["ben"]}')
+        _, out = self.turn("Mach Bambi aus", "Bambi ist aus.")
+        self.assertTrue(out.startswith("Hallo Anna"), out)
+        note = json.loads(Path(self.home, "laib-willkommen-gesendet.json").read_text())
+        self.assertEqual(note, {"begruesst": ["anna", "ben"], "seit": {"anna": time.strftime("%Y-%m-%d")}})
 
     def test_without_the_line_post_deploy_writes_no_welcome(self):
         os.remove(Path(self.home, "laib-willkommen.json"))

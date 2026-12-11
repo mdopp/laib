@@ -15,6 +15,7 @@ op = E["OPERATOR_USER"]
 READERS = [("radicale", "RADICALE_LDAP_PASSWORD", "Radicale (Lesekonto)"),
            ("file-share", "FILE_SHARE_LDAP_PASSWORD", "Netzlaufwerk (Lesekonto)"),
            ("vaultwarden", "VAULTWARDEN_LDAP_PASSWORD", "Passwörter (Lesekonto)"),   # whose account has no second factor (#1168)
+           ("immich", "IMMICH_LDAP_PASSWORD", "Fotos (Lesekonto)"),   # whose Immich app is signed in, for Homes' setup (owner 2026-12-11)
            ("jellyfin", "JELLYFIN_LDAP_PASSWORD", "Jellyfin (Lesekonto)"),   # its LDAP plugin's bind (#256)
            ("audiobookshelf", "AUDIOBOOKSHELF_LDAP_PASSWORD", "Audiobookshelf (Lesekonto)"),   # who administers the box is ABS admin
            ("bote", "BOTE_LDAP_PASSWORD", "Bote (Lesekonto)")]   # who administers the box may file a card from Signal (ADR 0038)

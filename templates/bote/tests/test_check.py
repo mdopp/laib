@@ -48,7 +48,8 @@ def usage(events=(("zug", 42), ("unbeantwortet", 3), ("werkzeug.ha", 9))):
 
 def run(signal_url="http://127.0.0.1:9", usage_url="http://127.0.0.1:9", token=TOKEN, **channels):
     d = tempfile.mkdtemp()
-    env = {"PATH": os.environ["PATH"], "SIGNAL_URL": signal_url, "USAGE_URL": usage_url, "USAGE_TOKEN": token, "STATUS_DIR": d}
+    env = {"PATH": os.environ["PATH"], "SIGNAL_URL": signal_url, "USAGE_URL": usage_url, "USAGE_TOKEN": token, "STATUS_DIR": d,
+           "WILLKOMMEN": os.path.join(d, "nicht-da.json")}
     env.update({k: v for k, v in channels.items()})
     r = subprocess.run([sys.executable, "-"], input=SCRIPT.read_text(), text=True, capture_output=True, env=env, timeout=60)
     with open(os.path.join(d, "laib-status.json")) as f:
@@ -77,6 +78,28 @@ class Check(unittest.TestCase):
     def test_without_signal_it_is_not_asked(self):
         _, st = run("http://127.0.0.1:9", usage(), CH_MATRIX="https://m.example.org")
         self.assertEqual(st["detail"], "Matrix eingeschaltet · letzte 7 Tage: 42 Gespräche, 3 unbeantwortet")
+
+    def test_who_has_written(self):
+        # owner 2026-12-11: laib-directory's welcome note, logins and the day only; ben was welcomed before
+        # the day was noted, so his is ""; a name that is no login is left out; no note: the field is missing
+        note = os.path.join(tempfile.mkdtemp(), "laib-willkommen-gesendet.json")
+        with open(note, "w") as f:
+            json.dump({"begruesst": ["anna", "ben", "Böse Name", "clara"], "seit": {"anna": "2026-12-11", "clara": "kaputt"}}, f)
+        _, st = run(signal(), usage(), CH_SIGNAL=NUMBER, WILLKOMMEN=note)
+        self.assertEqual(st["gesehen"], {"anna": "2026-12-11", "ben": "", "clara": ""})
+        self.assertEqual(st["detail"], "Signal verbunden · letzte 7 Tage: 42 Gespräche, 3 unbeantwortet")
+        with open(note, "w") as f:
+            json.dump({"begruesst": []}, f)
+        _, st = run(signal(), usage(), CH_SIGNAL=NUMBER, WILLKOMMEN=note)
+        self.assertEqual(st["gesehen"], {})
+        _, st = run(signal(), usage(), CH_SIGNAL=NUMBER)
+        self.assertNotIn("gesehen", st)
+
+    def test_the_unit_mounts_the_note_alone_read_only(self):
+        unit = (SCRIPT.parent / "bote-check.service").read_text()
+        self.assertIn(":/willkommen/laib-willkommen-gesendet.json:ro", unit)
+        self.assertNotIn("bote/hermes:", unit)   # never the folder: the conversations and the keys stay out
+        self.assertIn('[ -f "$H/laib-willkommen-gesendet.json" ] ||', (SCRIPT.parent / "pre-start").read_text())
 
     def test_usage_without_token_or_refused(self):
         _, st = run(signal(), usage(), token="", CH_SIGNAL=NUMBER)
