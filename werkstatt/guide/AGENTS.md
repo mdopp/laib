@@ -146,12 +146,6 @@ the search is the tool, not a wall.
   decision to the owner, and the loop for anything you build: a thesis
   first, a program that tells what it does, an evaluation, then the
   decision (`these-log-auswertung`).
-- **What ServiceBay did** (the old system; the comparison every
-  replacement owes, laib `CLAUDE.md`): its templates and its assist
-  catalog in the checkout `/workspace/servicebay` (`templates/`,
-  `/workspace/servicebay/assists`). Read them there, as a repo: nothing
-  delivers them any more (no checkout: `gh repo clone mdopp/servicebay
-  /workspace/servicebay`).
 
 ## The Werkstatt's knowledge
 

@@ -107,8 +107,6 @@ func does(f Finding) string {
 		return what + " wird erneuert; danach prüft die Box, ob " + svc + " läuft"
 	case "restart":
 		return proposal.Named(a[1]) + " wird neu gestartet"
-	case "servicebay":
-		return "Der alte ServiceBay-Ordner wird gelöscht (vorher gesichert)"
 	case "operator":
 		return "Der Operator wird eingeschaltet, mit einem frischen Zugang"
 	case "backup":

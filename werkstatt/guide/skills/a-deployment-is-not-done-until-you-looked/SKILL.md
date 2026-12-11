@@ -18,8 +18,8 @@ podman inspect <container> --format '{{.State.Health.Status}} fails={{.State.Hea
 podman inspect <container> --format '{{range .State.Health.Log}}[{{.ExitCode}}] {{.Output}}{{end}}'
 ```
 
-`unhealthy` with a page that answers 200 is the normal shape of this failure —
-see ServiceBay's `/workspace/servicebay/assists/footgun-healthcheck-runs-a-binary-the-image-lacks.md`.
+`unhealthy` with a page that answers 200 is the normal shape of this failure,
+often a healthcheck that runs a binary the image lacks.
 Laib's own verdict (`laib status`) being green is a different question and does
 not settle this one.
 

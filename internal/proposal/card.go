@@ -618,13 +618,12 @@ func Undoing(p *Proposal) (oneTap bool, text string) {
 
 // actionWords: what stays after a repair's verb ran (#852).
 var actionWords = map[string]string{
-	"einblick":   "Laib führt dabei nichts aus; die Freigabe endet nach einer Stunde von selbst.",
-	"restart":    "Ein Neustart ändert nichts Bleibendes; es gibt nichts zurückzunehmen.",
-	"backup":     "Eine Sicherung ändert nichts an den Diensten; es gibt nichts zurückzunehmen.",
-	"flash":      "Die neue Firmware bleibt auf dem Gerät; „Zurücknehmen“ spielt die alte nicht zurück.",
-	"servicebay": "Der alte Ordner ist danach gelöscht; zurück kommt er nur aus der Sicherung, die Laib vorher macht.",
-	"restore":    "Die Daten von vorher ersetzen die von jetzt.",
-	"rollback":   "Die Daten fasst Laib dabei nicht an; nur das Programm wechselt wieder auf die neue Version.",
+	"einblick": "Laib führt dabei nichts aus; die Freigabe endet nach einer Stunde von selbst.",
+	"restart":  "Ein Neustart ändert nichts Bleibendes; es gibt nichts zurückzunehmen.",
+	"backup":   "Eine Sicherung ändert nichts an den Diensten; es gibt nichts zurückzunehmen.",
+	"flash":    "Die neue Firmware bleibt auf dem Gerät; „Zurücknehmen“ spielt die alte nicht zurück.",
+	"restore":  "Die Daten von vorher ersetzen die von jetzt.",
+	"rollback": "Die Daten fasst Laib dabei nicht an; nur das Programm wechselt wieder auf die neue Version.",
 }
 
 // linesMax: the single lines Details lists (#687); the rest is in the diff.

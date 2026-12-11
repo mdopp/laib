@@ -50,7 +50,9 @@ class Skills(unittest.TestCase):
         self.assertIn("werkstatt-skills", (HERE / "entrypoint.sh").read_text())
         guide = (HERE / "guide" / "AGENTS.md").read_text()
         self.assertIn("skills/", guide)
-        self.assertIn("/workspace/servicebay/assists", guide, "the guide does not say where ServiceBay's catalog is read now")
+        # 2026-12-11, the owner: „ServiceBay gibt es nicht mehr.“ No page of the guide sends an agent to its checkout
+        for f in (HERE / "guide").rglob("*.md"):
+            self.assertNotIn("/workspace/servicebay", f.read_text(), f"{f}: points at ServiceBay, which is retired")
 
 
 if __name__ == "__main__":
