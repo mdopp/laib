@@ -20,36 +20,23 @@ one. The finding's words name nobody: the admins read the count, as in the
 line. Without LDAP_PASSWORD only the line; LLDAP refusing or silent is
 "nicht gemessen", so no task closes on a guess.
 
-Whose Bitwarden app on a phone is signed in (owner 2026-12-11: „Homes darf
-sehen, ob deine … Tresor-App angemeldet ist“): Vaultwarden's admin API names
-no device, so the check reads its database, mounted read-only file by file
-(db.sqlite3 and its -wal, never the folder with the signing key), as a copy
-in the container's own temp folder: per account the day its first device of
-Bitwarden's types Android (0) or iOS (1) registered. Status field „gesehen“:
-{login: "YYYY-MM-DD"}, only for a login whose address has one; no device
-name, no address. Homes reads it with laib status vaultwarden and ticks the
-person's setup. Without LLDAP or the database the field is left out (not
-measured), never empty.
-
-Environment: VAULTWARDEN_URL, ADMIN_TOKEN, LLDAP_URL, LDAP_PASSWORD, VW_DB, STATUS_DIR.
+Environment: VAULTWARDEN_URL, ADMIN_TOKEN, LLDAP_URL, LDAP_PASSWORD, STATUS_DIR.
 """
-import datetime, http.cookiejar, json, os, re, shutil, sqlite3, tempfile, urllib.error, urllib.parse, urllib.request
+import datetime, http.cookiejar, json, os, re, urllib.error, urllib.parse, urllib.request
 
 URL = os.environ.get("VAULTWARDEN_URL", "http://127.0.0.1:8222").rstrip("/")
 TOKEN = os.environ.get("ADMIN_TOKEN", "")
 STATUS = os.path.join(os.environ.get("STATUS_DIR", "/data"), "laib-status.json")
 LLDAP = os.environ.get("LLDAP_URL", "http://127.0.0.1:17170").rstrip("/")
 LDAP_PASSWORD = os.environ.get("LDAP_PASSWORD", "")
-DB = os.environ.get("VW_DB", "/vw/db.sqlite3")
-PHONES = (0, 1)   # Bitwarden's DeviceType Android, iOS (vaultwarden src/db/models/device.rs)
 LOGIN = re.compile(r"^[a-z0-9][a-z0-9._-]{0,48}$")   # a login the kernel takes for person:<login>, short enough for the topic
 WEG = "/einrichten/passwoerter"   # Homes' page for the vault: its address and the Bitwarden app
 WARUM = ("Dein Tresor ist bisher nur mit dem Master-Passwort geschützt. Öffne ihn im Browser, dann Einstellungen → "
          "Sicherheit → Zweistufige Anmeldung, und richte eine Authenticator-App ein. Laib hakt die Aufgabe ab, sobald es klappt.")
 
 
-def status(detail, findings=(), **own):
-    s = {"at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "detail": detail, "findings": list(findings), **own}
+def status(detail, findings=()):
+    s = {"at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "detail": detail, "findings": list(findings)}
     os.makedirs(os.path.dirname(STATUS), exist_ok=True)
     with open(STATUS + ".tmp", "w") as f:
         json.dump(s, f, ensure_ascii=False, indent=1)
@@ -78,8 +65,13 @@ def logins():
     return {str(u["email"]).lower(): u["id"] for u in res["data"]["users"] if u.get("email") and LOGIN.match(u["id"])}
 
 
-def asks(users, whose):
+def asks(users):
     """a finding per enabled account without a second factor whose address is a login's"""
+    try:
+        whose = logins()
+    except (OSError, ValueError, KeyError, TypeError) as e:   # urllib's errors name the URL and the status, never the body sent
+        why = f"LLDAP antwortet nicht ({e.code if isinstance(e, urllib.error.HTTPError) else type(e).__name__})"
+        return [{"severity": "info", "unmeasured": True, "detail": "Wessen Konto ohne zweiten Faktor ist, nicht gemessen: " + why, "fix": "laib logs auth"}]
     out = []
     for u in users:
         login = whose.get(str(u.get("email") or "").lower())
@@ -87,31 +79,6 @@ def asks(users, whose):
             out.append({"severity": "info", "topic": "zweiter-faktor." + login, "detail": "Ein Konto ohne zweiten Faktor, seine Aufgabe steht in Homes",
                         "neue_aufgabe": {"titel": "Zweiten Faktor für deinen Passwort-Tresor einrichten", "warum": WARUM,
                                          "fuer": "person:" + login, "weg": {"seite": WEG}}})
-    return out
-
-
-def phones(whose):
-    """{login: the day its first phone app registered}, from a copy of the database: the copy, not the
-    file Vaultwarden writes, so nothing here can lock or change it; its -wal beside it, so a device not
-    yet checkpointed counts"""
-    with tempfile.TemporaryDirectory() as d:
-        for suffix in ("", "-wal"):
-            if os.path.exists(DB + suffix):
-                shutil.copyfile(DB + suffix, os.path.join(d, "db.sqlite3" + suffix))
-        if not os.path.exists(os.path.join(d, "db.sqlite3")):
-            raise OSError("keine Datenbank")
-        con = sqlite3.connect(os.path.join(d, "db.sqlite3"))
-        try:
-            rows = con.execute("SELECT u.email, MIN(d.created_at) FROM devices d JOIN users u ON u.uuid = d.user_uuid"
-                               " WHERE d.atype IN (%d, %d) GROUP BY u.email" % PHONES).fetchall()
-        finally:
-            con.close()
-    out = {}
-    for email, at in rows:
-        login = whose.get(str(email or "").lower())
-        if login:
-            day = str(at or "")[:10]
-            out[login] = min(out.get(login, day), day)
     return out
 
 
@@ -144,20 +111,7 @@ def main():
     detail = f"{n(len(on))} Kont" + ("o" if len(on) == 1 else "en") + f", {n(two)} mit zweitem Faktor"
     if off:
         detail += f" · {n(off)} gesperrt"
-    if not LDAP_PASSWORD:
-        return status(detail)
-    try:
-        whose = logins()
-    except (OSError, ValueError, KeyError, TypeError) as e:   # urllib's errors name the URL and the status, never the body sent
-        why = f"LLDAP antwortet nicht ({e.code if isinstance(e, urllib.error.HTTPError) else type(e).__name__})"
-        return status(detail, [{"severity": "info", "unmeasured": True, "detail": "Wessen Konto ohne zweiten Faktor ist, nicht gemessen: " + why, "fix": "laib logs auth"}])
-    findings, own = asks(users, whose), {}
-    try:
-        own["gesehen"] = phones(whose)
-    except (OSError, sqlite3.Error) as e:   # the message names the file or the table, never a row
-        findings.append({"severity": "info", "unmeasured": True, "detail": f"Wessen Handy-App angemeldet ist, nicht gemessen ({type(e).__name__})",
-                         "fix": "laib logs vaultwarden"})
-    status(detail, findings, **own)
+    status(detail, asks(users) if LDAP_PASSWORD else [])
 
 
 if __name__ == "__main__":
