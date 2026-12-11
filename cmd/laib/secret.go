@@ -178,8 +178,11 @@ func deviceTask(ctx context.Context, env *cliEnv, st *state.State, name string) 
 		if slices.ContainsFunc(list, func(a aufgaben.Aufgabe) bool { return a.Open() && a.FertigWenn == befund }) {
 			return list, "", nil
 		}
-		list, a := aufgaben.Add(list, aufgaben.Aufgabe{Titel: "Neues Passwort " + name + " in den Geräten eintragen", FertigWenn: befund, Weg: &aufgaben.Weg{Laib: true},
+		list, a, rejected := aufgaben.Add(list, aufgaben.Aufgabe{Titel: "Neues Passwort " + name + " in den Geräten eintragen", FertigWenn: befund, Weg: &aufgaben.Weg{Laib: true},
 			Warum: "Die Box hat " + name + " erneuert. Trag das neue in " + where + " ein; du liest es an der Box mit laib recovery-sheet ab. Hak die Aufgabe ab, wenn alle wieder drin sind."}, "laib", time.Now())
+		if rejected != nil { // a person said no to this subject (Ablauf L-169): not asked again
+			return list, "", nil
+		}
 		return list, fmt.Sprintf("aufgabe add #%d: %s erneuert, Geräte nachtragen", a.ID, name), nil
 	})
 	if err != nil {

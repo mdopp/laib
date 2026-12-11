@@ -45,7 +45,7 @@ func TestTheListRoundTripsThroughTheStateRepo(t *testing.T) {
 	now := time.Date(2026, 10, 25, 9, 0, 0, 0, time.Local)
 	var got Aufgabe
 	err := Update(ctx, dir, "claude", func(list []Aufgabe) ([]Aufgabe, string, error) {
-		list, got = Add(list, Aufgabe{Titel: "Wächter von außen", Warum: "fällt die Box aus, erfährt es niemand", Erinnern: "2026-12-01", FertigWenn: "watchdog"}, "claude", now)
+		list, got, _ = Add(list, Aufgabe{Titel: "Wächter von außen", Warum: "fällt die Box aus, erfährt es niemand", Erinnern: "2026-12-01", FertigWenn: "watchdog"}, "claude", now)
 		return list, "aufgabe add #1", nil
 	})
 	if err != nil {
@@ -77,8 +77,8 @@ func TestTheListRoundTripsThroughTheStateRepo(t *testing.T) {
 func TestAddDoneDefer(t *testing.T) {
 	now := time.Date(2026, 10, 25, 9, 0, 0, 0, time.Local)
 	var list []Aufgabe
-	list, a := Add(list, Aufgabe{Titel: "TOTP für mdopp prüfen"}, "human:core", now)
-	list, b := Add(list, Aufgabe{Titel: "NUC löschen und vermerken"}, "ops", now)
+	list, a, _ := Add(list, Aufgabe{Titel: "TOTP für mdopp prüfen"}, "human:core", now)
+	list, b, _ := Add(list, Aufgabe{Titel: "NUC löschen und vermerken"}, "ops", now)
 	if a.ID != 1 || b.ID != 2 {
 		t.Fatalf("ids %d %d", a.ID, b.ID)
 	}
@@ -105,7 +105,7 @@ func TestAddDoneDefer(t *testing.T) {
 	if err := Defer(list, 1, "2026-11-30"); err == nil {
 		t.Fatal("a done task was deferred")
 	}
-	list, c := Add(list, Aufgabe{Titel: "Voice PE flashen"}, "claude", now)
+	list, c, _ := Add(list, Aufgabe{Titel: "Voice PE flashen"}, "claude", now)
 	if c.ID != 3 {
 		t.Fatalf("the next id after a done one: %d", c.ID)
 	}

@@ -471,9 +471,10 @@ func Escalate(ctx context.Context, env *cli.Env, args []string) int {
 	if proposal.Hand(env.Actor) == "bote" {
 		var a aufgaben.Aufgabe
 		err = aufgaben.Update(ctx, env.Paths.State, env.Actor, func(list []aufgaben.Aufgabe) ([]aufgaben.Aufgabe, string, error) {
-			list, a = aufgaben.Add(list, aufgaben.Aufgabe{Titel: "Frage aus dem Boten: " + firstLine(strings.Join(args[1:], " "), 150),
+			var err error
+			list, a, err = aufgaben.Add(list, aufgaben.Aufgabe{Titel: "Frage aus dem Boten: " + firstLine(strings.Join(args[1:], " "), 150),
 				Warum: "Der Bote kam bei " + svc.Name + " nicht weiter; was er wusste und der Stand liegen in " + p}, env.Actor, time.Now())
-			return list, fmt.Sprintf("aufgabe add #%d %s", a.ID, a.Titel), nil
+			return list, fmt.Sprintf("aufgabe add #%d %s", a.ID, a.Titel), err
 		})
 		if detail, out["aufgabe"] = fmt.Sprintf("Box-Aufgabe #%d (%s)", a.ID, p), a.ID; err != nil {
 			detail, out["aufgabe"] = p+" (Box-Aufgabe rot: "+err.Error()+")", nil

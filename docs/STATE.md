@@ -1134,6 +1134,12 @@ aufgaben:
     von: human:core
     fuer: admins
     erledigt: {am: "2026-10-26", von: homes:mdopp}
+  - id: 32
+    titel: Ein Zertifikat für alle Namen
+    seit: "2026-11-29"
+    von: claude
+    fuer: admins
+    abgelehnt: {am: "2026-12-11", von: homes:mdopp, grund: Strato reicht}  # closed for good, never done
 ```
 
 - **For whom (#878).** `fuer` is `admins` (also when missing: every task
@@ -1162,6 +1168,18 @@ aufgaben:
   Authelia names; a Homes page (only when Homes is installed), the Bote
   and a key's form are offered beside them. A person's own task is not
   there.
+- **Rejected (owner 2026-12-11).** `laib aufgabe ablehnen <id> [--grund G]`
+  closes a task as `abgelehnt: {am, von, grund}`: not done, never due,
+  never closed by laib, never open again. It is the person's call: humans,
+  claude in the owner's session and Homes for the person it names
+  (`--von`), never ops or the Operator. One ticked off as done by mistake
+  is set right the same way (the commit before keeps the tick). Its
+  subject — `fuer` with its `fertig_wenn`, else with its title without
+  case, spacing and end marks — is never added again: `add` refuses it
+  for every caller (the Operator, a nightly duty, the Bote's escalation, a
+  hook's precondition, claude), so nothing raises it under a new id; a
+  proposal waiting for it says it never will be applied. The journal line
+  says „ablehnen #N“, the reason stays in the file.
 - An aufgaben.yml from before loads unchanged: a missing `fuer` is
   `admins`, the old key `befund` is `fertig_wenn`; the next change writes
   both under their new names.
@@ -1180,7 +1198,9 @@ aufgaben:
   tick a task off without an approval.
 - **diag.** A finding that an open task's `fertig_wenn` covers is shown at
   severity info with „zurückgestellt → Box-Aufgabe #N“ and carries
-  `aufgabe: N`; from its `erinnern` day it is gelb with „erinnert“. A red
+  `aufgabe: N`; from its `erinnern` day it is gelb with „erinnert“. One a
+  rejected task covers is info for good, „abgelehnt: Box-Aufgabe #N“, and
+  a status finding asks for no new task on it. A red
   stays red: a deferral silences a nudge, never damage. A finding that could
   not be measured (`unmeasured`, e.g. laib-disk silent) is never covered.
   When a full diag measures the finding gone, laib checks the task off
