@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.82.0](https://github.com/mdopp/laib/compare/v2.81.0...v2.82.0) (2026-12-11)
+
+
+### Features
+
+* **modelltest:** a game's card gets twice the time and a short loop — the game runs first, then three expectations ([#1556](https://github.com/mdopp/laib/issues/1556)) ([dbb443a](https://github.com/mdopp/laib/commit/dbb443aea1a45f4c5d5686d74260304c94528f87))
+
+
+### Bug Fixes
+
+* **wissen:** the standing card asks exactly while a proposal is open ([#1558](https://github.com/mdopp/laib/issues/1558)) ([d5c5d35](https://github.com/mdopp/laib/commit/d5c5d35ffc7d1f144229e48ac2b16a6bf0f081df))
+
 ## [2.81.0](https://github.com/mdopp/laib/compare/v2.80.0...v2.81.0) (2026-12-11)
 
 
