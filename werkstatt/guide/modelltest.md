@@ -198,9 +198,13 @@ Variante als App veröffentlichen. Und noch einen schönen Flipper.“ Two tasks
   model's choice.
 
 A separate suite, not `schwer`: a task added there would make every stored
-schwer run an older version, and a game's card takes an hour. Each card gets
-75 minutes of work (the task's `zeit_s`, Hermes' max-runtime) instead of 20;
-one request (`--modus einmal`) 32000 tokens.
+schwer run an older version, and a game's card takes hours. Each card gets
+165 minutes of work (the task's `zeit_s`, Hermes' max-runtime with the 15
+minutes of loading: 180, twice the 90 of 2026-12-10; owner 2026-12-11, after a
+night in which the loop cost the models their time) instead of 20; one request
+(`--modus einmal`) 32000 tokens. The suite's version is its file's hash with
+each game's brief as its card gets it (`modelltest.version`, laib-apps#29), so
+a changed self-test or loop starts a new version.
 
 **Scored half by machine, half by the judge; the core is a gate.** Each
 game has a core, its one thing (owner 2026-12-10, after the first run's
@@ -253,11 +257,17 @@ verdict, the events counted and the first and last state, and saves the whole
 log as `log.txt`; afterwards `auswertung.md`, one line per expectation
 (erfüllt, nicht erfüllt, besser als erwartet, with its evidence) and
 `Entscheidung: fertig` or `nachbessern`. Done only when it says fertig with
-evidence. Each check notes in `.pruefungen.jsonl` the core, the log's verdict
+evidence. The suite spiele's games ask for the short loop (owner 2026-12-11,
+after a night in which all three voxel worlds scored 10 % or ran out of time,
+where the self-test alone had reached 86 %; `agent.spiel_schleife_kurz`, the
+task's `erwartungen`): exactly 3 expectations, the game running and its check
+green first, a log that contradicts an expectation fixed before the
+evaluation is written, which is one line per expectation and the decision.
+The asteroid game keeps 3 to 6. Each check notes in `.pruefungen.jsonl` the core, the log's verdict
 and when `erwartung.md` and `spiel.html` were written.
 
 Scored as 10 % of a card's game (`pruefen.PROTOKOLL_ANTEIL`,
-`protokoll_punkte`): the thesis (3 to 6 items 0.1; there at the first check and
+`protokoll_punkte`): the thesis (3 to 6 items, spiele exactly 3, 0.1; there at the first check and
 older than the game then, and not changed after, 0.1; concrete, the judge's P1
 or most items with a number, 0.05), what the game told in the scoring's own
 run (four checks of the `[spiel]` log, 0.35: the machine's log, not the

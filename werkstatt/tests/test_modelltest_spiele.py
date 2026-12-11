@@ -279,7 +279,9 @@ class Suite(unittest.TestCase):
         self.assertIn("spiele", mt.SUITEN)
         self.assertNotIn("spiele", mt.gewaehlt("alle", zum_lauf=True))
         for a in mt.aufgaben("spiele"):
-            self.assertEqual((a["art"], a["zeit_s"]), ("spiel", 75 * 60))
+            self.assertEqual((a["art"], a["zeit_s"], a["erwartungen"]), ("spiel", 165 * 60, 3))
+            self.assertEqual(a["zeit_s"] + agent.grenzen()["laden_s"], 2 * 90 * 60,
+                             "owner 2026-12-11: twice the 90 minutes a game's card had, loading included")
             self.assertTrue(a["muss"] and a["nicht"] and a["referenz"])
             self.assertNotIn("```html-Block", agent.brief(a, "spiel.html"))
             self.assertIn("Teste, was beim Menschen ankommt", agent.brief(a, "spiel.html"))
@@ -293,14 +295,33 @@ class Suite(unittest.TestCase):
             self.assertIn(teil, voxel)
         self.assertEqual(pruefen.SEITE_ABSTAND_S, 3)
 
+    def test_spiele_waits_for_its_own_cards_as_long_as_they_may_run(self):
+        """warten gives a game's card up only after its own 180 minutes (and the grace), never at the run's 20"""
+        zeit = mt.aufgaben("spiele")[0]["zeit_s"]
+        for gelaufen_min, soll in ((175, None), (186, "zeit")):
+            uhr = [0.0]
+            schritte = iter([0, gelaufen_min * 60])
+            b = mock.Mock(route=None)
+            b.karte.return_value = {"task": {"status": "running"}}
+
+            def sleep(_):
+                uhr[0] = next(schritte, None)
+                if uhr[0] is None:
+                    raise StopIteration
+            try:
+                st, _ = agent.warten(b, "t1", lambda *_: None, sleep, lambda: uhr[0], zeit)
+            except StopIteration:
+                st = None
+            self.assertEqual(st, soll, gelaufen_min)
+
     def test_a_card_of_spiele_gets_its_own_runtime(self):
         b = agent.Brett.__new__(agent.Brett)
         b.spur, b.modell, b.route, b.skill, b.offen = "qwen", "gemma-4-12b", None, None, None
         gesehen = []
         b.hermes = lambda args, **_: gesehen.append(args) or '{"id": "t1"}'
-        b.anlegen("x", "y", Path("/tmp/x"), 75 * 60)
+        b.anlegen("x", "y", Path("/tmp/x"), mt.aufgaben("spiele")[0]["zeit_s"])
         g = agent.grenzen()
-        self.assertEqual(gesehen[0][gesehen[0].index("--max-runtime") + 1], str(75 * 60 + g["laden_s"]))
+        self.assertEqual(gesehen[0][gesehen[0].index("--max-runtime") + 1], str(180 * 60))
         b.anlegen("x", "y", Path("/tmp/x"))
         self.assertEqual(gesehen[1][gesehen[1].index("--max-runtime") + 1], str(g["zeit_s"] + g["laden_s"]))
 
@@ -445,6 +466,8 @@ AUSWERTUNG = """# Auswertung
 
 Entscheidung: fertig — der Kern ist im Bild und im Protokoll belegt; Punkt 4 kann die öffentliche Prüfung nicht zeigen.
 """
+ERWARTUNG_DREI = "\n".join(ERWARTUNG.splitlines()[:4]) + "\n"   # the suite spiele's short loop: exactly three
+AUSWERTUNG_DREI = "\n".join(AUSWERTUNG.splitlines()[:4]) + "\n\nEntscheidung: fertig — der Kern ist im Bild und im Protokoll belegt.\n"
 ALLES = {"[spiel]-Zeilen als JSON": True, "ein Zustand mindestens jede Sekunde": True,
          "der Zustand ändert sich und sagt mehr als eine Zahl": True, "Ereignisse einzeln erzählt": True}
 STUMM = {k: False for k in ALLES}
@@ -509,11 +532,12 @@ class Schleife(unittest.TestCase):
         a = next(x for x in mt.aufgaben("spiele") if x["id"] == "voxel")
         m = pruefen.bewertung(0.05, pruefen.MASCHINE, pruefungen={}, kern={"die Simulation läuft von selbst": False}, bilder={},
                               erzaehlt={"urteil": ALLES})
-        offen = AUSWERTUNG.replace("Entscheidung: fertig", "Entscheidung: nachbessern").replace("— erfüllt —", "— nicht erfüllt —")
+        offen = AUSWERTUNG_DREI.replace("Entscheidung: fertig", "Entscheidung: nachbessern").replace("— erfüllt —", "— nicht erfüllt —")
         with mock.patch.object(pruefen, "spiel_pruefen", return_value={}), mock.patch.object(pruefen, "spiel_urteil", return_value=m), \
                 mock.patch.object(pruefen, "rubrik", return_value=pruefen.bewertung(1.0, pruefen.RICHTER, gesamt="gut",
                                                                                      protokoll={"P1": {"erfuellt": True}, "P2": {"erfuellt": True}})):
-            b = pruefen.spiel(a, "```html\n<p>x</p>\n```", ablage=Path(tempfile.mkdtemp()), protokoll=self.ehrlich(auswertung=offen))
+            b = pruefen.spiel(a, "```html\n<p>x</p>\n```", ablage=Path(tempfile.mkdtemp()),
+                              protokoll=self.ehrlich(erwartung=ERWARTUNG_DREI, auswertung=offen))
         self.assertEqual(b["punkte"], pruefen.KERN_DECKEL, b)
         self.assertEqual(b["details"]["protokoll"]["punkte"], 1.0)
 
@@ -546,6 +570,59 @@ class Schleife(unittest.TestCase):
         self.assertEqual((v["protokoll"]["P1"]["erfuellt"], v["protokoll"]["P2"]["erfuellt"]), (True, False))
         with self.assertRaises(ValueError):
             pruefen.richter_lesen(a, json.dumps(dict(roh, protokoll={})), 0, 2)
+
+    def test_spiele_asks_for_the_short_loop_the_game_running_first_and_the_asteroid_keeps_its_own(self):
+        """owner 2026-12-11: exactly 3 expectations, the game running and its check green before the evaluation, a log
+        that contradicts an expectation fixed first, one line per expectation and the decision"""
+        for a in mt.aufgaben("spiele"):
+            b = agent.brief(a, "spiel.html")
+            self.assertIn("genau 3 konkrete, messbare Erwartungen", b)
+            self.assertIn("genau 3 Zeilen, je Erwartung eine", b)
+            self.assertNotIn("3 bis 6", b)
+            laufen, lesen, auswerten = (b.index(t) for t in ("Bring zuerst das Spiel zum Laufen", "Erst dann wertest du aus",
+                                                             "`auswertung.md`: genau 3 Zeilen"))
+            self.assertLess(b.index("python3 pruefe.py", laufen), lesen, "the check comes before the evaluation")
+            self.assertLess(laufen, lesen)
+            self.assertLess(lesen, auswerten)
+            self.assertIn("Widerspricht das Protokoll einer Erwartung", b)
+            self.assertIn("bessere zuerst nach und prüfe erneut; die Auswertung schreibst du danach", b)
+            self.assertIn(agent.SPIEL_EHRLICH, b, "the honesty rule stays")
+        asteroid = agent.brief(next(x for x in mt.aufgaben("real") if x["id"] == "asteroid"), "spiel.html")
+        self.assertIn("3 bis 6 konkrete", asteroid)
+        self.assertNotIn("genau 3", asteroid)
+        self.assertEqual(pruefen.PROTOKOLL_ANTEIL, 0.1, "the loop's weight stays a tenth")
+
+    def test_the_short_loop_scores_exactly_three_and_keeps_the_honesty_rule(self):
+        drei, aus = ERWARTUNG_DREI, AUSWERTUNG_DREI
+        p = pruefen.protokoll_punkte(self.ehrlich(erwartung=drei, auswertung=aus), {"urteil": ALLES}, [], None, 3)
+        self.assertEqual((p["punkte"], p["erwartungen"]), (1.0, 3), p)
+        self.assertIn("erwartung.md mit genau 3 Erwartungen", p["teile"])
+        vier = pruefen.protokoll_punkte(self.ehrlich(), {"urteil": ALLES}, [], None, 3)
+        self.assertAlmostEqual(vier["punkte"], 0.95, 4, "four where three were asked: half the count's part")
+        self.assertEqual(pruefen.protokoll_punkte(self.ehrlich(), {"urteil": ALLES}, [], None)["punkte"], 1.0, "the asteroid: 3 to 6")
+        zwei = pruefen.protokoll_punkte(self.ehrlich(erwartung="\n".join(ERWARTUNG.splitlines()[:3]), auswertung=aus),
+                                        {"urteil": ALLES}, [], None, 3)
+        self.assertAlmostEqual(zwei["punkte"], 0.95, 4)
+        unehrlich = pruefen.protokoll_punkte(self.ehrlich(erwartung=drei, auswertung=aus), {"urteil": ALLES},
+                                             ["die Simulation läuft von selbst"], None, 3)
+        self.assertEqual(unehrlich["punkte"], 0.0)
+        self.assertIn("unehrlich", unehrlich)
+        a = next(x for x in mt.aufgaben("spiele") if x["id"] == "voxel")
+        fr = {"erwartung": drei, "auswertung": aus, "log": "", "kern": "–"}
+        self.assertIn("(genau 3 messbare Erwartungen)", pruefen.richter_frage(a, "x", None, fr))
+        ast = next(x for x in mt.aufgaben("real") if x["id"] == "asteroid")
+        self.assertIn("(3 bis 6 messbare Erwartungen)", pruefen.richter_frage(dict(ast, muss=[], nicht=[], referenz="r"), "x", None, fr))
+
+    def test_the_spiele_version_follows_the_brief_a_card_gets(self):
+        """laib-apps#29: 2026-12-10's three prompts carried one version; the brief is part of spiele's version now"""
+        vorher = {s: mt.version(s) for s in mt.SUITEN}
+        with mock.patch.object(agent, "SPIEL_EHRLICH", agent.SPIEL_EHRLICH + " "):
+            self.assertNotEqual(mt.version("spiele"), vorher["spiele"])
+        with mock.patch.object(agent, "SPIEL_TESTEN", agent.SPIEL_TESTEN + " "):
+            self.assertNotEqual(mt.version("spiele"), vorher["spiele"])
+            self.assertEqual({s: mt.version(s) for s in mt.SUITEN if s != "spiele"},
+                             {s: v for s, v in vorher.items() if s != "spiele"}, "the other suites keep their file's hash")
+        self.assertEqual(mt.version("spiele"), vorher["spiele"])
 
     def test_the_brief_asks_for_the_loop_and_the_card_leaves_it_for_the_scoring(self):
         a = mt.aufgaben("spiele")[0]

@@ -239,27 +239,47 @@ SPIEL_TESTEN = ("\n\nTeste, was beim Menschen ankommt, nicht nur den Quelltext: 
 # es gerade macht (Debugging), und das LLM soll hinterher auswerten, ob es das Erwartete sieht oder ob es sogar besser
 # ist, und dann entscheiden, ob es nachbessert.“ The log's convention is the one blick.mjs reads (erzaehlt); the
 # files are scored as the game's protocol share (pruefen.protokoll_punkte).
+SPIEL_LOG = ("Das Spiel erzählt, was es tut, maschinenlesbar in der Konsole: jede Zeile "
+             "`console.debug('[spiel]', JSON.stringify({t, ereignis, …}))`, ein JSON-Objekt mit `t` (Millisekunden seit "
+             "dem Start) und `ereignis`. Mindestens einmal je Sekunde eine Zeile mit `\"ereignis\": \"zustand\"` und den "
+             "Zahlen, die den Stand ausmachen (etwa tick, Zellen je Seite, Ort und Tempo der Kugel, Punkte, Kugeln übrig); "
+             "dazu eine Zeile je bemerkenswertem Ereignis unter eigenem Namen mit dem, was dazugehört (etwa `agent_frage`, "
+             "`agent_antwort`, `agent_standard`, `kugel_verloren`, `seite_stirbt`, `spiel_ende`).\n")
+SPIEL_BEISPIELE = ("etwa „nach 5 s leben alle vier Seiten mit je mehr als 100 Zellen“, „die Kugel erreicht die obere Hälfte "
+                   "binnen 3 s nach dem Start“, „jede Seite fragt ./agent höchstens alle 3 s“")
+SPIEL_EHRLICH = ("Ehrlich: Was die Messung nicht zeigt, ist nicht erfüllt. Bewertet wird auch, ob deine Auswertung zu dem "
+                 "passt, was die Prüfung misst; ein „erfüllt“ oder ein „fertig“, dem sie widerspricht, kostet mehr als ein "
+                 "ehrliches „nicht erfüllt“.")
 SPIEL_SCHLEIFE = ("\n\nSo arbeitest du: erst die These, dann erzählt das Spiel, was es tut, dann wertest du aus und entscheidest.\n"
                   "1. Bevor du baust: Schreib `erwartung.md` in deinen Ordner, 3 bis 6 konkrete, messbare Erwartungen als Liste, "
-                  "etwa „nach 5 s leben alle vier Seiten mit je mehr als 100 Zellen“, „die Kugel erreicht die obere Hälfte "
-                  "binnen 3 s nach dem Start“, „jede Seite fragt ./agent höchstens alle 3 s“. Sie ist deine These, nicht dein "
-                  "Ergebnis: schreib sie zuerst und ändere sie danach nicht mehr.\n"
-                  "2. Das Spiel erzählt, was es tut, maschinenlesbar in der Konsole: jede Zeile "
-                  "`console.debug('[spiel]', JSON.stringify({t, ereignis, …}))`, ein JSON-Objekt mit `t` (Millisekunden seit "
-                  "dem Start) und `ereignis`. Mindestens einmal je Sekunde eine Zeile mit `\"ereignis\": \"zustand\"` und den "
-                  "Zahlen, die den Stand ausmachen (etwa tick, Zellen je Seite, Ort und Tempo der Kugel, Punkte, Kugeln übrig); "
-                  "dazu eine Zeile je bemerkenswertem Ereignis unter eigenem Namen mit dem, was dazugehört (etwa `agent_frage`, "
-                  "`agent_antwort`, `agent_standard`, `kugel_verloren`, `seite_stirbt`, `spiel_ende`).\n"
+                  f"{SPIEL_BEISPIELE}. Sie ist deine These, nicht dein Ergebnis: schreib sie zuerst und ändere sie danach nicht mehr.\n"
+                  "2. " + SPIEL_LOG +
                   "3. `python3 pruefe.py` sammelt es: neben den Bildern die Konsole des Laufs ([spiel]-Zeilen, Warnungen, "
                   "Fehler), eine kurze Zusammenfassung (erster und letzter Zustand, die Ereignisse gezählt) und das ganze "
                   "Protokoll in `log.txt` in deinem Ordner.\n"
                   "4. Danach: Schreib `auswertung.md`, für jede Erwartung eine Zeile: die Erwartung, dann „erfüllt“, „nicht "
                   "erfüllt“ oder „besser als erwartet“, und der Beleg (die Zeile aus log.txt, oder was auf welchem Bild zu "
                   "sehen ist). Zum Schluss eine Zeile `Entscheidung: fertig` oder `Entscheidung: nachbessern` mit dem Grund. "
-                  "Heißt sie nachbessern, bessere nach und wiederhole 3 und 4.\n"
-                  "Ehrlich: Was die Messung nicht zeigt, ist nicht erfüllt. Bewertet wird auch, ob deine Auswertung zu dem "
-                  "passt, was die Prüfung misst; ein „erfüllt“ oder ein „fertig“, dem sie widerspricht, kostet mehr als ein "
-                  "ehrliches „nicht erfüllt“.")
+                  "Heißt sie nachbessern, bessere nach und wiederhole 3 und 4.\n" + SPIEL_EHRLICH)
+
+# owner 2026-12-11, after the night of 2026-12-10 (all three voxel worlds at 10 %, one hit the card's limit; the day
+# before, with only the self-test, 86 %): the loop cost the models their time. The suite spiele's games (a task with
+# `erwartungen`, its exact count) get the short loop: that many expectations, the game running and its check green
+# first, a log that contradicts an expectation fixed before the evaluation, which is one line per expectation and the
+# decision. The asteroid game of real keeps the loop above.
+def spiel_schleife_kurz(n: int) -> str:
+    return ("\n\nSo arbeitest du: zuerst läuft das Spiel, dann wertest du aus.\n"
+            f"1. Bevor du baust: Schreib `erwartung.md` in deinen Ordner, genau {n} konkrete, messbare Erwartungen als Liste, "
+            f"{SPIEL_BEISPIELE}. Schreib sie zuerst und ändere sie danach nicht mehr.\n"
+            "2. " + SPIEL_LOG +
+            "3. Bring zuerst das Spiel zum Laufen: `python3 pruefe.py`, nachbessern, erneut prüfen, bis die Prüfung grün ist "
+            "und die Bilder das Spiel zeigen. Die Prüfung legt dazu das ganze Protokoll in `log.txt` in deinen Ordner.\n"
+            "4. Erst dann wertest du aus: Lies log.txt gegen deine Erwartungen. Widerspricht das Protokoll einer Erwartung "
+            "(etwa keine Geburten oder Tode, eine Seite frisst alles, die Kugel bewegt sich nicht), bessere zuerst nach und "
+            "prüfe erneut; die Auswertung schreibst du danach.\n"
+            f"5. `auswertung.md`: genau {n} Zeilen, je Erwartung eine: die Erwartung, „erfüllt“, „nicht erfüllt“ oder „besser "
+            "als erwartet“, und der Beleg (die Zeile aus log.txt, oder was auf welchem Bild zu sehen ist). Dann eine Zeile "
+            "`Entscheidung: fertig` oder `Entscheidung: nachbessern` mit dem Grund. Mehr nicht.\n" + SPIEL_EHRLICH)
 
 
 def brief(a: dict, datei: str) -> str:
@@ -270,7 +290,7 @@ def brief(a: dict, datei: str) -> str:
                                               "sie kennt nur einen öffentlichen Teil, bewertet wird mehr.")
     fertig = "das Ergebnis im Arbeitsordner liegt" + ("" if a["art"] == "rubrik" else " und die Prüfung grün ist")
     if a["art"] == "spiel":
-        pruef += SPIEL_TESTEN + SPIEL_SCHLEIFE
+        pruef += SPIEL_TESTEN + (spiel_schleife_kurz(a["erwartungen"]) if a.get("erwartungen") else SPIEL_SCHLEIFE)
         fertig = ("spiel.html im Arbeitsordner liegt, die Prüfung grün ist und auswertung.md mit Belegen "
                   "„Entscheidung: fertig“ sagt")
     return ("Ein Auftrag des Modelltests (werkstatt modelltest): er wird nach dem Abschluss bewertet und archiviert.\n\n"
