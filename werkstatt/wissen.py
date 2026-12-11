@@ -79,6 +79,7 @@ EINE = ["Übernehmen", "Weglassen", "Ändern …", "Später weiter"]
 STREICHEN = ["Ja, streichen", "Nein, behalten", "Später weiter"]
 GRUPPE = ["Alle übernehmen", "Einzeln", "Keine", "Später weiter"]
 AENDERN = ["Doch so übernehmen", "Später weiter"]
+WEITER_WAHL = ["Weiter"]   # while he said „Später weiter“: the open proposals still wait for him
 # a line is English when these outweigh the German ones (the owner reads German, laib CLAUDE.md)
 EN = frozenset("a no the and or is are be to of for with without not never before after when from that this it its only must "
                "should wants owner can do does don't on at by as into than them they which how each every first then".split())
@@ -239,7 +240,11 @@ def modell():
 
 def karte(st, hermes=hermes, modell=modell):
     """The standing card „Wissen“: made when it is missing, made new when a worker completed it (a
-    standing card never ends), its text the knowledge and the open proposals. Its id."""
+    standing card never ends), its text the knowledge and the open proposals. Its id.
+
+    It stays blocked, so he can talk to it at any time; it asks him something exactly while the Werkstatt's
+    newest line on it ends with chips (`wahl: [...]`), and only then Homes counts it as waiting for him
+    (homes internal/warten, homes#489): fragen and melden keep that so."""
     task = None
     if st.d.get("karte"):
         try:
@@ -473,7 +478,7 @@ def abholen(st, kid, hermes):
             if st.d["roh"]:
                 uebernehmen(st, *ordnung_pruefen(json.loads(f.read_text()), st.d["roh"]))
         except (OSError, ValueError) as e:
-            hermes("comment", kid, "Die Ordnung eines Arbeiters passt nicht und ist verworfen: %s" % e, "--author", AUTHOR)
+            melden(st, kid, hermes, "Die Ordnung eines Arbeiters passt nicht und ist verworfen: %s" % e)
         hermes("attach-rm", str(a.get("id")))
 
 
@@ -486,8 +491,8 @@ def anstossen(st, task, kid, hermes):
         st.d["versuche"] += 1
     elif not st.d.get("aufgegeben"):
         st.d["aufgegeben"] = True
-        hermes("comment", kid, "Ein Arbeiter hat die %d Einträge aus Claudes Gedächtnis %d-mal nicht zu Themen geordnet; "
-               "sie warten. Schreib „ordnen“, dann versucht er es noch einmal." % (len(st.d["roh"]), VERSUCHE), "--author", AUTHOR)
+        melden(st, kid, hermes, "Ein Arbeiter hat die %d Einträge aus Claudes Gedächtnis %d-mal nicht zu Themen geordnet; "
+               "sie warten. Schreib „ordnen“, dann versucht er es noch einmal." % (len(st.d["roh"]), VERSUCHE))
 
 
 def umordnen(st, kid, hermes):
@@ -549,14 +554,17 @@ def schluss(t, r):
 
 def fragen(st, kid, hermes, vorweg="", wieder=False):
     """The one open question on the card (skill fuehre-mich): the next once the last is answered; wieder: the open one
-    again (after „weiter“ or a part of a group answered). vorweg: the line saying what the last answer changed."""
+    again (after „weiter“ or a part of a group answered). vorweg: the line saying what the last answer changed, said
+    above the question, so the newest line still asks (karte)."""
     offen = {v["n"] for v in st.d["offen"]}
     g = st.d["gefragt"] or {}
     rest = [n for n in g.get("nummern", []) if n in offen]
     sagen = [vorweg] if vorweg else []
-    if st.d.get("pause") or (rest and not wieder):
+    if st.d.get("pause"):
         if sagen:
-            hermes("comment", kid, "\n".join(sagen), "--author", AUTHOR)
+            hermes("comment", kid, "\n".join(sagen + [wahl(WEITER_WAHL)]), "--author", AUTHOR)
+        return
+    if rest and not wieder and not sagen:
         return
     if not offen:
         if g:
@@ -626,7 +634,8 @@ def steuern(st, body, kid, hermes):
     g = st.d["gefragt"] or {}
     if SPAETER.match(body):
         st.d["pause"] = True
-        hermes("comment", kid, "Gut, ich warte hier. Schreib „weiter“, dann geht es an derselben Stelle weiter.", "--author", AUTHOR)
+        hermes("comment", kid, "Gut, ich warte hier. Tipp „Weiter“ an, dann geht es an derselben Stelle weiter.\n" + wahl(WEITER_WAHL),
+               "--author", AUTHOR)
         return True
     st.d["pause"] = False
     if WEITER.match(body):
@@ -644,16 +653,27 @@ def steuern(st, body, kid, hermes):
     return False
 
 
+def melden(st, kid, hermes, zeile):
+    """A line that asks nothing. While a question is open it is asked again below it (while he paused, the line
+    carries „Weiter“), so the Werkstatt's newest line on the card still asks him (karte)."""
+    if st.d.get("pause") and st.d["offen"]:
+        zeile += "\n" + wahl(WEITER_WAHL)
+    elif st.d["gefragt"]:
+        st.d["wieder"] = True
+    hermes("comment", kid, zeile, "--author", AUTHOR)
+
+
 def entscheiden(hermes=hermes):
     """The card's new comments: a worker's proposal numbered (checked again), the worker's ordering taken, the owner's
     answers applied, one commit per accepted proposal, then the next question. dev's alone (laib#1402)."""
     angenommen, verworfen, passt_nicht, aufgenommen, eigen = [], [], [], [], ""
     with Stand() as st:
+        st.d["wieder"] = False
         kid = karte(st, hermes)
         umordnen(st, kid, hermes)
         abholen(st, kid, hermes)
         show = json.loads(hermes("show", kid, "--json"))
-        comments, st.d["wieder"] = show.get("comments") or [], False
+        comments = show.get("comments") or []
         for c in comments[st.d["gelesen"]:]:
             body = (c.get("body") or "").strip()
             if body.startswith(VORSCHLAG) and c.get("author") != OWNER:   # a worker's, checked again here
@@ -661,7 +681,7 @@ def entscheiden(hermes=hermes):
                     w = json.loads(body[len(VORSCHLAG):])
                     aufgenommen.append(aufnehmen(st, gepruefter(w.get("art"), w.get("zeile"), w.get("alt"), w.get("box"), w.get("quelle"))))
                 except (ValueError, AttributeError) as e:
-                    hermes("comment", kid, "Vorschlag eines Arbeiters nicht aufgenommen: %s" % e, "--author", AUTHOR)
+                    melden(st, kid, hermes, "Vorschlag eines Arbeiters nicht aufgenommen: %s" % e)
                 continue
             if c.get("author") != OWNER or steuern(st, body, kid, hermes):
                 continue
@@ -700,9 +720,9 @@ def entscheiden(hermes=hermes):
                 st.d["wieder"] = True
         st.d["gelesen"] = len(comments)
         satz = gesagt_was(st, angenommen, verworfen, passt_nicht, eigen) if angenommen or verworfen or passt_nicht else ""
+        anstossen(st, show.get("task") or {}, kid, hermes)
         fragen(st, kid, hermes, vorweg=satz, wieder=st.d.pop("wieder", False))
         st.d.pop("zuletzt", None)
-        anstossen(st, show.get("task") or {}, kid, hermes)
         karte(st, hermes)
     return {"angenommen": angenommen, "verworfen": verworfen, "passt_nicht": passt_nicht, "aufgenommen": aufgenommen}
 
