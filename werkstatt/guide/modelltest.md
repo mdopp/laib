@@ -30,6 +30,7 @@ werkstatt modelltest bewerten <lauf-id> --ton  # haushalt: also judge the tone o
 werkstatt modelltest run leiter:qwen4-q4 --suite schwer      # the ladder: off, not sure → check at maximal → redo
 werkstatt modelltest run leiter:bonsai-27b>qwen4-q4 --suite schwer   # … with another model as the checker
 werkstatt modelltest plan --stunden 6          # the tests queued on the page, one after the other
+werkstatt modelltest sofort                    # „Jetzt starten“ and „Entfernen“ of the page (the entrypoint runs it)
 werkstatt modelltest import /workspace/modell-vergleich   # the first comparison, marked as Vorlauf
 werkstatt modelltest run qwen4-q4 claude --suite spiele  # the two hardest tasks: a voxel world with agents, a pinball
 werkstatt modelltest spiel seite.html          # the game check alone (--art flipper|voxel for spiele's)
@@ -542,6 +543,20 @@ queued, someone else holds the GPU, or N hours passed (then no new item starts).
 that never ended is closed as „unterbrochen“ when the next plan starts. The routine `modelltest-plan`
 (`werkstatt/routinen/eingebaut/`, every hour from 1 to 5) starts it in the background, only while nobody holds the
 GPU and no other model test runs; its output goes to `/workspace/modelltest/plan.log`.
+
+„Jetzt starten“ (owner 2026-12-11: „Ich kann im Interface leider nicht sagen, dass ein Modell alle Tests JETZT
+durchführen soll.“) queues the same items marked `sofort`. `werkstatt modelltest sofort`, a loop the Werkstatt's
+entrypoint keeps running as dev (output in `/workspace/modelltest/sofort.log`), asks the page every minute and runs
+them at once, in their order, outside the night, as soon as no other test runs and nobody holds the GPU; until then
+it tells the page why they wait. The night's plan takes them first too. **One test at a time:** `run`, `plan` and
+`sofort` share one lock, an flock on `/workspace/modelltest/laeuft.lock` (`modelltest/sperre.py`); a `run` from
+the command line waits for the test before it and says for whom, the plan and the poller wait for the next hour or
+minute. A test of an older image takes no lock: the poller also looks for a `modelltest run|plan` process, twice.
+
+„Entfernen“ on the page queues a removal; the same loop files one Laib card for it (`laib propose --set
+services/llama/values.yml:ENTFERNT_<ALIAS>={"alias":…,"label":…}`, llama's entry, ADR 0041 §7), tells the page
+its number, asks `laib inbox <nr>` each minute, and ends the item once llama no longer has the model (then it sends
+the presets anew) or the owner turned the card down. The household's model is never proposed.
 
 ## The suite offen (current public facts)
 

@@ -283,7 +283,7 @@ class BoxPresets(unittest.TestCase):
     def test_laib_knows_every_key_pre_start_reads(self):
         """laib refuses a field its entries do not name: every key pre-start and presets.json use is there, of the kind they use"""
         laib = (T / "laib.yml").read_text()
-        fields = dict(re.findall(r"(\w+): ([\w/|]+)", laib[laib.index("fields: {"):]))
+        fields = dict(re.findall(r"(\w+): ([\w/|]+)", laib[laib.index("fields: {"):laib.index("ENTFERNT_:")]))
         pre = (T / "pre-start").read_text()
         read = set(re.findall(r"p(?:\.get\(|\[)[\"'](\w+)[\"']", pre)) | set(re.findall(r'\("(\w+)", "[a-z-]+"\)', pre))
         used = {k for p in json.loads((T / "presets.json").read_text())["presets"] for k in p}
@@ -293,6 +293,79 @@ class BoxPresets(unittest.TestCase):
         for k in ("alias", "label", "repo", "file", "ctx"):
             self.assertIn(k, re.search(r"required: \[(.*)\]", laib).group(1))
         self.assertIn("min: {ctx: 64000}", laib)
+
+
+class Removal(unittest.TestCase):
+    """owner 2026-12-11: „Und Modell löschen sollte auch noch möglich sein.“ ENTFERNT_<ALIAS> takes a preset off the
+    box, the template's or the box's; its weights go with it, unless another preset or the embedding model reads them;
+    the household's preset stays."""
+
+    def run_(self, presets, files, **values):
+        with tempfile.TemporaryDirectory() as d:
+            models = Path(d, "llama", "models")
+            for f in files:
+                (models / f).parent.mkdir(parents=True, exist_ok=True)
+                (models / f).write_bytes(b"x")
+            hook = Path(d, "hook")
+            hook.mkdir()
+            (hook / "pre-start").write_text((T / "pre-start").read_text())
+            (hook / "presets.json").write_text(json.dumps(presets))
+            r = subprocess.run([sys.executable, str(hook / "pre-start")], env=dict(os.environ, LAIB_DATA_DIR=d, **values),
+                               capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            left = sorted(str(p.relative_to(models)) for p in models.rglob("*") if p.is_file() and p.suffix in (".gguf", ".part"))
+            ini = sections((models / "presets.ini").read_text())
+            copy = json.loads(Path(d, "llama", "presets", "presets.json").read_text())
+            return ini, copy, left, r.stdout
+
+    PRESETS = {"household": "haus", "modes": {"shared": {"label": "geteilt", "presets": ["klein", "weg"]}},
+               "presets": [{"alias": "haus", "repo": "r/h", "file": "haus.gguf"},
+                           {"alias": "weg", "repo": "r/w", "file": "W/weg-00001-of-00002.gguf", "mmproj": "geteilt.gguf"},
+                           {"alias": "klein", "repo": "r/k", "file": "klein.gguf", "mmproj": "geteilt.gguf"}]}
+    FILES = ["haus.gguf", "W/weg-00001-of-00002.gguf", "W/weg-00002-of-00002.gguf", "geteilt.gguf", "klein.gguf", "halb.gguf.part"]
+
+    def test_a_removed_preset_leaves_the_list_and_the_modes_and_only_its_own_files_go(self):
+        ini, copy, left, out = self.run_(self.PRESETS, self.FILES, ENTFERNT_WEG=json.dumps({"alias": "weg", "label": "Weg"}))
+        self.assertEqual(sorted(ini), ["haus", "klein"])
+        self.assertEqual([p["alias"] for p in copy["presets"]], ["haus", "klein"], "the lease and llama-laden read the same list")
+        self.assertEqual(copy["modes"]["shared"]["presets"], ["klein"])
+        self.assertEqual(left, ["geteilt.gguf", "halb.gguf.part", "haus.gguf", "klein.gguf"], "both shards gone, the shared projector kept")
+        self.assertIn("deleted W/weg-00001-of-00002.gguf", out)
+
+    def test_a_half_download_of_a_removed_preset_goes_too_and_another_presets_file_stays(self):
+        presets = dict(self.PRESETS, presets=self.PRESETS["presets"] + [{"alias": "zwilling", "repo": "r/z", "file": "klein.gguf"}])
+        _, copy, left, _ = self.run_(presets, ["klein.gguf", "haus.gguf", "W/weg-00001-of-00002.gguf.part"],
+                                     ENTFERNT_KLEIN=json.dumps({"alias": "klein", "label": "Klein"}),
+                                     ENTFERNT_WEG=json.dumps({"alias": "weg", "label": "Weg"}))
+        self.assertEqual(left, ["haus.gguf", "klein.gguf"], "zwilling still reads klein.gguf; the .part of weg is gone")
+        self.assertEqual([p["alias"] for p in copy["presets"]], ["haus", "zwilling"])
+
+    def test_the_household_and_the_embedding_model_stay(self):
+        ini, _, left, out = self.run_(self.PRESETS, ["haus.gguf", "klein.gguf"], EMBED_FILE="klein.gguf",
+                                      ENTFERNT_HAUS=json.dumps({"alias": "haus", "label": "Haus"}),
+                                      ENTFERNT_KLEIN=json.dumps({"alias": "klein", "label": "Klein"}))
+        self.assertIn("haus", ini)
+        self.assertNotIn("klein", ini)
+        self.assertIn("is the household's: it stays", out)
+        self.assertEqual(left, ["haus.gguf", "klein.gguf"], "the embedding model reads klein.gguf")
+
+    def test_a_removed_box_preset_and_no_removal_at_all(self):
+        neu = {"alias": "neu", "label": "Neu", "repo": "r/n", "file": "neu.gguf", "ctx": 98304}
+        ini, _, left, _ = self.run_(self.PRESETS, ["neu.gguf"], PRESET_NEU=json.dumps(neu),
+                                    ENTFERNT_NEU=json.dumps({"alias": "neu", "label": "Neu"}), ENTFERNT_LEER="")
+        self.assertNotIn("neu", ini)
+        self.assertEqual(left, [])
+        ini, copy, left, _ = self.run_(self.PRESETS, self.FILES)
+        self.assertEqual(len(ini), 3)
+        self.assertEqual(copy, self.PRESETS, "without a removal the lease's copy is presets.json")
+        self.assertEqual(len(left), len(self.FILES))
+
+    def test_the_removal_is_an_entry_the_kernel_checks(self):
+        laib = (T / "laib.yml").read_text()
+        block = laib[laib.index("ENTFERNT_:"):]
+        self.assertIn("required: [alias, label]", block)
+        self.assertIn("fields: {alias: name, label: text}", block, "an alias is a name: no path, no .. into models/")
+        self.assertIn("wird von der Box gelöscht", block)
 
 
 class EmbedWeights(unittest.TestCase):

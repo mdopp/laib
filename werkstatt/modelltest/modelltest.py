@@ -58,6 +58,10 @@ stays minimal (owner 2026-12-04), this changes nothing on the box.
   werkstatt modelltest spielhalle
       every stored game (the asteroid game of real, spiele's voxel and flipper) to the Spielhalle again (the backfill;
       spielhalle.py): a run sends its games by itself once they are scored.
+  werkstatt modelltest sofort
+      „Jetzt starten“ of the page: every minute it asks the page for items marked sofort and runs them at once, in
+      their order, as soon as no other test runs and nobody holds the GPU (plan.py); the Werkstatt's entrypoint keeps
+      it running. One test at a time: run, plan and sofort share one lock (sperre.py); a run waits for the one before.
   werkstatt modelltest import <ordner>
       the prototype's results (/workspace/modell-vergleich), marked as such.
   werkstatt modelltest spiel <datei.html>
@@ -69,13 +73,13 @@ MODEL_KEY (else /run/laib/brett.env); it is never printed or stored. Exit 0
 every run complete, 1 a run incomplete or failed, 3 refused (no key, the GPU
 held by someone else, no board).
 """
-import argparse, base64, hashlib, html, json, os, re, shutil, signal, sys, threading, time, urllib.error, urllib.request
+import argparse, base64, hashlib, html, json, os, re, shutil, signal, subprocess, sys, threading, time, urllib.error, urllib.request
 from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import agent, bote, bote_pruefen, leiter, llamalog, metriken, plan, pruefen, senden, spielhalle  # noqa: E402
+import agent, bote, bote_pruefen, leiter, llamalog, metriken, plan, pruefen, senden, sperre, spielhalle  # noqa: E402
 
 SUITEN = ("basis", "real", "schwer", "offen", "haushalt", "spiele")
 ALLE = ("basis", "real", "schwer")      # `run --suite alle`: offen, haushalt and spiele only when named (offen's truths
@@ -1437,6 +1441,15 @@ def importieren(ordner: Path, say=print) -> list[str]:
 
 # --- the command ------------------------------------------------------------
 
+def laib_rufen(args: list[str]) -> tuple[int, str]:
+    """`laib` as the Werkstatt's own command (laibctl): exit and output, for „Entfernen“'s one card"""
+    try:
+        r = subprocess.run(["laib", *args], capture_output=True, text=True, timeout=180, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, str(e)
+    return r.returncode, (r.stdout or "") + (r.stderr or "")
+
+
 def kurz(erg: dict) -> str:
     teile = []
     for s in erg["suiten"]:
@@ -1492,12 +1505,17 @@ def main(argv: list[str]) -> int:
     sub.add_parser("spielhalle", help="jedes gespeicherte Spiel an die Spielhalle senden (apps.<domain>/spielhalle/)")
     pl = sub.add_parser("plan", help="den Plan der Seite abarbeiten: den nächsten geplanten Test, dann den nächsten")
     pl.add_argument("--stunden", type=float, default=0, help="nach so vielen Stunden keinen neuen Test mehr beginnen")
+    sub.add_parser("sofort", help="„Jetzt starten“ der Seite: jede Minute nachsehen und solche Tests gleich ausführen "
+                                  "(läuft immer; der Entrypoint der Werkstatt startet es)")
     a = ap.parse_args(argv)
     say = lambda s: print(s, flush=True)   # noqa: E731
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))   # the lease is given back in lauf's finally
     try:
         if a.cmd == "run":
             env, code = umgebung(), 0
+            # one test at a time (sperre.py): a run waits for the one before it, never beside it
+            halt = sperre.Sperre(ablage(), f"von Hand: {', '.join(a.modelle)}, {a.suite}")   # held until the process ends
+            halt.warten(say=say)
             for nr, m in enumerate(a.modelle):
                 if a.leiter is not None and not m.startswith(leiter.LEITER):
                     m = leiter.name(m, a.leiter or m)
@@ -1538,10 +1556,22 @@ def main(argv: list[str]) -> int:
             return senden.alle(ablage() / "laeufe", say=say, vorher=mit_katalog)
         if a.cmd == "spielhalle":
             return spielhalle.alle(ablage(), say=say)
-        if a.cmd == "plan":
+        if a.cmd in ("plan", "sofort"):
             env = umgebung()
-            return plan.abarbeiten(lambda m, suiten, n, nr: lauf(env, m, suiten, None, say=say, n=n, modus="agent", plan_nr=nr),
-                                   lambda s: gewaehlt(s, zum_lauf=True), lambda: plan.gpu_frei(env, http), say=say, stunden=a.stunden)
+            planlauf = lambda m, suiten, n, nr: lauf(env, m, suiten, None, say=say, n=n, modus="agent", plan_nr=nr)   # noqa: E731
+            gpu = lambda: plan.gpu_frei(env, http)   # noqa: E731
+            if a.cmd == "sofort":
+                s = sperre.Sperre(ablage(), "„Jetzt starten“ der Seite")
+                def runde(gesagt):
+                    plan.entfernen_runde(lambda: katalog(env), laib_rufen, say=say)
+                    plan.sofort_runde(s, planlauf, lambda x: gewaehlt(x, zum_lauf=True), gpu, sperre.fremd, say=say, gesagt=gesagt)
+                plan.wache(runde, say=say)
+                return 0
+            s = sperre.Sperre(ablage(), "der Plan der Nacht")
+            if not s.versuchen():
+                say(f"Ein anderer Modelltest läuft ({s.halter()}); der Plan wartet auf die nächste Stunde.")
+                return 0
+            return plan.abarbeiten(planlauf, lambda x: gewaehlt(x, zum_lauf=True), gpu, say=say, stunden=a.stunden)
         if a.cmd == "import":
             ids = importieren(Path(a.ordner), say=say)
             say(f"{len(ids)} Läufe importiert, als Vorlauf markiert.")

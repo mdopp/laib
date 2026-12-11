@@ -485,10 +485,11 @@ func (r *Result) entries(svc string, c state.Contract) {
 			continue
 		}
 		_, _, old := c.Entry(v.Key, v.Old)
-		how := map[bool]string{true: "kommt dazu", false: "ändert sich"}[old == nil]
+		how := map[bool]string{true: "dazu", false: "anders"}[old == nil]
 		if obj == nil {
-			obj, how = old, "entfällt"
+			obj, how = old, "weg"
 		}
+		how = cmp.Or(e.Says[how], map[string]string{"dazu": "kommt dazu", "anders": "ändert sich", "weg": "entfällt"}[how])
 		label, _ := obj[e.Label].(string)
 		r.Changes[i].Says = fmt.Sprintf("%s „%s“ %s", e.Word, label, how)
 		r.Human = append(r.Human, fmt.Sprintf("%s: %s, nur auf deinen Tipp (ADR 0041)", svc, r.Changes[i].Says))

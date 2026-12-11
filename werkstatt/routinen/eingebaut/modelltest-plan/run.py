@@ -7,7 +7,7 @@ Every hour from 1 to 5 its run.py looks: is a model test running already (`werks
 does someone hold the GPU (the lease: anything but „none“)? Then it does nothing this hour. Otherwise it starts
 `werkstatt modelltest plan --stunden 6` in its own session, its output in the test's folder, and returns at once: a
 test takes hours, a routine's script at most twenty minutes. It lays no card; the tests lay their own."""
-import json, os, re, subprocess, sys, urllib.request
+import fcntl, json, os, re, subprocess, sys, urllib.request
 from pathlib import Path
 
 PROG = os.environ.get("WERKSTATT_MODELLTEST") or "/opt/werkstatt/modelltest/modelltest.py"
@@ -21,6 +21,19 @@ def laeuft_schon(ps=None) -> bool:
     zeilen = ps if ps is not None else subprocess.run(["ps", "-eo", "pid=,args="], capture_output=True, text=True).stdout.splitlines()
     eigen = {str(os.getpid()), str(os.getppid())}
     return any(re.search(r"modelltest(\.py)?\s+(run|plan)\b", z) and z.split(None, 1)[0] not in eigen for z in zeilen)
+
+
+def gesperrt(ordner: Path | None = None) -> bool:
+    """another test holds the model test's one lock (modelltest/sperre.py: run, plan and „Jetzt starten“ share it)"""
+    pfad = (ordner or ABLAGE) / "laeuft.lock"
+    try:
+        with open(pfad, "a+") as f:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)   # let go again when the file closes
+    except BlockingIOError:
+        return True
+    except OSError:
+        return False
+    return False
 
 
 def lease_url() -> str:
@@ -57,7 +70,7 @@ def starten(popen=subprocess.Popen) -> Path:
 
 
 def main() -> int:
-    if laeuft_schon():
+    if laeuft_schon() or gesperrt():
         print(json.dumps({"karte": "", "notiz": "ein Modelltest läuft schon"}))
     elif (wer := gpu_belegt()) is not None:
         print(json.dumps({"karte": "", "notiz": f"die Grafikkarte hält {wer}"}))

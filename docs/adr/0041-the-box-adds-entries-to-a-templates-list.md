@@ -89,6 +89,22 @@ The one line a new model is, from the Werkstatt:
 laib propose "Qwen 5 27B zum Testen" --set 'services/llama/values.yml:PRESET_QWEN5_27B={"alias":"qwen5-27b","label":"Qwen 5 27B (Test)","repo":"unsloth/Qwen5-27B-GGUF","file":"Qwen5-27B-Q4_K_M.gguf","ctx":98304,"cacheK":"q8_0","cacheV":"q8_0","flashAttn":true,"mtp":true}'
 ```
 
+7. **Taking one away is an entry too** (owner 2026-12-11: „Und Modell löschen
+   sollte auch noch möglich sein.“). An empty `PRESET_` value removes only a
+   box preset, and only from the list. llama's second prefix `ENTFERNT_`
+   (`{"alias", "label"}`) takes any preset off the box, the template's or the
+   box's, never the household's; pre-start leaves it out of the merged list
+   and the modes and deletes its files that no other preset and not the
+   embedding model read. `says:` gives an entry's card its own words where
+   „kommt dazu“ would be wrong: „Modell „Qwen 4 Q3“ wird von der Box
+   gelöscht“, and taken back „kommt zurück“ (then llama-laden fetches the
+   weights again). The Werkstatt files it from the page Modelltest's
+   „Entfernen“ (`werkstatt modelltest sofort`), one card per model:
+
+```
+laib propose "Das Modell „Qwen 4 Q3 (Test)“ kommt von der Box, …" --set 'services/llama/values.yml:ENTFERNT_QWEN4_Q3={"alias":"qwen4-q3","label":"Qwen 4 Q3 (Test)"}'
+```
+
 ## Consequences
 
 - A new model, another quant or window is minutes: the card, the yes, a

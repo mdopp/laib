@@ -10,8 +10,10 @@ folder under SELinux (#106). The box's own presets (ADR 0041), values.yml's
 PRESET_<ALIAS>, one JSON object each and checked by laib at load, join
 presets.json here: a new alias at the end, one presets.json has in its place.
 The copy is the merged list, so the router, the lease and llama-laden see
-the same presets."""
-import json, os
+the same presets. ENTFERNT_<ALIAS> takes a preset off the box, the
+template's or the box's (not the household's), and deletes the files only
+it read."""
+import json, os, re
 
 DATA = os.environ["LAIB_DATA_DIR"]
 MODELS = os.path.join(DATA, "llama", "models")
@@ -34,7 +36,51 @@ def merge(presets, env):
     return out
 
 
-presets = merge(presets, os.environ)
+def files_of(p):
+    """every file a preset reads under models/: its weights (each shard), the drafter, the projector"""
+    out = []
+    for name in (p.get("file"), p.get("draft"), p.get("mmproj")):
+        if not name:
+            continue
+        m = re.search(r"-00001-of-(\d{5})\.gguf$", name)
+        out += [f"{name[:m.start()]}-{i:05d}-of-{m.group(1)}.gguf" for i in range(1, int(m.group(1)) + 1)] if m else [name]
+    return out
+
+
+def remove(presets, env):
+    """the box's removals (ENTFERNT_<ALIAS>, owner 2026-12-11): those presets out of the list and the modes, and the
+    files they alone read; the household's preset stays. Returns (presets, files to delete)"""
+    weg = {json.loads(env[k])["alias"] for k in env if k.startswith("ENTFERNT_") and env[k].strip()}
+    if presets.get("household") in weg:
+        print(f"preset {presets['household']} is the household's: it stays, whatever ENTFERNT_ says")
+        weg.discard(presets["household"])
+    gone = [p for p in presets["presets"] if p["alias"] in weg]
+    out = dict(presets, presets=[p for p in presets["presets"] if p["alias"] not in weg])
+    out["modes"] = {m: dict(v, presets=[a for a in v.get("presets", []) if a not in weg]) for m, v in (presets.get("modes") or {}).items()}
+    if not presets.get("modes"):
+        out.pop("modes")
+    used = {f for p in out["presets"] for f in files_of(p)} | {env.get("EMBED_FILE", "")}
+    files = sorted({f for p in gone for f in files_of(p)} - used)
+    for p in gone:
+        print(f"preset {p['alias']} taken off the box (ENTFERNT_)")
+    return out, files
+
+
+def delete(files):
+    """the removed presets' weights, and a half download of them; a folder they leave empty goes too"""
+    for f in files:
+        for path in (os.path.join(MODELS, f), os.path.join(MODELS, f) + ".part"):
+            if os.path.isfile(path):
+                size = os.path.getsize(path)
+                os.remove(path)
+                print(f"deleted {os.path.relpath(path, MODELS)} ({size / 1e9:.1f} GB)")
+        folder = os.path.dirname(os.path.join(MODELS, f))
+        if folder != MODELS and os.path.isdir(folder) and not os.listdir(folder):
+            os.rmdir(folder)
+
+
+presets, unused = remove(merge(presets, os.environ), os.environ)
+delete(unused)
 
 lines = []
 for p in presets["presets"]:
