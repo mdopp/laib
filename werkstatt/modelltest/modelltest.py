@@ -37,7 +37,7 @@ stays minimal (owner 2026-12-04), this changes nothing on the box.
       work) runs alone and as the Bote: each task one message to Hermes with the Bote's profile against the fakes
       of a made-up house (bote.py), the test holding the lease; scored by machine (bote_pruefen.py), --ton
       judges the replies' tone beside the points. spiele (the two hardest tasks, a voxel world with agents and
-      a pinball, 75 minutes a card) runs only when named; each game, once scored, goes to the Spielhalle
+      a pinball, 180 minutes a card) runs only when named; each game, once scored, goes to the Spielhalle
       (spielhalle.py), where the family plays it. Tokens, model calls, time and llama's tok/s
       are recorded per task (metriken.py) and shown per model.
   werkstatt modelltest vergleich [--suite …]
@@ -81,6 +81,7 @@ SUITEN = ("basis", "real", "schwer", "offen", "haushalt", "spiele")
 ALLE = ("basis", "real", "schwer")      # `run --suite alle`: offen, haushalt and spiele only when named (offen's truths
                                         # expire; haushalt is the Bote; spiele's two games take an hour a card)
 BOTE = "haushalt"                       # the suite that runs as the Bote (bote.py), not as cards
+SPIELE = "spiele"                       # the games: their version carries each card's brief (laib-apps#29)
 WEB = ("aus", "an")
 HOLDER = "modelltest"
 LEASE_TTL_S = 3600
@@ -236,9 +237,12 @@ def preset(e: dict) -> dict:
 
 
 def version(suite: str) -> str:
-    """the suite's hash; haushalt's with its house's fakes and the Bote's profile, which are its conditions"""
+    """the suite's hash; haushalt's with its house's fakes and the Bote's profile, which are its conditions; spiele's
+    with each game's brief as its card gets it (the self-test and the loop live in agent.py: 2026-12-10's three
+    prompts carried one version, laib-apps#29)"""
     teile = [HERE / "suiten" / f"{suite}.py"] + ([HERE / "haus.py", bote.PROFIL] if suite == BOTE else [])
-    return hashlib.sha256(b"".join(p.read_bytes() for p in teile)).hexdigest()[:12]
+    briefe = [agent.brief(a, agent.ABLAGE[a["art"]][0]).encode() for a in aufgaben(suite)] if suite == SPIELE else []
+    return hashlib.sha256(b"".join([p.read_bytes() for p in teile] + briefe)).hexdigest()[:12]
 
 
 def pruefer_version() -> str:
@@ -1454,7 +1458,7 @@ def main(argv: list[str]) -> int:
     r.add_argument("--suite", choices=SUITEN + ("alle",), default="alle",
                    help="alle: basis, real und schwer; offen (aktuelle öffentliche Fakten), haushalt (der Bote: Hermes "
                         "mit seinem Profil gegen ein erfundenes Haus) und spiele (Voxel-Welt und Flipper, je Karte bis "
-                        "75 Minuten) nur, wenn genannt")
+                        "180 Minuten) nur, wenn genannt")
     r.add_argument("--ton", action="store_true", help="haushalt: den Ton jeder Antwort zusätzlich vom Richter bewerten "
                                                      "(neben den Punkten, nie in ihnen)")
     r.add_argument("--web", choices=WEB, default=None,

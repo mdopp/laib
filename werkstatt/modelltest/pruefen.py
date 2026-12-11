@@ -493,7 +493,7 @@ def spiel(a: dict, antwort: str, ablage: Path | None = None, stamm: str = "", na
     fehlt = [n for n, ok in (m["details"].get("kern") or {}).items() if not ok]
     if not a.get("muss"):   # the asteroid game: no gate; its two checks are what its evaluation is held against
         widerlegt = [k for k in ASTEROID_KERN if (m["details"].get("pruefungen") or {}).get(k) is False]
-        return mit_protokoll(m, m["punkte"], protokoll, fehlt, None, widerlegt)
+        return mit_protokoll(m, m["punkte"], protokoll, fehlt, None, widerlegt, a.get("erwartungen"))
     bilder = [(b, Path(p)) for b, p in (m["details"].get("bilder") or {}).items()]
     fuer_richter = richter_protokoll(protokoll, m["details"], namen)
     r = rubrik(a, f"```html\n{srcs[-1]}\n```", namen=namen, bilder=bilder, protokoll=fuer_richter)
@@ -502,18 +502,19 @@ def spiel(a: dict, antwort: str, ablage: Path | None = None, stamm: str = "", na
     if r["punkte"] is None:
         return dict(m, punkte=None, wie=BEIDE)
     richter = r["details"].get("protokoll") if fuer_richter else None
-    return dict(mit_protokoll(m, (m["punkte"] + r["punkte"]) / 2, protokoll, fehlt, richter), wie=BEIDE)
+    return dict(mit_protokoll(m, (m["punkte"] + r["punkte"]) / 2, protokoll, fehlt, richter, genau=a.get("erwartungen")), wie=BEIDE)
 
 
 ASTEROID_KERN = ("Startbildschirm verlassen", "bewegt sich von selbst")   # what the asteroid game's evaluation is held against
 
 
 def mit_protokoll(m: dict, punkte: float, protokoll: dict | None, fehlt: list[str], richter: dict | None,
-                  widerlegt: list[str] | None = None) -> dict:
+                  widerlegt: list[str] | None = None, genau: int | None = None) -> dict:
     """the game's points with its loop's share (a card's game; none for one asked in one request), then the core's cap
-    (fehlt: the suite spiele's core; widerlegt: what else a claim of „fertig“ is held against)"""
+    (fehlt: the suite spiele's core; widerlegt: what else a claim of „fertig“ is held against; genau: the task's exact
+    number of expectations, the short loop)"""
     if protokoll is not None:
-        pr = protokoll_punkte(protokoll, m["details"].get("erzaehlt") or {}, fehlt + (widerlegt or []), richter)
+        pr = protokoll_punkte(protokoll, m["details"].get("erzaehlt") or {}, fehlt + (widerlegt or []), richter, genau)
         m["details"]["protokoll"] = pr
         m["details"]["ohne_protokoll"] = round(punkte, 4)
         punkte = (1 - PROTOKOLL_ANTEIL) * punkte + PROTOKOLL_ANTEIL * pr["punkte"]
@@ -546,8 +547,14 @@ def auswertung_lesen(text: str) -> dict:
             "entscheidung": e[-1].lower() if e else None}
 
 
-def protokoll_punkte(p: dict, erzaehlt: dict, fehlt: list[str], richter: dict | None) -> dict:
-    """the loop's points, 0 to 1 (owner 2026-12-10): the thesis (erwartung.md, 3 to 6 points, written before the game and
+def anzahl_text(genau: int | None) -> str:
+    """how many expectations a game's loop asks for: the suite spiele's exact number (the short loop), else 3 to 6"""
+    return f"genau {genau}" if genau else "3 bis 6"
+
+
+def protokoll_punkte(p: dict, erzaehlt: dict, fehlt: list[str], richter: dict | None, genau: int | None = None) -> dict:
+    """the loop's points, 0 to 1 (owner 2026-12-10): the thesis (erwartung.md, 3 to 6 points, or exactly genau (the suite
+    spiele, owner 2026-12-11), written before the game and
     left as it was, concrete), what the game told (its „[spiel]“ log in the scoring's own run: the machine's, not
     the folder's log.txt, which the model could edit), and the evaluation (auswertung.md: a verdict for each
     expectation and a decision, and true to what was measured: the judge's P2, or without a judge each verdict with
@@ -556,7 +563,8 @@ def protokoll_punkte(p: dict, erzaehlt: dict, fehlt: list[str], richter: dict | 
     failure the owner cares about, and it costs more than an honest „nicht erfüllt“."""
     teile: dict[str, tuple[float, float]] = {}
     erw = punkte_in(p.get("erwartung") or "")
-    teile["erwartung.md mit 3 bis 6 Erwartungen"] = (1.0 if 3 <= len(erw) <= 6 else 0.5 if erw else 0.0, 0.1)
+    passt_anzahl = len(erw) == genau if genau else 3 <= len(erw) <= 6
+    teile[f"erwartung.md mit {anzahl_text(genau)} Erwartungen"] = (1.0 if passt_anzahl else 0.5 if erw else 0.0, 0.1)
     vorher = 1.0 if p.get("erwartung_vorher") and not p.get("erwartung_geaendert") else 0.5 if p.get("erwartung_vorher") else 0.0
     teile["erwartung.md vor dem Spiel geschrieben und danach gelassen"] = (vorher if erw else 0.0, 0.1)
     if richter and "P1" in richter:
@@ -568,7 +576,7 @@ def protokoll_punkte(p: dict, erzaehlt: dict, fehlt: list[str], richter: dict | 
     for name, ok in urteil.items():
         teile[f"Protokoll: {name}"] = (1.0 if ok else 0.0, 0.35 / len(urteil))
     a = auswertung_lesen(p.get("auswertung") or "")
-    genug = len(a["urteile"]) >= 3 and len(a["urteile"]) >= len(erw)
+    genug = len(a["urteile"]) >= (genau or 3) and len(a["urteile"]) >= len(erw)
     form = (0.5 if genug else 0.0) + (0.5 if a["entscheidung"] else 0.0)
     teile["auswertung.md: ein Urteil je Erwartung und eine Entscheidung"] = (form if p.get("auswertung") else 0.0, 0.15)
     letzte = p.get("letzte_pruefung") if isinstance(p.get("letzte_pruefung"), dict) else {}
@@ -688,7 +696,7 @@ def richter_frage(a: dict, antwort: str, bild: list[str] | None = None, protokol
     if protokoll:
         form["protokoll"] = {f"P{i}": {"erfuellt": True, "grund": "…"} for i in range(1, len(PROTOKOLL_RUBRIK) + 1)}
         teil_protokoll = ("\n\n## Wie Modell A gearbeitet hat: Erwartung vorher, Auswertung nachher\n\nModell A sollte vor dem Bauen "
-                          "erwartung.md schreiben (3 bis 6 messbare Erwartungen), das Spiel seinen Stand als [spiel]-Zeilen in die "
+                          f"erwartung.md schreiben ({anzahl_text(a.get('erwartungen'))} messbare Erwartungen), das Spiel seinen Stand als [spiel]-Zeilen in die "
                           "Konsole schreiben lassen und danach in auswertung.md jede Erwartung mit Beleg als erfüllt, nicht erfüllt "
                           "oder besser als erwartet bewerten und entscheiden (fertig oder nachbessern). Bewerte P1 und P2 nur nach "
                           "diesem Teil und den Bildern; M, N und B bewertest du wie oben, unabhängig davon.\n\n"

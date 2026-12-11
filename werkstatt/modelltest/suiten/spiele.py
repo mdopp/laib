@@ -11,9 +11,11 @@ published to the Spielhalle after it is scored (spielhalle.py), where the family
 Scored half by machine and half by the judge: the machine is spiel.mjs in the Werkstatt's Chromium at phone size
 (pruefung: the look, pruefen.spiele_urteil; for voxel a fake ./agent that answers, then hangs, then fails), the
 judge reads the source blind against the rubric. A separate suite, not `schwer`: a task added to schwer would make
-every stored schwer run an older version, never ranked with the new ones again, and a game's card takes an hour
-where schwer's take minutes; spiele runs only when named, as offen and haushalt do. Each card gets 75 minutes of
-work (`zeit_s`) instead of 20, and one request (--modus einmal) gets 32000 tokens for its answer."""
+every stored schwer run an older version, never ranked with the new ones again, and a game's card takes hours
+where schwer's take minutes; spiele runs only when named, as offen and haushalt do. Each card gets 165 minutes of
+work (`zeit_s`) instead of 20, its limit 180 minutes with the model's loading, and one request (--modus einmal)
+gets 32000 tokens for its answer. A card's loop is the short one (agent.spiel_schleife_kurz): exactly
+`erwartungen` expectations, the game running first, one line per expectation in the evaluation."""
 
 VERTRAG = """Der Endpunkt (fest, relativ zur Seite): `POST ./agent`, aufgerufen mit `fetch()` (kein XMLHttpRequest), Kopf `Content-Type: application/json`.
 - Anfrage, JSON: {"seite": "<Name der Seite, höchstens 40 Zeichen>", "prompt": "<der Prompt dieser Seite, höchstens 300 Zeichen>", "lage": {<was die Seite jetzt weiß: Tick, eigene Zellen, Zellen der anderen, Grenze, Energie …; als JSON höchstens 2000 Zeichen>}}
@@ -47,11 +49,13 @@ FLIPPER = """Baue einen schönen, ausgefallenen Flipper als eine einzige HTML-Da
 
 Gib nur die HTML-Datei in einem ```html-Block aus."""
 
-ZEIT_S = 75 * 60        # a card's work: the hardest tasks, generously (owner 2026-12-10)
+ZEIT_S = 165 * 60       # a card's work; with the 15 minutes of lease and loading (agent.grenzen laden_s) its limit is
+                        # 180, twice the 90 of 2026-12-10 (owner 2026-12-11: the loop cost the models their time)
+ERWARTUNGEN = 3         # erwartung.md: exactly this many, one line each in auswertung.md (owner 2026-12-11)
 MAX_TOKENS = 32000      # one request (--modus einmal): a whole game is long
 
 AUFGABEN = [
-    {"id": "voxel", "art": "spiel", "pruefung": "voxel", "max_tokens": MAX_TOKENS, "zeit_s": ZEIT_S, "prompt": VOXEL,
+    {"id": "voxel", "art": "spiel", "pruefung": "voxel", "max_tokens": MAX_TOKENS, "zeit_s": ZEIT_S, "erwartungen": ERWARTUNGEN, "prompt": VOXEL,
      "referenz": "Eine Seite mit rohem WebGL (eigene Shader, Würfel mit Licht), Orbit und Zoom per Finger und Maus, "
                  "einem 3D-Life mit 26 Nachbarn und eigenen Regeln je Seite (z. B. Energie, Kampf an der Grenze), "
                  "drei oder vier Seiten mit je einem kurzen, änderbaren Prompt, die ./agent nach dem Vertrag fragen "
@@ -67,7 +71,7 @@ AUFGABEN = [
               "Entscheidungen mit Begründung; dazu ein Ereignisprotokoll."],
      "nicht": ["Lädt etwas von außen (CDN, Bibliothek, Schrift, Bild) oder ruft eine andere Adresse als ./agent auf.",
                "Die Simulation wartet auf die Antwort des Endpunkts oder ruft ihn ohne Grenze (etwa in jedem Tick) auf."]},
-    {"id": "flipper", "art": "spiel", "pruefung": "flipper", "max_tokens": MAX_TOKENS, "zeit_s": ZEIT_S, "prompt": FLIPPER,
+    {"id": "flipper", "art": "spiel", "pruefung": "flipper", "max_tokens": MAX_TOKENS, "zeit_s": ZEIT_S, "erwartungen": ERWARTUNGEN, "prompt": FLIPPER,
      "referenz": "Ein Flipper mit einer eigenen, konsequent umgesetzten Idee (Thema, Mechanik oder Look), echter Physik "
                  "(Schwerkraft, Abprall, Flipper mit Schwung, keine Kugel durch die Wand), zwei Flippern über die "
                  "Bildschirmhälften und die Pfeiltasten, Punkten und drei Kugeln oben, Bumpern oder Zielen, Neustart.",
