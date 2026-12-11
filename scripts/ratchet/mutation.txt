@@ -21,7 +21,7 @@
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: id = strings.TrimPrefix(args[i+1], "#")
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: if err != nil || d > 24*time.Hour {
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: if err := atomicfile.WriteIn(root, rel+".laib-tmp", rel, content, 0o644); err != nil {
-1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: list, a = aufgaben.Add(list, aufgaben.Aufgabe{Titel: "Frage aus dem Boten: " + firstLine(strings.Join(args[1:], " "), 150),
+1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: list, a, err = aufgaben.Add(list, aufgaben.Aufgabe{Titel: "Frage aus dem Boten: " + firstLine(strings.Join(args[1:], " "), 150),
 3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: name := time.Now().UTC().Format("2006-01-02T15-04-05") + "-" + svc.Name + ".md"
 2 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: out["health"] = resp.Status + " " + strings.TrimSpace(string(b))
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: return cli.Refused(env, cmd[0]+" is not a read-only command; laib exec is the budgeted way to change something")
