@@ -490,6 +490,11 @@ type Secret struct {
 	// and ${SERVICE} expand. The identity service seeds it and removes it
 	// once no service declares it (laib#1009, the archive's Radicale login).
 	Account string `yaml:"account"`
+	// Shared: the household's one value another template makes or the owner
+	// sets (an external one only): a person's instance names it as it is,
+	// never with _<PERSON> (#1549: the archive reads Paperless' mailbox
+	// password, PAPERLESS_MAIL_PASSWORD, by reference).
+	Shared bool `yaml:"shared"`
 	// Was: the secret's former name (a renamed service, laib#1021): while
 	// this one is missing from secrets.age, apply takes the old one's value
 	// before it would generate or mint, once. The old one stays.

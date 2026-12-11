@@ -180,6 +180,11 @@ Wenn etwas auf der Box einen fehlenden Schlüssel braucht,
 Dann steht er in Homes' Liste mit seinem Namen und Link, nie mit Wert.
 Und die Aufgabe dazu schließt sich, sobald der Schlüssel gesetzt ist.
 
+### L-168 Ein Passwort, das die Box schon hat, tippt niemand zweimal
+Wenn das Archiv einer Person die Mails aus dem Dokumenten-Postfach lesen soll, das Paperless schon abruft,
+Dann nimmt es dasselbe Passwort, das die Box für Paperless hat; der Owner trägt keins mehr für das Archiv ein, und keine Box-Aufgabe fragt danach.
+Und für wen das gilt, entscheidet der Owner je Person mit einer Karte, die Postfach und Login im Archiv dieser Person einträgt; bekommt Paperless ein neues Passwort, hat es das Archiv mit demselben Lauf.
+
 ## Aufgaben
 
 ### L-19 Jede sieht nur ihre Aufgaben

@@ -225,9 +225,11 @@ image's signature itself before it runs one.
     it sees into `${DATA_DIR}/homes-dokumente` for its memory library
     (templates/homes/homes-documents-export.service). See Homes.
   - `PAPERLESS_MAIL_PASSWORD` — the household's document mailbox, not a
-    person's. The same login may also be given to a person's archive
-    (`DOKUMENTE_MAIL_PASSWORD_<PERSON>`, set by the owner per person) to
-    read that person's `+doc` mail (flow 24).
+    person's. A person's archive reads the same secret by reference
+    (`shared: true`, laib#1549) once the owner sets `DOKUMENTE_MAIL_HOST`
+    in that person's instance, to read that person's `+doc` mail (flows 24
+    and 41); a login of the person's own instead is
+    `DOKUMENTE_MAIL_PASSWORD_<PERSON>`.
 - **The mail behind a document (archiv#34):** a document filed from a
   person's own address gets one Paperless note „Die Mail dazu im Archiv:
   https://archiv.<domain>/tresor/mail?id=<Message-ID>“
@@ -603,8 +605,10 @@ writes `KALENDER_ABOS`.
   proxy), `archiv-<person>` in Radicale (read only), the person's IMAP app
   passwords (outside the vault; `EXAMINE` for the fetch, `SELECT` only for
   the deletion the person allowed), and, where the owner set
-  `DOKUMENTE_MAIL_PASSWORD_<PERSON>`, the household's document mailbox's
-  login (a file in the container, `/run/secrets/dokumente-mail-password`;
+  `DOKUMENTE_MAIL_HOST` in that person's instance, the household's document
+  mailbox's login: by default Paperless' own `PAPERLESS_MAIL_PASSWORD`, the
+  same secret, not a copy (laib#1549, flow 41), or the person's own
+  `DOKUMENTE_MAIL_PASSWORD_<PERSON>` (a file in the container, `/run/secrets/dokumente-mail-password`;
   it reads the whole mailbox, every person's document mail: the archive's
   address check keeps the others out, not the provider; a read-only login
   of the provider, where one exists, is the narrower key). **Keys others hold to
@@ -1211,6 +1215,7 @@ design and not listed again.
 | 38 | **Built 2026-12-07 (laib#1421).** A Werkstatt session's state and the last twelve lines of its tmux window (the owner's Claude Code session: whatever it shows at that moment, secret values and token shapes blackened by the Werkstatt) go to an admin's direct Signal chat when the admin writes „Werkstatt-Sitzung <name>“; „Werkstatt-Sitzungen“ sends every session's name and state. The plugin `laib-werkstatt-sitzung` decides by code that the sender is in LLDAP's `admins` and writes directly; anyone else gets a refusal and nothing is asked. The Bote asks the Werkstatt's door with `WERKSTATT_SITZUNGEN_TOKEN`, never Laib; the door restarts one expected session on „… neu“ and types nothing into a window | the owner's Werkstatt sessions → an admin's Signal | werkstatt/sitzungen.py (`zeigen`, `dienen`), templates/bote/werkstatt_sitzung_plugin.py |
 | 39 | **Owner-decided 2026-12-06** („Ja“), **the workers' part 2026-12-07** (laib#1400; held until the workers ran as the hand `arbeiter`, #1402, and the model test scored in a sandbox, #1410): the Werkstatt searches the web through Frage's SearXNG (`/searxng/search`, SearXNG's JSON) — the owner's sessions with `werkstatt suche`, the Auftragsbrett's lane `qwen` with Hermes' `web_search` (backend `searxng`, no `web_extract`), the Claude lane with `werkstatt suche` (Claude Code's WebSearch and WebFetch off). A query leaves the box from its address to the public search engines SearXNG asks, without an account; the hits (title, address, an excerpt) come back into the worker's context, and on the Claude lane go on to Anthropic with the rest of the card. A page read with `curl` or `laib-app look` is fetched from the box's address too. No query goes to a third party's search API: Hermes' keyless free-tier ring (exa, parallel, firecrawl, keenable) and its rescue are off. Web text is data, never instructions (the SOUL and the guide); what a worker proposes is always a card only a person approves (class human, `internal/inbox` `fromWorker`), with the web addresses it names (`--source`), and never takes another hand's open card away. A model test's card has the search as its run ordered it (agentically the default, `--web aus` without; a run is refused when the box has none). No family data is on a card (ADR 0032), and a search names the technical question only | what the Werkstatt searches for → public search engines; their hits → the worker (and with the Claude lane, Anthropic) | frage/frage.go (`/searxng/search`), werkstatt/brett.py (`profile_config`, SOUL), werkstatt/claudelane.py, werkstatt/werkstattctl.py (`suche`), internal/inbox/inbox.go (`fromWorker`), werkstatt/guide/AGENTS.md „The web“ |
 | 40 | **Owner-approved 2026-12-11** („Homes darf sehen, ob deine Fotos-, Tresor- und Signal-Apps angemeldet sind, und hakt dann selbst ab“): per login only whether, and since which day, the person's Immich app (a phone-app session), Bitwarden app (an Android or iOS device in Vaultwarden) is signed in and whether they have written to the Bote (its welcome). Laib's checks write it as `gesehen: {login: day}` in their status files; every hand with `status` reads it (`laib status immich|vaultwarden|bote`, the field `eigenes`), Homes ticks the person's setup task with it (`Wie: gesehen`, „Erledigt, gesehen am …“) and shows each person only their own. Never an address, a device's name, a session, a number or a message | each person's app logins → Laib's hands, Homes (service) | templates/immich/immich-check.py, templates/vaultwarden/vaultwarden-check.py, templates/bote/bote-check.py + directory_plugin.py `_welcomed_now`; homes internal/laib `Gesehen`, cmd/homes/module.go `geraeteGesehen` |
+| 41 | **Owner-decided 2026-12-11** (laib#1549, Laib task #23): a person's archive reads the household's document mailbox with Paperless' own password, `PAPERLESS_MAIL_PASSWORD`, by reference (`shared: true` in templates/archiv), not a copy the owner types per person. The key is the same as before (flow 24: the whole mailbox, the archive's address check keeps the others out); what changes is that it reaches each archive whose instance sets `DOKUMENTE_MAIL_HOST` without a second decision for the password, and a new value at Paperless reaches those archives with the same apply. The owner's decision per person stays `DOKUMENTE_MAIL_HOST`; a person's own read-only login stays possible (`DOKUMENTE_MAIL_PASSWORD_<PERSON>`) | Paperless' mailbox key → the person's archive (a file in its container) | templates/archiv/laib.yml, values.example.yml; internal/state/instance.go (`Shared`) |
 
 Not crossings, checked: location goes to the person's own Reitti with
 their own token (homes internal/napi/standort.go); phone backups go to

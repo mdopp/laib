@@ -42,7 +42,7 @@
 37 internal/skill/skill.go: skill.check
 44 internal/state/edit.go: state.WithPath
 38 internal/state/load.go: state.(*Service).applyWhen
-187 internal/state/load.go: state.(*State).validate
+184 internal/state/load.go: state.(*State).validate
 56 internal/state/load.go: state.loadService
 48 notify/notify.go: notify.Sweep
 38 notify/notify.go: notify.veraltet

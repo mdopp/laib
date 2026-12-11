@@ -67,14 +67,7 @@ func (svc *Service) instance() {
 	if c.Measure != nil {
 		c.Measure.Unit = rename(c.Measure.Unit)
 	}
-	suffix, own := PersonSuffix(c.Person), map[string]bool{}
-	for i := range c.Secrets {
-		own[c.Secrets[i].Name] = true
-		c.Secrets[i].Name += suffix
-		if c.Secrets[i].Was != "" {
-			c.Secrets[i].Was += suffix
-		}
-	}
+	suffix, own := PersonSuffix(c.Person), personal(c.Secrets, PersonSuffix(c.Person))
 	for k, v := range svc.Values {
 		if own[v.Secret] {
 			svc.Values[k] = Value{Secret: v.Secret + suffix}
@@ -94,6 +87,23 @@ func (svc *Service) instance() {
 		u.Host = u.Hostname() + ":" + strconv.Itoa(n+c.PortOffset)
 		c.Health.HTTP = u.String()
 	}
+}
+
+// personal ends each secret's name (and its former one) in suffix, but a
+// shared one, the household's one value (#1549); it says which it renamed.
+func personal(secrets []Secret, suffix string) map[string]bool {
+	own := map[string]bool{}
+	for i, s := range secrets {
+		if s.Shared {
+			continue
+		}
+		own[s.Name] = true
+		secrets[i].Name += suffix
+		if s.Was != "" {
+			secrets[i].Was += suffix
+		}
+	}
+	return own
 }
 
 // Instance: the person's instance of a per-person template whose route
