@@ -732,8 +732,9 @@ Und der nächste Arbeiter, auf der Box wie Claude, hat die Zeile in seinem Konte
 Wenn viele Vorschläge auf einmal kommen (etwa die Einträge aus Claudes Gedächtnis),
 Dann fasst ein Arbeiter sie erst zu wenigen Themen in kurzen deutschen Sätzen zusammen und lässt Veraltetes und alles über Familienmitglieder weg; eine Zeile sagt, wie viele und warum.
 Und die Karte stellt ihm immer nur eine Frage, mit „3 von 25“ und Knöpfen wie „Übernehmen“, „Weglassen“, „Ändern …“ und „Später weiter“; was ohne Bedenken zusammengehört, fragt sie als eine Gruppe („Alle übernehmen“).
-Und nach jeder Antwort sagt sie in einer Zeile, was sich geändert hat, und „Später weiter“ hält die Stelle, bis er „weiter“ schreibt.
+Und nach jeder Antwort sagt sie in einer Zeile, was sich geändert hat, und „Später weiter“ hält die Stelle, bis er „Weiter“ antippt.
 Und am Ende sagt sie in höchstens drei Zeilen, was jetzt im Wissen steht.
+Und nur solange ein Vorschlag offen ist (auch nach „Später weiter“), zählt Homes sie als etwas, das auf ihn wartet; fragt sie nichts, steht sie still da, ohne Zahl und nicht in der Liste „Wartet auf dich“, und er kann trotzdem jederzeit mit ihr reden.
 
 ### L-107 Einmal am Tag prüft die Werkstatt, ob das Neue in Laib gehört
 Wenn seit der letzten Prüfung neue Laib-Versionen erschienen oder Pull Requests in Laibs Kern (cmd/laib, haushalt) gemergt sind,

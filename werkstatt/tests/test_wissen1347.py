@@ -141,6 +141,48 @@ class Wissen(Grund):
         self.assertIn("- Kurze Antworten.", wissen.text())
         self.assertEqual(wissen.entscheiden(self.b)["aufgenommen"], [], "a worker's proposal numbered twice")
 
+    def test_the_card_asks_him_only_while_something_is_open(self):
+        # Ablauf L-109: the standing card stays blocked to be talked to; Homes counts it as waiting for him only while
+        # the Werkstatt's newest line on it ends with chips, so that line asks exactly while a proposal is open
+        def fragt():
+            von_ihr = [c["body"] for c in self.b.comments[tid] if c["author"] == wissen.AUTHOR]
+            m = von_ihr and re.search(r"\nwahl: (\[.+\])$", von_ihr[-1])
+            return bool(m) and 2 <= len(json.loads(m.group(1))) <= 5   # chips as Homes and the app take them
+
+        tid = self.card()
+        wissen.entscheiden(self.b)
+        self.assertFalse(fragt(), "nothing open, yet the card asks")
+        self.b.sagt(tid, "Was weißt du über mich?")
+        self.b.sagt(tid, "Dass du kurze Antworten magst.", author="qwen")
+        wissen.entscheiden(self.b)
+        self.assertFalse(fragt(), "a talk with the worker is no question to him")
+        wissen.vorschlagen("neu", "Kurze Antworten.", hermes=self.b)
+        wissen.vorschlagen("neu", "Erst die Entscheidung.", hermes=self.b)
+        self.assertTrue(fragt())
+        self.b.sagt(tid, wissen.VORSCHLAG + "kein json", author="qwen")   # said while a question is open
+        wissen.entscheiden(self.b)
+        self.assertTrue(any(c["body"].startswith("Vorschlag eines Arbeiters nicht aufgenommen") for c in self.b.comments[tid]))
+        self.assertTrue(fragt(), "a line that asks nothing hid the open question")
+        self.b.sagt(tid, "nein 2")   # another number than the one asked: said, and the open one asked again
+        wissen.entscheiden(self.b)
+        self.assertTrue(self.b.comments[tid][-1]["body"].startswith("Weggelassen.\n2 von 2 · Neu gelernt\nSoll sich jeder Arbeiter das merken: „Kurze Antworten.“?"), self.b.comments[tid][-1]["body"])
+        self.assertTrue(fragt())
+        self.b.sagt(tid, "Was heißt das?")
+        self.b.sagt(tid, "Dass ich kurz antworte.", author="qwen")
+        wissen.entscheiden(self.b)
+        self.assertTrue(fragt(), "his talk with the worker dropped the open question")
+        self.b.sagt(tid, "Später weiter")
+        wissen.entscheiden(self.b)
+        self.assertTrue(fragt(), "paused, the open proposal no longer waits for him")
+        self.b.sagt(tid, "Weiter")
+        wissen.entscheiden(self.b)
+        self.assertTrue(fragt())
+        self.b.sagt(tid, "Übernehmen")
+        wissen.entscheiden(self.b)
+        self.assertTrue(self.b.comments[tid][-1]["body"].startswith("Übernommen: „Kurze Antworten.“.\nFertig"), self.b.comments[tid][-1]["body"])
+        self.assertFalse(fragt(), "nothing open any more, yet the card asks")
+        self.assertEqual(self.b.tasks[tid]["status"], "blocked", "the standing card left blocked: he could no longer talk to it")
+
     def test_replace_strike_no_and_a_line_that_no_longer_fits(self):
         a = wissen.vorschlagen("neu", "Alt.", hermes=self.b)
         tid = next(iter(self.b.tasks))
@@ -321,7 +363,8 @@ class Themen(Grund):
         self.assertEqual(frage[0], "2 von 25")
         self.b.sagt(tid, "Später weiter")
         wissen.entscheiden(self.b)
-        self.assertEqual(self.letzte(tid), "Gut, ich warte hier. Schreib „weiter“, dann geht es an derselben Stelle weiter.")
+        self.assertEqual(self.letzte(tid), "Gut, ich warte hier. Tipp „Weiter“ an, dann geht es an derselben Stelle weiter.\n"
+                                            "wahl: [\"Weiter\", \"Später weiter\"]")
         self.assertIn("„weiter“ setzt fort", self.b.tasks[tid]["body"])
         wissen.vorschlagen("neu", "Kurze Antworten.", quelle="aus Auftrag t_9", hermes=self.b)   # a new one waits too
         self.assertIn("Gut, ich warte", self.letzte(tid))
