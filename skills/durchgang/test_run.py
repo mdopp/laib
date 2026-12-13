@@ -126,6 +126,15 @@ class Durchgang(unittest.TestCase):
         self.assertIn("Laib hat jede Freigabe allein angewendet; angewendet ist #542, #546.", note["text"])
         self.assertIn("Laib hat die Box-Aufgabe dazu schon angelegt, die Karte wartet darauf", note["text"])
 
+    # Ablauf L-169
+    def test_a_task_the_owner_rejected_is_not_asked_again(self):
+        s = Fake(steps=2)
+        call = s.call
+        s.call = lambda tool, **a: (laibskill.Reply("laib aufgabe: Box-Aufgabe #31 „x“ hat homes:mdopp am 2026-12-11 abgelehnt; sie wird nicht neu angelegt", True)
+                                    if tool == "laib_aufgabe" and a["action"] == "add" else call(tool, **a))
+        run.run(s)
+        self.assertIn("die Box-Aufgabe dazu hast du abgelehnt; Laib legt sie nicht neu an", s.tools("laib_note")[0]["text"])
+
     def test_once_per_run_and_never_for_another_red(self):
         s = Fake(state={"done": [RUN]})
         self.assertEqual((run.run(s)["outcome"], s.tools("laib_note")), ("idle", []))

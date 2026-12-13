@@ -28,19 +28,21 @@ import (
 // never mounts (ADR 0027), and who sees and changes which task is decided
 // here, by the caller the Auftrag names. `list` (every task the caller sees,
 // done ones too, and the owner's keys the box waits for) | `add` (the task as
-// JSON on stdin) | `erledigt <id>` | `zurueckstellen <id> <JJJJ-MM-TT>` |
-// `befund <id> "<probe> [<dienst|thema>]"`, each with `--von <login>` for
+// JSON on stdin) | `erledigt <id>` | `ablehnen <id> [<grund>]` |
+// `zurueckstellen <id> <JJJJ-MM-TT>` | `befund <id> "<probe> [<dienst|thema>]"`,
+// each with `--von <login>` for
 // the person Homes, the Bote or laib-haushalt act for. Bookkeeping, not a
 // change of the box: no proposal, one commit and one journal line per change.
 // ops, claude, Homes, humans and laib-haushalt (the Bote's wish, #883) add;
-// humans, claude and Homes check off and defer.
+// humans, claude and Homes check off, reject and defer; a rejection is the
+// person's call, so Homes rejects only for the person it names (--von).
 func cmdAufgabeKern(ctx context.Context, env *cliEnv, args []string) int {
 	von := ""
 	if i := slices.Index(args, "--von"); i >= 0 && i+1 < len(args) {
 		von, args = args[i+1], slices.Delete(slices.Clone(args), i, i+2)
 	}
 	if len(args) == 0 {
-		return env.Fail(errors.New("usage: laib aufgabe_kern list | add (the task as JSON on stdin) | erledigt <id> | zurueckstellen <id> <JJJJ-MM-TT> | befund <id> <befund> [--von <login>]"))
+		return env.Fail(errors.New("usage: laib aufgabe_kern list | add (the task as JSON on stdin) | erledigt <id> | ablehnen <id> [<grund>] | zurueckstellen <id> <JJJJ-MM-TT> | befund <id> <befund> [--von <login>]"))
 	}
 	st, err := cli.LoadState(env)
 	if err != nil {
@@ -60,7 +62,9 @@ func cmdAufgabeKern(ctx context.Context, env *cliEnv, args []string) int {
 	case act == "add" && !slices.Contains([]string{"ops", "claude", "homes", "haushalt"}, hand) && !policy.IsHuman(hand):
 		return cli.Refused(env, hand+" darf keine Box-Aufgaben anlegen: das dürfen ops, claude, Homes und Menschen")
 	case act != "add" && hand != "claude" && hand != "homes" && !policy.IsHuman(hand):
-		return cli.Refused(env, hand+" darf Box-Aufgaben nicht abhaken oder zurückstellen: das dürfen Menschen, claude und Homes")
+		return cli.Refused(env, hand+" darf Box-Aufgaben nicht abhaken, ablehnen oder zurückstellen: das dürfen Menschen, claude und Homes")
+	case act == "ablehnen" && hand == "homes" && von == "":
+		return cli.Refused(env, "Homes lehnt eine Box-Aufgabe nur für die Person ab, die es tut: --von <login> fehlt")
 	}
 	a, code := kernTask(env, st, args)
 	if code != cli.ExitOK {
@@ -74,7 +78,9 @@ func cmdAufgabeKern(ctx context.Context, env *cliEnv, args []string) int {
 		}
 		switch act {
 		case "add":
-			list, a = aufgaben.Add(list, a, by, now)
+			if list, a, err = aufgaben.Add(list, a, by, now); err != nil {
+				return list, "", err
+			}
 			detail = fmt.Sprintf("add #%d %s", a.ID, a.Titel)
 			if strings.HasPrefix(a.Fuer, "person:") { // the journal says only that it exists (#1168)
 				detail += " für eine Person"
@@ -83,6 +89,8 @@ func cmdAufgabeKern(ctx context.Context, env *cliEnv, args []string) int {
 			}
 		case "erledigt":
 			err, detail = aufgaben.Done(list, a.ID, by, "", now), fmt.Sprintf("erledigt #%d", a.ID)
+		case "ablehnen": // the reason stays in aufgaben.yml: the journal says only that (#1168)
+			err, detail = aufgaben.Reject(list, a.ID, by, a.Warum, now), fmt.Sprintf("ablehnen #%d", a.ID)
 		case "befund":
 			err, detail = aufgaben.Link(list, a.ID, a.FertigWenn), fmt.Sprintf("befund #%d %s", a.ID, a.FertigWenn)
 		case "zurueckstellen":
@@ -139,13 +147,17 @@ func kernTask(env *cliEnv, st *state.State, args []string) (aufgaben.Aufgabe, in
 		if err := keyWeg(st, &a); err != nil {
 			return a, cli.Refused(env, err.Error())
 		}
-	case "erledigt", "zurueckstellen", "befund":
+	case "erledigt", "zurueckstellen", "befund", "ablehnen":
 		id, err := strconv.Atoi(strings.TrimPrefix(append(args, "")[1], "#"))
-		if want := map[bool]int{true: 2, false: 3}[act == "erledigt"]; err != nil || len(args) != want || want == 3 && args[2] == "" {
+		want := map[string][]int{"erledigt": {2}, "ablehnen": {2, 3}, "zurueckstellen": {3}, "befund": {3}}[act]
+		if err != nil || !slices.Contains(want, len(args)) || act != "ablehnen" && len(args) == 3 && args[2] == "" {
 			return a, env.Fail(fmt.Errorf("usage: laib aufgabe_kern %s <id>", act))
 		}
 		a.ID = id
-		if act != "erledigt" {
+		switch {
+		case act == "ablehnen" && len(args) == 3: // the reason
+			a.Warum = args[2]
+		case act == "zurueckstellen" || act == "befund":
 			a.Erinnern, a.FertigWenn = args[2], args[2]
 		}
 	default:

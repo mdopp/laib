@@ -23,7 +23,7 @@ case "$*" in
 "backups") echo '{"LastGreen": "2026-11-10T03:02:47Z", "Offsite": "0001-01-01T00:00:00Z"}' ;;
 "diag") echo '[{"probe": "os-update", "detail": "OS-Updates pausiert (/etc/zincati/config.d/90-x.toml)"}]' ;;
 "version") exit 9 ;;
-"state aufgaben.yml") echo '{"data": {"aufgaben": [{"id": 3, "titel": "Platte einbauen"}, {"id": 4, "titel": "Flashen", "erledigt": {"am": "2026-10-26"}}]}}' ;;
+"state aufgaben.yml") echo '{"data": {"aufgaben": [{"id": 3, "titel": "Platte einbauen"}, {"id": 4, "titel": "Flashen", "erledigt": {"am": "2026-10-26"}}, {"id": 5, "titel": "deSEC", "abgelehnt": {"am": "2026-12-11"}}]}}' ;;
 aufgabe\ add*) echo "Box-Aufgabe #16 angelegt: Nachsehen" ;;
 *) exit 9 ;;
 esac
@@ -33,7 +33,7 @@ DOC = """# Z
 A snapshot exists <!-- box: laib backups ~ "LastGreen": "(\\d{4}-\\d\\d-\\d\\d) -->.
 No pause <!-- box: laib diag ~ ^\\[ !~ OS-Updates pausiert --> *(box 2026-01-01: yes)*.
 The version <!-- box: laib version ~ v\\d -->.
-The disk: <!-- aufgabe: Platte einbauen -->. The scope: <!-- aufgabe: Nachsehen -->.
+The disk: <!-- aufgabe: Platte einbauen -->. The scope: <!-- aufgabe: Nachsehen -->. The cert: <!-- aufgabe: deSEC -->.
 - <!-- aufgabe: Nachsehen | In File Browser nachsehen -->
 - Voice: Box-Aufgabe #4.
 - An example: `<!-- box: laib diag ~ x -->`, `<!-- aufgabe: <Titel> | <warum> -->`.
@@ -80,7 +80,7 @@ class DocProbe(unittest.TestCase):
         self.assertIn(f"OS-Updates pausiert --> *(box {today}: no)*.", doc)
         self.assertNotIn("2026-01-01", doc)  # the old answer is replaced, not kept beside
         self.assertIn(f"v\\d --> *(box {today}: not measured)*.", doc)
-        self.assertIn("The disk: Box-Aufgabe #3. The scope: Box-Aufgabe #16.", doc)
+        self.assertIn("The disk: Box-Aufgabe #3. The scope: Box-Aufgabe #16. The cert: Box-Aufgabe #5.", doc)  # rejected: not added again
         self.assertIn("- Box-Aufgabe #16\n", doc)
         self.assertIn("`<!-- box: laib diag ~ x -->`, `<!-- aufgabe: <Titel> | <warum> -->`.", doc)  # examples stay
         adds = [c for c in self.calls() if c.startswith("aufgabe add")]
@@ -88,8 +88,9 @@ class DocProbe(unittest.TestCase):
         gh = [json.loads(c) for c in self.calls("gh")]
         self.assertEqual([c[2] for c in gh if c[:2] == ["issue", "comment"]], ["70"])  # the open issue of the no
         created = [c for c in gh if c[:2] == ["issue", "create"]]
-        self.assertEqual(len(created), 2, created)  # not measured, and the done Box-Aufgabe #4
+        self.assertEqual(len(created), 3, created)  # not measured, the done Box-Aufgabe #4 and the rejected #5
         self.assertTrue(any("Box-Aufgabe #4 is done" in " ".join(c) for c in created))
+        self.assertTrue(any("Box-Aufgabe #5 was rejected" in " ".join(c) for c in created))
         self.assertFalse(any("OS-Updates pausiert (/etc" in " ".join(c) for c in gh))  # no probe output in an issue
         self.assertTrue([c for c in gh if c[:2] == ["pr", "create"]])
         log = subprocess.run(["git", "log", "--oneline", "bot/boxfragen"], cwd=self.origin, capture_output=True, text=True).stdout

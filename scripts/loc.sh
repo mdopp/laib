@@ -216,7 +216,11 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # #33 and #34): laib propose --rotate files laib secret rotate as a repair a human approves, the card's words (what
 # restarts, which devices need it by hand), the Box-Aufgabe a device-held rotation leaves open and the person's tick
 # that ends diag's finding; kernel at 25,846 before, 25,987 with it, the cap one above.
-budget kernel 25988 cmd internal
+# kernel 26,066: a Box-Aufgabe can be rejected (owner 2026-12-11, „Ich sollte auch die Möglichkeit haben, eine
+# Aufgabe zu ‚ignorieren‘ oder abzulehnen.“, the request counts as the owner's yes): aufgaben.Reject and its
+# abgelehnt record, Add refusing a rejected subject for every caller, diag muting its finding, a proposal waiting
+# for it never applied, the verb's ablehnen; kernel at 25,987 before, 26,065 with it, the cap one above.
+budget kernel 26066 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above
@@ -296,7 +300,10 @@ budget notify 660 notify        # laib-notify: the watchdog ping and the owner's
 # haushalt 2,087: owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“: laib
 # messen (homes ADR 0006), its arguments and rules, the request to Homes' /intern/messen, the wait for the
 # phone and the outcome in one sentence; 1,868 → 2,086, the cap raised by the lines that came in, no more
-budget haushalt 1748 haushalt    # laib-haushalt: pr, a new page's pull request merged or closed on the owner's decision (#1332, „Ja darfst du für die ganze Aktion“, owner 2026-12-04 and 2026-12-06; 1,635 → 1,742, the cap raised by the same 107); scan and net geraete, 480; zuhause, person signal (#677); wish (#797); a module's wish and its stand (#1038); module aus (#1036); calendar, person invite and pending, aufgabe (#1234); 1,641: tell, automat and messen moved out (laib#1360, #1358, #1359), 2,081 → 1,635, the cap lowered by the same 446
+# haushalt 1,768: owner 2026-12-11 („… eine Aufgabe zu ‚ignorieren‘ oder abzulehnen“, the request counts as the
+# owner's yes): laib aufgabe ablehnen's input and words, a rejected task in list, a module's wish an admin
+# rejected answered as such; 1,742 → 1,767, the cap one above
+budget haushalt 1768 haushalt    # laib-haushalt: pr, a new page's pull request merged or closed on the owner's decision (#1332, „Ja darfst du für die ganze Aktion“, owner 2026-12-04 and 2026-12-06; 1,635 → 1,742, the cap raised by the same 107); scan and net geraete, 480; zuhause, person signal (#677); wish (#797); a module's wish and its stand (#1038); module aus (#1036); calendar, person invite and pending, aufgabe (#1234); 1,641: tell, automat and messen moved out (laib#1360, #1358, #1359), 2,081 → 1,635, the cap lowered by the same 446
 # lease 1,300: set by the owner, mdopp, 2026-10-26, on #677 ("a+b"): the lease leaves the kernel
 # as its own program (the llama template's policy proxy and GPU lease, ADR 0011, 0027), reversing
 # 2026-10-17's "lease stays" (ADR 0005); 1,076 lines in the kernel, 1,154 with its own MCP client

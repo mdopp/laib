@@ -247,8 +247,9 @@ func waitFor(ctx context.Context, env *cli.Env, p *proposal.Proposal, task strin
 	titel, warum, _ := strings.Cut(task, " | ")
 	var a aufgaben.Aufgabe
 	if aufgaben.Update(ctx, env.Paths.State, "laib", func(list []aufgaben.Aufgabe) ([]aufgaben.Aufgabe, string, error) {
-		list, a = aufgaben.Add(list, aufgaben.Aufgabe{Titel: strings.TrimSpace(titel), Warum: strings.TrimSpace(warum)}, "laib", time.Now())
-		return list, fmt.Sprintf("aufgabe add #%d %s", a.ID, a.Titel), nil
+		var err error // a precondition a person rejected: p stays red (Add)
+		list, a, err = aufgaben.Add(list, aufgaben.Aufgabe{Titel: strings.TrimSpace(titel), Warum: strings.TrimSpace(warum)}, "laib", time.Now())
+		return list, fmt.Sprintf("aufgabe add #%d %s", a.ID, a.Titel), err
 	}) != nil {
 		return false
 	}
