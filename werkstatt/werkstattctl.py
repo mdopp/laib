@@ -20,6 +20,8 @@ local models (owner 2026-12-05), which changes nothing on the box.
                    | umbenennen --id <entity> --name <Name> | alias --id <entity> --aliase <a>[,<b>…]
                    | bereich --id <entity> --bereich <Raum>
                    | sprich "<Satz>" [--sprache de]
+                   | schalten --id <entity> --aktion an|aus|umschalten|oeffnen|schliessen|stopp|position
+                     [--helligkeit 0-100] [--farbe r,g,b|name] [--kelvin 1500-9000] [--position 0-100]
       Home Assistant's automations through the Bote's Automat (homes ADR
       0004 §3); verlauf is the recorded history of up to 8 entities, numbers
       only (HA's long-term statistics and the recorder's last days; no person,
@@ -30,13 +32,21 @@ local models (owner 2026-12-05), which changes nothing on the box.
       HA's built-in Assist agent would hit for a sentence (its debug,
       conversation/agent/homeassistant/debug); nothing is switched, and an
       agent the voice pipeline may hand sentences to (a language model) is
-      not asked (owner 2026-12-14). Reading answers at once; every change is drafted, and its
+      not asked (owner 2026-12-14). schalten: a light, a switch or a cover
+      directly (owner on laib#1565), a draft like every change. Reading answers at once; every change is drafted, and its
       code goes to the owner (box.yml notify.person) on their channel, never
       here; it happens only on bestaetigen with the code the owner says.
       A worker of the Auftragsbrett (user arbeiter, which cannot read the
       key, or the Claude lane, which has none) does the same through dev's
       proxy: it reads, drafts and confirms with the code the owner types
       into its card; the code reaches it no other way.
+  werkstatt sitzungen [zeigen <name> | neu <name>]
+      the Werkstatt's Claude sessions (the owner on laib#1565, „1 ja“): each
+      one's state, one window's last lines (secrets redacted), and a restart
+      of exactly that one — only when the measurement has it unreachable past
+      its grace, not at a login or a question, not while Claude works in it.
+      A worker asks through dev's proxy; each restart, and each refusal, is a
+      line on its card (werkstatt-fertig's logbook). Exit 0 done, 3 refused
   werkstatt dienste [messen|automat]
       whether this user reaches each of the two, and how (directly with the
       key, or through dev's proxy): Homes and the Automat are asked
@@ -83,7 +93,7 @@ The addresses and keys are in WERKSTATT_DIENSTE (/run/laib/dienste.json,
 0600, written by the entrypoint), never on argv. Exit 0 done, 1 failed, 3
 refused — as `laib`'s.
 """
-import json, os, re, select, socket, socketserver, sys, time, urllib.error, urllib.parse, urllib.request
+import json, os, re, select, socket, socketserver, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 DIENSTE = os.environ.get("WERKSTATT_DIENSTE") or "/run/laib/dienste.json"
 ARTEN = ["ping", "tcp", "dns", "mdns", "http", "ipp", "netinfo"]
@@ -97,7 +107,8 @@ DANACH = int(os.environ.get("WERKSTATT_MESSEN_DANACH") or 70)    # the phone's m
 AUTOMAT = {"entitaeten": "entitaeten", "tags": "tags", "automationen": "automationen", "lesen": "automation_lesen",
            "schreiben": "automation_schreiben", "loeschen": "automation_loeschen", "wiederherstellen": "automation_wiederherstellen",
            "einschalten": "automation_schalten", "ausschalten": "automation_schalten", "bestaetigen": "automation_bestaetigen", "verlauf": "verlauf",
-           "freigeben": "freigeben", "verbergen": "verbergen", "umbenennen": "umbenennen", "alias": "alias", "bereich": "bereich", "sprich": "sprich"}
+           "freigeben": "freigeben", "verbergen": "verbergen", "umbenennen": "umbenennen", "alias": "alias", "bereich": "bereich", "sprich": "sprich",
+           "schalten": "geraet_schalten"}
 # the Automat's tools a worker reaches through dev's proxy, and the arguments each takes (name: type,
 # longest text). Reading answers at once; every change is only drafted and waits for the owner's code
 # on Signal, which the Automat never puts in an answer (laib#1358): the effect gate, not this list.
@@ -115,6 +126,9 @@ PROXY = {"entitaeten": {"domain": (str, 200), "suche": (str, 200)}, "tags": {}, 
          "bereich": {"id": (str, 200), "bereich": (str, 200)},
          # the voice's dry run (owner 2026-12-14): HA only recognizes, nothing is switched; no code needed
          "sprich": {"satz": (str, 500), "sprache": (str, 10)},
+         # a device switched directly (owner on laib#1565, „2 ja“): a draft for the owner's code, as every change
+         "geraet_schalten": {"id": (str, 200), "aktion": (str, 20), "helligkeit": (int, 0), "farbe": (str, 40),
+                             "kelvin": (int, 0), "position": (int, 0)},
          # a measurement from a phone (laib#1489): filed and read back; the person's yes on her phone is the gate
          "messen_neu": {"an": (str, 64), "art": (str, 16), "ziel": (str, 1000), "port": (int, 0), "tls": (bool, 0),
                         "kopf": (bool, 0), "sekunden": (int, 0)},
@@ -125,9 +139,15 @@ PROXY = {"entitaeten": {"domain": (str, 200), "suche": (str, 200)}, "tags": {}, 
          "ansehen": {"url": (str, 2000), "groesse": (str, 12), "rahmen": (str, 200), "voll": (bool, 0)},
          # a wished game into the Spielhalle (laib#1577 Q4): sent, never run here; the Spielhalle sandboxes it
          "spiel_ablegen": {"aufgabe": (str, 40), "titel": (str, 80), "wunsch": (str, 300), "modell": (str, 80),
-                           "html": (str, 2 << 20)}}
-EINSTELLUNG = {"sprich": ("--sprache",), "freigeben": ("--ids",), "verbergen": ("--ids",), "umbenennen": ("--name",), "alias": ("--aliase",), "bereich": ("--bereich",)}
+                           "html": (str, 2 << 20)},
+         # the Claude sessions (laib#1565): a view and a guarded restart, run by werkstatt-sitzungen as dev
+         "sitzungen_liste": {}, "sitzungen_zeigen": {"name": (str, 64)}, "sitzungen_neu": {"name": (str, 64)}}
+EINSTELLUNG = {"sprich": ("--sprache",), "freigeben": ("--ids",), "verbergen": ("--ids",), "umbenennen": ("--name",), "alias": ("--aliase",), "bereich": ("--bereich",),
+               "schalten": ("--aktion", "--helligkeit", "--farbe", "--kelvin", "--position")}
+ZAHLEN = ("helligkeit", "kelvin", "position")   # schalten's numbers, sent as numbers
 PROXY_SOCKET = os.environ.get("WERKSTATT_PROXY") or "/run/werkstatt-proxy/dienste.sock"
+SITZUNGEN = os.environ.get("WERKSTATT_SITZUNGEN_BIN") or "werkstatt-sitzungen"
+SITZUNG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 NUR_DIESE = "Über die Werkstatt erreichst du nur: " + ", ".join(PROXY) + "."
 VON_ARBEITER = "werkstatt:arbeiter"   # who asked, as the phone shows it: a worker, through dev's proxy
 
@@ -320,6 +340,11 @@ def automat(args: list[str]) -> int:
         a["yaml"] = piped()
     if act in ("einschalten", "ausschalten"):
         a["an"] = act == "einschalten"
+    for k in ZAHLEN:
+        if k in a:
+            if not re.fullmatch(r"-?[0-9]{1,5}", a[k]):
+                raise SystemExit(f"werkstatt automat: --{k} ist eine ganze Zahl")
+            a[k] = int(a[k])
     # a worker (arbeiter, the Claude lane) holds no key: it goes through dev's proxy; a change waits for the code
     w = weg("automat", "In dieser Werkstatt ist kein Automat des Boten, der die Automationen von Home Assistant schreibt (WERKSTATT_AUTOMAT_TOKEN fehlt).")
     try:
@@ -415,6 +440,8 @@ def proxy_pruefen(job) -> tuple[str, dict]:
         raise ValueError("ansehen: eine https-Adresse der Box, groesse phone, fold, wide oder BxH, rahmen ein CSS-Name wie #spiel.")
     if job["tool"] == "spiel_ablegen":
         spiel_pruefen(args)
+    if job["tool"] in ("sitzungen_zeigen", "sitzungen_neu") and not SITZUNG.match(args.get("name", "")):
+        raise ValueError("Der Name einer Sitzung, wie werkstatt sitzungen sie zeigt.")
     return job["tool"], args
 
 
@@ -464,6 +491,8 @@ class _Proxy(socketserver.BaseRequestHandler):
                 antwort = {"code": 200, "antwort": ansehen(args)}
             elif tool == "spiel_ablegen":
                 antwort = {"code": 200, "antwort": spiel_senden(dienst("spielhalle", SPIELHALLE_FEHLT), args)}
+            elif tool.startswith("sitzungen_"):
+                antwort = {"code": 200, "antwort": sitzungen_rufen(tool, args)}
             elif tool.startswith("messen_"):
                 w = dienst("messen", MESSEN_FEHLT)
                 antwort = dict(zip(("code", "antwort"), messen_rufen(w, tool, dict(args, von=VON_ARBEITER) if tool == "messen_neu" else args,
@@ -473,7 +502,7 @@ class _Proxy(socketserver.BaseRequestHandler):
                 code, r = automat_rufen(url, token, tool, args)
                 antwort = {"code": code, "antwort": r}
         except (ValueError, Refused) as e:   # a refusal in the shape the asking command reads, so the worker reads one sentence
-            antwort = ({"code": 400, "antwort": {"grund": str(e)}} if tool.startswith("messen_") or tool in ("bereit", "ansehen", "spiel_ablegen") else
+            antwort = ({"code": 400, "antwort": {"grund": str(e)}} if tool.startswith(("messen_", "sitzungen_")) or tool in ("bereit", "ansehen", "spiel_ablegen") else
                        {"code": 200, "antwort": {"result": {"content": [{"type": "text", "text": str(e)}], "isError": True}}})
         except Exception as e:   # every failure is an answer, never a dropped connection
             antwort = {"code": 502, "antwort": {"fehler": f"{type(e).__name__}: {e}"}}
@@ -618,6 +647,63 @@ def dienste_proxy(args: list[str], bereit=None) -> int:
     return 0
 
 
+def sitzungen_rufen(tool: str, args: dict) -> dict:
+    """werkstatt-sitzungen arbeiter … as this user (dev, whose tmux the sessions run in): its JSON answer"""
+    argv = [{"sitzungen_liste": "liste", "sitzungen_zeigen": "zeigen", "sitzungen_neu": "neu"}[tool]] + ([args["name"]] if "name" in args else [])
+    cmd = [sys.executable, SITZUNGEN] if SITZUNGEN.endswith(".py") else [SITZUNGEN]
+    try:
+        p = subprocess.run(cmd + ["arbeiter"] + argv, capture_output=True, text=True, timeout=90)
+        out = json.loads(p.stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "satz": f"Die Sitzungen der Werkstatt antworten nicht ({type(e).__name__})."}
+    if tool == "sitzungen_neu":   # the Werkstatt's own log: who restarted what, beside the card's line
+        print(f"werkstatt-proxy: ein Arbeiter bat um den Neustart von {args['name']}: {out.get('satz')}", file=sys.stderr, flush=True)
+    return out
+
+
+def sitzungen(args: list[str]) -> int:
+    """the sessions for a worker (laib#1565): through dev's proxy, or as dev without it"""
+    if args[:1] not in ([], ["zeigen"], ["neu"]) or len(args) not in (0, 2):
+        raise SystemExit("usage: werkstatt sitzungen [zeigen <name> | neu <name>]")
+    tool = "sitzungen_" + (args[0] if args else "liste")
+    a = {"name": args[1]} if args else {}
+    if os.path.exists(PROXY_SOCKET):
+        code, out = ueber_proxy(tool, a)
+        if code == 400:
+            raise Refused(out.get("grund") or "abgelehnt")
+    else:
+        proxy_pruefen({"tool": tool, "arguments": a})
+        out = sitzungen_rufen(tool, a)
+    if tool == "sitzungen_liste" and out.get("ok"):
+        for z in out.get("sitzungen") or []:
+            print(f"{z['name']}: {z['zustand']}" + (f" ({z['warum']})" if z.get("warum") else ""))
+        if not out.get("sitzungen"):
+            print("keine Claude-Sitzung eingerichtet")
+        return 0
+    if tool == "sitzungen_zeigen" and out.get("ok"):
+        print(f"{out['name']}: {out['zustand']}" + (f": {out['warum']}" if out.get("warum") else ""))
+        print(out.get("fenster") or "")
+        return 0
+    satz = out.get("satz") or "keine Antwort"
+    if tool == "sitzungen_neu":   # every restart and every refusal on the card
+        karte(("Neustart: " if out.get("ok") else "Kein Neustart: ") + satz)
+    if not out.get("ok"):
+        raise Refused(satz)
+    print(satz)
+    return 0
+
+
+def karte(text: str) -> None:
+    """a line on the card this command runs for (werkstatt-fertig's logbook, .karte.jsonl); nothing outside a card"""
+    ws = os.environ.get("HERMES_KANBAN_WORKSPACE") or ""
+    if ws and os.path.isdir(ws):
+        try:
+            with open(os.path.join(ws, ".karte.jsonl"), "a", encoding="utf-8") as f:
+                f.write(json.dumps({"zeit": time.time(), "text": text[:2000]}, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+
+
 def dienste(args: list[str]) -> int:
     """whether this user reaches messen and the Automat, and how; a question to each that changes nothing"""
     namen = [a for a in args if a in ("messen", "automat")] or ["messen", "automat"]
@@ -711,7 +797,7 @@ def modelltest(args: list[str]) -> int:
 
 
 def main(argv: list[str]) -> int:
-    cmds = {"messen": messen, "automat": automat, "dienste": dienste, "dienste-proxy": dienste_proxy, "modelltest": modelltest, "suche": suche,
+    cmds = {"messen": messen, "automat": automat, "sitzungen": sitzungen, "dienste": dienste, "dienste-proxy": dienste_proxy, "modelltest": modelltest, "suche": suche,
             "spiel": spiel}
     if not argv or argv[0] not in cmds:
         print(__doc__.split("\n\n", 2)[1])

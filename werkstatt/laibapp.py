@@ -25,6 +25,15 @@ runs commands instead of re-deriving them from prose.
       (or --wait) it waits for the tap, checks the page at home, and with
       --public files the second card, „aus dem Internet erreichbar“.
       Exit 0 card filed / done, 8 the preview or the check failed, 9 not measured
+  laib-app live <owner/repo>#<pr> --dienst <service> [--warten MIN] [--json]
+      how long a merged change took to run on the box (the owner on laib#1565,
+      „4 ja“): the merge, the image of its commit (ghcr.io/…:<sha>), and the
+      service's container running that image, from `laib inspect`. Live: the
+      time from the merge to the container's start (at most: a later restart
+      moves the start; --warten sees it go live), as a line on the card
+      (werkstatt-fertig's logbook). Not yet: which step it waits for — the
+      build, or the update run (`laib updates --now`) and a card in the Inbox.
+      Exit 0 live, 8 not yet, 9 could not measure
   laib-app look <url> [--phone | --fold | --size WxH] [--full] [--out FILE] [--login] [--spieltest F] [--rahmen SEL]
       the page in the Werkstatt's headless Chromium (#1334): a PNG screenshot,
       the HTTP status, the title, console errors, failed requests. Exit 0
@@ -50,7 +59,7 @@ runs commands instead of re-deriving them from prose.
 
 The guide is /opt/werkstatt/guide/apps.md.
 """
-import argparse, difflib, json, os, re, shutil, socket, ssl, subprocess, sys, time, urllib.parse, urllib.request, zlib
+import argparse, calendar, difflib, json, os, re, shutil, socket, ssl, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, zlib
 import http.client
 from pathlib import Path
 
@@ -398,6 +407,125 @@ def laib_json(*args: str, stdin: str | None = None) -> tuple[int, object, str]:
         return p.returncode, json.loads(p.stdout), p.stdout + p.stderr
     except ValueError:
         return p.returncode, None, p.stdout + p.stderr
+
+
+GH = os.environ.get("LAIB_APP_GH") or "gh"
+REGISTRY = os.environ.get("LAIB_APP_REGISTRY") or "https://ghcr.io"   # ghcr.io's API; a test points it elsewhere
+MANIFESTS = ", ".join(("application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json",
+                       "application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"))
+STARTED = re.compile(r"image=(\S+?)@(sha256:[0-9a-f]{64}).*?started=(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)")
+
+
+def gemerged(repo: str, pr: str) -> tuple[float | None, str, str]:
+    """(merged at, merge commit, why not) of one pull request"""
+    p = subprocess.run([GH, "pr", "view", pr, "-R", repo, "--json", "mergedAt,mergeCommit,state"], capture_output=True, text=True, timeout=60)
+    try:
+        d = json.loads(p.stdout)
+    except ValueError:
+        return None, "", f"gh pr view {repo}#{pr} antwortet nicht: {(p.stderr or p.stdout).strip()[:200]}"
+    if not d.get("mergedAt") or not (d.get("mergeCommit") or {}).get("oid"):
+        return None, "", f"{repo}#{pr} ist nicht gemerged ({d.get('state', '?')})"
+    t = calendar.timegm(time.strptime(d["mergedAt"][:19], "%Y-%m-%dT%H:%M:%S"))
+    return t, d["mergeCommit"]["oid"], ""
+
+
+def gebaut(image: str, tag: str) -> tuple[set[str] | None, str]:
+    """the digests the registry has for image:tag (its index and each platform's manifest); None and why when
+    it cannot say, an empty set when the tag is not there yet"""
+    host, _, path = image.partition("/")
+    if host != "ghcr.io":
+        return None, f"{image}: nur Images von ghcr.io lassen sich hier nachsehen"
+    try:
+        with urllib.request.urlopen(f"{REGISTRY}/token?scope=repository:{path}:pull", timeout=30) as r:
+            token = json.load(r)["token"]
+        req = urllib.request.Request(f"{REGISTRY}/v2/{path}/manifests/{tag}", headers={"Authorization": "Bearer " + token, "Accept": MANIFESTS})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            out = {r.headers.get("Docker-Content-Digest", "")}
+            body = json.load(r)
+    except urllib.error.HTTPError as e:
+        return (set(), "") if e.code == 404 else (None, f"die Registry antwortet {e.code}")
+    except (OSError, ValueError, KeyError) as e:
+        return None, f"die Registry antwortet nicht ({type(e).__name__})"
+    out |= {m.get("digest", "") for m in body.get("manifests") or [] if isinstance(m, dict)}
+    return {d for d in out if d.startswith("sha256:")}, ""
+
+
+def laeuft(dienst: str) -> tuple[list[tuple[str, str, float]] | None, str]:
+    """[(image, digest, started)] of the service's containers from laib inspect; None and why when unread"""
+    code, d, raw = laib_json("inspect", dienst)
+    if code != 0 or not isinstance(d, dict):
+        return None, f"laib inspect {dienst}: {raw.strip()[:200]}"
+    out = []
+    for c in (d.get("containers") or {}).values():
+        m = STARTED.search(str(c))
+        if m:
+            out.append((m.group(1), m.group(2), calendar.timegm(time.strptime(m.group(3), "%Y-%m-%d %H:%M:%S"))))
+    return (out, "") if out else (None, f"laib inspect {dienst} nennt keinen laufenden Container mit Image")
+
+
+def dauer(minuten: float) -> str:
+    m = round(minuten)
+    if m < 90:
+        return "einer Minute" if m == 1 else f"{m} Minuten"
+    return f"{round(m / 60)} Stunden" if m < 48 * 60 else f"{round(m / 1440)} Tagen"
+
+
+def uhr(t: float) -> str:
+    return time.strftime("%d.%m. %H:%M", time.localtime(t))
+
+
+def live_messen(repo: str, pr: str, dienst: str, now: float) -> tuple[int, str, dict]:
+    """(exit, the sentence, the facts) of one look"""
+    merged, sha, why = gemerged(repo, pr)
+    if merged is None:
+        return UNMEASURED, why, {}
+    running, why = laeuft(dienst)
+    if running is None:
+        return UNMEASURED, why, {"gemerged": merged, "commit": sha}
+    image = running[0][0]
+    digests, why = gebaut(image, sha)
+    fakten = {"gemerged": merged, "commit": sha, "image": image, "gebaut": sorted(digests or []), "laeuft": [r[1] for r in running]}
+    if digests is None:
+        return UNMEASURED, why, fakten
+    seit = round((now - merged) / 60)
+    if not digests:
+        return FAILED, f"Noch nicht live: {repo}#{pr} ist seit {seit} Minuten gemerged, das Image {image}:{sha[:12]} ist noch nicht gebaut (die Prüfungen von {repo} laufen noch).", fakten
+    hit = [r for r in running if r[1] in digests]
+    if not hit:
+        return FAILED, (f"Noch nicht live: {repo}#{pr} ist seit {seit} Minuten gemerged und gebaut, die Box läuft noch mit {running[0][1][:19]}. "
+                        "Ein neues Image kommt mit dem nächtlichen Update oder `laib updates --now`; wartet es auf eine Freigabe, steht es in `laib inbox`."), fakten
+    start = max(r[2] for r in hit)
+    fakten.update(live=start, minuten=round((start - merged) / 60))
+    # the container's start: it went live then or earlier (a later restart moves the start), so „höchstens“
+    return DONE, (f"Live nach höchstens {dauer((start - merged) / 60)}: {repo}#{pr} gemerged {uhr(merged)}, läuft auf der Box seit "
+                  f"{uhr(start)} ({dienst}, {hit[0][1][:19]})."), fakten
+
+
+def karte(text: str) -> None:
+    """a line on the card this command runs for (werkstatt-fertig's logbook, .karte.jsonl); nothing outside a card"""
+    ws = os.environ.get("HERMES_KANBAN_WORKSPACE") or ""
+    if ws and os.path.isdir(ws):
+        try:
+            with open(os.path.join(ws, ".karte.jsonl"), "a", encoding="utf-8") as f:
+                f.write(json.dumps({"zeit": time.time(), "text": text[:2000]}, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+
+
+def cmd_live(a) -> int:
+    m = re.fullmatch(r"([\w.-]+/[\w.-]+)#(\d+)", a.pr)
+    if not m:
+        return die("live: <owner/repo>#<pr>, etwa mdopp/homes#480", 2)
+    ende = time.time() + a.warten * 60
+    while True:
+        code, satz, fakten = live_messen(m.group(1), m.group(2), a.dienst, time.time())
+        if code != FAILED or time.time() >= ende:
+            break
+        time.sleep(min(60, max(1, ende - time.time())))
+    if code in (DONE, FAILED):   # a measured answer is the card's; one that could not be measured says so only here
+        karte(satz)
+    print(json.dumps(dict(fakten, satz=satz, exit=code), ensure_ascii=False) if a.json else satz)
+    return code
 
 
 def git_out(repo: Path, *args: str) -> str:
@@ -832,12 +960,17 @@ def main(argv: list[str]) -> int:
     st.add_argument("ordner")
     st.add_argument("--html", help="the page in the folder (default index.html)")
     st.add_argument("--out", help="the PNG after the play (default spieltest-<folder>.png here)")
+    lv = sub.add_parser("live")
+    lv.add_argument("pr", help="<owner/repo>#<pr>")
+    lv.add_argument("--dienst", required=True, help="the box's service that runs the repo's image (laib status)")
+    lv.add_argument("--warten", type=float, default=0, help="minutes to wait until it is live (default: look once)")
+    lv.add_argument("--json", action="store_true")
     mm = sub.add_parser("mermaid")
     mm.add_argument("src")
     mm.add_argument("out")
     a = ap.parse_args(argv)
     return {"new": cmd_new, "register": cmd_register, "check": cmd_check, "ship": cmd_ship, "look": cmd_look, "mermaid": cmd_mermaid,
-            "spieltest": cmd_spieltest}[a.cmd](a)
+            "spieltest": cmd_spieltest, "live": cmd_live}[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -37,7 +37,7 @@ func cmdUpdates(ctx context.Context, env *cliEnv, args []string) int {
 	if err != nil {
 		return env.Fail(err)
 	}
-	if !policy.Allowed(st.Policy, proposal.Hand(env.Actor), "apply") {
+	if h := proposal.Hand(env.Actor); !policy.Allowed(st.Policy, h, "apply") && h != "arbeiter" { // the workers too (owner, laib#1565): same guards, a new image still waits for its card
 		return cli.Refused(env, env.Actor+" darf den Update-Lauf nicht starten (Stufe apply)")
 	}
 	if since := registry.RunningSince(ctx); since != "" {

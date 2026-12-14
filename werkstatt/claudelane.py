@@ -484,6 +484,7 @@ def claude_env(cfg: dict, card: str, probe: bool = False, web: bool = False, wor
         env["LAIB_PROBE"] = "1"
     if workspace:
         env.update(WERKSTATT_KARTE=card, WERKSTATT_KARTE_ORDNER=workspace)
+        env["HERMES_KANBAN_WORKSPACE"] = workspace   # werkstatt-fertig and the card's logbook, as the lane qwen has it (laib#1565)
     if web and cfg.get("suche"):
         env["WERKSTATT_SUCHE_URL"] = cfg["suche"]   # werkstatt suche: the same SearXNG the lane qwen asks
     return env
@@ -500,7 +501,7 @@ SUCHE = "Bash(werkstatt suche:*)"
 # `gh pr merge`: a merge is not the lane's.
 ERLAUBT = ["Bash(werkstatt-wissen:*)", "Bash(werkstatt-faehig:*)", "Bash(werkstatt-fertig:*)", "Bash(gh issue create:*)", "Bash(gh issue list:*)",
            "Bash(laib:*)", "Bash(laib-app:*)", "Bash(werkstatt automat:*)", "Bash(werkstatt messen:*)",
-           "Bash(werkstatt dienste:*)", "Bash(git:*)", "Bash(gh repo clone:*)", "Bash(gh pr create:*)",
+           "Bash(werkstatt dienste:*)", "Bash(werkstatt sitzungen:*)", "Bash(git:*)", "Bash(gh repo clone:*)", "Bash(gh pr create:*)",
            "Bash(gh pr view:*)", "Bash(gh pr list:*)", "Bash(gh pr checks:*)"]
 
 

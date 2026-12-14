@@ -256,6 +256,13 @@ it only writes the files where Caddy serves them and renders the path.
 The card says what changes („<name> wird installiert — unter
 apps.<domain>/<name>/ nur im Heimnetz erreichbar“), who proposed it and why.
 
+A change to an app that already runs (or to Homes, or the Werkstatt)
+reaches the box with the nightly update; `laib updates --now` starts that
+run at once, under its own guards, and an image that waits for a card in
+the Inbox still waits for it. `laib-app live <owner/repo>#<pr> --dienst
+<service> --warten 30` then says when it runs (the minutes from the merge,
+on your card) or what it still waits for (laib#1565).
+
 ## 7. The name: the owner's Strato record, then the check
 
 Laib's certificates come from Let's Encrypt by HTTP-01 (ADR 0007), so
