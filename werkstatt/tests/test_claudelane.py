@@ -145,6 +145,8 @@ if mode.get("missing") and "--resume" in argv:
     print("No conversation found with session ID", file=sys.stderr); sys.exit(1)
 if mode.get("sleep"):
     time.sleep(mode["sleep"])
+for name, body in (mode.get("schreibt") or {}).items():   # what Claude changes in the card's folder this round
+    Path(name).write_text(body)
 for i, (name, inp) in enumerate(mode.get("tools", [])):   # tool calls, each a message of the stream, as Claude Code writes them
     print(json.dumps({"type": "assistant", "session_id": sid, "message": {"content": [
         {"type": "text", "text": "Ich sehe nach."}, {"type": "tool_use", "id": "tu_%d" % i, "name": name, "input": inp}]}}), flush=True)

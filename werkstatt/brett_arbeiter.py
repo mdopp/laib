@@ -68,6 +68,11 @@ does not do here:
    cards still waiting for the model on the GPU (one swap for a batch, not one per card), and says who
    works now and why. The GPU stays with its model for a moment when the next card waits for the same one.
 
+8. **Until „Fertig, wenn“ is measured** (laib#1566 §5): laib-kontext's gate keeps a worker from ending the card
+   while its check (pruefe.py) is red and sends it on, within a budget (werkstatt-fertig); while the worker runs,
+   every new check in the card's folder becomes a „Zwischenstand“ on the card (Melder), at most one every 90 s.
+   A model test's card runs without both (BRETT_FERTIG=aus): its measurement compares with earlier runs.
+
 Runs with Hermes' own interpreter (the shebang), so it reads and writes the
 board with hermes_cli.kanban_db, never the SQL of its own. The lease talks
 plain HTTP (urllib).
@@ -311,6 +316,18 @@ def ohne_web(frame):
         r = {}
     r = r if isinstance(r, dict) else {}
     r["web"] = r.get("web") is True
+    return json.dumps(r)
+
+
+def ohne_fertig(frame):
+    """A model test card's frame with the loop against „Fertig, wenn“ out of its SOUL (laib#1566): its measurement
+    compares with runs before the loop, and laib-kontext's gate is off for it (BRETT_FERTIG=aus) too."""
+    try:
+        r = json.loads(frame or "{}")
+    except ValueError:
+        r = {}
+    r = r if isinstance(r, dict) else {}
+    r["ohne_fertig"] = True
     return json.dumps(r)
 
 
@@ -823,6 +840,30 @@ def fenster_aus(tail):
     return int(re.sub(r"\D", "", m.group(1)) or 0) if m else 0
 
 
+def fertig_modul(env):
+    """werkstatt-fertig (laib#1566 §5, stdlib only): beside this file in the repo, /opt/werkstatt in the image; None
+    when it is missing (the card then runs without interim reports, as before)"""
+    for d in (env.get("BRETT_ROUTE_DIR"), os.path.dirname(os.path.realpath(__file__)), ROUTE_DIR):
+        if d and os.path.isfile(os.path.join(d, "fertig.py")):
+            spec = importlib.util.spec_from_file_location("werkstatt_fertig", os.path.join(d, "fertig.py"))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+    return None
+
+
+def melden(karte, melder):
+    """a new check in the card's folder as a „Zwischenstand“ on the card (werkstatt-fertig's Melder), while the
+    worker runs; never stops the watch"""
+    try:
+        text = melder.neu() if melder else None
+        if text:
+            karte.say(text)
+    except Exception:   # the board locked for a moment, the log half written: next time
+        pass
+    return True
+
+
 def route_modul(env):
     """brett_route.py (stdlib only): beside this file in the repo, /opt/werkstatt in the image"""
     for d in (env.get("BRETT_ROUTE_DIR"), os.path.dirname(os.path.realpath(__file__)), ROUTE_DIR):
@@ -1014,12 +1055,15 @@ def main(argv, env=os.environ):
     test = karte.modelltest()
     if test:
         frame = ohne_web(frame)
+        frame = ohne_fertig(frame)
     # what the worker had, for the model test's record: the search only with SearXNG and a frame that allows it
     web = bool(env.get("SUCHE_URL")) and json.loads(frame).get("web") is True if test else None
     routing.vorbereiten(model)
     frame = routing.rahmen(frame, model)
     messung = {"gpu": lease.gpu()} if test and lease.gpu() else {}
     ws = env.get("HERMES_KANBAN_WORKSPACE") or ""
+    F = None if test else fertig_modul(env)   # a model test's card runs as before: its measurement compares runs
+    melder = F.Melder(ws, time.time()) if F and ws else None
     try:
         profil(dict(env, BRETT_RAHMEN=frame) if frame else env)
         web_an = web_im_rahmen(frame)
@@ -1027,8 +1071,10 @@ def main(argv, env=os.environ):
             wenv = worker_env(env, datei, karte.probe(), web_an)
             if routing.datei:
                 wenv[routing.R.DATEI] = routing.datei
+            if test:
+                wenv["BRETT_FERTIG"] = "aus"   # laib-kontext's loop against „Fertig, wenn“ (laib#1566) stays off
             code, tail, gestoppt = run_worker(hermes_argv() + with_model(argv, model), wenv,
-                                              lambda: karte.noch() and routing.wache(ws))
+                                              lambda: karte.noch() and routing.wache(ws) and melden(karte, melder))
             known = katalog() or {}
             name = name_of(known.get(model), model)
             ende = deuten(code, tail, name, gestoppt, gpu_jetzt(lease) if code else None, log_pfad(env, task_id))

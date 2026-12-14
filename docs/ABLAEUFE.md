@@ -784,6 +784,14 @@ Und schreibt Qwen lange nichts, darf es einen kurzen „Zwischenstand: …“ au
 Und die Zeile sagt nur, was für ein Schritt es ist (Logs, Tagebuch, Vorschlag, Tests, ein Skill), nie einen Pfad, ein Geheimnis oder einen Inhalt.
 Und schreibt der Arbeiter lange nichts, darf er einen kurzen „Zwischenstand: …“ auf die Karte schreiben, frühestens 1, 3, 6, 10 und dann alle 5 Minuten nach der letzten Zeile des Owners; jede neue Zeile des Owners fängt die Zählung neu an, und was schon auf der Karte steht, nimmt die Werkstatt nicht noch einmal an.
 
+### L-180 Ein Arbeiter macht weiter, bis „Fertig, wenn …“ gemessen ist, und sagt unterwegs den Stand
+Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box oder Claude) eine Karte bearbeitet, deren Brief „Fertig, wenn …“ sagt,
+Dann schreibt er das zuerst als Prüfung in den Ordner der Karte (je Punkt „ok: …“ oder „fehlt: …“), und jede Prüfung, die er unterwegs laufen lässt, steht als „Zwischenstand: 2 von 3 Punkten erfüllt … Es fehlt noch: …“ auf der Karte, höchstens alle anderthalb Minuten eine und nur, wenn sich etwas geändert hat.
+Und sagt er „fertig“, während die Prüfung rot ist, schließt die Werkstatt die Karte nicht ab: er liest, was fehlt, und macht weiter, wenn nötig auf einem anderen Weg.
+Und ist die Prüfung nach sechs solchen Versuchen noch rot, hört er auf und fragt den Owner, was er entscheiden soll, mit dem, was er versucht hat und was fehlt; ohne Antwort bleibt die Karte so stehen.
+Und hat die Karte gar keine Prüfung, fragt die Werkstatt ihn einmal danach; lässt es sich nicht mit einem Programm messen, sagt er beim zweiten „fertig“, wie er es geprüft hat.
+Und eine Karte des Modelltests läuft ohne das, damit ihre Messung mit den früheren vergleichbar bleibt.
+
 ### L-140 Ein Gespräch mit dem Boten beginnt jeden Morgen neu, und sofort, wenn es nicht mehr zu verdichten ist
 Wenn jemand dem Boten nach 4 Uhr zum ersten Mal schreibt, nach sechs Stunden Pause oder nachdem Hermes das Gespräch nicht mehr verdichten konnte,
 Dann beantwortet der Bote die Nachricht in einem neuen Gespräch: was er sich gemerkt hat, bleibt, das alte Gespräch liegt beendet in seiner Datenbank.

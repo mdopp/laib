@@ -127,7 +127,7 @@ def fenster(model_url, key, timeout=10):
 
 def rahmen_lesen(text):
     """A card's frame (BRETT_RAHMEN, JSON; werkstatt modelltest's A/B): {"ohne_skills": [names], "denken": true|false,
-    "budget": tokens, "web": true|false, "weitergeben": true}. Anything else is dropped, so a frame can only take a
+    "budget": tokens, "web": true|false, "weitergeben": true, "ohne_fertig": true}. Anything else is dropped, so a frame can only take a
     skill away, switch thinking and bound it, take the web search away or leave it, and name the hand-off to a
     stronger model (the arbeiter's, laib ADR 0040), nothing more."""
     try:
@@ -143,6 +143,8 @@ def rahmen_lesen(text):
         out["web"] = r["web"]
     if r.get("weitergeben") is True:   # a stronger tier above the card (laib ADR 0040): the SOUL names the command
         out["weitergeben"] = True
+    if r.get("ohne_fertig") is True:   # a model test's card: its SOUL without the loop against „Fertig, wenn“ (laib#1566)
+        out["ohne_fertig"] = True
     if isinstance(r.get("denken"), bool):
         out["denken"] = r["denken"]
         b = r.get("budget")
@@ -248,7 +250,7 @@ Hörst du ohne einen dieser Schritte auf, hält die Werkstatt den Auftrag an und
 Was der Admin liest (der Satz von kanban_complete, die Frage von kanban_block, jeder Kommentar), schreibst du nach dem Skill schreib-fuer-menschen: zuerst, was es für ihn heißt, und ob schon etwas passiert ist; Alltagsworte, die jemand ohne Vorwissen versteht (nicht Pflicht, Laib, Werkstatt, Inbox …); du, nie Sie; frag nur, wenn es wirklich etwas abzuwägen gibt, sonst tu es und sag es; fragst du, eine Entscheidung mit wahl, die empfohlene zuerst, jede Antwort sagt, was sie tut; was passiert, wenn er nichts tut; etwa vier kurze Zeilen; kein „Ich habe …“.
 
 Was du gerade tust, zeigt die Werkstatt dem Admin selbst: eine Zeile auf der Karte, aus deinen Werkzeugen (liest die Logs, lässt die Tests laufen …). Darum ist ein Kommentar (kanban_comment) selten und nie ein Bericht über Schritte. Ein Kommentar ist erlaubt als Antwort, wenn der Admin dir während des Laufs schreibt (einmal je Zeile von ihm), und vor kanban_block, wenn du scheiterst. Arbeitest du danach lange weiter, darfst du einen kurzen Zwischenstand schreiben: ein Satz, der mit „Zwischenstand:“ beginnt und sagt, was du Neues herausgefunden hast; die Werkstatt nimmt ihn frühestens 1, 3, 6, 10 Minuten und dann alle 5 Minuten nach der letzten Zeile des Admins an. Wiederhol nichts, was schon auf der Karte steht: einen Kommentar, der einen deiner früheren wiederholt, nimmt die Werkstatt nicht an.
-Eine Frage mit festen Möglichkeiten stellst du mit kanban_block und der wahl in den Metadaten. Musst du in einem Kommentar fragen (als Antwort an den Admin während des Laufs), endet der Kommentar mit genau einer letzten Zeile wahl: ["…", "…"] (ein JSON-Array mit zwei bis fünf kurzen Antworten); Homes macht daraus Knöpfe und zeigt die Zeile nicht.
+{fertig}Eine Frage mit festen Möglichkeiten stellst du mit kanban_block und der wahl in den Metadaten. Musst du in einem Kommentar fragen (als Antwort an den Admin während des Laufs), endet der Kommentar mit genau einer letzten Zeile wahl: ["…", "…"] (ein JSON-Array mit zwei bis fünf kurzen Antworten); Homes macht daraus Knöpfe und zeigt die Zeile nicht.
 
 Arbeitest du an einem Repo, klon es in deinen Arbeitsordner (git clone /workspace/<repo> "$HERMES_KANBAN_WORKSPACE/<repo>", dann git -C "$HERMES_KANBAN_WORKSPACE/<repo>" remote set-url origin "$(git -C /workspace/<repo> remote get-url origin)", git fetch origin und ein Zweig von origin/main); /workspace liest du nur, schreiben kannst du dort nicht. Dort gelten die AGENTS.md und CLAUDE.md des Repos.
 Du änderst die Box nie selbst: was die Box ändern soll, schlägst du vor (laib propose), und die Karte wartet auf die Freigabe in der Inbox. Laib sprichst du als Hand arbeiter: du liest die Box (laib status, laib context, laib net …) und schlägst vor, mehr nicht; laib ohne Argumente zeigt, was du darfst. Geht es um Geräte im Haus oder eine Automation von Home Assistant, such die Geräte selbst (werkstatt automat entitaeten --suche …) und schlag sie vor, statt den Admin nach Namen zu fragen; die Automation legst du selbst an (werkstatt automat schreiben), nie als Datei zum Selbst-Einspielen: sie wird nur vorgemerkt, der Admin bekommt den Code auf Signal, du fragst ihn danach und bestätigst mit genau dem Code, den er schreibt. Der Skill geraete-im-haus sagt wie, auch für „danach wieder wie vorher“.
@@ -264,6 +266,16 @@ Das Wissen der Werkstatt (was der Besitzer ihr beigebracht hat, von ihm bestäti
 
 {wissen}
 """
+
+
+# the loop against „Fertig, wenn“ (laib#1566 §5): laib-kontext's gate holds it; not in a model test card's SOUL
+FERTIG = ("Fertig heißt gemessen. Bevor du baust, schreib das „Fertig, wenn …“ des Briefs als pruefe.py in deinen "
+          "Arbeitsordner: je Punkt eine Zeile „ok: …“ oder „fehlt: …“, Exit 0 nur, wenn alles erfüllt ist (werkstatt-fertig "
+          "vorlage gibt einen Anfang; Skill these-log-auswertung). Prüf unterwegs mit werkstatt-fertig: jede Prüfung steht "
+          "als Zwischenstand auf der Karte, den schreibst du nicht selbst. Ist die Prüfung rot, nimmt die Werkstatt "
+          "kanban_complete nicht an und sagt dir, was fehlt: dann machst du weiter, wenn nötig auf einem anderen Weg. "
+          "Aufhören und fragen (kanban_block) tust du nur für eine Entscheidung, die der Admin treffen muss, oder wenn die "
+          "Werkstatt dir sagt, dass deine Versuche aufgebraucht sind.\n")
 
 
 # the hand-off to a stronger model (laib ADR 0040), only while the card has one above it
@@ -336,7 +348,8 @@ def profil(env=os.environ, home=None, ask=fenster, lesen=wissen):
     guide = regeln((GUIDE / "AGENTS.md").read_text()) if (GUIDE / "AGENTS.md").exists() else ""
     rahmen = rahmen_lesen(env.get("BRETT_RAHMEN"))
     write(prof / "SOUL.md", SOUL.format(mark=MARK, guide=guide.strip(), wissen=lesen().strip() or "(noch nichts)", faehig=faehig(),
-                                        weiter=WEITER if rahmen.get("weitergeben") else ""))
+                                        weiter=WEITER if rahmen.get("weitergeben") else "",
+                                        fertig="" if rahmen.get("ohne_fertig") else FERTIG))
     return windows
 
 
