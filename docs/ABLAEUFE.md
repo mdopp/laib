@@ -580,6 +580,12 @@ Und ist eine Sitzung nach ein paar Minuten nicht erreichbar – sie wartet auf e
 Und eine Sitzung, die der Owner abgeschaltet hat (`werkstatt-sessions off`), zählt nicht.
 Und fehlt einer Sitzung die Claude-Anmeldung, sagt der Status „Claude-Anmeldung fehlt“ mit der Zeile aus dem Fenster und den Schritten zum Neuanmelden; die Werkstatt wird dafür nicht neu gestartet, und für denselben Ausfall nur einmal.
 
+### L-170 Die Werkstatt bekommt ein neues Claude Code von selbst, und eines, das die Claude-App verliert, geht zurück
+Wenn auf npm ein neueres Claude Code erscheint,
+Dann baut die Werkstatt innerhalb eines Tages ein neues Image damit, und das nächtliche Update der Box spielt es ein, ohne dass jemand etwas tut; Claude Code aktualisiert sich nie selbst, und im Fenster steht kein „Auto-update failed“.
+Und erreicht danach eine Sitzung, die vorher in der Claude-App war, sie nicht mehr, nimmt Laib das neue Image zurück, spielt es nie wieder von selbst ein, und der Owner erfährt auf Signal, welche Version zurückgenommen ist und dass er nichts tun muss.
+Und der Status der Werkstatt nennt die Version von Claude Code und die neueste auf npm.
+
 ### L-131 Der Owner sieht und heilt eine Sitzung der Werkstatt von Signal aus
 Wenn ein Admin dem Boten auf Signal „Werkstatt-Sitzung homes“ schreibt (auch „… hängt“),
 Dann antwortet der Bote ohne Sprachmodell, ob die Sitzung erreichbar ist, und wenn nicht, worauf sie wartet und was in ihrem Fenster steht, ohne Schlüssel; „Werkstatt-Sitzungen“ zeigt alle.

@@ -1,0 +1,24 @@
+# laib's measurement of the Werkstatt before and after an apply (ADR 0037 §9, laib#1568):
+# laib starts it, and waits for it, before it restarts the Werkstatt (a new image: a new
+# Claude Code) and again after, for up to five minutes. A Claude session that reached
+# Remote Control before and does not now makes the apply red; it goes back to the image
+# before, and the new one never applies itself again. werkstatt-sitzungen messen runs
+# inside the running container as dev, whose tmux runs the sessions.
+#
+# When it finds the Werkstatt back on an older Claude Code that reaches the app again, it
+# leaves a message for the owner in the status folder's meldungen/; this hands it to
+# laib-notify's eingang (#703), which tells him through the Bote (Signal) first, else by
+# mail. Copied as .neu and renamed, so laib-notify never reads half a file; "-": a message
+# never fails the measurement.
+[Unit]
+Description=Werkstatt: Remote Control der Claude-Sitzungen messen, vor und nach einem Update
+After=werkstatt.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/podman exec --user dev -e HOME=/home/dev systemd-werkstatt werkstatt-sitzungen messen
+ExecStartPost=-/bin/sh -c 'e=/mnt/data/laib/notify/eingang; for f in ${DATA_DIR}/werkstatt/status/meldungen/*.json; do \
+  [ -e "$$f" ] || continue; n=werkstatt-$$(basename "$$f"); \
+  mkdir -p "$$e" && cp "$$f" "$$e/$$n.neu" && mv "$$e/$$n.neu" "$$e/$$n" && rm -f "$$f"; \
+done'
+TimeoutStartSec=60

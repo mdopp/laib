@@ -67,6 +67,9 @@ data:
   - path: ${DATA_DIR}/werkstatt/proxy          # dev's proxy socket for the workers, both containers (laib#1489)
     backup: false
 health: {none: "a dev box with no server to probe; the unit state and the sessions' status file are the check"}
+measure:                         # ADR 0037 §9, laib#1568: every session's Remote Control before and after an apply; a new image (a new Claude Code) that loses one goes back, and the owner hears of it
+  unit: werkstatt-messung.service
+  file: ${DATA_DIR}/werkstatt/status/messung.json
 status:                          # the Claude sessions (#1420): "2 von 2 Claude-Sitzungen erreichbar · …", red for one unreachable past its grace; the permission mode (#898)
   file: ${DATA_DIR}/werkstatt/status/laib-status.json
   check: werkstatt-sitzungen.service   # the container measures after every pass (5 min); laib starts this when the file is older, and it fails while the container cannot measure
