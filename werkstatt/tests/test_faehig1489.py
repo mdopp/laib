@@ -270,14 +270,17 @@ class KommtMitLaib(unittest.TestCase):
             bin_ = Path(d) / "laib"
             bin_.write_text("#!/bin/sh\nif [ \"$1\" = version ]; then echo '{\"version\": \"v2.81.0\"}'; else printf '%s' \"$LISTE\"; fi\n")
             bin_.chmod(0o755)
-            env = dict(os.environ, PATH=f"{d}:{os.environ['PATH']}", LISTE=self.OHNE_SKILL)
+            for cmd in {w[1] for w in faehig.WERKZEUGE if w[1]}:   # the Werkstatt's own commands, as in the image
+                (Path(d) / cmd).write_text("#!/bin/sh\n")
+                (Path(d) / cmd).chmod(0o755)
+            env = dict(os.environ, PATH=f"{d}:/usr/bin:/bin", LISTE=self.OHNE_SKILL)
             r = subprocess.run([sys.executable, str(HERE / "faehig.py"), "paritaet", "--spur", "qwen"], env=env, capture_output=True, text=True)
             self.assertEqual((r.returncode, r.stdout.splitlines()[-1]), (0, "skill: kommt mit Laib 2.82.0 (die Box hat v2.81.0)"), r.stdout + r.stderr)
             ok, warum = faehig.probe_laufen(faehig.p(f"{sys.executable} {HERE / 'faehig.py'} paritaet --spur qwen"),
                                             run=lambda *a, **k: subprocess.run(*a, env=env, **k))
             self.assertEqual((ok, warum), (True, "skill: kommt mit Laib 2.82.0 (die Box hat v2.81.0)"))
             r = subprocess.run([sys.executable, str(HERE / "faehig.py"), "paritaet", "--spur", "qwen"],
-                               env=dict(env, PATH="/usr/bin:/bin"), capture_output=True, text=True)
+                               env=env | {"PATH": "/usr/bin:/bin"}, capture_output=True, text=True)
             self.assertEqual(r.returncode, 1, "no laib, no version: never green by guessing")
 
     def test_it_is_an_info_in_the_status_never_a_befund(self):
