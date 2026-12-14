@@ -30,3 +30,6 @@ AUTH_PASSKEY_TWO_FACTORS: "on"
 ANMELDUNGEN_IMAGE: docker.io/library/python:3.13-alpine   # the failed-login counter (anmeldungen.py), the standard library only
 NOTIFY_TOKEN: !secret BOTE_NOTIFY_TOKEN   # bote-notify's bearer for the failed-login messages; empty without the Bote
 ANMELDUNGEN_SALT: !secret ANMELDUNGEN_SALT   # the salt of the hashes the counter keeps of each seen device (a new-login message), generated once
+# the Werkstatt's test account `pruefer` (laib#1577): an to seed it (family, no data of its own; its password the box's
+# PRUEFER_PASSWORD, which only the Werkstatt borrows, for laib-app look --login), aus to remove it again
+PRUEFER: aus

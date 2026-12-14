@@ -836,6 +836,25 @@ Wenn ein Arbeiter (Qwen auf der Box oder Claude) eine Karte als fertig meldet,
 Dann lässt die Werkstatt die Prüfung der Karte (pruefe.py) genau dann noch einmal laufen, und die Abschlussnotiz nennt den Befehl und was er gesagt hat („Geprüft: python3 pruefe.py …: grün, 2 von 2 Punkten …“),
 Und hat die Karte keine Prüfung, steht in der Notiz „Nicht gemessen: …“, nie ein schlichtes „fertig“; eine Karte mit „Fertig, wenn“ oder mit einem Vorschlag in der Inbox wird vorher einmal gebeten, eine zu schreiben.
 
+### L-184 Ein Spiel gilt erst als fertig, wenn es sich spielen lässt, nicht schon, wenn es lädt
+Wenn die Werkstatt ein Spiel oder eine Seite baut, die man spielt oder bedient,
+Dann legt sie daneben ihren eigenen Spieltest: was ein Mensch tippt oder drückt und was danach stimmen muss (die Punkte zählen, die Figur geht nach links, das Spiel meldet einen Treffer).
+Und der Browser der Werkstatt spielt ihn auf einem Telefon durch, jede Prüfung eine Zeile; hält eine nicht oder fehlt ein Knopf, ist das rot, mit dem Grund.
+Und mit rotem Spieltest legt `laib-app ship` weder Pull Request noch Karte an; grün steht auf der Karte, wie viele Prüfungen erfüllt sind.
+
+### L-185 Die Werkstatt sieht eine Seite der Familie hinter der Anmeldung so, wie die Familie sie sieht
+Wenn der Owner der Werkstatt das Prüfkonto erlaubt hat (eine Karte, „PRUEFER an“) und sie Homes oder eine Seite unter apps.<domain> ansehen soll,
+Dann meldet sie sich als `pruefer` an, ein Konto der Familie ohne eigene Daten, und macht ein Bild der Seite dahinter, nicht des Anmeldefensters.
+Und nur auf Seiten der Familie mit der einfachen Anmeldung; eine Seite der Admins oder mit zweitem Faktor sieht sie so nicht an und sagt das.
+Und das Passwort erzeugt die Box, nur die Werkstatt selbst hält es; ein Arbeiter bekommt über sie nur das Bild und die Zeilen, nie das Passwort; ohne das Konto sagt sie „nicht angesehen“, nie „fertig“.
+Und schaltet der Owner es ab, ist das Konto bei der nächsten Einspielung weg; heißt schon ein Mensch `pruefer`, wird er nie übernommen.
+
+### L-186 Ein Spiel, das sich der Owner wünscht, steht danach in der Spielhalle unter „Gewünscht“
+Wenn der Owner sagt „Bau mir ein Spiel …“,
+Dann baut die Werkstatt es mit seinem eigenen Spieltest, sieht es an und stellt es mit `werkstatt spiel ablegen` in die Spielhalle, in den Bereich „Gewünscht“, mit seinem Wunsch als Satz darunter.
+Und ist der Spieltest rot oder fehlt er, kommt nichts in die Spielhalle; ein Arbeiter legt es über die Werkstatt ab, die die Seite dabei nicht ausführt.
+Und sie misst es danach dort, wo es läuft, angemeldet als Prüfkonto, und sagt ihm in einem Satz, wo er es findet.
+
 ### L-156 Was ein Arbeiter kann, tut er selbst, und die Werkstatt merkt, wenn er es nicht mehr kann
 Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box oder Claude) für eine Karte ein Gerät nachsehen, eine Automation anlegen, vom Telefon einer Person messen, einen roten Dienst reparieren lassen, einen Pull Request öffnen oder dem Owner eine Datei geben muss,
 Dann tut er es selbst, jedes hinter seinem Tor: die Automation wartet auf den Code des Owners auf Signal, die Messung auf das Ja der Person an ihrem Telefon, die Reparatur auf die Freigabe in der Inbox; er sagt dem Owner nicht, er solle es selbst tun.

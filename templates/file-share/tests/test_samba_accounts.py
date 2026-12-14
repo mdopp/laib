@@ -73,6 +73,13 @@ class Members(unittest.TestCase):
         self.assertIn("Bad Name", r.stdout + r.stderr)   # said, not taken
         self.assertNotIn(READER_PW, r.stdout + r.stderr)
 
+    def test_the_werkstatts_test_account_gets_no_samba_account(self):
+        # laib#1577: pruefer is in family for the pages only
+        LLDAP["groups"].update(family=["anna", "ben", "pruefer"], laib_pruefer=["pruefer"])
+        r = self.run_once()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.members(), "anna\nben\ncore\n")
+
     def test_the_admins_have_their_own_list_for_the_werkstatt_share(self):
         # #666: the Werkstatt share is the admins' only; family alone is not enough
         r = self.run_once()

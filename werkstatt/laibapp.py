@@ -25,11 +25,26 @@ runs commands instead of re-deriving them from prose.
       (or --wait) it waits for the tap, checks the page at home, and with
       --public files the second card, „aus dem Internet erreichbar“.
       Exit 0 card filed / done, 8 the preview or the check failed, 9 not measured
-  laib-app look <url> [--phone | --fold | --size WxH] [--full] [--out FILE]
+  laib-app look <url> [--phone | --fold | --size WxH] [--full] [--out FILE] [--login] [--spieltest F] [--rahmen SEL]
       the page in the Werkstatt's headless Chromium (#1334): a PNG screenshot,
       the HTTP status, the title, console errors, failed requests. Exit 0
       looked and clean, 8 a console error, a script error or a non-2xx
       answer, 9 could not look. The box's own names go through its Caddy.
+      --login (laib#1577, Q1): signed in as the Werkstatt's test account
+      `pruefer` (family, no data of its own), only on a page of the family
+      behind Authelia's one factor: Homes and the pages under the sites host;
+      the password stays dev's (a worker asks through dev's proxy, without
+      --spieltest: what a worker wrote never runs as dev). --spieltest: the
+      page's play test played after the load (below); --rahmen: the frame
+      the game runs in (the Spielhalle's player: #spiel)
+  laib-app spieltest <ordner> [--html F] [--out FILE]
+      a page's own play test (laib#1577): its folder served here on loopback,
+      F (index.html) loaded on a phone, then <ordner>/spieltest.json played:
+      {"schritte": [{"tippe": "#start"}, {"druecke": "ArrowLeft", "mal": 3},
+      {"halte": "ArrowUp", "ms": 400}, {"warte": 500}, {"pruefe": "<JS, truthy
+      in the page>", "satz": "…", "bis": 3000}, {"ereignis": "<a [spiel]
+      event>", "satz": "…"}]}. Exit 0 every check held and no script error,
+      8 one did not, 9 could not play. ship's preview runs it too
   laib-app mermaid <in.mmd> <out.svg>
       a Mermaid diagram as SVG, in the same Chromium
 
@@ -389,23 +404,73 @@ def git_out(repo: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def preview(folder: Path, out: str) -> tuple[int, list[str], str]:
-    """the site's files served here on loopback, looked at on a phone: (exit, lines, the card's sentence)"""
+SPIELTEST = "spieltest.json"   # a page's own play test, beside its index.html (laib#1577)
+
+
+def spieltest_lesen(path: Path) -> dict | None:
+    """a play test's steps, or None when there is none; ValueError when it is not one"""
+    if not path.is_file():
+        return None
+    try:
+        t = json.loads(path.read_text())
+    except ValueError as e:
+        raise ValueError(f"{path.name} ist kein JSON: {e}") from e
+    schritte = t.get("schritte") if isinstance(t, dict) else None
+    if not isinstance(schritte, list) or not schritte or not all(isinstance(x, dict) for x in schritte) \
+            or not any(x.get("pruefe") or x.get("ereignis") for x in schritte) or len(schritte) > 200:
+        raise ValueError(f"{path.name}: „schritte“ ist eine Liste von höchstens 200 Schritten mit mindestens einer Prüfung "
+                         "(pruefe oder ereignis)")
+    return {"schritte": schritte}
+
+
+def preview(folder: Path, out: str, html: str = "", spiel: dict | None = None) -> tuple[int, list[str], str]:
+    """the site's files served here on loopback, looked at on a phone, its play test played when it has one:
+    (exit, lines, the card's sentence)"""
     import functools, threading
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(SimpleHTTPRequestHandler, directory=str(folder)))
+
+    class Stumm(SimpleHTTPRequestHandler):
+        extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".html": "text/html; charset=utf-8",
+                          ".js": "text/javascript; charset=utf-8", ".json": "application/json"}
+
+        def log_message(self, *a):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Stumm, directory=str(folder)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         w, h = VIEWPORTS["phone"]
-        got = browser("look", {"url": f"http://127.0.0.1:{srv.server_address[1]}/", "width": w, "height": h, "mobile": True,
-                               "out": os.path.abspath(out), "full": False, "timeout": 30000, "resolve": ""}, 90)
+        got = browser("look", {"url": f"http://127.0.0.1:{srv.server_address[1]}/{html}", "width": w, "height": h, "mobile": True,
+                               "out": os.path.abspath(out), "full": False, "timeout": 30000, "resolve": "",
+                               **({"spieltest": spiel} if spiel else {})}, 180 if spiel else 90)
     finally:
         srv.shutdown()
     code, lines = verdict(got)
     if code == DONE and not (got.get("title") or "").strip():
         code, lines = FAILED, lines + ["FAIL the page has no title"]
     said = f"Vorschau auf dem Telefon (412×915) angesehen: Titel „{got.get('title')}“, keine Skriptfehler, Bild {os.path.abspath(out)}"
+    if spiel and code == DONE:
+        n = len(got.get("punkte") or [])
+        said += f"; Spieltest gespielt: {n} von {n} Prüfungen erfüllt"
     return code, lines, said
+
+
+def cmd_spieltest(a) -> int:
+    folder = Path(a.ordner)
+    html = a.html or "index.html"
+    if not (folder / html).is_file():
+        return die(f"{folder / html}: no page to play", UNMEASURED)
+    try:
+        spiel = spieltest_lesen(folder / SPIELTEST)
+    except ValueError as e:
+        return die(str(e), FAILED)
+    if spiel is None:
+        return die(f"no {SPIELTEST} in {folder}: write the page's play test first (laib-app --help, guide/apps.md „Spieltest“)", UNMEASURED)
+    code, lines, said = preview(folder, a.out or f"spieltest-{folder.resolve().name}.png", html, spiel)
+    print("\n".join(lines))
+    if code == DONE:
+        print(said)
+    return code
 
 
 def the_pr(repo: Path, branch: str) -> dict:
@@ -471,7 +536,11 @@ def cmd_ship(a) -> int:
     if card is None:
         said = "Ein Programm mit Server: die Vorschau gibt es erst nach der Installation, zu Hause"
         if site:
-            code, lines, said = preview(folder, a.out or f"vorschau-{name}.png")
+            try:
+                spiel = spieltest_lesen(folder / SPIELTEST)   # „the page loads“ is not „the game plays“ (laib#1577)
+            except ValueError as e:
+                return die(f"{e}: no pull request, no card", FAILED)
+            code, lines, said = preview(folder, a.out or f"vorschau-{name}.png", spiel=spiel)
             print("\n".join(lines))
             if code != DONE:
                 return die("the preview is not clean: no pull request, no card", code)
@@ -521,9 +590,10 @@ def cmd_ship(a) -> int:
 
 # ── look, mermaid ────────────────────────────────────────────────────────
 
-def browser(mode: str, args: dict, timeout: float) -> dict:
-    """one run of browser.mjs: its JSON line, or {"ok": False, "error": why}"""
-    env = dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=str(BROWSER / "ms-playwright"))   # the image's, not a repo's ~/.cache
+def browser(mode: str, args: dict, timeout: float, extra: dict | None = None) -> dict:
+    """one run of browser.mjs: its JSON line, or {"ok": False, "error": why}; extra: environment only for it (the
+    test account's password: never argv, where ps shows it)"""
+    env = dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=str(BROWSER / "ms-playwright"), **(extra or {}))   # the image's, not a repo's ~/.cache
     try:
         p = subprocess.run(["node", str(BROWSER / "browser.mjs"), mode, json.dumps(args)], capture_output=True, text=True,
                            timeout=timeout, env=env)
@@ -569,15 +639,94 @@ def verdict(got: dict) -> tuple[int, list[str]]:
              f"     title {got.get('title')!r}",
              f"{'ok  ' if not errors else 'FAIL'} console errors {len(errors)}"]
     lines += [f"       {e[:300]}" for e in errors[:10]]
+    punkte = got.get("punkte")
+    if punkte is not None:
+        lines += [f"{'ok  ' if p.get('ok') else 'FAIL'} Spieltest: {p.get('satz')}" + ("" if p.get("ok") else f" ({p.get('grund')})")
+                  for p in punkte]
     failed = got.get("failed") or []
     lines.append(f"     failed requests {len(failed)}")
     lines += [f"       {f[:300]}" for f in failed[:10]]
     if (got.get("finalUrl") or "").startswith(("https://auth.", "http://auth.")):
         lines.append("     the page sent to the login (auth.<domain>): what is seen is Authelia, not the app")
     lines.append(f"     screenshot {got.get('screenshot')}")
-    bad = not 200 <= status < 300 or errors
-    lines.append("page has errors" if bad else "page looked at: open the screenshot before you call it done")
+    if got.get("angemeldet"):
+        lines.append("     signed in as the Werkstatt's test account (pruefer)")
+    bad = not 200 <= status < 300 or errors or any(not p.get("ok") for p in punkte or [])
+    if not bad:
+        lines.append("page looked at: open the screenshot before you call it done")
+    elif 200 <= status < 300 and not errors:
+        lines.append("the play test is red: the game does not do what spieltest.json says")
+    else:
+        lines.append("page has errors")
     return (FAILED if bad else DONE), lines
+
+
+PRUEFER = "pruefer"   # the Werkstatt's test account (laib#1577, Q1): family, no data of its own
+DIENSTE = os.environ.get("WERKSTATT_DIENSTE") or "/run/laib/dienste.json"
+
+
+def pruefer_passwort() -> str:
+    """the test account's password, dev's alone (its 0600 file); "" for a worker or without the account"""
+    try:
+        with open(DIENSTE) as f:
+            return str((json.load(f).get("pruefer") or {}).get("token") or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def login_erlaubt(url: str, routes: list[dict]) -> tuple[bool, str]:
+    """(allowed, why not): --login only on a page of the family behind Authelia's one factor — Homes and the pages
+    under the sites host (a route with a path) — never an admin's page, a second factor's, or one with its own login"""
+    u = urllib.parse.urlparse(url)
+    ziel = (u.hostname or "") + (u.path or "/")
+    best = None
+    for r in routes:
+        name = str(r.get("name") or "")
+        if (ziel + "/").startswith(name.rstrip("/") + "/") and (best is None or len(name) > len(best.get("name") or "")):
+            best = r
+    if best is None:
+        return False, "keine Route der Box"
+    family = "family" in str(best.get("subject") or "")
+    homes = str(best.get("upstream") or "").split(" ")[0] == "homes"
+    if best.get("forwardAuth") and best.get("policy") == "one_factor" and family and (homes or "/" in str(best.get("name"))):
+        return True, ""
+    return False, f"{best.get('name')} ist keine Seite der Familie hinter der einfachen Anmeldung (Homes oder eine Seite unter dem Namen der Seiten)"
+
+
+def box_routes() -> list[dict]:
+    try:
+        p = subprocess.run([LAIB, "net"], capture_output=True, text=True, timeout=60)
+        return json.loads(p.stdout).get("names") or [] if p.returncode == 0 else []
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return []
+
+
+def look_ueber_proxy(a, size: str, out: str) -> int:
+    """a worker's --login: dev's proxy looks (werkstatt ansehen) and hands back the lines and the picture"""
+    import base64, socket
+    pfad = os.environ.get("WERKSTATT_PROXY") or "/run/werkstatt-proxy/dienste.sock"
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(a.timeout + 120)
+            s.connect(pfad)
+            s.sendall(json.dumps({"tool": "ansehen", "arguments": {"url": a.url, "groesse": "phone" if a.phone else "fold" if a.fold else (a.size or "wide"),
+                                                                    "rahmen": a.rahmen or "",
+                                                                    "voll": bool(a.full)}}).encode())
+            s.shutdown(socket.SHUT_WR)
+            teile = []
+            while b := s.recv(1 << 16):
+                teile.append(b)
+        r = json.loads(b"".join(teile)).get("antwort") or {}
+    except (OSError, ValueError) as e:
+        print(f"??   could not look through the Werkstatt's proxy: {e}\npage not looked at: say so, do not call it done")
+        return UNMEASURED
+    if r.get("grund"):
+        print(f"??   {r['grund']}\npage not looked at: say so, do not call it done")
+        return UNMEASURED
+    if r.get("png"):
+        Path(out).write_bytes(base64.b64decode(r["png"]))
+    print(str(r.get("text") or "").replace(r.get("bild") or "\0", os.path.abspath(out)))
+    return int(r.get("code", UNMEASURED))
 
 
 def cmd_look(a) -> int:
@@ -587,10 +736,34 @@ def cmd_look(a) -> int:
     url = a.url if "://" in a.url else "https://" + a.url
     host = urllib.parse.urlparse(url).hostname or ""
     out = a.out or f"look-{re.sub(r'[^a-z0-9]+', '-', host.lower()).strip('-') or 'page'}-{size}.png"
+    env = None
+    if a.login:
+        routes = box_routes()
+        ok, warum = login_erlaubt(url, routes)
+        if not ok:
+            return die(f"--login: {warum or 'the box names no routes (laib net)'}; nothing looked at", UNMEASURED)
+        pw = pruefer_passwort()
+        if not pw:
+            if a.spieltest:
+                return die("--login with --spieltest runs only in the owner's sessions: a worker plays its game on its "
+                           "own copy (laib-app spieltest), what a worker wrote never runs as dev", UNMEASURED)
+            if not os.access(DIENSTE, os.R_OK) and os.path.exists(os.environ.get("WERKSTATT_PROXY") or "/run/werkstatt-proxy/dienste.sock"):
+                return look_ueber_proxy(a, size, out)   # a worker: dev's proxy looks, the password stays there
+            return die("--login: the Werkstatt has no test account (pruefer): the owner creates it with one card "
+                       "(laib propose --set services/auth/values.yml:PRUEFER=an); not looked at", UNMEASURED)
+        env = {"LAIB_APP_LOGIN_PASSWORT": pw}
+    try:
+        spiel = spieltest_lesen(Path(a.spieltest)) if a.spieltest else None
+    except ValueError as e:
+        return die(str(e), FAILED)
+    if a.spieltest and spiel is None:
+        return die(f"{a.spieltest}: no such file", UNMEASURED)
     rules = "" if a.direct else resolver_rules(host, a.box, box_names())
     args = {"url": url, "width": int(m.group(1)), "height": int(m.group(2)), "mobile": a.phone or a.fold,
-            "out": os.path.abspath(out), "full": a.full, "timeout": int(a.timeout * 1000), "resolve": rules}
-    got = browser("look", args, a.timeout + 60)
+            "out": os.path.abspath(out), "full": a.full, "timeout": int(a.timeout * 1000), "resolve": rules,
+            **({"login": PRUEFER} if env else {}), **({"spieltest": spiel} if spiel else {}),
+            **({"rahmen": a.rahmen} if a.rahmen else {})}
+    got = browser("look", args, a.timeout + (180 if spiel else 60) + (60 if env else 0), env)
     got.setdefault("url", url)
     code, lines = verdict(got)
     print(f"look {url} at {size}" + (" through the box's Caddy" if rules else ""))
@@ -652,11 +825,19 @@ def main(argv: list[str]) -> int:
     lk.add_argument("--timeout", type=float, default=30, help="seconds for the page to load")
     lk.add_argument("--box", default=BOX, help="where the box's Caddy answers (default: the box)")
     lk.add_argument("--direct", action="store_true", help="the box's names as DNS answers them, not through its Caddy")
+    lk.add_argument("--login", action="store_true", help="signed in as the Werkstatt's test account pruefer (family pages only, laib#1577)")
+    lk.add_argument("--spieltest", help="a play test (spieltest.json) played after the load")
+    lk.add_argument("--rahmen", help="the CSS selector of the frame the game runs in (the Spielhalle: #spiel)")
+    st = sub.add_parser("spieltest")
+    st.add_argument("ordner")
+    st.add_argument("--html", help="the page in the folder (default index.html)")
+    st.add_argument("--out", help="the PNG after the play (default spieltest-<folder>.png here)")
     mm = sub.add_parser("mermaid")
     mm.add_argument("src")
     mm.add_argument("out")
     a = ap.parse_args(argv)
-    return {"new": cmd_new, "register": cmd_register, "check": cmd_check, "ship": cmd_ship, "look": cmd_look, "mermaid": cmd_mermaid}[a.cmd](a)
+    return {"new": cmd_new, "register": cmd_register, "check": cmd_check, "ship": cmd_ship, "look": cmd_look, "mermaid": cmd_mermaid,
+            "spieltest": cmd_spieltest}[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -315,5 +315,38 @@ class PostDeploy(unittest.TestCase):
                 self.assertEqual((STATE["users"], LDAP["set"]), ([], []), "nothing may be created or set first")
 
 
+    def pruefer(self, users, groups, members=None, ok=True, **extra):
+        """a run with the Werkstatt's test account switched by values.yml PRUEFER (laib#1577)"""
+        STATE["members"] = {groups.index(g): set(m) for g, m in (members or {}).items()}
+        return self.run_hook(users, groups, ok=ok, extra=dict({"LAIB_RENDER_DIR": "/nonexistent"}, **extra),
+                             PRUEFER_PASSWORD="-pr\u00fcf-pw-1577")
+
+    def test_the_test_account_is_seeded_in_family_only_when_switched_on(self):
+        # Ablauf L-185
+        self.pruefer(["core"], ["admins", "family", "lldap_strict_readonly"])
+        self.assertNotIn("pruefer", STATE["users"], "aus by default: no test account")
+        self.assertNotIn("laib_pruefer", STATE["groups"])
+        out = self.pruefer(["core"], ["admins", "family", "lldap_strict_readonly"], PRUEFER="an")
+        self.assertIn("pruefer", STATE["users"])
+        dn = "uid=pruefer,ou=people," + BASE_DN
+        self.assertEqual(LDAP["pw"].get(dn), "-pr\u00fcf-pw-1577")
+        self.assertIn((dn, True), LDAP["binds"], "set, then a bind with it")
+        fam, mark = STATE["groups"].index("family"), STATE["groups"].index("laib_pruefer")
+        self.assertIn("pruefer", STATE["members"][fam])
+        self.assertIn("pruefer", STATE["members"][mark])
+        self.assertNotIn("pruefer", STATE["members"].get(STATE["groups"].index("admins"), set()), "never an admin")
+        self.assertNotIn("-pr\u00fcf-pw-1577", out, "the password is never printed")
+
+    def test_switched_off_the_test_account_goes_and_a_person_called_pruefer_is_never_taken_over(self):
+        gs = ["admins", "family", "lldap_strict_readonly", "laib_pruefer"]
+        self.pruefer(["core", "pruefer"], gs, {"laib_pruefer": ["pruefer"], "family": ["pruefer"]})
+        self.assertEqual(STATE["deleted"], ["pruefer"])
+        err = self.pruefer(["core", "pruefer"], gs, {"family": ["pruefer"]}, ok=False, PRUEFER="an")
+        self.assertIn("not taken over", err)
+        self.assertNotIn("uid=pruefer,ou=people," + BASE_DN, LDAP["set"], "a person's password stays")
+        err = self.pruefer(["core", "pruefer"], gs, {"family": ["pruefer"]}, ok=False)
+        self.assertEqual(STATE["deleted"], [], "and is never removed")
+
+
 if __name__ == "__main__":
     unittest.main()

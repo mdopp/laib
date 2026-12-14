@@ -30,6 +30,8 @@ def members():
     if res.get("errors"):
         raise RuntimeError(res["errors"])
     names = {u["id"] for g in res["data"]["groups"] if g["displayName"] in GROUPS for u in g["users"]}
+    # the Werkstatt's test account (laib#1577) is in family for the pages only: no Samba account
+    names -= {u["id"] for g in res["data"]["groups"] if g["displayName"] == "laib_pruefer" for u in g["users"]}
     admins = {u["id"] for g in res["data"]["groups"] if g["displayName"] == ADMINS for u in g["users"]}
     for n in sorted(n for n in names if not NAME.match(n)):
         print(f"samba: {n!r} gets no Samba account: not a name Samba takes (a-z, 0-9, . _ -)", file=sys.stderr)
