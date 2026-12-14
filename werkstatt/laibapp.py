@@ -495,7 +495,9 @@ def cmd_ship(a) -> int:
     deadline = time.time() + a.wait * 60
     while card.get("status") == "open" or card.get("outcome") == "waiting":
         if time.time() >= deadline:
-            print(f"wartet auf den Tipp des Owners: Karte #{card.get('id')}; laib-app ship {name} setzt danach fort")
+            print(f"wartet auf den Tipp des Owners: Karte #{card.get('id')}; laib-app ship {name} setzt danach fort. "
+                  "Auf einer Karte des Auftragsbretts: blockiere sie jetzt, die Werkstatt gibt sie dir nach seiner "
+                  "Entscheidung zurück (laib#1577)")
             return DONE
         time.sleep(30)
         card = card_for(pr) or card

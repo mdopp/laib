@@ -819,6 +819,17 @@ Wenn Laib der Sitzung des Owners ein neues Werkzeug gibt oder einem Arbeiter ein
 Dann zeigt die stündliche Prüfung der Werkstatt das als nicht wie versprochen, bis in der Liste der Werkstatt steht, ob ein Arbeiter es hat, und wenn nicht, warum.
 Und ein Arbeiter kann eine Seite im Browser ansehen (Bild, Konsole, fehlgeschlagene Anfragen), die Prüfungen seiner Karte und das Tagebuch der Box lesen; was er nicht kann (eine Claude-Sitzung neu starten, ein Gerät direkt schalten), steht dort mit dem, was er stattdessen tut.
 
+### L-182 Nach der Freigabe prüft die Werkstatt von selbst, ob es wirkt
+Wenn ein Arbeiter für eine Karte etwas in der Inbox vorschlägt (eine Änderung, eine neue Seite mit laib-app ship) und „fertig“ sagt, bevor der Owner entschieden hat,
+Dann bleibt die Karte offen und sagt „Wartet auf deine Freigabe: Karte #N in der Inbox“,
+Und sobald der Owner sie freigegeben hat und die Box sie umgesetzt hat (oder er sie abgelehnt hat, oder sie nicht mehr passt), steht das in einem Satz auf der Karte, und der Arbeiter macht von selbst weiter: er prüft die Seite, die Route und seine Prüfung noch einmal und meldet erst dann „fertig“,
+Und jede Entscheidung weckt die Karte nur einmal; was noch wartet oder vor dem Warten entschieden war, weckt sie nicht.
+
+### L-183 Fertig nur mit Beleg
+Wenn ein Arbeiter (Qwen auf der Box oder Claude) eine Karte als fertig meldet,
+Dann lässt die Werkstatt die Prüfung der Karte (pruefe.py) genau dann noch einmal laufen, und die Abschlussnotiz nennt den Befehl und was er gesagt hat („Geprüft: python3 pruefe.py …: grün, 2 von 2 Punkten …“),
+Und hat die Karte keine Prüfung, steht in der Notiz „Nicht gemessen: …“, nie ein schlichtes „fertig“; eine Karte mit „Fertig, wenn“ oder mit einem Vorschlag in der Inbox wird vorher einmal gebeten, eine zu schreiben.
+
 ### L-156 Was ein Arbeiter kann, tut er selbst, und die Werkstatt merkt, wenn er es nicht mehr kann
 Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box oder Claude) für eine Karte ein Gerät nachsehen, eine Automation anlegen, vom Telefon einer Person messen, einen roten Dienst reparieren lassen, einen Pull Request öffnen oder dem Owner eine Datei geben muss,
 Dann tut er es selbst, jedes hinter seinem Tor: die Automation wartet auf den Code des Owners auf Signal, die Messung auf das Ja der Person an ihrem Telefon, die Reparatur auf die Freigabe in der Inbox; er sagt dem Owner nicht, er solle es selbst tun.

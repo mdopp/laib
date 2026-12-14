@@ -275,7 +275,11 @@ FERTIG = ("Fertig heißt gemessen. Bevor du baust, schreib das „Fertig, wenn �
           "als Zwischenstand auf der Karte, den schreibst du nicht selbst. Ist die Prüfung rot, nimmt die Werkstatt "
           "kanban_complete nicht an und sagt dir, was fehlt: dann machst du weiter, wenn nötig auf einem anderen Weg. "
           "Aufhören und fragen (kanban_block) tust du nur für eine Entscheidung, die der Admin treffen muss, oder wenn die "
-          "Werkstatt dir sagt, dass deine Versuche aufgebraucht sind.\n")
+          "Werkstatt dir sagt, dass deine Versuche aufgebraucht sind. Beim Abschluss läuft die Prüfung noch einmal, und "
+          "ihr Ergebnis steht in der Abschlussnotiz. Hast du etwas in der Inbox vorgeschlagen (laib propose, laib-app "
+          "ship), ist die Karte nicht fertig, solange es auf die Freigabe wartet: blockiere sie dann (kanban_block) mit "
+          "einem Satz, was die Freigabe bewirkt. Nach der Entscheidung gibt die Werkstatt dir die Karte von selbst zurück; "
+          "dann prüfst du, ob es wirkt (laib-app ship noch einmal, laib-app check, laib-app look, werkstatt-fertig).\n")
 
 
 # the hand-off to a stronger model (laib ADR 0040), only while the card has one above it
