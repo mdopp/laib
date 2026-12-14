@@ -827,26 +827,26 @@ Wenn Laib der Sitzung des Owners ein neues Werkzeug gibt oder einem Arbeiter ein
 Dann zeigt die stündliche Prüfung der Werkstatt das als nicht wie versprochen, bis in der Liste der Werkstatt steht, ob ein Arbeiter es hat, und wenn nicht, warum.
 Und ein Arbeiter kann eine Seite im Browser ansehen (Bild, Konsole, fehlgeschlagene Anfragen), die Prüfungen seiner Karte und das Tagebuch der Box lesen; was er nicht kann (die Box direkt ändern, Daten der Familie lesen), steht dort mit dem, was er stattdessen tut.
 
-### L-182 Ein Arbeiter liest die Skills des Operators und stößt den Update-Lauf an, unter dessen Sperren
+### L-188 Ein Arbeiter liest die Skills des Operators und stößt den Update-Lauf an, unter dessen Sperren
 Wenn ein Arbeiter vom Auftragsbrett wissen muss, welche Skills der Operator hat, oder eine gemergte Änderung gleich auf die Box bringen soll,
 Dann liest er die Liste der Skills; einschalten oder anhalten kann einen Skill weiter nur ein Mensch.
 Und er startet den Update-Lauf jetzt statt in der Nacht: der Lauf bringt nur, was die Nacht brächte, und wartet wie für jeden, wenn gerade gesichert wird, die Box gesperrt oder Laib nicht grün ist; ein neues Image, das auf eine Karte in der Inbox wartet, wartet weiter darauf.
 
-### L-183 Ein Arbeiter schaltet ein Licht, eine Farbe oder ein Rollo, jedes Mal mit dem Code des Owners
+### L-189 Ein Arbeiter schaltet ein Licht, eine Farbe oder ein Rollo, jedes Mal mit dem Code des Owners
 Wenn ein Arbeiter für eine Karte ein Licht, einen Schalter oder ein Rollo direkt schalten soll („mach das Flurlicht rot, 40 %“),
 Dann ist das ein Entwurf: der Owner bekommt auf Signal einen Code mit einem Satz, was geschaltet wird („Flurlicht (light.flur) einschalten (Helligkeit 40 %, Farbe 255,0,0), jetzt off“), der Arbeiter nie; erst mit dem Code, den der Owner in die Karte schreibt, schaltet Home Assistant, und ein Code schaltet genau einmal.
 Und ein Schloss, eine Alarmanlage, eine Heizung oder eine Kamera schaltet er so nicht; ein Gerät, das es nicht gibt, oder eine Angabe, die nicht passt, lehnt der Automat ab, ohne einen Code zu schicken.
 
-### L-184 Was der Owner am 14.12. freigegeben hat, ist für beide Spuren da und wird stündlich gemessen
+### L-190 Was der Owner am 14.12. freigegeben hat, ist für beide Spuren da und wird stündlich gemessen
 Wenn die Werkstatt stündlich prüft, was jede Spur kann,
 Dann sind Claude-Sitzungen ansehen und neu starten, Geräte schalten und eine Änderung gleich ausliefern für die Spur Qwen und die Claude-Spur zugesagt, jedes mit seinem Tor, und jede Zusage hat eine Messung, die rot wird, wenn ihr Weg fehlt.
 
-### L-185 Ein Arbeiter startet nur eine Claude-Sitzung neu, die nachweislich weg ist, und sagt es auf der Karte
+### L-191 Ein Arbeiter startet nur eine Claude-Sitzung neu, die nachweislich weg ist, und sagt es auf der Karte
 Wenn ein Arbeiter eine Claude-Sitzung der Werkstatt neu starten will,
 Dann startet sie nur neu, wenn die Messung der Werkstatt sie seit ihrer Schonfrist als nicht erreichbar kennt; eine verbundene, eine ohne Anmeldung, eine mit einer Frage im Fenster und eine, in der Claude gerade arbeitet, bleibt, wie sie ist, und der Arbeiter liest, warum.
 Und jeder Neustart und jede Absage steht als Zeile auf seiner Karte, sobald sie passiert ist.
 
-### L-186 Ein Arbeiter misst, wann eine gemergte Änderung auf der Box läuft, und schreibt die Minuten auf die Karte
+### L-192 Ein Arbeiter misst, wann eine gemergte Änderung auf der Box läuft, und schreibt die Minuten auf die Karte
 Wenn ein Pull Request gemergt ist und ein Arbeiter wissen will, ob er schon auf der Box läuft,
 Dann sagt die Werkstatt, worauf er noch wartet (das Image ist nicht gebaut, oder die Box läuft noch mit dem alten), oder „Live nach höchstens 34 Minuten“, und das steht auf der Karte.
 Und lässt es sich nicht messen (nicht gemergt, die Registry antwortet nicht), sagt sie das, statt zu raten.

@@ -220,7 +220,7 @@ class Paritaet(unittest.TestCase):
             self.assertTrue(spuren[fid][5].get("qwen"), f"{fid}: measured")
 
     def test_the_owners_yes_of_1565_is_each_a_tool_behind_its_gate(self):
-        # Ablauf L-184
+        # Ablauf L-190
         spuren = {f[0]: f for f in faehig.FAEHIGKEITEN}
         for fid, tor in (("sitzungen", "nie während Claude in ihr arbeitet"), ("ha-schalten", "je Schaltung"),
                          ("ausliefern", "denselben Sperren")):

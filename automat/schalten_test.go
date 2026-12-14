@@ -39,7 +39,7 @@ func fakeSwitchHA(t *testing.T) (*httptest.Server, func() []map[string]any) {
 	return s, func() []map[string]any { mu.Lock(); defer mu.Unlock(); return append([]map[string]any(nil), calls...) }
 }
 
-// Ablauf L-183, laib#1565 (the owner, „2 ja“): the Werkstatt switches a light, its colour or a cover
+// Ablauf L-189, laib#1565 (the owner, „2 ja“): the Werkstatt switches a light, its colour or a cover
 // directly, each switch only with the owner's code on Signal, as an automation's change: the draft says
 // in plain German what will happen, the code never reaches the agent, and Home Assistant changes on
 // the code only. Only lights, switches and covers; an argument that does not fit is refused, not

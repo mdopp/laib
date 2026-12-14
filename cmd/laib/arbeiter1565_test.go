@@ -15,7 +15,7 @@ import (
 // the Operator's skills, and it may start the update run now — nothing more:
 // a skill is enabled or paused by a human only, and the update run keeps
 // every guard it has for anybody (a backup running, the lock, laib not green).
-// Ablauf L-182
+// Ablauf L-188
 func TestTheWorkerReadsSkillsAndStartsTheUpdateRunUnderItsGuards(t *testing.T) {
 	ctx := context.Background()
 	env, _ := testBox(t)

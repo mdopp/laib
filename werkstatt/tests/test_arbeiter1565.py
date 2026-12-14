@@ -79,7 +79,7 @@ class Sitzungen(unittest.TestCase):
         return p.returncode, json.loads(p.stdout)
 
     def test_only_an_unreachable_session_past_its_grace_and_idle_is_restarted(self):
-        # Ablauf L-185
+        # Ablauf L-191
         for name, screen in (("homes", VERBUNDEN), ("laib", GETRENNT), ("gestalt", ARBEITET), ("app", ABGEMELDET), ("frage", FRAGE)):
             self.session(name, screen)
         self.gemessen(laib=600, gestalt=600, app=600, frage=600)
@@ -285,7 +285,7 @@ class Live(unittest.TestCase):
         return [json.loads(z)["text"] for z in f.read_text().splitlines()] if f.exists() else []
 
     def test_merge_image_container_each_measured_and_the_minutes_on_the_card(self):
-        # Ablauf L-186
+        # Ablauf L-192
         self.gh.write_text(json.dumps({"state": "OPEN", "mergedAt": None, "mergeCommit": None}))
         self.laeuft.write_text(self.ALT)
         self.assertEqual(self.live()[0], 9)
