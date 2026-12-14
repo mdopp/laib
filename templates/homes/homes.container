@@ -78,6 +78,10 @@ Environment=HOMES_NOTIFY_KEY=${NOTIFY_KEY}
 # Hermes' own Kanban API on the board haus), never Laib; without the Bote the key renders empty and Homes has no Aufträge
 Environment=HOMES_BRETT_URL=${BRETT_URL}
 Environment=HOMES_BRETT_KEY=${BRETT_KEY}
+# Box → „Claude neu anmelden“ (laib#1561): the Werkstatt's door with its own bearer, never Laib; an admin starts the
+# login, sees its link and types the code; without the Werkstatt the key renders empty and Box shows no such card
+Environment=HOMES_WERKSTATT_ANMELDUNG_URL=${ANMELDUNG_URL}
+Environment=HOMES_WERKSTATT_ANMELDUNG_TOKEN=${ANMELDUNG_TOKEN}
 # Willkommen's „Homes auf Signal“ (haus#175): the number the household writes to the Bote on, laib's
 # BOTE_SIGNAL builtin (the Bote's SIGNAL_ACCOUNT); empty without Signal, and then Willkommen names no number
 Environment=HOMES_BOTE_SIGNAL=${BOTE_SIGNAL}

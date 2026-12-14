@@ -257,6 +257,12 @@ fi
 # The permission mode (#898, PERMISSION_MODE default|bypass) is the one
 # variable passed on, and laib status werkstatt shows it.
 case "${WERKSTATT_PERMISSION_MODE:-default}" in bypass) mode=bypass ;; *) mode=default ;; esac
+# The Claude login's end and a new one from the phone (laib#1560, #1561, werkstatt/anmeldung.py): whom
+# to tell, through which bote-notify, where Homes is and the box's clock, in dev's 0600 file in
+# /run/laib, never in a session's environment; stand reads it on every pass, so before the first one
+python3 -c 'import json, os; print(json.dumps({"notify_url": os.environ.get("WERKSTATT_NOTIFY_URL", ""), "notify_token": os.environ.get("WERKSTATT_NOTIFY_TOKEN", ""),
+  "an": os.environ.get("WERKSTATT_NOTIFY_PERSON", ""), "homes": os.environ.get("WERKSTATT_HOMES_URL", ""), "tz": os.environ.get("WERKSTATT_TZ", "")}))' \
+  > /run/laib/anmeldung.json && chmod 600 /run/laib/anmeldung.json && chown dev:dev /run/laib/anmeldung.json
 # laib status werkstatt (#1420): after each pass werkstatt-sitzungen stand measures every expected
 # session (window, claude process, Remote Control connected, a dialog waiting) and writes the
 # status file, red for a session unreachable past its grace; the mode is in its line too. dev's
@@ -325,8 +331,14 @@ fi
 # from Signal, the Bote's plugin laib-werkstatt-sitzung asks with WERKSTATT_SITZUNGEN_TOKEN; never through Laib.
 # As dev (whose tmux runs the windows), in a login shell as the sessions, its token a 0600 file in
 # dev's /run/laib, never in its environment. No token: no door.
-if [ -n "${WERKSTATT_SITZUNGEN_TOKEN:-}" ]; then
-  printf '%s' "$WERKSTATT_SITZUNGEN_TOKEN" > /run/laib/sitzungen-token && chmod 600 /run/laib/sitzungen-token && chown dev:dev /run/laib/sitzungen-token
+# Homes' way to a new Claude login (laib#1561) is the same door with its own bearer, WERKSTATT_ANMELDUNG_TOKEN.
+if [ -n "${WERKSTATT_ANMELDUNG_TOKEN:-}" ]; then
+  printf '%s' "$WERKSTATT_ANMELDUNG_TOKEN" > /run/laib/anmeldung-token && chmod 600 /run/laib/anmeldung-token && chown dev:dev /run/laib/anmeldung-token
+fi
+if [ -n "${WERKSTATT_SITZUNGEN_TOKEN:-}" ] || [ -n "${WERKSTATT_ANMELDUNG_TOKEN:-}" ]; then
+  if [ -n "${WERKSTATT_SITZUNGEN_TOKEN:-}" ]; then
+    printf '%s' "$WERKSTATT_SITZUNGEN_TOKEN" > /run/laib/sitzungen-token && chmod 600 /run/laib/sitzungen-token && chown dev:dev /run/laib/sitzungen-token
+  fi
   (while true; do
     su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash TERM=xterm-256color PATH=/usr/local/bin:/usr/bin:/bin WERKSTATT_PERMISSION_MODE=$mode bash -lc 'werkstatt-sitzungen dienen'" \
       || echo "werkstatt: WARNING: the sessions' door for the Bote ended, starting it again in 10s" >&2

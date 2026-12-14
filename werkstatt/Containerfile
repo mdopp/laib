@@ -145,6 +145,7 @@ COPY browser/browser.mjs /opt/werkstatt/browser/browser.mjs
 COPY sessions.sh /usr/local/bin/werkstatt-sessions
 # what the sessions are asked at start and how they are (#1419)
 COPY sitzungen.py /usr/local/bin/werkstatt-sitzungen
+COPY anmeldung.py /opt/werkstatt/anmeldung.py
 # after a release on the box, its closed issues' box probes (#867)
 COPY boxcheck.py /usr/local/bin/werkstatt-boxcheck
 # the docs' box probes, answered and dated in one PR a week (#1169)

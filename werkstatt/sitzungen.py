@@ -383,6 +383,19 @@ def mode_line():
 FAEHIG = os.environ.get("WERKSTATT_FAEHIG") or "werkstatt-faehig"
 
 
+def anmeldung():
+    """anmeldung.py (laib#1560, #1561): beside this file in the repo, /opt/werkstatt in the image; None without it"""
+    import importlib.util
+    for d in (os.path.dirname(os.path.realpath(__file__)), "/opt/werkstatt"):
+        f = os.path.join(d, "anmeldung.py")
+        if os.path.isfile(f):
+            spec = importlib.util.spec_from_file_location("werkstatt_anmeldung", f)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+    return None
+
+
 def faehig_befunde(run=subprocess.run) -> list:
     """what each lane can no longer do of what the matrix promises it (werkstatt-faehig, laib#1489), from
     the lanes' hourly runs beside this status file; a read that fails is said, never green"""
@@ -460,6 +473,11 @@ def stand(now=None):
         elif down:
             finding["fix"] = "Die Werkstatt wurde schon neu gestartet, ohne Wirkung; " + finding["fix"]
         findings.append(finding)
+    login = ""
+    anm = anmeldung()
+    if anm:   # the login's end (laib#1560): once it ended, its finding stands for the sessions'
+        login, findings = anm.befunde(findings, now)
+        anm.warnen(now)
     if rueck == "bypass":
         findings.append({"severity": "info", "detail": mode})   # the owner's choice, named so nobody forgets it is on (#898)
     faehig = faehig_befunde()
@@ -467,7 +485,7 @@ def stand(now=None):
     ok = sum(r["zustand"] == "erreichbar" for r in rows)
     detail = ("%d von %d Claude-Sitzungen erreichbar · %s" % (ok, len(rows), mode)) if rows else "keine Claude-Sitzung eingerichtet · " + mode
     detail += " · " + version_line(now)
-    detail += " · Fähigkeiten " + ("wie versprochen" if not faehig else "mit %d Befund%s" % (len(faehig), "" if len(faehig) == 1 else "en"))
+    detail += (" · " + login if login else "") + " · Fähigkeiten " + ("wie versprochen" if not faehig else "mit %d Befund%s" % (len(faehig), "" if len(faehig) == 1 else "en"))
     status = {"at": datetime.datetime.fromtimestamp(now, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "detail": detail, "rueckfragen": rueck, "sitzungen": rows, "findings": findings}
     out = Path(STATUS)
@@ -617,6 +635,7 @@ def messen(now=None):
 RUHE = int(os.environ.get("WERKSTATT_SITZUNGEN_RUHE", "120"))
 _last_restart = {}
 _lock = threading.Lock()
+_login_lock = threading.Lock()   # one login at a time (laib#1561)
 
 
 def zeigen(name):
@@ -651,7 +670,8 @@ def neu(name, now=None):
     return True, "%s hatte kein Fenster; die Werkstatt hat es gestartet, es verbindet sich in ein, zwei Minuten." % name
 
 
-def door(token):
+def door(token, login_token=""):
+    """the door: token for the Bote's /sitzungen, login_token for Homes' /anmeldung (laib#1561), each only its own"""
     from http.server import BaseHTTPRequestHandler
 
     class Door(BaseHTTPRequestHandler):
@@ -668,6 +688,8 @@ def door(token):
 
         def route(self, method):
             got = self.headers.get("Authorization", "")
+            if login_token and hmac.compare_digest(got.encode(), ("Bearer " + login_token).encode()):
+                return self.anmeldung(method)
             if not token or not hmac.compare_digest(got.encode(), ("Bearer " + token).encode()):
                 return self.answer(401, {"fehler": "Nicht berechtigt."})
             parts = self.path.split("?", 1)[0].strip("/").split("/")
@@ -687,6 +709,32 @@ def door(token):
                 return self.answer(200 if ok else 409, {"name": name, "ok": ok, "satz": satz})
             return self.answer(405, {"fehler": "Nicht erlaubt."})
 
+        def anmeldung(self, method):
+            """Homes' three routes (laib#1561): nothing of the link or the code is logged or kept"""
+            path = self.path.split("?", 1)[0].rstrip("/")
+            anm = anmeldung()
+            if anm is None or path not in ("/anmeldung", "/anmeldung/code"):
+                return self.answer(404, {"fehler": "Unbekannt."})
+            if path == "/anmeldung" and method == "GET":
+                z = anm.zustand()
+                st = stand()
+                z.update(erreichbar=sum(r["zustand"] == "erreichbar" for r in st["sitzungen"]), sitzungen=len(st["sitzungen"]))
+                return self.answer(200, z)
+            if method != "POST":
+                return self.answer(405, {"fehler": "Nicht erlaubt."})
+            if path == "/anmeldung":
+                with _login_lock:
+                    ok, out = anm.starten()
+                return self.answer(200, {"ok": True, "link": out}) if ok else self.answer(503, {"ok": False, "satz": out})
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                c = json.loads(self.rfile.read(n) if 0 < n <= 8192 else b"{}").get("code")
+            except (ValueError, AttributeError):
+                c = None
+            with _login_lock:
+                ok, satz, bis = anm.code(c if isinstance(c, str) else "", lambda: [neu(x) for x in expected()])
+            return self.answer(200 if ok else 409, {"ok": ok, "satz": satz, "bis": bis})
+
         def do_GET(self):
             self.route("GET")
 
@@ -698,17 +746,19 @@ def door(token):
 
 def dienen():
     from http.server import ThreadingHTTPServer
-    token = ""
-    f = os.environ.get("WERKSTATT_SITZUNGEN_TOKEN_FILE", "/run/laib/sitzungen-token")
-    try:
-        token = open(f).read().strip()
-    except OSError:
-        pass
-    if not token:
-        print("werkstatt-sitzungen: no token (%s): the door stays shut" % f, file=sys.stderr)
+    tokens = []
+    files = (os.environ.get("WERKSTATT_SITZUNGEN_TOKEN_FILE", "/run/laib/sitzungen-token"),
+             os.environ.get("WERKSTATT_ANMELDUNG_TOKEN_FILE", "/run/laib/anmeldung-token"))
+    for f in files:
+        try:
+            tokens.append(open(f).read().strip())
+        except OSError:
+            tokens.append("")
+    if not any(tokens):
+        print("werkstatt-sitzungen: no token (%s): the door stays shut" % ", ".join(files), file=sys.stderr)
         return 1
     host, _, port = os.environ.get("WERKSTATT_SITZUNGEN_LISTEN", "0.0.0.0:8792").rpartition(":")
-    ThreadingHTTPServer((host, int(port)), door(token)).serve_forever()
+    ThreadingHTTPServer((host, int(port)), door(*tokens)).serve_forever()
     return 0
 
 
