@@ -1212,7 +1212,11 @@ only its own (ADR 0029, templates/archiv/archiv.container); the app's
 shared calendars (`/napi/gemeinsam/`) are Homes' own collections, never a
 person's `privat-*` (homes internal/caldav/gemeinsam.go); a phone
 correction from Homes waits only for its person's phone
-(homes internal/napi/korrekturen.go).
+(homes internal/napi/korrekturen.go); the Werkstatt's measurement around
+an update (laib#1568) gives laib per owner's session only reachable or
+not, its state line blackened, and the Claude Code version, and tells the
+owner through laib-notify's eingang only session names and versions
+(werkstatt/sitzungen.py `messen`, templates/werkstatt/werkstatt-messung.service).
 
 ## Separation gaps
 

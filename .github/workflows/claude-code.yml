@@ -1,0 +1,32 @@
+# The Werkstatt follows Claude Code (laib#1568, owner 2026-12-14 „Weg C“): every
+# day scripts/claude-code-pr.sh compares werkstatt/Containerfile's pinned
+# CLAUDE_VERSION with npm's latest @anthropic-ai/claude-code and, when npm's is
+# newer, opens the one-line PR from bot/claude-code, merges it once every check
+# main requires is green, and starts the Werkstatt's image build. The nightly
+# Laib update brings the image; laib measures Remote Control before and after
+# and takes an image back that loses it (templates/werkstatt measure:).
+name: claude-code
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+concurrency:
+  group: claude-code
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90   # pr-checks.sh waits up to 60 minutes for the checks
+    permissions:
+      contents: write      # push bot/claude-code, merge its PR
+      pull-requests: write # open, update, merge or close its PR
+      actions: write       # dispatch its PR's required checks and werkstatt-image (ADR 0037 §8)
+      checks: read         # the PR's checks before the merge
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: bump Claude Code when npm has a newer one, merge on green, build the image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/claude-code-pr.sh

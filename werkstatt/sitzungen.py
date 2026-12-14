@@ -8,6 +8,8 @@
   werkstatt-sitzungen zeigen <name>        one session's state and its window's
                                            last lines, secrets redacted (#1421)
   werkstatt-sitzungen neu <name>           restart that one session (#1421)
+  werkstatt-sitzungen messen               laib's measurement before and after an update:
+                                           Remote Control per session, the Claude Code version (#1568)
   werkstatt-sitzungen dienen               the door the Bote asks for the owner (#1421)
 
 **importe** (laib#1419). On 2026-12-06 after the image update every session
@@ -464,6 +466,7 @@ def stand(now=None):
     findings += faehig
     ok = sum(r["zustand"] == "erreichbar" for r in rows)
     detail = ("%d von %d Claude-Sitzungen erreichbar · %s" % (ok, len(rows), mode)) if rows else "keine Claude-Sitzung eingerichtet · " + mode
+    detail += " · " + version_line(now)
     detail += " · Fähigkeiten " + ("wie versprochen" if not faehig else "mit %d Befund%s" % (len(faehig), "" if len(faehig) == 1 else "en"))
     status = {"at": datetime.datetime.fromtimestamp(now, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "detail": detail, "rueckfragen": rueck, "sitzungen": rows, "findings": findings}
@@ -473,6 +476,118 @@ def stand(now=None):
         tmp.write_text(json.dumps(status, ensure_ascii=False, indent=1) + "\n")
         os.replace(tmp, out)
     return status
+
+
+# --- messen, the Claude Code version (laib#1568) -------------------------------
+#
+# Claude Code is pinned in the image and its own updater is off; a daily CI job
+# bumps the pin, the nightly Laib update brings the new image like any other
+# (owner 2026-12-14, „Weg C“). Whether a new Claude Code still reaches Remote
+# Control is measured by Laib itself (ADR 0037 §9): templates/werkstatt declares
+# `measure:`, laib starts werkstatt-messung.service before it restarts the
+# Werkstatt and again after, for up to five minutes; a session that was
+# reachable before and is not now is a Rückschritt, the apply is red and goes
+# back, and the image never applies itself again. This writes that measurement:
+# one part per expected session, reachable now or not (no grace: laib's own
+# wait is the grace), and the Claude Code version.
+#
+# The owner hears of it: when the version measured is lower than the one
+# measured before, and a session down under the newer one is up again, the
+# newer one was taken back. Then a message for him lies in the status folder's
+# meldungen/, which the unit hands to laib-notify's eingang (#703): the Bote on
+# Signal first, else a mail.
+
+PAKET = os.environ.get("WERKSTATT_CLAUDE_PAKET", "/usr/local/lib/node_modules/@anthropic-ai/claude-code/package.json")
+NPM_URL = os.environ.get("WERKSTATT_NPM_URL", "https://registry.npmjs.org/@anthropic-ai/claude-code/latest")
+
+
+def claude_version():
+    """the Claude Code version installed in the image, '' when unknown"""
+    try:
+        return str(json.loads(Path(PAKET).read_text()).get("version", ""))
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def vkey(v):
+    return tuple(int(x) if x.isdigit() else 0 for x in re.split(r"[.-]", v or "0"))
+
+
+def npm_latest(now):
+    """npm's latest Claude Code, asked at most once an hour (a cache in the home); '' when unknown"""
+    cache = home() / ".werkstatt" / "claude-npm.json"
+    try:
+        c = json.loads(cache.read_text())
+        if now - c["at"] < 3600:
+            return c["version"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    import urllib.request
+    try:
+        with urllib.request.urlopen(NPM_URL, timeout=5) as r:
+            v = str(json.loads(r.read().decode()).get("version", ""))
+    except (OSError, ValueError, AttributeError):
+        v = ""
+    if not re.fullmatch(r"\d+\.\d+\.\d+", v):
+        v = ""
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps({"at": now, "version": v}))
+    return v
+
+
+def version_line(now):
+    v = claude_version()
+    if not v:
+        return "Claude Code: Version unbekannt"
+    latest = npm_latest(now)
+    if latest and vkey(latest) > vkey(v):
+        return "Claude Code %s, auf npm %s" % (v, latest)
+    return "Claude Code %s" % v + (" (aktuell)" if latest else "")
+
+
+def write_atomic(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".neu")
+    tmp.write_text(text)
+    os.replace(tmp, path)
+
+
+def messen(now=None):
+    """laib's measurement (ADR 0037 §9): {at, version, teile}, written beside the status file"""
+    now = now or time.time()
+    names, wins, procs = expected(), windows(), processes()
+    version = claude_version()
+    teile, up, down = {}, [], []
+    for name in names:
+        zustand, why, quote, _ = look(name, wins, procs)
+        teil = {"name": "Claude-Sitzung %s (Remote Control)" % name, "gesamt": 1, "kaputt": 0 if zustand == "erreichbar" else 1}
+        if zustand != "erreichbar":
+            teil["beispiel"] = scrub(why + (": " + quote.splitlines()[-1] if quote else ""))[:200]
+        teile[name] = teil
+        (up if zustand == "erreichbar" else down).append(name)
+    at = datetime.datetime.fromtimestamp(now, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    m = {"at": at, "version": "Claude Code " + (version or "unbekannt"), "teile": teile}
+    folder = Path(STATUS).parent
+    write_atomic(folder / "messung.json", json.dumps(m, ensure_ascii=False, indent=1) + "\n")
+    verlauf = folder / "messung-verlauf.json"
+    try:
+        before = json.loads(verlauf.read_text())
+    except (OSError, ValueError):
+        before = {}
+    was = str(before.get("version", ""))
+    back = [n for n in before.get("unten", []) if n in up]
+    if version and was and vkey(version) < vkey(was) and back:
+        wer = ", ".join(back)
+        write_atomic(folder / "meldungen" / ("claude-code-%d.json" % now), json.dumps({
+            "an": "", "at": int(now),
+            "betreff": "Werkstatt: Claude Code %s zurückgenommen" % was,
+            "text": ("Das neue Claude Code %s kam nicht in die Claude-App: deine Werkstatt-Sitzung%s %s %s damit nicht erreichbar. "
+                     "Laib hat die Werkstatt zurückgestellt, sie läuft wieder mit %s und ist erreichbar. "
+                     "Du musst nichts tun; eine neuere Version probiert Laib wieder von selbst."
+                     % (was, "en" if len(back) > 1 else "", wer, "waren" if len(back) > 1 else "war", version))},
+            ensure_ascii=False) + "\n")
+    write_atomic(verlauf, json.dumps({"at": at, "version": version, "oben": up, "unten": down}) + "\n")
+    return m
 
 
 # --- zeigen, neu, dienen (laib#1421) -------------------------------------------
@@ -621,9 +736,13 @@ def main(argv):
         ok, satz = neu(argv[1])
         print(satz, file=sys.stdout if ok else sys.stderr)
         return 0 if ok else 1
+    if argv == ["messen"]:
+        m = messen()
+        print("%s: %d von %d Sitzungen erreichbar" % (m["version"], sum(t["kaputt"] == 0 for t in m["teile"].values()), len(m["teile"])))
+        return 0
     if argv == ["dienen"]:
         return dienen()
-    print("usage: werkstatt-sitzungen importe <checkout> | stand | zeigen <name> | neu <name> | dienen", file=sys.stderr)
+    print("usage: werkstatt-sitzungen importe <checkout> | stand | messen | zeigen <name> | neu <name> | dienen", file=sys.stderr)
     return 2
 
 

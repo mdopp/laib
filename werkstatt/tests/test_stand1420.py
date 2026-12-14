@@ -48,8 +48,8 @@ NOT_LOGGED_IN = "✻ Artifact comment monitor didn't resume its automatic replie
 DISCONNECTED_LATEST = ACTIVE + "\n\n∷ Remote Control disconnected — connection lost\n\n" + PROMPT + FOOTER_UPDATE + "\n"
 
 
-@unittest.skipUnless(shutil.which("tmux"), "tmux is not installed")
-class Stand(unittest.TestCase):
+class Fenster(unittest.TestCase):
+    """real tmux, a fake claude per checkout that draws its screen"""
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root, True)
@@ -66,7 +66,7 @@ class Stand(unittest.TestCase):
         self.fake.chmod(0o755)
         self.env = dict(os.environ, HOME=str(self.home), TMUX_TMPDIR=str(sock), WERKSTATT_WORKSPACE=str(self.ws),
                         WERKSTATT_CLAUDE=str(self.fake), WERKSTATT_STATUS=str(self.status), SCREENS=str(self.screens),
-                        WERKSTATT_SITZUNGEN_GNADE="0", WERKSTATT_PERMISSION_MODE="default", WERKSTATT_GESTARTET="1", WERKSTATT_USER=getpass.getuser())
+                        WERKSTATT_SITZUNGEN_GNADE="0", WERKSTATT_PERMISSION_MODE="default", WERKSTATT_GESTARTET="1", WERKSTATT_NPM_URL="file:///nonexistent", WERKSTATT_USER=getpass.getuser())
         self.env.pop("TMUX", None)
         self.addCleanup(lambda: subprocess.run(["tmux", "kill-server"], env=self.env, capture_output=True))
 
@@ -92,6 +92,9 @@ class Stand(unittest.TestCase):
     def red(self, st):
         return [f for f in st["findings"] if f["severity"] == "rot"]
 
+
+@unittest.skipUnless(shutil.which("tmux"), "tmux is not installed")
+class Stand(Fenster):
     def test_a_session_waiting_at_the_import_dialog_is_red_with_the_window_text(self):
         # Ablauf L-130
         self.session("homes", DIALOG)
@@ -254,6 +257,76 @@ class Stand(unittest.TestCase):
         self.assertIn("info", [f["severity"] for f in st["findings"]])
 
 
+@unittest.skipUnless(shutil.which("tmux"), "tmux is not installed")
+class Messen(Fenster):
+    """laib#1568: laib measures Remote Control before and after an apply (ADR 0037 §9) and takes a new
+    image back that loses it; the Werkstatt tells the owner once it runs on the older Claude Code again."""
+
+    def setUp(self):
+        super().setUp()
+        self.paket = self.root / "package.json"
+        self.npm = self.root / "npm.json"
+        self.npm.write_text('{"version": "2.1.350"}')
+        self.env.update(WERKSTATT_CLAUDE_PAKET=str(self.paket), WERKSTATT_NPM_URL=self.npm.as_uri())
+
+    def messen(self, version):
+        self.paket.write_text(json.dumps({"name": "@anthropic-ai/claude-code", "version": version}))
+        time.sleep(0.6)
+        p = subprocess.run(["python3", "-I", str(SCRIPT), "messen"], env=self.env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        return json.loads((self.root / "status" / "messung.json").read_text())
+
+    def meldungen(self):
+        d = self.root / "status" / "meldungen"
+        return [json.loads(f.read_text()) for f in sorted(d.glob("*.json"))] if d.is_dir() else []
+
+    def test_each_session_is_a_part_laib_compares_reachable_or_not_without_grace(self):
+        self.session("homes", IDLE)
+        self.session("laib", LOGIN_LATEST)
+        m = self.messen("2.1.346")
+        self.assertEqual(m["version"], "Claude Code 2.1.346")
+        self.assertEqual(m["teile"]["homes"], {"name": "Claude-Sitzung homes (Remote Control)", "gesamt": 1, "kaputt": 0})
+        self.assertEqual(m["teile"]["laib"]["kaputt"], 1)
+        self.assertIn("Claude-Anmeldung fehlt", m["teile"]["laib"]["beispiel"])
+        self.assertTrue(m["at"].endswith("Z"))
+
+    def test_back_on_the_older_claude_code_that_reaches_the_app_the_owner_hears_once(self):
+        # Ablauf L-170
+        self.session("homes", IDLE)
+        self.messen("2.1.346")                                   # before the update: reachable
+        (self.screens / "homes").write_text(NO_RC)
+        subprocess.run(["tmux", "respawn-window", "-k", "-t", "=claude:homes"], env=self.env, check=True)
+        self.messen("2.1.347")                                   # after: lost Remote Control; laib goes back
+        self.assertEqual(self.meldungen(), [], "a step back alone is laib's to judge, no message yet")
+        (self.screens / "homes").write_text(IDLE)
+        subprocess.run(["tmux", "respawn-window", "-k", "-t", "=claude:homes"], env=self.env, check=True)
+        self.messen("2.1.346")                                   # the rollback's measurement
+        got = self.meldungen()
+        self.assertEqual(len(got), 1, got)
+        self.assertEqual(got[0]["betreff"], "Werkstatt: Claude Code 2.1.347 zurückgenommen")
+        self.assertIn("homes", got[0]["text"])
+        self.assertIn("2.1.346", got[0]["text"])
+        self.assertIn("Du musst nichts tun", got[0]["text"])
+        self.assertEqual(got[0]["an"], "")
+        self.messen("2.1.346")
+        self.assertEqual(len(self.meldungen()), 1, "once")
+
+    def test_an_update_that_keeps_every_session_tells_nobody(self):
+        self.session("homes", IDLE)
+        self.messen("2.1.346")
+        self.messen("2.1.347")
+        self.messen("2.1.347")
+        self.assertEqual(self.meldungen(), [])
+
+    def test_the_status_line_says_the_version_and_npms(self):
+        self.session("homes", IDLE)
+        self.paket.write_text('{"version": "2.1.346"}')
+        self.assertIn("Claude Code 2.1.346, auf npm 2.1.350", self.stand()["detail"])
+        self.npm.write_text('{"version": "2.1.346"}')
+        (self.home / ".werkstatt" / "claude-npm.json").unlink()   # the hourly cache
+        self.assertIn("Claude Code 2.1.346 (aktuell)", self.stand()["detail"])
+
+
 class Wiring(unittest.TestCase):
     def test_the_entrypoint_measures_after_every_pass_as_dev(self):
         entry = (HERE / "entrypoint.sh").read_text()
@@ -269,6 +342,38 @@ class Wiring(unittest.TestCase):
         self.assertIn("ENV DISABLE_AUTOUPDATER=1", image, "what the entrypoint starts")
         self.assertIn("export DISABLE_AUTOUPDATER=1\\n' > /etc/profile.d/", image, "the sessions' and workers' login shells (env -i)")
         self.assertIn('"DISABLE_AUTOUPDATER": "1"', (HERE / "claudelane.py").read_text(), "the Claude lane's cards")
+
+    def test_claude_code_is_one_pinned_version_a_daily_job_bumps(self):
+        # laib#1568: a version laib can measure and take back, never „latest“ at build time
+        image = (HERE / "Containerfile").read_text()
+        self.assertRegex(image, r"(?m)^ARG CLAUDE_VERSION=\d+\.\d+\.\d+$")
+        self.assertIn("@anthropic-ai/claude-code@${CLAUDE_VERSION}", image)
+        repo = HERE.parent
+        wf = (repo / ".github" / "workflows" / "claude-code.yml").read_text()
+        self.assertIn("schedule:", wf)
+        self.assertIn("scripts/claude-code-pr.sh", wf)
+        script = (repo / "scripts" / "claude-code-pr.sh").read_text()
+        for step in ("pr-checks.sh dispatch", "pr-checks.sh wait", "--match-head-commit", "gh workflow run werkstatt-image.yml"):
+            self.assertIn(step, script)
+        neuer = lambda a, b: subprocess.run([str(repo / "scripts" / "claude-code-pr.sh"), "neuer", a, b]).returncode == 0
+        self.assertTrue(neuer("2.1.346", "2.1.347"))
+        self.assertTrue(neuer("2.1.9", "2.1.10"), "by version, not by text")
+        self.assertFalse(neuer("2.1.346", "2.1.346"))
+        self.assertFalse(neuer("2.1.346", "2.1.345"), "never down")
+        self.assertFalse(neuer("2.1.346", "2.1.347/; rm"), "npm's answer only as x.y.z reaches sed")
+        self.assertFalse(neuer("2.1.346", ""))
+
+    def test_laib_measures_remote_control_around_an_apply_and_hands_the_message_to_notify(self):
+        tpl = HERE.parent / "templates" / "werkstatt"
+        yml = (tpl / "laib.yml").read_text()
+        self.assertIn("measure:", yml)
+        self.assertIn("unit: werkstatt-messung.service", yml)
+        self.assertIn("file: ${DATA_DIR}/werkstatt/status/messung.json", yml)
+        unit = (tpl / "werkstatt-messung.service").read_text()
+        self.assertIn("podman exec --user dev -e HOME=/home/dev systemd-werkstatt werkstatt-sitzungen messen", unit)
+        self.assertIn("${DATA_DIR}/werkstatt/status/meldungen/", unit)
+        self.assertIn("/mnt/data/laib/notify/eingang", unit)
+        self.assertNotIn("[Install]", unit, "laib's measure is a oneshot without [Install]")
 
     def test_laib_refreshes_a_stale_measurement_through_the_check(self):
         tpl = HERE.parent / "templates" / "werkstatt"
