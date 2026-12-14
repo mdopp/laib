@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.82.2](https://github.com/mdopp/laib/compare/v2.82.1...v2.82.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* **auth:** the Werkstatt's test account no longer reports every page check ([#1580](https://github.com/mdopp/laib/issues/1580)) ([#1588](https://github.com/mdopp/laib/issues/1588)) ([86859a0](https://github.com/mdopp/laib/commit/86859a0c7e56ed72a2d1d33279de0f1fabe8613f))
+
 ## [2.82.1](https://github.com/mdopp/laib/compare/v2.82.0...v2.82.1) (2026-12-14)
 
 
