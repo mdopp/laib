@@ -578,6 +578,7 @@ Wenn die Werkstatt neu startet (ein Update, ein Neustart),
 Dann startet jede Claude-Sitzung ohne Rückfrage am Fenster und ist in der Claude-App zu sehen; das Wissen der Werkstatt darf jede Sitzung einbinden, eine andere Datei außerhalb ihres Repos nicht.
 Und ist eine Sitzung nach ein paar Minuten nicht erreichbar – sie wartet auf eine Frage, Remote Control ist nicht verbunden, sie ist beendet –, ist die Werkstatt in `laib status` rot, mit dem Namen der Sitzung und dem, was in ihrem Fenster steht (ohne Schlüssel), und der Owner erfährt es.
 Und eine Sitzung, die der Owner abgeschaltet hat (`werkstatt-sessions off`), zählt nicht.
+Und fehlt einer Sitzung die Claude-Anmeldung, sagt der Status „Claude-Anmeldung fehlt“ mit der Zeile aus dem Fenster und den Schritten zum Neuanmelden; die Werkstatt wird dafür nicht neu gestartet, und für denselben Ausfall nur einmal.
 
 ### L-131 Der Owner sieht und heilt eine Sitzung der Werkstatt von Signal aus
 Wenn ein Admin dem Boten auf Signal „Werkstatt-Sitzung homes“ schreibt (auch „… hängt“),

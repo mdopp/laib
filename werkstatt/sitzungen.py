@@ -182,10 +182,20 @@ def importe(checkout):
 #
 # - its window exists and has not ended,
 # - a claude process runs in it,
-# - Remote Control is connected: Claude Code's footer pill reads „/rc“ (its
-#   „/rc active“), not „/rc failed“, „/rc reconnecting“, „/rc connecting…“,
-#   and not missing — a start-up dialog covers the footer, and its text is what
-#   the finding quotes.
+# - Remote Control is connected: the latest line about it in the window and a
+#   bit of its history says so (laib#1562, 2026-12-14). Those lines are the
+#   footer pill („/rc“, „/rc active“, „/rc failed“, „/rc reconnecting“,
+#   „/rc connecting…“), Claude Code's „/remote-control is active · …“ and its
+#   „Remote Control disconnected — …“; the latest one wins. The pill alone
+#   lied: „✘ Auto-update failed …“ pushed it off the footer, and two sessions
+#   reachable from the phone were red for two days. A start-up dialog after
+#   the latest such line covers the footer, and its question is what the
+#   finding quotes.
+# - Claude is logged in: „Not logged in · run /login“, „OAuth token
+#   unavailable“ after the latest connected line is its own finding,
+#   „Claude-Anmeldung fehlt“, with the login steps and no restart: a restart
+#   does not log anybody in, and on 2026-12-13 the Operator restarted the
+#   Werkstatt six times for it (laib#1562).
 #
 # Anything else is „nicht erreichbar“; once it has lasted GRACE (a session
 # needs a moment to connect after its start), it is a red finding, one per
@@ -201,7 +211,13 @@ STATUS = os.environ.get("WERKSTATT_STATUS", "/var/lib/werkstatt-status/laib-stat
 GRACE = int(os.environ.get("WERKSTATT_SITZUNGEN_GNADE", "300"))  # laib's CheckGrace: five minutes (owner 2026-12-07)
 CLAUDE_NAME = os.path.basename(os.environ.get("WERKSTATT_CLAUDE", "claude"))
 LINES = 12   # a window's last lines in a finding, frames and blank lines dropped
+HISTORY = 40   # lines above the visible window read for the latest Remote Control line
 PILL = re.compile(r"(?:^|\s)/rc(?: (failed|reconnecting|connecting\S*|active))?\s*$")
+RC_ACTIVE = re.compile(r"^\s*/remote-control is active\b")
+RC_DOWN = re.compile(r"^\s*(?:[^\w\s/]\s*)?Remote Control (disconnected|failed|reconnecting|connecting)")
+LOGIN = re.compile(r"(?:^|\s\s)(?:[^\w\s/]\s*)?(?:Not logged in|OAuth token (?:unavailable|expired|revoked)|Login expired|Please run /login)", re.I)
+ANMELDUNG = "Claude-Anmeldung fehlt"
+LOGIN_WORDS = re.compile(r"/login|OAuth|logged in|log in", re.I)
 DIALOG = ("Do you want", "Allow external CLAUDE.md", "trust this folder", "Enter to confirm", "Esc to cancel",
           "Press Enter", "Yes, I accept", "No, exit")
 SECRET = [re.compile(r"(?s)-----BEGIN [A-Z0-9 ]+-----.*?(?:-----END [A-Z0-9 ]+-----|$)"),
@@ -292,38 +308,68 @@ def claude_runs(pid, procs):
     return False
 
 
-def screen(idx):
-    return tmux("capture-pane", "-p", "-t", "=%s:%s" % (TMUX_SESSION, idx)) or ""
+def screen(idx, history=0):
+    return tmux("capture-pane", "-p", *(["-S", "-%d" % history] if history else []), "-t", "=%s:%s" % (TMUX_SESSION, idx)) or ""
+
+
+def clean(line):
+    return " ".join(line.strip(" │╭╮╰╯─").split())
+
+
+def events(text, visible):
+    """[(index, kind, line)] of the window's lines that say Remote Control's or the login's state, in order;
+    kind up, login, dialog, disconnected or a pill's failed|reconnecting|connecting. A dialog counts only on
+    the visible screen (the lines from index visible on): one scrolled away has been answered."""
+    out = []
+    for i, line in enumerate(text.splitlines()):
+        r = line.rstrip()
+        m = PILL.search(r)
+        if m:
+            kind = m.group(1) or "active"
+            out.append((i, "up" if kind == "active" else kind.rstrip(".…"), clean(r)))
+        elif RC_ACTIVE.match(r):
+            out.append((i, "up", clean(r)))
+        elif RC_DOWN.match(r):
+            out.append((i, "login" if LOGIN_WORDS.search(r) else "disconnected", clean(r)))
+        elif LOGIN.search(r):
+            out.append((i, "login", clean(r)))
+        elif i >= visible and any(d in r for d in DIALOG):
+            out.append((i, "dialog", clean(r)))
+    return out
 
 
 def look(name, wins, procs):
-    """(zustand, why, the window's last lines): zustand erreichbar or nicht erreichbar"""
+    """(zustand, why, quote, the window's last lines): zustand erreichbar or nicht erreichbar; quote is the line
+    that names the state (laib#1562), or the last lines when none does"""
     if wins is None:
-        return "nicht erreichbar", "tmux antwortet nicht", ""
+        return "nicht erreichbar", "tmux antwortet nicht", "", ""
     if name not in wins:
-        return "nicht erreichbar", "kein Fenster", ""
+        return "nicht erreichbar", "kein Fenster", "", ""
     idx, dead, pid = wins[name]
-    text = screen(idx)
-    lines = [" ".join(line.strip(" │╭╮╰╯─").split()) for line in text.splitlines()]
+    text = screen(idx, HISTORY)
+    lines = [clean(line) for line in text.splitlines()]
     tail = "\n".join([line for line in lines if line][-LINES:])
     if dead:
-        return "nicht erreichbar", "beendet", tail
+        return "nicht erreichbar", "beendet", tail, tail
     if not claude_runs(pid, procs):
-        return "nicht erreichbar", "kein claude im Fenster", tail
-    pill = None
-    for line in text.splitlines():
-        m = PILL.search(line.rstrip())
-        if m:
-            pill = m.group(1) or "active"
-    if pill == "active":
-        return "erreichbar", "", tail
-    for line in text.splitlines():
-        if any(d in line for d in DIALOG):
-            first = next((x.strip(" │╭╮╰╯─") for x in text.splitlines() if "?" in x), line.strip(" │╭╮╰╯─"))
-            return "nicht erreichbar", "wartet auf „%s“" % first.strip(), tail
-    if pill:
-        return "nicht erreichbar", "Remote Control: " + {"failed": "fehlgeschlagen", "reconnecting": "verbindet neu"}.get(pill, "verbindet"), tail
-    return "nicht erreichbar", "Remote Control nicht verbunden", tail
+        return "nicht erreichbar", "kein claude im Fenster", tail, tail
+    visible = len(lines) - len(screen(idx).splitlines())
+    ev = events(text, visible)
+    if ev and ev[-1][1] == "up":
+        return "erreichbar", "", "", tail
+    since = [e for e in ev if e[0] > max([e[0] for e in ev if e[1] == "up"], default=-1)]
+    login = [e for e in since if e[1] == "login"]
+    if login:
+        return "nicht erreichbar", ANMELDUNG, login[-1][2], tail
+    dialog = [e for e in since if e[1] == "dialog"]
+    if dialog:
+        first = next((clean(x) for x in text.splitlines()[visible:] if "?" in x), dialog[-1][2])
+        return "nicht erreichbar", "wartet auf „%s“" % first, first, tail
+    if since:
+        kind, line = since[-1][1], since[-1][2]
+        return "nicht erreichbar", "Remote Control: " + {"failed": "fehlgeschlagen", "reconnecting": "verbindet neu",
+                                                         "disconnected": "getrennt"}.get(kind, "verbindet"), line, tail
+    return "nicht erreichbar", "Remote Control nicht verbunden", tail, tail
 
 
 def mode_line():
@@ -346,6 +392,19 @@ def faehig_befunde(run=subprocess.run) -> list:
         return [{"severity": "gelb", "unmeasured": True, "detail": "Fähigkeiten der Werkstatt: nicht gelesen (werkstatt-faehig befunde)"}]
 
 
+def gestartet():
+    """when the Werkstatt (the container's first process) started, epoch seconds; None when unknown"""
+    if os.environ.get("WERKSTATT_GESTARTET"):
+        return float(os.environ["WERKSTATT_GESTARTET"])
+    try:
+        stat = open("/proc/1/stat").read()
+        ticks = int(stat[stat.rfind(")") + 2:].split()[19])
+        boot = next(float(line.split()[1]) for line in open("/proc/stat") if line.startswith("btime "))
+        return boot + ticks / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError, StopIteration):
+        return None
+
+
 def stand(now=None):
     """measures every expected session and writes the status file; the status as written"""
     now = now or time.time()
@@ -356,15 +415,18 @@ def stand(now=None):
     except (OSError, ValueError):
         memo = {}
     rows, memo_new, by_why = [], {}, {}
+    start = gestartet()
     for name in names:
-        zustand, why, tail = look(name, wins, procs)
+        zustand, why, quote, _ = look(name, wins, procs)
         row = {"name": name, "zustand": zustand}
         if zustand != "erreichbar":
-            since = memo.get(name, {}).get("seit", now) if memo.get(name, {}).get("warum") == why else now
-            memo_new[name] = {"warum": why, "seit": since}
+            was = memo.get(name, {})
+            since = was.get("seit", now) if was.get("warum") == why else now
+            first = was.get("erst", was.get("seit", now))   # unreachable since, whatever the reason on the way
+            memo_new[name] = {"warum": why, "seit": since, "erst": first}
             row.update(warum=why, seit=datetime.datetime.fromtimestamp(since, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
-            if now - since >= GRACE:
-                by_why.setdefault(why, []).append((name, tail))
+            if now - max(since, start or 0) >= GRACE:   # a session has its grace after every start of the Werkstatt
+                by_why.setdefault(why, []).append((name, quote, first))
         rows.append(row)
     memo_path.parent.mkdir(parents=True, exist_ok=True)
     memo_path.write_text(json.dumps(memo_new))
@@ -373,19 +435,28 @@ def stand(now=None):
     # Every session unreachable past GRACE is the Werkstatt down: then, and only
     # then, its restart is the repair laib offers (owner 2026-12-07); one session
     # down is restarted on its own (werkstatt-sitzungen neu), never all of them.
+    # Not for a missing login, which no restart brings back, and not a second
+    # time: once the Werkstatt has started while its sessions were already
+    # unreachable, a restart did not help (laib#1562: six restarts in a night).
     down = bool(names) and sum(len(v) for v in by_why.values()) == len(names)
     for why, items in by_why.items():
         n = len(items)
-        who = ", ".join(n_ for n_, _ in items)
-        tail = next((t for _, t in items if t), "")
+        who = ", ".join(i[0] for i in items)
+        quote = next((i[1] for i in items if i[1]), "")
         detail = ("Claude-Sitzung %s ist nicht erreichbar: %s" % (who, why) if n == 1 else
                   "%d Claude-Sitzungen sind nicht erreichbar: %s (%s)" % (n, why, who))
-        if tail:
-            detail += ". Im Fenster: „%s“" % scrub(" ⏎ ".join(tail.splitlines()))[:400]
+        if quote:
+            detail += ". Im Fenster: „%s“" % scrub(" ⏎ ".join(quote.splitlines()))[:400]
         finding = {"severity": "rot", "detail": detail,
                    "fix": "laib diag werkstatt; in der Werkstatt: werkstatt-sitzungen zeigen <name>, neu starten mit werkstatt-sitzungen neu <name>"}
-        if down:
+        tried = start is not None and all(i[2] < start for i in items)
+        if why == ANMELDUNG:
+            finding["fix"] = ("In der Werkstatt neu anmelden: per SSH in die Werkstatt, dort claude starten und /login eingeben "
+                              "(oder /login in der Sitzung selbst); ein Neustart hilft dabei nicht")
+        elif down and not tried:
             finding["repair"] = ["restart", "werkstatt"]
+        elif down:
+            finding["fix"] = "Die Werkstatt wurde schon neu gestartet, ohne Wirkung; " + finding["fix"]
         findings.append(finding)
     if rueck == "bypass":
         findings.append({"severity": "info", "detail": mode})   # the owner's choice, named so nobody forgets it is on (#898)
@@ -437,7 +508,7 @@ def zeigen(name):
     """{name, zustand, warum, fenster} of one expected session, or None"""
     if name not in expected():
         return None
-    zustand, why, tail = look(name, windows(), processes())
+    zustand, why, _, tail = look(name, windows(), processes())
     return {"name": name, "zustand": zustand, "warum": why, "fenster": scrub(tail)}
 
 
