@@ -51,6 +51,7 @@ Environment=WERKSTATT_MODELLTEST_URL=${MODELLTEST_URL}
 Environment=WERKSTATT_MODELLTEST_TOKEN=${MODELLTEST_KEY}
 Environment=WERKSTATT_SPIELHALLE_URL=${SPIELHALLE_URL}
 Environment=WERKSTATT_SPIELHALLE_TOKEN=${SPIELHALLE_KEY}
+Environment=WERKSTATT_PRUEFER_TOKEN=${PRUEFER_PASSWORD}
 # the sessions' door's bearer (laib#1421): the entrypoint moves it into dev's /run/laib
 Environment=WERKSTATT_SITZUNGEN_TOKEN=${SITZUNGEN_TOKEN}
 # the Claude login (laib#1560, #1561): Homes' bearer at the same door for a new login from the phone, and

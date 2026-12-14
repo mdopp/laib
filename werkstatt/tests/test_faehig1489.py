@@ -43,7 +43,11 @@ class Matrix(unittest.TestCase):
     def test_a_promised_capability_has_a_probe_or_is_named_as_unprobed(self):
         # minimum denominator: a yes nobody measures is not a promise the check holds
         ohne = {("besitzer-fragen", "dev"), ("sitzungen", "dev"), ("haushalt", "dev"), ("eskalieren", "dev"),
-                ("direkt-aendern", "dev"), ("geheimnisse", "dev"), ("familiendaten", "dev")}
+                ("direkt-aendern", "dev"), ("geheimnisse", "dev"), ("familiendaten", "dev"),
+                # laib#1577: the login needs the test account the owner creates with a card (until then look --login
+                # says „nicht angesehen“); filing a game every hour would fill the Spielhalle: both are measured by
+                # their tests (test_spiel1577) and on the card that uses them
+                *((f, s) for f in ("anmelden-ansehen", "spiel-ablegen") for s in ("dev", "qwen", "claude"))}
         for fid, _t, spuren, _tor, _wie, probes in faehig.FAEHIGKEITEN:
             for s, v in spuren.items():
                 if v == "ja" and (fid, s) not in ohne:
@@ -114,6 +118,7 @@ esac""")
         self.fake("git", 'printf "abc\\tHEAD\\n"')
         self.fake("gh", "echo 'Logged in to github.com account w'")
         self.fake("laib-app", 'case "$1" in look) curl -s "$2" | grep -o "<title>[^<]*" | sed "s/<title>/     title \'/; s/$/\'/" ;; '
+                              'spieltest) echo "ok   Spieltest: Der Knopf zählt" ;; '
                               '*) echo "<svg/>" > "$3" ;; esac')
         (self.bin / "werkstatt-fertig").symlink_to(HERE / "fertig.py")
         self.fake("werkstatt-faehig", "exit 0")

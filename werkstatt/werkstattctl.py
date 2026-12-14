@@ -52,6 +52,16 @@ local models (owner 2026-12-05), which changes nothing on the box.
       leiter:a[>b] (--leiter [b]): thinking off, a check and a rework at maximal.
       plan: the tests queued on the page Modelltest, one after the other; sofort: its „Jetzt starten“, at once.
       The skill modell-pruefen walks a new model through it.
+  werkstatt spiel ablegen <ordner> --titel <Name> [--wunsch "<Satz des Besitzers>"] [--modell <wer>] [--html F]
+      a game the owner wished for („Bau mir ein Spiel …“, laib#1577 Q4) into the
+      Spielhalle's „Gewünscht“ (laib-apps' spielhalle, apps.<domain>/spielhalle/,
+      the family, at home): first its own play test (laib-app spieltest
+      <ordner>: <ordner>/spieltest.json, as the user who runs this; a red or
+      missing one sends nothing), then the page (F, index.html; at most 2 MiB,
+      one file, nothing from the network: the Spielhalle plays it in a sandbox
+      without network) POST /api/spiel with the app's key. Filing the same
+      title again replaces it. A worker (no key) files through dev's proxy;
+      the page is not run there. Prints the game's address in the Spielhalle.
   werkstatt suche <frage> [--sprache de] [--json]
       the web through the box's own SearXNG (Frage's /searxng, laib#1400,
       WERKSTATT_SUCHE_URL): up to ten hits, each title, address and 300
@@ -109,7 +119,13 @@ PROXY = {"entitaeten": {"domain": (str, 200), "suche": (str, 200)}, "tags": {}, 
          "messen_neu": {"an": (str, 64), "art": (str, 16), "ziel": (str, 1000), "port": (int, 0), "tls": (bool, 0),
                         "kopf": (bool, 0), "sekunden": (int, 0)},
          "messen_lesen": {"id": (str, 64), "warten": (int, 0)},
-         "bereit": {"dienst": (str, 16)}}
+         "bereit": {"dienst": (str, 16)},
+         # a page behind the login as the test account (laib#1577 Q1): dev looks, the password stays dev's; no play
+         # test here — what a worker wrote never runs as dev
+         "ansehen": {"url": (str, 2000), "groesse": (str, 12), "rahmen": (str, 200), "voll": (bool, 0)},
+         # a wished game into the Spielhalle (laib#1577 Q4): sent, never run here; the Spielhalle sandboxes it
+         "spiel_ablegen": {"aufgabe": (str, 40), "titel": (str, 80), "wunsch": (str, 300), "modell": (str, 80),
+                           "html": (str, 2 << 20)}}
 EINSTELLUNG = {"sprich": ("--sprache",), "freigeben": ("--ids",), "verbergen": ("--ids",), "umbenennen": ("--name",), "alias": ("--aliase",), "bereich": ("--bereich",)}
 PROXY_SOCKET = os.environ.get("WERKSTATT_PROXY") or "/run/werkstatt-proxy/dienste.sock"
 NUR_DIESE = "Über die Werkstatt erreichst du nur: " + ", ".join(PROXY) + "."
@@ -393,6 +409,12 @@ def proxy_pruefen(job) -> tuple[str, dict]:
         raise ValueError("messen_lesen: die Kennung einer Messung, warten 0 bis 60 Sekunden.")
     if job["tool"] == "bereit" and args.get("dienst") not in ("messen", "automat"):
         raise ValueError("bereit: messen oder automat.")
+    if job["tool"] == "ansehen" and (not re.fullmatch(r"https://[^\s]+", args.get("url", "")) or
+                                     not re.fullmatch(r"phone|fold|wide|\d{2,5}x\d{2,5}", args.get("groesse", "phone")) or
+                                     not re.fullmatch(r"[#.\w-]{0,200}", args.get("rahmen", ""))):
+        raise ValueError("ansehen: eine https-Adresse der Box, groesse phone, fold, wide oder BxH, rahmen ein CSS-Name wie #spiel.")
+    if job["tool"] == "spiel_ablegen":
+        spiel_pruefen(args)
     return job["tool"], args
 
 
@@ -431,13 +453,17 @@ class _Proxy(socketserver.BaseRequestHandler):
     def handle(self):
         tool = ""
         try:
-            job = json.loads(_alles(self.request, 64 << 10))
+            job = json.loads(_alles(self.request, 3 << 20))   # a wished game's page is up to 2 MiB
             tool = str(job.get("tool") or "") if isinstance(job, dict) else ""
             tool, args = proxy_pruefen(job)
             if tool == "bereit":
                 w = dienst(args["dienst"], f"Die Werkstatt hat keinen Schlüssel für {args['dienst']}.")
                 ok, warum = bereit(w, args["dienst"])
                 antwort = {"code": 200, "antwort": {"bereit": ok, "warum": warum}}
+            elif tool == "ansehen":
+                antwort = {"code": 200, "antwort": ansehen(args)}
+            elif tool == "spiel_ablegen":
+                antwort = {"code": 200, "antwort": spiel_senden(dienst("spielhalle", SPIELHALLE_FEHLT), args)}
             elif tool.startswith("messen_"):
                 w = dienst("messen", MESSEN_FEHLT)
                 antwort = dict(zip(("code", "antwort"), messen_rufen(w, tool, dict(args, von=VON_ARBEITER) if tool == "messen_neu" else args,
@@ -447,7 +473,7 @@ class _Proxy(socketserver.BaseRequestHandler):
                 code, r = automat_rufen(url, token, tool, args)
                 antwort = {"code": code, "antwort": r}
         except (ValueError, Refused) as e:   # a refusal in the shape the asking command reads, so the worker reads one sentence
-            antwort = ({"code": 400, "antwort": {"grund": str(e)}} if tool.startswith("messen_") or tool == "bereit" else
+            antwort = ({"code": 400, "antwort": {"grund": str(e)}} if tool.startswith("messen_") or tool in ("bereit", "ansehen", "spiel_ablegen") else
                        {"code": 200, "antwort": {"result": {"content": [{"type": "text", "text": str(e)}], "isError": True}}})
         except Exception as e:   # every failure is an answer, never a dropped connection
             antwort = {"code": 502, "antwort": {"fehler": f"{type(e).__name__}: {e}"}}
@@ -455,6 +481,123 @@ class _Proxy(socketserver.BaseRequestHandler):
             self.request.sendall(json.dumps(antwort).encode())
         except OSError:
             pass
+
+
+# --- a page behind the login, a wished game (laib#1577) -------------------------------------------
+
+def ansehen(args: dict, run=None) -> dict:
+    """dev's look at a page as the test account, for a worker: laib-app look --login (its rule: family pages only),
+    its lines and its picture; {"grund"} when it cannot"""
+    import base64, subprocess, tempfile
+    run = run or subprocess.run
+    g = args.get("groesse") or "phone"
+    with tempfile.TemporaryDirectory(prefix="ansehen-") as d:
+        bild = os.path.join(d, "bild.png")
+        argv = ["laib-app", "look", args["url"], "--login", "--out", bild,
+                *({"phone": ["--phone"], "fold": ["--fold"], "wide": []}.get(g) or ["--size", g]),
+                *(["--rahmen", args["rahmen"]] if args.get("rahmen") else []), *(["--full"] if args.get("voll") else [])]
+        try:
+            p = run(argv, capture_output=True, text=True, timeout=300)
+        except (OSError, subprocess.SubprocessError) as e:
+            return {"grund": f"Die Werkstatt konnte die Seite nicht ansehen ({e})."}
+        out = {"code": p.returncode, "text": (p.stdout + ("\n" + p.stderr.strip() if p.stderr.strip() else ""))[-8000:], "bild": bild}
+        if os.path.isfile(bild) and os.path.getsize(bild) <= 3 << 20:
+            with open(bild, "rb") as f:
+                out["png"] = base64.b64encode(f.read()).decode()
+        return out
+
+
+SPIELHALLE_FEHLT = "In dieser Werkstatt ist keine Spielhalle eingerichtet (WERKSTATT_SPIELHALLE_TOKEN fehlt): nichts abgelegt."
+TITEL = re.compile(r"^[^<>`{}\x00-\x1f\x7f]{1,80}$")
+
+
+def aufgabe_aus(titel: str) -> str:
+    """the game's name in the Spielhalle's id: lower case, a-z 0-9 _, umlauts spelled out"""
+    t = titel.lower()
+    for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        t = t.replace(a, b)
+    return re.sub(r"_+", "_", re.sub(r"[^a-z0-9]+", "_", t)).strip("_")[:40] or "spiel"
+
+
+def spiel_pruefen(a: dict) -> None:
+    """a wished game as the Spielhalle takes it (laib-apps' contract), or ValueError in one sentence"""
+    if not TITEL.match(a.get("titel", "")):
+        raise ValueError("Der Titel ist schlichter Text, 1 bis 80 Zeichen, ohne < > ` { }.")
+    if a.get("wunsch") and not re.fullmatch(r"[^<>`{}\x00-\x1f\x7f]{1,300}", a["wunsch"]):
+        raise ValueError("Der Wunsch ist schlichter Text, höchstens 300 Zeichen, ohne < > ` { }.")
+    if not re.fullmatch(r"[a-z0-9_]{1,40}", a.get("aufgabe", "")):
+        raise ValueError("aufgabe: 1 bis 40 Zeichen a-z, 0-9, _.")
+    if not a.get("html", "").strip() or len(a["html"].encode()) > 2 << 20:
+        raise ValueError("Die Seite fehlt oder ist größer als 2 MiB.")
+    if a.get("modell") and not TITEL.match(a["modell"]):
+        raise ValueError("modell: schlichter Text, höchstens 80 Zeichen.")
+
+
+def spiel_senden(w, a: dict, jetzt=None) -> dict:
+    """POST /api/spiel: {"ok", "id", "schluessel"} or {"grund"}"""
+    import hashlib
+    url, token = w
+    sid = f"wunsch/wunsch-{a['aufgabe']}-1"
+    body = {"id": sid, "suite": "wunsch", "aufgabe": a["aufgabe"], "titel": a["titel"], "modell": a.get("modell") or "werkstatt",
+            "label": a.get("modell") or "die Werkstatt", "datum": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(jetzt)),
+            "punkte": None, "html": a["html"], **({"wunsch": a["wunsch"]} if a.get("wunsch") else {})}
+    req = urllib.request.Request(url + "/api/spiel", data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "Authorization": "Bearer " + token})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            code = r.status
+    except urllib.error.HTTPError as e:
+        return {"grund": f"Die Spielhalle nimmt das Spiel nicht (HTTP {e.code}): {e.read()[:200].decode(errors='replace').strip()}"}
+    except OSError as e:
+        return {"grund": f"Die Spielhalle antwortet nicht ({e})."}
+    if code not in (200, 201, 204):
+        return {"grund": f"Die Spielhalle antwortet mit HTTP {code}."}
+    return {"ok": True, "id": sid, "schluessel": hashlib.sha256(sid.encode()).hexdigest()[:16]}
+
+
+def spiel(args: list[str], run=None) -> int:
+    """werkstatt spiel ablegen <ordner> --titel T [--wunsch S] [--modell M] [--html F]"""
+    import subprocess
+    run = run or subprocess.run
+    usage = "usage: werkstatt spiel ablegen <ordner> --titel <Name> [--wunsch \"<Satz>\"] [--modell <wer>] [--html <datei>]"
+    if not args or args[0] != "ablegen" or len(args) < 2:
+        raise SystemExit(usage)
+    ordner, rest, o = args[1], args[2:], {}
+    while rest:
+        k = rest.pop(0)
+        if k not in ("--titel", "--wunsch", "--modell", "--html") or not rest:
+            raise SystemExit(usage)
+        o[k[2:]] = rest.pop(0)
+    html = os.path.join(ordner, o.get("html") or "index.html")
+    if "titel" not in o or not os.path.isfile(html):
+        raise SystemExit(usage + f"\n(keine Seite {html})" if "titel" in o else usage)
+    # its own play test first, as the user who runs this: a red or missing one sends nothing (the journey „Spiel bauen“)
+    p = run(["laib-app", "spieltest", ordner, "--html", o.get("html") or "index.html"], capture_output=True, text=True, timeout=400)
+    sys.stdout.write(p.stdout)
+    if p.returncode != 0:
+        print("Nicht abgelegt: " + ("der Spieltest ist rot." if p.returncode == 8 else
+                                    "ohne Spieltest (spieltest.json neben der Seite) kommt kein Spiel in die Spielhalle." if p.returncode == 9
+                                    else f"der Spieltest lief nicht (Exit {p.returncode})."))
+        sys.stderr.write(p.stderr[-2000:])
+        return 1
+    with open(html, encoding="utf-8", errors="replace") as f:
+        a = {"aufgabe": aufgabe_aus(o["titel"]), "titel": o["titel"], "html": f.read(),
+             **({"wunsch": o["wunsch"]} if o.get("wunsch") else {}), **({"modell": o["modell"]} if o.get("modell") else {})}
+    try:
+        spiel_pruefen(a)
+    except ValueError as e:
+        raise Refused(str(e))
+    w = weg("spielhalle", SPIELHALLE_FEHLT)
+    if w is None:
+        code, r = ueber_proxy("spiel_ablegen", a)
+    else:
+        code, r = 200, spiel_senden(w, a)
+    if code != 200 or not r.get("ok"):
+        print("Nicht abgelegt: " + str(r.get("grund") or r.get("fehler") or f"HTTP {code}"))
+        return 1
+    print(f"In der Spielhalle unter „Gewünscht“: {o['titel']} (spielhalle/spiel/{r['schluessel']}/). "
+          f"Ansehen: laib-app look https://apps.<domain>/spielhalle/spiel/{r['schluessel']}/ --phone --login --rahmen '#spiel'")
+    return 0
 
 
 def dienste_proxy(args: list[str], bereit=None) -> int:
@@ -568,7 +711,8 @@ def modelltest(args: list[str]) -> int:
 
 
 def main(argv: list[str]) -> int:
-    cmds = {"messen": messen, "automat": automat, "dienste": dienste, "dienste-proxy": dienste_proxy, "modelltest": modelltest, "suche": suche}
+    cmds = {"messen": messen, "automat": automat, "dienste": dienste, "dienste-proxy": dienste_proxy, "modelltest": modelltest, "suche": suche,
+            "spiel": spiel}
     if not argv or argv[0] not in cmds:
         print(__doc__.split("\n\n", 2)[1])
         return 0 if argv in ([], ["--help"], ["-h"]) else 1

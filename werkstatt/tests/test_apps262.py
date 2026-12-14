@@ -505,7 +505,7 @@ class TheGuide(unittest.TestCase):
     def test_every_command_it_names_exists(self):
         verbs = set(re.findall(r'\{Name: "([a-z-]+)", Tier: "(?:read|propose|apply|destroy)"', (ROOT / "cmd/laib/main.go").read_text()))
         self.assertIn("propose", verbs)
-        subs = {"new", "register", "check", "ship", "look", "mermaid"}
+        subs = {"new", "register", "check", "ship", "look", "mermaid", "spieltest"}
         text = "\n".join(p.read_text() for p in (HERE / "guide").glob("*.md"))
         text += (HERE / "scaffold/repo/AGENTS.md").read_text()
         for verb in re.findall(r"`laib ([a-z-]+)", text):

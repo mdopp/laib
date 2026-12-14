@@ -53,6 +53,11 @@ def p(cmd, muss=None, nicht=None, scheitert=False):
 
 LAIB_RUN = '"${WERKSTATT_LAIB_RUN:-/run/laib}"'   # dev's tmpfs: the werkstatt hand, the keys of messen and automat
 LAIB_LISTE = "laib 2>&1"   # the verbs this token may call, one per line (laibctl)
+# a page played, not only loaded (laib#1577): a button that counts, its play test in the Werkstatt's browser
+SPIEL = ("d=$(mktemp -d) && trap 'rm -rf \"$d\"' EXIT && printf '<title>probe</title><button id=b "
+         "onclick=\"window.spielstand=(window.spielstand||0)+1\">+</button>' > $d/index.html && "
+         "printf '{\"schritte\": [{\"tippe\": \"#b\"}, {\"pruefe\": \"window.spielstand === 1\", \"satz\": "
+         "\"Der Knopf zählt\"}]}' > $d/spieltest.json && laib-app spieltest $d --out $d/b.png")
 # a page in the Werkstatt's browser, served here: what the lane sees of a page it built (laib#1566 §2)
 BLICK = ("d=$(mktemp -d) && port=$(python3 -c 'import socket; s=socket.socket(); s.bind((\"127.0.0.1\", 0)); "
          "print(s.getsockname()[1])') && printf '<title>probe</title><p>ok</p>' > $d/index.html && "
@@ -156,6 +161,28 @@ FAEHIGKEITEN = [
      "den Namen auflöst; was ein Telefon von außen sieht: `werkstatt messen <person> http <adresse>`; Skill "
      "a-page-is-not-done-until-you-looked",
      {s: [p(BLICK, muss=r"title 'probe'")] for s in SPUREN}),
+    ("spieltest", "Ein Spiel oder eine Seite spielen lassen, nicht nur laden: ihr eigener Spieltest",
+     {"dev": "ja", "qwen": "ja", "claude": "ja"},
+     "nur lesen: der Browser der Werkstatt spielt die eigene Kopie im Ordner der Karte, als der, der sie gebaut hat; "
+     "`laib-app ship` legt ohne grünen Spieltest weder Pull Request noch Karte an (laib#1577)",
+     "`spieltest.json` neben die Seite (/opt/werkstatt/guide/apps.md „Spieltest“), dann `laib-app spieltest <ordner>`; "
+     "`laib-app ship` spielt ihn in der Vorschau mit",
+     {s: [p(SPIEL, muss=r"(?m)^ok\s+Spieltest: Der Knopf zählt")] for s in SPUREN}),
+    ("anmelden-ansehen", "Eine Seite hinter der Anmeldung ansehen: Homes und die Seiten der Familie, als Prüfkonto",
+     {"dev": "ja", "qwen": "ja", "claude": "ja"},
+     "nur lesen, nur die Seiten der Familie hinter der einfachen Anmeldung, als das Prüfkonto `pruefer` ohne eigene Daten; "
+     "sein Passwort bleibt bei dev, ein Arbeiter fragt dev's Vermittler und bekommt das Bild; das Konto legt der Besitzer "
+     "mit einer Karte an (laib#1577)",
+     "`laib-app look https://www.<domain>/ --phone --login`; ein Spiel in der Spielhalle: `--rahmen '#spiel'`; ohne das "
+     "Konto sagt es „nicht angesehen“, nie „fertig“",
+     {}),
+    ("spiel-ablegen", "Ein Spiel, das der Besitzer sich gewünscht hat, in die Spielhalle stellen",
+     {"dev": "ja", "qwen": "ja", "claude": "ja"},
+     "die Spielhalle spielt es abgeschirmt, ohne Netz, nur für die Familie zu Hause; nur mit grünem eigenen Spieltest; "
+     "ein Arbeiter legt es über dev's Vermittler ab, die Seite läuft dort nicht (laib#1577)",
+     "`werkstatt spiel ablegen <ordner> --titel <Name> --wunsch \"<sein Satz>\"`; die Reise „Spiel bauen“ in "
+     "/opt/werkstatt/guide/apps.md",
+     {}),
     ("bis-fertig", "Weitermachen, bis „Fertig, wenn …“ gemessen ist, und unterwegs den Stand auf der Karte sagen",
      {"dev": "ja", "qwen": "ja", "claude": "ja"},
      "keins nötig: die Prüfung liegt im Ordner der Karte; solange sie rot ist, nimmt die Werkstatt kein „fertig“ an, und "
@@ -275,11 +302,13 @@ VERBEN = {
 }
 # the Werkstatt's own commands, per lane; a no names its capability. Probed: a yes is on the lane's PATH.
 WERKZEUGE = [
-    ("werkstatt messen, automat, dienste, suche", "werkstatt", {"dev": JA, "qwen": JA, "claude": JA}, "messen, automation, websuche"),
+    ("werkstatt messen, automat, dienste, suche, spiel", "werkstatt", {"dev": JA, "qwen": JA, "claude": JA},
+     "messen, automation, websuche, spiel-ablegen"),
     ("werkstatt-wissen", "werkstatt-wissen", {"dev": JA, "qwen": JA, "claude": JA}, "wissen"),
     ("werkstatt-faehig", "werkstatt-faehig", {"dev": JA, "qwen": JA, "claude": JA}, "paritaet"),
     ("werkstatt-fertig", "werkstatt-fertig", {"dev": JA, "qwen": JA, "claude": JA}, "bis-fertig, selbst-ansehen"),
-    ("laib-app new, ship, check, look, mermaid", "laib-app", {"dev": JA, "qwen": JA, "claude": JA}, "app-bauen, browser"),
+    ("laib-app new, ship, check, look, spieltest, mermaid", "laib-app", {"dev": JA, "qwen": JA, "claude": JA},
+     "app-bauen, browser, spieltest, anmelden-ansehen"),
     ("git, gh", "gh", {"dev": JA, "qwen": JA, "claude": JA}, "github-lesen, github-vorschlagen"),
     ("werkstatt modelltest", "", {"dev": JA, "qwen": "nein", "claude": "nein"}, "modelltest"),
     ("werkstatt-sitzungen zeigen, neu; tmux", "", {"dev": JA, "qwen": "nein", "claude": "nein"}, "sitzungen"),
@@ -428,7 +457,10 @@ KURZ = {"box-lesen": "die Box lesen", "netzplan": "den Netzplan", "vorschlagen":
         "browser": "Seiten im Browser ansehen (Bild, Konsole)", "bis-fertig": "weitermachen, bis die Prüfung grün ist",
         "selbst-ansehen": "die eigenen Prüfungen, die eigene Spur und das Tagebuch lesen",
         "paritaet": "dasselbe Werkzeug wie die Sitzung des Besitzers, außer den entschiedenen Lücken",
-        "ha-schalten": "Geräte direkt schalten (nur über eine Automation mit seinem Code)"}
+        "ha-schalten": "Geräte direkt schalten (nur über eine Automation mit seinem Code)",
+        "spieltest": "Spiele und Seiten mit ihrem eigenen Spieltest spielen lassen",
+        "anmelden-ansehen": "Seiten der Familie hinter der Anmeldung ansehen (als Prüfkonto)",
+        "spiel-ablegen": "gewünschte Spiele in die Spielhalle stellen (mit grünem Spieltest)"}
 
 
 def kurz(spur: str) -> str:

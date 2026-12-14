@@ -151,6 +151,41 @@ You cannot build or run the image here (no podman). That is on purpose:
 the image the box runs is the one CI built from the merged commit. A site
 has no image: open its `index.html` here, on a phone-sized window.
 
+### The play test: „it loads“ is not „it plays“ (laib#1577)
+
+A page that is played or used (a game, a quiz, a form that counts) carries
+its own play test, `spieltest.json` beside its `index.html`: the steps a
+person takes and what must then be true. `laib-app spieltest <folder>`
+plays it on a phone in the Werkstatt's browser; `laib-app ship` plays it in
+the preview, and a red one lays no pull request and no card.
+
+```json
+{"schritte": [
+  {"tippe": "#start"},
+  {"pruefe": "document.querySelector('#punkte').textContent === '0'", "satz": "Das Spiel beginnt bei 0 Punkten"},
+  {"druecke": "ArrowLeft", "mal": 3},
+  {"halte": "ArrowUp", "ms": 400},
+  {"warte": 500},
+  {"pruefe": "window.spiel.x < 100", "satz": "Die Figur ist nach links gegangen", "bis": 3000},
+  {"ereignis": "treffer", "satz": "Ein Treffer zählt"}
+]}
+```
+
+- Actions: `tippe` (a CSS selector, or `[x, y]` on the screen), `druecke`
+  (a key, `mal` times, at most 200), `halte` (a key held `ms`), `warte` (ms,
+  at most 20 s). A target that is not there is the test's red, not a crash.
+- Checks (at least one): `pruefe`, a JavaScript expression that must become
+  truthy in the page within `bis` ms (default 3000, at most 30000);
+  `ereignis`, an event the game logged since the actions before it, in the
+  model test's convention: `console.debug('[spiel]', JSON.stringify({t:
+  Date.now(), ereignis: 'treffer'}))`. A game that logs its events is
+  easier to test and to debug (skill `these-log-auswertung`).
+- Each check is one line (`ok   Spieltest: <satz>` or `FAIL …` with the
+  reason); exit 0 every check held and no script error, 8 one did not, 9
+  could not play. Write `satz` so the owner understands it.
+- Test what makes it a game: a start, a move, a point, an end. A test that
+  only checks the title is no play test.
+
 ## 4. Ship: one command, one card, one tap (laib#1332, #1336)
 
 ```
@@ -161,8 +196,9 @@ laib-app ship <name> "<why, one German sentence for the owner>"          # --pub
 `laib-app ship` does the mechanics in order and stops at the first red:
 
 1. **The preview** (a site): its folder served here on loopback, looked at
-   on a phone viewport; a script error, a non-200 or no title stops it —
-   no pull request, no card. An app has its preview after the install.
+   on a phone viewport, its `spieltest.json` played when it has one; a
+   script error, a non-200, no title or a red play test stops it — no pull
+   request, no card. An app has its preview after the install.
 2. **The pull request**: the branch pushed, the PR opened (or the open one
    reused). An app waits for the PR's checks: `apps.yml` builds its image
    at the PR's head, `ghcr.io/<owner>/<name>:<head>`, which the card names.
@@ -263,9 +299,17 @@ laib-app check <name>.<domain>            # an app on a name of its own
   it must answer 200 without one.
 
 Then look at it as a person will: `laib-app look https://apps.<domain>/<name>/
---phone` (and `--fold`); behind the login that is Authelia's page, the app
-itself you looked at locally before the PR (skill
-`a-page-is-not-done-until-you-looked`).
+--phone --login` (and `--fold`). `--login` signs in as the Werkstatt's test
+account `pruefer` (laib#1577): a member of the family without data of its
+own, only for this. It works only on the family's pages behind the plain
+login (Homes, `apps.<domain>/<name>/`), never on an admin's page or one
+with a second factor; there, and without the account, look shows Authelia's
+page and says so: the app itself you looked at locally before the PR (skill
+`a-page-is-not-done-until-you-looked`). A worker has no password: the same
+command asks dev's proxy, which looks and hands back the lines and the
+picture (no `--spieltest` there: what a worker wrote never runs as dev).
+Without the account, look says so; the owner creates it with one card
+(`laib propose --set services/auth/values.yml:PRUEFER=an`), never you.
 
 Only now tell the owner it is done: „<Name> läuft unter
 https://apps.<domain>/<name>/, anmelden mit dem Familien-Login.“ (or
@@ -292,6 +336,35 @@ https://apps.<domain>/<name>/, anmelden mit dem Familien-Login.“ (or
   shows that line, the diff the page. Nothing to build.
 - **Public from outside:** `exposure: public` is a template change the
   owner decides; it also needs the house's port 443 to reach the box.
+
+## The journey „Spiel bauen“ (laib#1577)
+
+The owner says „Bau mir ein Spiel …“: the game goes into the Spielhalle
+(laib-apps' `spielhalle`, `apps.<domain>/spielhalle/`, the family at home),
+in its own section „Gewünscht“ beside the model test's games. No PR, no
+card: the Spielhalle plays every game in a sandbox without network.
+
+1. **The wish.** His sentence, as he said it, is the game's `--wunsch`. One
+   question only on a real choice (who plays: a child, everyone; touch or
+   keys).
+2. **Build** one HTML file in the card's folder (`<folder>/index.html`,
+   at most 2 MiB, everything inline: no request leaves the sandbox), on a
+   phone first: touch, the screen's width. It logs its events
+   (`console.debug('[spiel]', …)`).
+3. **Its own play test**, `spieltest.json` beside it (above): the start, a
+   move, a point, the end. `laib-app spieltest <folder>` until it is green.
+4. **Look** at the picture `laib-app spieltest` wrote, the first screen as
+   a child sees it.
+5. **Into the Spielhalle:** `werkstatt spiel ablegen <folder> --titel
+   "<Name>" --wunsch "<his sentence>" --modell "<who built it>"`. It plays
+   the test once more and sends nothing on red; it prints the game's
+   address. The same title again replaces the game.
+6. **Measured where it lives:** `laib-app look
+   https://apps.<domain>/spielhalle/spiel/<key>/ --phone --login --rahmen
+   '#spiel'` (with `--spieltest <folder>/spieltest.json` in the owner's
+   session: the test played in the Spielhalle's frame). Then tell him in
+   one German sentence where it is: „Dein Spiel <Name> steht in der
+   Spielhalle unter „Gewünscht“: https://apps.<domain>/spielhalle/“.
 
 ## When it goes wrong
 

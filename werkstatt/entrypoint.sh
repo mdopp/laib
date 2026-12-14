@@ -100,8 +100,9 @@ fi
 # werkstatt messen and werkstatt automat (laib#1359, #1358): Homes' /intern/messen and the Bote's
 # Automat with this container's own keys, never through Laib; a 0600 file in this tmpfs, never on argv
 # or in the sessions' environment. Empty without Homes or the Bote: the command says so. modelltest: the
-# page of werkstatt modelltest (laib-apps' app, its own port), where each run goes; empty without it.
-python3 -c 'import json, os, sys; e = os.environ; json.dump({n: {"url": e.get("WERKSTATT_%s_URL" % n.upper(), ""), "token": e.get("WERKSTATT_%s_TOKEN" % n.upper(), "")} for n in ("messen", "automat", "modelltest", "spielhalle")}, sys.stdout)' > /run/laib/dienste.json
+# page of werkstatt modelltest (laib-apps' app, its own port), where each run goes; empty without it. pruefer: the
+# test account's password (laib#1577), which laib-app look --login signs in with; dev's alone, as every key here.
+python3 -c 'import json, os, sys; e = os.environ; json.dump({n: {"url": e.get("WERKSTATT_%s_URL" % n.upper(), ""), "token": e.get("WERKSTATT_%s_TOKEN" % n.upper(), "")} for n in ("messen", "automat", "modelltest", "spielhalle", "pruefer")}, sys.stdout)' > /run/laib/dienste.json
 chmod 600 /run/laib/dienste.json && chown dev:dev /run/laib/dienste.json
 if [ -n "${WERKSTATT_GIT_TOKEN:-}" ]; then
   printf 'https://x-access-token:%s@github.com\n' "$WERKSTATT_GIT_TOKEN" > /run/laib/git-credentials
