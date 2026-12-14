@@ -48,7 +48,12 @@ func TestSkillListIsHomesContract(t *testing.T) {
 	asked := 0
 	real := mcp.Runs
 	t.Cleanup(func() { mcp.Runs = real })
-	ran := time.Date(2026, 12, 5, 10, 0, 3, 0, time.UTC)
+	// its last Saturday run before now: a fixed date went overdue a week later, and the next run was now (2026-12-14)
+	now := time.Now()
+	ran := time.Date(now.Year(), now.Month(), now.Day(), 10, 0, 3, 0, time.Local).AddDate(0, 0, -((int(now.Weekday()) + 1) % 7))
+	if ran.After(now) {
+		ran = ran.AddDate(0, 0, -7)
+	}
 	mcp.Runs = func() map[string]skill.Run {
 		asked++
 		return map[string]skill.Run{"aktualisierung": {At: ran, Result: "green"}}
