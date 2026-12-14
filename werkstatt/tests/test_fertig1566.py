@@ -3,7 +3,7 @@
 werkstatt-fertig (fertig.py) runs the card's check and keeps its log; laib-kontext's gate (brett_kontext.tor) holds
 the lane qwen's kanban_complete against it; the arbeiter turns each new check into a „Zwischenstand“ on the card;
 the Claude lane's runner resumes Claude while the check is red. Each against fakes: a temp folder with a real
-pruefe.py, the board as SQLite, the fake hermes and claude of test_claudelane.py. Ablauf L-170."""
+pruefe.py, the board as SQLite, the fake hermes and claude of test_claudelane.py. Ablauf L-180."""
 import importlib.util, json, os, sqlite3, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 
@@ -197,7 +197,7 @@ class Board(Ordner):
                     "HERMES_KANBAN_RUN_ID": "7"}
 
     def test_kanban_complete_with_a_red_check_does_not_end_the_card(self):
-        # Ablauf L-170
+        # Ablauf L-180
         self.pruefe(1)
         out = kontext.tor("kanban_complete", {"summary": "Fertig."}, self.env)
         self.assertEqual(out["action"], "block")
@@ -305,7 +305,7 @@ class ClaudeSpur(tc.Board):
         return ws
 
     def test_claude_goes_on_until_the_check_is_green_and_the_card_says_where_it_stands(self):
-        # Ablauf L-170
+        # Ablauf L-180
         self.ws()
         self.card(body=BRIEF)
         self.say({"ergebnis": "fertig", "text": "Die Seite ist fertig.", "schreibt": {"punkte.txt": "1"}},
