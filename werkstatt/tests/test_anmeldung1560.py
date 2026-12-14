@@ -154,7 +154,7 @@ class Ende(unittest.TestCase):
         self.assertEqual(self.a.warnen(self.now), "")
 
     def test_stand_writes_it_and_never_a_token(self):
-        # Ablauf L-170
+        # Ablauf L-172
         ws, status = self.home / "ws", self.home / "status"
         ws.mkdir()
         status.mkdir()
@@ -257,7 +257,7 @@ class VomHandy(unittest.TestCase):
         self.assertEqual(self.call("GET", "/anmeldung/code")[0], 405)
 
     def test_the_owner_logs_the_werkstatt_in_again_from_his_phone(self):
-        # Ablauf L-171
+        # Ablauf L-173
         code, z = self.call("GET", "/anmeldung")
         self.assertEqual(code, 200)
         self.assertEqual((z["abgelaufen"], z["angemeldet"], z["wartet"]), (True, False, False))

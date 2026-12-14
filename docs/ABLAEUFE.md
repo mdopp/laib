@@ -597,12 +597,12 @@ Dann antwortet der Bote ohne Sprachmodell, ob die Sitzung erreichbar ist, und we
 Und „Werkstatt-Sitzung homes neu“ startet genau diese eine Sitzung neu, ihr Gespräch geht weiter; der Bote sagt, wenn sie wieder in der Claude-App erreichbar ist, oder nach einer Minute, dass sie noch verbindet und wie man nachfragt.
 Und wer kein Admin ist, bekommt einen Satz und nichts geschieht; der Bote fragt dafür die Werkstatt mit ihrem eigenen Schlüssel, nicht Laib, und tippt nie etwas in ein Fenster.
 
-### L-170 Bevor die Claude-Anmeldung der Werkstatt abläuft, weiß der Owner es
+### L-172 Bevor die Claude-Anmeldung der Werkstatt abläuft, weiß der Owner es
 Wenn die Anmeldung der Werkstatt bei Claude in weniger als drei Tagen abläuft,
 Dann bekommt der Owner auf Signal eine Nachricht mit Tag und Uhrzeit und dem Weg, sie in Homes vom Handy aus zu erneuern, und `laib status werkstatt` zeigt es gelb; einen Tag vorher kommt eine zweite Nachricht, sonst keine.
 Und ist sie abgelaufen, ist die Werkstatt rot mit „Claude-Anmeldung abgelaufen“ statt „Remote Control nicht verbunden“, und niemand bietet einen Neustart an, weil der nicht anmeldet.
 
-### L-171 Der Owner meldet die Werkstatt vom Handy aus neu bei Claude an
+### L-173 Der Owner meldet die Werkstatt vom Handy aus neu bei Claude an
 Wenn ein Admin in Homes unter Box „Claude neu anmelden“ tippt,
 Dann zeigt Homes ihm den Anmelde-Link von Claude; er meldet sich dort an und tippt den Code, den Claude zeigt, in Homes ein.
 Und die Werkstatt ist wieder angemeldet, ihre Sitzungen starten neu und sind nach ein, zwei Minuten in der Claude-App; Homes zeigt, wann sie wieder erreichbar sind.
