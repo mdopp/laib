@@ -79,14 +79,9 @@ class Probe(unittest.TestCase):
         self.assertFalse(faehig.probe_laufen(faehig.p("sleep 5"), timeout=0.5)[0])
 
 
-LAIB_ARBEITER = """status     one line per service
-diag       findings
-net        names
-inbox      open proposals
-template   lint
-propose    commit the edit
-repair     a diag finding's repair
-"""
+LAIB_ARBEITER = "".join(f"{v:<10} what it does\n" for v in (
+    "status", "diag", "auslastung", "befunde", "plan", "inspect", "read", "look", "logs", "journal", "context", "state",
+    "planned", "backups", "net", "inbox", "template", "version", "updates", "propose", "repair"))
 
 
 class Lane(unittest.TestCase):
@@ -107,6 +102,7 @@ class Lane(unittest.TestCase):
   status) echo '{{"ready": {{"state": "bereit"}}}}' ;;
   net) echo '{{"names": []}}' ;;
   template) echo 'werkstatt builtin' ;;
+  journal) echo '[]' ;;
   *) exit 3 ;;
 esac""")
         self.fake("werkstatt", """case "$1" in
@@ -117,7 +113,10 @@ esac""")
 esac""")
         self.fake("git", 'printf "abc\\tHEAD\\n"')
         self.fake("gh", "echo 'Logged in to github.com account w'")
-        self.fake("laib-app", 'echo "<svg/>" > "$3"')
+        self.fake("laib-app", 'case "$1" in look) curl -s "$2" | grep -o "<title>[^<]*" | sed "s/<title>/     title \'/; s/$/\'/" ;; '
+                              '*) echo "<svg/>" > "$3" ;; esac')
+        (self.bin / "werkstatt-fertig").symlink_to(HERE / "fertig.py")
+        self.fake("werkstatt-faehig", "exit 0")
         self.fake("werkstatt-wissen", "echo '# Wissen'")
         self.run_laib = self.d / "run-laib"   # dev's tmpfs as the worker sees it: closed
         self.run_laib.mkdir(mode=0o000)
@@ -149,14 +148,14 @@ esac""")
         self.assertGreaterEqual(len(lauf["ergebnisse"]), 15, "the lane's probes ran")
 
     def test_a_verb_taken_from_the_hand_is_red(self):
-        self.laib_list.write_text(LAIB_ARBEITER.replace("repair     a diag finding's repair\n", ""))
+        self.laib_list.write_text(LAIB_ARBEITER.replace("repair     what it does\n", ""))
         code, lauf = self.pruefen()
-        self.assertEqual((code, self.bad(lauf)), (1, {"reparieren"}))
+        self.assertEqual((code, self.bad(lauf)), (1, {"reparieren", "paritaet"}))
 
     def test_a_verb_given_beyond_the_matrix_is_red(self):
         self.laib_list.write_text(LAIB_ARBEITER + "apply      snapshot, write\n")
         _, lauf = self.pruefen()
-        self.assertEqual(self.bad(lauf), {"direkt-aendern"})
+        self.assertEqual(self.bad(lauf), {"direkt-aendern", "paritaet"})
 
     @unittest.skipIf(os.geteuid() == 0, "root reads every file")
     def test_the_owners_hand_readable_is_red(self):
@@ -170,6 +169,56 @@ esac""")
         self.fake("werkstatt", 'case "$1" in automat) echo t ;; dienste) echo "$2: über die Werkstatt, bereit" ;; *) echo "keine Websuche" >&2; exit 3 ;; esac')
         _, lauf = self.pruefen()
         self.assertEqual(self.bad(lauf), {"github-vorschlagen", "websuche"})
+
+
+class Paritaet(unittest.TestCase):
+    """laib#1565: every verb of the owner's sessions' hand decided for the workers, and held"""
+
+    # the hand claude's MCP verbs on the box, 2026-12-14 (the owner's session's tool list)
+    CLAUDE = ("apply approve aufgabe auslastung backup backups befunde calendar context converge diag escalate exec "
+              "ignore inbox inspect journal logs look module net note pause person_invite person_pending person_signal "
+              "plan planned propose read reject repair restart restore resume rollback scan session skill start state "
+              "status stop template updates version wahl wish write zuhause").split()
+
+    def liste(self, verben):
+        return "".join(f"{v:<10} x\n" for v in verben)
+
+    def test_every_verb_of_the_owners_hand_is_decided_with_a_reason(self):
+        # Ablauf L-181
+        with unittest.mock.patch.object(faehig.shutil, "which", lambda c: "/x"):
+            self.assertEqual(faehig.paritaet("dev", self.liste(self.CLAUDE)), [])
+            self.assertEqual(faehig.paritaet("qwen", LAIB_ARBEITER), [])
+            neu = faehig.paritaet("dev", self.liste(self.CLAUDE + ["secret_rotate"]))
+        self.assertEqual(len(neu), 1)
+        self.assertIn("secret_rotate: neues Verb", neu[0])
+        ids = {f[0] for f in faehig.FAEHIGKEITEN}
+        for v, (a, grund) in faehig.VERBEN.items():
+            self.assertIn(a, ("ja", "nein"), v)
+            self.assertTrue(grund in ids or len(grund) > 30, f"{v}: a capability or a reason, not a word")
+
+    def test_the_workers_hand_is_exactly_the_promised_and_the_tools_are_there(self):
+        with unittest.mock.patch.object(faehig.shutil, "which", lambda c: "/x"):
+            self.assertIn("repair: versprochen, aber nicht da", faehig.paritaet("claude", LAIB_ARBEITER.replace("repair", "")))
+            self.assertIn("restart: da, aber nicht versprochen (direkt-aendern)",
+                          faehig.paritaet("qwen", LAIB_ARBEITER + "restart    x\n"))
+            self.assertEqual(faehig.paritaet("qwen", ""), ["laib listet keine Verben (keine Verbindung zu Laib?)"])
+        with unittest.mock.patch.object(faehig.shutil, "which", lambda c: None if c == "werkstatt-fertig" else "/x"):
+            self.assertEqual(faehig.paritaet("qwen", LAIB_ARBEITER), ["werkstatt-fertig: versprochen, aber nicht da"])
+
+    def test_the_gaps_of_1566_are_each_a_tool_or_a_reason(self):
+        spuren = {f[0]: f for f in faehig.FAEHIGKEITEN}
+        for fid in ("browser", "bis-fertig", "selbst-ansehen", "anhang-lesen", "anhang-geben", "websuche", "paritaet"):
+            self.assertEqual((spuren[fid][2]["qwen"], spuren[fid][2]["claude"]), ("ja", "ja"), fid)
+            self.assertTrue(spuren[fid][5].get("qwen"), f"{fid}: measured")
+        self.assertEqual(spuren["ha-schalten"][2], {"dev": "nein", "qwen": "nein", "claude": "nein"})
+        self.assertIn("Frage an den Besitzer", spuren["ha-schalten"][3])
+
+    def test_the_new_probes_go_red_without_their_tool(self):
+        with tempfile.TemporaryDirectory() as d:
+            env = dict(os.environ, PATH=f"{d}:/usr/bin:/bin")
+            for probe in (faehig.FERTIG, faehig.BLICK, faehig.SELBST):
+                r = subprocess.run(["bash", "-c", probe], env=env, capture_output=True, timeout=60)
+                self.assertNotEqual(r.returncode, 0, probe)
 
 
 class Ablegen(unittest.TestCase):
