@@ -1,5 +1,31 @@
 # Changelog
 
+## [2.82.0](https://github.com/mdopp/laib/compare/v2.81.0...v2.82.0) (2026-12-14)
+
+
+### Features
+
+* **automat:** sprich, the voice's dry run — which intent and devices a sentence would hit, nothing switched ([#1578](https://github.com/mdopp/laib/issues/1578)) ([6c9408f](https://github.com/mdopp/laib/commit/6c9408fd404efadc8a9ccdebbf583cdc4d75ae78))
+* **bote:** kurz besprechen, dann los — a clear wish starts without „Los“ ([#1581](https://github.com/mdopp/laib/issues/1581)) ([a902159](https://github.com/mdopp/laib/commit/a9021596a3e437fd7a7bd9eed0c31e997a92f2ac)), closes [#1567](https://github.com/mdopp/laib/issues/1567)
+* **modelltest:** „Jetzt starten“ runs at once under one lock; „Entfernen“ is one llama card ([#1559](https://github.com/mdopp/laib/issues/1559)) ([c3b201a](https://github.com/mdopp/laib/commit/c3b201ad80290578ffcbc25d264948f050972fae))
+* **modelltest:** a game's card gets twice the time and a short loop — the game runs first, then three expectations ([#1556](https://github.com/mdopp/laib/issues/1556)) ([dbb443a](https://github.com/mdopp/laib/commit/dbb443aea1a45f4c5d5686d74260304c94528f87))
+* **werkstatt:** a worker keeps going until „Fertig, wenn“ is measured, with interim reports ([#1570](https://github.com/mdopp/laib/issues/1570)) ([1064979](https://github.com/mdopp/laib/commit/106497952615bc95eea7f60b544313a1ba1a35e0))
+* **werkstatt:** a worker says „erreichbar“ only on laib status werkstatt green ([#1574](https://github.com/mdopp/laib/issues/1574)) ([ce9b03d](https://github.com/mdopp/laib/commit/ce9b03d45b82c16265929c5fabe8598d58ac5c42)), closes [#1563](https://github.com/mdopp/laib/issues/1563)
+* **werkstatt:** after the owner's tap the card checks itself again; done only with proof ([#1577](https://github.com/mdopp/laib/issues/1577)) ([#1579](https://github.com/mdopp/laib/issues/1579)) ([7fe7fee](https://github.com/mdopp/laib/commit/7fe7fee6f7fcd6f95545fed896a659be3a87b6ba))
+* **werkstatt:** parity with the owner's sessions, and every point of [#1566](https://github.com/mdopp/laib/issues/1566) measured ([#1575](https://github.com/mdopp/laib/issues/1575)) ([0c4236a](https://github.com/mdopp/laib/commit/0c4236a82d90ae7ca15d7e05fe52b91dcf7f061c))
+* **werkstatt:** play tests, a test account for pages behind the login, wished games into the Spielhalle ([#1577](https://github.com/mdopp/laib/issues/1577)) ([#1580](https://github.com/mdopp/laib/issues/1580)) ([5a64bf9](https://github.com/mdopp/laib/commit/5a64bf93d5bdc7c9d582c2fbc414c35954391e95))
+* **werkstatt:** the image follows Claude Code, pinned, bumped daily, taken back when it loses Remote Control ([#1572](https://github.com/mdopp/laib/issues/1572)) ([0b4dc94](https://github.com/mdopp/laib/commit/0b4dc940de4cc6c7deda14ce1bef010d0fdc06a4)), closes [#1568](https://github.com/mdopp/laib/issues/1568)
+* **werkstatt:** warn before the Claude login ends, and log in again from the phone ([#1560](https://github.com/mdopp/laib/issues/1560), [#1561](https://github.com/mdopp/laib/issues/1561)) ([#1571](https://github.com/mdopp/laib/issues/1571)) ([64e2228](https://github.com/mdopp/laib/commit/64e22288399faff11e981d00bc66965b25ee0603))
+* **werkstatt:** what the owner gave the workers on [#1565](https://github.com/mdopp/laib/issues/1565), each behind its gate ([#1582](https://github.com/mdopp/laib/issues/1582)) ([d4e6a5c](https://github.com/mdopp/laib/commit/d4e6a5c001f5327eabf2d476512e5e7ce68fe5d7))
+
+
+### Bug Fixes
+
+* **bote:** a question about the world goes to frage first; [unbeantwortet] only after the tools ([#1583](https://github.com/mdopp/laib/issues/1583)) ([c9d26fd](https://github.com/mdopp/laib/commit/c9d26fdd12c7f6e7b8e3d64f0889eb4cd466e6fc))
+* **werkstatt:** Remote Control's latest line decides, a missing login is its own finding, no auto-updater ([#1569](https://github.com/mdopp/laib/issues/1569)) ([2176bd3](https://github.com/mdopp/laib/commit/2176bd3169dc5581572fc4d3d394066871c9ca58))
+* **werkstatt:** three red „fertig“, then the worker asks the owner (rule 6) ([#1576](https://github.com/mdopp/laib/issues/1576)) ([5116cb3](https://github.com/mdopp/laib/commit/5116cb3c85e4720837fbec492a04dd4690041c8c)), closes [#1566](https://github.com/mdopp/laib/issues/1566)
+* **wissen:** the standing card asks exactly while a proposal is open ([#1558](https://github.com/mdopp/laib/issues/1558)) ([d5c5d35](https://github.com/mdopp/laib/commit/d5c5d35ffc7d1f144229e48ac2b16a6bf0f081df))
+
 ## [2.81.0](https://github.com/mdopp/laib/compare/v2.80.0...v2.81.0) (2026-12-11)
 
 
