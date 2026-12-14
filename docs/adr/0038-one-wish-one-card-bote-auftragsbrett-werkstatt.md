@@ -357,6 +357,19 @@ talked through before a worker takes the GPU or leaves the house with it.
   box and the Werkstatt as subjects besides the house's devices, and asks
   at most one round. In the app, a line that is only „Stopp“ on a card at
   work is „Anhalten“ (#1567).
+- **Kurz besprechen, dann los** (#1567, the owner's choice of 2026-12-14
+  on a choice card, over „Sofort loslegen“ and „So lassen“). The
+  Besprechung stays, short, and „Los“ is no longer needed: the card goes
+  to work by itself as soon as the household model judges it clear (what
+  the Werkstatt is to do and how one sees it is done); an unclear one gets
+  one short question. Before a card that would change the box, touch a
+  person's data, spend money, delete something or hold the GPU long, the
+  Besprechung still asks once („Bevor es losgeht: … Soll sie anfangen?“,
+  „Ja, los“ / „Noch nicht“), by the model's judgment or the owner's own
+  words; what a worker later wants to change on the box still goes through
+  the Inbox. Homes answers a card filed on Signal within half a minute, so
+  a clear Signal wish starts without the app. „Los“, the button and the
+  Signal reply, still work.
 - **„Sofort“** skips it: a long press on the app's send arrow, or
   „Auftrag sofort: …“ on Signal, files a card ready at once.
 - **„Anhalten“** on a ready, running or asking card is back to triage.
