@@ -17,7 +17,8 @@ handled by code, before the model and without it.
   box's model). It starts in **Besprechung** (owner 2026-12-05, „Besprechung
   als Normalfall“): Hermes' `triage`, never dispatched; the wish is the
   owner's first line on it and the brief's „Was“ (the card's body), and the
-  household model talks it through in the Homes app. „Los“ in this chat
+  household model talks it through in the Homes app; Homes starts it by
+  itself once it is clear (#1567, „Kurz besprechen, dann los“). „Los“ in this chat
   sends it to work (triage → ready, with Hermes' own update); with several
   in Besprechung „Los <id>“ names one. „Auftrag sofort: …“ skips the
   Besprechung: the card is ready at once, the message its text.
@@ -144,8 +145,8 @@ def file_card(wunsch, source, kb=None, kbc=None, kbn=None, sofort=False):
         conn.close()
     wo = link(tid)
     if not sofort:
-        return ("Auftrag %s ist in Besprechung: „%s“. Besprich ihn in der Homes-App%s – oder antworte hier „Los“, "
-                "dann arbeitet die Werkstatt ihn so ab." % (tid, titel, ": " + wo if wo else ""))
+        return ("Auftrag %s ist in Besprechung: „%s“. Ist klar, was du willst, legt die Werkstatt gleich von selbst los; "
+                "eine Rückfrage steht in der Homes-App%s – oder antworte hier „Los“." % (tid, titel, ": " + wo if wo else ""))
     return "Auftrag %s angelegt: „%s“. Fragt er etwas oder ist er fertig, schreibe ich dir hier eine Zeile; alles Weitere%s." % (
         tid, titel, " in der Homes-App: " + wo if wo else " in der Homes-App")
 

@@ -711,11 +711,13 @@ Wenn ein Arbeiter der Box eine Karte bearbeitet,
 Dann zeigt die Karte in der Homes-App, wie voll sein Gedächtnis ist, gemessen an dem, was das Modell der Karte wirklich fasst (beim Hausmodell 131072), nicht an einer Schätzung.
 Und ändert sich das in der Liste der Modelle, gilt beim nächsten Lauf der neue Wert; antwortet das Sprachmodell gerade nicht, der zuletzt bekannte.
 
-### L-100 Jeder neue Auftrag wird zuerst besprochen, und erst „Los“ schickt ihn an die Arbeit
+### L-100 Jeder neue Auftrag wird kurz besprochen und geht von selbst los, sobald klar ist, was der Admin will
 Wenn ein Admin in der Homes-App „Was soll die Box tun?“ ausfüllt oder dem Boten „Auftrag: …“ schreibt,
 Dann steht die Karte in Besprechung: kein Arbeiter nimmt sie, und Hermes zerlegt sie nicht.
 Und das Hausmodell antwortet gleich, ohne auf die Grafikkarte zu warten: es fragt nach, schlägt vor, sieht die Anhänge und hält oben auf der Karte einen kurzen Brief aktuell – „Was“, „Fertig, wenn …“, „Grenzen“ –, den der Admin auch selbst ändern kann.
-Und erst „Los“ (in der App neben dem Eingabefeld, oder „Los“ als Antwort im Chat des Boten) gibt die Karte ihrem Arbeiter; sein Auftrag ist der Brief mit den Anhängen, das Gespräch bleibt zum Nachlesen.
+Und ist klar, was er will, gibt das Hausmodell die Karte von selbst ihrem Arbeiter, ohne „Los“ (#1567); ist es unklar, stellt es genau eine kurze Frage. Sein Auftrag ist der Brief mit den Anhängen, das Gespräch bleibt zum Nachlesen.
+Und würde der Auftrag an der Box etwas ändern, die Daten einer Person anfassen, Geld ausgeben, etwas löschen oder die Grafikkarte lange belegen, fragt es vorher einmal: „Bevor es losgeht: … Soll sie anfangen?“ mit „Ja, los“ und „Noch nicht“.
+Und „Los“ (in der App neben dem Eingabefeld, oder als Antwort im Chat des Boten) schickt die Karte weiter sofort los; ein Wunsch vom Boten geht auch ohne die App los, sobald er klar ist.
 Und das Hausmodell kennt außer den Geräten im Haus auch die Box und die Werkstatt: „Claude läuft nicht“ wird ein Auftrag für die Werkstatt, ohne Frage nach Geräten (#1564).
 Und es fragt höchstens eine Runde und sagt nie zweimal dasselbe: drängt der Admin, nachdem es geantwortet hat („Los“, „BAUE ES JETZT“, „mach schon“, oder er wiederholt sich), gilt das als „Los“, und auf der Karte steht nur „Gut, es geht los …“.
 Und „Anhalten“ auf einer laufenden oder fragenden Karte holt sie in die Besprechung zurück: der Arbeiter hört auf, die Karte ist wieder frei, die Grafikkarte auch, und nichts wird als gescheitert vermerkt. „Stopp“ als Zeile in der App tut dasselbe (#1567).
