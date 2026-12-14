@@ -466,8 +466,9 @@ def stand(now=None):
                    "fix": "laib diag werkstatt; in der Werkstatt: werkstatt-sitzungen zeigen <name>, neu starten mit werkstatt-sitzungen neu <name>"}
         tried = start is not None and all(i[2] < start for i in items)
         if why == ANMELDUNG:
-            finding["fix"] = ("In der Werkstatt neu anmelden: per SSH in die Werkstatt, dort claude starten und /login eingeben "
-                              "(oder /login in der Sitzung selbst); ein Neustart hilft dabei nicht")
+            anm = anmeldung()   # the way from the phone first (laib#1561)
+            finding["fix"] = ("Neu anmelden, auch vom Handy: %s; oder per SSH in die Werkstatt, dort claude starten und /login eingeben "
+                              "(oder /login in der Sitzung selbst); ein Neustart hilft dabei nicht" % (anm.wo() if anm else "Homes → Box"))
         elif down and not tried:
             finding["repair"] = ["restart", "werkstatt"]
         elif down:
