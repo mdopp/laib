@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.82.1](https://github.com/mdopp/laib/compare/v2.82.0...v2.82.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **operator:** restart a service only where a finding says a restart helps ([#1586](https://github.com/mdopp/laib/issues/1586)) ([5572f35](https://github.com/mdopp/laib/commit/5572f3598cb34ba56e5be34214c8e827e452e37e))
+* **werkstatt:** a verb promised from a Laib release on says „kommt mit Laib X“ until the box runs it ([#1584](https://github.com/mdopp/laib/issues/1584)) ([9344a03](https://github.com/mdopp/laib/commit/9344a03edc6e1eec5b49e72f3192b0c8189378ee))
+
 ## [2.82.0](https://github.com/mdopp/laib/compare/v2.81.0...v2.82.0) (2026-12-14)
 
 
