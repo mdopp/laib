@@ -38,14 +38,14 @@ local models (owner 2026-12-05), which changes nothing on the box.
       something that changes nothing. Exit 0 both ready, 1 not
   werkstatt modelltest run <modell>… [--suite basis|real|schwer|offen|alle] [--modus agent|einmal]
                    [--denken aus|niedrig|mittel|hoch|maximal] [--wiederholungen N] [--web an|aus] [--leiter [<prüfer>]]
-                   | vergleich [--suite …] | bewerten <lauf>… | import <ordner> | spiel <datei> | plan [--stunden N]
+                   | vergleich [--suite …] | bewerten <lauf>… | import <ordner> | spiel <datei> | plan [--stunden N] | sofort
       the box's local models, tested the same way any time and compared
       (/opt/werkstatt/modelltest; guide/modelltest.md). agent (default):
       each task a card on the Auftragsbrett, worked by the model's lane;
       claude, claude-sonnet, claude-opus: the Claude lane as a reference;
       einmal: one request per task, the test holds the GPU lease.
       leiter:a[>b] (--leiter [b]): thinking off, a check and a rework at maximal.
-      plan: the tests queued on the page Modelltest, one after the other.
+      plan: the tests queued on the page Modelltest, one after the other; sofort: its „Jetzt starten“, at once.
       The skill modell-pruefen walks a new model through it.
   werkstatt suche <frage> [--sprache de] [--json]
       the web through the box's own SearXNG (Frage's /searxng, laib#1400,

@@ -104,3 +104,44 @@ func TestSplitArgsKeepsAQuotedJSONValue(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+// ADR 0041, owner 2026-12-11: „Und Modell löschen sollte auch noch möglich
+// sein.“ A removal is an entry of its own prefix (llama's ENTFERNT_), said
+// in the template's words: a person's card, and taking it back says so.
+// Ablauf L-169
+func TestARemovalEntrySaysItsOwnWordsOnAPersonsCard(t *testing.T) {
+	ctx := context.Background()
+	env, _ := testBox(t)
+	contract := filepath.Join(env.Paths.State, "services", "whoami", "laib.yml")
+	b, _ := os.ReadFile(contract)
+	os.WriteFile(contract, append(b, []byte(`entries:
+  ENTFERNT_:
+    name: alias
+    label: label
+    word: Modell
+    says: {dazu: wird von der Box gelöscht, weg: kommt zurück}
+    note: Die Box löscht die Gewichte, die kein anderes Modell braucht.
+    required: [alias, label]
+    fields: {alias: name, label: text}
+`)...), 0o644)
+	if err := proposal.CommitDirty(ctx, env.Paths.State, "human:test"); err != nil {
+		t.Fatal(err)
+	}
+	env.Actor = "claude"
+	var errOut bytes.Buffer
+	env.ErrOut = &errOut
+	if code := inbox.Propose(ctx, env, []string{"Qwen 4 Q3 löschen", "--set", `services/whoami/values.yml:ENTFERNT_QWEN4_Q3={"alias":"qwen4-q3","label":"Qwen 4 Q3"}`}); code != cli.ExitOK {
+		t.Fatalf("exit %d\n%s", code, errOut.String())
+	}
+	open, _ := proposal.List(cli.InboxDir(env), true)
+	if len(open) != 1 || open[0].Class != "human" {
+		t.Fatalf("want one card for a person: %+v", open)
+	}
+	c := proposal.Card(open[0], "box.test")
+	if c.Summary != "Testseite: Modell „Qwen 4 Q3“ wird von der Box gelöscht" || !strings.Contains(strings.Join(c.Impact, "\n"), "Gewichte, die kein anderes Modell braucht") {
+		t.Errorf("card: %q %q", c.Summary, c.Impact)
+	}
+	if code := inbox.Propose(ctx, env, []string{"x", "--set", `services/whoami/values.yml:ENTFERNT_QWEN4_Q3={"alias":"qwen4-q3"}`}); code == cli.ExitOK || !strings.Contains(errOut.String(), "es fehlt label") {
+		t.Errorf("a removal without its label: exit %d\n%s", code, errOut.String())
+	}
+}

@@ -159,8 +159,15 @@ laib propose "Qwen 5 27B zum Testen" --set 'services/llama/values.yml:PRESET_QWE
   `values: auto`); a changed `PRESET_` is the owner's card, „Sprachmodell:
   Modell „Qwen 5 27B (Test)“ kommt dazu“, the JSON under Details. After the
   yes llama restarts and the weights come in the background as below.
-- **Removing** is the same with an empty value (`…:PRESET_QWEN5_27B=`); the
-  weights stay on disk until someone deletes them.
+- **Removing a model** (owner 2026-12-11) is its own entry, `ENTFERNT_<ALIAS>`
+  = `{"alias", "label"}`, for any preset, the template's or the box's, never
+  the household's: pre-start leaves it out of the list and the modes and
+  deletes its files (every shard, drafter, projector, a half download) that
+  no other preset and not the embedding model read. The card says „Modell
+  „Qwen 4 Q3“ wird von der Box gelöscht“; taken back („kommt zurück“) the
+  weights come again with llama-laden. The page Modelltest's „Entfernen“
+  files it through the Werkstatt. An empty `PRESET_` value only drops a box
+  preset from the list and leaves its weights on disk.
 - A box preset that replaces a template preset keeps replacing it after a
   template update: what the template changes about that alias does not
   reach the box until the value goes.

@@ -188,6 +188,15 @@ class TheEntrypoint(unittest.TestCase):
         self.assertNotIn("sqlite3.connect", pruefen.split('SQL_LAUF = """')[0] + pruefen.split('SQL_LAUF = """')[1].split('"""', 1)[1],
                          "the model's SQL runs in dev's process")
 
+    def test_jetzt_starten_s_poller_runs_as_dev_in_the_owners_container_only(self):
+        # owner 2026-12-11: „Jetzt starten“ on the page Modelltest; the Werkstatt pulls the queue, as dev (the test's user)
+        entry = (HERE / "entrypoint.sh").read_text()
+        start = [l for l in entry.splitlines() if "werkstatt modelltest sofort" in l and not l.lstrip().startswith("#")]
+        self.assertEqual(len(start), 1, start)
+        self.assertTrue(start[0].lstrip().startswith('su dev -c "env -i HOME=/home/dev'), start[0])
+        block = entry[:entry.index("werkstatt modelltest sofort")]
+        self.assertIn('if [ "${WERKSTATT_ROLE:-ssh}" = ssh ] && [ -f /opt/werkstatt/modelltest/modelltest.py ]', block[block.rindex("if ["):])
+
 
 if __name__ == "__main__":
     unittest.main()

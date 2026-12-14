@@ -52,3 +52,15 @@ entries:
     fields: {alias: name, label: text, short: text, repo: pfad, file: pfad, draft: pfad, draftRepo: pfad, mmproj: pfad, mtp: ja/nein,
              draftMax: zahl, ctx: zahl, thinking: ja/nein, reasoningEffort: text, cacheK: text, cacheV: text, batch: zahl,
              ubatch: zahl, ngl: zahl, nCpuMoe: zahl, parallel: zahl, flashAttn: ja/nein|auto}
+  # A model taken off the box (owner 2026-12-11: „Und Modell löschen sollte auch noch möglich sein.“): values.yml
+  # ENTFERNT_<ALIAS> names one preset, the template's or the box's; pre-start leaves it out of the merged list and
+  # deletes its weights that no other preset and not the embedding model use. The household's preset stays always.
+  # The value empty again (or „Zurücknehmen“) brings it back; llama-laden fetches the weights anew.
+  ENTFERNT_:
+    name: alias
+    label: label
+    word: Modell
+    says: {dazu: "wird von der Box gelöscht", weg: "kommt zurück"}
+    note: "Die Box löscht die Gewichte dieses Modells, die kein anderes Modell braucht, und macht so Platz auf der Platte; die Testergebnisse bleiben. Das Modell des Haushalts bleibt immer."
+    required: [alias, label]
+    fields: {alias: name, label: text}

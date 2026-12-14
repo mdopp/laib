@@ -235,6 +235,19 @@ if [ "${WERKSTATT_ROLE:-ssh}" = ssh ] && [ -f /opt/werkstatt/modelltest/sandkast
     sleep 10
   done) &
 fi
+# „Jetzt starten“ on the page Modelltest (owner 2026-12-11: „Ich kann im Interface leider nicht sagen, dass ein Modell
+# alle Tests JETZT durchführen soll.“): the page cannot start anything, the Werkstatt pulls. werkstatt modelltest
+# sofort asks the page every minute and runs the items marked sofort at once, in their order, as soon as no other
+# test holds the lock (run, plan and it share one) and nobody holds the GPU. As dev in a login shell, as the night's
+# plan runs; its output beside plan.log. Kept running like the sandbox. Its „Entfernen“ files one Laib card per model
+# the owner took off the page (laib propose as this session, LAIB_SESSION=modelltest): the card is the gate.
+if [ "${WERKSTATT_ROLE:-ssh}" = ssh ] && [ -f /opt/werkstatt/modelltest/modelltest.py ]; then
+  (while true; do
+    su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 TZ=${WERKSTATT_TZ:-UTC} LAIB_SESSION=modelltest bash -lc 'mkdir -p /workspace/modelltest && exec werkstatt modelltest sofort >> /workspace/modelltest/sofort.log 2>&1'" \
+      || echo "werkstatt: WARNING: the model test's „Jetzt starten“ ended, starting it again in 30s" >&2
+    sleep 30
+  done) &
+fi
 # Claude Code's Remote Control sessions, one per checkout with a CLAUDE.md
 # (#383, werkstatt-sessions): a pass now, then every WERKSTATT_SESSIONS_EVERY
 # seconds (0: only now), so a new checkout gets its session without a

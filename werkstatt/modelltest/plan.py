@@ -11,7 +11,16 @@ mir im Frontend die Tests die ausgeführt werden sollen“):
 - `werkstatt modelltest plan`: asks the page for its queue (GET /api/plan, the same key senden uses), runs the next
   item, says „laeuft“, then „fertig“ or „fehler“ with the run's id or the sentence (POST /api/plan/<nr>), and the next,
   until nothing is queued, the GPU is someone else's, or its hours are up. The routine modelltest-plan starts it at
-  night, only while nobody holds the GPU and no other test runs."""
+  night, only while nobody holds the GPU and no other test runs;
+- „Jetzt starten“ (owner 2026-12-11: „Ich kann im Interface leider nicht sagen, dass ein Modell alle Tests JETZT
+  durchführen soll.“): an item with `sofort` goes first, and `werkstatt modelltest sofort`, a loop the Werkstatt's
+  entrypoint keeps running, asks the page every minute and runs such items at once, in their order, outside the
+  night, as soon as no other test runs (sperre.py) and nobody holds the GPU; until then it tells the page why it
+  waits (status „geplant“ with the sentence);
+- „Entfernen“ (owner 2026-12-11: „Und Modell löschen sollte auch noch möglich sein.“): an item of art „entfernen“
+  becomes one Laib card (`laib propose --set services/llama/values.yml:ENTFERNT_<ALIAS>=…`, llama's entry, ADR 0041),
+  the page hears its number (status „karte“), and once llama no longer has the model the item is „fertig“ and the
+  page gets the presets anew; a card the owner turned down ends it as „fehler“ with that sentence."""
 import json
 import re
 import time
@@ -105,6 +114,7 @@ def modelle_senden(alle: list[dict]) -> str | None:
 # --- the plan -------------------------------------------------------------------
 
 ARTEN = ("einfach", "leiter", "leiter_pruefer")
+ENTFERNEN = "entfernen"   # an item that takes a model off the box: a card, never a run
 
 
 def holen(z: tuple[str, str]) -> list[dict] | str:
@@ -130,9 +140,16 @@ def modell_von(p: dict) -> str:
     return {"einfach": m, "leiter": f"leiter:{m}", "leiter_pruefer": f"leiter:{m}>{pruefer}"}[art]
 
 
-def abarbeiten(lauf, gewaehlt, gpu, say=print, stunden: float = 0, clock=time.monotonic) -> int:
+def naechster(liste: list[dict], nur_sofort: bool = False) -> dict | None:
+    """the next item to run: „Jetzt starten“ first, in the page's order, then the rest (not with nur_sofort)"""
+    geplant = [p for p in liste if p.get("status") == "geplant" and p.get("art") != ENTFERNEN]   # a removal is no run
+    return next((p for p in geplant if p.get("sofort")), None) or (None if nur_sofort else next(iter(geplant), None))
+
+
+def abarbeiten(lauf, gewaehlt, gpu, say=print, stunden: float = 0, clock=time.monotonic, nur_sofort: bool = False) -> int:
     """the queue, item after item: lauf(model, suites, n, nr) runs one and returns its run; gpu() is None while
-    nobody holds the GPU, else who does. 0 done (or nothing queued), 1 the page could not be asked, 3 no page"""
+    nobody holds the GPU, else who does; nur_sofort: only the items of „Jetzt starten“.
+    0 done (or nothing queued), 1 the page could not be asked, 3 no page"""
     z, t0, n = senden.ziel(), clock(), 0
     if z is None:
         say("Keine Seite eingerichtet (WERKSTATT_MODELLTEST_URL und der Schlüssel fehlen): kein Plan.")
@@ -144,7 +161,7 @@ def abarbeiten(lauf, gewaehlt, gpu, say=print, stunden: float = 0, clock=time.mo
             return 1
         for p in (p for p in liste if p.get("status") == "laeuft" and n == 0):   # left from a run that never ended
             senden.post(z, f"/api/plan/{p.get('nr')}", {"status": "fehler", "satz": "unterbrochen: der Test endete nicht (Werkstatt neu gestartet?)"})
-        p = next((p for p in liste if p.get("status") == "geplant"), None)
+        p = naechster(liste, nur_sofort)
         if p is None:
             say("Nichts mehr geplant.")
             return 0
@@ -152,7 +169,8 @@ def abarbeiten(lauf, gewaehlt, gpu, say=print, stunden: float = 0, clock=time.mo
             say(f"Nach {stunden:g} Stunden kein neuer Test mehr; der Rest bleibt geplant.")
             return 0
         if (wer := gpu()) is not None:
-            say(f"Die Grafikkarte ist belegt ({wer}); der Plan wartet auf die nächste Nacht.")
+            say(f"Die Grafikkarte ist belegt ({wer}); " + ("„Jetzt starten“ versucht es in einer Minute wieder." if nur_sofort
+                                                           else "der Plan wartet auf die nächste Nacht."))
             return 0
         n += 1
         ausfuehren(z, p, lauf, gewaehlt, say)
@@ -187,3 +205,121 @@ def gpu_frei(env: dict, http) -> str | None:
     if st != 200:
         return f"die Grafikkarte antwortet nicht ({st or cur.get('fehler')})"
     return None if cur.get("state") == "none" else str(cur.get("holder") or cur.get("alias") or "jemand")
+
+
+# --- „Jetzt starten“ ------------------------------------------------------------
+
+WARTET_TEST = "Startet, sobald der laufende Test fertig ist ({wer})."
+WARTET_GPU = "Startet, sobald die Grafikkarte frei ist (gerade hält sie {wer})."
+TAKT_S = 60
+
+
+def sofort_runde(sperre, lauf, gewaehlt, gpu, fremd, say=print, gesagt: dict | None = None, sleep=time.sleep) -> int:
+    """one look of the poller: the page's items of „Jetzt starten“ run now, under the lock, or the page hears why they
+    wait (status „geplant“ with the sentence; gesagt: nr → the sentence last sent, sent again only when it changes).
+    fremd() is a test's process the lock does not know of (sperre.fremd), looked at twice: a script between two runs.
+    Returns how many such items there were."""
+    gesagt = {} if gesagt is None else gesagt
+    if (z := senden.ziel()) is None:
+        return 0
+    liste = holen(z)
+    if isinstance(liste, str):
+        if gesagt.get("seite") != liste:
+            say(f"„Jetzt starten“: die Seite nennt ihren Plan nicht ({liste}).")
+        gesagt["seite"] = liste
+        return 0
+    gesagt.pop("seite", None)
+    sofort = [p for p in liste if p.get("status") == "geplant" and p.get("sofort")]
+    if not sofort:
+        return 0
+    if not sperre.versuchen():
+        grund = WARTET_TEST.format(wer=sperre.halter())
+    else:
+        try:
+            if (f := fremd()) is None:
+                sleep(3)
+                f = fremd()
+            grund = WARTET_TEST.format(wer=f) if f else WARTET_GPU.format(wer=w) if (w := gpu()) is not None else None
+            if grund is None:
+                say(f"„Jetzt starten“: {len(sofort)} {'Test' if len(sofort) == 1 else 'Tests'} beginnen.")
+                abarbeiten(lauf, gewaehlt, gpu, say=say, nur_sofort=True)
+                gesagt.clear()
+                return len(sofort)
+        finally:
+            sperre.freigeben()
+    for p in sofort:
+        if gesagt.get(p.get("nr")) != grund:
+            senden.post(z, f"/api/plan/{p.get('nr')}", {"status": "geplant", "satz": grund})
+            say(f"Plan {p.get('nr')}: {grund}")
+            gesagt[p.get("nr")] = grund
+    return len(sofort)
+
+
+def wache(runde, say=print, sleep=time.sleep, takt: float = TAKT_S, runden: int | None = None):
+    """the poller: a look every takt seconds, for ever (runden: only so many, for the tests); a round that fails is
+    said and the next one comes"""
+    gesagt: dict = {}
+    n = 0
+    while runden is None or n < runden:
+        n += 1
+        try:
+            runde(gesagt)
+        except Exception as e:   # noqa: BLE001 — the poller never ends for one bad look
+            say(f"„Jetzt starten“: diese Runde ging schief ({str(e)[:200] or type(e).__name__}); in einer Minute die nächste.")
+        sleep(takt)
+
+
+# --- „Entfernen“ -----------------------------------------------------------------
+
+KARTE = re.compile(r"#(\d+)")
+
+
+def entfernen_vorschlag(alias: str, label: str) -> list[str]:
+    """the one card: llama's removal entry (templates/llama laib.yml ENTFERNT_), its reason for the owner"""
+    label = re.sub(r"[\s\"„“]+", " ", label).strip() or alias
+    wert = json.dumps({"alias": alias, "label": label}, ensure_ascii=False, separators=(",", ":"))
+    schluessel = "ENTFERNT_" + re.sub(r"[^A-Z0-9]", "_", alias.upper())
+    grund = (f"Das Modell „{label}“ kommt von der Box, wie du es auf der Seite Modelltest wolltest: seine Dateien machen "
+             "Platz auf der Platte, seine Testergebnisse bleiben. Lehnst du ab, bleibt es.")
+    return ["propose", grund, "--set", f"services/llama/values.yml:{schluessel}={wert}"]
+
+
+def entfernen_runde(katalog, laib, say=print) -> int:
+    """the page's removals: a new one becomes one card, a card's end ends the item. katalog() is llama's /models list,
+    laib(args) runs `laib` and returns (exit, output). Returns how many removals were looked at"""
+    if (z := senden.ziel()) is None or isinstance(liste := holen(z), str):
+        return 0
+    weg = [p for p in liste if p.get("art") == ENTFERNEN and p.get("status") in ("geplant", "karte")]
+    if not weg:
+        return 0
+    alle = {e.get("id"): e for e in katalog()}
+    for p in weg:
+        ziel, alias = f"/api/plan/{p.get('nr')}", str(p.get("modell") or "")
+        if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,62}", alias):
+            senden.post(z, ziel, {"status": "fehler", "satz": f"unbekanntes Modell: {alias or '?'}"})
+        elif alias not in alle:
+            senden.post(z, ziel, {"status": "fertig", "satz": "Das Modell ist nicht mehr auf der Box."})
+            say(f"Plan {p.get('nr')}: {alias} ist von der Box.")
+            modelle_senden(list(alle.values()))
+        elif alle[alias].get("household"):
+            senden.post(z, ziel, {"status": "fehler", "satz": "Das Modell des Haushalts bleibt immer auf der Box."})
+        elif p.get("status") == "geplant":
+            code, out = laib(entfernen_vorschlag(alias, str(alle[alias].get("label") or alias)))
+            if code == 0 and (m := KARTE.search(out)):
+                senden.post(z, ziel, {"status": "karte", "karte": int(m.group(1))})
+                say(f"Plan {p.get('nr')}: {alias} entfernen, Karte #{m.group(1)}.")
+            else:
+                satz = next((z_ for z_ in out.splitlines() if z_.strip()), "") or f"laib antwortete mit {code}"
+                senden.post(z, ziel, {"status": "fehler", "satz": "Die Karte kam nicht zustande: " + satz[:300]})
+                say(f"Plan {p.get('nr')}: Fehler: {satz[:300]}")
+        elif str(p.get("karte") or "").isdigit():
+            code, out = laib(["inbox", str(p["karte"])])
+            try:
+                karte = json.loads(out) if code == 0 else {}
+            except ValueError:
+                karte = {}
+            if karte.get("status") == "rejected":
+                senden.post(z, ziel, {"status": "fehler", "satz": f"Du hast die Karte #{p['karte']} abgelehnt; das Modell bleibt."})
+            elif karte.get("outcome") == "failed":
+                senden.post(z, ziel, {"status": "fehler", "satz": f"Die Box konnte Karte #{p['karte']} nicht umsetzen; das Modell bleibt."})
+    return len(weg)

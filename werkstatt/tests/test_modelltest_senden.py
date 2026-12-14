@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "modelltest"))
 import plan  # noqa: E402
 import senden  # noqa: E402
+import sperre  # noqa: E402
 
 KEY = "s" * 32
 
@@ -256,6 +257,217 @@ class Plan(unittest.TestCase):
         self.assertNotIn("status", json.dumps(self.app.modelle))
 
 
+class JetztStarten(unittest.TestCase):
+    """„Jetzt starten“ (owner 2026-12-11: „Ich kann im Interface leider nicht sagen, dass ein Modell alle Tests JETZT
+    durchführen soll.“): items marked sofort run at once, in order, under the one lock, never beside another test"""
+
+    def setUp(self):
+        self.app = App()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.env = mock.patch.dict(os.environ, {"WERKSTATT_MODELLTEST_URL": self.app.url, "WERKSTATT_MODELLTEST_TOKEN": KEY,
+                                                "WERKSTATT_DIENSTE": str(Path(self.tmp.name) / "keine.json")})
+        self.env.start()
+        self.out, self.gelaufen, self.sperre = [], [], sperre.Sperre(Path(self.tmp.name), "„Jetzt starten“ der Seite")
+
+    def tearDown(self):
+        self.sperre.freigeben()
+        self.env.stop()
+        self.app.stop()
+        self.tmp.cleanup()
+
+    def lauf(self, modell, suiten, n, nr):
+        andere = sperre.Sperre(Path(self.tmp.name), "von Hand")
+        self.gelaufen.append((modell, suiten, nr, andere.versuchen()))   # the lock is held while the item runs
+        andere.freigeben()
+        return {"id": f"lauf-{nr}", "vollstaendig": True}
+
+    def plan_(self):
+        return [{"nr": 1, "modell": "nacht", "art": "einfach", "suite": "schwer", "status": "geplant"},
+                {"nr": 2, "modell": "erst", "art": "einfach", "suite": "real", "status": "geplant", "sofort": True},
+                {"nr": 3, "modell": "dann", "art": "leiter", "suite": "spiele", "status": "geplant", "sofort": True}]
+
+    def runde(self, fremd=lambda: None, gpu=lambda: None, gesagt=None):
+        return plan.sofort_runde(self.sperre, self.lauf, lambda s: [s], gpu, fremd, say=self.out.append, gesagt=gesagt,
+                                 sleep=lambda s: None)
+
+    def test_the_items_of_jetzt_starten_run_at_once_in_their_order_and_the_nights_stay(self):
+        self.app.plan = self.plan_()
+        self.assertEqual(self.runde(), 2)
+        self.assertEqual(self.gelaufen, [("erst", ["real"], 2, False), ("leiter:dann", ["spiele"], 3, False)])
+        self.assertEqual([x["status"] for x in self.app.plan], ["geplant", "fertig", "fertig"], "the night's item waits for the night")
+        self.assertTrue(sperre.Sperre(Path(self.tmp.name), "danach").versuchen(), "the lock is let go after the items")
+
+    def test_nothing_marked_sofort_is_nothing_to_do(self):
+        self.app.plan = self.plan_()[:1]
+        self.assertEqual(self.runde(), 0)
+        self.assertEqual((self.gelaufen, self.app.meldungen), ([], []))
+
+    def test_while_another_test_holds_the_lock_the_page_hears_why_once(self):
+        self.app.plan = self.plan_()
+        andere = sperre.Sperre(Path(self.tmp.name), "von Hand: qwen4-q4, schwer")
+        self.assertTrue(andere.versuchen())
+        gesagt = {}
+        self.runde(gesagt=gesagt)
+        self.runde(gesagt=gesagt)
+        andere.freigeben()
+        self.assertEqual(self.gelaufen, [], "never two runs at once")
+        self.assertEqual(len(self.app.meldungen), 2, "said once per item, not every minute")
+        nr, body = self.app.meldungen[0]
+        self.assertEqual(body["status"], "geplant")
+        self.assertRegex(body["satz"], r"^Startet, sobald der laufende Test fertig ist \(von Hand: qwen4-q4, schwer, seit \d\d:\d\d\)\.$")
+        self.runde(gesagt=gesagt)
+        self.assertEqual([g[0] for g in self.gelaufen], ["erst", "leiter:dann"], "the lock let go: the items run")
+
+    def test_a_test_the_lock_does_not_know_holds_them_back_too(self):
+        """2026-12-11: a hand's script (alles-jetzt.sh) of an older image runs without the lock; seen between two of its
+        runs on the second look"""
+        self.app.plan = self.plan_()
+        blicke = iter([None, "von Hand: inkling-2-mini, basis"])
+        self.runde(fremd=lambda: next(blicke))
+        self.assertEqual(self.gelaufen, [])
+        self.assertEqual(self.app.meldungen[0][1]["satz"], "Startet, sobald der laufende Test fertig ist (von Hand: inkling-2-mini, basis).")
+        self.assertTrue(sperre.Sperre(Path(self.tmp.name), "danach").versuchen(), "the lock is let go while it waits")
+
+    def test_a_held_gpu_holds_them_back_outside_the_night(self):
+        self.app.plan = self.plan_()
+        self.runde(gpu=lambda: "voxel-spiel")
+        self.assertEqual(self.gelaufen, [])
+        self.assertEqual(self.app.meldungen[0][1], {"status": "geplant", "satz": "Startet, sobald die Grafikkarte frei ist (gerade hält sie voxel-spiel)."})
+
+    def test_the_night_takes_jetzt_starten_first(self):
+        self.app.plan = self.plan_()
+        plan.abarbeiten(lambda m, s, n, nr: self.gelaufen.append(nr) or {"id": f"l-{nr}", "vollstaendig": True},
+                        lambda s: [s], lambda: None, say=self.out.append)
+        self.assertEqual(self.gelaufen, [2, 3, 1])
+
+    def test_a_page_that_does_not_answer_is_said_once_and_the_poller_goes_on(self):
+        with mock.patch.dict(os.environ, {"WERKSTATT_MODELLTEST_TOKEN": "falsch"}):
+            gesagt = {}
+            self.runde(gesagt=gesagt)
+            self.runde(gesagt=gesagt)
+        self.assertEqual(len(self.out), 1)
+        self.assertIn("Antwort 401", self.out[0])
+        runden = []
+        def kaputt(gesagt):
+            runden.append(1)
+            raise RuntimeError("weg")
+        plan.wache(kaputt, say=self.out.append, sleep=lambda s: None, runden=3)
+        self.assertEqual(len(runden), 3, "a bad round never ends the poller")
+        self.assertIn("diese Runde ging schief (weg)", self.out[-1])
+
+
+class Entfernen(unittest.TestCase):
+    """„Entfernen“ (owner 2026-12-11: „Und Modell löschen sollte auch noch möglich sein.“): one Laib card per model,
+    its number to the page, the item done once llama no longer has the model"""
+
+    def setUp(self):
+        self.app = App()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.env = mock.patch.dict(os.environ, {"WERKSTATT_MODELLTEST_URL": self.app.url, "WERKSTATT_MODELLTEST_TOKEN": KEY,
+                                                "WERKSTATT_DIENSTE": str(Path(self.tmp.name) / "keine.json")})
+        self.env.start()
+        self.aufrufe, self.out = [], []
+        self.antworten = {"propose": (0, "Vorschlag #871 angelegt (services/llama/values.yml). Nur ein Mensch kann ihn freigeben:\n"),
+                          "inbox": (0, json.dumps({"id": 871, "status": "open"}))}
+        self.box = [{"id": "qwen3.6-35b-a3b", "label": "Qwen 3.6", "household": True}, {"id": "qwen4-q3", "label": "Qwen 4 Q3 (Test)"}]
+
+    def tearDown(self):
+        self.env.stop()
+        self.app.stop()
+        self.tmp.cleanup()
+
+    def laib(self, args):
+        self.aufrufe.append(args)
+        return self.antworten[args[0]]
+
+    def runde(self):
+        return plan.entfernen_runde(lambda: self.box, self.laib, say=self.out.append)
+
+    def test_a_removal_is_one_card_with_llamas_entry_and_its_number_goes_to_the_page(self):
+        self.app.plan = [{"nr": 4, "modell": "qwen4-q3", "art": "entfernen", "status": "geplant"}]
+        self.runde()
+        self.assertEqual(len(self.aufrufe), 1)
+        verb, grund, flag, wert = self.aufrufe[0]
+        self.assertEqual((verb, flag), ("propose", "--set"))
+        self.assertEqual(wert, 'services/llama/values.yml:ENTFERNT_QWEN4_Q3={"alias":"qwen4-q3","label":"Qwen 4 Q3 (Test)"}')
+        self.assertIn("„Qwen 4 Q3 (Test)“", grund)
+        self.assertIn("Lehnst du ab, bleibt es.", grund)
+        self.assertEqual(self.app.meldungen, [(4, {"status": "karte", "karte": 871})])
+        self.app.plan[0]["karte"] = 871
+        self.runde()
+        self.assertEqual(self.aufrufe[-1], ["inbox", "871"], "an open card: asked, nothing filed twice")
+        self.assertEqual(len(self.app.meldungen), 1)
+
+    def test_after_the_yes_the_model_is_gone_and_the_page_gets_the_presets_anew(self):
+        self.app.plan = [{"nr": 4, "modell": "qwen4-q3", "art": "entfernen", "status": "karte", "karte": 871}]
+        self.box = self.box[:1]
+        self.runde()
+        self.assertEqual(self.app.meldungen, [(4, {"status": "fertig", "satz": "Das Modell ist nicht mehr auf der Box."})])
+        self.assertEqual([m["id"] for m in self.app.modelle["modelle"]], ["qwen3.6-35b-a3b"])
+
+    def test_a_card_turned_down_or_not_filed_ends_the_item_with_its_sentence(self):
+        self.app.plan = [{"nr": 4, "modell": "qwen4-q3", "art": "entfernen", "status": "karte", "karte": 871}]
+        self.antworten["inbox"] = (0, json.dumps({"id": 871, "status": "rejected"}))
+        self.runde()
+        self.assertEqual(self.app.meldungen[-1][1]["satz"], "Du hast die Karte #871 abgelehnt; das Modell bleibt.")
+        self.app.plan = [{"nr": 5, "modell": "qwen4-q3", "art": "entfernen", "status": "geplant"}]
+        self.antworten["propose"] = (1, "laib: services/llama/values.yml ENTFERNT_QWEN4_Q3: das Feld x kennt die Vorlage nicht\n")
+        self.runde()
+        self.assertEqual(self.app.meldungen[-1], (5, {"status": "fehler", "satz": "Die Karte kam nicht zustande: laib: services/llama/values.yml ENTFERNT_QWEN4_Q3: das Feld x kennt die Vorlage nicht"}))
+
+    def test_the_household_and_a_strange_name_get_no_card(self):
+        self.app.plan = [{"nr": 6, "modell": "qwen3.6-35b-a3b", "art": "entfernen", "status": "geplant"},
+                         {"nr": 7, "modell": "x; rm -rf /", "art": "entfernen", "status": "geplant"}]
+        self.runde()
+        self.assertEqual(self.aufrufe, [])
+        self.assertEqual(self.app.meldungen, [(6, {"status": "fehler", "satz": "Das Modell des Haushalts bleibt immer auf der Box."}),
+                                              (7, {"status": "fehler", "satz": "unbekanntes Modell: x; rm -rf /"})])
+
+    def test_a_removal_is_never_run_as_a_test(self):
+        self.app.plan = [{"nr": 4, "modell": "qwen4-q3", "art": "entfernen", "status": "geplant", "sofort": True}]
+        self.assertIsNone(plan.naechster(self.app.plan))
+        self.assertIsNone(plan.naechster(self.app.plan, nur_sofort=True))
+
+
+class Sperre(unittest.TestCase):
+    """one model test at a time: run, plan and „Jetzt starten“ share one flock"""
+
+    def test_one_holder_at_a_time_and_the_one_who_waits_says_for_whom(self):
+        with tempfile.TemporaryDirectory() as d:
+            a, b = sperre.Sperre(Path(d), "der Plan der Nacht"), sperre.Sperre(Path(d), "von Hand: x, alle")
+            self.assertTrue(a.versuchen())
+            self.assertFalse(b.versuchen())
+            self.assertRegex(b.halter(), r"^der Plan der Nacht, seit \d\d:\d\d$")
+            out = []
+            b.warten(say=out.append, sleep=lambda s: a.freigeben())
+            self.assertEqual(len(out), 1)
+            self.assertIn("Ein anderer Modelltest läuft (der Plan der Nacht", out[0])
+            self.assertFalse(a.versuchen(), "b holds it now")
+            b.freigeben()
+
+    def test_a_killed_holder_leaves_it_free(self):
+        with tempfile.TemporaryDirectory() as d:
+            code = ("import sys, time; sys.path.insert(0, %r); import sperre; from pathlib import Path; "
+                    "s = sperre.Sperre(Path(%r), 'kind'); s.versuchen(); print('da', flush=True); time.sleep(60)") % (str(HERE.parent / "modelltest"), d)
+            p = __import__("subprocess").Popen([sys.executable, "-c", code], stdout=__import__("subprocess").PIPE, text=True)
+            self.assertEqual(p.stdout.readline().strip(), "da")
+            self.assertFalse(sperre.Sperre(Path(d), "ich").versuchen())
+            p.kill()
+            p.wait()
+            p.stdout.close()
+            s = sperre.Sperre(Path(d), "ich")
+            self.assertTrue(s.versuchen())
+            s.freigeben()
+
+    def test_a_test_without_the_lock_is_seen_in_the_process_list(self):
+        self.assertEqual(sperre.fremd(["58158 /usr/bin/python3 /opt/werkstatt/modelltest/modelltest.py run inkling-2-mini --suite basis --wiederholungen 1"], eigen=set()),
+                         "von Hand: inkling-2-mini, basis")
+        self.assertEqual(sperre.fremd(["9 python3 /opt/werkstatt/werkstattctl.py modelltest run qwen4-q4"], eigen=set()), "von Hand: qwen4-q4, alle")
+        self.assertEqual(sperre.fremd(["90 python3 modelltest.py plan --stunden 6"], eigen=set()), "der Plan der Nacht")
+        self.assertIsNone(sperre.fremd(["5 python3 modelltest.py sofort", "6 python3 modelltest.py vergleich",
+                                        "7 python3 modelltest.py run x"], eigen={"7"}))
+
+
 def modelltest_modul():
     spec = importlib.util.spec_from_file_location("modelltest", HERE.parent / "modelltest" / "modelltest.py")
     mt = importlib.util.module_from_spec(spec)
@@ -338,6 +550,15 @@ class Routine(unittest.TestCase):
         self.assertTrue(self.r.laeuft_schon(["  90 python3 /opt/werkstatt/werkstattctl.py modelltest plan --stunden 6"]))
         self.assertFalse(self.r.laeuft_schon([f"{os.getpid()} python3 modelltest.py plan", "  77 python3 -I run.py",
                                               "  78 python3 modelltest.py vergleich"]))
+
+    def test_the_one_lock_held_is_seen(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertFalse(self.r.gesperrt(Path(d)))
+            s = sperre.Sperre(Path(d), "„Jetzt starten“ der Seite")
+            s.versuchen()
+            self.assertTrue(self.r.gesperrt(Path(d)))
+            s.freigeben()
+            self.assertFalse(self.r.gesperrt(Path(d)))
 
     def test_the_gpu_held_or_silent_says_who_or_why(self):
         class Antwort:
