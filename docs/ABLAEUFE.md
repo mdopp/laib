@@ -831,6 +831,7 @@ Und ein Arbeiter kann eine Seite im Browser ansehen (Bild, Konsole, fehlgeschlag
 Wenn der Owner einem Arbeiter ein Werkzeug von Laib gibt und die Werkstatt das schon verspricht, die Box aber noch eine ältere Laib-Version hat,
 Dann sagt die stündliche Prüfung „kommt mit Laib X“ als Hinweis, die Werkstatt bleibt grün und niemand startet sie deswegen neu.
 Und sobald die Box Laib X hat, muss das Werkzeug da sein: fehlt es dann, ist die Werkstatt wieder nicht wie versprochen; kennt die Prüfung die Version der Box nicht, gilt es als fällig.
+
 ### L-194 Der Operator startet einen Dienst nur neu, wenn ein Neustart ihn heilen kann
 Wenn ein Dienst rot wird und der Befund nicht sagt, dass ein Neustart hilft (der Dienst läuft, aber ein versprochenes Werkzeug fehlt, eine Einstellung, eine Anmeldung oder ein Recht stimmt nicht),
 Dann startet der Operator ihn nicht neu, auch wenn sein Modell es will: es bekommt den Grund und eskaliert einmal damit, oder schlägt die Änderung vor.
