@@ -6,6 +6,7 @@
 # The shims can be told to fail (#52), so the red paths run too:
 #   SHIM_FAIL_RESTART="a.service b.service"  systemctl restart of these exits 1
 #   SHIM_FAILED_UNITS="a.service"            is-active says "failed" for these
+#   SHIM_DOWN_DIR=<dir>                      a unit with a file <dir>/<unit> is failed until its restart
 #   SHIM_RESTIC_FAIL=1                       every restic call exits 1
 #   SHIM_PODMAN_EXEC_FAIL=1                  podman exec exits 125
 set -euo pipefail
@@ -22,6 +23,11 @@ for u in ${SHIM_FAIL_RESTART:-}; do
 done
 # a CoreOS box has no firewalld (#445): systemctl answers as for a unit that is not there
 case "$*" in *firewalld*) echo inactive; exit 4;; esac
+for f in ${SHIM_DOWN_DIR:+"$SHIM_DOWN_DIR"/*}; do
+  [ -e "$f" ] || continue
+  u="$(basename "$f")"
+  case "$*" in *" restart $u"*) rm -f "$f";; *is-active*"$u"*) echo failed; exit 3;; esac
+done
 case "$*" in *is-active*)
   for u in ${SHIM_FAILED_UNITS:-}; do
     case "$*" in *"$u"*) echo failed; exit 3;; esac
@@ -232,7 +238,9 @@ class H(BaseHTTPRequestHandler):
 HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
 PY2
 python3 "$WORK/bin/fake-model.py" 5977 & FAKE=$!
-LAIB_LISTEN=127.0.0.1:5976 "$BIN" serve >/dev/null 2>&1 & SERVE=$!
+# caddy is down until its restart: the Operator restarts only what a finding says a restart fixes (#1585)
+mkdir -p "$WORK/down" && touch "$WORK/down/caddy.service"
+SHIM_DOWN_DIR="$WORK/down" LAIB_LISTEN=127.0.0.1:5976 "$BIN" serve >/dev/null 2>&1 & SERVE=$!
 sleep 1
 OPS_TOKEN="$(LAIB_ACTOR=human:e2e "$BIN" token mint ops --note e2e --json | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])')"
 OPERATOR="${LAIB_OPERATOR_BIN:-$ROOT/laib-operator}"
@@ -267,9 +275,11 @@ import json, sys
 text, d, ss = open(sys.argv[1]).read().strip(), json.JSONDecoder(), {}
 while text:  # one session per event skill, one JSON object each
     s, n = d.raw_decode(text); ss[s["skill"]] = s; text = text[n:].strip()
-assert ss["vorfall"]["outcome"] == "green" and len(ss["vorfall"]["calls"]) == 4, ss["vorfall"]
+# three: the restart of nas is refused before it runs (no finding offers it, #1585), as the model was told
+assert ss["vorfall"]["outcome"] == "green" and [c.split()[0] for c in ss["vorfall"]["calls"]] == ["laib_inspect", "laib_restart", "laib_note"] and ss["vorfall"]["calls"][1] == 'laib_restart {"service":"caddy"}', ss["vorfall"]
 assert "durchgang" not in ss, ss["durchgang"]  # a unit's red is no run's: durchgang listens to durchgang-rot (ADR 0039)
 PY4
+[ ! -e "$WORK/down/caddy.service" ] || fail "the Operator did not restart caddy, whose unit was down"
 # the switch: listed for everyone, set by a human, a commit to policy.yml
 grep -qE "^aktiv +morgenbericht" <<<"$("$BIN" skill list)" || fail "skill list"
 if LAIB_ACTOR=ops "$BIN" skill pause routineblick >/dev/null 2>&1; then fail "ops paused a skill"; fi

@@ -101,7 +101,7 @@ func call(id, name, args string) ToolCall {
 func strconvQuote(s string) string { b, _ := json.Marshal(s); return string(b) }
 
 func TestIncidentSessionLooksThenRestartsThenNotes(t *testing.T) {
-	mcp, calls := fakeMCP(t, map[string]string{"laib_inspect": "unit whoami.service failed exit=1", "laib_restart": "grün: whoami"})
+	mcp, calls := fakeMCP(t, map[string]string{"laib_inspect": "unit whoami.service failed exit=1", "laib_restart": "grün: whoami", "laib_diag": redWhoami})
 	llm := fakeLLM(t, []Message{
 		{Role: "assistant", ToolCalls: []ToolCall{call("1", "laib_inspect", "whoami")}},
 		{Role: "assistant", ToolCalls: []ToolCall{call("2", "laib_restart", "whoami")}},

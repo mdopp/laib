@@ -60,7 +60,7 @@ func cmpOr(a, b string) string {
 // tool, picks one, reads the answer, tries a next step when the first one
 // fails and decides to escalate — the loop, not a pipeline.
 func TestVorfallLetsTheModelPickToolsInALoop(t *testing.T) {
-	mcp, calls := fakeMCP(t, map[string]string{"laib_logs": "bind: address already in use :8080", "laib_restart": "Budget erschöpft für whoami"})
+	mcp, calls := fakeMCP(t, map[string]string{"laib_logs": "bind: address already in use :8080", "laib_restart": "Budget erschöpft für whoami", "laib_diag": redWhoami})
 	llm := fakeLLM(t, []Message{
 		{Role: "assistant", ToolCalls: []ToolCall{call("1", "laib_logs", "whoami")}},
 		{Role: "assistant", ToolCalls: []ToolCall{call("2", "laib_inspect", "whoami")}},
@@ -84,7 +84,8 @@ func TestVorfallLetsTheModelPickToolsInALoop(t *testing.T) {
 			t.Errorf("the incident's model is not offered %s: %v", tool, seen[0])
 		}
 	}
-	if s.Outcome != "escalated" || len(s.Calls) != 5 || len(s.Script) != 0 || !strings.Contains(strings.Join(*calls, "\n"), "laib_escalate") {
+	// the script reads diag once, for the restarts a finding offers (#1585), and nothing else
+	if s.Outcome != "escalated" || len(s.Calls) != 5 || strings.Join(s.Script, ",") != "laib_diag {}" || !strings.Contains(strings.Join(*calls, "\n"), "laib_escalate") {
 		t.Fatalf("the model's own steps did not run as it chose them: %+v", s)
 	}
 }
