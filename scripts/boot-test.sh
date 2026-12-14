@@ -134,7 +134,10 @@ curl -fsS -H @"$WORK/um.auth" "$UM/summary?days=1" | python3 -c 'import sys,json
 "$BIN" diag --json | python3 -c 'import sys,json; f=json.load(sys.stdin); assert not [x for x in f if x["severity"]=="rot"], f'
 grep -qi "whoami" <<<"$("$BIN" logs whoami --since 10m)" || { echo "FAIL: no journald lines"; exit 1; }
 # the operator against the real unit with a scripted model on the typed
-# surface (#53, the default): inspect, restart, note
+# surface (#53, the default): inspect, restart, note. whoami is stopped first:
+# the Operator restarts only what a finding says a restart fixes (#1585), and
+# a stopped unit is one (diag's repair restart)
+systemctl --user stop whoami.service
 python3 - 18081 <<'PY2' &
 import json, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
