@@ -47,9 +47,12 @@ if [ -n "${FRAGE_URL:-}" ]; then
   if answers "$FRAGE_URL" >/dev/null 2>&1; then
     MCP_EXTRA="$MCP_EXTRA  frage:\n    url: $FRAGE_URL\n    trust: full      # Frage: web search plus summary with sources (ADR 0015)\n"
     TOOLS="$TOOLS, Fragen (frage: Websuche mit Quellen)"
-    # #510: without thinking the model answered "Wie groß ist ein K8 Berg?" from memory, with a made-up table
+    # #510: without thinking the model answered "Wie groß ist ein K8 Berg?" from memory, with a made-up table.
+    # 2026-12-13/14: asked „Was ist die Hauptstadt von Australien?“ it called no tool and answered only the
+    # mark [unbeantwortet] (bote-proben): a fact it knows but may not say from memory read as „cannot help“.
+    # So: frage first, also for what it believes it knows, and the mark only once the tools could not help.
     FRAGE_RULE="
-Fragen über die Welt beantwortest du immer mit frage, nie aus dem Gedächtnis. Namen und Zahlen nennst du nur aus einer Antwort von frage, mit ihrer Quelle; findet frage nichts, sag das."
+Fragen über die Welt (Orte, Zahlen, Personen, Geschichte, Begriffe) beantwortest du immer mit frage, nie aus dem Gedächtnis: ruf frage zuerst auf, auch wenn du die Antwort zu kennen glaubst. Namen und Zahlen nennst du nur aus einer Antwort von frage, mit ihrer Quelle; findet frage nichts, sag das."
   else echo "frage: $FRAGE_URL antwortet nicht, weggelassen"; fi
 fi
 # #587: without Frage the model made up a K8 "valley" with heights; no search means no facts
@@ -162,7 +165,7 @@ if [ -n "${LAIB_SECRET_USAGE_METRICS_TOKEN:-}" ]; then
   cp "$(dirname "$0")/nutzung.py" "$NUTZ/__init__.py"
   printf 'name: laib-nutzung\nversion: "1"\ndescription: anonymous usage counts for usage-metrics (laib#266)\n' > "$NUTZ/plugin.yaml"
   ENABLED="$ENABLED, laib-nutzung"
-  UNBEANTWORTET=" Kannst du nicht helfen, beginne die Antwort mit [unbeantwortet]; das Wort sieht die Person nicht."
+  UNBEANTWORTET=" Kannst du auch mit deinen Werkzeugen nicht helfen, beginne die Antwort mit [unbeantwortet] und sag in einem Satz, warum; das Wort sieht die Person nicht."
 else rm -rf "$NUTZ"; fi
 # Filing into Paperless (#521): a photo or PDF with "ablegen"/"archivieren" goes into its consume
 # folder by code (laib-ablage, before the model; bote-notify writes it), only while Paperless answers:

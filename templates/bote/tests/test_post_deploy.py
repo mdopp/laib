@@ -152,7 +152,10 @@ class PostDeploy(unittest.TestCase):
     def test_with_frage_the_world_is_asked_not_remembered(self):
         """#510: without thinking the model answered "Wie groß ist ein K8 Berg?" from
         memory, with a made-up table. With Frage wired the SOUL sends every question
-        about the world to frage; without it the SOUL names no tool it lacks."""
+        about the world to frage; without it the SOUL names no tool it lacks. bote-proben
+        2026-12-13/14: „Was ist die Hauptstadt von Australien?“ got no tool call and only the
+        mark [unbeantwortet]: a fact it knows but may not say from memory read as „cannot
+        help“. So frage comes first also for what it believes it knows."""
         srv = HTTPServer(("127.0.0.1", 0), FakeHaushalt)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.addCleanup(srv.shutdown)
@@ -164,6 +167,7 @@ class PostDeploy(unittest.TestCase):
                 self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
                 soul = Path(d, "bote/hermes/SOUL.md").read_text()
             self.assertEqual("immer mit frage, nie aus dem Gedächtnis" in soul, bool(frage), soul)
+            self.assertEqual("ruf frage zuerst auf, auch wenn du die Antwort zu kennen glaubst" in soul, bool(frage), soul)
             self.assertIn("Keine Emojis", soul)
 
     def test_a_long_conversation_is_compressed_by_token_count(self):

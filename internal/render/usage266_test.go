@@ -97,6 +97,10 @@ func TestBoteCountsThroughAHermesPlugin(t *testing.T) {
 	if !strings.Contains(read(h, "SOUL.md"), "[unbeantwortet]") {
 		t.Error("the SOUL does not tell the model how to mark a turn it could not help with")
 	}
+	// bote-proben 2026-12-13/14: the model marked „Hauptstadt von Australien“ without trying frage
+	if !strings.Contains(read(h, "SOUL.md"), "auch mit deinen Werkzeugen nicht helfen, beginne die Antwort mit [unbeantwortet]") {
+		t.Error("the SOUL lets the model mark a turn unanswered before it tried its tools")
+	}
 
 	// the token gone (usage-metrics removed): the next apply takes the plugin out again
 	run(t, "")
