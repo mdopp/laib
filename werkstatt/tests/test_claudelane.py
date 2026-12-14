@@ -260,6 +260,57 @@ class Board(unittest.TestCase):
         return [json.loads(l) for l in self.claude_log.read_text().splitlines()] if self.claude_log.exists() else []
 
 
+class Gemessen(Board):
+    """laib#1563: card t_e4fb32a5 (2026-12-13) was closed with „die Claude-Sitzungen … sind jetzt erreichbar“
+    while the Werkstatt's check was red. A completion that says so goes through only on `laib status werkstatt`."""
+
+    CLAIM = "Die Claude-Sitzungen homes und homes-android wurden neu gestartet und sind jetzt erreichbar."
+
+    def laib(self, state, *sitzungen):
+        d = self.root / "laibbin"
+        d.mkdir(exist_ok=True)
+        st = {"services": [{"name": "werkstatt", "state": state, "eigenes": {"sitzungen": [
+            {"name": n, "zustand": z, **({"warum": w} if w else {})} for n, z, w in sitzungen]}}]}
+        (d / "laib").write_text("#!/bin/sh\n[ \"$1 $2\" = \"status werkstatt\" ] || exit 2\ncat <<'J'\n%s\nJ\n" % json.dumps(st, ensure_ascii=False))
+        (d / "laib").chmod(0o755)
+        patch = unittest.mock.patch.dict(os.environ, {"PATH": "%s:%s" % (d, os.environ["PATH"])})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_reachable_on_a_red_check_stays_open_blocked_with_the_measurement(self):
+        # Ablauf L-171
+        self.laib("rot", ("homes", "nicht erreichbar", "Claude-Anmeldung fehlt"), ("homes-android", "erreichbar", ""))
+        self.card()
+        self.say({"ergebnis": "fertig", "text": self.CLAIM})
+        self.assertEqual(lane.tick(self.cfg), "gescheitert")
+        self.assertNotIn("complete", [c["argv"][0] for c in self.calls()], "never closed")
+        self.assertEqual(self.status(), "blocked")
+        said = [c for c in self.calls() if c["argv"][0] == "comment"][-1]["argv"][-1]
+        self.assertIn(self.CLAIM, said, "what the worker saw")
+        self.assertIn("laib status werkstatt: rot · 1 von 2 Claude-Sitzungen erreichbar; nicht erreichbar: homes (Claude-Anmeldung fehlt)", said)
+
+    def test_reachable_on_a_green_check_is_done_and_its_note_quotes_the_check(self):
+        self.laib("grün", ("homes", "erreichbar", ""), ("homes-android", "erreichbar", ""))
+        self.card()
+        self.say({"ergebnis": "fertig", "text": self.CLAIM})
+        self.assertEqual(lane.tick(self.cfg), "fertig")
+        complete = [c for c in self.calls() if c["argv"][0] == "complete"][0]
+        self.assertEqual(complete["argv"][complete["argv"].index("--summary") + 1],
+                         self.CLAIM + " Gemessen: laib status werkstatt: grün · 2 von 2 Claude-Sitzungen erreichbar.")
+
+    def test_a_check_that_cannot_be_read_is_not_green(self):
+        self.laib("grün")                                           # no session measured
+        self.card()
+        self.say({"ergebnis": "fertig", "text": "Remote Control ist wieder verbunden."})
+        self.assertEqual(lane.tick(self.cfg), "gescheitert")
+
+    def test_a_completion_about_something_else_is_not_measured(self):
+        self.laib("rot", ("homes", "nicht erreichbar", "beendet"))
+        self.card()
+        self.say({"ergebnis": "fertig", "text": "Das Spiel liegt unter apps.example.org/weltraum/."})
+        self.assertEqual(lane.tick(self.cfg), "fertig")
+
+
 class Lane(Board):
     def test_a_ready_card_is_claimed_worked_in_its_workspace_and_completed(self):
         # Ablauf L-92

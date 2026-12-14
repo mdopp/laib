@@ -7,7 +7,7 @@ worker on the card's own model, waits for it (never the household's instead), an
 ends a run the worker left open; laib-kontext (brett_kontext.py) writes how
 full the card's context is. Against Hermes' own board, dispatcher and
 notifier: test_brett_hermes0038.py."""
-import contextlib, importlib.util, json, os, re, sqlite3, stat, tempfile, types, unittest
+import contextlib, importlib.util, json, os, re, sqlite3, stat, subprocess, tempfile, types, unittest, unittest.mock
 from shlex import quote as shlex_quote
 import time
 from pathlib import Path
@@ -658,6 +658,63 @@ class Ende(unittest.TestCase):
             self.assertIn("unable to open database file", a["unbekannt"])
         self.assertEqual(arbeiter.state_db({"HERMES_HOME": "/h/.hermes/profiles/qwen"}), Path("/h/.hermes/profiles/qwen/state.db"))
         self.assertEqual(arbeiter.state_db({"HERMES_HOME": "/h/.hermes"}), Path("/h/.hermes/profiles/qwen/state.db"))
+
+
+class Gemessen(unittest.TestCase):
+    """laib#1563, the lane qwen: kanban_complete that says the Werkstatt's sessions are reachable goes through
+    only on `laib status werkstatt`, quoted in its note; otherwise the worker is told to block the card."""
+
+    CLAIM = ("Die Claude-Sitzungen homes und homes-android wurden neu gestartet und sind jetzt erreichbar. "
+             "Die Fehlermeldungen zur Remote Control sind behoben.")   # card t_e4fb32a5, 2026-12-13, word for word
+
+    def laib(self, state, *sitzungen, rc=0, out=None):
+        st = {"services": [{"name": "werkstatt", "state": state, "eigenes": {"sitzungen": [
+            {"name": n, "zustand": z, **({"warum": w} if w else {})} for n, z, w in sitzungen]}}]}
+        asked = []
+
+        def run(argv, **_):
+            asked.append(argv)
+            return subprocess.CompletedProcess(argv, rc, out if out is not None else json.dumps(st, ensure_ascii=False), "")
+        return run, asked
+
+    def test_the_incidents_words_on_a_red_check_are_held(self):
+        # Ablauf L-171
+        run, asked = self.laib("rot", ("homes", "nicht erreichbar", "Remote Control nicht verbunden"), ("homes-android", "erreichbar", ""))
+        got = kontext.gemessen_tor("kanban_complete", {"summary": self.CLAIM, "result": self.CLAIM}, run)
+        self.assertEqual(asked, [["laib", "status", "werkstatt"]])
+        self.assertEqual(got["action"], "block")
+        self.assertIn("kanban_block", got["message"])
+        self.assertIn("laib status werkstatt: rot · 1 von 2 Claude-Sitzungen erreichbar; nicht erreichbar: homes (Remote Control nicht verbunden)", got["message"])
+
+    def test_on_a_green_check_it_closes_quoting_the_check(self):
+        run, _ = self.laib("grün", ("homes", "erreichbar", ""), ("homes-android", "erreichbar", ""))
+        got = kontext.gemessen_tor("kanban_complete", {"summary": self.CLAIM, "metadata": {"x": 1}}, run)
+        self.assertEqual(got, {"action": "modify", "args": {"summary": self.CLAIM + " Gemessen: laib status werkstatt: grün · 2 von 2 Claude-Sitzungen erreichbar.", "metadata": {"x": 1}}})
+
+    def test_paused_by_a_person_counts_only_with_every_session_measured_reachable(self):
+        run, _ = self.laib("pausiert", ("homes", "erreichbar", ""))
+        self.assertEqual(kontext.gemessen_tor("kanban_complete", {"summary": self.CLAIM}, run)["action"], "modify")
+        run, _ = self.laib("pausiert", ("homes", "nicht erreichbar", "beendet"))
+        self.assertEqual(kontext.gemessen_tor("kanban_complete", {"summary": self.CLAIM}, run)["action"], "block")
+        run, _ = self.laib("gelb", ("homes", "erreichbar", ""))
+        self.assertEqual(kontext.gemessen_tor("kanban_complete", {"summary": self.CLAIM}, run)["action"], "block", "green, not yellow")
+
+    def test_a_check_that_does_not_answer_is_not_green(self):
+        for run, _ in (self.laib("grün", rc=1, out=""), self.laib("grün", out="kein json"), self.laib("grün")):
+            got = kontext.gemessen_tor("kanban_complete", {"summary": "Remote Control ist wieder verbunden."}, run)
+            self.assertEqual(got["action"], "block", got)
+
+    def test_other_completions_and_other_calls_are_not_measured(self):
+        run, asked = self.laib("rot")
+        self.assertIsNone(kontext.gemessen_tor("kanban_complete", {"summary": "Das Spiel liegt unter apps.example.org/weltraum/."}, run))
+        self.assertIsNone(kontext.gemessen_tor("kanban_comment", {"body": self.CLAIM}, run))
+        self.assertEqual(asked, [])
+
+    def test_the_plugin_holds_it_without_the_routing(self):
+        os.environ.pop("BRETT_WEITERGEBEN_DATEI", None)
+        with unittest.mock.patch.object(kontext, "werkstatt_gemessen", lambda run=None: (False, "laib status werkstatt: rot")):
+            got = kontext.on_tool_call("kanban_complete", {"summary": self.CLAIM})
+        self.assertEqual(got["action"], "block")
 
 
 class Kontext(unittest.TestCase):
