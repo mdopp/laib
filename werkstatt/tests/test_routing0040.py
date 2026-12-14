@@ -246,9 +246,13 @@ class Signale(unittest.TestCase):
     def test_a_green_check_completes_and_no_check_is_no_gate(self):
         k = FakeKarte([ERSTE])
         r = lauf(k)
-        self.assertIsNone(self.gate(r, "kanban_complete", {"summary": "Fertig."}, pruefe=0))
+        out = self.gate(r, "kanban_complete", {"summary": "Fertig."}, pruefe=0)
+        self.assertEqual(out["action"], "modify", "green completes, its note carries the check (laib#1577)")
+        self.assertIn("Geprüft: python3 pruefe.py", out["args"]["summary"])
         os.unlink(Path(self.ws, "pruefe.py"))
-        self.assertIsNone(self.gate(r, "kanban_complete", {"summary": "Fertig."}))
+        out = self.gate(r, "kanban_complete", {"summary": "Fertig."})
+        self.assertEqual(out["action"], "modify", "no check is no gate: it completes, saying nothing measured it")
+        self.assertIn("Nicht gemessen", out["args"]["summary"])
         self.assertIsNone(self.hop(r, k), "no signal, no hop")
         self.assertEqual(k.hops, [])
 

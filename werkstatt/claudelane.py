@@ -162,9 +162,17 @@ card above is your order; the folder you run in is the card's workspace.
   when every point holds (`werkstatt-fertig vorlage` gives a start; the skill
   these-log-auswertung). Run it with `werkstatt-fertig` as you go: each check
   shows on the card as a „Zwischenstand“. When you answer fertig, the
-  Werkstatt runs it; while it is red you get the card back with what is
-  missing and go on, another way if needed; after a few tries you ask the
-  owner what to decide. Stop earlier only for a decision that is his.
+  Werkstatt runs it once more and quotes it in the card's closing note
+  (a card without a check closes as „Nicht gemessen“); while it is red you
+  get the card back with what is missing and go on, another way if needed;
+  after a few tries you ask the owner what to decide. Stop earlier only for
+  a decision that is his.
+- A card you filed in the Inbox (laib propose, laib repair, laib-app ship)
+  is not done while it waits for the owner's tap: answering fertig then
+  keeps the card open, waiting. Once he decided, the Werkstatt gives you
+  the card back with what he decided: measure again (laib-app ship <name>
+  once more, laib-app check, laib-app look, werkstatt-fertig) and answer
+  fertig only when that is green.
 - When the owner corrected you on this card, propose one line for the
   Werkstatt's knowledge before you end: werkstatt-wissen vorschlagen "…"
   --karte <this card's id>. You never write the knowledge yourself.
@@ -457,9 +465,11 @@ def is_probe(task: dict | None) -> bool:
     return (task or {}).get("tenant") == PROBE
 
 
-def claude_env(cfg: dict, card: str, probe: bool = False, web: bool = False) -> dict:
+def claude_env(cfg: dict, card: str, probe: bool = False, web: bool = False, workspace: str = "") -> dict:
     """A clean environment: none of the container's other secrets reach the run. A trial's card runs with
-    LAIB_PROBE, so `laib` (and Claude Code's headersHelper `laib --headers`) marks each call X-Laib-Probe."""
+    LAIB_PROBE, so `laib` (and Claude Code's headersHelper `laib --headers`) marks each call X-Laib-Probe.
+    WERKSTATT_KARTE and _ORDNER: the Werkstatt's `laib` notes a proposal's Inbox card in the card's folder
+    (werkstatt-fertig, werkstatt-wecken; owner's audit 2026-12-14)."""
     env = {"HOME": cfg["user_home"], "USER": "dev", "LOGNAME": "dev", "SHELL": "/bin/bash", "LANG": "C.UTF-8",
            "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "LAIB_SESSION": f"auftrag-{card}"[:60],
            # one knowledge (laib#1347): Claude proposes lines with werkstatt-wissen, it keeps no memory of its own
@@ -472,6 +482,8 @@ def claude_env(cfg: dict, card: str, probe: bool = False, web: bool = False) -> 
         env["GH_TOKEN"] = cfg["git_token"]  # gh for issues and pull requests; git has the credential store
     if probe:
         env["LAIB_PROBE"] = "1"
+    if workspace:
+        env.update(WERKSTATT_KARTE=card, WERKSTATT_KARTE_ORDNER=workspace)
     if web and cfg.get("suche"):
         env["WERKSTATT_SUCHE_URL"] = cfg["suche"]   # werkstatt suche: the same SearXNG the lane qwen asks
     return env
@@ -660,7 +672,7 @@ def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, sess
         with open(out, "w", encoding="utf-8") as sink:
             try:
                 p = subprocess.Popen(claude_argv(cfg, session, resume, attachments, model, effort, web), cwd=workspace,
-                                     env=claude_env(cfg, card, probe, web), stdin=subprocess.PIPE, stdout=sink,
+                                     env=claude_env(cfg, card, probe, web, workspace), stdin=subprocess.PIPE, stdout=sink,
                                      stderr=subprocess.DEVNULL, text=True, start_new_session=True)
             except OSError as e:
                 jlog("error", "claude did not start", card=card, error=str(e)[:200])
@@ -890,25 +902,29 @@ NACHBESSERN_MIN_S = 300   # less left of the run than this: no further round, th
 
 
 def bis_fertig(cfg: dict, card: str, run: int, workspace: str, brief: str, F, beginn: float, melder, start: float,
-               nochmal, lauf: tuple) -> tuple[tuple, tuple | None]:
+               nochmal, lauf: tuple) -> tuple[tuple, tuple | None, str]:
     """Claude says „fertig“: the card's check runs (werkstatt-fertig's entscheiden), and while it is red Claude
     resumes its session with what is missing, within the budget and the run's time; then once more told to ask the
-    owner. A „fertig“ after that, or with no time left, becomes the runner's own question. (the last run, the
-    (ergebnis, text, wahl) that replaces Claude's answer, or None)"""
+    owner. A „fertig“ after that, or with no time left, becomes the runner's own question; one while a card it filed
+    waits in the Inbox becomes the runner's „wartet auf deine Freigabe“, and werkstatt-wecken gives the card back
+    after his tap. (the last run, the (ergebnis, text, wahl) that replaces Claude's answer or None, and the closing
+    note's proof: the check run once more, or „Nicht gemessen“)"""
     gestoppt = False
     while True:
         result, _, _, _, timed_out, rc = lauf
         if answer(cfg, result, timed_out, rc)[0] != "fertig" or not still_mine(cfg, card, run):
-            return lauf, None
-        gesagt = F.entscheiden(workspace, beginn, brief, "claude")
+            return lauf, None, ""
+        art, text = F.entscheiden(workspace, beginn, brief, "claude")
         zwischen(cfg, card, run, melder)
-        if gesagt is None:
-            return lauf, None
+        if art in F.DURCH:
+            return lauf, None, text
+        if art == "wartet":
+            return lauf, ("frage", F.warten_frage(workspace), []), ""
         if gestoppt or cfg["max_run_s"] - (time.monotonic() - start) < NACHBESSERN_MIN_S:
-            return lauf, ("frage", *F.frage(workspace, beginn))
-        gestoppt = gesagt[0] == "stopp"
-        jlog("info", "the card's check is red; Claude goes on", card=card, art=gesagt[0])
-        lauf = nochmal(gesagt[1])
+            return lauf, ("frage", *F.frage(workspace, beginn)), ""
+        gestoppt = art == "stopp"
+        jlog("info", "the card's check is red; Claude goes on", card=card, art=art)
+        lauf = nochmal(text)
 
 
 def work(cfg: dict, task: dict) -> str:
@@ -959,13 +975,13 @@ def work(cfg: dict, task: dict) -> str:
         result, compacted, session, answered, timed_out, rc = run_claude(
             cfg, card, run, workspace, prompt, session, False, attachments, cfg["max_run_s"] - (time.monotonic() - start), model, stand,
             effort, is_probe(show.get("task")), web, melder)
-    ueber = None
+    ueber, beleg = None, ""
     if F:
         def nochmal(text):
             return run_claude(cfg, card, run, workspace, NACHBESSERN.format(text=text), session, True, attachments,
                               cfg["max_run_s"] - (time.monotonic() - start), model, stand, effort,
                               is_probe(show.get("task")), web, melder)
-        (result, compacted, session, answered, timed_out, rc), ueber = bis_fertig(
+        (result, compacted, session, answered, timed_out, rc), ueber, beleg = bis_fertig(
             cfg, card, run, workspace, (show.get("task") or {}).get("body") or "", F, beginn, melder, start, nochmal,
             (result, compacted, session, answered, timed_out, rc))
     meta = {"kontext": kontext(result, compacted), "sitzung": session, "arbeiter": LANE, "modell": answered or None,
@@ -978,6 +994,8 @@ def work(cfg: dict, task: dict) -> str:
         jlog("info", "card stopped by its owner", card=card, sitzung=session)
         return "angehalten"
     ergebnis, text, wahl = ueber or answer(cfg, result, timed_out, rc)
+    if ergebnis == "fertig" and beleg:
+        text = f"{text} {beleg}"   # done only with proof: the check's command and what it said just now
     nicht = anhaengen(cfg, card, run, workspace, anhaenge_aus(result))
     if nicht:
         text += f" (Nicht angehängt: {', '.join(nicht)}.)"

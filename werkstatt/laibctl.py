@@ -29,8 +29,15 @@ lane qwen, which runs as the user arbeiter and cannot open /run/laib, and
 the Claude lane's container, which holds no other hand). arbeiter reads
 the box and proposes; a verb above that is refused here in German, before
 the call.
+
+A card's Inbox card (owner's audit 2026-12-14, point 1): `laib propose` or
+`laib repair` run for a card of the Auftragsbrett (HERMES_KANBAN_TASK and
+_WORKSPACE, a worker of the lane qwen; WERKSTATT_KARTE and _ORDNER, the
+Claude lane) notes the new card's number in the card's folder
+(werkstatt-fertig's .vorschlaege.jsonl): the card does not end while it
+waits, and werkstatt-wecken gives it back to its lane once it is decided.
 """
-import json, os, select, sys, urllib.request
+import json, os, re, select, sys, urllib.request
 from datetime import datetime, timedelta, timezone
 
 # the kernel's envelope.MaxWrite: refused here, before the upload (#1238)
@@ -160,9 +167,51 @@ def main(argv: list[str]) -> int:
                     raise SystemExit(f"laib: zu groß: {len(data.encode())} Bytes, laib {verb} nimmt höchstens {MAX_WRITE >> 20} MiB (#1238)")
                 args["stdin"] = data
     res = rpc("tools/call", {"name": "laib_" + verb, "arguments": args})
-    for c in res.get("content", []):
-        sys.stdout.write(c.get("text", ""))
+    text = "".join(c.get("text", "") for c in res.get("content", []))
+    sys.stdout.write(text)
+    if not res.get("isError"):
+        merken(verb, text)
     return 3 if res.get("isError") else 0
+
+FERTIG = os.environ.get("LAIB_FERTIG_MODUL") or "/opt/werkstatt/fertig.py"
+
+
+def karten_ordner(env=os.environ) -> str:
+    """the folder of the Auftragsbrett's card this call runs for, "" outside one"""
+    if env.get("HERMES_KANBAN_TASK") and env.get("HERMES_KANBAN_WORKSPACE"):
+        return env["HERMES_KANBAN_WORKSPACE"]
+    if env.get("WERKSTATT_KARTE") and env.get("WERKSTATT_KARTE_ORDNER"):
+        return env["WERKSTATT_KARTE_ORDNER"]
+    return ""
+
+
+def nummer(text: str) -> int:
+    """the new Inbox card's number in laib_propose's or laib_repair's answer (its JSON, else „#N“); 0: none"""
+    try:
+        got = json.loads(text)
+        if isinstance(got, dict) and isinstance(got.get("id"), int):
+            return got["id"]
+    except ValueError:
+        pass
+    m = re.search(r"(?:Vorschlag|Karte|proposal|card)\s+#(\d+)", text or "", re.I)
+    return int(m.group(1)) if m else 0
+
+
+def merken(verb: str, text: str, env=os.environ, modul: str = FERTIG) -> None:
+    """the card's Inbox card into its folder (werkstatt-fertig's merken); never fails the call"""
+    ws = karten_ordner(env)
+    if verb not in ("propose", "repair") or not ws or env.get("LAIB_PROBE"):
+        return
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("werkstatt_fertig", modul)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        if n := nummer(text):
+            mod.merken(ws, n, verb)
+    except Exception:   # noqa: BLE001 — a note the card misses is not worth a failed proposal
+        pass
+
 
 def argstring(rest):
     """argv as laib_<verb>'s args: a word with a blank in quotes, a quote inside as \\" (a JSON value, laib ADR 0041)"""

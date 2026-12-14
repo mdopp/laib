@@ -426,7 +426,7 @@ def tor(tool_name, args, env=None, run=subprocess.run):
     env = os.environ if env is None else env
     datei = env.get("BRETT_WEITERGEBEN_DATEI")
     if tool_name == "kanban_complete" and not datei:
-        return fertig_tor(env, run)
+        return fertig_tor(env, run, args)
     if not datei or tool_name not in ("kanban_complete", "kanban_block"):
         return None
     if tool_name == "kanban_block":
@@ -438,13 +438,13 @@ def tor(tool_name, args, env=None, run=subprocess.run):
     else:
         ws = env.get("HERMES_KANBAN_WORKSPACE") or ""
         if not ws or not os.path.isfile(os.path.join(ws, "pruefe.py")):
-            return None
+            return fertig_tor(env, run, args)   # no check, no hand-up; the note says what measured it
         try:
             gruen = run(["python3", "pruefe.py"], cwd=ws, capture_output=True, timeout=PRUEFUNG_S).returncode == 0
         except (OSError, subprocess.SubprocessError):
             gruen = False
         if gruen:
-            return None
+            return fertig_tor(env, run, args)   # green: through, with the proof in the note
         signal, text = {"art": "pruefung"}, ("Nicht abgeschlossen: die Prüfung (python3 pruefe.py) ist rot. Ein stärkeres "
                                              "Modell übernimmt die Karte. Hör jetzt auf.")
     try:
@@ -537,11 +537,13 @@ def brief(db, task_id):
         return ""
 
 
-def fertig_tor(env, run=subprocess.run):
+def fertig_tor(env, run=subprocess.run, args=None):
     """the loop against „Fertig, wenn …“ (laib#1566 §5), on every card but a model test's (BRETT_FERTIG=aus, set by
     the arbeiter): kanban_complete runs the card's check, and a red one does not end the card; the worker reads
     what is missing and goes on, within the budget, then asks the owner (werkstatt-fertig's entscheiden). None
-    lets the call through, also when anything here fails: the gate never strands a worker."""
+    lets the call through, also when anything here fails: the gate never strands a worker. A card it may end gets
+    the proof into its note („modify“); one whose Inbox card still waits is held: the worker blocks it, and
+    werkstatt-wecken gives it back after the owner's tap."""
     if env.get("BRETT_FERTIG") == "aus":
         return None
     ws = env.get("HERMES_KANBAN_WORKSPACE") or ""
@@ -551,14 +553,32 @@ def fertig_tor(env, run=subprocess.run):
     db, task, run_id = env.get("HERMES_KANBAN_DB"), env.get("HERMES_KANBAN_TASK"), env.get("HERMES_KANBAN_RUN_ID")
     text = brief(db, task) if db and task else ""
     beginn = (laufbeginn(db, run_id) if db and run_id else 0) or 0
-    gesagt = F.entscheiden(ws, beginn, text, "qwen", run=run)
-    return {"action": "block", "message": gesagt[1]} if gesagt else None
+    art, satz = F.entscheiden(ws, beginn, text, "qwen", run=run)
+    if art not in F.DURCH:
+        return {"action": "block", "message": satz}
+    # done only with proof: the closing note carries the check run just now, or „Nicht gemessen“
+    a = args if isinstance(args, dict) else {}
+    teile = {k: (str(a[k]) + " " + satz).strip() for k in ("summary", "result") if a.get(k)} or {"summary": satz}
+    return {"action": "modify", "args": dict(a, **teile)}
+
+
+def zusammen(tool_name, args, tore=None):
+    """the gates one after the other: a block ends it, a modify's args go on to the next gate, and the last args
+    are the call's (the proof of werkstatt-fertig, then the measurement of laib#1563, both in the note)"""
+    geaendert = None
+    for t in tore or (tor, gemessen_tor):
+        r = t(tool_name, geaendert if geaendert is not None else args)
+        if r and r.get("action") == "block":
+            return r
+        if r and r.get("action") == "modify":
+            geaendert = {**(args or {}), **(geaendert or {}), **r["args"]}
+    return {"action": "modify", "args": geaendert} if geaendert is not None else None
 
 
 def on_tool_call(tool_name="", args=None, **_):
     stand_schreiben(tool_name, args)
     try:
-        gesperrt = tor(tool_name, args) or gemessen_tor(tool_name, args)
+        gesperrt = zusammen(tool_name, args)
     except Exception:
         gesperrt = None
     if gesperrt:

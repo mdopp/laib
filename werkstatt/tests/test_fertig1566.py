@@ -104,7 +104,10 @@ class Entscheiden(Ordner):
         self.assertEqual(art, "stopp")
         self.assertIn("Hör jetzt auf", text)
         self.pruefe(2)
-        self.assertIsNone(F.entscheiden(self.ws, beginn, BRIEF), "green ends the card")
+        art, text = F.entscheiden(self.ws, beginn, BRIEF)
+        self.assertEqual(art, "gruen", "green ends the card")
+        self.assertEqual(text, "Geprüft: python3 pruefe.py (werkstatt-fertig), eben vor dem Abschluss erneut gelaufen: grün, "
+                               "2 von 2 Punkten erfüllt: Die Seite lädt; Die Liste ist zu sehen.", "with its proof")
 
     def test_by_default_three_tries_then_the_owner_decides(self):
         """rule 6 of the Werkstatt: three tries at the same goal, then ask (owner, 2026-12-14)"""
@@ -129,12 +132,13 @@ class Entscheiden(Ordner):
 
     def test_no_check_is_asked_for_once_per_run_and_only_with_a_done_condition(self):
         beginn = time.time() - 1
-        self.assertIsNone(F.entscheiden(self.ws, beginn, "Was: sag mir, wie spät es ist."))
+        self.assertEqual(F.entscheiden(self.ws, beginn, "Was: sag mir, wie spät es ist."), ("ungeprueft", F.UNGEPRUEFT))
         art, text = F.entscheiden(self.ws, beginn, BRIEF)
         self.assertEqual(art, "ohne")
         self.assertIn("pruefe.py", text)
         self.assertIn("werkstatt-fertig vorlage", text)
-        self.assertIsNone(F.entscheiden(self.ws, beginn, BRIEF), "asked once: the second „fertig“ says how it checked")
+        self.assertEqual(F.entscheiden(self.ws, beginn, BRIEF)[0], "ungeprueft",
+                         "asked once: the second „fertig“ ends it, its note says „Nicht gemessen“")
         self.assertEqual(F.entscheiden(self.ws, time.time() + 1, BRIEF)[0], "ohne", "a new run asks again")
         for brief in ("**Fertig, wenn:** x", "- Fertig wenn x", "fertig, wenn alles läuft"):
             self.assertTrue(F.will_messen(brief), brief)
@@ -215,12 +219,15 @@ class Board(Ordner):
         self.assertIn("Versuch 1 von", out["message"])
         self.assertIn("Die Liste ist zu sehen", out["message"])
         self.pruefe(2)
-        self.assertIsNone(kontext.tor("kanban_complete", {"summary": "Fertig."}, self.env))
+        out = kontext.tor("kanban_complete", {"summary": "Fertig."}, self.env)
+        self.assertEqual(out["action"], "modify", "green ends the card, with the proof in its note")
+        self.assertTrue(out["args"]["summary"].startswith("Fertig. Geprüft: python3 pruefe.py"), out)
 
     def test_without_a_check_the_card_is_asked_once_from_its_brief(self):
         out = kontext.tor("kanban_complete", {"summary": "Fertig."}, self.env)
         self.assertIn("keine Prüfung", out["message"])
-        self.assertIsNone(kontext.tor("kanban_complete", {"summary": "Fertig, geprüft mit dem Handy."}, self.env))
+        out = kontext.tor("kanban_complete", {"summary": "Fertig, geprüft mit dem Handy."}, self.env)
+        self.assertEqual(out["args"]["summary"], "Fertig, geprüft mit dem Handy. " + F.UNGEPRUEFT)
 
     def test_a_model_tests_card_and_a_routed_card_keep_their_own_gates(self):
         self.pruefe(0)

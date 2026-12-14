@@ -15,7 +15,10 @@ docs in English, and anything a family member reads in German.
 3. **Done is measured.** An app is done when `laib-app check
    <name>.<domain>` exits 0. Exit 8 says what is missing (often the owner's
    Strato record); exit 9 means it could not be measured: say so in those
-   words, never "done".
+   words, never "done". A card closes with its check run once more and
+   quoted in its note, or with „Nicht gemessen“; a card whose proposal
+   waits in the Inbox is not done: it blocks, and the Werkstatt gives it
+   back after the owner's decision, to measure again (laib#1577).
 4. **Ask once, with options.** When the owner must act (Strato, approve,
    make a package public), say exactly what to do in one German sentence
    per step, then wait. Do not guess around a missing decision.

@@ -25,6 +25,18 @@ checked). Melder turns each new check into a „Zwischenstand“ on the card whi
 sees the progress without waiting for the end. A model test's card runs without it (its measurement compares
 with earlier runs).
 
+DONE ONLY WITH PROOF (laib#1566 §5 everywhere, not only the Werkstatt's own check of #1563): when the worker
+says „fertig“, the runner runs the card's check once more, right then, and its closing note carries the command and
+what it said („Geprüft: python3 pruefe.py, eben erneut gelaufen: grün, 2 von 2 Punkten …“). A card with no check
+closes only with „Nicht gemessen: …“ in its note, in those words; a card whose brief says „Fertig, wenn“, or that
+filed a card in the Inbox, is asked once to write one first.
+
+NOT DONE WHILE THE INBOX DECIDES (owner's audit 2026-12-14, point 1): `laib propose` and `laib repair` from a card
+note the Inbox card's number in the card's folder (`.vorschlaege.jsonl`, written by the Werkstatt's `laib`, so
+`laib-app ship`'s card is there too). While one of them waits for the owner's tap, „fertig“ does not end the card: it
+blocks, saying what it waits for, and werkstatt-wecken (dev's pass, wecken.py) gives it back to its lane once the
+Inbox decided; the worker then measures again (the route, the page, its pruefe.py) and only a green check ends it.
+
 Stdlib only; a failure here never stops a worker (the callers catch it).
 """
 import json, os, re, subprocess, sys, time
@@ -32,6 +44,8 @@ from pathlib import Path
 
 LOG = ".pruefungen.jsonl"
 PRUEFE = "pruefe.py"
+VORSCHLAEGE = ".vorschlaege.jsonl"                         # the Inbox cards this card filed (laib, in the Werkstatt)
+LAIB = os.environ.get("WERKSTATT_FERTIG_LAIB") or "laib"
 GEFRAGT = ".pruefung-gefragt"                              # asked once in this run for a check
 PRUEF_S = 180                                              # the longest one check may run
 VERSUCHE = int(os.environ.get("BRETT_FERTIG_VERSUCHE") or 3)   # red „fertig“ in one run, then the owner decides (rule 6)
@@ -129,7 +143,7 @@ def fehlt_text(z: dict) -> str:
 
 
 # what the worker reads when it said „fertig“ too early; the last sentence is its lane's way to ask
-OHNE = ("Noch nicht abgeschlossen: der Auftrag sagt „Fertig, wenn …“, aber im Arbeitsordner gibt es keine Prüfung. "
+OHNE = ("Noch nicht abgeschlossen: {warum}, aber im Arbeitsordner gibt es keine Prüfung. "
         "Schreib pruefe.py, das genau das misst (je Punkt eine Zeile „ok: …“ oder „fehlt: …“, Exit 0 nur, wenn alles "
         "erfüllt ist; eine Vorlage gibt werkstatt-fertig vorlage), lass es mit werkstatt-fertig laufen und schließ erst "
         "ab, wenn es grün ist. Lässt es sich nicht mit einem Programm messen, {nochmal}")
@@ -138,39 +152,122 @@ WEITER = ("Nicht abgeschlossen: die Prüfung (pruefe.py) ist rot, Versuch {n} vo
           "Brauchst du eine Entscheidung des Admins, {fragen}")
 STOPP = ("Nicht abgeschlossen: die Prüfung (pruefe.py) ist nach {n} Versuchen noch rot. Es fehlt: {fehlt}. Hör jetzt "
          "auf und {stopp}")
+WARTET = ("Nicht abgeschlossen: {karten} in der Inbox {wartet} noch auf die Freigabe des Besitzers. Schließ die Karte "
+          "nicht ab: {warten} Sobald er entschieden hat, gibt die Werkstatt dir die Karte von selbst zurück; dann prüfst "
+          "du, ob es wirkt (laib-app ship oder laib-app check, laib-app look, werkstatt-fertig), und schließt erst ab, "
+          "wenn die Prüfung grün ist.")
 SPUR = {
     "qwen": {"nochmal": "ruf kanban_complete noch einmal und sag im Satz, wie du es geprüft hast.",
              "fragen": "frag ihn mit kanban_block (feste Möglichkeiten als wahl).",
              "stopp": "frag den Admin mit kanban_block: was du versucht hast, was noch fehlt und was er entscheiden "
-                      "soll (wahl)."},
+                      "soll (wahl).",
+             "warten": "blockiere sie mit kanban_block und sag ihm in einem Satz, was seine Freigabe bewirkt."},
     "claude": {"nochmal": "antworte noch einmal mit ergebnis fertig und sag im Text, wie du es geprüft hast.",
                "fragen": "antworte mit ergebnis frage (feste Möglichkeiten in wahl).",
                "stopp": "antworte mit ergebnis frage: was du versucht hast, was noch fehlt und was der Admin "
-                        "entscheiden soll (wahl)."},
+                        "entscheiden soll (wahl).",
+               "warten": "die Werkstatt hält sie offen, bis er entschieden hat."},
 }
+# the worker may end the card: the closing note gets the second part (the proof, or that nothing measured it)
+DURCH = ("gruen", "ungeprueft")
+
+
+def vorschlaege(ws: str) -> list[int]:
+    """the Inbox cards this card filed, in order, each once (`laib propose` and `laib repair` from the card)"""
+    out = []
+    try:
+        with open(os.path.join(ws, VORSCHLAEGE), encoding="utf-8") as f:
+            for z in f:
+                try:
+                    n = int(json.loads(z).get("id"))
+                except (ValueError, TypeError, AttributeError):
+                    continue
+                if n > 0 and n not in out:
+                    out.append(n)
+    except OSError:
+        pass
+    return out
+
+
+def merken(ws: str, nr: int, verb: str = "propose") -> None:
+    """one Inbox card this card filed (laibctl calls it after a propose or repair)"""
+    if ws and nr > 0 and os.path.isdir(ws):
+        with open(os.path.join(ws, VORSCHLAEGE), "a", encoding="utf-8") as f:
+            f.write(json.dumps({"id": nr, "verb": verb, "zeit": time.time()}) + "\n")
+
+
+def inbox(run=subprocess.run, laib: str = LAIB) -> dict | None:
+    """the Inbox's cards by number (`laib inbox --all`), None when it cannot be read"""
+    try:
+        p = run([laib, "inbox", "--all", "--limit", "0"], capture_output=True, text=True, timeout=120)
+        got = json.loads(p.stdout)
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+        return None
+    items = got if isinstance(got, list) else (got.get("proposals") or []) if isinstance(got, dict) else []
+    return {int(c["id"]): c for c in items if isinstance(c, dict) and isinstance(c.get("id"), int)}
+
+
+def wartend(c: dict) -> bool:
+    """an Inbox card that still waits: open, or approved and not yet carried out on the box"""
+    return c.get("status") == "open" or (c.get("status") == "approved" and c.get("outcome") in (None, "", "waiting"))
+
+
+def offene(ws: str, run=subprocess.run) -> list[int]:
+    """the cards this card filed that still wait for the owner; [] also when the Inbox cannot be read"""
+    nummern = vorschlaege(ws)
+    if not nummern:
+        return []
+    karten = inbox(run) or {}
+    return [n for n in nummern if n in karten and wartend(karten[n])]
+
+
+def beleg(z: dict) -> str:
+    """the closing note's proof: the command, that it ran just now, and what it said"""
+    ok = z.get("ok") or []
+    punkte = f", {len(ok)} von {len(ok)} Punkten erfüllt: " + "; ".join(ok[:4]) + (f" und {len(ok) - 4} weitere" if len(ok) > 4 else "") if ok else ""
+    return f"Geprüft: python3 {PRUEFE} (werkstatt-fertig), eben vor dem Abschluss erneut gelaufen: grün{punkte}."
+
+
+UNGEPRUEFT = "Nicht gemessen: für diesen Auftrag gibt es keine Prüfung (pruefe.py), die Werkstatt hat nichts nachgemessen."
 
 
 def entscheiden(ws: str, beginn: float, brief: str, spur: str = "qwen", versuche: int = VERSUCHE,
-                run=subprocess.run) -> tuple[str, str] | None:
-    """the worker says „fertig“: None lets it end the card; else (art, what the worker reads), art one of
-    ohne (no check, asked once per run), weiter (red, within the budget), stopp (red, the budget spent).
-    beginn: the run's start, the budget counts from there."""
+                run=subprocess.run) -> tuple[str, str]:
+    """the worker says „fertig“: (art, text). art gruen or ungeprueft: it may end the card, and the text goes into
+    its closing note (the proof, or „Nicht gemessen“); else it may not, and the text is what the worker reads:
+    wartet (a card it filed waits in the Inbox), ohne (no check, asked once per run), weiter (red, within the
+    budget), stopp (red, the budget spent). beginn: the run's start, the budget counts from there."""
     w = SPUR.get(spur) or SPUR["qwen"]
+    offen = offene(ws, run)
+    if offen:
+        karten = ", ".join(f"#{n}" for n in offen)
+        return "wartet", WARTET.format(karten=("Deine Karte " if len(offen) == 1 else "Deine Karten ") + karten,
+                                       wartet="wartet" if len(offen) == 1 else "warten", **w)
     z = messen(ws, run=run, von="fertig")
     if z is None:
         marke = os.path.join(ws or ".", GEFRAGT)
-        if not will_messen(brief) or not ws or not os.path.isdir(ws) or \
+        gefiled = bool(vorschlaege(ws)) if ws else False
+        if not (will_messen(brief) or gefiled) or not ws or not os.path.isdir(ws) or \
                 (os.path.exists(marke) and os.path.getmtime(marke) >= beginn):
-            return None
+            return "ungeprueft", UNGEPRUEFT
         Path(marke).write_text(str(time.time()))
-        return "ohne", OHNE.format(**w)
+        warum = "der Auftrag sagt „Fertig, wenn …“" if will_messen(brief) else "die Karte hat etwas in der Inbox vorgeschlagen"
+        return "ohne", OHNE.format(warum=warum, **w)
     if z["gruen"]:
-        return None
+        return "gruen", beleg(z)
     # the budget counts the times the worker said „fertig“ while red, not the checks it ran on its way
     n = sum(1 for x in seit(ws, beginn) if x.get("gruen") is False and x.get("von") == "fertig")
     if n < versuche:
         return "weiter", WEITER.format(n=n, max=versuche, fehlt=fehlt_text(z), **w)
     return "stopp", STOPP.format(n=n, fehlt=fehlt_text(z), **w)
+
+
+def warten_frage(ws: str, run=subprocess.run) -> str:
+    """what the owner reads on a card that waits for his tap (the Claude lane's runner blocks it with this)"""
+    offen = offene(ws, run) or vorschlaege(ws)[-1:]
+    karten = " und ".join(f"#{n}" for n in offen) or "in der Inbox"
+    return (f"Wartet auf deine Freigabe: Karte {karten} in der Inbox. Sobald du entschieden hast, macht die Werkstatt "
+            "hier von selbst weiter und prüft, ob es wirkt. Wenn du nichts tust, bleibt alles, wie es ist.")
 
 
 WAHL = ["Weiter versuchen", "So lassen"]

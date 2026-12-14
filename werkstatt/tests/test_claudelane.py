@@ -298,7 +298,8 @@ class Gemessen(Board):
         self.assertEqual(lane.tick(self.cfg), "fertig")
         complete = [c for c in self.calls() if c["argv"][0] == "complete"][0]
         self.assertEqual(complete["argv"][complete["argv"].index("--summary") + 1],
-                         self.CLAIM + " Gemessen: laib status werkstatt: grün · 2 von 2 Claude-Sitzungen erreichbar.")
+                         self.CLAIM + " " + lane.fertig_modul().UNGEPRUEFT +
+                         " Gemessen: laib status werkstatt: grün · 2 von 2 Claude-Sitzungen erreichbar.")
 
     def test_a_check_that_cannot_be_read_is_not_green(self):
         self.laib("grün")                                           # no session measured
@@ -324,7 +325,9 @@ class Lane(Board):
         self.assertEqual(claim["argv"][-2:], ["--ttl", str(7200 + 600)], "the claim outlives the longest run")
         complete = [c for c in self.calls() if c["argv"][0] == "complete"][0]
         self.assertEqual((complete["task"], complete["run"]), ("t_1", str(self.runs()[0]["id"])), "complete proves the run")
-        self.assertEqual(complete["argv"][complete["argv"].index("--result") + 1], "Das Spiel liegt unter apps.example.org/weltraum/.")
+        self.assertEqual(complete["argv"][complete["argv"].index("--result") + 1], "Das Spiel liegt unter apps.example.org/weltraum/. "
+                         "Nicht gemessen: für diesen Auftrag gibt es keine Prüfung (pruefe.py), die Werkstatt hat nichts nachgemessen.",
+                         "a card without a check says so in its note (owner's audit 2026-12-14)")
         (call,) = self.claude_calls()
         self.assertEqual(os.path.realpath(call["cwd"]), os.path.realpath(self.root / "workspaces" / "t_1"))
         self.assertIn("Baue ein Weltraumspiel.", call["prompt"], "the prompt is hermes kanban context")

@@ -206,6 +206,16 @@ if [ "${WERKSTATT_ROLE:-ssh}" = ssh ] && [ -d /auftragsbrett ]; then
     sleep 10
   done) &
 fi
+# A card that waits for the owner's tap in the Inbox goes back to work once he decided (owner's audit 2026-12-14,
+# werkstatt-wecken): dev's pass every minute reads the blocked cards of both lanes, the Inbox cards each filed
+# (its folder's .vorschlaege.jsonl) and laib inbox; a card whose Inbox card was decided gets one sentence and is
+# unblocked, and its worker measures again. As dev, with a laib session of its own; it runs nothing of a worker's.
+if [ "${WERKSTATT_ROLE:-ssh}" = ssh ] && [ -d /auftragsbrett ]; then
+  (while sleep 60; do
+    su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 LAIB_SESSION=wecken bash -lc 'umask 002; werkstatt-wecken'" >/dev/null \
+      || echo "werkstatt: WARNING: werkstatt-wecken did not finish, the next minute tries again" >&2
+  done) &
+fi
 # The Werkstatt's knowledge (laib#1347, werkstatt-wissen): dev's folder and dev's alone to write
 # (#1402: the workers, arbeiter and the Claude lane, read it and propose on the card „Wissen“; a hook
 # they wrote into the repository would run when dev commits). dev's pass, now and every few minutes:

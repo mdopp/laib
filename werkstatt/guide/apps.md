@@ -179,6 +179,14 @@ laib-app ship <name> "<why, one German sentence for the owner>"          # --pub
    (`laib-app check`), and with `--public` files the second card, „aus dem
    Internet erreichbar machen“, which changes only the exposure.
 
+On a card of the Auftragsbrett you do not wait yourself (laib#1577): the
+card's `laib propose` (ship's too) is noted in its folder, „fertig“ while it
+waits keeps the card open as „Wartet auf deine Freigabe“, and
+`werkstatt-wecken` gives the card back to you once the owner decided, with
+one sentence on the card saying what he decided. Then run `laib-app ship
+<name>` again: the check, the look, your `pruefe.py`; the card closes with
+that check run once more and quoted in its note.
+
 Ship is idempotent: run again, it finds its PR and its card. A red check
 after the install leaves the page at home; say the reason on the wish's
 card, nothing is made public.

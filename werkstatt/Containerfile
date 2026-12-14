@@ -117,6 +117,8 @@ RUN chmod 755 /opt/werkstatt/brett_route.py && ln -s /opt/werkstatt/brett_route.
 # a card is done when its „Fertig, wenn“ is measured (laib#1566): the gate's, the runners' and the workers' command
 COPY fertig.py /opt/werkstatt/fertig.py
 RUN chmod 755 /opt/werkstatt/fertig.py && ln -s /opt/werkstatt/fertig.py /usr/local/bin/werkstatt-fertig
+# a card that waits for the Inbox goes back to work once the owner decided (owner's audit 2026-12-14)
+COPY wecken.py /usr/local/bin/werkstatt-wecken
 # the Werkstatt's knowledge (laib#1347) and the Laib review cards (laib#1357)
 COPY wissen.py /usr/local/bin/werkstatt-wissen
 COPY pruefung.py /usr/local/bin/werkstatt-laib-pruefung
