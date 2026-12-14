@@ -266,7 +266,7 @@ class Board(Ordner):
         src = (HERE / "brett_arbeiter.py").read_text()
         main = src[src.index("def main("):]
         self.assertIn('wenv["BRETT_FERTIG"] = "aus"', main)
-        self.assertIn("frame = ohne_fertig(ohne_web(frame))", main)
+        self.assertLess(main.index("frame = ohne_fertig(frame)"), main.index("BRETT_RAHMEN=frame"))
         self.assertIn("F = None if test else fertig_modul(env)", main)
         self.assertEqual(brett.rahmen_lesen(arbeiter.ohne_fertig('{"web": true}')), {"web": True, "ohne_fertig": True})
         self.assertEqual(arbeiter.fertig_modul({}).__file__, str(HERE / "fertig.py"))

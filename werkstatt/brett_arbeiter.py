@@ -1054,7 +1054,8 @@ def main(argv, env=os.environ):
     code, ende = 1, None
     test = karte.modelltest()
     if test:
-        frame = ohne_fertig(ohne_web(frame))
+        frame = ohne_web(frame)
+        frame = ohne_fertig(frame)
     # what the worker had, for the model test's record: the search only with SearXNG and a frame that allows it
     web = bool(env.get("SUCHE_URL")) and json.loads(frame).get("web") is True if test else None
     routing.vorbereiten(model)
