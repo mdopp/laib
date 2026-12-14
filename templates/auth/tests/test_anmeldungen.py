@@ -458,6 +458,64 @@ class NeueGeraete(unittest.TestCase):
         self.assertNotIn("geraete", json.loads((self.state / "stand.json").read_text()))
 
 
+class Pruefkonto(unittest.TestCase):
+    """laib#1580: the Werkstatt's test account signs in from the box for every page it looks at
+    (laib-app look --login). From the box: one message the first time, then none; from anywhere
+    else: a warning each time, to NOTIFY_PERSON alone. 10.0.0.2 is the box (LAN_NETZE)."""
+    log, run_it, messages, notes = Anmeldungen.log, Anmeldungen.run_it, Anmeldungen.messages, Anmeldungen.notes
+
+    def setUp(self):
+        Anmeldungen.setUp(self)
+        self.env["ANMELDUNGEN_SALT"] = "salz-fuer-tests"
+        with sqlite3.connect(self.lldap / "users.db") as db:   # LLDAP's tables, as its migrations make them
+            db.execute("CREATE TABLE groups (group_id INTEGER PRIMARY KEY, display_name TEXT, lowercase_display_name TEXT)")
+            db.execute("CREATE TABLE memberships (user_id TEXT, group_id INTEGER)")
+            db.execute("INSERT INTO users VALUES ('pruefer', 'pruefer@example.home', 'pruefer@example.home', 'Prüfkonto der Werkstatt')")
+            db.executemany("INSERT INTO groups VALUES (?,?,?)", [(1, "family", "family"), (2, "laib_pruefer", "laib_pruefer")])
+            db.executemany("INSERT INTO memberships VALUES (?,?)", [("anna", 1), ("pruefer", 1), ("pruefer", 2)])
+        self.log("anna", "10.0.0.5", 7 * 86400, ok=True)
+        self.run_it(NOW - 3000)   # the first run: what was is known
+
+    def test_from_the_box_the_first_login_is_one_message_then_none(self):   # Ablauf L-195
+        self.log("pruefer", "10.0.0.2", 900, ok=True)
+        self.log("pruefer", "10.0.0.2", 800, ok=True)   # the next page in the same run
+        self.run_it()
+        m = self.messages()
+        self.assertEqual([x["an"] for x in m], ["mama"], "the owner's alone: the account has nobody to ask")
+        self.assertIn("Prüfkonto der Werkstatt hat sich zum ersten Mal angemeldet, von der Box", m[0]["text"])
+        for i, ip in enumerate(["10.0.0.2", "127.0.0.1", "::1", "::ffff:10.0.0.2"]):   # every later page check
+            self.log("pruefer", ip, 600 - i * 60, ok=True)
+        self.run_it(NOW + 300)
+        self.assertEqual(len(self.messages()), 1, self.messages())
+
+    def test_from_anywhere_else_each_login_is_a_warning(self):   # Ablauf L-195
+        self.log("pruefer", "10.0.0.2", 900, ok=True)
+        self.run_it()
+        self.log("pruefer", "10.0.0.50", 600, ok=True)   # another device at home, which the Werkstatt never is
+        self.log("pruefer", "10.0.0.51", 500, ok=True)   # the same network in the same run: one warning
+        self.run_it(NOW + 300)
+        self.log("pruefer", "198.51.100.7", 100, ok=True)
+        self.run_it(NOW + 600)
+        m = self.messages()[1:]
+        self.assertEqual([x["an"] for x in m], ["mama", "mama"], m)
+        self.assertTrue(m[0]["text"].startswith("⚠️ Das Prüfkonto der Werkstatt hat sich angemeldet, aber nicht von der Box: zu Hause,"), m[0]["text"])
+        self.assertIn("nicht von der Box: von außen (Netz 198.51.100.x)", m[1]["text"])
+        self.assertIn("Sag es dem Operator", m[1]["text"])
+        self.assertNotIn("Warst du das?", m[1]["text"])
+        self.log("pruefer", "10.0.0.50", -500, ok=True)   # and again: each time, never learnt as known
+        self.run_it(NOW + 900)
+        self.assertEqual(len(self.messages()), 4)
+
+    def test_a_person_called_pruefer_is_a_person(self):   # Ablauf L-195
+        with sqlite3.connect(self.lldap / "users.db") as db:
+            db.execute("DELETE FROM memberships WHERE group_id = 2")
+        self.log("pruefer", "198.51.100.7", 100, ok=True)
+        self.run_it()
+        m = self.messages()
+        self.assertEqual(sorted(x["an"] for x in m), ["mama", "pruefer"])
+        self.assertIn("Neue Anmeldung bei Prüfkonto der Werkstatt: mit Passwort, von außen", m[0]["text"])
+
+
 class FakeBote(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))

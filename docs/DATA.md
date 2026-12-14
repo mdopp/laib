@@ -48,8 +48,10 @@ Homes' shared household pages (the household's calendar and contacts,
 the shopping list, the lights) and its own empty personal pages; it reads
 no other person's private data, because none is keyed to `pruefer`. What
 it leaves: what Homes and usage-metrics keep for any viewer (counts under
-its name), one „neues Gerät“ message to the owner when it first signs in
-from the box's network (templates/auth anmeldungen.py), and no Samba
+its name), one message to the owner when it first signs in from the box
+itself, none for its later logins from there, and a warning to the owner
+for each login from any other address, at home or outside (laib#1580,
+templates/auth anmeldungen.py; never a copy to the account), and no Samba
 account (`samba-members.py` leaves out `laib_pruefer`). Radicale and
 Jellyfin would take its password at their LDAP login like any family
 member's; nothing signs in there with it.

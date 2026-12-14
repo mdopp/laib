@@ -49,7 +49,15 @@ generated secret of the template, so the file does not say where anyone signs
 in from. The first run (no "geraete" yet, or another salt) takes every successful login in
 authentication_logs as seen and sends nothing. The person's own copy carries
 "nur_bote": true: anmeldungen.sh never mails it; NOTIFY_PERSON's copy takes
-the mail fallback as every message does."""
+the mail fallback as every message does.
+
+The Werkstatt's test account (laib#1580): a name in LLDAP's group
+laib_pruefer signs in from the Werkstatt, whose address is the box's own
+(`laib-app look --login`, for every page it checks). From the box (one of
+the host's own addresses in LAN_NETZE, or loopback) it is one message to
+NOTIFY_PERSON the first time, then never again; from anywhere else every
+such login is a warning to NOTIFY_PERSON, the account has nobody to ask
+„Warst du das?“. Neither has a copy for the account itself."""
 import datetime, hashlib, ipaddress, json, os, re, shutil, sqlite3, sys, tempfile, time
 
 E = os.environ
@@ -87,6 +95,31 @@ def nets():
 
 
 LAN = nets()
+
+
+def box_addrs():
+    """the host's own addresses: LAN_NETZE is what ip addr prints, address/prefix"""
+    out = set()
+    for c in (E.get("LAN_NETZE") or "").split(","):
+        try:
+            out.add(ipaddress.ip_interface(c.strip()).ip)
+        except ValueError:
+            pass
+    return out
+
+
+BOX = box_addrs()
+PRUEF_GRUPPE = "laib_pruefer"   # the Werkstatt's test account's marker group (templates/auth/post-deploy, laib#1577)
+
+
+def von_der_box(ip):
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    if a.version == 6 and a.ipv4_mapped:
+        a = a.ipv4_mapped
+    return a.is_loopback or a in BOX
 
 
 def in_lan(ip):
@@ -139,13 +172,22 @@ def load_state():
         return {}
 
 
+def pruefkonten(db):
+    """the names in the test account's marker group, lower case; none when LLDAP cannot say (then it is a person)"""
+    try:
+        return {str(u).lower() for (u,) in db.execute(
+            "SELECT m.user_id FROM memberships m JOIN groups g ON g.group_id = m.group_id WHERE g.display_name = ?", (PRUEF_GRUPPE,))}
+    except sqlite3.Error:
+        return set()
+
+
 def users(tmp):
-    """LLDAP's names and mail addresses, lower case, None when unreadable; and
-    the display names by name"""
+    """LLDAP's names and mail addresses, lower case, None when unreadable; the
+    display names by name; the Werkstatt's test accounts"""
     try:
         db = copy_db(E.get("LLDAP_DB", "/lldap/users.db"), tmp)
         if db is None:
-            return None, {}
+            return None, {}, set()
         cur = db.execute("SELECT * FROM users")
         cols = [c[0] for c in cur.description]
         out, display = set(), {}
@@ -155,9 +197,9 @@ def users(tmp):
                     out.add(str(row[cols.index(c)]).lower())
             if "user_id" in cols and "display_name" in cols and row[cols.index("display_name")]:
                 display[str(row[cols.index("user_id")]).lower()] = str(row[cols.index("display_name")])
-        return out, display
+        return out, display, pruefkonten(db)
     except sqlite3.Error:
-        return None, {}
+        return None, {}, set()
 
 
 # the other doors (#703): (title in a message, its journal's regexes → (user, ip, banned), advice, counts in the LAN)
@@ -275,18 +317,37 @@ def ort(ip):
     return f"von außen (Netz {n})" if ":" in n else f"von außen (Netz {n.rsplit('.', 1)[0]}.x)"
 
 
-def new_devices(st, new, display):
-    """the new devices among new's successful logins: (person, text, betreff), each once"""
+def pruefkonto(r, box):
+    """the test account's message, NOTIFY_PERSON's alone: its first login from the box, or one from elsewhere"""
+    when = time.strftime("%d.%m. um %H:%M", time.localtime(r["t"]))
+    if box:
+        return ("", f"🔑 Das Prüfkonto der Werkstatt hat sich zum ersten Mal angemeldet, von der Box, {when}. "
+                "So sieht die Werkstatt die Seiten der Familie an; weitere Anmeldungen von der Box meldet sie nicht mehr.",
+                f"Prüfkonto: erste Anmeldung ({hhmm(r['t'])})")
+    return ("", f"⚠️ Das Prüfkonto der Werkstatt hat sich angemeldet, aber nicht von der Box: {ort(r['ip'])}, {when}. "
+            "Die Werkstatt meldet sich nur von der Box aus an, das war jemand anderes mit ihrem Passwort.\n"
+            "Sag es dem Operator: er schlägt vor, das Prüfkonto abzuschalten und sein Passwort neu zu machen.",
+            f"Prüfkonto: Anmeldung nicht von der Box ({hhmm(r['t'])})")
+
+
+def new_devices(st, new, display, pruef=frozenset()):
+    """the new devices among new's successful logins: (person, text, betreff), each once; the test
+    account's logins from elsewhere each time, with "" as person (NOTIFY_PERSON only)"""
     if not SALT:
         print("anmeldungen: ANMELDUNGEN_SALT fehlt, keine Meldung neuer Geräte")
         return []
     geraete = {k: v for k, v in st.get("geraete", {}).items() if v >= NOW - FORGET}
-    out = []
+    out, gewarnt = [], set()
     for r in new:
         if not r["ok"] or r.get("art") not in FIRST or r.get("tuer"):
             continue
         fp = fingerprint(r["user"], r["ip"])
-        if fp not in geraete:
+        if r["user"].lower() in pruef:
+            box = von_der_box(r["ip"])
+            if (fp, box) not in gewarnt and (not box or fp not in geraete):
+                out.append(pruefkonto(r, box))
+            gewarnt.add((fp, box))   # one message per network and run
+        elif fp not in geraete:
             name = clean(display.get(r["user"].lower()) or r["user"])
             how = "mit Passkey" if r["art"] == "Passkey" else "mit Passwort"
             when = time.strftime("%d.%m. um %H:%M", time.localtime(r["t"]))
@@ -361,7 +422,7 @@ def main():
     os.makedirs(STATE, exist_ok=True)
     st = load_state()
     with tempfile.TemporaryDirectory() as tmp:
-        known, display = users(tmp)
+        known, display, pruef = users(tmp)
         new, cursor = read_rows(tmp, st)
     more, cursors = door_rows(st)
     recent = [r for r in st.get("recent", []) if r["t"] >= NOW - KEEP]
@@ -480,14 +541,14 @@ def main():
         notes.append(("watch", "Anmeldungen: " + "; ".join(parts) + ", unter jeder Schwelle, keine Mitteilung."))
 
     # 5. a new device: to the person, and to NOTIFY_PERSON like every message
-    for person, text, betreff in new_devices(st, new, display):
+    for person, text, betreff in new_devices(st, new, display, pruef):
         notes.append(("watch", "Anmeldungen: " + text.split("\n")[0]))
-        messages.append((text, betreff, person))
+        messages.append((text, betreff, person))   # person "": NOTIFY_PERSON's alone
     lines = []
     for text, betreff, *person in messages:
         if E.get("NOTIFY_PERSON") or E.get("SMTP_HOST"):   # without a person: for the mail (#703)
             lines.append({"an": E.get("NOTIFY_PERSON", ""), "text": text, "betreff": betreff, "at": NOW})
-        if person and person[0] != E.get("NOTIFY_PERSON", "").lower():   # the person's own copy: the Bote only
+        if person and person[0] and person[0] != E.get("NOTIFY_PERSON", "").lower():   # the person's own copy: the Bote only
             lines.append({"an": person[0], "text": text, "betreff": betreff, "nur_bote": True, "at": NOW})
     if lines:
         with open(os.path.join(STATE, "meldungen.jsonl"), "a") as f:
