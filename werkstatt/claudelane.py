@@ -444,7 +444,8 @@ def claude_env(cfg: dict, card: str, probe: bool = False, web: bool = False) -> 
     env = {"HOME": cfg["user_home"], "USER": "dev", "LOGNAME": "dev", "SHELL": "/bin/bash", "LANG": "C.UTF-8",
            "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "LAIB_SESSION": f"auftrag-{card}"[:60],
            # one knowledge (laib#1347): Claude proposes lines with werkstatt-wissen, it keeps no memory of its own
-           "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
+           "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+           "DISABLE_AUTOUPDATER": "1"}   # Claude Code is the image's (laib#1562)
     # the token only while the home has no claude.ai login of its own (#498), as the dev container's profile.d
     if cfg["oauth"] and not (Path(cfg["user_home"]) / ".claude" / ".credentials.json").is_file():
         env["CLAUDE_CODE_OAUTH_TOKEN"] = cfg["oauth"]

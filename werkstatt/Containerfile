@@ -29,6 +29,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # never baked in: every box pulls this image, a key in it is everybody's.
 # Package caches go to ~/.cache, a data path that is not backed up.
 ENV NPM_CONFIG_CACHE=/home/dev/.cache/npm GOMODCACHE=/home/dev/.cache/go/mod GOCACHE=/home/dev/.cache/go/build PIP_CACHE_DIR=/home/dev/.cache/pip
+# Claude Code is the image's (laib#1562): dev cannot write npm's global prefix, so its auto-updater only
+# failed, and its „✘ Auto-update failed“ pushed Remote Control's pill off the footer. Off for every
+# Claude Code here: ENV for what the entrypoint starts, profile.d for the sessions' and workers' login
+# shells (env -i), claudelane.py's claude_env for the Claude lane's cards.
+ENV DISABLE_AUTOUPDATER=1
+RUN printf 'export DISABLE_AUTOUPDATER=1\n' > /etc/profile.d/claude-autoupdate.sh
 # A login shell's caches are its user's own (#1402): the Auftragsbrett's workers run as arbeiter and
 # never write dev's ~/.cache (a go build cache or a pip wheel there would run in the owner's sessions)
 RUN printf 'export NPM_CONFIG_CACHE="$HOME/.cache/npm" GOMODCACHE="$HOME/.cache/go/mod" GOCACHE="$HOME/.cache/go/build" PIP_CACHE_DIR="$HOME/.cache/pip"\n' > /etc/profile.d/werkstatt-cache.sh \

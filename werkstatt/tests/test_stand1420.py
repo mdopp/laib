@@ -33,6 +33,19 @@ DIALOG = """\
 """
 FAILED = IDLE.replace("/rc", "/rc failed")
 NO_RC = IDLE.replace("/rc", "")
+# laib#1562, measured 2026-12-14 in the homes-android window: the auto-update notice takes the footer's
+# right side and the pill moves below it, or is gone; the transcript still says what Remote Control did
+DISCONNECTED_LOGIN = "∷ Remote Control disconnected — OAuth token unavailable — run /login to restore Remote Control"
+ACTIVE = "  /remote-control is active · Continue here, on your phone, or at https://claude.ai/code/session_x"
+FOOTER_UPDATE = "  ⏵⏵ bypass permissions on (shift+tab to cycle)     ✘ Auto-update failed: no write permission to npm prefix · Run claude doctor"
+PROMPT = "─" * 40 + "\n❯\n" + "─" * 40 + "\n"
+UPDATE_PILL_BELOW = "✻ Cogitated for 1s\n\n" + DISCONNECTED_LOGIN + "\n\n" + ACTIVE + "\n\n" + PROMPT + FOOTER_UPDATE + "\n" + " " * 90 + "/rc\n"
+UPDATE_NO_PILL = "✻ Cogitated for 1s\n\n" + DISCONNECTED_LOGIN + "\n\n" + ACTIVE + "\n\n" + PROMPT + FOOTER_UPDATE + "\n"
+# the active line scrolled into the history above the visible window: forty lines of work after it
+ACTIVE_IN_HISTORY = ACTIVE + "\n" + "".join("  ⎿ line %d of the work\n" % i for i in range(40)) + PROMPT + FOOTER_UPDATE + "\n"
+LOGIN_LATEST = ACTIVE + "\n\n" + DISCONNECTED_LOGIN + "\n\n" + PROMPT + FOOTER_UPDATE + "\n"
+NOT_LOGGED_IN = "✻ Artifact comment monitor didn't resume its automatic replies\n\n" + PROMPT + "  ⏵⏵ bypass permissions on   Not logged in · run /login\n"
+DISCONNECTED_LATEST = ACTIVE + "\n\n∷ Remote Control disconnected — connection lost\n\n" + PROMPT + FOOTER_UPDATE + "\n"
 
 
 @unittest.skipUnless(shutil.which("tmux"), "tmux is not installed")
@@ -53,7 +66,7 @@ class Stand(unittest.TestCase):
         self.fake.chmod(0o755)
         self.env = dict(os.environ, HOME=str(self.home), TMUX_TMPDIR=str(sock), WERKSTATT_WORKSPACE=str(self.ws),
                         WERKSTATT_CLAUDE=str(self.fake), WERKSTATT_STATUS=str(self.status), SCREENS=str(self.screens),
-                        WERKSTATT_SITZUNGEN_GNADE="0", WERKSTATT_PERMISSION_MODE="default", WERKSTATT_USER=getpass.getuser())
+                        WERKSTATT_SITZUNGEN_GNADE="0", WERKSTATT_PERMISSION_MODE="default", WERKSTATT_GESTARTET="1", WERKSTATT_USER=getpass.getuser())
         self.env.pop("TMUX", None)
         self.addCleanup(lambda: subprocess.run(["tmux", "kill-server"], env=self.env, capture_output=True))
 
@@ -149,6 +162,58 @@ class Stand(unittest.TestCase):
         reds = self.red(self.stand())
         self.assertTrue(reds and all(f.get("repair") == ["restart", "werkstatt"] for f in reds), reds)
 
+    def test_the_auto_update_notice_pushing_the_pill_below_is_still_reachable(self):
+        # laib#1562: red for two days while the owner reached both sessions from his phone
+        self.session("homes", UPDATE_PILL_BELOW)
+        self.session("homes-android", UPDATE_NO_PILL)
+        st = self.stand()
+        self.assertEqual(self.red(st), [], st)
+        self.assertIn("2 von 2 Claude-Sitzungen erreichbar", st["detail"])
+
+    def test_active_after_an_earlier_disconnect_is_reachable_also_from_the_history(self):
+        self.session("homes", ACTIVE_IN_HISTORY)
+        st = self.stand()
+        self.assertEqual(self.red(st), [], st)
+
+    def test_a_disconnect_for_the_login_as_latest_line_is_its_own_finding_without_restart(self):
+        # Ablauf L-130; laib#1562: the Operator restarted the Werkstatt six times for a missing login
+        self.session("homes", LOGIN_LATEST)
+        self.session("laib", NOT_LOGGED_IN)
+        st = self.stand()
+        red = self.red(st)
+        self.assertEqual(len(red), 1, st)
+        self.assertIn("2 Claude-Sitzungen sind nicht erreichbar: Claude-Anmeldung fehlt (homes, laib)", red[0]["detail"])
+        self.assertIn("OAuth token unavailable", red[0]["detail"], "it quotes the line that names the state")
+        self.assertNotIn("Artifact comment", red[0]["detail"], "not the window's last lines")
+        self.assertNotIn("repair", red[0], "every session down, but a restart logs nobody in")
+        self.assertIn("neu anmelden", red[0]["fix"])
+        self.assertIn("/login", red[0]["fix"])
+
+    def test_a_disconnect_after_the_active_line_is_unreachable_and_restartable(self):
+        self.session("homes", DISCONNECTED_LATEST)
+        red = self.red(self.stand())
+        self.assertEqual(len(red), 1, red)
+        self.assertIn("homes ist nicht erreichbar: Remote Control: getrennt", red[0]["detail"])
+        self.assertIn("connection lost", red[0]["detail"])
+        self.assertEqual(red[0].get("repair"), ["restart", "werkstatt"])
+
+    def test_no_second_werkstatt_restart_for_the_same_outage(self):
+        # laib#1562: once the Werkstatt started while its sessions were already unreachable, a restart did
+        # not help; the finding stays red, without the repair that would loop
+        self.session("homes", DISCONNECTED_LATEST)
+        self.assertEqual(self.red(self.stand())[0].get("repair"), ["restart", "werkstatt"])
+        later = str(time.time())                                  # the Werkstatt restarted after the first red
+        red = self.red(self.stand(WERKSTATT_GESTARTET=later))
+        self.assertEqual(len(red), 1, red)
+        self.assertNotIn("repair", red[0])
+        self.assertIn("schon neu gestartet, ohne Wirkung", red[0]["fix"])
+
+    def test_after_a_start_a_session_has_its_grace_again(self):
+        self.session("homes", DISCONNECTED_LATEST)
+        self.stand()
+        st = self.stand(WERKSTATT_SITZUNGEN_GNADE="240", WERKSTATT_GESTARTET=str(time.time()))
+        self.assertEqual(self.red(st), [], "the memo of before the start does not skip the grace")
+
     def test_the_grace_is_laibs_five_minutes(self):
         self.assertIn('"WERKSTATT_SITZUNGEN_GNADE", "300"', SCRIPT.read_text())
 
@@ -173,7 +238,7 @@ class Stand(unittest.TestCase):
         self.assertEqual([r["name"] for r in st["sitzungen"]], ["homes"])
 
     def test_a_secret_in_the_window_does_not_reach_the_finding(self):
-        self.session("homes", DIALOG + "export CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-canary1420canary1420\nAuthorization: Bearer abcdefghijklmnop1420\nverbunden mit geheim-1420-wert\n")
+        self.session("homes", NO_RC + "export CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-canary1420canary1420\nAuthorization: Bearer abcdefghijklmnop1420\nverbunden mit geheim-1420-wert\n")
         st = self.stand(CANARY_TOKEN="geheim-1420-wert")   # a secret of the container's environment, of no known shape
         text = json.dumps(st, ensure_ascii=False)
         self.assertNotIn("geheim-1420-wert", text)
@@ -197,6 +262,13 @@ class Wiring(unittest.TestCase):
         self.assertLess(body.index("werkstatt-sessions"), body.index("werkstatt-sitzungen stand"))
         self.assertIn("chown dev:dev /var/lib/werkstatt-status", entry)
         self.assertNotIn('> /var/lib/werkstatt-status/laib-status.json', entry, "a second writer would paint the old green over it")
+
+    def test_claude_codes_auto_updater_is_off_for_every_claude_here(self):
+        # laib#1562: dev cannot write npm's prefix; the failed update's notice pushed the pill off the footer
+        image = (HERE / "Containerfile").read_text()
+        self.assertIn("ENV DISABLE_AUTOUPDATER=1", image, "what the entrypoint starts")
+        self.assertIn("export DISABLE_AUTOUPDATER=1\\n' > /etc/profile.d/", image, "the sessions' and workers' login shells (env -i)")
+        self.assertIn('"DISABLE_AUTOUPDATER": "1"', (HERE / "claudelane.py").read_text(), "the Claude lane's cards")
 
     def test_laib_refreshes_a_stale_measurement_through_the_check(self):
         tpl = HERE.parent / "templates" / "werkstatt"
