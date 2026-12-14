@@ -84,7 +84,9 @@ the search is the tool, not a wall.
   §3, laib#1358), the Bote's Automat asked directly with this container's
   own key, not through Laib; the Werkstatt holds no HA token. Read freely
   (`entitaeten [--domain d] [--suche s]`, `tags`, `automationen`, `lesen
-  --id <id>`); a change (`schreiben --yaml …` or YAML on stdin, `loeschen`,
+  --id <id>`; `sprich "<Satz>"`: which intent and devices HA's built-in
+  Assist agent would hit for a sentence, nothing switched, the voice's
+  dry run); a change (`schreiben --yaml …` or YAML on stdin, `loeschen`,
   `wiederherstellen`, `einschalten`, `ausschalten` with `--id`) is
   drafted, and its four-digit code goes to the owner on Signal, never to
   you: say the automation in plain German, ask for the code, and call

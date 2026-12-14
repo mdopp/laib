@@ -2,7 +2,9 @@
 // automations are read, written and deleted over HA's REST API
 // (/api/config/automation/config/<id>), which HA's own MCP server does not
 // offer (#26). Writes are meant to run behind Hermes' `trust: untrusted`,
-// so the admin confirms each one on Signal.
+// so the admin confirms each one on Signal. sprich (sprich.go) is the
+// voice's dry run on the Werkstatt's path: HA's Assist debug recognizes a
+// sentence and executes nothing.
 package automat
 
 import (
