@@ -19,14 +19,17 @@ from it (`werkstatt-faehig md`); a test holds them equal.
       withheld must stay withheld. Exit 0 as promised, 1 not, the reasons per line
   werkstatt-faehig paritaet [--spur …]
       the lane's laib verbs and Werkstatt commands against the decided parity with the owner's sessions
-      (VERBEN, WERKZEUGE, laib#1565); exit 0 as decided, 1 with one line per difference
+      (VERBEN, WERKZEUGE, laib#1565); exit 0 as decided, 1 with one line per difference. A verb promised
+      from a Laib version on (VERBEN's third field) that the box does not run yet is no difference: a line
+      „kommt mit Laib X“, exit 0, an info finding, until the box runs X; from then on it is required
   werkstatt-faehig ablegen --spur … [--ordner D]
       a run's JSON on stdin into D/faehig-<spur>.json (the status folder), keeping since when a
       capability fails: the entrypoint writes the lane qwen's run this way (arbeiter cannot)
   werkstatt-faehig befunde [--ordner D]
       the lanes' last runs as findings for the Werkstatt's status (werkstatt-sitzungen stand):
       yellow for a capability that failed once or a lane not measured for three hours, red for one
-      failing for two hours; laib status werkstatt shows them
+      failing for two hours, info for one that holds and waits for a Laib release; laib status
+      werkstatt shows them
   werkstatt-faehig md
       the guide's page, guide/faehigkeiten.md
 
@@ -293,11 +296,14 @@ FAEHIGKEITEN = [
 # above that says why, or its reason. `werkstatt-faehig paritaet` compares it with what `laib` lists: in the
 # owner's session a verb not in this list is red (a new verb, not yet decided for the workers), in a worker's
 # the verbs it has must be exactly the ja ones. Widening a no is the owner's decision (#1402), never this file's.
+# A third field is the Laib version that brings a yes: the hand's verbs are the kernel's (internal/state/types.go),
+# they reach the box with that release, and until the box runs it the verb is „kommt mit Laib X“, not red (the
+# Werkstatt's image runs ahead of the kernel; 2026-12-14 the owner's yes on skill turned both lanes red for hours).
 JA = "ja"
 VERBEN = {
     **{v: (JA, "box-lesen") for v in ("status", "diag", "auslastung", "befunde", "plan", "inspect", "read", "look", "logs",
                                      "journal", "context", "state", "planned", "backups", "inbox", "template", "version",
-                                     "updates", "skill")},
+                                     "updates")},
     "net": (JA, "netzplan"), "propose": (JA, "vorschlagen"), "repair": (JA, "reparieren"),
     **{v: ("nein", "direkt-aendern") for v in ("apply", "approve", "reject", "restart", "start", "stop", "exec", "write",
                                               "rollback", "restore", "converge", "pause", "resume")},
@@ -308,7 +314,7 @@ VERBEN = {
     "module": ("nein", "schaltet Bereiche von Homes für die Familie an oder aus; das entscheidet der Besitzer in Homes"),
     "wahl": ("nein", "legt dem Besitzer eine Auswahl-Karte in die Inbox; ein Arbeiter fragt auf seiner eigenen Karte"),
     "session": ("nein", "gibt ein Token einer Hand aus: ein Schlüssel (siehe geheimnisse)"),
-    "skill": (JA, "box-lesen"),   # reading the Operator's skills; enable and pause stay a human's (laib#1565)
+    "skill": (JA, "box-lesen", "2.82.0"),   # reading the Operator's skills; enable and pause stay a human's (laib#1565)
 }
 # the Werkstatt's own commands, per lane; a no names its capability. Probed: a yes is on the lane's PATH.
 WERKZEUGE = [
@@ -327,16 +333,45 @@ WERKZEUGE = [
 ]
 
 
-def paritaet(spur: str, liste: str) -> list[str]:
-    """what differs from the decided parity: one German line each; [] as decided. liste: `laib`'s listing"""
-    hat = {z.split()[0] for z in liste.splitlines() if z.strip() and re.match(r"^[a-z_]+\s", z + " ")}
+def _version(text: str) -> tuple | None:
+    """'v2.81.0', or `laib version`'s JSON, as (2, 81, 0); None when it names none"""
+    m = re.search(r"(\d+)\.(\d+)\.(\d+)", text or "")
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def _verben(liste: str) -> set[str]:
+    """the verbs in `laib`'s listing, one per line"""
+    return {z.split()[0] for z in liste.splitlines() if z.strip() and re.match(r"^[a-z_]+\s", z + " ")}
+
+
+def kommt(verb: str, laib: str) -> str:
+    """the Laib version a promised verb waits for while the box runs an older one, else '': an unknown
+    running version waits for nothing (never green by guessing)"""
+    ab = VERBEN.get(verb, ())[2:3]
+    hat = _version(laib)
+    return ab[0] if ab and hat and hat < _version(ab[0]) else ""
+
+
+def hinweise(spur: str, liste: str, laib: str) -> list[str]:
+    """the promised verbs this lane lacks because the box's Laib is older than the release that brings them"""
+    if spur == "dev":
+        return []
+    hat = _verben(liste)
+    return [f"{v}: kommt mit Laib {kommt(v, laib)} (die Box hat {laib.strip()})" for v, (a, *_) in sorted(VERBEN.items())
+            if a == JA and v not in hat and kommt(v, laib)]
+
+
+def paritaet(spur: str, liste: str, laib: str = "") -> list[str]:
+    """what differs from the decided parity: one German line each; [] as decided. liste: `laib`'s listing,
+    laib: the version the box runs (`laib version`), for a verb promised from a release on"""
+    hat = _verben(liste)
     if not hat:
         return ["laib listet keine Verben (keine Verbindung zu Laib?)"]
     fehler = [f"{v}: neues Verb der Hand, für die Arbeiter nicht entschieden (werkstatt/faehig.py VERBEN)"
               for v in sorted(hat - set(VERBEN))] if spur == "dev" else []
     if spur != "dev":
-        ja = {v for v, (a, _) in VERBEN.items() if a == JA}
-        fehler += [f"{v}: versprochen, aber nicht da" for v in sorted(ja - hat)]
+        ja = {v for v, (a, *_) in VERBEN.items() if a == JA}
+        fehler += [f"{v}: versprochen, aber nicht da" for v in sorted(ja - hat) if not kommt(v, laib)]
         fehler += [f"{v}: da, aber nicht versprochen ({VERBEN.get(v, ('', 'nicht in der Liste'))[1]})" for v in sorted(hat - ja)]
     for name, cmd, spuren, _ in WERKZEUGE:
         if cmd and spuren.get(spur) == JA and not shutil.which(cmd):
@@ -371,7 +406,8 @@ def probe_laufen(pr: dict, timeout: float = 120, run=subprocess.run) -> tuple[bo
         return False, f"Antwort ohne das Erwartete: {erste}"
     if pr["nicht"] and (m := re.search(pr["nicht"], out)):
         return False, f"kann, was sie nicht soll: {m.group(0).strip()}"
-    return True, ""
+    # it holds; what waits for a Laib release is said (paritaet's „kommt mit Laib X“), an info, never red
+    return True, "; ".join(z.strip() for z in out.splitlines() if "kommt mit Laib" in z)[:200]
 
 
 def pruefen(spur: str, laufen=probe_laufen, now=None) -> dict:
@@ -444,6 +480,8 @@ def befunde(ordner: str = ORDNER, now=None) -> list[dict]:
                         "fix": f"werkstatt-faehig pruefen --spur {spur} (die Werkstatt misst stündlich)"})
             continue
         schlecht = [r for r in lauf.get("ergebnisse") or [] if not r.get("ok")]
+        if wartet := [r for r in lauf.get("ergebnisse") or [] if r.get("ok") and r.get("warum")]:
+            out.append({"severity": "info", "detail": f"Fähigkeiten der {name}: " + "; ".join(r["warum"] for r in wartet)[:600]})
         if not schlecht:
             continue
         rot = [r for r in schlecht if (_zeit(r.get("seit")) or at) <= now - ROT_S]
@@ -544,8 +582,8 @@ def md_paritaet() -> str:
          "`werkstatt-faehig paritaet` holds it: a new verb nobody decided turns the owner's lane red.", "",
          "| Verb | Arbeiter | Warum |", "|---|---|---|"]
     titel = {f[0]: f[1] for f in FAEHIGKEITEN}
-    for v, (a, grund) in sorted(VERBEN.items()):
-        z.append(f"| `{v}` | {a} | {titel.get(grund, grund)} |")
+    for v, (a, grund, *ab) in sorted(VERBEN.items()):
+        z.append(f"| `{v}` | {a}{f' (ab Laib {ab[0]})' if ab else ''} | {titel.get(grund, grund)} |")
     z += ["", "| Werkzeug der Werkstatt | dev | qwen | claude | Fähigkeit |", "|---|---|---|---|---|"]
     for name, _cmd, spuren, fid in WERKZEUGE:
         z.append(f"| `{name}` | {spuren['dev']} | {spuren['qwen']} | {spuren['claude']} | {fid} |")
@@ -584,7 +622,7 @@ def main(argv: list[str]) -> int:
             print(json.dumps(lauf, ensure_ascii=False))
         else:
             for r in lauf["ergebnisse"]:
-                print(f"{'ok  ' if r['ok'] else 'FEHLT'} {r['titel']}{'' if r['ok'] else ': ' + r['warum']}")
+                print(f"{'ok  ' if r['ok'] else 'FEHLT'} {r['titel']}{': ' + r['warum'] if r['warum'] else ''}")
         return 0 if all(r["ok"] for r in lauf["ergebnisse"]) else 1
     elif cmd == "paritaet":
         try:
@@ -593,8 +631,13 @@ def main(argv: list[str]) -> int:
         except (OSError, subprocess.SubprocessError) as e:
             text = ""
             print(f"laib: {e}", file=sys.stderr)
-        fehler = paritaet(spur, text)
-        print("\n".join(fehler) if fehler else "wie entschieden")
+        try:
+            laib = subprocess.run(["laib", "version"], capture_output=True, text=True, timeout=60).stdout
+        except (OSError, subprocess.SubprocessError):
+            laib = ""
+        laib = "v%d.%d.%d" % _version(laib) if _version(laib) else ""
+        fehler = paritaet(spur, text, laib)
+        print("\n".join(fehler or ["wie entschieden"] + hinweise(spur, text, laib)))
         return 1 if fehler else 0
     elif cmd == "ablegen":
         try:

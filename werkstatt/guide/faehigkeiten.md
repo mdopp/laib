@@ -97,7 +97,7 @@ Every verb of the hand `claude`, whether the hand `arbeiter` (both worker lanes)
 | `rollback` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
 | `scan` | nein | Bewohner einladen, Signal-Nummern, Adresse, Kalender-Abos, Scan-Aufträge |
 | `session` | nein | gibt ein Token einer Hand aus: ein Schlüssel (siehe geheimnisse) |
-| `skill` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `skill` | ja (ab Laib 2.82.0) | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
 | `start` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
 | `state` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
 | `status` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
