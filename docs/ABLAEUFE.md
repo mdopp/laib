@@ -814,6 +814,11 @@ Dann sucht er über die eigene Suche der Box; kein fremder Suchdienst bekommt se
 Und schlägt er danach etwas vor, ist es eine Karte in der Inbox, die nur ein Mensch freigibt, auch wo Laib eine solche Änderung sonst selbst einspielt; sie nennt die Adressen aus dem Netz, auf die er sich stützt, und nimmt keine andere Karte weg.
 Und ein Auftrag des Modelltests sucht, wie sein Lauf es bestellt: agentisch immer mit der Suche der Box, nur mit „--web aus“ ohne; hat die Box keine Suche, beginnt der Lauf gar nicht und sagt das in einem Satz.
 
+### L-181 Ein Arbeiter hat dasselbe Werkzeug wie die Sitzung des Owners, außer wo eine Lücke mit Grund entschieden ist
+Wenn Laib der Sitzung des Owners ein neues Werkzeug gibt oder einem Arbeiter eins nimmt oder dazugibt,
+Dann zeigt die stündliche Prüfung der Werkstatt das als nicht wie versprochen, bis in der Liste der Werkstatt steht, ob ein Arbeiter es hat, und wenn nicht, warum.
+Und ein Arbeiter kann eine Seite im Browser ansehen (Bild, Konsole, fehlgeschlagene Anfragen), die Prüfungen seiner Karte und das Tagebuch der Box lesen; was er nicht kann (eine Claude-Sitzung neu starten, ein Gerät direkt schalten), steht dort mit dem, was er stattdessen tut.
+
 ### L-156 Was ein Arbeiter kann, tut er selbst, und die Werkstatt merkt, wenn er es nicht mehr kann
 Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box oder Claude) für eine Karte ein Gerät nachsehen, eine Automation anlegen, vom Telefon einer Person messen, einen roten Dienst reparieren lassen, einen Pull Request öffnen oder dem Owner eine Datei geben muss,
 Dann tut er es selbst, jedes hinter seinem Tor: die Automation wartet auf den Code des Owners auf Signal, die Messung auf das Ja der Person an ihrem Telefon, die Reparatur auf die Freigabe in der Inbox; er sagt dem Owner nicht, er solle es selbst tun.

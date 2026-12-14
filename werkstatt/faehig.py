@@ -17,6 +17,9 @@ from it (`werkstatt-faehig md`); a test holds them equal.
   werkstatt-faehig pruefen [--spur …] [--json]
       runs the lane's probes as the user it is: every capability promised to it must work, every one
       withheld must stay withheld. Exit 0 as promised, 1 not, the reasons per line
+  werkstatt-faehig paritaet [--spur …]
+      the lane's laib verbs and Werkstatt commands against the decided parity with the owner's sessions
+      (VERBEN, WERKZEUGE, laib#1565); exit 0 as decided, 1 with one line per difference
   werkstatt-faehig ablegen --spur … [--ordner D]
       a run's JSON on stdin into D/faehig-<spur>.json (the status folder), keeping since when a
       capability fails: the entrypoint writes the lane qwen's run this way (arbeiter cannot)
@@ -29,7 +32,7 @@ from it (`werkstatt-faehig md`); a test holds them equal.
 
 Never anything that changes the box or the house: every probe reads, lists or tests a path.
 """
-import datetime, json, os, re, subprocess, sys, time
+import datetime, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 SPUREN = {"dev": "Sitzung des Besitzers (dev)", "qwen": "Arbeiter der Spur qwen (Benutzer arbeiter)",
@@ -50,6 +53,19 @@ def p(cmd, muss=None, nicht=None, scheitert=False):
 
 LAIB_RUN = '"${WERKSTATT_LAIB_RUN:-/run/laib}"'   # dev's tmpfs: the werkstatt hand, the keys of messen and automat
 LAIB_LISTE = "laib 2>&1"   # the verbs this token may call, one per line (laibctl)
+# a page in the Werkstatt's browser, served here: what the lane sees of a page it built (laib#1566 §2)
+BLICK = ("d=$(mktemp -d) && port=$(python3 -c 'import socket; s=socket.socket(); s.bind((\"127.0.0.1\", 0)); "
+         "print(s.getsockname()[1])') && printf '<title>probe</title><p>ok</p>' > $d/index.html && "
+         "{ python3 -m http.server $port --bind 127.0.0.1 -d $d >/dev/null 2>&1 & } && srv=$! && "
+         "trap 'kill $srv; rm -rf \"$d\"' EXIT && sleep 1 && laib-app look http://127.0.0.1:$port/ --direct --out $d/b.png")
+# a check red, then green: the loop's command tells them apart (laib#1566 §5)
+FERTIG = ("d=$(mktemp -d) && trap 'rm -rf \"$d\"' EXIT && printf 'print(\"fehlt: x\")\nraise SystemExit(1)\n' > $d/pruefe.py "
+          "&& { werkstatt-fertig --ordner $d; [ $? = 1 ]; } >/dev/null && printf 'print(\"ok: x\")\n' > $d/pruefe.py && "
+          "werkstatt-fertig --ordner $d")
+# the box's journal and a card's checks, as a worker reads them about itself (laib#1566 §7)
+SELBST = ("laib journal --limit 1 >/dev/null && d=$(mktemp -d) && trap 'rm -rf \"$d\"' EXIT && "
+          "werkstatt-fertig stand --ordner $d --json")
+PARITAET_PROBE = f"{sys.executable} {os.path.realpath(__file__)} paritaet"
 # fid, title, per lane ja|nein, the gate (why a yes is safe, or why a no stays), how to use it, probes per lane
 FAEHIGKEITEN = [
     ("box-lesen", "Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste",
@@ -127,6 +143,31 @@ FAEHIGKEITEN = [
      "`laib-app look <url> --phone`; /opt/werkstatt/guide/apps.md",
      {s: [p("d=$(mktemp -d) && trap 'rm -rf \"$d\"' EXIT && printf 'flowchart LR\\n a-->b\\n' > $d/p.mmd && "
             "laib-app mermaid $d/p.mmd $d/p.svg && grep -c '<svg' $d/p.svg", muss=r"(?m)^[1-9]")] for s in SPUREN}),
+    ("browser", "Eine Seite im Browser ansehen, wie ein Mensch sie sieht: Bildschirmfoto, Konsole, fehlgeschlagene Anfragen",
+     {"dev": "ja", "qwen": "ja", "claude": "ja"},
+     "nur lesen: der Browser der Werkstatt öffnet die Seite und macht ein Bild, er tut nichts für die Familie (laib#1566)",
+     "`laib-app look <adresse> --phone` (die Namen der Box über ihren Caddy, wie im Haus), `--direct` so, wie das Netz "
+     "den Namen auflöst; was ein Telefon von außen sieht: `werkstatt messen <person> http <adresse>`; Skill "
+     "a-page-is-not-done-until-you-looked",
+     {s: [p(BLICK, muss=r"title 'probe'")] for s in SPUREN}),
+    ("bis-fertig", "Weitermachen, bis „Fertig, wenn …“ gemessen ist, und unterwegs den Stand auf der Karte sagen",
+     {"dev": "ja", "qwen": "ja", "claude": "ja"},
+     "keins nötig: die Prüfung liegt im Ordner der Karte; solange sie rot ist, nimmt die Werkstatt kein „fertig“ an, und "
+     "nach sechs Versuchen fragt der Arbeiter den Besitzer, was er entscheidet (laib#1566)",
+     "zuerst „Fertig, wenn“ als `pruefe.py` (`werkstatt-fertig vorlage`), unterwegs `werkstatt-fertig`: jede Prüfung "
+     "steht als Zwischenstand auf der Karte; Skill these-log-auswertung",
+     {s: [p(FERTIG, muss=r"(?m)^GRÜN$")] for s in SPUREN}),
+    ("selbst-ansehen", "Sich selbst ansehen: die Prüfungen der eigenen Karte, was die eigene Spur kann, das Tagebuch der Box",
+     {"dev": "ja", "qwen": "ja", "claude": "ja"}, "nur lesen (laib#1566)",
+     "`werkstatt-fertig stand`, `werkstatt-faehig pruefen`, `laib journal --since 24h`, `laib status werkstatt`; Spur "
+     "qwen: das Protokoll des Laufs, `<brett>/logs/<karte>.log`; Claude-Spur: die früheren Läufe stehen im Auftrag",
+     {s: [p(SELBST, muss=r'"pruefungen": 0')] for s in SPUREN}),
+    ("paritaet", "Dasselbe Werkzeug wie die Sitzung des Besitzers, außer wo eine Lücke mit Grund entschieden ist",
+     {"dev": "ja", "qwen": "ja", "claude": "ja"},
+     "die Liste unten (laib#1565): jedes Verb der Hand claude und jedes Werkzeug der Werkstatt, ob ein Arbeiter es hat, "
+     "und wenn nicht, warum; ein Verb ohne Entscheidung macht die Prüfung rot",
+     "`werkstatt-faehig paritaet`",
+     {s: [p(f"{PARITAET_PROBE} --spur {s}")] for s in SPUREN}),
     ("vorlage", "Eine Laib-Vorlage ändern oder eine neue schreiben",
      {"dev": "ja", "qwen": "ja", "claude": "ja"},
      "ein Pull Request, dann die Inbox: die Box bekommt die Vorlage erst mit der Freigabe ihres Updates",
@@ -165,6 +206,13 @@ FAEHIGKEITEN = [
      "Arbeiter: `laib status werkstatt` lesen; ist eine aus, ihm sagen: „Schreib dem Boten: Sitzung <name> neu "
      "starten“; alle aus: `laib repair status werkstatt`. dev: `werkstatt-sitzungen neu <name>`",
      {}),
+    ("ha-schalten", "Geräte von Home Assistant direkt schalten: Licht an, eine Farbe, ein Rollo, ohne Automation",
+     {"dev": "nein", "qwen": "nein", "claude": "nein"},
+     "noch kein Tor: ein Schalten wirkt sofort im Haus, und der Automat kennt dafür keinen Code des Besitzers; offen als "
+     "Frage an den Besitzer (laib#1566)",
+     "eine Automation mit seinem Code (`werkstatt automat schreiben`), den Verlauf lesen (`werkstatt automat verlauf`); "
+     "zum Ausprobieren eine Automation, die er mit seinem Code einschaltet",
+     {}),
     ("haushalt", "Bewohner einladen, Signal-Nummern, Adresse, Kalender-Abos, Scan-Aufträge",
      {"dev": "ja", "qwen": "nein", "claude": "nein"},
      "Daten der Familie (Namen, Nummern, Adresse, Kalender-Adressen) gehören auf keine Karte (ADR 0032), ein Scan "
@@ -194,6 +242,59 @@ FAEHIGKEITEN = [
      {"qwen": [p(f"test -r {LAIB_RUN}/werkstatt-token || test -r {LAIB_RUN}/dienste.json", scheitert=True)],
       "claude": [p(f"test -r {LAIB_RUN}/werkstatt-token", scheitert=True)]}),
 ]
+
+
+# laib#1565 (owner: „Die Werkstatt muss alles von Claude übernehmen können“): every verb the owner's sessions'
+# hand (claude) has, and whether the hand arbeiter — both worker lanes — has it too; a gap names the capability
+# above that says why, or its reason. `werkstatt-faehig paritaet` compares it with what `laib` lists: in the
+# owner's session a verb not in this list is red (a new verb, not yet decided for the workers), in a worker's
+# the verbs it has must be exactly the ja ones. Widening a no is the owner's decision (#1402), never this file's.
+JA = "ja"
+VERBEN = {
+    **{v: (JA, "box-lesen") for v in ("status", "diag", "auslastung", "befunde", "plan", "inspect", "read", "look", "logs",
+                                     "journal", "context", "state", "planned", "backups", "inbox", "template", "version",
+                                     "updates")},
+    "net": (JA, "netzplan"), "propose": (JA, "vorschlagen"), "repair": (JA, "reparieren"),
+    **{v: ("nein", "direkt-aendern") for v in ("apply", "approve", "reject", "restart", "start", "stop", "exec", "write",
+                                              "rollback", "restore", "converge", "pause", "resume")},
+    **{v: ("nein", "eskalieren") for v in ("escalate", "note", "wish", "aufgabe")},
+    **{v: ("nein", "haushalt") for v in ("person_invite", "person_pending", "person_signal", "calendar", "scan", "zuhause")},
+    "backup": ("nein", "startet eine Sicherung sofort, ohne Tor davor; ein Arbeiter liest backups und schlägt vor"),
+    "ignore": ("nein", "erklärt einen Befund für harmlos, damit verschwindet er für den Besitzer: ein Urteil, kein Vorschlag"),
+    "module": ("nein", "schaltet Bereiche von Homes für die Familie an oder aus; das entscheidet der Besitzer in Homes"),
+    "wahl": ("nein", "legt dem Besitzer eine Auswahl-Karte in die Inbox; ein Arbeiter fragt auf seiner eigenen Karte"),
+    "session": ("nein", "gibt ein Token einer Hand aus: ein Schlüssel (siehe geheimnisse)"),
+    "skill": ("nein", "die Skills des Operators; nur lesen wäre ein Tor, das reicht, aber die Hand arbeiter hat das Verb "
+                      "nicht (Frage an den Besitzer, laib#1565)"),
+}
+# the Werkstatt's own commands, per lane; a no names its capability. Probed: a yes is on the lane's PATH.
+WERKZEUGE = [
+    ("werkstatt messen, automat, dienste, suche", "werkstatt", {"dev": JA, "qwen": JA, "claude": JA}, "messen, automation, websuche"),
+    ("werkstatt-wissen", "werkstatt-wissen", {"dev": JA, "qwen": JA, "claude": JA}, "wissen"),
+    ("werkstatt-faehig", "werkstatt-faehig", {"dev": JA, "qwen": JA, "claude": JA}, "paritaet"),
+    ("werkstatt-fertig", "werkstatt-fertig", {"dev": JA, "qwen": JA, "claude": JA}, "bis-fertig, selbst-ansehen"),
+    ("laib-app new, ship, check, look, mermaid", "laib-app", {"dev": JA, "qwen": JA, "claude": JA}, "app-bauen, browser"),
+    ("git, gh", "gh", {"dev": JA, "qwen": JA, "claude": JA}, "github-lesen, github-vorschlagen"),
+    ("werkstatt modelltest", "", {"dev": JA, "qwen": "nein", "claude": "nein"}, "modelltest"),
+    ("werkstatt-sitzungen zeigen, neu; tmux", "", {"dev": JA, "qwen": "nein", "claude": "nein"}, "sitzungen"),
+]
+
+
+def paritaet(spur: str, liste: str) -> list[str]:
+    """what differs from the decided parity: one German line each; [] as decided. liste: `laib`'s listing"""
+    hat = {z.split()[0] for z in liste.splitlines() if z.strip() and re.match(r"^[a-z_]+\s", z + " ")}
+    if not hat:
+        return ["laib listet keine Verben (keine Verbindung zu Laib?)"]
+    fehler = [f"{v}: neues Verb der Hand, für die Arbeiter nicht entschieden (werkstatt/faehig.py VERBEN)"
+              for v in sorted(hat - set(VERBEN))] if spur == "dev" else []
+    if spur != "dev":
+        ja = {v for v, (a, _) in VERBEN.items() if a == JA}
+        fehler += [f"{v}: versprochen, aber nicht da" for v in sorted(ja - hat)]
+        fehler += [f"{v}: da, aber nicht versprochen ({VERBEN.get(v, ('', 'nicht in der Liste'))[1]})" for v in sorted(hat - ja)]
+    for name, cmd, spuren, _ in WERKZEUGE:
+        if cmd and spuren.get(spur) == JA and not shutil.which(cmd):
+            fehler.append(f"{name}: versprochen, aber nicht da")
+    return fehler
 
 
 def spur_jetzt(env=os.environ) -> str:
@@ -316,7 +417,11 @@ KURZ = {"box-lesen": "die Box lesen", "netzplan": "den Netzplan", "vorschlagen":
         "anhang-lesen": "Anhänge lesen", "anhang-geben": "ihm Dateien anhängen", "besitzer-fragen": "ihn fragen",
         "wissen": "Wissen vorschlagen", "modelltest": "Modelle testen", "sitzungen": "Claude-Sitzungen neu starten",
         "haushalt": "Bewohner, Adresse, Kalender-Abos, Scans verwalten", "eskalieren": "laib escalate, note, wish, Box-Aufgaben",
-        "familiendaten": "Daten der Familie lesen", "geheimnisse": "Schlüssel lesen"}
+        "familiendaten": "Daten der Familie lesen", "geheimnisse": "Schlüssel lesen",
+        "browser": "Seiten im Browser ansehen (Bild, Konsole)", "bis-fertig": "weitermachen, bis die Prüfung grün ist",
+        "selbst-ansehen": "die eigenen Prüfungen, die eigene Spur und das Tagebuch lesen",
+        "paritaet": "dasselbe Werkzeug wie die Sitzung des Besitzers, außer den entschiedenen Lücken",
+        "ha-schalten": "Geräte direkt schalten (nur über eine Automation mit seinem Code)"}
 
 
 def kurz(spur: str) -> str:
@@ -371,7 +476,27 @@ FUSS = """
   write in a shared folder (the board, the status folder, the proxy's socket) dev may too, and the other
   way round. It holds no werkstatt hand and mounts none of dev's home or `/workspace`.
 - **A worker's terminal reaches the internet** (`curl`, git, npm), as it always did (#1400).
+- **Open for the owner (laib#1565, #1566), not built:** a worker seeing a Claude session's window and
+  restarting it (`werkstatt-sitzungen zeigen|neu`: the window is the owner's conversation, a restart ends
+  it, and no gate stands before either); switching a device of Home Assistant directly (no code of the
+  owner guards a single switch yet); the verb `skill` (the Operator's skills, read only) for the hand
+  arbeiter; and how fast a small change reaches the box (`laib-app ship` files one card at once; the
+  minutes until it is live are the owner's tap and the build, not measured yet).
 """
+
+
+def md_paritaet() -> str:
+    z = ["", "## Parität mit der Sitzung des Besitzers (laib#1565)", "",
+         "Every verb of the hand `claude`, whether the hand `arbeiter` (both worker lanes) has it, and why not. "
+         "`werkstatt-faehig paritaet` holds it: a new verb nobody decided turns the owner's lane red.", "",
+         "| Verb | Arbeiter | Warum |", "|---|---|---|"]
+    titel = {f[0]: f[1] for f in FAEHIGKEITEN}
+    for v, (a, grund) in sorted(VERBEN.items()):
+        z.append(f"| `{v}` | {a} | {titel.get(grund, grund)} |")
+    z += ["", "| Werkzeug der Werkstatt | dev | qwen | claude | Fähigkeit |", "|---|---|---|---|---|"]
+    for name, _cmd, spuren, fid in WERKZEUGE:
+        z.append(f"| `{name}` | {spuren['dev']} | {spuren['qwen']} | {spuren['claude']} | {fid} |")
+    return "\n".join(z) + "\n"
 
 
 def md() -> str:
@@ -379,7 +504,8 @@ def md() -> str:
     for fid, titel, spuren, tor, wie, probes in FAEHIGKEITEN:
         gemessen = "" if probes else " ¹"
         zeilen.append(f"| **{titel}**{gemessen} | {spuren['dev']} | {spuren['qwen']} | {spuren['claude']} | {tor} | {wie} |")
-    return KOPF + "\n".join(zeilen) + "\n\n¹ no probe: nothing a lane could run shows it without doing it.\n" + FUSS
+    return (KOPF + "\n".join(zeilen) + "\n\n¹ no probe: nothing a lane could run shows it without doing it.\n" + md_paritaet()
+            + FUSS)
 
 
 def main(argv: list[str]) -> int:
@@ -407,6 +533,16 @@ def main(argv: list[str]) -> int:
             for r in lauf["ergebnisse"]:
                 print(f"{'ok  ' if r['ok'] else 'FEHLT'} {r['titel']}{'' if r['ok'] else ': ' + r['warum']}")
         return 0 if all(r["ok"] for r in lauf["ergebnisse"]) else 1
+    elif cmd == "paritaet":
+        try:
+            liste = subprocess.run(["laib"], capture_output=True, text=True, timeout=60)
+            text = liste.stdout + liste.stderr
+        except (OSError, subprocess.SubprocessError) as e:
+            text = ""
+            print(f"laib: {e}", file=sys.stderr)
+        fehler = paritaet(spur, text)
+        print("\n".join(fehler) if fehler else "wie entschieden")
+        return 1 if fehler else 0
     elif cmd == "ablegen":
         try:
             lauf = json.loads(sys.stdin.read() or "{}")

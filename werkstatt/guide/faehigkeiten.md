@@ -29,6 +29,10 @@ a promised capability that stops working turns `laib status werkstatt` yellow, a
 | **Code der Repos des Haushalts lesen, Issues und Pull Requests ansehen** | ja | ja | ja | nur lesen | `git clone`, `gh issue list`, `gh pr view`; ein Arbeiter klont in seinen Kartenordner |
 | **Code ändern und vorschlagen: Zweig, Pull Request, Issue** | ja | ja | ja | ein Pull Request ändert nichts: auf main nur mit grünen Prüfungen, auf die Box nur durch eine Freigabe oder das nächtliche Update (offen: das Token der Arbeiter kann mergen, siehe unten) | Zweig von origin/main, `git push`, `gh pr create`; ein Wunsch oder Befund als `gh issue create` |
 | **Eine kleine App oder Seite für den Haushalt bauen, prüfen und anschauen** | ja | ja | ja | die Inbox: `laib-app ship` legt genau eine Karte an, die der Besitzer freigibt; den Strato-Eintrag setzt er | `laib-app new <name> [--site] --repo <kartenordner>/<repo>`, `laib-app ship`, `laib-app check <name>.<domain>`, `laib-app look <url> --phone`; /opt/werkstatt/guide/apps.md |
+| **Eine Seite im Browser ansehen, wie ein Mensch sie sieht: Bildschirmfoto, Konsole, fehlgeschlagene Anfragen** | ja | ja | ja | nur lesen: der Browser der Werkstatt öffnet die Seite und macht ein Bild, er tut nichts für die Familie (laib#1566) | `laib-app look <adresse> --phone` (die Namen der Box über ihren Caddy, wie im Haus), `--direct` so, wie das Netz den Namen auflöst; was ein Telefon von außen sieht: `werkstatt messen <person> http <adresse>`; Skill a-page-is-not-done-until-you-looked |
+| **Weitermachen, bis „Fertig, wenn …“ gemessen ist, und unterwegs den Stand auf der Karte sagen** | ja | ja | ja | keins nötig: die Prüfung liegt im Ordner der Karte; solange sie rot ist, nimmt die Werkstatt kein „fertig“ an, und nach sechs Versuchen fragt der Arbeiter den Besitzer, was er entscheidet (laib#1566) | zuerst „Fertig, wenn“ als `pruefe.py` (`werkstatt-fertig vorlage`), unterwegs `werkstatt-fertig`: jede Prüfung steht als Zwischenstand auf der Karte; Skill these-log-auswertung |
+| **Sich selbst ansehen: die Prüfungen der eigenen Karte, was die eigene Spur kann, das Tagebuch der Box** | ja | ja | ja | nur lesen (laib#1566) | `werkstatt-fertig stand`, `werkstatt-faehig pruefen`, `laib journal --since 24h`, `laib status werkstatt`; Spur qwen: das Protokoll des Laufs, `<brett>/logs/<karte>.log`; Claude-Spur: die früheren Läufe stehen im Auftrag |
+| **Dasselbe Werkzeug wie die Sitzung des Besitzers, außer wo eine Lücke mit Grund entschieden ist** | ja | ja | ja | die Liste unten (laib#1565): jedes Verb der Hand claude und jedes Werkzeug der Werkstatt, ob ein Arbeiter es hat, und wenn nicht, warum; ein Verb ohne Entscheidung macht die Prüfung rot | `werkstatt-faehig paritaet` |
 | **Eine Laib-Vorlage ändern oder eine neue schreiben** | ja | ja | ja | ein Pull Request, dann die Inbox: die Box bekommt die Vorlage erst mit der Freigabe ihres Updates | laib klonen, `laib template lint <ordner>`, Pull Request; /opt/werkstatt/guide/templates.md |
 | **Dateien lesen, die der Besitzer an die Karte gehängt hat** | ja | ja | ja | nur lesen, nur die eigene Karte | Spur qwen: kanban_attachments; Claude-Spur: der Ordner steht im Auftrag |
 | **Dem Besitzer eine Datei geben (eine Anleitung, ein YAML, ein Bild)** | ja | ja | ja | keins nötig: die Datei hängt an seiner eigenen Karte; nie ein Geheimnis | Spur qwen: kanban_attach; Claude-Spur: in der Antwort `anhaenge` mit Pfaden im Kartenordner, die Werkstatt hängt sie an; die Sitzung des Besitzers: `hermes kanban attach <karte> <datei>` |
@@ -36,12 +40,81 @@ a promised capability that stops working turns `laib status werkstatt` yellow, a
 | **Etwas Gelerntes für das Wissen der Werkstatt vorschlagen** | ja | ja | ja | das Ja des Besitzers auf der Karte „Wissen“ (laib#1347) | `werkstatt-wissen vorschlagen "…" --karte <id>` |
 | **Die Modelle der Box testen und vergleichen** | ja | nein | nein | kein Tor: ein Test hält die Grafikkarte und bremst die Sprache; er bleibt bei der Sitzung des Besitzers | Arbeiter: auf der Karte vorschlagen, welcher Test was zeigen würde; dev: `werkstatt modelltest run …` |
 | **Eine Claude-Sitzung der Werkstatt neu starten** ¹ | ja | nein | nein | kein Tor: ein Neustart bricht ein laufendes Gespräch des Besitzers ab; sind alle aus, bietet laib diag die Reparatur an, die ein Arbeiter vorschlagen darf | Arbeiter: `laib status werkstatt` lesen; ist eine aus, ihm sagen: „Schreib dem Boten: Sitzung <name> neu starten“; alle aus: `laib repair status werkstatt`. dev: `werkstatt-sitzungen neu <name>` |
+| **Geräte von Home Assistant direkt schalten: Licht an, eine Farbe, ein Rollo, ohne Automation** ¹ | nein | nein | nein | noch kein Tor: ein Schalten wirkt sofort im Haus, und der Automat kennt dafür keinen Code des Besitzers; offen als Frage an den Besitzer (laib#1566) | eine Automation mit seinem Code (`werkstatt automat schreiben`), den Verlauf lesen (`werkstatt automat verlauf`); zum Ausprobieren eine Automation, die er mit seinem Code einschaltet |
 | **Bewohner einladen, Signal-Nummern, Adresse, Kalender-Abos, Scan-Aufträge** | ja | nein | nein | Daten der Familie (Namen, Nummern, Adresse, Kalender-Adressen) gehören auf keine Karte (ADR 0032), ein Scan startet ein Gerät; das bleibt bei Homes und der Sitzung des Besitzers. person_signal wäre ein Vorschlag mit Inbox-Ja, aber sein Inhalt ist die Nummer eines Menschen: das Tor käme nach dem Lesen (#1489) | Arbeiter: ihm die Seite in Homes nennen, die es tut |
 | **laib escalate, note, wish, eine Box-Aufgabe anlegen** | ja | nein | nein | kein Tor vor der Wirkung: eine Eskalation reicht den Fall mit roter Zeile an die nächste Hand weiter, die mehr darf als der Arbeiter, ohne dass ein Mensch dazwischen Ja sagt (ein gelenkter Arbeiter lenkte so den Operator); note und aufgabe schreiben Journal und Aufgabenliste des Besitzers; der Besitzer, 2026-12-06 (#1402). Die Karte blockieren tut dasselbe mit einem Menschen davor (#1489) | Arbeiter: die Karte blockieren und sagen, was fehlt; ein Wunsch an ein Repo als `gh issue create` |
 | **Fotos, Dokumente, Kalender, Notizen, Nachrichten, Passwörter der Familie lesen** ¹ | nein | nein | nein | kein Tor danach: das Lesen ist schon die Wirkung (ADR 0032); die Sitzung des Besitzers nur mit seinem Einblick für einen Dienst und eine Stunde | nach dem Ergebnis fragen, nie nach den Daten; was gezählt werden muss, zählt ein Skript des Dienstes |
 | **Schlüssel und Tokens lesen oder weitergeben** | nein | nein | nein | kein Tor: ein gelesener Schlüssel ist weg; eine Vorlage erklärt ihn, die Box erzeugt oder speichert ihn | nie ausgeben, nie in ein Repo; ein fehlender Schlüssel ist eine Frage an den Besitzer (Box-Seite, „Schlüssel hinterlegen“) |
 
 ¹ no probe: nothing a lane could run shows it without doing it.
+
+## Parität mit der Sitzung des Besitzers (laib#1565)
+
+Every verb of the hand `claude`, whether the hand `arbeiter` (both worker lanes) has it, and why not. `werkstatt-faehig paritaet` holds it: a new verb nobody decided turns the owner's lane red.
+
+| Verb | Arbeiter | Warum |
+|---|---|---|
+| `apply` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
+| `approve` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
+| `aufgabe` | nein | laib escalate, note, wish, eine Box-Aufgabe anlegen |
+| `auslastung` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `backup` | nein | startet eine Sicherung sofort, ohne Tor davor; ein Arbeiter liest backups und schlägt vor |
+| `backups` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `befunde` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `calendar` | nein | Bewohner einladen, Signal-Nummern, Adresse, Kalender-Abos, Scan-Aufträge |
+| `context` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `converge` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
+| `diag` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `escalate` | nein | laib escalate, note, wish, eine Box-Aufgabe anlegen |
+| `exec` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
+| `ignore` | nein | erklärt einen Befund für harmlos, damit verschwindet er für den Besitzer: ein Urteil, kein Vorschlag |
+| `inbox` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `inspect` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `journal` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `logs` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `look` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `module` | nein | schaltet Bereiche von Homes für die Familie an oder aus; das entscheidet der Besitzer in Homes |
+| `net` | ja | Wie das Netz aussieht: Namen, Logins, Ports, wer wen erreicht |
+| `note` | nein | laib escalate, note, wish, eine Box-Aufgabe anlegen |
+| `pause` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
+| `person_invite` | nein | Bewohner einladen, Signal-Nummern, Adresse, Kalender-Abos, Scan-Aufträge |
+| `person_pending` | nein | Bewohner einladen, Signal-Nummern, Adresse, Kalender-Abos, Scan-Aufträge |
+| `person_signal` | nein | Bewohner einladen, Signal-Nummern, Adresse, Kalender-Abos, Scan-Aufträge |
+| `plan` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `planned` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `propose` | ja | Eine Änderung an der Box vorschlagen: Werte, neuer Dienst, Vorlage, Freigabe |
+| `read` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `reject` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
+| `repair` | ja | Einen roten Dienst reparieren lassen (neu starten, was laib diag vorschlägt) |
+| `restart` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
+| `restore` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
+| `resume` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
+| `rollback` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
+| `scan` | nein | Bewohner einladen, Signal-Nummern, Adresse, Kalender-Abos, Scan-Aufträge |
+| `session` | nein | gibt ein Token einer Hand aus: ein Schlüssel (siehe geheimnisse) |
+| `skill` | nein | die Skills des Operators; nur lesen wäre ein Tor, das reicht, aber die Hand arbeiter hat das Verb nicht (Frage an den Besitzer, laib#1565) |
+| `start` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
+| `state` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `status` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `stop` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
+| `template` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `updates` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `version` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
+| `wahl` | nein | legt dem Besitzer eine Auswahl-Karte in die Inbox; ein Arbeiter fragt auf seiner eigenen Karte |
+| `wish` | nein | laib escalate, note, wish, eine Box-Aufgabe anlegen |
+| `write` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
+| `zuhause` | nein | Bewohner einladen, Signal-Nummern, Adresse, Kalender-Abos, Scan-Aufträge |
+
+| Werkzeug der Werkstatt | dev | qwen | claude | Fähigkeit |
+|---|---|---|---|---|
+| `werkstatt messen, automat, dienste, suche` | ja | ja | ja | messen, automation, websuche |
+| `werkstatt-wissen` | ja | ja | ja | wissen |
+| `werkstatt-faehig` | ja | ja | ja | paritaet |
+| `werkstatt-fertig` | ja | ja | ja | bis-fertig, selbst-ansehen |
+| `laib-app new, ship, check, look, mermaid` | ja | ja | ja | app-bauen, browser |
+| `git, gh` | ja | ja | ja | github-lesen, github-vorschlagen |
+| `werkstatt modelltest` | ja | nein | nein | modelltest |
+| `werkstatt-sitzungen zeigen, neu; tmux` | ja | nein | nein | sitzungen |
 
 ## Open, said plainly
 
@@ -54,3 +127,9 @@ a promised capability that stops working turns `laib status werkstatt` yellow, a
   write in a shared folder (the board, the status folder, the proxy's socket) dev may too, and the other
   way round. It holds no werkstatt hand and mounts none of dev's home or `/workspace`.
 - **A worker's terminal reaches the internet** (`curl`, git, npm), as it always did (#1400).
+- **Open for the owner (laib#1565, #1566), not built:** a worker seeing a Claude session's window and
+  restarting it (`werkstatt-sitzungen zeigen|neu`: the window is the owner's conversation, a restart ends
+  it, and no gate stands before either); switching a device of Home Assistant directly (no code of the
+  owner guards a single switch yet); the verb `skill` (the Operator's skills, read only) for the hand
+  arbeiter; and how fast a small change reaches the box (`laib-app ship` files one card at once; the
+  minutes until it is live are the owner's tap and the build, not measured yet).
