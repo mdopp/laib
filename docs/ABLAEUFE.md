@@ -788,7 +788,7 @@ Und schreibt der Arbeiter lange nichts, darf er einen kurzen „Zwischenstand: �
 Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box oder Claude) eine Karte bearbeitet, deren Brief „Fertig, wenn …“ sagt,
 Dann schreibt er das zuerst als Prüfung in den Ordner der Karte (je Punkt „ok: …“ oder „fehlt: …“), und jede Prüfung, die er unterwegs laufen lässt, steht als „Zwischenstand: 2 von 3 Punkten erfüllt … Es fehlt noch: …“ auf der Karte, höchstens alle anderthalb Minuten eine und nur, wenn sich etwas geändert hat.
 Und sagt er „fertig“, während die Prüfung rot ist, schließt die Werkstatt die Karte nicht ab: er liest, was fehlt, und macht weiter, wenn nötig auf einem anderen Weg.
-Und ist die Prüfung nach sechs solchen Versuchen noch rot, hört er auf und fragt den Owner, was er entscheiden soll, mit dem, was er versucht hat und was fehlt; ohne Antwort bleibt die Karte so stehen.
+Und ist die Prüfung nach drei solchen Versuchen (Regel 6: drei Versuche, dann fragen) noch rot, hört er auf und fragt den Owner, was er entscheiden soll, mit dem, was er versucht hat und was fehlt; ohne Antwort bleibt die Karte so stehen.
 Und hat die Karte gar keine Prüfung, fragt die Werkstatt ihn einmal danach; lässt es sich nicht mit einem Programm messen, sagt er beim zweiten „fertig“, wie er es geprüft hat.
 Und eine Karte des Modelltests läuft ohne das, damit ihre Messung mit den früheren vergleichbar bleibt.
 

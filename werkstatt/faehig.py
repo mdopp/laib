@@ -153,7 +153,7 @@ FAEHIGKEITEN = [
     ("bis-fertig", "Weitermachen, bis „Fertig, wenn …“ gemessen ist, und unterwegs den Stand auf der Karte sagen",
      {"dev": "ja", "qwen": "ja", "claude": "ja"},
      "keins nötig: die Prüfung liegt im Ordner der Karte; solange sie rot ist, nimmt die Werkstatt kein „fertig“ an, und "
-     "nach sechs Versuchen fragt der Arbeiter den Besitzer, was er entscheidet (laib#1566)",
+     "nach drei Versuchen fragt der Arbeiter den Besitzer, was er entscheidet (laib#1566)",
      "zuerst „Fertig, wenn“ als `pruefe.py` (`werkstatt-fertig vorlage`), unterwegs `werkstatt-fertig`: jede Prüfung "
      "steht als Zwischenstand auf der Karte; Skill these-log-auswertung",
      {s: [p(FERTIG, muss=r"(?m)^GRÜN$")] for s in SPUREN}),

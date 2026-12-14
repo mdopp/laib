@@ -106,6 +106,17 @@ class Entscheiden(Ordner):
         self.pruefe(2)
         self.assertIsNone(F.entscheiden(self.ws, beginn, BRIEF), "green ends the card")
 
+    def test_by_default_three_tries_then_the_owner_decides(self):
+        """rule 6 of the Werkstatt: three tries at the same goal, then ask (owner, 2026-12-14)"""
+        self.assertEqual(F.VERSUCHE, 3)
+        self.pruefe(1)
+        beginn = time.time() - 1
+        for n in (1, 2):
+            art, text = F.entscheiden(self.ws, beginn, BRIEF)
+            self.assertEqual(art, "weiter", n)
+            self.assertIn(f"Versuch {n} von 3", text)
+        self.assertEqual(F.entscheiden(self.ws, beginn, BRIEF)[0], "stopp")
+
     def test_the_checks_on_the_way_do_not_spend_the_budget_and_a_new_run_starts_afresh(self):
         self.pruefe(0)
         beginn = time.time() - 1
