@@ -490,7 +490,8 @@ def stand(now=None):
     ok = sum(r["zustand"] == "erreichbar" for r in rows)
     detail = ("%d von %d Claude-Sitzungen erreichbar · %s" % (ok, len(rows), mode)) if rows else "keine Claude-Sitzung eingerichtet · " + mode
     detail += " · " + version_line(now)
-    detail += (" · " + login if login else "") + " · Fähigkeiten " + ("wie versprochen" if not faehig else "mit %d Befund%s" % (len(faehig), "" if len(faehig) == 1 else "en"))
+    befund = [f for f in faehig if f.get("severity") != "info"]   # an info (a verb that comes with the next Laib) is no Befund
+    detail += (" · " + login if login else "") + " · Fähigkeiten " + ("wie versprochen" if not befund else "mit %d Befund%s" % (len(befund), "" if len(befund) == 1 else "en"))
     status = {"at": datetime.datetime.fromtimestamp(now, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "detail": detail, "rueckfragen": rueck, "sitzungen": rows, "findings": findings}
     out = Path(STATUS)

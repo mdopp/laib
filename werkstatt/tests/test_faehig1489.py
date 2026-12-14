@@ -200,7 +200,7 @@ class Paritaet(unittest.TestCase):
         self.assertEqual(len(neu), 1)
         self.assertIn("secret_rotate: neues Verb", neu[0])
         ids = {f[0] for f in faehig.FAEHIGKEITEN}
-        for v, (a, grund) in faehig.VERBEN.items():
+        for v, (a, grund, *_) in faehig.VERBEN.items():
             self.assertIn(a, ("ja", "nein"), v)
             self.assertTrue(grund in ids or len(grund) > 30, f"{v}: a capability or a reason, not a word")
 
@@ -244,6 +244,64 @@ class Paritaet(unittest.TestCase):
             for probe in (faehig.FERTIG, faehig.BLICK, faehig.SELBST):
                 r = subprocess.run(["bash", "-c", probe], env=env, capture_output=True, timeout=60)
                 self.assertNotEqual(r.returncode, 0, probe)
+
+
+class KommtMitLaib(unittest.TestCase):
+    """2026-12-14: #1582 promised the workers `skill`, a verb of the kernel's hand arbeiter; the Werkstatt's image
+    reached the box at once, the kernel only with v2.82.0, and both lanes stood red for hours (the Operator even
+    restarted the Werkstatt). A verb promised from a release on waits for it as an info, then it is required."""
+    OHNE_SKILL = "".join(z + "\n" for z in LAIB_ARBEITER.splitlines() if not z.startswith("skill "))
+
+    def test_a_verb_of_the_next_release_is_said_not_red_and_required_once_it_runs(self):
+        # Ablauf L-193
+        self.assertEqual(faehig.VERBEN["skill"][2], "2.82.0")
+        with unittest.mock.patch.object(faehig.shutil, "which", lambda c: "/x"):
+            for spur in ("qwen", "claude"):
+                self.assertEqual(faehig.paritaet(spur, self.OHNE_SKILL, "v2.81.0"), [], spur)
+                self.assertEqual(faehig.hinweise(spur, self.OHNE_SKILL, "v2.81.0"), ["skill: kommt mit Laib 2.82.0 (die Box hat v2.81.0)"])
+                for laib in ("v2.82.0", "v2.90.1", "v3.0.0", ""):   # due, or the running version unknown: required
+                    self.assertEqual(faehig.paritaet(spur, self.OHNE_SKILL, laib), ["skill: versprochen, aber nicht da"], laib)
+                    self.assertEqual(faehig.hinweise(spur, self.OHNE_SKILL, laib), [], laib)
+                self.assertEqual(faehig.hinweise(spur, LAIB_ARBEITER, "v2.81.0"), [], "there already: nothing to say")
+            self.assertEqual(faehig.hinweise("dev", self.OHNE_SKILL, "v2.81.0"), [])
+
+    def test_the_command_asks_laib_for_its_version_and_exits_0_with_the_line(self):
+        with tempfile.TemporaryDirectory() as d:
+            bin_ = Path(d) / "laib"
+            bin_.write_text("#!/bin/sh\nif [ \"$1\" = version ]; then echo '{\"version\": \"v2.81.0\"}'; else printf '%s' \"$LISTE\"; fi\n")
+            bin_.chmod(0o755)
+            for cmd in {w[1] for w in faehig.WERKZEUGE if w[1]}:   # the Werkstatt's own commands, as in the image
+                (Path(d) / cmd).write_text("#!/bin/sh\n")
+                (Path(d) / cmd).chmod(0o755)
+            env = dict(os.environ, PATH=f"{d}:/usr/bin:/bin", LISTE=self.OHNE_SKILL)
+            r = subprocess.run([sys.executable, str(HERE / "faehig.py"), "paritaet", "--spur", "qwen"], env=env, capture_output=True, text=True)
+            self.assertEqual((r.returncode, r.stdout.splitlines()[-1]), (0, "skill: kommt mit Laib 2.82.0 (die Box hat v2.81.0)"), r.stdout + r.stderr)
+            ok, warum = faehig.probe_laufen(faehig.p(f"{sys.executable} {HERE / 'faehig.py'} paritaet --spur qwen"),
+                                            run=lambda *a, **k: subprocess.run(*a, env=env, **k))
+            self.assertEqual((ok, warum), (True, "skill: kommt mit Laib 2.82.0 (die Box hat v2.81.0)"))
+            r = subprocess.run([sys.executable, str(HERE / "faehig.py"), "paritaet", "--spur", "qwen"],
+                               env=env | {"PATH": "/usr/bin:/bin"}, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1, "no laib, no version: never green by guessing")
+
+    def test_it_is_an_info_in_the_status_never_a_befund(self):
+        now = time.time()
+        with tempfile.TemporaryDirectory() as d:
+            for s in faehig.SPUREN:
+                faehig.ablegen(s, {"at": faehig._iso(now), "ergebnisse": [
+                    {"id": "paritaet", "ok": True, "versprochen": True, "warum": "skill: kommt mit Laib 2.82.0 (die Box hat v2.81.0)" if s != "dev" else ""},
+                    {"id": "box-lesen", "ok": True, "versprochen": True, "warum": ""}]}, d)
+            f = faehig.befunde(d, now)
+        self.assertEqual([x["severity"] for x in f], ["info", "info"])
+        self.assertIn("kommt mit Laib 2.82.0", f[0]["detail"])
+        sitzungen = load("sitzungen", HERE / "sitzungen.py")
+        with tempfile.TemporaryDirectory() as h:
+            leer = {"expected": lambda: [], "windows": lambda: {}, "processes": lambda: [], "home": lambda: Path(h),
+                    "mode_line": lambda: ("bypass", "m"), "anmeldung": lambda: None, "version_line": lambda now: "v",
+                    "STATUS": os.path.join(h, "nicht-da", "s.json")}
+            with unittest.mock.patch.multiple(sitzungen, **leer):
+                for befunde, zeile in ((f, "Fähigkeiten wie versprochen"), (f + [{"severity": "gelb", "detail": "x"}], "Fähigkeiten mit 1 Befund")):
+                    with unittest.mock.patch.object(sitzungen, "faehig_befunde", lambda: befunde):
+                        self.assertIn(zeile, sitzungen.stand()["detail"])
 
 
 class Ablegen(unittest.TestCase):
