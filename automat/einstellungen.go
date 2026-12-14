@@ -83,7 +83,7 @@ func (c *client) settingsTools() []mcpserver.Tool {
 			return c.exposeDraft(ctx, splitList(str(a, "ids")), on)
 		}
 	}
-	return []mcpserver.Tool{
+	return []mcpserver.Tool{c.sprichTool(),
 		{Name: "freigeben", Description: "Entitäten für den Sprachassistenten (Assist) freigeben, damit „Wohnzimmer, Jalousien runter“ sie findet. ids: entity_ids mit Komma. Wird erst mit dem Code des Besitzers ausgeführt.",
 			Schema: obj(map[string]any{"ids": s}, "ids"), Call: expose(true)},
 		{Name: "verbergen", Description: "Entitäten vor dem Sprachassistenten (Assist) verbergen. ids: entity_ids mit Komma. Wird erst mit dem Code des Besitzers ausgeführt.",

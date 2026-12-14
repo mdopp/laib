@@ -130,6 +130,14 @@ ask for the code: `werkstatt automat freigeben --ids cover.a,cover.b`
 send him into HA's settings for it, and never take the Laib-template route
 for a single setting.
 
+**Try the sentence before you say it works** (owner 2026-12-14): `werkstatt
+automat sprich "Wohnzimmer, Jalousien runter"` asks HA's built-in Assist
+agent which intent and which devices that sentence would hit, and switches
+nothing (HA's own debug of Assist). Run it before and after a fix; „Träfe:
+kein Gerät“ or an „offen (nicht gefunden)“ name says what is still missing.
+It asks HA's built-in agent only: if the voice pipeline hands sentences to a
+language model, that one is not asked, so say so when you report.
+
 The Claude lane has no proxy: there say in one sentence that this lane
 cannot put automations in, leave the YAML on the card, and ask him to
 move the card to the lane qwen.

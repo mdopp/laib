@@ -747,6 +747,12 @@ Und ein leerer Zeitraum ist eine Antwort, kein Fehler.
 Und Personen, Telefone, Zonen und alles, was einen Ort oder einen Weg zeigt, liest der Automat nicht; er sagt, warum, und liest dann gar nichts.
 Und es braucht keinen Code, weil nichts geändert wird.
 
+### L-187 Die Werkstatt probiert einen Satz für den Sprachassistenten aus, ohne etwas zu schalten
+Wenn der Owner fragt, ob „Wohnzimmer, Jalousien runter“ jetzt wirkt,
+Dann schickt die Werkstatt oder ein Arbeiter den Satz mit `werkstatt automat sprich "…"` an Home Assistant, das ihn nur erkennt: die Antwort sagt, welche Absicht es erkannt hat und welche Geräte es träfe, welche nicht und welcher Name nicht gefunden wurde, oder dass es den Satz nicht versteht oder eine Automation mit diesem Satz auslösen würde.
+Und dabei wird nichts geschaltet und keine Automation ausgelöst, und es braucht keinen Code.
+Und die Antwort sagt, dass nur der eingebaute Sprachagent von Home Assistant gefragt wurde, nicht ein Sprachmodell, an das die Sprach-Pipeline Sätze vielleicht weitergibt.
+
 ### L-104 Ein Arbeiter vom Auftragsbrett kann die Box nur ansehen und vorschlagen
 Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box oder Claude) bei einer Karte die Box ändern will – etwas anwenden, neu starten, eine Datei schreiben, einen Vorschlag freigeben –,
 Dann sagt ihm `laib` auf Deutsch, dass ein Arbeiter das nicht darf, und dass er es mit `laib propose` vorschlagen soll; ausgeführt wird nichts.

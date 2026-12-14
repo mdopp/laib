@@ -148,6 +148,18 @@ class Werkstatt(unittest.TestCase):
         self.run_cli(f, "automat", "lesen", "--id", "x", "--name", "y", code=1)   # --name is umbenennen's only
         self.assertEqual(len(f.calls), n)
 
+    def test_sprich_asks_the_automat_with_the_sentence(self):
+        # Ablauf L-187 (owner 2026-12-14): the voice's dry run, the sentence as it is said, HA's language unless named
+        f = self.fake()
+        self.run_cli(f, "automat", "sprich", "Schalte das Flur Licht an")
+        self.assertEqual(f.calls[-1][2]["params"], {"name": "sprich", "arguments": {"satz": "Schalte das Flur Licht an"}})
+        self.run_cli(f, "automat", "sprich", "Turn on the hallway light", "--sprache", "en")
+        self.assertEqual(f.calls[-1][2]["params"]["arguments"], {"satz": "Turn on the hallway light", "sprache": "en"})
+        n = len(f.calls)
+        self.run_cli(f, "automat", "sprich", code=1)                          # no sentence
+        self.run_cli(f, "automat", "sprich", "x", "--id", "y", code=1)        # --id is not sprich's
+        self.assertEqual(len(f.calls), n)
+
 
 
 class Suche(unittest.TestCase):
@@ -293,6 +305,15 @@ class UeberProxy(unittest.TestCase):
             code, r = self.w.ueber_proxy(tool, args, self.sock)
             self.assertTrue(r["result"]["isError"], (tool, args))
         self.assertEqual(self.f.calls, [])   # nothing reached the Automat
+
+    def test_a_workers_sprich_goes_through_and_its_sentence_is_held_to_its_form(self):
+        # Ablauf L-187: a worker tries a sentence for the voice through dev's proxy; HA only recognizes it
+        self.run_als_arbeiter("sprich", "Schalte das Flur Licht an")
+        self.assertEqual(self.f.calls[-1][2]["params"], {"name": "sprich", "arguments": {"satz": "Schalte das Flur Licht an"}})
+        n = len(self.f.calls)
+        for args in ({"satz": "x" * 501}, {"satz": "x", "id": "y"}, {"satz": ["x"]}):
+            self.assertTrue(self.w.ueber_proxy("sprich", args, self.sock)[1]["result"]["isError"], args)
+        self.assertEqual(len(self.f.calls), n)
 
     def run_als_arbeiter(self, *args, stdin="", code=0):
         env = dict(os.environ, WERKSTATT_DIENSTE=os.path.join(self.tmp, "nicht-lesbar.json"), WERKSTATT_PROXY=self.sock)
