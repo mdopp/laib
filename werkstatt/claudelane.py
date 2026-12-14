@@ -156,7 +156,15 @@ card above is your order; the folder you run in is the card's workspace.
   folder and name its path in "anhaenge"; the Werkstatt attaches it to the
   card. Never a secret.
 - Never read or touch the family's data (laib ADR 0032): a card is no Einblick.
-- Done means the card's acceptance criteria are met and measured.
+- Done means the card's acceptance criteria are met and measured (laib#1566).
+  Before you build, write the brief's „Fertig, wenn …“ as pruefe.py in this
+  folder: one line per point, „ok: <Satz>“ or „fehlt: <Satz>“, exit 0 only
+  when every point holds (`werkstatt-fertig vorlage` gives a start; the skill
+  these-log-auswertung). Run it with `werkstatt-fertig` as you go: each check
+  shows on the card as a „Zwischenstand“. When you answer fertig, the
+  Werkstatt runs it; while it is red you get the card back with what is
+  missing and go on, another way if needed; after a few tries you ask the
+  owner what to decide. Stop earlier only for a decision that is his.
 - When the owner corrected you on this card, propose one line for the
   Werkstatt's knowledge before you end: werkstatt-wissen vorschlagen "…"
   --karte <this card's id>. You never write the knowledge yourself.
@@ -172,6 +180,14 @@ card above is your order; the folder you run in is the card's workspace.
   ergebnis "frage": one question; when it is a choice, the choices in "wahl"
   (two to three short answers, the recommended one first);
   ergebnis "gescheitert": the reason and the next step, two sentences.
+"""
+NACHBESSERN = """\
+You answered „fertig“, and the Werkstatt ran the card's check (pruefe.py in
+this folder):
+
+{text}
+
+Carry on with the card. End with the structured answer as before.
 """
 RESUME = """\
 The card's brief now (it may have changed since your last run):
@@ -470,7 +486,7 @@ SUCHE = "Bash(werkstatt suche:*)"
 # the Inbox (laib propose, repair; the hand arbeiter refuses the rest), the owner's code (automat), the
 # person's yes (messen), a pull request; the knowledge (laib#1347) and an issue (laib#1357). Not
 # `gh pr merge`: a merge is not the lane's.
-ERLAUBT = ["Bash(werkstatt-wissen:*)", "Bash(werkstatt-faehig:*)", "Bash(gh issue create:*)", "Bash(gh issue list:*)",
+ERLAUBT = ["Bash(werkstatt-wissen:*)", "Bash(werkstatt-faehig:*)", "Bash(werkstatt-fertig:*)", "Bash(gh issue create:*)", "Bash(gh issue list:*)",
            "Bash(laib:*)", "Bash(laib-app:*)", "Bash(werkstatt automat:*)", "Bash(werkstatt messen:*)",
            "Bash(werkstatt dienste:*)", "Bash(git:*)", "Bash(gh repo clone:*)", "Bash(gh pr create:*)",
            "Bash(gh pr view:*)", "Bash(gh pr list:*)", "Bash(gh pr checks:*)"]
@@ -635,8 +651,9 @@ def kontext(result: dict | None, compacted: str | None) -> dict:
 def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, session: str, resume: bool,
                attachments: str | None, budget: float, model: str | None = None,
                stand: Stand | None = None, effort: str | None = None, probe: bool = False,
-               web: bool = False) -> tuple[dict | None, str | None, str, str, bool, int]:
-    """Claude Code in the card's workspace, the heartbeat and the live line beside it, killed when the budget is spent."""
+               web: bool = False, melder=None) -> tuple[dict | None, str | None, str, str, bool, int]:
+    """Claude Code in the card's workspace, the heartbeat and the live line beside it, killed when the budget is spent;
+    melder: each new check in the folder as a „Zwischenstand“ on the card (werkstatt-fertig, laib#1566)."""
     stand = stand or Stand()
     with tempfile.TemporaryDirectory(prefix="claudelane-") as tmp:
         out = os.path.join(tmp, "stream.jsonl")
@@ -667,6 +684,7 @@ def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, sess
                 except subprocess.TimeoutExpired:
                     pass
                 stand.schreiben(cfg, card, run, out)
+                zwischen(cfg, card, run, melder)
                 if time.monotonic() - geschaut >= cfg["watch_s"]:
                     geschaut = time.monotonic()
                     if not still_mine(cfg, card, run):   # „Anhalten“: back in Besprechung
@@ -678,6 +696,27 @@ def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, sess
                     hermes(cfg, "heartbeat", card, "--note", "Claude arbeitet", card=card, run=run)
         result, compacted, seen, answered = read_stream(out)
     return result, compacted, seen or session, answered, timed_out, p.returncode if p.returncode is not None else -1
+
+
+def fertig_modul():
+    """werkstatt-fertig beside this file (the repo's werkstatt/, the image's /opt/werkstatt); None without it"""
+    try:
+        spec = importlib.util.spec_from_file_location("werkstatt_fertig", os.path.join(os.path.dirname(os.path.realpath(__file__)), "fertig.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    except Exception:   # noqa: BLE001 — without it a card ends as before
+        return None
+
+
+def zwischen(cfg: dict, card: str, run: int, melder) -> None:
+    """a new check of the card's folder as a „Zwischenstand“ comment (the runner writes the board, never Claude)"""
+    try:
+        text = melder.neu() if melder else None
+    except Exception:   # noqa: BLE001 — a half-written log: next time
+        text = None
+    if text:
+        hermes(cfg, "comment", card, "--author", LANE, text, card=card, run=run)
 
 
 def stop(p: subprocess.Popen) -> None:
@@ -847,6 +886,31 @@ def finish(cfg: dict, card: str, run: int, show: dict, ergebnis: str, text: str,
     return ergebnis
 
 
+NACHBESSERN_MIN_S = 300   # less left of the run than this: no further round, the owner is asked
+
+
+def bis_fertig(cfg: dict, card: str, run: int, workspace: str, brief: str, F, beginn: float, melder, start: float,
+               nochmal, lauf: tuple) -> tuple[tuple, tuple | None]:
+    """Claude says „fertig“: the card's check runs (werkstatt-fertig's entscheiden), and while it is red Claude
+    resumes its session with what is missing, within the budget and the run's time; then once more told to ask the
+    owner. A „fertig“ after that, or with no time left, becomes the runner's own question. (the last run, the
+    (ergebnis, text, wahl) that replaces Claude's answer, or None)"""
+    gestoppt = False
+    while True:
+        result, _, _, _, timed_out, rc = lauf
+        if answer(cfg, result, timed_out, rc)[0] != "fertig" or not still_mine(cfg, card, run):
+            return lauf, None
+        gesagt = F.entscheiden(workspace, beginn, brief, "claude")
+        zwischen(cfg, card, run, melder)
+        if gesagt is None:
+            return lauf, None
+        if gestoppt or cfg["max_run_s"] - (time.monotonic() - start) < NACHBESSERN_MIN_S:
+            return lauf, ("frage", *F.frage(workspace, beginn))
+        gestoppt = gesagt[0] == "stopp"
+        jlog("info", "the card's check is red; Claude goes on", card=card, art=gesagt[0])
+        lauf = nochmal(gesagt[1])
+
+
 def work(cfg: dict, task: dict) -> str:
     card = str(task["id"])
     show = hermes_json(cfg, "show", card)
@@ -879,9 +943,13 @@ def work(cfg: dict, task: dict) -> str:
     model = (show.get("task") or {}).get("model_override")
     effort, web = rahmen_aufwand(cfg, workspace), rahmen_web(cfg, workspace)
     start, stand = time.monotonic(), Stand()
+    # the loop against „Fertig, wenn“ (laib#1566), not on a model test's card: its measurement compares runs
+    F = fertig_modul() if rahmen(cfg, workspace) is None else None
+    beginn = time.time()
+    melder = F.Melder(workspace, beginn) if F else None
     result, compacted, session, answered, timed_out, rc = run_claude(cfg, card, run, workspace, prompt, session, resume,
                                                                      attachments, cfg["max_run_s"], model, stand, effort,
-                                                                     is_probe(show.get("task")), web)
+                                                                     is_probe(show.get("task")), web, melder)
     if resume and not timed_out and (result is None or result.get("subtype") != "success"):
         # the session did not resume (gone with a restored home, or it broke):
         # the card's whole context in a new one, in what is left of the run
@@ -890,7 +958,16 @@ def work(cfg: dict, task: dict) -> str:
         prompt = prompt_for(cfg, card, show, False, 0, attachments)
         result, compacted, session, answered, timed_out, rc = run_claude(
             cfg, card, run, workspace, prompt, session, False, attachments, cfg["max_run_s"] - (time.monotonic() - start), model, stand,
-            effort, is_probe(show.get("task")), web)
+            effort, is_probe(show.get("task")), web, melder)
+    ueber = None
+    if F:
+        def nochmal(text):
+            return run_claude(cfg, card, run, workspace, NACHBESSERN.format(text=text), session, True, attachments,
+                              cfg["max_run_s"] - (time.monotonic() - start), model, stand, effort,
+                              is_probe(show.get("task")), web, melder)
+        (result, compacted, session, answered, timed_out, rc), ueber = bis_fertig(
+            cfg, card, run, workspace, (show.get("task") or {}).get("body") or "", F, beginn, melder, start, nochmal,
+            (result, compacted, session, answered, timed_out, rc))
     meta = {"kontext": kontext(result, compacted), "sitzung": session, "arbeiter": LANE, "modell": answered or None,
             "verbrauch": verbrauch(result), "aufwand": effort, "web": web}
     if rahmen_kalibrieren(cfg, workspace) and still_mine(cfg, card, run):   # a model test's card: how sure (laib#1509)
@@ -900,7 +977,7 @@ def work(cfg: dict, task: dict) -> str:
         set_run_metadata(cfg, card, run, dict(meta, ergebnis="angehalten"))
         jlog("info", "card stopped by its owner", card=card, sitzung=session)
         return "angehalten"
-    ergebnis, text, wahl = answer(cfg, result, timed_out, rc)
+    ergebnis, text, wahl = ueber or answer(cfg, result, timed_out, rc)
     nicht = anhaengen(cfg, card, run, workspace, anhaenge_aus(result))
     if nicht:
         text += f" (Nicht angehängt: {', '.join(nicht)}.)"

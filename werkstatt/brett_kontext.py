@@ -205,6 +205,8 @@ def kommentar(db, task, args, now=None, run_id=None):
         return None  # another card: the handoff channel between cards stays open
     wer = eigen()
     rows = zeilen(db, task) if wer else None
+    # the Werkstatt's own interim reports (werkstatt-fertig's Melder) are neither the owner's line nor the worker's
+    rows = [r for r in rows or [] if not (r[0] == "werkstatt" and str(r[1] or "").startswith("Zwischenstand:"))]
     if not rows:
         return None  # unknown worker, unreadable board, or nothing on the card yet
     if wiederholt(args.get("body"), [b for a, b, _ in rows if a == wer]):
@@ -423,6 +425,8 @@ def tor(tool_name, args, env=None, run=subprocess.run):
     hands the card up within seconds, and the worker reads why. None lets the call through."""
     env = os.environ if env is None else env
     datei = env.get("BRETT_WEITERGEBEN_DATEI")
+    if tool_name == "kanban_complete" and not datei:
+        return fertig_tor(env, run)
     if not datei or tool_name not in ("kanban_complete", "kanban_block"):
         return None
     if tool_name == "kanban_block":
@@ -501,6 +505,54 @@ def gemessen_tor(tool_name, args, run=subprocess.run):
         "Nicht abgeschlossen: du schreibst, die Werkstatt-Sitzungen seien erreichbar oder repariert, aber die Messung sagt "
         "etwas anderes (" + line + "). Schließ die Karte nicht ab: blockiere sie mit kanban_block, schreib, was du gesehen "
         "hast und dass die Messung nicht grün ist, und frag, ob der Besitzer selbst nachsehen soll.")}
+
+
+FERTIG_MODUL = "/opt/werkstatt/fertig.py"
+
+
+def fertig_modul(env):
+    """werkstatt-fertig's module (laib#1566): beside this file in the repo, /opt/werkstatt in the image (the plugin
+    itself is a copy in the lane's profile)"""
+    import importlib.util
+    for p in (env.get("BRETT_FERTIG_MODUL"), os.path.join(os.path.dirname(os.path.realpath(__file__)), "fertig.py"),
+              FERTIG_MODUL):
+        if p and os.path.isfile(p):
+            spec = importlib.util.spec_from_file_location("werkstatt_fertig", p)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+    return None
+
+
+def brief(db, task_id):
+    """the card's brief (its body); "" when it cannot be read"""
+    try:
+        con = sqlite3.connect(db, timeout=10)
+        try:
+            row = con.execute("SELECT body FROM tasks WHERE id = ?", (task_id,)).fetchone()
+        finally:
+            con.close()
+        return (row[0] or "") if row else ""
+    except sqlite3.Error:
+        return ""
+
+
+def fertig_tor(env, run=subprocess.run):
+    """the loop against „Fertig, wenn …“ (laib#1566 §5), on every card but a model test's (BRETT_FERTIG=aus, set by
+    the arbeiter): kanban_complete runs the card's check, and a red one does not end the card; the worker reads
+    what is missing and goes on, within the budget, then asks the owner (werkstatt-fertig's entscheiden). None
+    lets the call through, also when anything here fails: the gate never strands a worker."""
+    if env.get("BRETT_FERTIG") == "aus":
+        return None
+    ws = env.get("HERMES_KANBAN_WORKSPACE") or ""
+    F = fertig_modul(env)
+    if F is None or not ws:
+        return None
+    db, task, run_id = env.get("HERMES_KANBAN_DB"), env.get("HERMES_KANBAN_TASK"), env.get("HERMES_KANBAN_RUN_ID")
+    text = brief(db, task) if db and task else ""
+    beginn = (laufbeginn(db, run_id) if db and run_id else 0) or 0
+    gesagt = F.entscheiden(ws, beginn, text, "qwen", run=run)
+    return {"action": "block", "message": gesagt[1]} if gesagt else None
 
 
 def on_tool_call(tool_name="", args=None, **_):
