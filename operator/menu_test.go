@@ -19,7 +19,7 @@ func tcall(id, name, args string) ToolCall {
 // model calls them with JSON, the kernel sees the same JSON, a tool outside
 // the skill is answered to the model and never reaches laib.
 func TestStructuredIncidentSessionRunsEndToEnd(t *testing.T) {
-	mcp, calls := fakeMCP(t, map[string]string{"laib_logs": "Oct 11 03:12 whoami[1]: bind: address already in use", "laib_restart": "grün: whoami"})
+	mcp, calls := fakeMCP(t, map[string]string{"laib_logs": "Oct 11 03:12 whoami[1]: bind: address already in use", "laib_restart": "grün: whoami", "laib_diag": redWhoami})
 	llm := fakeLLM(t, []Message{
 		{Role: "assistant", ToolCalls: []ToolCall{tcall("1", "laib_logs", `{"service":"whoami","since":"30m"}`)}},
 		{Role: "assistant", ToolCalls: []ToolCall{tcall("2", "laib_exec", `{"service":"whoami","command":["rm","-rf","/data"]}`)}},

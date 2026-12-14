@@ -34,7 +34,8 @@ class FirstAid(unittest.TestCase):
     def test_a_kernel_red_goes_to_the_model_as_it_came(self):
         for tr in ({"kind": "event", "service": "bote", "detail": "x"}, dict(OPENED, aided=True)):
             s = Fake(tr)
-            self.assertEqual((run.run(s)["trigger"], s.calls), (None, []))
+            r = run.run(s)  # only diag is read: which restarts a finding offers (#1585)
+            self.assertEqual((r["trigger"], s.calls, r["checks"]), (None, [("laib_diag", {})], ["laib_restart"]))
 
     def test_still_red_hands_the_aided_trigger_to_the_model(self):
         s = Fake(dict(OPENED))
@@ -76,6 +77,40 @@ class FirstAid(unittest.TestCase):
         s = Fake(dict(OPENED), granted=("diag", "logs", "note"))
         r = run.run(s)
         self.assertEqual((r["outcome"], r["trigger"]["done"], [t for t, _ in s.calls]), ("", "Logs gelesen", ["laib_logs", "laib_note"]))
+
+
+WERKSTATT_PARITAET = ('[{"severity":"rot","probe":"status","service":"werkstatt","detail":"Fähigkeiten der Claude-Spur: 1 nicht wie '
+                      'versprochen (Exit 1: skill: versprochen, aber nicht da)"}]')
+
+
+class RestartOnlyWhereItHelps(unittest.TestCase):
+    """#1585, the box on 2026-12-14 11:11 UTC: the Werkstatt red on a parity finding, which offers no restart;
+    the first aid only read logs, then the model restarted the Werkstatt, which could not help."""
+
+    def test_the_model_restarts_only_what_a_finding_offers(self):
+        # Ablauf L-194
+        tr = {"kind": "event", "service": "werkstatt", "detail": "werkstatt: status Fähigkeiten …", "opened": True}
+        s = Fake(tr, diag_after=WERKSTATT_PARITAET, granted=("diag", "logs", "restart", "note", "escalate"))
+        r = run.run(s)
+        self.assertEqual(([t for t, _ in s.calls], r["trigger"]["done"], r["checks"]), (["laib_logs", "laib_note", "laib_diag"], "Logs gelesen", ["laib_restart"]))
+        why = run.check(s, "laib_restart", {"service": "werkstatt"})
+        self.assertIn("kein Neustart von werkstatt", why)
+        self.assertIn("eskaliere einmal mit diesem Grund", why)
+        self.assertEqual(run.check(s, "laib_propose", {"service": "werkstatt"}), "", "only restarts are vetted")
+        # a finding that offers it: the model may
+        s = Fake(dict(OPENED, aided=True), diag_after=RED.replace('"}]', '","repair":["restart","bote"]}]'))
+        run.run(s)
+        self.assertEqual((run.check(s, "laib_restart", {"service": "bote"}), bool(run.check(s, "laib_restart", {"service": "caddy"}))), ("", True))
+
+    def test_the_first_aids_restart_stays_and_unreadable_diag_offers_nothing_more(self):
+        s = Fake(dict(OPENED), diag_after="laib away")
+        r = run.run(s)
+        self.assertEqual(r["trigger"]["done"], "bote neu gestartet (grün: bote)")
+        self.assertEqual(run.check(s, "laib_restart", {"service": "bote"}), "", "the incident's own restart, offered by its finding")
+        self.assertTrue(run.check(s, "laib_restart", {"service": "werkstatt"}))
+        self.assertTrue(run.check(s, "laib_restart", {}), "no service named: nothing offered")
+        self.assertEqual(run.check(s, "laib_restart", {"args": "bote"}), "", "the untyped menu's one string")
+        self.assertTrue(run.check(s, "laib_restart", {"args": "werkstatt --now"}))
 
 
 if __name__ == "__main__":
