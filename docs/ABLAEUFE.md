@@ -586,6 +586,11 @@ Dann baut die Werkstatt innerhalb eines Tages ein neues Image damit, und das nä
 Und erreicht danach eine Sitzung, die vorher in der Claude-App war, sie nicht mehr, nimmt Laib das neue Image zurück, spielt es nie wieder von selbst ein, und der Owner erfährt auf Signal, welche Version zurückgenommen ist und dass er nichts tun muss.
 Und der Status der Werkstatt nennt die Version von Claude Code und die neueste auf npm.
 
+### L-171 Ein Arbeiter meldet „erreichbar“ nur, wenn es gemessen ist
+Wenn ein Arbeiter vom Auftragsbrett eine Karte als fertig abschließen will und schreibt, die Sitzungen der Werkstatt seien wieder erreichbar, verbunden oder repariert,
+Dann misst die Werkstatt erst selbst (`laib status werkstatt`): ist sie grün, schließt die Karte, und ihr Abschluss nennt die Messung.
+Und ist sie nicht grün, bleibt die Karte offen und blockiert, mit dem, was der Arbeiter gesehen hat, und dem, was die Messung sagt.
+
 ### L-131 Der Owner sieht und heilt eine Sitzung der Werkstatt von Signal aus
 Wenn ein Admin dem Boten auf Signal „Werkstatt-Sitzung homes“ schreibt (auch „… hängt“),
 Dann antwortet der Bote ohne Sprachmodell, ob die Sitzung erreichbar ist, und wenn nicht, worauf sie wartet und was in ihrem Fenster steht, ohne Schlüssel; „Werkstatt-Sitzungen“ zeigt alle.

@@ -25,6 +25,9 @@ arbeiter), it holds the two ends a weaker model gets wrong (tor): kanban_complet
 (pruefe.py) is red, and kanban_block that asks nothing. Neither happens; the signal goes to the arbeiter, which
 hands the card up.
 
+And a completion that says the Werkstatt's sessions are reachable goes through only on `laib status
+werkstatt` (gemessen_tor, laib#1563), quoted in its note; otherwise it is held and the worker blocks the card.
+
 It also keeps a conversation from looking like a loop: Hermes routes a card
 to `triage` when it is blocked twice with the same kind after an unblock
 (BLOCK_RECURRENCE_LIMIT 2, kanban_db._route_block), and a question answered
@@ -448,10 +451,62 @@ def tor(tool_name, args, env=None, run=subprocess.run):
     return {"action": "block", "message": text}
 
 
+# A worker says „erreichbar“ only on a measurement (laib#1563). On card t_e4fb32a5 (2026-12-13) a worker
+# wrote „die Claude-Sitzungen … sind jetzt erreichbar. Die Fehlermeldungen zur Remote Control sind behoben“
+# while the Werkstatt's check was red the whole time: its own reading. So a completion that says the
+# Werkstatt's sessions are reachable, connected, restarted or fixed goes through only when `laib status
+# werkstatt` says so: the service green (or paused by a person, every session measured „erreichbar“), and
+# its closing note quotes that line. Otherwise the card stays open, blocked with what the worker saw. Both
+# lanes: this plugin for the lane qwen (gemessen_tor), claudelane.finish for the Claude lane.
+SITZUNG = re.compile(r"(?i)sitzung|session|remote[ -]?control|(?<!\w)/rc\b|claude-app")
+ERREICHBAR = re.compile(r"(?i)erreichbar|verbunden|verbindet sich|neu gestartet|läuft wieder|laufen wieder|behoben|reachable|connected")
+
+
+def behauptet_erreichbar(text):
+    """whether a closing text says something about the Werkstatt's sessions being reachable"""
+    t = text or ""
+    return bool(SITZUNG.search(t) and ERREICHBAR.search(t))
+
+
+def werkstatt_gemessen(run=subprocess.run, laib="laib"):
+    """(green, the line to quote): `laib status werkstatt` now; anything unread is not green"""
+    try:
+        p = run([laib, "status", "werkstatt"], capture_output=True, text=True, timeout=60)
+        st = json.loads(p.stdout)
+        svc = next(x for x in st.get("services") or [] if isinstance(x, dict) and x.get("name") == "werkstatt")
+    except (OSError, ValueError, TypeError, AttributeError, StopIteration, subprocess.SubprocessError):
+        return False, "laib status werkstatt: nicht gelesen"
+    state = str(svc.get("state") or "unbekannt")
+    sitz = [x for x in (svc.get("eigenes") or {}).get("sitzungen") or [] if isinstance(x, dict)]
+    ok = [x for x in sitz if x.get("zustand") == "erreichbar"]
+    line = "laib status werkstatt: %s · %d von %d Claude-Sitzungen erreichbar" % (state, len(ok), len(sitz))
+    nicht = ["%s (%s)" % (x.get("name"), x.get("warum") or x.get("zustand")) for x in sitz if x not in ok]
+    if nicht:
+        line += "; nicht erreichbar: " + ", ".join(nicht)
+    return bool(sitz) and len(ok) == len(sitz) and state in ("grün", "pausiert"), line
+
+
+def gemessen_tor(tool_name, args, run=subprocess.run):
+    """kanban_complete that claims the sessions reachable: through with the measurement quoted, or held"""
+    if tool_name != "kanban_complete" or not isinstance(args, dict):
+        return None
+    text = " ".join(str(args.get(k) or "") for k in ("summary", "result"))
+    if not behauptet_erreichbar(text):
+        return None
+    gruen, line = werkstatt_gemessen(run)
+    if gruen:
+        quote = " Gemessen: " + line + "."
+        return {"action": "modify", "args": dict(args, **{k: str(args[k]) + quote for k in ("summary", "result") if args.get(k)})}
+    return {"action": "block", "message": (
+        "Nicht abgeschlossen: du schreibst, die Werkstatt-Sitzungen seien erreichbar oder repariert, aber die Messung sagt "
+        "etwas anderes (" + line + "). Schließ die Karte nicht ab: blockiere sie mit kanban_block, schreib, was du gesehen "
+        "hast und dass die Messung nicht grün ist, und frag, ob der Besitzer selbst nachsehen soll.")}
+
+
 def on_tool_call(tool_name="", args=None, **_):
     stand_schreiben(tool_name, args)
     try:
-        gesperrt = tor(tool_name, args)
+        gesperrt = tor(tool_name, args) or gemessen_tor(tool_name, args)
     except Exception:
         gesperrt = None
     if gesperrt:

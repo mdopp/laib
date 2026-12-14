@@ -165,7 +165,10 @@ card above is your order; the folder you run in is the card's workspace.
   him first, words a reader without context understands, du; ask only on a
   real trade-off, each choice saying what it does; what happens if he does
   nothing, about four short lines, no „Ich habe …“:
-  ergebnis "fertig": one sentence, what is done and where to see it;
+  ergebnis "fertig": one sentence, what is done and where to see it; only
+  when something that measures confirms the card's „Fertig, wenn …“, never
+  your own reading: a Werkstatt session is reachable only when `laib status
+  werkstatt` is green, and the lane keeps such a card open otherwise;
   ergebnis "frage": one question; when it is a choice, the choices in "wahl"
   (two to three short answers, the recommended one first);
   ergebnis "gescheitert": the reason and the next step, two sentences.
@@ -799,8 +802,27 @@ def wissen(cfg: dict) -> str:
     return "\n---\nThe Werkstatt's knowledge (confirmed by the owner; it holds):\n\n" + p.stdout.strip() + "\n" if p.returncode == 0 and p.stdout.strip() else ""
 
 
+def gemessen(text: str, run=subprocess.run) -> tuple[bool, str] | None:
+    """laib#1563: None when the text claims nothing about the Werkstatt's sessions; else (green, the line) of
+    `laib status werkstatt` now (brett_kontext's rule, the lane qwen's gate). Without that file: not green."""
+    mod = _schritte_modul()
+    if mod is None:
+        return (False, "laib status werkstatt: nicht gemessen") if re.search(r"(?i)erreichbar|verbunden", text or "") else None
+    if not mod.behauptet_erreichbar(text):
+        return None
+    return mod.werkstatt_gemessen(run)
+
+
 def finish(cfg: dict, card: str, run: int, show: dict, ergebnis: str, text: str, wahl: list[str], meta: dict) -> str:
     meta = dict(meta, ergebnis=ergebnis, **({"wahl": wahl} if wahl else {}))
+    # „erreichbar“ only on a measurement (laib#1563): quoted when green, else the card stays open, blocked
+    messung = gemessen(text) if ergebnis == "fertig" else None
+    if messung and messung[0]:
+        text = f"{text} Gemessen: {messung[1]}."
+    elif messung:
+        ergebnis, meta["ergebnis"] = "gescheitert", "gescheitert"
+        text = (f"Claude meldet: {text} Die Messung sagt aber etwas anderes ({messung[1]}), darum bleibt die Karte "
+                "offen. Nächster Schritt: selbst in der Claude-App nachsehen, oder die Karte mit dem, was fehlt, zurückgeben.")
     if ergebnis == "fertig":
         rc, _, err = hermes(cfg, "complete", card, "--result", text, "--summary", text,
                             "--metadata", json.dumps(meta, ensure_ascii=False), card=card, run=run)
