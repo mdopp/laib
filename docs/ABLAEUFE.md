@@ -700,7 +700,9 @@ Wenn ein Admin in der Homes-App „Was soll die Box tun?“ ausfüllt oder dem B
 Dann steht die Karte in Besprechung: kein Arbeiter nimmt sie, und Hermes zerlegt sie nicht.
 Und das Hausmodell antwortet gleich, ohne auf die Grafikkarte zu warten: es fragt nach, schlägt vor, sieht die Anhänge und hält oben auf der Karte einen kurzen Brief aktuell – „Was“, „Fertig, wenn …“, „Grenzen“ –, den der Admin auch selbst ändern kann.
 Und erst „Los“ (in der App neben dem Eingabefeld, oder „Los“ als Antwort im Chat des Boten) gibt die Karte ihrem Arbeiter; sein Auftrag ist der Brief mit den Anhängen, das Gespräch bleibt zum Nachlesen.
-Und „Anhalten“ auf einer laufenden oder fragenden Karte holt sie in die Besprechung zurück: der Arbeiter hört auf, die Karte ist wieder frei, die Grafikkarte auch, und nichts wird als gescheitert vermerkt.
+Und das Hausmodell kennt außer den Geräten im Haus auch die Box und die Werkstatt: „Claude läuft nicht“ wird ein Auftrag für die Werkstatt, ohne Frage nach Geräten (#1564).
+Und es fragt höchstens eine Runde und sagt nie zweimal dasselbe: drängt der Admin, nachdem es geantwortet hat („Los“, „BAUE ES JETZT“, „mach schon“, oder er wiederholt sich), gilt das als „Los“, und auf der Karte steht nur „Gut, es geht los …“.
+Und „Anhalten“ auf einer laufenden oder fragenden Karte holt sie in die Besprechung zurück: der Arbeiter hört auf, die Karte ist wieder frei, die Grafikkarte auch, und nichts wird als gescheitert vermerkt. „Stopp“ als Zeile in der App tut dasselbe (#1567).
 Und wer sofort will, hält in der App den Senden-Knopf lange oder schreibt „Auftrag sofort: …“.
 
 ### L-102 Erledigte Aufträge bleiben unter „Erledigt“ zu sehen

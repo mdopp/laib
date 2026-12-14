@@ -349,6 +349,14 @@ talked through before a worker takes the GPU or leaves the house with it.
   several wait) is triage → ready. The worker's task is the brief and the
   attachments; the talk stays on the card for reference (the worker's
   SOUL and the Claude lane's protocol say so).
+- **A push is „Los“** (#1564, the field report 2026-12-12/13: „BAUE ES
+  JETZT“ answered five times with the same paragraph). Once the household
+  model has answered, the admin's push („Los“, „jetzt“, „bau es“) or a line
+  he wrote before starts the card, and so does the model's own `los` or an
+  answer it gave before; the talk says so in one line. The model knows the
+  box and the Werkstatt as subjects besides the house's devices, and asks
+  at most one round. In the app, a line that is only „Stopp“ on a card at
+  work is „Anhalten“ (#1567).
 - **„Sofort“** skips it: a long press on the app's send arrow, or
   „Auftrag sofort: …“ on Signal, files a card ready at once.
 - **„Anhalten“** on a ready, running or asking card is back to triage.
