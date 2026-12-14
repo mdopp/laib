@@ -11,6 +11,10 @@
   werkstatt-sitzungen messen               laib's measurement before and after an update:
                                            Remote Control per session, the Claude Code version (#1568)
   werkstatt-sitzungen dienen               the door the Bote asks for the owner (#1421)
+  werkstatt-sitzungen arbeiter liste | zeigen <name> | neu <name>
+                                           a worker's view and restart, as JSON, through dev's
+                                           proxy (werkstatt sitzungen): only an unreachable
+                                           session, never one in a conversation (#1565)
 
 **importe** (laib#1419). On 2026-12-06 after the image update every session
 stopped at Claude Code's start-up dialog „Allow external CLAUDE.md file
@@ -671,6 +675,78 @@ def neu(name, now=None):
     return True, "%s hatte kein Fenster; die Werkstatt hat es gestartet, es verbindet sich in ein, zwei Minuten." % name
 
 
+# --- a worker's restart (laib#1565) -------------------------------------------
+#
+# The owner on laib#1565, „1 ja“: a worker of the Auftragsbrett may see a session
+# and restart it, but only an unreachable one, never one in a conversation, and
+# every restart is written on its card. It asks through dev's proxy (`werkstatt
+# sitzungen`, werkstattctl), which runs `werkstatt-sitzungen arbeiter …`; the
+# Bote's door above stays as it is. A restart goes through only when the
+# measurement says it can help and nobody is talking to the session:
+# - look() (laib#1562's reading of the window) says „nicht erreichbar“, and not
+#   for a missing login (a restart logs nobody in), a question in the window
+#   (the owner's to answer, #1421) or a tmux that does not answer;
+# - the passes' measurement (stand's memo) has had it unreachable for GRACE at
+#   least, so a session that is still connecting is left alone;
+# - the window does not show Claude at work („esc to interrupt“: a turn runs).
+
+BUSY = re.compile(r"esc to interrupt", re.I)
+
+
+def minuten(sekunden):
+    m = int(sekunden // 60)
+    return "einer Minute" if m <= 1 else "%d Minuten" % m
+
+
+def neu_fuer_arbeiter(name, now=None):
+    """(ok, sentence): restarts one session for a worker, only when the measurement allows it"""
+    now = now or time.time()
+    if name not in expected():
+        return False, "Eine Werkstatt-Sitzung „%s“ gibt es nicht (oder sie ist abgeschaltet)." % name
+    wins = windows()
+    zustand, why, _, _ = look(name, wins, processes())
+    nichts = " Nichts getan."
+    if zustand == "erreichbar":
+        return False, "%s ist mit der Claude-App verbunden; ein Neustart bräche ein Gespräch ab.%s" % (name, nichts)
+    if why == ANMELDUNG:
+        return False, "%s ist nicht angemeldet; ein Neustart meldet niemanden an (Homes → Box → „Claude neu anmelden“).%s" % (name, nichts)
+    if why.startswith("wartet auf"):
+        return False, "%s %s: diese Frage beantwortet der Besitzer.%s" % (name, why, nichts)
+    if wins is None:
+        return False, "tmux antwortet nicht; ob %s arbeitet, ist nicht zu sehen.%s" % (name, nichts)
+    if name in wins and BUSY.search(screen(wins[name][0])):
+        return False, "%s arbeitet gerade (im Fenster: „esc to interrupt“); ein Neustart bräche das ab.%s" % (name, nichts)
+    try:
+        seit = json.loads((home() / ".werkstatt" / "sitzungen-stand.json").read_text()).get(name, {}).get("erst")
+    except (OSError, ValueError, AttributeError):
+        seit = None
+    if seit is None:
+        return False, "%s ist noch nicht als nicht erreichbar gemessen; die nächste Messung kommt mit dem nächsten Durchgang.%s" % (name, nichts)
+    if now - seit < GRACE:
+        return False, "%s ist erst seit %s nicht erreichbar (%s); sie hat %s Zeit, sich zu verbinden.%s" % (
+            name, minuten(now - seit), why, minuten(GRACE), nichts)
+    ok, satz = neu(name, now)
+    return ok, "%s war seit %s nicht erreichbar (%s). %s" % (name, minuten(now - seit), why, satz)
+
+
+def arbeiter(argv):
+    """`werkstatt-sitzungen arbeiter …` for dev's proxy: one JSON answer"""
+    if argv == ["liste"]:
+        wins, procs = windows(), processes()
+        out = []
+        for name in expected():
+            zustand, why, _, _ = look(name, wins, procs)
+            out.append({"name": name, "zustand": zustand, "warum": why})
+        return {"ok": True, "sitzungen": out}
+    if len(argv) == 2 and argv[0] in ("zeigen", "neu") and valid(argv[1]):
+        if argv[0] == "zeigen":
+            z = zeigen(argv[1])
+            return dict(z, ok=True) if z else {"ok": False, "satz": "Eine Werkstatt-Sitzung „%s“ gibt es nicht (oder sie ist abgeschaltet)." % argv[1]}
+        ok, satz = neu_fuer_arbeiter(argv[1])
+        return {"ok": ok, "satz": satz, "name": argv[1]}
+    return {"ok": False, "satz": "werkstatt sitzungen [zeigen <name> | neu <name>]"}
+
+
 def door(token, login_token=""):
     """the door: token for the Bote's /sitzungen, login_token for Homes' /anmeldung (laib#1561), each only its own"""
     from http.server import BaseHTTPRequestHandler
@@ -793,6 +869,10 @@ def main(argv):
         return 0
     if argv == ["dienen"]:
         return dienen()
+    if argv[:1] == ["arbeiter"]:
+        out = arbeiter(argv[1:])
+        print(json.dumps(out, ensure_ascii=False))
+        return 0 if out.get("ok") else 1
     print("usage: werkstatt-sitzungen importe <checkout> | stand | messen | zeigen <name> | neu <name> | dienen", file=sys.stderr)
     return 2
 

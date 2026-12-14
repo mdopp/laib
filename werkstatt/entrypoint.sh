@@ -192,8 +192,8 @@ fi
 # dev's proxy for the workers (field reports 2026-12-07: a worker asked the owner for device names it
 # could have looked up, then handed him a YAML file to install himself; laib#1489: neither worker lane
 # could ask a phone): the workers (arbeiter, and the Claude lane in its own container) cannot read dev's
-# keys in /run/laib and must not hold them. dev serves the tools of `werkstatt automat` and a
-# measurement's filing and reading, their arguments checked (werkstatt dienste-proxy), on a socket in a
+# keys in /run/laib and must not hold them. dev serves the tools of `werkstatt automat`, the Claude
+# sessions' view and guarded restart (`werkstatt sitzungen`, laib#1565) and a measurement's filing and reading, their arguments checked (werkstatt dienste-proxy), on a socket in a
 # folder of dev's with the group arbeiter (2750: the socket, 0660, is the group's). The folder is a data
 # path both containers mount (/run/werkstatt-proxy), so the Claude lane's commands reach it too (its
 # processes are dev's uid). Each effect keeps its own gate: a change to an automation waits for the code

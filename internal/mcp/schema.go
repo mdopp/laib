@@ -89,7 +89,7 @@ var mcpParams = map[string][]mcpParam{
 		{name: "stand", typ: "string", desc: "statt eines Wunsches: wo die Wünsche dieser Module stehen, modul=backend mit Leerzeichen getrennt, z. B. standort=reitti werkstatt= (#1038)"}},
 	"apply":  {{name: "proposal", typ: "string", flag: "--proposal", desc: "die Nummer deines eigenen offenen Vorschlags; Laib sichert vorher, prüft danach und nimmt bei Rot zurück", required: true}},
 	"backup": {{name: "action", typ: "string", enum: []string{"check", "run"}, desc: "check: restic prüft eine Stichprobe und stellt einen Pfad probeweise wieder her und vergleicht; run: eine Sicherung jetzt", required: true}},
-	"updates": {{name: "now", typ: "boolean", flag: "--now", desc: "den nächtlichen Lauf jetzt starten (Stufe apply): erst Laib selbst, dann die Images; das Ergebnis zeigt laib_updates danach"},
+	"updates": {{name: "now", typ: "boolean", flag: "--now", desc: "den nächtlichen Lauf jetzt starten (Stufe apply, und die Hand arbeiter, laib#1565): erst Laib selbst, dann die Images; das Ergebnis zeigt laib_updates danach"},
 		{name: "notes", typ: "boolean", flag: "--notes", desc: "zu jedem neuen Digest die Versionen, die Änderungen von GitHub (fremder Text) und bei eigenen Images die Signaturprüfung"}},
 	"net": {{name: "view", typ: "string", enum: []string{"geraete"}, desc: "leer: Namen, Ports und Wege aus der Konfiguration; geraete: die Geräte im Heimnetz, die die Box gerade sieht (Adresse, MAC, Name, Hersteller)"},
 		{name: "wecken", typ: "boolean", flag: "--wecken", desc: "geraete: vorher einmal bei jeder Adresse im /24 anklopfen (ein UDP-Paket, kein Portscan), dauert etwa 3 s"}},

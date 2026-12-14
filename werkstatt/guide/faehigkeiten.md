@@ -43,8 +43,9 @@ a promised capability that stops working turns `laib status werkstatt` yellow, a
 | **Den Besitzer fragen oder ihm Bescheid geben** | ja | ja | ja | keins nötig: die Karte endet mit einer Frage (blockiert) oder fertig; Homes und der Bote sagen es ihm | Spur qwen: kanban_block mit wahl, kanban_complete; Claude-Spur: die Antwort frage|fertig|gescheitert; statt laib escalate: die Karte blockieren und sagen, was fehlt |
 | **Etwas Gelerntes für das Wissen der Werkstatt vorschlagen** | ja | ja | ja | das Ja des Besitzers auf der Karte „Wissen“ (laib#1347) | `werkstatt-wissen vorschlagen "…" --karte <id>` |
 | **Die Modelle der Box testen und vergleichen** | ja | nein | nein | kein Tor: ein Test hält die Grafikkarte und bremst die Sprache; er bleibt bei der Sitzung des Besitzers | Arbeiter: auf der Karte vorschlagen, welcher Test was zeigen würde; dev: `werkstatt modelltest run …` |
-| **Eine Claude-Sitzung der Werkstatt neu starten** ¹ | ja | nein | nein | kein Tor: ein Neustart bricht ein laufendes Gespräch des Besitzers ab; sind alle aus, bietet laib diag die Reparatur an, die ein Arbeiter vorschlagen darf | Arbeiter: `laib status werkstatt` lesen; ist eine aus, ihm sagen: „Schreib dem Boten: Sitzung <name> neu starten“; alle aus: `laib repair status werkstatt`. dev: `werkstatt-sitzungen neu <name>` |
-| **Geräte von Home Assistant direkt schalten: Licht an, eine Farbe, ein Rollo, ohne Automation** ¹ | nein | nein | nein | noch kein Tor: ein Schalten wirkt sofort im Haus, und der Automat kennt dafür keinen Code des Besitzers; offen als Frage an den Besitzer (laib#1566) | eine Automation mit seinem Code (`werkstatt automat schreiben`), den Verlauf lesen (`werkstatt automat verlauf`); zum Ausprobieren eine Automation, die er mit seinem Code einschaltet |
+| **Eine Claude-Sitzung der Werkstatt ansehen und neu starten, wenn sie nicht erreichbar ist** | ja | ja | ja | die Messung: neu gestartet wird nur eine Sitzung, die seit ihrer Schonfrist nicht erreichbar ist, nicht bei fehlender Anmeldung oder einer Frage im Fenster, nie während Claude in ihr arbeitet; jeder Neustart und jede Absage steht auf der Karte (der Besitzer, laib#1565). Das Fenster kommt ohne Geheimnisse | `werkstatt sitzungen`, `werkstatt sitzungen zeigen <name>`, `werkstatt sitzungen neu <name>`; fehlt die Anmeldung: ihm Homes → Box → „Claude neu anmelden“ nennen |
+| **Geräte von Home Assistant direkt schalten: Licht an, eine Farbe, ein Rollo, ohne Automation** | ja | ja | ja | der Code des Besitzers, je Schaltung: ein Entwurf wie jede Änderung einer Automation, sein Code geht ihm auf Signal, nie an den, der fragt; nur Licht, Schalter und Rollos (der Besitzer, laib#1565) | `werkstatt automat schalten --id light.flur --aktion an --helligkeit 40 --farbe 255,0,0`, in einem Satz sagen, was geschaltet wird, nach dem Code fragen, `werkstatt automat bestaetigen --code …`; Skill geraete-im-haus |
+| **Eine Änderung gleich auf die Box bringen und messen, wann sie dort läuft** | ja | ja | ja | der Update-Lauf bringt nur, was die Nacht brächte, mit denselben Sperren (Sicherung, Sperre, Laib grün); ein neues Image wartet weiter auf seine Karte in der Inbox, außer Updates spielen sich selbst ein (ADR 0034, 0037; der Besitzer, laib#1565) | `laib updates --now`, dann `laib-app live <owner/repo>#<pr> --dienst <dienst> --warten 30`: die Minuten vom Merge bis zum laufenden Dienst stehen auf der Karte |
 | **Bewohner einladen, Signal-Nummern, Adresse, Kalender-Abos, Scan-Aufträge** | ja | nein | nein | Daten der Familie (Namen, Nummern, Adresse, Kalender-Adressen) gehören auf keine Karte (ADR 0032), ein Scan startet ein Gerät; das bleibt bei Homes und der Sitzung des Besitzers. person_signal wäre ein Vorschlag mit Inbox-Ja, aber sein Inhalt ist die Nummer eines Menschen: das Tor käme nach dem Lesen (#1489) | Arbeiter: ihm die Seite in Homes nennen, die es tut |
 | **laib escalate, note, wish, eine Box-Aufgabe anlegen** | ja | nein | nein | kein Tor vor der Wirkung: eine Eskalation reicht den Fall mit roter Zeile an die nächste Hand weiter, die mehr darf als der Arbeiter, ohne dass ein Mensch dazwischen Ja sagt (ein gelenkter Arbeiter lenkte so den Operator); note und aufgabe schreiben Journal und Aufgabenliste des Besitzers; der Besitzer, 2026-12-06 (#1402). Die Karte blockieren tut dasselbe mit einem Menschen davor (#1489) | Arbeiter: die Karte blockieren und sagen, was fehlt; ein Wunsch an ein Repo als `gh issue create` |
 | **Fotos, Dokumente, Kalender, Notizen, Nachrichten, Passwörter der Familie lesen** ¹ | nein | nein | nein | kein Tor danach: das Lesen ist schon die Wirkung (ADR 0032); die Sitzung des Besitzers nur mit seinem Einblick für einen Dienst und eine Stunde | nach dem Ergebnis fragen, nie nach den Daten; was gezählt werden muss, zählt ein Skript des Dienstes |
@@ -96,7 +97,7 @@ Every verb of the hand `claude`, whether the hand `arbeiter` (both worker lanes)
 | `rollback` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
 | `scan` | nein | Bewohner einladen, Signal-Nummern, Adresse, Kalender-Abos, Scan-Aufträge |
 | `session` | nein | gibt ein Token einer Hand aus: ein Schlüssel (siehe geheimnisse) |
-| `skill` | nein | die Skills des Operators; nur lesen wäre ein Tor, das reicht, aber die Hand arbeiter hat das Verb nicht (Frage an den Besitzer, laib#1565) |
+| `skill` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
 | `start` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
 | `state` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
 | `status` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
@@ -118,7 +119,9 @@ Every verb of the hand `claude`, whether the hand `arbeiter` (both worker lanes)
 | `laib-app new, ship, check, look, spieltest, mermaid` | ja | ja | ja | app-bauen, browser, spieltest, anmelden-ansehen |
 | `git, gh` | ja | ja | ja | github-lesen, github-vorschlagen |
 | `werkstatt modelltest` | ja | nein | nein | modelltest |
-| `werkstatt-sitzungen zeigen, neu; tmux` | ja | nein | nein | sitzungen |
+| `werkstatt sitzungen, zeigen, neu (gemessen)` | ja | ja | ja | sitzungen |
+| `werkstatt-sitzungen neu (ohne Messung); tmux` | ja | nein | nein | sitzungen |
+| `laib updates --now, laib-app live` | ja | ja | ja | ausliefern |
 
 ## Open, said plainly
 
@@ -131,9 +134,10 @@ Every verb of the hand `claude`, whether the hand `arbeiter` (both worker lanes)
   write in a shared folder (the board, the status folder, the proxy's socket) dev may too, and the other
   way round. It holds no werkstatt hand and mounts none of dev's home or `/workspace`.
 - **A worker's terminal reaches the internet** (`curl`, git, npm), as it always did (#1400).
-- **Open for the owner (laib#1565, #1566), not built:** a worker seeing a Claude session's window and
-  restarting it (`werkstatt-sitzungen zeigen|neu`: the window is the owner's conversation, a restart ends
-  it, and no gate stands before either); switching a device of Home Assistant directly (no code of the
-  owner guards a single switch yet); the verb `skill` (the Operator's skills, read only) for the hand
-  arbeiter; and how fast a small change reaches the box (`laib-app ship` files one card at once; the
-  minutes until it is live are the owner's tap and the build, not measured yet).
+- **Decided by the owner on laib#1565 (2026-12-14, „1 ja / 2 ja / 3 ja / 4 ja / 5) 3“), each behind its
+  gate:** a worker sees a Claude session (its window without secrets) and restarts one only when the
+  measurement has it unreachable past its grace, never at a login, a question or while Claude works, and
+  says each restart on its card; it switches a light, a switch or a cover with the owner's code per
+  switch (the Automat's draft); it reads the Operator's skills (`skill`); it starts the update run
+  (`laib updates --now`) under the run's own guards and measures with `laib-app live` when a change runs;
+  and it asks the owner after three red „fertig“.

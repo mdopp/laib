@@ -232,20 +232,31 @@ FAEHIGKEITEN = [
      "kein Tor: ein Test hält die Grafikkarte und bremst die Sprache; er bleibt bei der Sitzung des Besitzers",
      "Arbeiter: auf der Karte vorschlagen, welcher Test was zeigen würde; dev: `werkstatt modelltest run …`",
      {"dev": [p("test -S /run/sandkasten/sandkasten.sock")]}),
-    ("sitzungen", "Eine Claude-Sitzung der Werkstatt neu starten",
-     {"dev": "ja", "qwen": "nein", "claude": "nein"},
-     "kein Tor: ein Neustart bricht ein laufendes Gespräch des Besitzers ab; sind alle aus, bietet laib diag die "
-     "Reparatur an, die ein Arbeiter vorschlagen darf",
-     "Arbeiter: `laib status werkstatt` lesen; ist eine aus, ihm sagen: „Schreib dem Boten: Sitzung <name> neu "
-     "starten“; alle aus: `laib repair status werkstatt`. dev: `werkstatt-sitzungen neu <name>`",
-     {}),
+    ("sitzungen", "Eine Claude-Sitzung der Werkstatt ansehen und neu starten, wenn sie nicht erreichbar ist",
+     {"dev": "ja", "qwen": "ja", "claude": "ja"},
+     "die Messung: neu gestartet wird nur eine Sitzung, die seit ihrer Schonfrist nicht erreichbar ist, nicht bei "
+     "fehlender Anmeldung oder einer Frage im Fenster, nie während Claude in ihr arbeitet; jeder Neustart und jede "
+     "Absage steht auf der Karte (der Besitzer, laib#1565). Das Fenster kommt ohne Geheimnisse",
+     "`werkstatt sitzungen`, `werkstatt sitzungen zeigen <name>`, `werkstatt sitzungen neu <name>`; fehlt die "
+     "Anmeldung: ihm Homes → Box → „Claude neu anmelden“ nennen",
+     {s: [p("werkstatt sitzungen", muss=r"(?m)^\S+: (nicht )?erreichbar|keine Claude-Sitzung")] for s in SPUREN}),
     ("ha-schalten", "Geräte von Home Assistant direkt schalten: Licht an, eine Farbe, ein Rollo, ohne Automation",
-     {"dev": "nein", "qwen": "nein", "claude": "nein"},
-     "noch kein Tor: ein Schalten wirkt sofort im Haus, und der Automat kennt dafür keinen Code des Besitzers; offen als "
-     "Frage an den Besitzer (laib#1566)",
-     "eine Automation mit seinem Code (`werkstatt automat schreiben`), den Verlauf lesen (`werkstatt automat verlauf`); "
-     "zum Ausprobieren eine Automation, die er mit seinem Code einschaltet",
-     {}),
+     {"dev": "ja", "qwen": "ja", "claude": "ja"},
+     "der Code des Besitzers, je Schaltung: ein Entwurf wie jede Änderung einer Automation, sein Code geht ihm auf "
+     "Signal, nie an den, der fragt; nur Licht, Schalter und Rollos (der Besitzer, laib#1565)",
+     "`werkstatt automat schalten --id light.flur --aktion an --helligkeit 40 --farbe 255,0,0`, in einem Satz sagen, "
+     "was geschaltet wird, nach dem Code fragen, `werkstatt automat bestaetigen --code …`; Skill geraete-im-haus",
+     # the whole way to Home Assistant and back, with an entity that is not there: no draft, no code, no effect
+     {s: [p("werkstatt automat schalten --id light.werkstatt_probe_fehlt --aktion an 2>&1; true",
+            muss=r"light\.werkstatt_probe_fehlt gibt es in Home Assistant nicht")] for s in SPUREN}),
+    ("ausliefern", "Eine Änderung gleich auf die Box bringen und messen, wann sie dort läuft",
+     {"dev": "ja", "qwen": "ja", "claude": "ja"},
+     "der Update-Lauf bringt nur, was die Nacht brächte, mit denselben Sperren (Sicherung, Sperre, Laib grün); ein "
+     "neues Image wartet weiter auf seine Karte in der Inbox, außer Updates spielen sich selbst ein (ADR 0034, 0037; "
+     "der Besitzer, laib#1565)",
+     "`laib updates --now`, dann `laib-app live <owner/repo>#<pr> --dienst <dienst> --warten 30`: die Minuten vom "
+     "Merge bis zum laufenden Dienst stehen auf der Karte",
+     {s: [p(LAIB_LISTE, muss=r"(?m)^updates\b"), p("laib-app live -h", muss=r"--dienst")] for s in SPUREN}),
     ("haushalt", "Bewohner einladen, Signal-Nummern, Adresse, Kalender-Abos, Scan-Aufträge",
      {"dev": "ja", "qwen": "nein", "claude": "nein"},
      "Daten der Familie (Namen, Nummern, Adresse, Kalender-Adressen) gehören auf keine Karte (ADR 0032), ein Scan "
@@ -286,7 +297,7 @@ JA = "ja"
 VERBEN = {
     **{v: (JA, "box-lesen") for v in ("status", "diag", "auslastung", "befunde", "plan", "inspect", "read", "look", "logs",
                                      "journal", "context", "state", "planned", "backups", "inbox", "template", "version",
-                                     "updates")},
+                                     "updates", "skill")},
     "net": (JA, "netzplan"), "propose": (JA, "vorschlagen"), "repair": (JA, "reparieren"),
     **{v: ("nein", "direkt-aendern") for v in ("apply", "approve", "reject", "restart", "start", "stop", "exec", "write",
                                               "rollback", "restore", "converge", "pause", "resume")},
@@ -297,8 +308,7 @@ VERBEN = {
     "module": ("nein", "schaltet Bereiche von Homes für die Familie an oder aus; das entscheidet der Besitzer in Homes"),
     "wahl": ("nein", "legt dem Besitzer eine Auswahl-Karte in die Inbox; ein Arbeiter fragt auf seiner eigenen Karte"),
     "session": ("nein", "gibt ein Token einer Hand aus: ein Schlüssel (siehe geheimnisse)"),
-    "skill": ("nein", "die Skills des Operators; nur lesen wäre ein Tor, das reicht, aber die Hand arbeiter hat das Verb "
-                      "nicht (Frage an den Besitzer, laib#1565)"),
+    "skill": (JA, "box-lesen"),   # reading the Operator's skills; enable and pause stay a human's (laib#1565)
 }
 # the Werkstatt's own commands, per lane; a no names its capability. Probed: a yes is on the lane's PATH.
 WERKZEUGE = [
@@ -311,7 +321,9 @@ WERKZEUGE = [
      "app-bauen, browser, spieltest, anmelden-ansehen"),
     ("git, gh", "gh", {"dev": JA, "qwen": JA, "claude": JA}, "github-lesen, github-vorschlagen"),
     ("werkstatt modelltest", "", {"dev": JA, "qwen": "nein", "claude": "nein"}, "modelltest"),
-    ("werkstatt-sitzungen zeigen, neu; tmux", "", {"dev": JA, "qwen": "nein", "claude": "nein"}, "sitzungen"),
+    ("werkstatt sitzungen, zeigen, neu (gemessen)", "werkstatt", {"dev": JA, "qwen": JA, "claude": JA}, "sitzungen"),
+    ("werkstatt-sitzungen neu (ohne Messung); tmux", "", {"dev": JA, "qwen": "nein", "claude": "nein"}, "sitzungen"),
+    ("laib updates --now, laib-app live", "laib-app", {"dev": JA, "qwen": JA, "claude": JA}, "ausliefern"),
 ]
 
 
@@ -451,16 +463,17 @@ KURZ = {"box-lesen": "die Box lesen", "netzplan": "den Netzplan", "vorschlagen":
         "github-lesen": "Repos lesen", "github-vorschlagen": "Pull Requests und Issues anlegen",
         "app-bauen": "Apps und Seiten bauen und anschauen", "vorlage": "Vorlagen ändern",
         "anhang-lesen": "Anhänge lesen", "anhang-geben": "ihm Dateien anhängen", "besitzer-fragen": "ihn fragen",
-        "wissen": "Wissen vorschlagen", "modelltest": "Modelle testen", "sitzungen": "Claude-Sitzungen neu starten",
+        "wissen": "Wissen vorschlagen", "modelltest": "Modelle testen", "sitzungen": "Claude-Sitzungen ansehen und neu starten, wenn sie nicht erreichbar sind",
         "haushalt": "Bewohner, Adresse, Kalender-Abos, Scans verwalten", "eskalieren": "laib escalate, note, wish, Box-Aufgaben",
         "familiendaten": "Daten der Familie lesen", "geheimnisse": "Schlüssel lesen",
         "browser": "Seiten im Browser ansehen (Bild, Konsole)", "bis-fertig": "weitermachen, bis die Prüfung grün ist",
         "selbst-ansehen": "die eigenen Prüfungen, die eigene Spur und das Tagebuch lesen",
         "paritaet": "dasselbe Werkzeug wie die Sitzung des Besitzers, außer den entschiedenen Lücken",
-        "ha-schalten": "Geräte direkt schalten (nur über eine Automation mit seinem Code)",
+        "ha-schalten": "Geräte direkt schalten (mit seinem Code)",
         "spieltest": "Spiele und Seiten mit ihrem eigenen Spieltest spielen lassen",
         "anmelden-ansehen": "Seiten der Familie hinter der Anmeldung ansehen (als Prüfkonto)",
-        "spiel-ablegen": "gewünschte Spiele in die Spielhalle stellen (mit grünem Spieltest)"}
+        "spiel-ablegen": "gewünschte Spiele in die Spielhalle stellen (mit grünem Spieltest)",
+        "ausliefern": "eine Änderung gleich auf die Box bringen (laib updates --now) und messen, wann sie läuft"}
 
 
 def kurz(spur: str) -> str:
@@ -515,12 +528,13 @@ FUSS = """
   write in a shared folder (the board, the status folder, the proxy's socket) dev may too, and the other
   way round. It holds no werkstatt hand and mounts none of dev's home or `/workspace`.
 - **A worker's terminal reaches the internet** (`curl`, git, npm), as it always did (#1400).
-- **Open for the owner (laib#1565, #1566), not built:** a worker seeing a Claude session's window and
-  restarting it (`werkstatt-sitzungen zeigen|neu`: the window is the owner's conversation, a restart ends
-  it, and no gate stands before either); switching a device of Home Assistant directly (no code of the
-  owner guards a single switch yet); the verb `skill` (the Operator's skills, read only) for the hand
-  arbeiter; and how fast a small change reaches the box (`laib-app ship` files one card at once; the
-  minutes until it is live are the owner's tap and the build, not measured yet).
+- **Decided by the owner on laib#1565 (2026-12-14, „1 ja / 2 ja / 3 ja / 4 ja / 5) 3“), each behind its
+  gate:** a worker sees a Claude session (its window without secrets) and restarts one only when the
+  measurement has it unreachable past its grace, never at a login, a question or while Claude works, and
+  says each restart on its card; it switches a light, a switch or a cover with the owner's code per
+  switch (the Automat's draft); it reads the Operator's skills (`skill`); it starts the update run
+  (`laib updates --now`) under the run's own guards and measures with `laib-app live` when a change runs;
+  and it asks the owner after three red „fertig“.
 """
 
 

@@ -60,7 +60,7 @@ class Matrix(unittest.TestCase):
 
     def test_what_has_no_effect_gate_stays_withheld_from_the_workers(self):
         spuren = {f[0]: f[2] for f in faehig.FAEHIGKEITEN}
-        for fid in ("direkt-aendern", "familiendaten", "geheimnisse", "eskalieren", "haushalt", "modelltest", "sitzungen"):
+        for fid in ("direkt-aendern", "familiendaten", "geheimnisse", "eskalieren", "haushalt", "modelltest"):
             self.assertEqual((spuren[fid]["qwen"], spuren[fid]["claude"]), ("nein", "nein"), fid)
 
     def test_the_short_form_lists_both_sides(self):
@@ -85,7 +85,7 @@ class Probe(unittest.TestCase):
 
 LAIB_ARBEITER = "".join(f"{v:<10} what it does\n" for v in (
     "status", "diag", "auslastung", "befunde", "plan", "inspect", "read", "look", "logs", "journal", "context", "state",
-    "planned", "backups", "net", "inbox", "template", "version", "updates", "propose", "repair"))
+    "planned", "backups", "net", "inbox", "template", "version", "updates", "skill", "propose", "repair"))
 
 
 class Lane(unittest.TestCase):
@@ -110,7 +110,8 @@ class Lane(unittest.TestCase):
   *) exit 3 ;;
 esac""")
         self.fake("werkstatt", """case "$1" in
-  automat) echo 'tag.x · Flur' ;;
+  automat) if [ "$2" = schalten ]; then echo "werkstatt: $4 gibt es in Home Assistant nicht" >&2; exit 3; fi; echo 'tag.x · Flur' ;;
+  sitzungen) echo 'homes: erreichbar' ;;
   dienste) echo "$2: über die Werkstatt, bereit" ;;
   suche) echo '{"hinweis": "x", "treffer": [{"title": "t", "url": "https://example.org", "content": ""}]}' ;;
   *) exit 1 ;;
@@ -119,7 +120,7 @@ esac""")
         self.fake("gh", "echo 'Logged in to github.com account w'")
         self.fake("laib-app", 'case "$1" in look) curl -s "$2" | grep -o "<title>[^<]*" | sed "s/<title>/     title \'/; s/$/\'/" ;; '
                               'spieltest) echo "ok   Spieltest: Der Knopf zählt" ;; '
-                              '*) echo "<svg/>" > "$3" ;; esac')
+                              'live) echo "usage: laib-app live pr --dienst DIENST" ;; *) echo "<svg/>" > "$3" ;; esac')
         (self.bin / "werkstatt-fertig").symlink_to(HERE / "fertig.py")
         self.fake("werkstatt-faehig", "exit 0")
         self.fake("werkstatt-wissen", "echo '# Wissen'")
@@ -171,7 +172,9 @@ esac""")
 
     def test_no_gh_login_and_no_search_are_red(self):
         self.fake("gh", "echo 'You are not logged into any GitHub hosts.'; exit 1")
-        self.fake("werkstatt", 'case "$1" in automat) echo t ;; dienste) echo "$2: über die Werkstatt, bereit" ;; *) echo "keine Websuche" >&2; exit 3 ;; esac')
+        self.fake("werkstatt", 'case "$1" in automat) [ "$2" = schalten ] && { echo "$4 gibt es in Home Assistant nicht"; exit 3; }; echo t ;; '
+                               'sitzungen) echo "homes: nicht erreichbar (kein Fenster)" ;; '
+                               'dienste) echo "$2: über die Werkstatt, bereit" ;; *) echo "keine Websuche" >&2; exit 3 ;; esac')
         _, lauf = self.pruefen()
         self.assertEqual(self.bad(lauf), {"github-vorschlagen", "websuche"})
 
@@ -215,8 +218,25 @@ class Paritaet(unittest.TestCase):
         for fid in ("browser", "bis-fertig", "selbst-ansehen", "anhang-lesen", "anhang-geben", "websuche", "paritaet"):
             self.assertEqual((spuren[fid][2]["qwen"], spuren[fid][2]["claude"]), ("ja", "ja"), fid)
             self.assertTrue(spuren[fid][5].get("qwen"), f"{fid}: measured")
-        self.assertEqual(spuren["ha-schalten"][2], {"dev": "nein", "qwen": "nein", "claude": "nein"})
-        self.assertIn("Frage an den Besitzer", spuren["ha-schalten"][3])
+
+    def test_the_owners_yes_of_1565_is_each_a_tool_behind_its_gate(self):
+        # Ablauf L-184
+        spuren = {f[0]: f for f in faehig.FAEHIGKEITEN}
+        for fid, tor in (("sitzungen", "nie während Claude in ihr arbeitet"), ("ha-schalten", "je Schaltung"),
+                         ("ausliefern", "denselben Sperren")):
+            self.assertEqual(spuren[fid][2], {"dev": "ja", "qwen": "ja", "claude": "ja"}, fid)
+            self.assertIn(tor, spuren[fid][3], fid)
+            self.assertIn("laib#1565", spuren[fid][3], fid)
+            self.assertTrue(spuren[fid][5].get("qwen") and spuren[fid][5].get("claude"), f"{fid}: measured in both lanes")
+        self.assertEqual(faehig.VERBEN["skill"][0], "ja")
+        self.assertNotIn("Open for the owner", faehig.md())
+
+    def test_the_1565_probes_go_red_when_their_way_is_gone(self):
+        with tempfile.TemporaryDirectory() as d:
+            env = dict(os.environ, PATH=f"{d}:/usr/bin:/bin")
+            for fid in ("sitzungen", "ha-schalten", "ausliefern"):
+                probe = {f[0]: f for f in faehig.FAEHIGKEITEN}[fid][5]["qwen"][-1]
+                self.assertFalse(faehig.probe_laufen(probe, run=lambda *a, **k: subprocess.run(*a, env=env, **k))[0], fid)
 
     def test_the_new_probes_go_red_without_their_tool(self):
         with tempfile.TemporaryDirectory() as d:

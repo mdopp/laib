@@ -61,13 +61,14 @@ type client struct {
 // Bote's path write and delete wait; on the Werkstatt's (Config.Werkstatt) every
 // change does, restore and switch too (homes ADR 0004 §3).
 type pendingChange struct {
-	Kind    string // write | delete | restore | switch | expose | registry
+	Kind    string // write | delete | restore | switch | expose | registry | device
 	ID      string
 	Alias   string
 	Config  map[string]any
 	On      bool           // switch: on or off; expose: freigeben or verbergen
 	IDs     []string       // expose: the entities (einstellungen.go)
-	Update  map[string]any // registry: the fields of config/entity_registry/update
+	Update  map[string]any // registry: the fields of config/entity_registry/update; device: the service's data
+	Service string         // device: domain/service (schalten.go)
 	Created time.Time
 }
 
@@ -360,6 +361,7 @@ func Server(cfg Config, version string) *mcpserver.Server {
 		},
 	}
 	srv.Tools = append(srv.Tools, c.settingsTools()...) // HA's settings: the Werkstatt's path only
+	srv.Tools = append(srv.Tools, c.switchTools()...)   // a device switched directly: the Werkstatt's path only (laib#1565)
 	return srv
 }
 
@@ -451,6 +453,9 @@ func (c *client) run(ctx context.Context, p pendingChange) (string, error) {
 			return "", err
 		}
 		return fmt.Sprintf("automation.%s: %s", p.ID, svc), nil
+	}
+	if p.Kind == "device" {
+		return c.runDevice(ctx, p)
 	}
 	return c.runSetting(ctx, p)
 }

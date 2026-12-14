@@ -37,12 +37,19 @@ note the Inbox card's number in the card's folder (`.vorschlaege.jsonl`, written
 blocks, saying what it waits for, and werkstatt-wecken (dev's pass, wecken.py) gives it back to its lane once the
 Inbox decided; the worker then measures again (the route, the page, its pruefe.py) and only a green check ends it.
 
+The card's logbook (laib#1565): a command that does something a person must be able to trace on the card — a
+Claude session restarted (`werkstatt sitzungen neu`), a change measured live (`laib-app live`) — writes one
+line to the folder's `.karte.jsonl` ({zeit, text}, eintragen()); the Melder hands each new line to the runner,
+which puts it on the card at once, in both lanes, as it does the interim reports. A command outside a card
+($HERMES_KANBAN_WORKSPACE unset) writes nothing.
+
 Stdlib only; a failure here never stops a worker (the callers catch it).
 """
 import json, os, re, subprocess, sys, time
 from pathlib import Path
 
 LOG = ".pruefungen.jsonl"
+LOGBUCH = ".karte.jsonl"                                   # lines a command writes for the card (laib#1565)
 PRUEFE = "pruefe.py"
 VORSCHLAEGE = ".vorschlaege.jsonl"                         # the Inbox cards this card filed (laib, in the Werkstatt)
 LAIB = os.environ.get("WERKSTATT_FERTIG_LAIB") or "laib"
@@ -77,11 +84,25 @@ def ordner(env=os.environ) -> str:
     return env.get("HERMES_KANBAN_WORKSPACE") or os.getcwd()
 
 
-def laeufe(ws: str) -> list:
-    """the folder's checks so far, oldest first (lines that are not JSON objects are skipped)"""
+def eintragen(text: str, env=os.environ, now: float | None = None) -> bool:
+    """one line for the card's logbook; False outside a card or when it cannot be written"""
+    ws = env.get("HERMES_KANBAN_WORKSPACE") or ""
+    if not ws or not os.path.isdir(ws) or not text:
+        return False
+    try:
+        with open(os.path.join(ws, LOGBUCH), "a", encoding="utf-8") as f:
+            f.write(json.dumps({"zeit": time.time() if now is None else now, "text": str(text)[:2000]}, ensure_ascii=False) + "\n")
+        return True
+    except OSError:
+        return False
+
+
+def laeufe(ws: str, datei: str = LOG) -> list:
+    """the folder's checks so far (or another of its JSON-lines files), oldest first; lines that are not JSON
+    objects are skipped"""
     out = []
     try:
-        with open(os.path.join(ws, LOG), encoding="utf-8") as f:
+        with open(os.path.join(ws, datei), encoding="utf-8") as f:
             for z in f:
                 try:
                     d = json.loads(z)
@@ -303,10 +324,15 @@ class Melder:
 
     def __init__(self, ws: str, beginn: float, abstand: float = MELDE_S):
         self.ws, self.beginn, self.abstand = ws, beginn, abstand
-        self.gesagt, self.zuletzt = None, 0.0
+        self.gesagt, self.zuletzt, self.eintraege = None, 0.0, 0
 
     def neu(self, now: float | None = None) -> str | None:
         now = time.time() if now is None else now
+        if self.ws:   # the logbook's new lines at once: a restart is said when it happened, not at the next tick
+            alle = [z for z in laeufe(self.ws, LOGBUCH) if float(z.get("zeit") or 0) >= self.beginn and z.get("text")]
+            neue, self.eintraege = alle[self.eintraege:], len(alle)
+            if neue:
+                return "\n".join(str(z["text"]) for z in neue)
         if not self.ws or now - self.zuletzt < self.abstand:
             return None
         alle = [z for z in laeufe(self.ws) if "gruen" in z]
