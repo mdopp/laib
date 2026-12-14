@@ -91,6 +91,13 @@ alle bisherigen Anmeldungen als bekannt, es kommt keine Nachricht. Die
 eigene Kopie geht nur über den Boten; die des Admins nimmt wie jede andere
 den Weg per Mail, wenn der Bote nicht erreichbar ist.
 
+Das Prüfkonto der Werkstatt (`pruefer`, in der Gruppe `laib_pruefer`) meldet
+sich bei jedem Blick der Werkstatt auf eine Seite an, immer von der Box selbst
+(eine ihrer eigenen Adressen). Von dort kommt nur beim ersten Mal eine
+Nachricht an die Person für Mitteilungen. Meldet es sich von irgendwo anders an,
+auch von einem anderen Gerät zu Hause, kommt jedes Mal eine Warnung, dass das
+nicht die Werkstatt war (laib#1580). Das Konto selbst bekommt keine Kopie.
+
 **How it works:** `auth-anmeldungen.timer` starts `auth-anmeldungen.service`
 every five minutes, which runs `anmeldungen.sh` twice:
 

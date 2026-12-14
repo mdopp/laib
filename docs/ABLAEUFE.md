@@ -885,6 +885,12 @@ Und nur auf Seiten der Familie mit der einfachen Anmeldung; eine Seite der Admin
 Und das Passwort erzeugt die Box, nur die Werkstatt selbst hält es; ein Arbeiter bekommt über sie nur das Bild und die Zeilen, nie das Passwort; ohne das Konto sagt sie „nicht angesehen“, nie „fertig“.
 Und schaltet der Owner es ab, ist das Konto bei der nächsten Einspielung weg; heißt schon ein Mensch `pruefer`, wird er nie übernommen.
 
+### L-195 Das Prüfkonto der Werkstatt meldet sich nicht bei jedem Blick, aber jede fremde Anmeldung
+Wenn die Werkstatt sich als Prüfkonto anmeldet, um eine Seite anzusehen, von der Box aus,
+Dann bekommt der Owner beim ersten Mal eine Nachricht, dass das Prüfkonto angemeldet ist, und danach keine mehr, egal wie viele Seiten sie ansieht.
+Und meldet sich das Prüfkonto von irgendwo anders an, von einem anderen Gerät zu Hause oder von außen, bekommt der Owner jedes Mal eine Warnung: das war nicht die Werkstatt, mit dem Rat, es dem Operator zu sagen.
+Und diese Nachrichten gehen nur an den Owner; heißt ein Mensch `pruefer` und ist nicht das Prüfkonto, bekommt er die gewohnte Nachricht wie jede Person.
+
 ### L-186 Ein Spiel, das sich der Owner wünscht, steht danach in der Spielhalle unter „Gewünscht“
 Wenn der Owner sagt „Bau mir ein Spiel …“,
 Dann baut die Werkstatt es mit seinem eigenen Spieltest, sieht es an und stellt es mit `werkstatt spiel ablegen` in die Spielhalle, in den Bereich „Gewünscht“, mit seinem Wunsch als Satz darunter.
