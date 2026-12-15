@@ -216,7 +216,7 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # #33 and #34): laib propose --rotate files laib secret rotate as a repair a human approves, the card's words (what
 # restarts, which devices need it by hand), the Box-Aufgabe a device-held rotation leaves open and the person's tick
 # that ends diag's finding; kernel at 25,846 before, 25,987 with it, the cap one above.
-# kernel 26,062: #1593, a port for named LAN devices (the owner's yes pending on the PR): ports: devices/from, the
+# kernel 26,062: #1593, a port for named LAN devices (owner 2026-12-15, „OK“, recorded on the PR): ports: devices/from, the
 # addresses of a value past the nftables drop and their port of the box redirected (an Ecovacs robot's 443 to Bumper,
 # Caddy keeps 443 for everyone else), checked at load, said by laib net and the card; kernel at 25,986 before,
 # 26,061 with it, the cap one above.
