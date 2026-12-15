@@ -2,8 +2,9 @@
 """adguard post-deploy (#36): the rewrites from render/adguard/rewrites.json
 synced through AdGuard's API on every apply (the service is up and green),
 the PTR upstream for private addresses (#551), the user rules that answer
-PTR for 172.16.0.0/12 here (#901) and the query log's retention (#901). The
-first AdGuardHome.yaml is pre-start's."""
+PTR for 172.16.0.0/12 here (#901), the names answered with the box for one
+device only (CLIENT_REWRITES, laib#1594) and the query log's retention
+(#901). The first AdGuardHome.yaml is pre-start's."""
 import base64, json, os, re, socket, struct, sys, time, urllib.request
 
 E = os.environ
@@ -12,6 +13,7 @@ E = os.environ
 user, pw = E.get("ADMIN_USER", "admin"), E.get("LAIB_ROTATE_ADGUARD_ADMIN_PASSWORD") or E["LAIB_SECRET_ADGUARD_ADMIN_PASSWORD"]
 BASE = E.get("ADGUARD_URL", "http://127.0.0.1:8083")
 auth = base64.b64encode(f"{user}:{pw}".encode()).decode()
+RED = False  # a step that could not do its part: the apply is red with its sentence, after every other step ran
 
 
 def api(path, body=None, method=None):
@@ -96,14 +98,48 @@ MARK = "! laib (#901): PTR for 172.16.0.0/12 answered here, the router does not 
 OURS = re.compile(r"^\|\|(\d+)\.172\.in-addr\.arpa\^\$dnstype=PTR,dnsrewrite=NXDOMAIN$")
 lan = {int(m) for a in want_ptr + [gateway(E.get("ROUTE_TABLE", "/proc/net/route")) or ""] for m in re.findall(r"(?<![\d.])172\.(\d+)\.\d+\.\d+", a)}
 ours = [MARK] + [f"||{o}.172.in-addr.arpa^$dnstype=PTR,dnsrewrite=NXDOMAIN" for o in range(16, 32) if o not in lan]
+# names answered with the box for one device only (CLIENT_REWRITES, laib#1594): a device that knows only its
+# vendor's cloud (the robot vacuum, whose cloud bumper replaces) gets the box for those names and their
+# subdomains, every other device the public answer. AdGuard's rewrites cannot name a client, a user rule can
+# ($client). "<IPv4>=<name>,<name> <IPv4>=…"; the answer is the box's address, *.domain's in rewrites.json.
+CMARK = "! laib CLIENT_REWRITES (laib#1594): these names answer the box for the device named, every other device the public answer"
+CRULE = re.compile(r"^\|\|[a-z0-9.-]+\^\$client=[0-9.]+,dnsrewrite=NOERROR;A;[0-9.]+$")
+box_ip = next((r["answer"] for r in wanted or [] if r["domain"] == "*." + E["LAIB_DOMAIN"]), "")
+client, bad = [], []
+for entry in E.get("CLIENT_REWRITES", "").split():
+    ip, _, names = entry.partition("=")
+    names = [n.lower() for n in names.split(",") if n]
+    try:
+        ok = socket.inet_pton(socket.AF_INET, ip) and names and all(re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", n) for n in names)
+    except OSError:
+        ok = False
+    if not ok:
+        bad.append(entry)
+    client += [(ip, n) for n in names]
+if bad or (client and not box_ip):
+    why = f"CLIENT_REWRITES has {' '.join(bad)!r}, not <IPv4>=<name>,<name>" if bad else "no box address rendered (box.yml lanIp)"
+    print(f"names for one device NOT set: {why}; AdGuard keeps the rules it had", file=sys.stderr)
+    RED = True
+    client = None
+ours += ([CMARK] + [f"||{n}^$client={ip},dnsrewrite=NOERROR;A;{box_ip}" for ip, n in client]) if client else []
 have_rules = (api("/filtering/status") or {}).get("user_rules") or []
-owners = [r for r in have_rules if not (r.startswith("! laib (#901)") or OURS.match(r))]
+mine = [r for r in have_rules if r.startswith("! laib CLIENT_REWRITES") or CRULE.match(r)]
+if client is None:
+    ours += mine
+owners = [r for r in have_rules if not (r.startswith("! laib (#901)") or OURS.match(r) or r in mine)]
 while owners and not owners[-1].strip():
     owners.pop()
 if owners + ours != have_rules:
-    api("/filtering/set_rules", {"rules": owners + ours}); print(f"PTR for 172.16.0.0/12 answered here: {len(ours) - 1} rules")
+    api("/filtering/set_rules", {"rules": owners + ours}); print(f"user rules of laib written: {len(ours)} lines (PTR for 172.16.0.0/12, names for one device)")
 else:
-    print("PTR rules for 172.16.0.0/12 in step")
+    print("user rules of laib in step (PTR for 172.16.0.0/12, names for one device)")
+for ip, n in client or []:  # measured: AdGuard itself says whether the device gets the box, and another one not
+    seen = {c: (api(f"/filtering/check_host?name=x.{n}&client={c}") or {}).get("reason") for c in (ip, "0.0.0.0")}
+    if seen[ip] != "RewriteRule" or seen["0.0.0.0"] == "RewriteRule":
+        print(f"names for one device: AdGuard answers *.{n} for {ip} with {seen[ip]}, for others with {seen['0.0.0.0']}", file=sys.stderr)
+        RED = True
+    else:
+        print(f"names for one device: *.{n} → {box_ip} for {ip} only (AdGuard's check)")
 
 # the query log (#901): AdGuard keeps 90 days by default, 1.3 GB on the
 # Kraftwerk; QUERYLOG_DAYS (7) is enough to find who asks what. AdGuard takes
@@ -121,3 +157,5 @@ else:
         api("/querylog/config/update", {**ql, "interval": days * 86400000}, method="PUT"); print(f"query log keeps {days} days")
     else:
         print(f"query log in step: {days} days")
+if RED:
+    sys.exit(1)

@@ -130,6 +130,7 @@ image's signature itself before it runs one.
 | usage-metrics | none | counts, no who; unanswered sentences 30 days | root: all | none |
 | druck | none | a job's name and owner only to that owner (`JobPrivateValues`); nothing kept after printing but its log line | root: a waiting job in memory, the journal's job lines | none |
 | kalender | none of its own (service account) | mirrors into the person's own read-only books | root: the subscription addresses | none |
+| bumper (registry laib-apps) | none: the robot and Home Assistant, any login taken | the house's robot, seen by every HA user | root: its database and Bumper's CA key | none |
 | abstimmung (registry mdopp/abstimmung) | none: invited guests from outside, one cookie id per browser | only the names of who took part, after voting; never another's choice | root: the votes file | none |
 
 ## Per service
@@ -1193,6 +1194,45 @@ network.
   model is slow (6 s), it answers the default move at once. At most 20 calls a
   minute per viewer and 60 in all. Nothing is kept of a call: the answer goes
   back to the game, the app logs none of it. Nothing leaves the box.
+
+### bumper
+
+No `private:`. Not a built-in template: the app `bumper` of the registry
+`mdopp/laib-apps` (laib#1593, #1594), Bumper (MVladislav/bumper) in place of
+the Ecovacs cloud for the household's robot vacuum, so that the robot's map
+of the home, its cleaning log and its commands stay in the house instead of
+going to Ecovacs' servers. No person's account: Bumper takes any login (a
+robot has none; Home Assistant signs in with a made-up one), so what guards
+it is who reaches its ports.
+
+- **What it keeps:** `${DATA_DIR}/bumper/data/bumper.db` (backed up): the
+  robots and clients it saw (device ids, names, model), their tokens and
+  connection state. The map and the cleaning data pass through it over MQTT
+  between the robot and Home Assistant; Bumper keeps no map. Its CA and
+  server key, made by Bumper on the box at its first start
+  (`${DATA_DIR}/bumper/certs`, backed up, `credentials:`: an agent reads
+  them only after an Einblick), never printed and never in a repo. Its
+  door (nginx, `bumper-sni`) logs each TLS connection's address and the
+  name it asked for, in the journal like any unit's output.
+- **Who reaches it:** the robot, by its fixed address (the bumper value
+  `ROBOT_IP`): AdGuard answers the Ecovacs names with the box for that
+  address only (adguard `CLIENT_REWRITES`, laib#1594), its connections to
+  the box's 443 and 80 are redirected to Bumper and it alone passes the
+  drop of Bumper's ports (`ports: devices, from`, laib#1593). Home
+  Assistant (host network) on loopback: `http://127.0.0.1:8007` and
+  `mqtt://127.0.0.1:1884`. Nothing else in the LAN, no route through Caddy,
+  nothing from outside. Every other device keeps the real Ecovacs names, so
+  the Ecovacs app on a phone still talks to the cloud (for an account the
+  robot no longer uses).
+- **What leaves the house:** nothing of Bumper's. The robot itself still
+  asks Bumper for its update server and is told Ecovacs' (Bumper's default);
+  the owner's router keeps the robot off the internet (his plan, step 1),
+  which also stops firmware updates.
+- **What remains:** the robot's address is its fixed one in the router; if
+  it changes, the rules meet whatever device gets it, which then reaches
+  Bumper's ports and gets the box for the Ecovacs names. Bumper's
+  `bumper.db` and its own web page (no login) are reachable from the box and
+  its pods, as any `lan: false` port.
 
 ## Where data crosses from one person to others
 

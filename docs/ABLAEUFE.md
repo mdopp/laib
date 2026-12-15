@@ -556,6 +556,12 @@ Und ein Druck auf den Knopf startet den Stapel wie „Für den Haushalt“ in Ho
 Und verschwindet der Scanner aus der Box, verschwindet das Gerät auch aus Home Assistant; ein Neustart lässt das Gerät, wie es ist.
 Und Home Assistant sieht nie, wem ein Stapel gehört oder was darin steht.
 
+### L-197 Nur der Saugroboter bekommt die Box als seine Cloud
+Wenn für das Gerät des Saugroboters Namen eingetragen sind, die auf die Box zeigen (`CLIENT_REWRITES` bei AdGuard),
+Dann bekommt nur dieser Roboter für diese Namen und alle Unteradressen die Box als Antwort, jedes andere Gerät im WLAN die echte,
+Und die eigenen Regeln des Owners in AdGuard bleiben, wo sie sind,
+Und ist der Eintrag falsch geschrieben, ändert sich nichts und die Änderung wird rot mit dem Satz, was falsch ist.
+
 ## Drucken
 
 ### L-46 Jedes Gerät im Heimnetz findet den Drucker ohne App; von außen ist er nicht erreichbar

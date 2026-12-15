@@ -4,4 +4,5 @@ ADMIN_PW: !secret ADGUARD_ADMIN_PASSWORD
 UPSTREAMS: "https://dns.quad9.net/dns-query https://dns.google/dns-query"
 PTR_UPSTREAMS: ""                 # who answers PTR for LAN addresses; empty: the default gateway (the router), when AdGuard has none set (#551)
 QUERYLOG_DAYS: 7                  # how many days AdGuard keeps its query log, 1 to 365 (#901); AdGuard's own default is 90
+CLIENT_REWRITES: ""               # laib#1594: names that answer the box for one device only, "<IPv4>=<name>,<name> …" (each name with every subdomain; every other device gets the public answer); the robot vacuum behind bumper: "192.168.178.x=ecouser.net,ecouser.com,ecovacs.com,ecovacs.net". Empty: none
 CHECK_IMAGE: docker.io/library/python:3.13-alpine    # adguard-check.py, the standard library only (#785)

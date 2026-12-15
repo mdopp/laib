@@ -16,8 +16,15 @@ the 2 s timeout. post-deploy now keeps user rules that answer PTR for
 beside the owner's own rules; and the query log keeps QUERYLOG_DAYS (7)
 instead of AdGuard's 90 days. The fake checks what AdGuard checks: a query
 log PUT needs enabled and anonymize_client_ip and an interval between an
-hour and a year."""
+hour and a year.
+
+laib#1594: CLIENT_REWRITES, names answered with the box for one device only
+(the robot vacuum, whose cloud bumper replaces), kept as AdGuard user rules
+with $client beside the owner's and the #901 ones. The fake answers
+check_host as AdGuard v1.0.2 did (measured 2026-12-15): RewriteRule for the
+named client and the name's subdomains, NotFilteredNotFound for another."""
 import base64, json, os, re, subprocess, sys, tempfile, threading, unittest
+from urllib.parse import parse_qs, urlparse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -66,6 +73,12 @@ class FakeAdGuard(BaseHTTPRequestHandler):
             return self.reply(200, {"enabled": True, "interval": 24, "filters": [], "user_rules": AG["rules"]})
         if self.path == "/control/querylog/config":
             return self.reply(200, AG["ql"])
+        if self.path.startswith("/control/filtering/check_host?"):
+            q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            hit = [r for r in AG["rules"] if (m := re.match(r"^\|\|([a-z0-9.-]+)\^\$client=([0-9.]+),dnsrewrite=", r))
+                   and (q["name"] == m[1] or q["name"].endswith("." + m[1])) and q.get("client") == m[2]]
+            return self.reply(200, {"reason": AG.get("check_reason") or ("RewriteRule" if hit else "NotFilteredNotFound"),
+                                    "rules": [{"text": r} for r in hit]})
         self.reply(404)
 
     def do_PUT(self):
@@ -123,12 +136,12 @@ class PostDeploy(unittest.TestCase):
         self.routes = Path(self.dir.name) / "route"
         self.routes.write_text(ROUTES)
 
-    def run_hook(self, **extra):
+    def run_hook(self, code=0, **extra):
         env = dict(os.environ, ADGUARD_URL=f"http://127.0.0.1:{self.srv.server_port}", LAIB_DOMAIN="vm.test",
                    LAIB_RENDER_DIR=str(self.render), ROUTE_TABLE=str(self.routes), ADMIN_USER="admin",
                    LAIB_SECRET_ADGUARD_ADMIN_PASSWORD=PW, **extra)
         p = subprocess.run([sys.executable, str(HOOK)], env=env, capture_output=True, text=True, timeout=60)
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(p.returncode, code, p.stdout + p.stderr)
         self.assertNotIn(PW, p.stdout + p.stderr, "the admin password is in the hook's output, which goes to the journal")
         return p
 
@@ -242,6 +255,59 @@ class PostDeploy(unittest.TestCase):
         p = self.run_hook(QUERYLOG_DAYS="400")
         self.assertEqual(AG["ql_puts"], [])
         self.assertIn("QUERYLOG_DAYS", p.stdout + p.stderr)
+
+    ROBOT = "192.168.178.201=ecouser.net,ecouser.com,ecovacs.com,ecovacs.net"
+
+    def device_rules(self):
+        return [r for r in AG["rules"] if "$client=" in r]
+
+    def test_names_answer_the_box_for_one_device_only(self):  # Ablauf L-197
+        owner = ["||ads.example^", "! mine"]
+        fresh(rules=owner)
+        p = self.run_hook(CLIENT_REWRITES=self.ROBOT)
+        self.assertEqual(self.device_rules(), [f"||{n}^$client=192.168.178.201,dnsrewrite=NOERROR;A;192.168.178.2"
+                                               for n in ("ecouser.net", "ecouser.com", "ecovacs.com", "ecovacs.net")],
+                         "the robot's names do not answer the box's address (the one *.domain gets) for its address only")
+        self.assertEqual(AG["rules"][:2], owner, "a rule the owner wrote in the UI was changed or moved")
+        self.assertTrue(any(r.startswith("! laib CLIENT_REWRITES") for r in AG["rules"]), "no marker says where the rules come from")
+        self.assertEqual(self.octets(), list(range(16, 32)), "the #901 rules went")
+        self.assertIn("*.ecouser.net → 192.168.178.2 for 192.168.178.201 only", p.stdout, "the hook does not say what AdGuard's check found")
+        self.run_hook(CLIENT_REWRITES=self.ROBOT)
+        self.assertEqual(len(AG["rule_posts"]), 1, "unchanged rules were written again")
+
+    def test_an_emptied_value_takes_the_rules_away(self):
+        fresh(rules=["||ads.example^", "! laib CLIENT_REWRITES (laib#1594): old",
+                     "||ecouser.net^$client=192.168.178.201,dnsrewrite=NOERROR;A;192.168.178.2"])
+        self.run_hook()
+        self.assertEqual(self.device_rules(), [], "the robot still gets the box after the value was emptied")
+        self.assertFalse(any("CLIENT_REWRITES" in r for r in AG["rules"]))
+        self.assertEqual(AG["rules"][0], "||ads.example^")
+
+    def test_a_malformed_value_changes_nothing_and_is_red(self):  # Ablauf L-197
+        before = "||ecouser.net^$client=192.168.178.201,dnsrewrite=NOERROR;A;192.168.178.2"
+        for bad in ("robot=ecouser.net", "192.168.178.201", "192.168.178.201=", "192.168.178.201=ecouser", "fd00::43=ecouser.net",
+                    "192.168.178.201=ecouser.net;rm"):
+            fresh(rules=["! laib CLIENT_REWRITES (laib#1594): x", before])
+            p = self.run_hook(code=1, CLIENT_REWRITES=bad)
+            self.assertEqual(self.device_rules(), [before], f"{bad!r}: the rules AdGuard had changed")
+            self.assertIn("CLIENT_REWRITES", p.stderr, f"{bad!r}: the red apply does not say which value")
+            self.assertEqual(self.octets(), list(range(16, 32)), f"{bad!r}: the other steps did not run")
+
+    def test_adguards_own_check_can_turn_it_red(self):
+        fresh()
+        AG["check_reason"] = "NotFilteredNotFound"   # an AdGuard that ignores $client or the rule
+        p = self.run_hook(code=1, CLIENT_REWRITES=self.ROBOT)
+        self.assertIn("names for one device: AdGuard answers *.ecouser.net for 192.168.178.201 with NotFilteredNotFound", p.stderr)
+        fresh()
+        AG["check_reason"] = "RewriteRule"           # every client rewritten: not one device only
+        self.run_hook(code=1, CLIENT_REWRITES=self.ROBOT)
+
+    def test_without_the_box_address_nothing_is_set(self):
+        fresh()
+        (self.render / "adguard" / "rewrites.json").unlink()
+        p = self.run_hook(code=1, CLIENT_REWRITES=self.ROBOT)
+        self.assertEqual(self.device_rules(), [])
+        self.assertIn("no box address", p.stderr)
 
 
 if __name__ == "__main__":
