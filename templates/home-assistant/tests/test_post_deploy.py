@@ -272,6 +272,28 @@ class FakeHA(BaseHTTPRequestHandler):
             return self.reply(200, {})
         self.reply(404)
 
+    def ecovacs_flow(self, b):
+        """HA's ecovacs config flow (config_flow.py, 2026-12): user asks the mode, auth the account, country and,
+        self-hosted, both URLs; a body with another key is voluptuous' 400; cannot_connect while Bumper is away"""
+        form = lambda sid, fields, errors=None: self.reply(200, {"type": "form", "flow_id": "eco1", "handler": "ecovacs", "step_id": sid,
+                                                                  "data_schema": [{"name": f} for f in fields], "errors": errors or {}})
+        if self.path == "/api/config/config_entries/flow":
+            HA["eco_step"] = "user"
+            return form("user", ["mode"])
+        auth = ["username", "password", "country", "override_rest_url", "override_mqtt_url"]
+        if HA.get("eco_step") == "user":
+            if set(b) != {"mode"} or b["mode"] not in ("cloud", "self_hosted"):
+                return self.reply(400, {"message": "extra keys not allowed"})
+            HA["eco_step"] = "auth"
+            return form("auth", auth if b["mode"] == "self_hosted" else auth[:3])
+        if set(b) != set(auth) or not b["override_rest_url"].startswith("http") or not b["override_mqtt_url"].startswith("mqtt"):
+            return self.reply(400, {"message": "extra keys not allowed"})
+        if not HA.get("bumper_up"):
+            return form("auth", auth, {"override_mqtt_url": "cannot_connect"})
+        e = {"entry_id": f"e-eco-{len(HA['entries'])}", "domain": "ecovacs", "title": b["username"], "data": b, "state": "loaded"}
+        HA["entries"].append(e)
+        return self.reply(200, {"type": "create_entry", "flow_id": "eco1", "result": {k: e[k] for k in ("entry_id", "domain", "title")}})
+
     def config_flow(self, b):
         """HA's config flows over REST, the two the Ollama integration has (2026.10):
         the entry (one step, url; title = the url) and its conversation subentry;
@@ -285,6 +307,8 @@ class FakeHA(BaseHTTPRequestHandler):
             e = {"entry_id": f"e-caldav-{len(HA['entries'])}", "domain": "caldav", "title": b["username"], "data": b}
             HA["entries"].append(e)
             return self.reply(200, {"type": "create_entry", "flow_id": "cf1", "result": {k: e[k] for k in ("entry_id", "domain", "title")}})
+        if b.get("handler") == "ecovacs" or self.path.startswith("/api/config/config_entries/flow/eco"):
+            return self.ecovacs_flow(b)
         if b.get("handler") == "music_assistant" or self.path.startswith("/api/config/config_entries/flow/m"):
             return self.ma_flow(b)
         if b.get("handler") == "wyoming" or self.path.startswith("/api/config/config_entries/flow/w"):
@@ -953,6 +977,34 @@ class FrageAgent(Hook):
         self.assertEqual(p.returncode, 0, log)
         self.assertEqual(self.ollama(), [])
         self.assertIn("laib add frage", log, "the hook does not say how Frage becomes the agent")
+
+    def test_the_robot_vacuum_comes_in_through_bumper_once(self):   # laib#1598, Ablauf L-198
+        fresh()
+        HA["bumper_up"] = True
+        p, handed, log = self.run_hook(extra={"ECOVACS_BUMPER": "127.0.0.1", "ZUHAUSE_COUNTRY": "DE"})
+        self.assertEqual(p.returncode, 0, log)
+        eco = [e for e in HA["entries"] if e["domain"] == "ecovacs"]
+        self.assertEqual([(e["data"]["override_rest_url"], e["data"]["override_mqtt_url"], e["data"]["country"]) for e in eco],
+                         [("http://127.0.0.1:8007", "mqtt://127.0.0.1:1884", "DE")], log)
+        self.assertIn("Ecovacs entry added", log)
+        p, _, log = self.run_hook(tokens=handed, extra={"ECOVACS_BUMPER": "127.0.0.1"})
+        self.assertEqual(p.returncode, 0, log)
+        self.assertEqual(len([e for e in HA["entries"] if e["domain"] == "ecovacs"]), 1, "a second Ecovacs entry")
+        self.assertIn("Ecovacs entry is there", log)
+
+    def test_without_bumper_answering_the_apply_is_red_and_without_the_value_nothing_happens(self):   # Ablauf L-198
+        fresh()
+        p, _, log = self.run_hook(extra={"ECOVACS_BUMPER": "127.0.0.1"})   # bumper_up unset: cannot_connect
+        self.assertEqual(p.returncode, 1, "an Ecovacs entry HA refused left the apply green: " + log)
+        self.assertIn("Ecovacs entry NOT set up", log)
+        self.assertIn("cannot_connect", log)
+        self.assertEqual([e for e in HA["entries"] if e["domain"] == "ecovacs"], [])
+        fresh()
+        HA["bumper_up"] = True
+        p, _, log = self.run_hook()
+        self.assertEqual(p.returncode, 0, log)
+        self.assertEqual([e for e in HA["entries"] if e["domain"] == "ecovacs"], [], "an Ecovacs entry without ECOVACS_BUMPER")
+        self.assertIn("no ECOVACS_BUMPER", log)
 
     def test_the_calendars_come_in_as_has_own_radicale_account_once(self):   # #495
         fresh()

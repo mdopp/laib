@@ -1222,7 +1222,10 @@ it is who reaches its ports.
   the box's 443 and 80 are redirected to Bumper and it alone passes the
   drop of Bumper's ports (`ports: devices, from`, laib#1593). Home
   Assistant (host network) on loopback: `http://127.0.0.1:8007` and
-  `mqtt://127.0.0.1:1884`. Nothing else in the LAN, no route through Caddy,
+  `mqtt://127.0.0.1:1884`; its Ecovacs entry is added by the
+  home-assistant post-deploy once `ECOVACS_BUMPER` is set (laib#1598), with
+  a made-up account (`homeassistant@bumper.local`, no secret: Bumper takes
+  any). Nothing else in the LAN, no route through Caddy,
   nothing from outside. Every other device keeps the real Ecovacs names, so
   the Ecovacs app on a phone still talks to the cloud (for an account the
   robot no longer uses).
