@@ -133,8 +133,13 @@ if owners + ours != have_rules:
     api("/filtering/set_rules", {"rules": owners + ours}); print(f"user rules of laib written: {len(ours)} lines (PTR for 172.16.0.0/12, names for one device)")
 else:
     print("user rules of laib in step (PTR for 172.16.0.0/12, names for one device)")
-for ip, n in client or []:  # measured: AdGuard itself says whether the device gets the box, and another one not
-    seen = {c: (api(f"/filtering/check_host?name=x.{n}&client={c}") or {}).get("reason") for c in (ip, "0.0.0.0")}
+settle = time.time() + 15  # AdGuard rebuilds its filter after set_rules in the background: on the box (2026-12-15) the first
+for ip, n in client or []:  # two names still answered NotFilteredNotFound. Measured: AdGuard itself says whether the device gets the box
+    while True:
+        seen = {c: (api(f"/filtering/check_host?name=x.{n}&client={c}") or {}).get("reason") for c in (ip, "0.0.0.0")}
+        if seen[ip] == "RewriteRule" or time.time() > settle:
+            break
+        time.sleep(0.5)
     if seen[ip] != "RewriteRule" or seen["0.0.0.0"] == "RewriteRule":
         print(f"names for one device: AdGuard answers *.{n} for {ip} with {seen[ip]}, for others with {seen['0.0.0.0']}", file=sys.stderr)
         RED = True

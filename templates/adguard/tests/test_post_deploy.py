@@ -77,6 +77,9 @@ class FakeAdGuard(BaseHTTPRequestHandler):
             q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
             hit = [r for r in AG["rules"] if (m := re.match(r"^\|\|([a-z0-9.-]+)\^\$client=([0-9.]+),dnsrewrite=", r))
                    and (q["name"] == m[1] or q["name"].endswith("." + m[1])) and q.get("client") == m[2]]
+            if AG.get("check_lag", 0) > 0:          # AdGuard still rebuilding its filter after set_rules
+                AG["check_lag"] -= 1
+                return self.reply(200, {"reason": "NotFilteredNotFound", "rules": []})
             return self.reply(200, {"reason": AG.get("check_reason") or ("RewriteRule" if hit else "NotFilteredNotFound"),
                                     "rules": [{"text": r} for r in hit]})
         self.reply(404)
@@ -301,6 +304,13 @@ class PostDeploy(unittest.TestCase):
         fresh()
         AG["check_reason"] = "RewriteRule"           # every client rewritten: not one device only
         self.run_hook(code=1, CLIENT_REWRITES=self.ROBOT)
+
+    def test_the_check_waits_for_adguards_filter_rebuild(self):  # on the box 2026-12-15: the first names were checked too early
+        fresh()
+        AG["check_lag"] = 4
+        p = self.run_hook(CLIENT_REWRITES=self.ROBOT)
+        for n in ("ecouser.net", "ecouser.com", "ecovacs.com", "ecovacs.net"):
+            self.assertIn(f"*.{n} → 192.168.178.2 for 192.168.178.201 only", p.stdout, f"{n}: a check before the rebuild turned it red")
 
     def test_without_the_box_address_nothing_is_set(self):
         fresh()
