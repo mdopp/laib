@@ -75,8 +75,8 @@ func prTemplate(ctx context.Context, env *cli.Env, st *state.State, pr, name str
 	}
 	cleanup := func() { sysd.Run(context.WithoutCancel(ctx), "git", "-C", dir, "worktree", "remove", "--force", wt) }
 	for _, sub := range []string{"templates", "sites"} { // a registry's path (#906) is the clone's templates link
-		if p, err := filepath.EvalSymlinks(filepath.Join(dir, sub)); err == nil {
-			sub, _ = filepath.Rel(dir, p)
+		if p, err := os.Readlink(filepath.Join(dir, sub)); err == nil && filepath.IsLocal(p) { // that link only: the box's home is behind one too (#1600)
+			sub = p
 		}
 		if _, err := os.Stat(filepath.Join(wt, sub, name, "laib.yml")); err == nil {
 			return os.DirFS(filepath.Join(wt, sub, name)), head, "https://github.com/" + repo + "/pull/" + num, cleanup, nil
