@@ -41,6 +41,12 @@ FRAGE_URL, this hook adds that Ollama entry and its conversation agent
 "Frage" once; which pipeline uses it stays the owner's choice, unless a
 pipeline's agent is gone (below).
 
+The robot vacuum without the Ecovacs cloud (laib#1598): with ECOVACS_BUMPER (Bumper's
+host, laib-apps `bumper`), this hook adds Home Assistant's Ecovacs entry once,
+mode "self_hosted", REST on <host>:8007 and Bumper's plain MQTT on <host>:1884
+(loopback; HA's flow offers to switch off certificate checks only after a
+failed try). Bumper takes any account, so the one here guards nothing.
+
 Music Assistant, both ways (#526): with the token music-assistant's
 post-deploy hands back (HA_MUSIC_ASSISTANT_TOKEN), this hook adds Home
 Assistant's "Music Assistant" integration (its config flow's browser step
@@ -1346,6 +1352,45 @@ def caldav_entry():
     print(f"home-assistant: CalDAV entry homeassistant added ({RADICALE}); the old one with a person's login can go")
 
 
+ECOVACS = E.get("ECOVACS_BUMPER", "").strip()   # laib#1598: Bumper's host; HA is on the host network, Bumper's pod publishes there
+ECOVACS_USER = "homeassistant@bumper.local"     # Bumper takes any account and password (its auth_service): neither is a secret
+
+
+def ecovacs_step(flow):
+    """the answer to one step of HA's ecovacs config flow (config_flow.py: user → auth)"""
+    sid = flow.get("step_id")
+    if flow.get("type") != "form" or flow.get("errors"):
+        raise RuntimeError(f"the Ecovacs entry was refused at {sid or flow.get('type')}: {flow.get('errors') or flow.get('reason')}")
+    if sid == "user":
+        return {"mode": "self_hosted"}
+    fields = {f.get("name") for f in flow.get("data_schema") or []}
+    if sid != "auth" or "override_rest_url" not in fields:
+        raise RuntimeError(f"this Home Assistant offers no self-hosted Ecovacs (step {sid}, fields {sorted(fields)})")
+    return {"username": ECOVACS_USER, "password": "bumper", "country": E.get("ZUHAUSE_COUNTRY") or "DE",
+            "override_rest_url": f"http://{ECOVACS}:8007", "override_mqtt_url": f"mqtt://{ECOVACS}:1884"}
+
+
+def ecovacs():
+    """HA's Ecovacs integration against Bumper, once (laib#1598)"""
+    if not ECOVACS:
+        print("home-assistant: no ECOVACS_BUMPER: no Ecovacs entry (laib-apps bumper, then the value, connects the robot vacuum)")
+        return
+    tok = admin_session()
+    have = [e for e in call("GET", "/api/config/config_entries/entry", token=tok)[1] or [] if e.get("domain") == "ecovacs"]
+    if have:
+        print(f"home-assistant: Ecovacs entry is there ({have[0].get('title')}, {have[0].get('state') or 'state unknown'})")
+        return
+    st, flow = call("POST", "/api/config/config_entries/flow", {"handler": "ecovacs"}, token=tok)
+    for _ in range(4):
+        if st != 200 or not isinstance(flow, dict):
+            raise RuntimeError(f"the Ecovacs flow answered HTTP {st}")
+        if flow.get("type") == "create_entry" or flow.get("reason") == "already_configured":
+            print(f"home-assistant: Ecovacs entry added: the robot vacuum through Bumper on {ECOVACS} (8007, MQTT 1884)")
+            return
+        st, flow = call("POST", "/api/config/config_entries/flow/" + flow["flow_id"], ecovacs_step(flow), token=tok)
+    raise RuntimeError("the Ecovacs flow did not end")
+
+
 def zuhause():
     """box.yml zuhause (#561) as Home Assistant's home: latitude, longitude, elevation, time zone and
     country, only where they differ. Without coordinates HA's location stays as it is: Laib never
@@ -1506,6 +1551,13 @@ try:
     caldav_entry()
 except (RuntimeError, OSError, ValueError, KeyError) as e:  # the tokens stand; the calendars come with the next apply
     print(f"home-assistant: CalDAV entry NOT set up: {type(e).__name__}: {e}", file=sys.stderr)
+try:
+    ecovacs()
+except (RuntimeError, OSError, ValueError, KeyError) as e:  # red once the rest ran: the robot vacuum is not in HA
+    ecovacs_undone = f"Ecovacs entry NOT set up (is bumper running?): {type(e).__name__}: {e}"
+    print("home-assistant: " + ecovacs_undone, file=sys.stderr)
+else:
+    ecovacs_undone = None
 try:   # before the extensions: their restart would cut a flash HA itself sends (Zigbee) short
     again(install_firmware)
 except (RuntimeError, OSError, ValueError) as e:   # never red: a rollback brings no firmware back
@@ -1559,5 +1611,5 @@ try:
 except (RuntimeError, OSError, ValueError) as e:   # the marker stays: the next apply reloads them
     print(f"home-assistant: the media sentences NOT reloaded: {type(e).__name__}: {e}", file=sys.stderr)
 strangers()
-if undone or extensions:
-    red("; ".join(([undone] if undone else []) + extensions))
+if undone or extensions or ecovacs_undone:
+    red("; ".join([u for u in (undone, ecovacs_undone) if u] + extensions))

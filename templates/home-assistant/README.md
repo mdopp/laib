@@ -463,6 +463,19 @@ Without Music Assistant the hook says so and stays green. The checklist
 below turns yellow until Music Assistant is onboarded, has its Jellyfin
 source with titles, knows at least one player and has the plugin.
 
+## The robot vacuum through Bumper (laib#1598)
+
+With `ECOVACS_BUMPER` set (Bumper's host, `127.0.0.1`: the laib-apps
+template `bumper`, which stands in for the Ecovacs cloud), post-deploy adds
+HA's Ecovacs integration once, mode „Self-hosted“: REST
+`http://<host>:8007`, MQTT `mqtt://<host>:1884` (Bumper's plain MQTT,
+published on loopback only; HA's flow offers to skip certificate checks
+only after a failed first try), country from box.yml zuhause, and a
+made-up account: Bumper takes any. An entry of domain `ecovacs` that is
+there is left alone, whatever it points at; to move it, delete it in HA
+and apply. A refusal (Bumper not answering: `cannot_connect`) turns the
+apply red with HA's reason. Empty: nothing.
+
 ## The checklist on the Box page (#55, #309)
 
 With `HA_TOKEN`, `home-assistant-check.service` reads the config entries and

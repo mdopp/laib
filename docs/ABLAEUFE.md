@@ -568,6 +568,13 @@ Dann bekommt nur dieser Roboter für diese Namen und alle Unteradressen die Box 
 Und die eigenen Regeln des Owners in AdGuard bleiben, wo sie sind,
 Und ist der Eintrag falsch geschrieben, ändert sich nichts und die Änderung wird rot mit dem Satz, was falsch ist.
 
+### L-198 Der Saugroboter erscheint in Home Assistant über die Box
+Wenn bei Home Assistant die Adresse von Bumper eingetragen ist (`ECOVACS_BUMPER`),
+Dann richtet die Box die Ecovacs-Verbindung in Home Assistant einmal ein, im Modus „selbst gehostet“, zu Bumper statt zur Ecovacs-Cloud,
+Und beim nächsten Mal lässt sie die vorhandene stehen,
+Und antwortet Bumper nicht, wird die Änderung rot mit dem Grund, den Home Assistant nennt,
+Und ohne den Eintrag passiert nichts.
+
 ## Drucken
 
 ### L-46 Jedes Gerät im Heimnetz findet den Drucker ohne App; von außen ist er nicht erreichbar
