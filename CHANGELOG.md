@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.83.1](https://github.com/mdopp/laib/compare/v2.83.0...v2.83.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **adguard:** the news line for the one-device check's wait ([#1603](https://github.com/mdopp/laib/issues/1603)) ([#1604](https://github.com/mdopp/laib/issues/1604)) ([d9f8d9d](https://github.com/mdopp/laib/commit/d9f8d9d3c7d12f04f5ebcf3e3ff11e5c77969957))
+* **adguard:** the one-device check waits for AdGuard's filter rebuild ([#1603](https://github.com/mdopp/laib/issues/1603)) ([1b14439](https://github.com/mdopp/laib/commit/1b1443922217b4c9d496578e97d00e306154b8ef))
+* **inbox:** propose --pr finds the template when the box's home is behind a symlink ([#1601](https://github.com/mdopp/laib/issues/1601)) ([c814289](https://github.com/mdopp/laib/commit/c814289bbf34d3abfa7cea8dd7b9f8465021fd5c)), closes [#1600](https://github.com/mdopp/laib/issues/1600)
+
 ## [2.83.0](https://github.com/mdopp/laib/compare/v2.82.2...v2.83.0) (2026-12-15)
 
 
