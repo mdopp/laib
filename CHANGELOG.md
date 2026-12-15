@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.83.0](https://github.com/mdopp/laib/compare/v2.82.2...v2.83.0) (2026-12-15)
+
+
+### Features
+
+* **home-assistant:** the Ecovacs integration against Bumper, self-hosted, once (ECOVACS_BUMPER) ([#1599](https://github.com/mdopp/laib/issues/1599)) ([91efd66](https://github.com/mdopp/laib/commit/91efd660a6f9e441ada8df1e2f18a9e5bd3e8a0f)), closes [#1598](https://github.com/mdopp/laib/issues/1598)
+* **render:** a lan: false port for named LAN devices, and their port redirected to it ([#1596](https://github.com/mdopp/laib/issues/1596)) ([0d89f69](https://github.com/mdopp/laib/commit/0d89f694f0a9e98d7185469a2ea7323f2071301a))
+* **template:** adguard answers names with the box for one device only (CLIENT_REWRITES) ([#1595](https://github.com/mdopp/laib/issues/1595)) ([70ce716](https://github.com/mdopp/laib/commit/70ce716e777ea408e49c6e4718afd2108984dabb)), closes [#1594](https://github.com/mdopp/laib/issues/1594)
+
 ## [2.82.2](https://github.com/mdopp/laib/compare/v2.82.1...v2.82.2) (2026-12-14)
 
 
