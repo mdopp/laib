@@ -9,7 +9,7 @@ ARG PI_VERSION=latest
 # Claude Code, one exact version (laib#1568): .github/workflows/claude-code.yml bumps it daily when npm has a
 # newer one, the nightly Laib update brings the image, and laib measures Remote Control before and after
 # (templates/werkstatt measure:), taking an image back that loses it. Its own updater is off (below).
-ARG CLAUDE_VERSION=2.1.346
+ARG CLAUDE_VERSION=2.1.347
 ARG PI_WEB_VERSION=latest
 # pi-web-ui (#384) goes in its own tree (/opt/pi-web) beside its pi SDK: a global
 # install leaves the SDK's own packages (pi-tui) out of its reach and it does not start
