@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -148,7 +149,7 @@ func loadService(dir string) (*Service, error) {
 			svc.Hooks[h] = string(b)
 		}
 	}
-	if err := svc.applyWhen(); err != nil {
+	if err := errors.Join(svc.applyWhen(), devicesErr(svc)); err != nil {
 		return nil, err
 	}
 	svc.instance()
@@ -789,4 +790,26 @@ func declFault(s Secret) string {
 		return "owner: wants external, no mint, a label, warum and hilfe, and an https link"
 	}
 	return ""
+}
+
+// devicesErr: a port's devices name a value of IPv4 addresses, only on a
+// lan: false port, and from needs them (laib#1593).
+func devicesErr(svc *Service) error {
+	for _, p := range svc.Contract.Ports {
+		bad := func(format string, x ...any) error {
+			return fmt.Errorf("services/%s/laib.yml: port %d: "+format, append([]any{svc.Name, p.Port}, x...)...)
+		}
+		if _, ok := svc.Values[p.Devices]; p.Devices != "" && !ok {
+			return bad("devices names %s, which values.yml does not have", p.Devices)
+		}
+		if (p.Devices != "" && p.LAN) || (p.From != 0 && p.Devices == "") || p.From < 0 || p.From > 65535 {
+			return bad("devices is for a lan: false port, from (1-65535) needs devices")
+		}
+		for _, a := range svc.DeviceAddrs(p) {
+			if ip := net.ParseIP(a); ip == nil || ip.To4() == nil {
+				return bad("%s=%q: %q is no IPv4 address", p.Devices, svc.Values[p.Devices].Literal, a)
+			}
+		}
+	}
+	return nil
 }

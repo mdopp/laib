@@ -24,4 +24,4 @@ data: []
 health:
   http: http://127.0.0.1:8080/
 ports:
-  - {port: 8080, lan: false}
+  - {port: 8080, lan: false, from: 443, devices: DEVICES}   # laib#1593: one device past the drop, its 443 here

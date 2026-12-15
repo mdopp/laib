@@ -1,2 +1,3 @@
 IMAGE: docker.io/traefik/whoami:v1.10
 TOKEN: !secret WHOAMI_TOKEN
+DEVICES: "192.168.178.201 192.168.178.202"

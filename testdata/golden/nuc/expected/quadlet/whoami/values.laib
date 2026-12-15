@@ -1,3 +1,4 @@
 # Rendered by laib: the values of whoami (#364); a secret by its name only.
+DEVICES=192.168.178.201 192.168.178.202
 IMAGE=docker.io/traefik/whoami:v1.10
 TOKEN=!secret WHOAMI_TOKEN

@@ -32,7 +32,9 @@ type NetName struct {
 type NetPort struct {
 	Service string `json:"service"`
 	Port    int    `json:"port"`
-	Reach   string `json:"reach"` // LAN | nur Box und Pods (lan: false: dropped on en*, eth*, wl*)
+	Reach   string `json:"reach"`             // LAN | nur Box und Pods (lan: false: dropped on en*, eth*, wl*)
+	Devices string `json:"devices,omitempty"` // and these LAN addresses, past the drop (laib#1593)
+	From    int    `json:"from,omitempty"`    // their connections to this port of the box land here
 }
 
 type NetLink struct {
@@ -119,7 +121,8 @@ func Net(st *state.State) NetMap {
 		}
 		for _, p := range append(slices.Clone(c.Ports), hostRoutePorts(c)...) {
 			owner[p.Port] = name
-			n.Ports = append(n.Ports, NetPort{Service: name, Port: p.Port, Reach: map[bool]string{false: "LAN", true: "nur Box und Pods"}[slices.Contains(dropped, p.Port)]})
+			n.Ports = append(n.Ports, NetPort{Service: name, Port: p.Port, Reach: map[bool]string{false: "LAN", true: "nur Box und Pods"}[slices.Contains(dropped, p.Port)],
+				Devices: strings.Join(st.Services[name].DeviceAddrs(p), " "), From: p.From})
 		}
 		if c.HostNetwork {
 			n.HostNetwork = append(n.HostNetwork, name)
@@ -191,6 +194,9 @@ func (n NetMap) Mermaid(st *state.State) string {
 	for _, p := range n.Ports {
 		if p.Reach == "LAN" {
 			fmt.Fprintf(&b, "  lan -->|%d| %s\n", p.Port, id(p.Service))
+		}
+		if p.Devices != "" {
+			fmt.Fprintf(&b, "  lan -->|%s, nur %s| %s\n", strings.TrimPrefix(fmt.Sprintf("%d → %d", p.From, p.Port), "0 → "), p.Devices, id(p.Service))
 		}
 	}
 	for _, l := range n.Links {

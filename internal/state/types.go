@@ -595,6 +595,20 @@ type Port struct {
 	Port int      `yaml:"port"`
 	LAN  bool     `yaml:"lan"`
 	When []string `yaml:"when"` // the port exists only while one of these values is set (#190), like a unit under Contract.When
+	// Devices names a value of LAN addresses (IPv4, blank-separated) that
+	// reach this lan: false port anyway; From redirects their connections to
+	// that port of the box here: a robot that knows only its cloud's 443,
+	// whose DNS answers it with the box (laib#1593).
+	Devices string `yaml:"devices"`
+	From    int    `yaml:"from"`
+}
+
+// DeviceAddrs: the addresses a port's Devices value names, none without one.
+func (svc *Service) DeviceAddrs(p Port) []string {
+	if p.Devices == "" {
+		return nil
+	}
+	return strings.Fields(svc.Values[p.Devices].Literal)
 }
 
 // Value is one entry of values.yml: a literal or a secret reference.

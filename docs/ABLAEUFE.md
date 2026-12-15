@@ -556,6 +556,12 @@ Und ein Druck auf den Knopf startet den Stapel wie „Für den Haushalt“ in Ho
 Und verschwindet der Scanner aus der Box, verschwindet das Gerät auch aus Home Assistant; ein Neustart lässt das Gerät, wie es ist.
 Und Home Assistant sieht nie, wem ein Stapel gehört oder was darin steht.
 
+### L-196 Ein Gerät, das nur seine Cloud kennt, landet bei dem Dienst der Box, der sie ersetzt
+Wenn ein Dienst wie der Cloud-Ersatz des Saugroboters für die Adresse des Roboters einen Port der Box übernimmt (`ports:` mit `devices` und `from`),
+Dann landen nur die Verbindungen dieses Geräts zu Port 443 der Box bei dem Dienst, alle anderen Geräte erreichen auf 443 weiter die Seiten der Box,
+Und die Ports des Dienstes bleiben für den Rest des Heimnetzes zu,
+Und die Karte, die das einrichtet, sagt es, und `laib net` zeigt es.
+
 ### L-197 Nur der Saugroboter bekommt die Box als seine Cloud
 Wenn für das Gerät des Saugroboters Namen eingetragen sind, die auf die Box zeigen (`CLIENT_REWRITES` bei AdGuard),
 Dann bekommt nur dieser Roboter für diese Namen und alle Unteradressen die Box als Antwort, jedes andere Gerät im WLAN die echte,

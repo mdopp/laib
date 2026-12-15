@@ -458,6 +458,7 @@ entries:                               # optional (ADR 0041): values.yml keys wi
 ports:
   - { port: 8000, lan: false }          # nftables drop on physical interfaces
   - { port: 8025, lan: false, when: [MAIL_HOST] }   # only while MAIL_HOST is set (#190)
+  - { port: 8443, lan: false, from: 443, devices: ROBOT_IP }   # laib#1593: the addresses in ROBOT_IP (IPv4, blank-separated) pass the drop, and their connections to the box's 443 land here (an nftables redirect); empty: a plain lan: false port
 gpu: false
 provides: [documents]            # purposes; a second service for one purpose is a HINWEIS in plan and Inbox
 upstream: [https://github.com/paperless-ngx/paperless-ngx, https://docs.paperless-ngx.com/]   # repo, release notes, docs: where the Operator's web search looks first (#544); absent: the template's
