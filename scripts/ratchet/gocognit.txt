@@ -35,7 +35,7 @@
 32 internal/render/net.go: render.Net
 33 internal/render/render.go: render.Render
 51 internal/render/render.go: render.caddyfile
-77 internal/review/review.go: review.(*Result).contract
+72 internal/review/review.go: review.(*Result).contract
 46 internal/review/review.go: review.(*Result).units
 67 internal/review/review.go: review.dirs
 36 internal/review/review.go: review.policyChanges

@@ -612,6 +612,25 @@ func address(rt state.Route, domain string) string {
 	return rt.Host + "." + domain
 }
 
+// ports: a port opened to the LAN, or to named devices with their port
+// redirected to it (laib#1593), is a human's decision.
+func (r *Result) ports(svc string, b, a state.Contract) {
+	bports := map[int]state.Port{}
+	for _, p := range b.Ports {
+		bports[p.Port] = p
+	}
+	for _, p := range a.Ports {
+		old := bports[p.Port]
+		if p.LAN && !old.LAN {
+			r.Human = append(r.Human, fmt.Sprintf("öffnet Port %d von %s ins Heimnetz", p.Port, svc))
+		}
+		if p.Devices != "" && (old.Devices != p.Devices || old.From != p.From) {
+			r.Human = append(r.Human, fmt.Sprintf("öffnet Port %d von %s für die Geräte aus %s%s", p.Port, svc, p.Devices,
+				strings.TrimSuffix(fmt.Sprintf(" und leitet deren Port %d dorthin", p.From), " und leitet deren Port 0 dorthin")))
+		}
+	}
+}
+
 // contract judges a service's laib.yml against its previous one.
 func (r *Result) contract(svc string, b, a state.Contract, existed bool, mints map[string]bool) {
 	say := func(format string, x ...any) { r.Human = append(r.Human, fmt.Sprintf(format, x...)) }
@@ -720,16 +739,7 @@ func (r *Result) contract(svc string, b, a state.Contract, existed bool, mints m
 	for p := range bdata {
 		say("entfernt den Datenpfad %s von %s (nicht mehr gesichert)", p, svc)
 	}
-	// ports to the LAN
-	bports := map[int]bool{}
-	for _, p := range b.Ports {
-		bports[p.Port] = p.LAN
-	}
-	for _, p := range a.Ports {
-		if p.LAN && !bports[p.Port] {
-			say("öffnet Port %d von %s ins Heimnetz", p.Port, svc)
-		}
-	}
+	r.ports(svc, b, a)
 	if !b.HostNetwork && a.HostNetwork {
 		say("%s läuft im Netz der Box (hostNetwork)", svc)
 	}

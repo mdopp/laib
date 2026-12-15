@@ -1018,6 +1018,25 @@ func nftables(st *state.State) string {
 	if len(ports) == 0 {
 		return ""
 	}
+	// a port's devices pass the drop; their connections to its from port are
+	// redirected to it before the drop sees them (laib#1593)
+	const phys = `iifname { "en*", "eth*", "wl*" } `
+	var accept, redirect string
+	for _, name := range st.ServiceNames() {
+		svc := st.Services[name]
+		for _, p := range svc.Contract.Ports {
+			if addrs := svc.DeviceAddrs(p); len(addrs) > 0 {
+				from := phys + "ip saddr { " + strings.Join(addrs, ", ") + " } tcp dport "
+				accept += fmt.Sprintf("\t\t%s%d accept\n", from, p.Port)
+				if p.From != 0 {
+					redirect += fmt.Sprintf("\t\t%s%d redirect to :%d\n", from, p.From, p.Port)
+				}
+			}
+		}
+	}
+	if redirect != "" {
+		redirect = "\tchain prerouting {\n\t\ttype nat hook prerouting priority dstnat; policy accept;\n" + redirect + "\t}\n"
+	}
 	// Physical interfaces only: loopback, the pasta/bridge interfaces of
 	// pods (host.containers.internal) and VPN tunnels keep reaching these
 	// ports; the WLAN and the wired LAN do not.
@@ -1027,8 +1046,8 @@ func nftables(st *state.State) string {
 	// failing on a boot where the table does not exist yet.
 	return "# Rendered by laib: ports declared lan: false are dropped on physical interfaces (en*, eth*, wl*).\n" +
 		"table inet laib\ndelete table inet laib\n" +
-		"table inet laib {\n\tchain input {\n\t\ttype filter hook input priority -10; policy accept;\n" +
-		"\t\tiifname { \"en*\", \"eth*\", \"wl*\" } tcp dport { " + strings.Join(ports, ", ") + " } drop\n\t}\n}\n"
+		"table inet laib {\n\tchain input {\n\t\ttype filter hook input priority -10; policy accept;\n" + accept +
+		"\t\t" + phys + "tcp dport { " + strings.Join(ports, ", ") + " } drop\n\t}\n" + redirect + "}\n"
 }
 
 // clientSecretHash renders Authelia's expected PBKDF2-SHA512 digest of the

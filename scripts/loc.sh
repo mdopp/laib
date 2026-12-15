@@ -216,7 +216,11 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # #33 and #34): laib propose --rotate files laib secret rotate as a repair a human approves, the card's words (what
 # restarts, which devices need it by hand), the Box-Aufgabe a device-held rotation leaves open and the person's tick
 # that ends diag's finding; kernel at 25,846 before, 25,987 with it, the cap one above.
-budget kernel 25988 cmd internal
+# kernel 26,062: #1593, a port for named LAN devices (the owner's yes pending on the PR): ports: devices/from, the
+# addresses of a value past the nftables drop and their port of the box redirected (an Ecovacs robot's 443 to Bumper,
+# Caddy keeps 443 for everyone else), checked at load, said by laib net and the card; kernel at 25,986 before,
+# 26,061 with it, the cap one above.
+budget kernel 26062 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above

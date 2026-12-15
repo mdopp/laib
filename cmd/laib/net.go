@@ -42,6 +42,9 @@ func cmdNet(ctx context.Context, env *cliEnv, args []string) int {
 	w.Flush()
 	fmt.Fprintf(env.W(), "\nLAN: AdGuard schreibt *.%s und %s auf %s um, dann Caddy (80, 443); Internet: Fritz!Box 80/443 an Caddy.\n\nPort\tDienst\tErreichbar\n", st.Box.Domain, st.Box.Domain, st.Box.LanIP)
 	for _, p := range n.Ports {
+		if p.Devices != "" {
+			p.Reach += " und " + p.Devices + strings.TrimSuffix(fmt.Sprintf(", deren Port %d hierher", p.From), ", deren Port 0 hierher")
+		}
 		fmt.Fprintf(env.W(), "%d\t%s\t%s\n", p.Port, p.Service, p.Reach)
 	}
 	fmt.Fprintf(env.W(), "\nIm Netz der Box (alle ihre Ports): %s\n", strings.Join(n.HostNetwork, ", "))
