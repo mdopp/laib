@@ -1,6 +1,7 @@
 # What each change of this template brings the household, newest first: one
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
+Der Lautsprecher kennt jetzt immer die Wörter für „Stell einen Timer …“ und „Schalte … an“, auch wenn das Haus viele Geräte hat
 Das Aktivierungswort ist jetzt eine Einstellung der Box: „Okay Nabu“, „Hey Jarvis“ oder „Hey Mycroft“; bei einem Wechsel werden die Lautsprecher einmal umgestellt, ein selbst gewähltes Wort bleibt
 Das Aktivierungswort heißt jetzt „Okay Nabu“: „Hey Mycroft“ hat den Lautsprecher zu oft ohne Grund geweckt; der Lautsprecher wird einmal umgestellt, ein selbst gewähltes Wort bleibt
 ${ASSISTANT} versteht „Spiele den Podcast …“ und „Lautstärke auf … Prozent“ jetzt besser

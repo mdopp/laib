@@ -35,15 +35,29 @@ of one name („Sofa-Licht“, „Sofa Licht“, the aliases home-assistant adds
 Assistant away keeps the last names; a refused token fails the unit (`laib
 apply home-assistant` mints a new one). `laib look stimme --container
 systemd-stimme-whisper -- cat /config/laib-names.txt` shows what Whisper hears.
-In front of the names go the verbs (#961): „Schalte das Licht an, Schalte es
-aus“ („Schalte Bambi an“ came back as „Schade van Bion.“ with Bambi in the
-prompt, but no „Schalte“), then the house's stations („Spiele Einslive, …,
-Radio Bob, Spiele Musik von“), one spoken form each, taken from the list
-home-assistant's pre-start renders for Assist's LaibRadio
-(`custom_sentences/de/laib_medien.yaml`, #933), which the unit reads on the
-host and hands in as `LAIB_SENDER`. The verbs are filled after the device
-names: a full budget cuts them and the rooms, never a device. No Home
-Assistant or no stations on the share: no „Spiele“, the switching words stay.
+The prompt's order, and why:
+
+1. **The core, always, filled first** (`CORE`, 23 tokens with the box's
+   tokenizer): „Schalte das Licht an, Schalte es aus“ („Schalte Bambi an“
+   came back as „Schade van Bion.“ with Bambi in the prompt, but no
+   „Schalte“, #961) and „Stelle einen Timer auf 10 Minuten“, in Assist's own
+   wording for HassStartTimer. Until 2026-12-16 the verbs were filled after
+   the device names; the box's 40 names filled the 200 tokens, the prompt
+   held no verb at all, and „Stell einen Timer auf 10 Minuten“ came back as
+   „Share time of 10 Minuten.“: no timer.
+2. **The house's stations** („Spiele Einslive, …, Radio Bob, Spiele Musik
+   von“), one spoken form each, taken from the list home-assistant's
+   pre-start renders for Assist's LaibRadio
+   (`custom_sentences/de/laib_medien.yaml`, #933), which the unit reads on the
+   host and hands in as `LAIB_SENDER`, then how the podcast and volume
+   sentences start (#1272). Written behind the core, filled after the device
+   names: a full budget cuts them and the rooms, never a device. No Home
+   Assistant or no stations on the share: no „Spiele“.
+3. **The names**, devices first, then the rooms and floors in use, then the
+   rest. A name with a device's hex id („Home Assistant Voice 0907c9“) or
+   ending „Media Player“ is nobody's word and is left out; Assist still
+   matches it, the prompt only biases Whisper. Anything else exposed is in:
+   what Whisper should not hear, unexpose in Home Assistant.
 
 **The wake word** is box.yml `wakeword:` (ADR 0030, amended 2026-12-04): one of
 `okay_nabu` („Okay Nabu“, the default: „Hey Mycroft“ woke the Voice PE four times
