@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.85.0](https://github.com/mdopp/laib/compare/v2.84.0...v2.85.0) (2026-12-16)
+
+
+### Features
+
+* **template:** Homes reaches bumper-wlan for the Hauskarte's Wi-Fi layer ([#1612](https://github.com/mdopp/laib/issues/1612)) ([8bd7d4d](https://github.com/mdopp/laib/commit/8bd7d4defb9fe5e256170fca8e7d4f54c9d8e916))
+
 ## [2.84.0](https://github.com/mdopp/laib/compare/v2.83.1...v2.84.0) (2026-12-16)
 
 
