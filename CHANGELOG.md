@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.84.0](https://github.com/mdopp/laib/compare/v2.83.1...v2.84.0) (2026-12-16)
+
+
+### Features
+
+* **template:** quiet while listening also mutes a player that is on or buffering ([#1609](https://github.com/mdopp/laib/issues/1609)) ([0712bc9](https://github.com/mdopp/laib/commit/0712bc9b3a1b092b1a918a072c77f81b73134cc4))
+
+
+### Bug Fixes
+
+* **template:** Whisper's prompt always carries the switching and timer words ([#1607](https://github.com/mdopp/laib/issues/1607)) ([2811aef](https://github.com/mdopp/laib/commit/2811aefba609272785a78fc348d5469d39593097))
+
 ## [2.83.1](https://github.com/mdopp/laib/compare/v2.83.0...v2.83.1) (2026-12-15)
 
 
