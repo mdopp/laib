@@ -192,8 +192,9 @@ more things into the same two files.
   says podcast.
 - **Quiet while listening**: the automation `laib_stumm_beim_zuhoeren` in
   `packages/laib_medien.yaml`. When a satellite goes to `listening`, every
-  media player in its area that plays, is not muted and is not a
-  satellite's own is muted, each with its own call; when the satellite
+  media player in its area that sounds (`playing`, `on` or `buffering`: a
+  soundbar under a TV says `on`; `idle`, `paused` and `off` are left), is not
+  muted and is not a satellite's own is muted, each with its own call; when the satellite
   leaves `listening`, or after 20 s, exactly those are unmuted. The players
   are found when it triggers, none is named. The satellites are named: a
   state trigger takes entities, not a domain, so pre-start lists the

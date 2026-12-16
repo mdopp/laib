@@ -467,8 +467,13 @@ class PreStart(unittest.TestCase):
             self.assertIn(want, auto)
         [stumm] = self.templates(auto, "stumm")
         for want in ("{% set a = area_id(trigger.entity_id) | default('', true) %}", "reject('in', ns.own)",
-                     "{{ room | select('is_state', 'playing') | reject('is_state_attr', 'is_volume_muted', true) | list }}"):
+                     "{{ room | select('is_state', ['playing', 'on', 'buffering']) | reject('is_state_attr', 'is_volume_muted', true) | list }}"):
             self.assertIn(want, stumm)
+        # a soundbar under the TV says `on`, not `playing` (owner 2026-11-12): it goes quiet too; what is silent does not
+        states = re.search(r"select\('is_state', \[([^\]]*)\]\)", stumm).group(1)
+        self.assertEqual(sorted(s.strip(" '") for s in states.split(",")), ["buffering", "on", "playing"])
+        for silent in ("idle", "paused", "off", "standby"):
+            self.assertNotIn(f"'{silent}'", stumm, silent)
         # muted, waited, unmuted, in this order; both over the one list this run made, each player its own call
         calls = re.findall(r'for_each: "\{\{ (\w+) \}\}"\n +sequence:\n +- action: (\S+)\n +(continue_on_error: true)\n +target:\n +entity_id: "\{\{ repeat.item \}\}"\n +data:\n +(.*)\n', auto)
         self.assertEqual(calls, [("stumm", "media_player.volume_mute", "continue_on_error: true", "is_volume_muted: true"),

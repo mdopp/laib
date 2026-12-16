@@ -249,9 +249,10 @@ ZIELE = (MA + AREA + STD + ROOM + "{% set on = room | select('is_state', 'playin
          "{% set now = ((state_attr(p, 'volume_level') | float(0)) * 100) | round | int %}"
          "{% set z.l = z.l + [[p, ([0, step if laib_richtung == 'auf' else now + step if laib_richtung == 'lauter' else now - step, 100] | sort)[1]]] %}"
          "{% endfor %}{{ z.l }}")
-# what goes quiet while a satellite listens: what plays in its room and is not muted already
+# what goes quiet while a satellite listens: what sounds in its room and is not muted already. A soundbar under a TV
+# says `on`, not `playing` (owner 2026-11-12), a stream that starts `buffering`; `idle`, `paused` and `off` are silent
 STUMM = (MA + "{% set a = area_id(trigger.entity_id) | default('', true) %}" + ROOM
-         + "{{ room | select('is_state', 'playing') | reject('is_state_attr', 'is_volume_muted', true) | list }}")
+         + "{{ room | select('is_state', ['playing', 'on', 'buffering']) | reject('is_state_attr', 'is_volume_muted', true) | list }}")
 NONE = "Ich finde hier keinen Lautsprecher."
 
 

@@ -512,6 +512,7 @@ Und „Spiele Einslive“ und „Spiele Musik von Queen“ spielen weiter das Ra
 ### L-62 Solange das Sprachgerät zuhört, sind die Lautsprecher im Raum stumm
 Wenn jemand das Sprachgerät weckt, während im selben Raum etwas spielt,
 Dann werden alle Lautsprecher dieses Raums stumm, die gerade spielen.
+Und auch eine Soundbar, über die der Fernseher läuft, wird stumm; was pausiert oder aus ist, bleibt, wie es ist.
 Und sobald es nicht mehr zuhört, spätestens nach 20 Sekunden, sind genau diese wieder laut; was vorher schon stumm war, bleibt stumm.
 Und ein neues Sprachgerät macht das nach der nächsten Aktualisierung von Home Assistant auch.
 
