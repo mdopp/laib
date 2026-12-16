@@ -22,13 +22,17 @@ aiohttp extra this image lacks; here a non-administrator's token reads
 Entities Home Assistant keeps outside its registry (zone.home and the like)
 are left out.
 
-In front go the verbs (#961): „Schalte das Licht an, Schalte es aus“ („Schalte Bambi an“ came back as
-„Schade van Bion.“ with Bambi in the prompt), then the house's stations („Spiele Einslive, …, Radio Bob,
-Spiele Musik von“). The stations come from the list home-assistant's
-pre-start renders for Assist's LaibRadio (#933), handed in as LAIB_SENDER, so Whisper writes a form Assist
-matches. The verbs are written first but filled after the named things, so a full budget cuts them, never a
-device. No station list (no Home Assistant, no stations on the share): the switching words and the names.
-Behind them, with or without stations, how the podcast and the volume sentences start (#1272).
+In front goes the core (CORE): „Schalte das Licht an, Schalte es aus“ („Schalte Bambi an“ came back as
+„Schade van Bion.“ with Bambi in the prompt, #961) and „Stelle einen Timer auf 10 Minuten“ („Stell einen
+Timer auf 10 Minuten“ came back as „Share time of 10 Minuten.“ while the box's device names filled the
+budget and cut every verb, 2026-12-16). The core is filled first, before any name: 23 of the 200 tokens.
+Then the house's stations („Spiele Einslive, …, Radio Bob, Spiele Musik von“), from the list
+home-assistant's pre-start renders for Assist's LaibRadio (#933), handed in as LAIB_SENDER, so Whisper
+writes a form Assist matches, and how the podcast and the volume sentences start (#1272): written after the
+core but filled after the named things, so a full budget cuts them, never a device. No station list (no
+Home Assistant, no stations on the share): the core, podcast, volume and the names. A name with a device's
+hex id („Home Assistant Voice 0907c9“) or ending „Media Player“ is nobody's word for a thing and takes no
+place in the prompt; Assist still matches it, the prompt only biases Whisper.
 
 It runs inside the Whisper container (stimme-names.service, `podman exec -i …
 python3 -`), the stdlib only, and prints "names changed" only when the file
@@ -63,6 +67,7 @@ import urllib.parse
 # in .laib-wakeword.json: „Hey Mycroft“ until 2026-12-04 (4 wakes in 3 days, all false alarms), then „Okay Nabu“
 WAKE_BEFORE = ("Hey Mycroft", "Okay Nabu")
 BUDGET = 200   # vocabulary.DEFAULT_PROMPT_MAX_TOKENS: well under Whisper's hard cap of 223
+HEX_ID = re.compile(r"\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{6,}\b")   # ESPHome's MAC suffix: 0907c9
 SPOKEN = {"light", "switch", "fan", "media_player", "climate", "scene", "todo", "cover", "lock", "vacuum"}  # hass_api.PRIORITY_DOMAINS, and what Assist switches
 
 
@@ -146,6 +151,12 @@ def clean(*groups) -> list:
     return out
 
 
+def said_aloud(name) -> bool:
+    """a name a person says: not one with a device's hex id („Home Assistant Voice 0907c9“) or the entity kind
+    ESPHome appends („… Media Player“); on the box both took prompt tokens from the verbs"""
+    return isinstance(name, str) and not HEX_ID.search(name.lower()) and not name.lower().rstrip().endswith(" media player")
+
+
 def fetch(ws) -> list:
     """the exposed names in upstream's four tiers, highest first"""
     try:
@@ -164,7 +175,7 @@ def fetch(ws) -> list:
         area = r.get("area_id") or devices.get(r.get("device_id"))
         used.add(area)
         said = [friendly.get(e) or r.get("name") or r.get("original_name") or ""] + [a for a in ((ext or {}).get(e) or {}).get("aliases") or [] if isinstance(a, str)]
-        (spoken if e.split(".")[0] in SPOKEN else other).extend(said)
+        (spoken if e.split(".")[0] in SPOKEN else other).extend(n for n in said if said_aloud(n))
     floors_used = {a.get("floor_id") for a in areas if a.get("area_id") in used and a.get("floor_id")}
 
     def places(records, key, ids, in_use):
@@ -205,28 +216,33 @@ def stations(rendered: str) -> list:
 
 
 SWITCH = ["Schalte das Licht an", "Schalte es aus"]   # #961: the verb Assist's most common sentence starts with
+# 2026-12-16: „Stell einen Timer auf 10 Minuten“ came back as „Share time of 10 Minuten.“ with no verb in the prompt;
+# Assist's own wording (HassStartTimer: „<timer_set> einen Timer (auf|für) {minutes} Minuten“)
+TIMER = ["Stelle einen Timer auf 10 Minuten"]
+CORE = SWITCH + TIMER   # always kept, filled before any name: 23 tokens with Whisper's tokenizer (large-v3-turbo)
 # #1272: how Assist's LaibPodcast and LaibLautstaerke start (home-assistant's pre-start); last, so a full budget
 # cuts them before a station. Not measured: that Whisper writes them better with these two in the prompt
 MORE = ["Spiele den Podcast", "Lautstärke auf 20 Prozent"]
 
 
 def frame(said: list) -> list:
-    """#961: the verbs in front of the names. First the switching words: „Schalte Bambi an“ came back as „Schade
-    van Bion.“ with Bambi in the prompt, but no „Schalte“; generic, not a device's name twice, 16 tokens on the box.
-    Then the stations and the music sentence („Spiele Einslive, …, Radio Bob, Spiele Musik von“), the verb once,
-    not before each station: on the box „Spiele“ is two tokens, nine stations with it did not leave room for the
-    music sentence. Without a station no „Spiele Musik von“. Last the podcast and the volume (#1272)"""
-    return SWITCH + ([f"Spiele {said[0]}"] + said[1:] + ["Spiele Musik von"] if said else []) + MORE
+    """#961: what goes behind the core (CORE, always first): the stations and the music sentence („Spiele
+    Einslive, …, Radio Bob, Spiele Musik von“), the verb once, not before each station: on the box „Spiele“ is
+    two tokens, nine stations with it did not leave room for the music sentence. Without a station no „Spiele
+    Musik von“. Last the podcast and the volume (#1272)"""
+    return ([f"Spiele {said[0]}"] + said[1:] + ["Spiele Musik von"] if said else []) + MORE
 
 
 def prompt(tiers, count=lambda text: len(text) // 2, first=()) -> str:
     """vocabulary.RecognitionContext.whisper_prompt: fill in order, stop at the first name that does not fit.
-    `first` (the stations' frame) is written in front but filled after the named things (#961): a full budget
-    cuts stations, never a device's name"""
+    The core (CORE: switching, the timer) goes first and is filled first, whatever the names: on the box the
+    device names filled the 200 tokens and cut every verb (2026-12-16). `first` (the stations' frame) is
+    written behind the core but filled after the named things (#961): a full budget cuts stations, never a
+    device's name"""
     if not any(clean(*tiers)):
         return ""   # nothing exposed: no frame around nothing
-    head, chosen, lead = [], [], set(clean(first))
-    for name in clean(*tiers[:1], first, *tiers[1:]):
+    head, chosen, lead = [], [], set(clean(CORE, first))
+    for name in clean(CORE, *tiers[:1], first, *tiers[1:]):
         into = head if name in lead else chosen
         into.append(name)
         if count(", ".join(head + chosen) + ".") > BUDGET:

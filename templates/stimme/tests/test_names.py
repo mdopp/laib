@@ -52,12 +52,16 @@ class FakeWS:
         pass
 
 
+# 2026-12-16: the core, always first and filled first (stimme-names.CORE)
+CORE = "Schalte das Licht an, Schalte es aus, Stelle einen Timer auf 10 Minuten, "
+
+
 class Prompt(unittest.TestCase):
     def test_the_named_things_first_then_the_areas_in_use(self):
         p = names.prompt(names.fetch(FakeWS(HOUSE)))
         # lights/switches/media players with their aliases first (Whisper knows „Küche“, not „Bambi“), then the
         # areas and floors holding something exposed, then the areas with nothing exposed, then the rest (sensors)
-        self.assertEqual(p, "Sofalicht, Sofa, Couch, Bambi, Badmini, Wohnzimmer, Stube, Badezimmer, PV Anlage, Erdgeschoss, Küche, Obergeschoss, PV Leistung.")
+        self.assertEqual(p, CORE + "Sofalicht, Sofa, Couch, Bambi, Badmini, Wohnzimmer, Stube, Badezimmer, PV Anlage, Erdgeschoss, Küche, Obergeschoss, PV Leistung.")
 
     def test_the_spellings_home_assistant_adds_cost_no_budget(self):
         # #760: home-assistant-names.py adds „Sofa-Licht“ and „Sofa Licht“ for „Sofalicht“, for HA's intents;
@@ -91,7 +95,7 @@ class Prompt(unittest.TestCase):
         self.assertRegex(p, r"Leuchte Nummer \d+\.$", "a name cut in half")
 
     def test_no_names_no_prompt(self):
-        self.assertEqual(names.prompt(names.fetch(FakeWS(dict(HOUSE, registry=[])))), "Küche, Wohnzimmer, Stube, Badezimmer, PV Anlage, Erdgeschoss, Obergeschoss.")
+        self.assertEqual(names.prompt(names.fetch(FakeWS(dict(HOUSE, registry=[])))), CORE + "Küche, Wohnzimmer, Stube, Badezimmer, PV Anlage, Erdgeschoss, Obergeschoss.")
         self.assertEqual(names.prompt(names.fetch(FakeWS(dict(HOUSE, registry=[], areas=[], floors=[])))), "")
 
 
@@ -123,17 +127,17 @@ class Stations(unittest.TestCase):
 
     def test_the_verb_comes_first_then_the_named_things(self):
         p = names.prompt(names.fetch(FakeWS(HOUSE)), first=names.frame(names.stations(RENDERED)))
-        self.assertTrue(p.startswith("Schalte das Licht an, Schalte es aus, Spiele Einslive, Antenne Niedersachsen, Deutschlandfunk, NDR zwei, NDR zwei Niedersachsen, radio ffn, "
+        self.assertTrue(p.startswith(CORE + "Spiele Einslive, Antenne Niedersachsen, Deutschlandfunk, NDR zwei, NDR zwei Niedersachsen, radio ffn, "
                                      "WDR zwei, SWR drei, Radio Bob, Spiele Musik von, Spiele den Podcast, Lautstärke auf 20 Prozent, Sofalicht, Sofa, Couch, Bambi, Badmini, Wohnzimmer"), p)
 
     def test_without_stations_the_switching_words_still_lead(self):
         """#961: „Schalte Bambi an“ came back as „Schade van Bion.“ with Bambi in the prompt: the verb was not.
         The switching words lead whatever the share holds; no station, no „Spiele Musik von“. #1272: the podcast
-        and the volume need no station, how their sentences start stands behind either way"""
+        and the volume need no station, how their sentences start stands behind the core either way"""
         before = names.prompt(names.fetch(FakeWS(HOUSE)))
-        self.assertEqual(names.frame([]), ["Schalte das Licht an", "Schalte es aus", "Spiele den Podcast", "Lautstärke auf 20 Prozent"])
+        self.assertEqual(names.frame([]), ["Spiele den Podcast", "Lautstärke auf 20 Prozent"])
         p = names.prompt(names.fetch(FakeWS(HOUSE)), first=names.frame(names.stations("")))
-        self.assertEqual(p, "Schalte das Licht an, Schalte es aus, Spiele den Podcast, Lautstärke auf 20 Prozent, " + before)
+        self.assertEqual(p, CORE + "Spiele den Podcast, Lautstärke auf 20 Prozent, " + before.removeprefix(CORE))
         self.assertNotIn("Musik von", p)
         self.assertRegex(p, r"\bSchalte\b.*\ban\b.*\baus\b")
 
@@ -143,10 +147,10 @@ class Stations(unittest.TestCase):
         self.assertEqual(names.prompt(empty, first=names.frame(names.stations(RENDERED))), "")
 
     def test_the_device_names_keep_their_place_and_the_budget_holds(self):
-        """the box: 137 of the 200 tokens are the device tier; the stations take what is left, never a device's place"""
+        """the box: 137 of the 200 tokens were the device tier, the core takes 23 more; the stations take what is left, never a device's place"""
         count = lambda text: len(text) // 3
-        many = dict(HOUSE, registry=[ent(f"light.a{i:02}", area="wohnzimmer") for i in range(55)] + [ent("light.wohnzimmer_bambi", area="wohnzimmer")],
-                    states=[{"entity_id": f"light.a{i:02}", "attributes": {"friendly_name": f"Licht {i}"}} for i in range(55)]
+        many = dict(HOUSE, registry=[ent(f"light.a{i:02}", area="wohnzimmer") for i in range(48)] + [ent("light.wohnzimmer_bambi", area="wohnzimmer")],
+                    states=[{"entity_id": f"light.a{i:02}", "attributes": {"friendly_name": f"Licht {i}"}} for i in range(48)]
                     + [{"entity_id": "light.wohnzimmer_bambi", "attributes": {"friendly_name": "Bambi"}}])
         tiers = names.fetch(FakeWS(many))
         alone, framed = names.prompt(tiers, count), names.prompt(tiers, count, first=names.frame(names.stations(RENDERED)))
@@ -157,20 +161,71 @@ class Stations(unittest.TestCase):
         self.assertIn("Spiele Einslive", framed, "a full budget took every station, the first fits")
         self.assertNotIn("Radio Bob", framed, "the test's budget was not full: it measured nothing")
         self.assertLessEqual(count(framed), names.BUDGET)
-        self.assertTrue(framed.startswith("Schalte das Licht an, Schalte es aus, Spiele Einslive, "), framed)
+        self.assertTrue(framed.startswith(CORE + "Spiele Einslive, "), framed)
         for budget_text in (alone, framed):
             self.assertLessEqual(count(budget_text), names.BUDGET)
+
+    def test_a_full_budget_keeps_the_core_and_the_timer(self):
+        """2026-12-16: the box's device names filled the 200 tokens and the prompt held no verb at all; „Stell einen
+        Timer auf 10 Minuten“ came back as „Share time of 10 Minuten.“ and no timer ran. Here the box's own list of
+        that day, each name many times over (a budget full of devices whatever the counter): the core leads,
+        whole, then devices, and no station or podcast squeezes in"""
+        box = ("Küchenjalousien, Wohnzimmerjalousien, Schlafzimmerjalousien, Esszimmerjalousien, Garagentor, Bürolicht, Büro, "
+               "Wohnzimmerwandlicht, Esszimmertischlicht, Esszimmerwandlicht, Sofalicht, Spots, Sofa, Couch, Bild, Flurlicht, "
+               "Treppenhauslicht, Gabionen, Kinderzimmer, Küchenlicht, Nachttisch links, Nachttisch Rechts, Schlafzimmer, "
+               "Terrassenlicht, Bambi, Jackie, Küchenschrank, Badmini, Cast Kinderzimmer, Google mini, Soundbar, Küche, Nest, "
+               "TV, Überall, Wohnzimmer, Wohnzimmer Paar, Wohnzimmer Tv, Dunstabzug, Akku Volladung").split(", ")
+        devices = [f"{n} {i}" for i in range(6) for n in box]
+        for count in (lambda text: len(text) // 2, lambda text: len(text) // 4):
+            p = names.prompt([devices, ["Küche"], [], []], count, first=names.frame(names.stations(RENDERED)))
+            self.assertTrue(p.startswith(CORE + devices[0] + ", "), p[:120])
+            self.assertIn("Stelle einen Timer auf 10 Minuten", p)
+            self.assertNotIn("Spiele", p, "the budget was not full: the test measured nothing")
+            self.assertLessEqual(count(p), names.BUDGET)
+            self.assertLess(count(p + ", " + devices[-1]), count(p) + 10, "sanity: the counter counts")
+        self.assertNotIn(devices[-1], p, "every device fitted: the budget was never full")
+
+    def test_the_core_is_short_and_in_assists_own_words(self):
+        """23 tokens with Whisper's tokenizer of the box (large-v3-turbo, counted 2026-12-16), the rest of the 200 for
+        the names: not more than 80 characters. Each sentence one Assist matches (werkstatt automat sprich:
+        HassStartTimer for the timer)"""
+        self.assertEqual(names.CORE, ["Schalte das Licht an", "Schalte es aus", "Stelle einen Timer auf 10 Minuten"])
+        self.assertLessEqual(len(", ".join(names.CORE)), 80)
+        self.assertEqual(names.prompt([["Bambi"], [], [], []]), CORE + "Bambi.")
 
     def test_the_station_list_reaches_the_file(self):
         with tempfile.TemporaryDirectory() as d:
             with redirect_stdout(io.StringIO()):
                 names.main(os.path.join(d, "laib-names.txt"), "tok", lambda: FakeWS(HOUSE), RENDERED)
-            self.assertTrue(Path(d, "laib-names.txt").read_text().startswith("Schalte das Licht an, Schalte es aus, Spiele Einslive, "))
+            self.assertTrue(Path(d, "laib-names.txt").read_text().startswith(CORE + "Spiele Einslive, "))
             out = io.StringIO()
             with redirect_stdout(out):
                 names.main(os.path.join(d, "laib-names.txt"), "tok", lambda: FakeWS(HOUSE))
             self.assertIn("names changed", out.getvalue(), "the stations gone, the prompt kept them")
             self.assertEqual(Path(d, "laib-names.txt").read_text(), names.prompt(names.fetch(FakeWS(HOUSE)), first=names.frame([])))
+
+
+class Spoken(unittest.TestCase):
+    """2026-12-16, the box: „Home Assistant Voice 0907c9“ and „Home Assistant Voice 0907c9 Media Player“ took prompt
+    tokens; nobody says a MAC suffix. A name only biases Whisper: Assist still matches what is left out"""
+
+    def test_a_hex_id_or_media_player_is_no_spoken_name(self):
+        for name in ("Home Assistant Voice 0907c9", "Home Assistant Voice 0907c9 Media Player", "Küche Media Player", "esp 1a2b3c4d"):
+            self.assertFalse(names.said_aloud(name), name)
+        for name in ("Bambi", "Google mini", "Akku Volladung", "Licht 2", "Decke", "Fassade", "Raum 2b", "TV 2024", "Media Player", "Wohnzimmer Tv"):
+            self.assertTrue(names.said_aloud(name), name)
+
+    def test_fetch_leaves_them_out(self):
+        house = json.loads(json.dumps(HOUSE))
+        house["registry"] += [ent("media_player.voice_0907c9", area="bad"), ent("assist_satellite.voice_0907c9", area="bad")]
+        house["states"] += [{"entity_id": "media_player.voice_0907c9", "attributes": {"friendly_name": "Home Assistant Voice 0907c9 Media Player"}},
+                            {"entity_id": "assist_satellite.voice_0907c9", "attributes": {"friendly_name": "Home Assistant Voice 0907c9"}}]
+        house["entries"]["media_player.voice_0907c9"] = {"aliases": ["Lautsprecher Bad"]}
+        p = names.prompt(names.fetch(FakeWS(house)))
+        self.assertNotIn("0907c9", p)
+        self.assertNotIn("Media Player", p)
+        self.assertIn("Lautsprecher Bad", p, "an alias a person gave is said, whatever the entity's name")
+        self.assertEqual(p.replace("Lautsprecher Bad, ", ""), names.prompt(names.fetch(FakeWS(HOUSE))))
 
 
 class Run(unittest.TestCase):
