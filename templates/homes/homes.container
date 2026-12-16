@@ -78,6 +78,10 @@ Environment=HOMES_NOTIFY_KEY=${NOTIFY_KEY}
 # Hermes' own Kanban API on the board haus), never Laib; without the Bote the key renders empty and Homes has no Aufträge
 Environment=HOMES_BRETT_URL=${BRETT_URL}
 Environment=HOMES_BRETT_KEY=${BRETT_KEY}
+# the Hauskarte's Wi-Fi layer (owner 2026-12-16): bumper-wlan in the bumper pod (laib-apps' bumper template), as this
+# pod reaches it, and its bearer; never Laib. Without Bumper the key renders empty and Homes shows no chip „WLAN“
+Environment=HOMES_BUMPER_URL=${BUMPER_URL}
+Environment=HOMES_BUMPER_KEY=${BUMPER_KEY}
 # Box → „Claude neu anmelden“ (laib#1561): the Werkstatt's door with its own bearer, never Laib; an admin starts the
 # login, sees its link and types the code; without the Werkstatt the key renders empty and Box shows no such card
 Environment=HOMES_WERKSTATT_ANMELDUNG_URL=${ANMELDUNG_URL}
