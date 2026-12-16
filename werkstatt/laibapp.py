@@ -738,7 +738,9 @@ def box_names() -> list[str]:
     """the box's route names (`laib net`), or none when it cannot say"""
     try:
         p = subprocess.run([LAIB, "net"], capture_output=True, text=True, timeout=60)
-        return [n["name"] for n in json.loads(p.stdout).get("names") or [] if n.get("name")] if p.returncode == 0 else []
+        # a page on a path (apps.<domain>/spielhalle/) is its host's name: Chromium maps hosts, and the page asks the host
+        names = [n["name"].split("/")[0] for n in json.loads(p.stdout).get("names") or [] if n.get("name")] if p.returncode == 0 else []
+        return list(dict.fromkeys(names))
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return []
 
