@@ -110,6 +110,11 @@ class Look(unittest.TestCase):
         self.assertEqual(run("look", "https://github.com/", answer=CLEAN, net=net)[2]["resolve"], "")
         self.assertEqual(run("look", "https://www.example.home/", "--direct", answer=CLEAN, net=net)[2]["resolve"], "")
         self.assertEqual(run("look", "https://www.example.home/", answer=CLEAN, net=None)[2]["resolve"], "", "no `laib net`: as DNS says")
+        # a page on a path (laib net names it apps.<domain>/spielhalle/): its host goes through Caddy too, once (box 2026-12-16:
+        # the Spielhalle refused the Werkstatt, ERR_CONNECTION_REFUSED)
+        pfad = {"names": [{"name": "apps.example.home/spielhalle/"}, {"name": "apps.example.home/modelltest/"}, {"name": "auth.example.home"}]}
+        self.assertEqual(run("look", "https://apps.example.home/spielhalle/", answer=CLEAN, net=pfad)[2]["resolve"],
+                         "MAP apps.example.home 127.0.0.1, MAP auth.example.home 127.0.0.1")
 
 
 class Mermaid(unittest.TestCase):
