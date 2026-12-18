@@ -41,7 +41,7 @@ func TestTheNetworkMapIsWhatAutheliaAndNftablesGet(t *testing.T) {
 		// from outside the LAN (laib#1131)
 		type rule struct{ policy, subject string }
 		rules, outside := map[string]rule{}, map[string]string{}
-		bypass := map[string][]string{}
+		bypass, lanBypass := map[string][]string{}, map[string][]string{}
 		var doc struct {
 			AccessControl struct {
 				Rules []struct {
@@ -49,6 +49,7 @@ func TestTheNetworkMapIsWhatAutheliaAndNftablesGet(t *testing.T) {
 					Policy    string   `yaml:"policy"`
 					Subject   any      `yaml:"subject"`
 					Resources []string `yaml:"resources"`
+					Networks  []string `yaml:"networks"`
 				} `yaml:"rules"`
 			} `yaml:"access_control"`
 		}
@@ -56,6 +57,10 @@ func TestTheNetworkMapIsWhatAutheliaAndNftablesGet(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, r := range doc.AccessControl.Rules {
+			if len(r.Resources) > 0 && len(r.Networks) > 0 { // a path without a login from the LAN only (homes ADR 0007)
+				lanBypass[r.Domain] = append(lanBypass[r.Domain], r.Resources[0])
+				continue
+			}
 			if len(r.Resources) > 0 {
 				bypass[r.Domain] = append(bypass[r.Domain], r.Resources[0])
 				continue
@@ -98,6 +103,13 @@ func TestTheNetworkMapIsWhatAutheliaAndNftablesGet(t *testing.T) {
 			}
 			if !ok {
 				t.Errorf("%s: map bypasses %v, Authelia %v", nn.Name, nn.Bypass, bypass[nn.Name])
+			}
+			ok = len(nn.LanBypass) == len(lanBypass[nn.Name])
+			for i, p := range nn.LanBypass {
+				ok = ok && regexp.MustCompile(lanBypass[nn.Name][i]).MatchString(p)
+			}
+			if !ok {
+				t.Errorf("%s: map bypasses at home %v, Authelia %v", nn.Name, nn.LanBypass, lanBypass[nn.Name])
 			}
 			admin = admin || nn.Name == fqdn(st, st.Box.Laib.Host)
 		}

@@ -25,6 +25,7 @@ type NetName struct {
 	Subject     string   `json:"subject,omitempty"`
 	Upstream    string   `json:"upstream"` // "<service> 127.0.0.1:<port>", or "→ <name>" for a redirect
 	Bypass      []string `json:"bypass,omitempty"`
+	LanBypass   []string `json:"lanBypass,omitempty"`  // without a login from the LAN only (homes ADR 0007)
 	LoginProbe  string   `json:"loginProbe,omitempty"` // auth: none: where the app's own login refuses (#774)
 	Site        bool     `json:"site,omitempty"`       // a page of files Caddy serves, no app behind it (#1333)
 }
@@ -113,7 +114,7 @@ func Net(st *state.State) NetMap {
 				up = c.Template.Name + " je Person: " + strings.Join(each, ", ")
 			}
 			r.Bypass = agentBypass(st, r)
-			nn := NetName{Name: a.Domain, Reach: strings.TrimSuffix(cmp.Or(reach[r.Exposure], "LAN+Internet")+"; aus dem Internet: "+strings.Join(r.PublicPaths, " "), "; aus dem Internet: "), ForwardAuth: forwardAuth(st, name, r), Policy: a.Policy, Outside: r.Outside, Subject: strings.Join(a.Subjects, ", "), Upstream: up, Bypass: r.Bypass, LoginProbe: r.LoginProbe}
+			nn := NetName{Name: a.Domain, Reach: strings.TrimSuffix(cmp.Or(reach[r.Exposure], "LAN+Internet")+"; aus dem Internet: "+strings.Join(r.PublicPaths, " "), "; aus dem Internet: "), ForwardAuth: forwardAuth(st, name, r), Policy: a.Policy, Outside: r.Outside, Subject: strings.Join(a.Subjects, ", "), Upstream: up, Bypass: r.Bypass, LanBypass: r.LanBypass, LoginProbe: r.LoginProbe}
 			n.Names = append(n.Names, nn)
 			for _, h := range r.RedirectFrom {
 				n.Names = append(n.Names, NetName{Name: fqdn(st, h), Reach: "LAN+Internet", Policy: "bypass", Upstream: "→ " + fqdn(st, r.Host)})

@@ -2,6 +2,7 @@ package render
 
 import (
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -45,15 +46,16 @@ func TestHomesKontaktIsItsOwnHostWithoutLoginAndHomesStaysBehindAuthelia(t *test
 	}
 	homes := st.Services["homes"].Contract.Routes[0].Host // wherever Homes lives (its host may move)
 	h := site(homes + ".x.home")
-	if strings.Count(h, "path ") != 1 || !strings.Contains(h, "@bypass path /napi/*") || !strings.Contains(h, "import authelia") || strings.Contains(h, "8652") {
+	// /napi/ past the login, /gast/ past it at home only (homes ADR 0007: its matcher and the one for outside)
+	if strings.Count(h, "path ") != 3 || strings.Count(h, "path /gast/*") != 2 || !strings.Contains(h, "@bypass path /napi/*") || !strings.Contains(h, "import authelia") || strings.Contains(h, "8652") {
 		t.Errorf("homes site changed:\n%s", h)
 	}
 	access := out["authelia/laib-access.yml"]
 	if !strings.Contains(access, "domain: kontakt.x.home\n      policy: bypass") {
 		t.Errorf("Authelia has no bypass for kontakt.x.home:\n%s", access)
 	}
-	if n := strings.Count(access, "domain: "+homes+".x.home\n      policy: bypass\n"); n != 2 {
-		t.Errorf("Homes' host has %d paths without login, want 2 (/napi/ and assetlinks.json, homes ADR 0004 §5):\n%s", n, access)
+	if n := strings.Count(access, "domain: "+homes+".x.home\n      policy: bypass\n"); n != 3 || !regexp.MustCompile(`resources: \["\^/gast/\.\*\$"\]\s+networks: \[`).MatchString(access) {
+		t.Errorf("Homes' host has %d paths without login, want 3 (/napi/ and assetlinks.json, homes ADR 0004 §5; /gast/ at home only, homes ADR 0007):\n%s", n, access)
 	}
 	if p := os.Getenv("LAIB_CADDYFILE_OUT"); p != "" { // checked by a real caddy with the rate limit, by hand
 		os.WriteFile(p, []byte(caddy), 0o600)
