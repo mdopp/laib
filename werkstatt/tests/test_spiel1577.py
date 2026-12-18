@@ -12,6 +12,9 @@ Spielhalle.
 - `werkstatt spiel ablegen` plays the game's test first and sends nothing on
   red; green, it posts the Spielhalle's contract with the dev key or through
   the proxy (Ablauf L-186).
+- The play test serves the game as the Spielhalle does (owner 2026-12-18):
+  the one HTML under its CSP, with its shim; a page that loads a second file
+  is red with the sentence that says so (Ablauf L-186).
 
 The browser is a fake that records what it got; with a real one at
 LAIB_APP_BROWSER the class Real plays real pages, a frame and a login."""
@@ -247,6 +250,89 @@ class Ablegen(unittest.TestCase):
         self.assertIn("_alles(self.request, 3 << 20)", src, "the proxy takes a page of up to 2 MiB")
 
 
+FETCHT = ("<!doctype html><html><head><title>Keller</title></head><body><p id=s>lädt</p><script>"
+          "fetch('voxels-keller.json').then(r => r.json()).then(d => { window.voxel = d.n; })</script></body></html>")
+INLINE = ("<!doctype html><html><head><title>Keller</title></head><body><p id=s>lädt</p>"
+          "<script type=application/json id=keller>{\"n\": 3}</script><script>"
+          "window.voxel = JSON.parse(document.getElementById('keller').textContent).n;</script></body></html>")
+# what Chromium 14x logs for the fetch (seen with the image's browser, 2026-12-18), and an older one's line
+VERWEIGERT = ("Connecting to '{0}/voxels-keller.json' violates the following Content Security Policy directive: "
+              "\"connect-src 'none'\". The action has been blocked.")
+FRUEHER = ("Refused to load the script '{0}/three.min.js' because it violates the following Content Security Policy "
+           "directive: \"script-src 'unsafe-inline' 'unsafe-eval' blob:\".")
+
+
+class WieDieSpielhalle(unittest.TestCase):
+    """Ablauf L-186: the play test is what the Spielhalle is — one file, its CSP, nothing loaded after"""
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+        (self.d / "voxels-keller.json").write_text('{"n": 3}')   # beside the page here, never in the Spielhalle
+        (self.d / "spieltest.json").write_text(json.dumps({"schritte": [{"pruefe": "window.voxel === 3", "satz": "Der Keller ist da"}]}))
+        self.seen = {}
+
+    def browser(self, also=()):
+        """a browser that loads the page and, as the page would, the paths in also; it says what Chromium says"""
+        def look(mode, args, timeout, extra=None):
+            import urllib.request
+            with urllib.request.urlopen(args["url"]) as r:
+                self.seen = {"csp": r.headers["Content-Security-Policy"], "body": r.read().decode()}
+            origin = args["url"].rsplit("/", 1)[0]
+            for p in also:
+                try:
+                    urllib.request.urlopen(f"{origin}/{p}")
+                    self.seen[p] = 200
+                except urllib.error.HTTPError as e:
+                    self.seen[p] = e.code
+            return {**CLEAN, "url": args["url"], "finalUrl": args["url"], "title": "Keller",
+                    "console": [VERWEIGERT.format(origin), FRUEHER.format(origin)] if also else [], "punkte": [{"satz": "x", "ok": not also, "grund": ""}]}
+        return look
+
+    def spieltest(self, page, also=()):
+        (self.d / "index.html").write_text(page)
+        with mock.patch.object(la, "browser", side_effect=self.browser(also)), mock.patch("sys.stdout") as out:
+            code = la.cmd_spieltest(mock.Mock(ordner=str(self.d), html="", out=str(self.d / "b.png")))
+        return code, "".join(c.args[0] for c in out.write.call_args_list)
+
+    def test_a_page_that_fetches_a_sibling_is_red_and_says_why(self):
+        code, out = self.spieltest(FETCHT, also=["voxels-keller.json", "musik.ogg"])
+        self.assertEqual(code, la.FAILED, out)
+        self.assertEqual((self.seen["voxels-keller.json"], self.seen["musik.ogg"]), (404, 404), "only the one file is served")
+        self.assertIn("FAIL Die Seite lädt voxels-keller.json nach; in der Spielhalle gibt es nur diese eine Datei und kein "
+                      "Nachladen. Bette es in die Seite ein.", out)
+        self.assertIn("FAIL Die Seite lädt musik.ogg nach", out, "a path the server was asked for is listed too")
+        self.assertIn("FAIL Die Seite lädt three.min.js nach", out, "a script the CSP refused, in an older browser's words")
+        self.assertEqual(out.count("lädt voxels-keller.json"), 1, "one sentence per path, also when the console and the server both saw it")
+
+    def test_the_same_page_with_its_data_inline_is_green(self):
+        code, out = self.spieltest(INLINE)
+        self.assertEqual(code, la.DONE, out)
+        self.assertNotIn("nach;", out)
+
+    def test_the_page_is_served_as_the_spielhalle_serves_it(self):
+        self.spieltest(INLINE)
+        self.assertEqual(self.seen["csp"], la.SPIELHALLE_CSP)
+        for teil in ("sandbox allow-scripts", "default-src 'none'", "connect-src 'none'"):
+            self.assertIn(teil, la.SPIELHALLE_CSP)
+        self.assertNotIn("allow-same-origin", la.SPIELHALLE_CSP)
+        self.assertTrue(self.seen["body"].startswith("<!doctype html><html><head>" + la.SPIELHALLE_SHIM + "<title>Keller"),
+                        "the Spielhalle's shim right after <head>, before the game's first script")
+        self.assertEqual(la.mit_shim("<p>x"), la.SPIELHALLE_SHIM + "<p>x")
+        self.assertEqual(la.mit_shim("<!DOCTYPE html><p>"), "<!DOCTYPE html>" + la.SPIELHALLE_SHIM + "<p>")
+
+    def test_ship_s_preview_of_a_site_still_serves_its_folder(self):
+        (self.d / "index.html").write_text(FETCHT)
+        with mock.patch.object(la, "browser", side_effect=self.browser(["voxels-keller.json"])):
+            la.preview(self.d, str(self.d / "v.png"))
+        self.assertEqual(self.seen["voxels-keller.json"], 200, "a site is its folder: Caddy serves every file of it")
+        self.assertIsNone(self.seen["csp"])
+
+    def test_ablegen_plays_this_same_test(self):
+        src = (HERE / "werkstattctl.py").read_text()
+        i = src.index("def spiel(")
+        self.assertIn('["laib-app", "spieltest", ordner', src[i:i + 2000], "ablegen runs laib-app spieltest, so it is as strict")
+        self.assertIn("spielhalle=True", APP.read_text()[APP.read_text().index("def cmd_spieltest"):][:900])
+
+
 class _Quiet(SimpleHTTPRequestHandler):
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".html": "text/html; charset=utf-8"}
 
@@ -349,6 +435,32 @@ class Real(unittest.TestCase):
             srv.server_close()
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn("ok   Spieltest: Ein Tipp zählt eins", p.stdout)
+
+    def halle(self, page):
+        (self.d / "index.html").write_text(page)
+        (self.d / "voxels-keller.json").write_text('{"n": 3}')
+        (self.d / "spieltest.json").write_text(json.dumps({"schritte": [{"pruefe": "window.voxel === 3", "satz": "Der Keller ist da"}]}))
+        return self.spiel()
+
+    def test_a_game_that_fetches_its_data_is_red_as_in_the_spielhalle(self):
+        p = self.halle(FETCHT)
+        self.assertEqual(p.returncode, la.FAILED, p.stdout + p.stderr)
+        self.assertIn("FAIL Die Seite lädt voxels-keller.json nach; in der Spielhalle gibt es nur diese eine Datei", p.stdout)
+        p = self.halle("<!doctype html><title>Keller</title><script src=three.min.js></script><img src=stein.png>"
+                       "<script src=https://unpkg.com/three></script>")
+        self.assertEqual(p.returncode, la.FAILED, p.stdout + p.stderr)
+        for pfad in ("three.min.js", "stein.png", "https://unpkg.com/three"):
+            self.assertIn(f"FAIL Die Seite lädt {pfad} nach", p.stdout)
+
+    def test_its_data_inline_or_a_big_inline_library_is_green(self):
+        p = self.halle(INLINE)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        lib = "export const n = 3;\n" + "".join(f"export function f{i}(x) {{ return x * {i} + {i % 7}; }}\n" for i in range(20000))
+        p = self.halle("<!doctype html><html><head><title>Keller</title><script type=module>" + lib.replace("export ", "") +
+                       "window.voxel = n; localStorage.setItem('rekord', '3');</script></head><body></body></html>")
+        self.assertGreater(len(lib), 500_000)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("Spieltest gespielt: 1 von 1", p.stdout)
 
     def test_the_login_as_pruefer(self):
         srv = ThreadingHTTPServer(("127.0.0.1", 0), Authelia)
