@@ -1,7 +1,7 @@
 name: werkstatt-e2e
-# This commit's Werkstatt image, run for real on the runner: pi against a fake
-# lease and model proxy (#261), and a small app from the scaffold to its
-# route behind Caddy and Authelia (#262). Only when the Werkstatt changes:
+# This commit's Werkstatt image, run for real on the runner: a small app
+# from the scaffold to its route behind Caddy and Authelia (#262). (The job
+# `model`, pi against a fake lease, went with pi, ADR 0038 §3.) Only when the Werkstatt changes:
 # the image build costs minutes.
 on:
   push:
@@ -40,15 +40,6 @@ jobs:
           else echo run=true >>"$GITHUB_OUTPUT"; exit 0; fi
           files=$(git diff --name-only "$base" HEAD)
           if grep -Eq '^(werkstatt/|templates/(werkstatt|caddy|auth)/|scripts/werkstatt-[^/]*\.sh$|\.github/workflows/werkstatt-e2e\.yml$)' <<<"$files"; then echo run=true >>"$GITHUB_OUTPUT"; else echo "nothing of the Werkstatt changed: skipped"; echo run=false >>"$GITHUB_OUTPUT"; fi
-  model:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: podman --version
-      - run: scripts/werkstatt-model.sh
   app:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}

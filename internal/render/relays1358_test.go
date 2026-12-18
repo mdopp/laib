@@ -68,7 +68,7 @@ func TestTheRelaysLeftLaibForTheirClients(t *testing.T) {
 			t.Errorf("%s, a Laib program, holds a key of the Bote or Homes:\n%s", unit, text)
 		}
 	}
-	for _, unit := range []string{"quadlet/werkstatt/werkstatt-autoloop.container", "quadlet/werkstatt/werkstatt-claudelane.container"} {
+	for _, unit := range []string{"quadlet/werkstatt/werkstatt-claudelane.container"} {
 		if strings.Contains(out[unit], "WERKSTATT_MESSEN") || strings.Contains(out[unit], "WERKSTATT_AUTOMAT") {
 			t.Errorf("%s holds the dev container's keys", unit)
 		}

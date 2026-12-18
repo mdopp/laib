@@ -197,7 +197,7 @@ schichtregeln:
       - eigene Anmeldung oder Authelia; öffentlich nur per Karte
       - "als Plugin in Homes nur über den Vertrag: Name, Symbol, Link, Karte, Aufgaben"
       - keine Familiendaten ohne Dienstkonto beim Baustein
-  - titel: Agenten (Claude, Operator, pi)
+  - titel: Agenten (Claude, Operator, die Arbeiter am Auftragsbrett)
     punkte:
       - schlagen vor, wenden nur im Rahmen ihrer Stufe an
       - "private Dienste: Einblick-Karte, eine Stunde, je Dienst"

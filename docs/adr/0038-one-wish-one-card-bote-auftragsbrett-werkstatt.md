@@ -115,6 +115,23 @@ Bote's plugin or its config), not a sentence in the SOUL (owner confirmed
 - **pi is retired** once a Hermes worker on the box passes the same two
   trial tasks of 2026-12-04 at least as well. Until then pi and the
   autoloop stay as they are.
+  *Amendment 2026-12-05:* the removal is prepared as draft PR #1383:
+  the image's pi, pi-web-ui and their wrapper
+  and extension, the autoloop and its unit, `pi.<domain>`, and the
+  template's pi secrets. It merges only after the trial: a worker of the
+  lane `qwen` passes the wake-count question and the „Okay Nabu“ Homes
+  change at least as well as pi did on 2026-12-04. The trial has not run
+  yet (the board on the box worked only from #1375). The kernel's hand
+  `pi` goes in a follow-up.
+  *Amendment 2026-12-18:* the owner: „Eigentlich sollte pi doch schon weg
+  sein.“ His word replaces the trial, which never ran as a pair of cards;
+  the lanes `qwen` and Claude have worked the board since, and `werkstatt
+  modelltest` measures the box's models agentically as cards. The removal
+  #1383 prepared lands in the PR that names this amendment, rebased on the
+  Werkstatt of today; pi.<domain> goes with the next Laib release, the
+  image's pi with the next Werkstatt image. The kernel's hand `pi`
+  (`DefaultPolicy`, the box's `policy.yml`) still goes in a follow-up: a
+  change of the box's policy is the owner's card.
 - **Every worker** works until the acceptance criteria are green (goal
   mode), always ends with a sentence — done, failed with the reason, or a
   question — never touches the family's data (ADR 0032: the board holds
@@ -637,7 +654,7 @@ folder (the board, the status folder, the proxy's socket) dev may too.
   for the hand `homes`, no line in the kernel or laib-haushalt;
   templates/homes/tests/test_brett.py fails if a verb `auftrag` comes
   back.
-- pi's ticket loop (`pi:ready`, `needs-claude`) is replaced by cards once
+- pi's ticket loop (`pi:ready`, `needs-claude`) is replaced by cards (done 2026-12-18, §3) once
   §3's trial is passed; until then both run, and a GitHub ticket stays the
   place for work on the repos themselves.
 

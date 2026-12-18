@@ -67,7 +67,7 @@ building a kernel under 15k lines beside it. One user, one migration
 13. Proposals and approvals: a proposal is a branch; tiers from `policy.yml`.
 14. Agent surface: MCP generated from the CLI, one token per hand with TTL.
 15. Box page: three pages, Status, Inbox, Journal, served by `laib serve`.
-16. Werkstatt: one template with repos, pi, Claude Code, the autoloop, `dev.<domain>`, SSH.
+16. Werkstatt: one template with repos, Claude Code, the Auftragsbrett's lanes (ADR 0038), `dev.<domain>`, SSH.
 17. `laib context`: the starter bundle for an agent session.
 18. `laib init`: first setup as a dialogue; USB install stays a script.
 19. An unmanaged unit on the box is drift: ignore it or bring it back as a template (ADR 0008; `laib adopt` went with #798).
@@ -118,7 +118,7 @@ Where a line here and the list above disagree, this one holds.
 **The interface is the chat.** The owner, 2026-10-19 (#441): "Das Interface
 ist jetzt der Chat, das heißt aber nicht, dass die Daten deshalb falsch sein
 dürfen." What ServiceBay showed on web pages comes back as verbs and MCP
-tools the chat's hands call (pi, Claude, later the Bote), each with its tier,
+tools the chat's hands call (Claude, the Bote), each with its tier,
 not as pages. **The rule:** a chat answer about the box comes from a Laib
 tool that reads the rendered or running state, never from templates or the
 model's guess; where no such tool exists, the hand says so instead of
@@ -141,7 +141,7 @@ reconstructing. Which hand may call what is the owner's call (#392).
 **Dropped on purpose:**
 
 - **Web pages for the above** (a network page, start/stop buttons, a log viewer, a backup page). Entscheidung: mdopp, 2026-10-19 — the interface is the chat.
-- **Web terminal.** Entscheidung: mdopp, 2026-10-19 — pi in the browser and Claude's Remote Control cover it; a host shell stays out (ADR 0012).
+- **Web terminal.** Entscheidung: mdopp, 2026-10-19 — Claude's Remote Control covers it (pi in the browser did too until pi's retirement, ADR 0038 §3); a host shell stays out (ADR 0012).
 - **Health history graphs.** Entscheidung: mdopp, 2026-10-19 — the journal has the history.
 - **Settings, registry browser and setup pages.** Entscheidung: mdopp, 2026-10-19 — the state repo and the agents are the interface.
 - **Learning proposals** (`propose_learning`). Entscheidung: mdopp, 2026-10-19 — replaced by pull requests to the Werkstatt guide's skills (#394).
@@ -222,7 +222,7 @@ the same card both times and never chooses the agent; a router does:
 
 | Ticket | First hand | Escalation |
 |---|---|---|
-| Small, clear, one repo | pi with the local model, one attempt | failure or label `needs-claude` |
+| Small, clear, one repo | the Auftragsbrett's lane `qwen` on the box's model (ADR 0038) | the worker blocks or gives up: the Claude lane |
 | New template, migration, cross-service root cause | Claude directly | human |
 | Anything with destroy, reboot, secrets | nobody without a card | human |
 
@@ -349,7 +349,7 @@ Werkstatt an." That is `laib wish` (#56): a ticket in `box.yml intake.repo`
 with the `wunsch` label. The ticket carries the upstream link and the wish in the
 user's words. In the Werkstatt:
 
-1. The router picks the hand: pi for an upstream compose file that maps
+1. The router picks the lane: the Auftragsbrett's `qwen` for an upstream compose file that maps
    one-to-one onto Quadlet (`podlet` turns compose into `.container`
    files), Claude for anything with OIDC, migrations or several containers.
 2. The agent writes the folder (units, `laib.yml` with routes, secrets,
