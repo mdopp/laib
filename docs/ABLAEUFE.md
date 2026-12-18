@@ -915,6 +915,7 @@ Und diese Nachrichten gehen nur an den Owner; heißt ein Mensch `pruefer` und is
 Wenn der Owner sagt „Bau mir ein Spiel …“,
 Dann baut die Werkstatt es mit seinem eigenen Spieltest, sieht es an und stellt es mit `werkstatt spiel ablegen` in die Spielhalle, in den Bereich „Gewünscht“, mit seinem Wunsch als Satz darunter.
 Und ist der Spieltest rot oder fehlt er, kommt nichts in die Spielhalle; ein Arbeiter legt es über die Werkstatt ab, die die Seite dabei nicht ausführt.
+Und der Spieltest zeigt das Spiel so, wie die Spielhalle es zeigt: nur diese eine Datei, ohne Netz; lädt die Seite etwas nach (Daten, ein Bild, eine Bibliothek), ist er rot mit dem Satz „Die Seite lädt <pfad> nach; in der Spielhalle gibt es nur diese eine Datei und kein Nachladen. Bette es in die Seite ein.“
 Und sie misst es danach dort, wo es läuft, angemeldet als Prüfkonto, und sagt ihm in einem Satz, wo er es findet.
 
 ### L-156 Was ein Arbeiter kann, tut er selbst, und die Werkstatt merkt, wenn er es nicht mehr kann

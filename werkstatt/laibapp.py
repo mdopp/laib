@@ -47,8 +47,10 @@ runs commands instead of re-deriving them from prose.
       page's play test played after the load (below); --rahmen: the frame
       the game runs in (the Spielhalle's player: #spiel)
   laib-app spieltest <ordner> [--html F] [--out FILE]
-      a page's own play test (laib#1577): its folder served here on loopback,
-      F (index.html) loaded on a phone, then <ordner>/spieltest.json played:
+      a page's own play test (laib#1577): F (index.html) alone served here on
+      loopback as the Spielhalle serves a game (its CSP: no request leaves the
+      page; every other path 404, a page that loads one is red), loaded on a
+      phone, then <ordner>/spieltest.json played:
       {"schritte": [{"tippe": "#start"}, {"druecke": "ArrowLeft", "mal": 3},
       {"halte": "ArrowUp", "ms": 400}, {"warte": 500}, {"pruefe": "<JS, truthy
       in the page>", "satz": "…", "bis": 3000}, {"ereignis": "<a [spiel]
@@ -551,9 +553,92 @@ def spieltest_lesen(path: Path) -> dict | None:
     return {"schritte": schritte}
 
 
-def preview(folder: Path, out: str, html: str = "", spiel: dict | None = None) -> tuple[int, list[str], str]:
+# A game as the Spielhalle serves it (owner 2026-12-18: „unfair — die Spielhalle sollte das können, oder die
+# Einschränkung sollte der Werkstatt bekannt sein“). Copied from mdopp/laib-apps apps/spielhalle/seiten.go, its
+# spielCSP and shim (at d505f8b, 2026-12-14): it stores the one HTML and serves it under that header, with the shim
+# before the first script. No test sees across the two repos: a change there is copied here, by hand.
+SPIELHALLE_CSP = ("sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; "
+                  "style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; worker-src blob:; "
+                  "connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
+SPIELHALLE_SHIM = r"""<script>(function(){var of=window.fetch,n=0,w={},sp={},K=function(){return Object.keys(sp)};
+try{sp=JSON.parse(decodeURIComponent(location.hash.slice(1))||'{}')||{}}catch(e){}
+function sv(){parent.postMessage({spielhalle:1,speicher:JSON.stringify(sp)},'*')}
+var ls={getItem:function(k){return K().indexOf(String(k))<0?null:sp[k]},setItem:function(k,v){sp[String(k)]=String(v);sv()},
+removeItem:function(k){delete sp[k];sv()},clear:function(){sp={};sv()},key:function(i){return K()[i]||null}};
+Object.defineProperty(ls,'length',{get:function(){return K().length}});
+try{Object.defineProperty(window,'localStorage',{value:ls,configurable:true})}catch(e){}
+addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||d.spielhalle!==1||!w[d.nr])return;var p=w[d.nr];delete w[d.nr];p(d);});
+window.fetch=function(u,o){var s=String(u&&u.url||u).split(/[?#]/)[0];if(!/(^|\/)agent$/.test(s))return of.apply(this,arguments);o=o||{};
+return new Promise(function(res,rej){var nr=++n,sig=o.signal;if(sig&&sig.aborted)return rej(new DOMException('Abgebrochen','AbortError'));
+if(sig)sig.addEventListener('abort',function(){if(w[nr]){delete w[nr];rej(new DOMException('Abgebrochen','AbortError'));}});
+w[nr]=function(d){if(d.fehler)rej(new TypeError(d.fehler));else res(new Response(d.body,{status:d.status,headers:{'Content-Type':'application/json'}}));};
+parent.postMessage({spielhalle:1,nr:nr,body:typeof o.body==='string'?o.body:''},'*');});};})();</script>"""
+NACHLADEN = ("Die Seite lädt {} nach; in der Spielhalle gibt es nur diese eine Datei und kein Nachladen. "
+             "Bette es in die Seite ein.")
+# Chromium's console line for a load the CSP refused: „Connecting to '<url>' violates …“, „Fetch API cannot load <url>.
+# Refused …“, older „Refused to load the script '<url>' because it violates …“
+CSP_VERWEIGERT = re.compile(r"'([^']+)' (?:because it )?violates the following Content Security Policy|cannot load (\S+?)\. Refused")
+
+
+def mit_shim(html: str) -> str:
+    """the shim before the game's first script, as the Spielhalle's mitShim: after <head>, else <html>, else the doctype"""
+    for muster in (r"(?i)<head(\s[^>]*)?>", r"(?i)<html(\s[^>]*)?>", r"(?i)<!doctype[^>]*>"):
+        m = re.search(muster, html)
+        if m:
+            return html[:m.end()] + SPIELHALLE_SHIM + html[m.end():]
+    return SPIELHALLE_SHIM + html
+
+
+def halle(page: Path, name: str):
+    """(handler, the paths asked for): only this page, under the Spielhalle's header; every other path 404, listed"""
+    from http.server import BaseHTTPRequestHandler
+    body, fremd = mit_shim(page.read_text(encoding="utf-8", errors="replace")).encode(), []
+
+    class Halle(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def antwort(self):
+            pfad = urllib.parse.urlsplit(self.path).path
+            if self.command == "GET" and pfad in ("/", "/" + name):
+                inhalt = body
+                self.send_response(200)
+                self.send_header("Content-Security-Policy", SPIELHALLE_CSP)
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+            else:
+                if pfad != "/favicon.ico":   # the browser's own, not the page's
+                    fremd.append(urllib.parse.unquote(pfad.lstrip("/")))
+                inhalt = "Dieses Spiel gibt es hier nicht (mehr).".encode()
+                self.send_response(404)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(inhalt)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(inhalt)
+
+        do_GET = do_POST = do_HEAD = do_PUT = do_PATCH = do_DELETE = antwort
+
+    return Halle, fremd
+
+
+def nachgeladen(got: dict, origin: str, name: str, fremd: list[str]) -> list[str]:
+    """what the page tried to load besides itself: refused by the CSP (the console), failed, or asked of the server"""
+    urls = [m.group(1) or m.group(2) for t in (got.get("console") or []) + (got.get("pageErrors") or [])
+            for m in CSP_VERWEIGERT.finditer(t)]
+    urls += [f.split(" ", 1)[1] for f in got.get("failed") or [] if " " in f]
+    out = []
+    for u in urls + fremd:
+        p = urllib.parse.unquote(urllib.parse.urlsplit(u).path.lstrip("/")) if u.startswith(origin) else u
+        if p not in ("", name, "favicon.ico") and not p.startswith(("data:", "blob:")) and p not in out:
+            out.append(p)
+    return out
+
+
+def preview(folder: Path, out: str, html: str = "", spiel: dict | None = None,
+            spielhalle: bool = False) -> tuple[int, list[str], str]:
     """the site's files served here on loopback, looked at on a phone, its play test played when it has one:
-    (exit, lines, the card's sentence)"""
+    (exit, lines, the card's sentence). spielhalle: only the one page, as the Spielhalle serves a game"""
     import functools, threading
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -564,16 +649,25 @@ def preview(folder: Path, out: str, html: str = "", spiel: dict | None = None) -
         def log_message(self, *a):
             pass
 
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Stumm, directory=str(folder)))
+    fremd: list[str] = []
+    if spielhalle:
+        handler, fremd = halle(folder / (html or "index.html"), html or "index.html")
+    else:
+        handler = functools.partial(Stumm, directory=str(folder))
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    origin = f"http://127.0.0.1:{srv.server_address[1]}"
     try:
         w, h = VIEWPORTS["phone"]
-        got = browser("look", {"url": f"http://127.0.0.1:{srv.server_address[1]}/{html}", "width": w, "height": h, "mobile": True,
+        got = browser("look", {"url": f"{origin}/{html}", "width": w, "height": h, "mobile": True,
                                "out": os.path.abspath(out), "full": False, "timeout": 30000, "resolve": "",
                                **({"spieltest": spiel} if spiel else {})}, 180 if spiel else 90)
     finally:
         srv.shutdown()
+        srv.server_close()
     code, lines = verdict(got)
+    for p in nachgeladen(got, origin, html or "index.html", fremd) if spielhalle and got.get("ok") else []:
+        code, lines = FAILED, lines + ["FAIL " + NACHLADEN.format(p)]
     if code == DONE and not (got.get("title") or "").strip():
         code, lines = FAILED, lines + ["FAIL the page has no title"]
     said = f"Vorschau auf dem Telefon (412×915) angesehen: Titel „{got.get('title')}“, keine Skriptfehler, Bild {os.path.abspath(out)}"
@@ -594,7 +688,7 @@ def cmd_spieltest(a) -> int:
         return die(str(e), FAILED)
     if spiel is None:
         return die(f"no {SPIELTEST} in {folder}: write the page's play test first (laib-app --help, guide/apps.md „Spieltest“)", UNMEASURED)
-    code, lines, said = preview(folder, a.out or f"spieltest-{folder.resolve().name}.png", html, spiel)
+    code, lines, said = preview(folder, a.out or f"spieltest-{folder.resolve().name}.png", html, spiel, spielhalle=True)
     print("\n".join(lines))
     if code == DONE:
         print(said)

@@ -355,16 +355,37 @@ card: the Spielhalle plays every game in a sandbox without network.
    question only on a real choice (who plays: a child, everyone; touch or
    keys).
 2. **Build** one HTML file in the card's folder (`<folder>/index.html`,
-   at most 2 MiB, everything inline: no request leaves the sandbox), on a
-   phone first: touch, the screen's width. It logs its events
-   (`console.debug('[spiel]', …)`).
+   at most 2 MiB), on a phone first: touch, the screen's width. It logs its
+   events (`console.debug('[spiel]', …)`).
+   **One file, everything inside.** The Spielhalle stores only this one
+   HTML; there is no second file beside it and no network. A library
+   (three.js, a physics engine) goes into an inline `<script>` or `<script
+   type=module>`, its code pasted in, never `src=` or `import … from` a
+   file or a CDN; data (a level, voxels, words) goes into the page as a JS
+   object or a `<script type=application/json>`; a picture or a sound as a
+   `data:` URL or drawn by the script. No `fetch`, no `XMLHttpRequest`, no
+   `<img src=bild.png>`, no `<link>` to a stylesheet, no second page. The
+   Spielhalle serves the game under this CSP:
+   `sandbox allow-scripts allow-pointer-lock; default-src 'none';
+   script-src 'unsafe-inline' 'unsafe-eval' blob:; style-src
+   'unsafe-inline'; img-src data: blob:; font-src data:; media-src data:
+   blob:; worker-src blob:; connect-src 'none'; frame-ancestors 'self';
+   base-uri 'none'; form-action 'none'` — a sandbox without its own origin,
+   so `localStorage` is the Spielhalle's copy (it works) and IndexedDB,
+   `sessionStorage` and cookies do not.
 3. **Its own play test**, `spieltest.json` beside it (above): the start, a
    move, a point, the end. `laib-app spieltest <folder>` until it is green.
+   It serves exactly what the Spielhalle serves: only this one file, under
+   that CSP, with the Spielhalle's script in front (laibapp.py's
+   `SPIELHALLE_CSP` and `SPIELHALLE_SHIM`, copied from laib-apps'
+   `apps/spielhalle/seiten.go`); every other path is 404. A page that loads
+   anything is red with „Die Seite lädt <pfad> nach; in der Spielhalle gibt
+   es nur diese eine Datei und kein Nachladen. Bette es in die Seite ein.“
 4. **Look** at the picture `laib-app spieltest` wrote, the first screen as
    a child sees it.
 5. **Into the Spielhalle:** `werkstatt spiel ablegen <folder> --titel
    "<Name>" --wunsch "<his sentence>" --modell "<who built it>"`. It plays
-   the test once more and sends nothing on red; it prints the game's
+   the same `laib-app spieltest` once more and sends nothing on red; it prints the game's
    address. The same title again replaces the game.
 6. **Measured where it lives:** `laib-app look
    https://apps.<domain>/spielhalle/spiel/<key>/ --phone --login --rahmen
