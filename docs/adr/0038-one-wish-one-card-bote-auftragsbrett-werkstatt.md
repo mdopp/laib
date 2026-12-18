@@ -127,7 +127,7 @@ Bote's plugin or its config), not a sentence in the SOUL (owner confirmed
   sein.“ His word replaces the trial, which never ran as a pair of cards;
   the lanes `qwen` and Claude have worked the board since, and `werkstatt
   modelltest` measures the box's models agentically as cards. The removal
-  #1383 prepared lands in the PR that names this amendment, rebased on the
+  #1383 prepared lands in #1620, rebased on the
   Werkstatt of today; pi.<domain> goes with the next Laib release, the
   image's pi with the next Werkstatt image. The kernel's hand `pi`
   (`DefaultPolicy`, the box's `policy.yml`) still goes in a follow-up: a
