@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.85.1](https://github.com/mdopp/laib/compare/v2.85.0...v2.85.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **werkstatt:** laib-app look reaches a page on a path (apps.&lt;domain&gt;/&lt;name&gt;/) ([#1614](https://github.com/mdopp/laib/issues/1614)) ([0a42e3a](https://github.com/mdopp/laib/commit/0a42e3ae9dd270bae9011aa00d4e9165a1770863))
+* **werkstatt:** laib-app spieltest serves a game as the Spielhalle does ([#1619](https://github.com/mdopp/laib/issues/1619)) ([f97e723](https://github.com/mdopp/laib/commit/f97e723b6d3df65bf2ea947f70256ce7c4081b65))
+
 ## [2.85.0](https://github.com/mdopp/laib/compare/v2.84.0...v2.85.0) (2026-12-16)
 
 
