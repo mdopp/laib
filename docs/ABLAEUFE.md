@@ -203,6 +203,16 @@ Dann sagt die Karte vorher, welche Geräte es sind und dass er das neue dort ein
 Und nach der Erneuerung steht eine Box-Aufgabe „Neues Passwort … in den Geräten eintragen“ offen (eine schon offene für denselben Dienst bleibt die eine); bis er sie abhakt, zeigt die Box den Hinweis, dass Geräte das alte kennen, nur als zurückgestellt.
 Und hakt er sie ab, ist der Hinweis weg.
 
+### L-199 Ein Dienst, der geht, nimmt seine Schlüssel mit
+Wenn der Owner eine Karte „<Dienst> wird von der Box entfernt“ freigibt (oder an der Box `laib remove` tippt),
+Dann löscht die Box die Schlüssel, die nur dieser Dienst hatte; einer, den ein anderer Dienst oder die Box selbst noch liest, bleibt.
+Und nimmt er die Karte mit „Zurücknehmen“ zurück, bringt die Box die alten Werte mit, und der Dienst findet seine Daten wieder.
+
+### L-200 Ein Schlüssel, den niemand mehr braucht, kommt weg
+Wenn ein Schlüssel eines längst entfernten Dienstes noch in der Box liegt (sein Wert verdeckt sonst ein Wort in jedem Protokoll),
+Dann schlägt die Werkstatt eine Karte vor (`laib propose --weg ABSTIMMUNG_EINLADUNG`): „Der alte Schlüssel … wird gelöscht; kein Dienst der Box braucht ihn mehr“; nur ein Mensch gibt sie frei, oder er tippt an der Box `laib secret weg <NAME>`.
+Und einen Schlüssel, den noch ein Dienst oder die Box selbst liest, oder einen, den nie ein Dienst hatte (seinen eigenen, einen der Box), löscht sie nicht: Laib sagt auf Deutsch, warum.
+
 ## Aufgaben
 
 ### L-19 Jede sieht nur ihre Aufgaben

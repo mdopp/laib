@@ -108,31 +108,34 @@ func TestARotationCardSaysWhatRestartsAndWhatDevicesNeed(t *testing.T) {
 
 func TestRotateStandsAlone(t *testing.T) {
 	st := rotateState1548()
-	words, facts, err := rotating(st, "", true, &proposal.Edit{Patch: "x"}, &proposal.Anchor{}, []string{"grund"})
+	words, facts, err := rotating(st, "", "", true, &proposal.Edit{Patch: "x"}, &proposal.Anchor{}, []string{"grund"})
 	if err != nil || facts != nil || !slices.Equal(words, []string{"grund"}) {
 		t.Errorf("no --rotate changes nothing: %v %v %v", words, facts, err)
 	}
 	for name, e := range map[string]proposal.Edit{
 		"set": {Set: map[string]string{"k": "v"}}, "add": {Add: &proposal.AddService{}}, "grant": {Grant: []proposal.Grant{{}}}, "path": {At: map[string]*yaml.Node{}},
 	} {
-		if _, _, err := rotating(st, "MQTT_PASSWORD", false, &e, &proposal.Anchor{}, nil); err == nil {
+		if _, _, err := rotating(st, "MQTT_PASSWORD", "", false, &e, &proposal.Anchor{}, nil); err == nil {
 			t.Errorf("--rotate with %s", name)
 		}
 	}
-	if _, _, err := rotating(st, "MQTT_PASSWORD", true, &proposal.Edit{}, &proposal.Anchor{}, nil); err == nil {
+	if _, _, err := rotating(st, "MQTT_PASSWORD", "", true, &proposal.Edit{}, &proposal.Anchor{}, nil); err == nil {
 		t.Error("--rotate with --patch")
+	}
+	if _, _, err := rotating(st, "MQTT_PASSWORD", "GONE", false, &proposal.Edit{}, &proposal.Anchor{}, nil); err == nil {
+		t.Error("--rotate with --weg")
 	}
 	var edit proposal.Edit
 	var anchor proposal.Anchor
-	words, facts, err = rotating(st, "MQTT_PASSWORD", false, &edit, &anchor, nil)
+	words, facts, err = rotating(st, "MQTT_PASSWORD", "", false, &edit, &anchor, nil)
 	if err != nil || len(words) != 1 || words[0] != anchor.Does || anchor.Does == "" || anchor.Undo == "" || edit.Patch == "" || len(facts) != 2 {
 		t.Errorf("without words the card's own: %v %v %+v %v", words, facts, anchor, err)
 	}
-	words, _, _ = rotating(st, "MQTT_PASSWORD", false, &proposal.Edit{}, &proposal.Anchor{}, []string{"Vom", "Umzug"})
+	words, _, _ = rotating(st, "MQTT_PASSWORD", "", false, &proposal.Edit{}, &proposal.Anchor{}, []string{"Vom", "Umzug"})
 	if !slices.Equal(words, []string{"Vom", "Umzug"}) {
 		t.Errorf("the proposer's words stay: %v", words)
 	}
-	if words, _, err := rotating(st, "NOPE", false, &proposal.Edit{}, &proposal.Anchor{}, nil); err == nil || len(words) != 0 {
+	if words, _, err := rotating(st, "NOPE", "", false, &proposal.Edit{}, &proposal.Anchor{}, nil); err == nil || len(words) != 0 {
 		t.Errorf("a refused one has no words: %v %v", words, err)
 	}
 }

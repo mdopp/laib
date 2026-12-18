@@ -11,6 +11,7 @@ import (
 	"github.com/mdopp/laib/internal/apply"
 	"github.com/mdopp/laib/internal/cli"
 	"github.com/mdopp/laib/internal/envelope"
+	"github.com/mdopp/laib/internal/inbox"
 	"github.com/mdopp/laib/internal/state"
 	"github.com/mdopp/laib/internal/sysd"
 )
@@ -63,6 +64,9 @@ func cmdRemove(ctx context.Context, env *cliEnv, args []string) int {
 	st2, err := cli.LoadState(env)
 	if err != nil {
 		return env.Fail(fmt.Errorf("state without %s does not load: %w (git checkout -- services/%s restores it)", name, err, name))
+	}
+	if err := inbox.DropGone(ctx, env, st, "remove "+name); err != nil { // owner 2026-12-18: its secrets go with it
+		return env.Fail(err)
 	}
 	code = apply.ApplyHeld(ctx, env, st2, "", "remove "+name)
 	if len(kept) > 0 {
