@@ -29,7 +29,7 @@ class Routinen(unittest.TestCase):
         self.assertIn("COPY werkstatt-routinen /usr/local/bin/werkstatt-routinen", (HERE / "Containerfile").read_text())
         sites = [(str(f.relative_to(ROOT)), '"$ROOT/werkstatt" >/dev/null') for f in sorted((ROOT / "scripts").glob("*.sh"))
                  if re.search(r'podman build [^\n]*"\$ROOT/werkstatt"', f.read_text())]
-        self.assertGreaterEqual(len(sites), 3, sites)
+        self.assertGreaterEqual(len(sites), 2, sites)   # boot-werkstatt.sh, werkstatt-app.sh (werkstatt-model.sh went with pi, ADR 0038 §3)
         for f, image in sites + [(".github/workflows/werkstatt-image.yml", "file: werkstatt/Containerfile")]:
             text = (ROOT / f).read_text()
             self.assertIn("-o werkstatt/werkstatt-routinen ./werkstatt/routinen", text, f)
