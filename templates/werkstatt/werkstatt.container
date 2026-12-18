@@ -1,11 +1,9 @@
 [Unit]
-Description=Werkstatt — the one place where agents build (Claude Code, pi, repos)
+Description=Werkstatt — the one place where agents build (Claude Code, Hermes, repos)
 
 [Container]
 Image=${IMAGE}
 PublishPort=${SSH_PORT}:22
-# pi in the browser (#384): the host's loopback only, Caddy and Authelia in front
-PublishPort=127.0.0.1:8791:8791
 # the sessions' door for the Bote (laib#1421, werkstatt-sitzungen dienen) beyond loopback so the bote pod
 # reaches it over host.containers.internal; lan: false keeps the LAN out, and only
 # WERKSTATT_SITZUNGEN_TOKEN gets an answer
@@ -42,7 +40,7 @@ Environment=LAIB_ARBEITER_TOKEN=${ARBEITER_TOKEN}
 Environment=WERKSTATT_ARBEITER_GIT_TOKEN=${GIT_TOKEN}
 # werkstatt messen and werkstatt automat (laib#1359, #1358): Homes' /intern/messen and the Bote's Automat
 # as this container reaches them, each with its own bearer; never through Laib. Empty without Homes or
-# the Bote, and then the command says so. This container's only: not the autoloop's, not the lane's
+# the Bote, and then the command says so. This container's only: not the lane's
 Environment=WERKSTATT_MESSEN_URL=${MESSEN_URL}
 Environment=WERKSTATT_MESSEN_TOKEN=${MESSEN_TOKEN}
 Environment=WERKSTATT_AUTOMAT_URL=${AUTOMAT_URL}
@@ -62,9 +60,6 @@ Environment=WERKSTATT_NOTIFY_URL=${NOTIFY_URL}
 Environment=WERKSTATT_NOTIFY_TOKEN=${NOTIFY_TOKEN}
 Environment=WERKSTATT_NOTIFY_PERSON=${NOTIFY_PERSON}
 Environment=WERKSTATT_HOMES_URL=${HOMES_URL}
-# the web pi (#384): its hand and the name it answers to
-Environment=LAIB_PI_TOKEN=${LAIB_PI_TOKEN}
-Environment=WERKSTATT_DOMAIN=${DOMAIN}
 # the sessions' permission mode (#898): default asks, bypass does not
 Environment=WERKSTATT_PERMISSION_MODE=${PERMISSION_MODE}
 Volume=${DATA_DIR}/werkstatt/workspace:/workspace:z

@@ -26,7 +26,7 @@ func TestTheFamilysAppsAreLANOnlyAndFotosIsTheSharesAlone(t *testing.T) {
 		}
 		return caddy[i : i+strings.Index(caddy[i:], "\n}\n")]
 	}
-	for _, h := range []string{"pi", "llama", "home", "caldav", "media", "hoerbuecher", "photos", "vault", "files"} {
+	for _, h := range []string{"llama", "home", "caldav", "media", "hoerbuecher", "photos", "vault", "files"} {
 		if s := site(h); !strings.Contains(s, "@lan remote_ip private_ranges") || !strings.Contains(s, "import lanonly") {
 			t.Errorf("%s is not LAN-only:\n%s", h, s)
 		}

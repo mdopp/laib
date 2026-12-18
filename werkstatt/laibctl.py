@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`laib` inside the Werkstatt: the Laib MCP as a shell command, for pi, for
+"""`laib` inside the Werkstatt: the Laib MCP as a shell command, for
 Claude Code and for a human in the container (the analogue of solarisbay's
 pi_servicebay.py). The token is read from a 0600 file, never from argv.
 
@@ -19,8 +19,8 @@ every call, and --headers, carry X-Laib-Probe, so whatever the session
 proposes is a Probe that Laib shows and never approves.
 
 Which hand speaks: the first token this user may read (#380, #1402).
-A hand's own file wins (LAIB_TOKEN_FILE, the web pi's; /run/laib/token,
-the autoloop's pi). Then the werkstatt hand's: a Claude session of the
+A hand's own file wins (LAIB_TOKEN_FILE, as a script or a test gives
+it). Then the werkstatt hand's: a Claude session of the
 owner in the dev container asks Laib for a claude token for its session
 (laib_session <name>, the name from LAIB_SESSION, "shell" outside one),
 kept 0600 in the tmpfs until ten minutes before it runs out. Then the
@@ -44,7 +44,7 @@ from datetime import datetime, timedelta, timezone
 MAX_WRITE = 8 << 20
 URL = (os.environ.get("LAIB_MCP_URL") or "http://host.containers.internal:5900/mcp").rstrip("/")
 RUN = os.environ.get("LAIB_RUN_DIR") or "/run/laib"   # this container's own tmpfs (#44)
-TOKEN_FILE = os.environ.get("LAIB_TOKEN_FILE") or RUN + "/token"
+TOKEN_FILE = os.environ.get("LAIB_TOKEN_FILE") or ""   # /run/laib/token was the retired autoloop's pi (ADR 0038 §3)
 # the Auftragsbrett's workers' hand (#1402), in a tmpfs of the worker's own
 ARBEITER_FILE = os.environ.get("LAIB_ARBEITER_FILE") or "/run/arbeiter/laib-token"
 MARGIN = timedelta(minutes=10)
@@ -91,7 +91,7 @@ def token() -> str:
     """the first token this user may read (#1402): a file another user owns is not readable, and
     then the next one speaks; never the werkstatt hand's for a user who cannot open it"""
     global HAND
-    if own := read(TOKEN_FILE):
+    if TOKEN_FILE and (own := read(TOKEN_FILE)):
         return own
     if read(RUN + "/werkstatt-token"):
         return session_token()

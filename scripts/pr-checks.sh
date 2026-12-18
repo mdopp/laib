@@ -18,7 +18,7 @@ set -euo pipefail
 : "${GH_REPO:?GH_REPO, owner/name}"
 
 # workflow file : the check runs (job names) it reports
-REQUIRED="ci.yml:test,ratchet boot.yml:quadlet werkstatt-boot.yml:home werkstatt-e2e.yml:model,app"
+REQUIRED="ci.yml:test,ratchet boot.yml:quadlet werkstatt-boot.yml:home werkstatt-e2e.yml:app"
 
 # "<status> <conclusion>" of the latest check run named $2 on commit $1, or nothing
 latest() {

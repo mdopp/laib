@@ -97,7 +97,7 @@ model:                            # a box without a model role (ADR 0018)
 intake:                           # wishes and escalations become tickets (#56); laib-haushalt files them with GITHUB_INTAKE_TOKEN from secrets.age (#797);
                                   # the Bote's escalations never: they are Box-Aufgaben for the owner (#863)
   repo: mdopp/laib
-  label: wunsch                   # a person triages; pi:ready is set by hand
+  label: wunsch                   # a person triages it first
 operator:                         # laib-operator's container (ADR 0013, 0027); laib operator enable sets this
   enabled: true
   model: qwen3.6-35b-a3b

@@ -136,7 +136,6 @@ Jede Route jeder Vorlage, aus `templates/*/laib.yml`. „Heimnetz“ heißt zu H
 | caldav.&lt;domain&gt; | `radicale` | 1 | Heimnetz | eigene Anmeldung (geprüft an `/homes/`) | — |
 | reitti.&lt;domain&gt; | `reitti` | 1 | Heimnetz | eigene Anmeldung (OIDC über Authelia) | — |
 | vault.&lt;domain&gt; | `vaultwarden` | 1 | Heimnetz | eigene Anmeldung (OIDC über Authelia) | — |
-| pi.&lt;domain&gt; | `werkstatt` | 0 | Heimnetz | Authelia, zwei Faktoren | nur Gruppe `admins` |
 | whoami.&lt;domain&gt; | `whoami` | 0 | Heimnetz | Authelia, ein Faktor | nur Gruppe `family` |
 
 ### Direkte Ports im Heimnetz
@@ -216,7 +215,7 @@ Nur die Namen, aus `secrets:` jeder `laib.yml`; die Werte liegen nur in `secrets
 | `stimme` | — | `STIMME_HA_TOKEN` (kann fehlen) |
 | `usage-metrics` | `USAGE_METRICS_TOKEN` | — |
 | `vaultwarden` | `VAULTWARDEN_ADMIN_TOKEN` | `VAULTWARDEN_LDAP_PASSWORD` |
-| `werkstatt` | `WERKSTATT_SSH_PASSWORD`, `WERKSTATT_SITZUNGEN_TOKEN`, `WERKSTATT_ANMELDUNG_TOKEN` | `CLAUDE_CODE_OAUTH_TOKEN` (trägt der Besitzer ein), `LAIB_WERKSTATT_TOKEN` (Token der Hand `werkstatt`), `LAIB_ARBEITER_TOKEN` (Token der Hand `arbeiter`), `LAIB_PI_TOKEN`, `WERKSTATT_GIT_TOKEN` (trägt der Besitzer ein), `WERKSTATT_PI_GIT_TOKEN` (trägt der Besitzer ein), `HOMES_MESSEN_TOKEN` (kann fehlen), `BOTE_NOTIFY_TOKEN` (kann fehlen), `BOTE_AUTOMAT_TOKEN` (kann fehlen), `MODELLTEST_KEY` (kann fehlen), `SPIELHALLE_KEY` (kann fehlen), `PRUEFER_PASSWORD` (kann fehlen) |
+| `werkstatt` | `WERKSTATT_SSH_PASSWORD`, `WERKSTATT_SITZUNGEN_TOKEN`, `WERKSTATT_ANMELDUNG_TOKEN` | `CLAUDE_CODE_OAUTH_TOKEN` (trägt der Besitzer ein), `LAIB_WERKSTATT_TOKEN` (Token der Hand `werkstatt`), `LAIB_ARBEITER_TOKEN` (Token der Hand `arbeiter`), `WERKSTATT_GIT_TOKEN` (trägt der Besitzer ein), `HOMES_MESSEN_TOKEN` (kann fehlen), `BOTE_NOTIFY_TOKEN` (kann fehlen), `BOTE_AUTOMAT_TOKEN` (kann fehlen), `MODELLTEST_KEY` (kann fehlen), `SPIELHALLE_KEY` (kann fehlen), `PRUEFER_PASSWORD` (kann fehlen) |
 | `whoami` | `WHOAMI_TOKEN` | — |
 
 ## Pro Schicht: was gilt
@@ -258,7 +257,7 @@ Nur die Namen, aus `secrets:` jeder `laib.yml`; die Werte liegen nur in `secrets
 - als Plugin in Homes nur über den Vertrag: Name, Symbol, Link, Karte, Aufgaben
 - keine Familiendaten ohne Dienstkonto beim Baustein
 
-**Agenten (Claude, Operator, pi)**
+**Agenten (Claude, Operator, die Arbeiter am Auftragsbrett)**
 
 - schlagen vor, wenden nur im Rahmen ihrer Stufe an
 - private Dienste: Einblick-Karte, eine Stunde, je Dienst

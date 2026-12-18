@@ -34,8 +34,8 @@ type Intake struct {
 }
 
 // Wish: `laib wish "<was das Haus braucht>"` (#56, #797). "Ich brauche einen
-// Dienst, der …" becomes a GitHub issue with the intake label, never
-// pi:ready: a person triages it first. Without an intake the wish is kept
+// Dienst, der …" becomes a GitHub issue with the intake label: a person triages
+// it first (pi:ready went with pi, ADR 0038 §3). Without an intake the wish is kept
 // in the journal, which says that nobody reads it yet. The Bote's wish is
 // a Box-Aufgabe for the admins instead (#883), and so is Homes' wish for a
 // module (--modul, #1038), whose state `wish stand` answers. The Operator's
@@ -63,7 +63,7 @@ func Wish(ctx context.Context, env *Env, args []string) int {
 	}
 	first := headline(text)
 	title := "Wunsch: " + first
-	body := text + "\n\n— aufgenommen über `laib wish` von " + env.Actor + " auf " + in.Domain + ", " + time.Now().Format("02.01.2006 15:04") + ".\n\nNächster Schritt: ein Mensch schneidet daraus ein Ticket mit Akzeptanzkriterien und setzt dann `pi:ready` oder baut es selbst (#56)."
+	body := text + "\n\n— aufgenommen über `laib wish` von " + env.Actor + " auf " + in.Domain + ", " + time.Now().Format("02.01.2006 15:04") + ".\n\nNächster Schritt: ein Mensch schneidet daraus ein Ticket mit Akzeptanzkriterien und gibt es als Karte ans Auftragsbrett oder baut es selbst (#56, ADR 0038)."
 	if in.Repo == "" {
 		env.journal("", first, "kein Intake in box.yml: der Wunsch steht hier, bis jemand ihn liest: "+text)
 		if env.JSON {

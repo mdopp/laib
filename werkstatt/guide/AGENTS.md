@@ -43,8 +43,8 @@ in.mmd out.svg`; a repo's own Playwright finds its libraries); `laib`
 (Laib's MCP as a command; `laib` alone lists what your token may call:
 the owner's sessions speak as `claude`, a worker of the Auftragsbrett as
 `arbeiter`, which reads the box and proposes, nothing else, #1402),
-`laib-app`, `werkstatt` (`messen`, `automat`: Homes and the Bote's Automat with this container's own keys, a worker's through dev's proxy; `suche`; `dienste`), `werkstatt-faehig` (what your lane can do), Claude Code and pi (pi talks to the box's own model; while somebody else holds
-the GPU, the model proxy answers who and until when).
+`laib-app`, `werkstatt` (`messen`, `automat`: Homes and the Bote's Automat with this container's own keys, a worker's through dev's proxy; `suche`; `dienste`), `werkstatt-faehig` (what your lane can do), Claude Code, and Hermes for the Auftragsbrett's lane qwen (it talks to the box's own model; while
+somebody else holds the GPU, the model proxy answers who and until when).
 No podman: images are built by the repo's CI and published to ghcr.
 
 **The web** (laib#1400, owner 2026-12-07). The box's own SearXNG, behind
@@ -145,8 +145,8 @@ the search is the tool, not a wall.
   sources it may fetch are its `quellen.json`
   (`/opt/werkstatt/routinen/modellausschau/`); a new one is a line there.
 - **How to check, measure and ask:** the skills in
-  `/opt/werkstatt/guide/skills/` (pi and Claude Code load them by their
-  description): a probe that cannot fail, a deployment you have looked at,
+  `/opt/werkstatt/guide/skills/` (Claude Code and the Auftragsbrett's
+  workers load them by their description): a probe that cannot fail, a deployment you have looked at,
   a measurement with its limits, a gate by place or effect, how to put a
   decision to the owner, and the loop for anything you build: a thesis
   first, a program that tells what it does, an evaluation, then the
