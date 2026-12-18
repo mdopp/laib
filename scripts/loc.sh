@@ -220,7 +220,11 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # addresses of a value past the nftables drop and their port of the box redirected (an Ecovacs robot's 443 to Bumper,
 # Caddy keeps 443 for everyone else), checked at load, said by laib net and the card; kernel at 25,986 before,
 # 26,061 with it, the cap one above.
-budget kernel 26062 cmd internal
+# kernel 26,102: homes ADR 0007, a route's lanBypass (owner 2026-12-18, „Statt QR Code nehmen wir einfach NFC“, Werkstatt
+# session, answering „Homes +~1,200 lines incl. ~400 for QR, Laib +40“, for his wish of guests switching the lights with a
+# link, „Nur im WLAN“): paths past Authelia from the LAN only, the lanonly page from outside, Authelia's rule with the LAN's
+# networks, checked at load, said by laib net and the review; kernel at 26,061 before, 26,101 with it, the cap one above.
+budget kernel 26102 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above
