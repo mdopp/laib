@@ -441,6 +441,12 @@ type Route struct {
 	Group    string   `yaml:"group"`
 	Caddy    string   `yaml:"caddy"`
 	Bypass   []string `yaml:"bypass"` // path prefixes that skip Authelia on this host: a token-only API (/napi/) next to pages
+	// LanBypass: on a public route, path prefixes that skip Authelia from
+	// the LAN only (Caddy's private_ranges, as @lan); from outside they get
+	// the „Nur zu Hause“ page and never reach the service. A link that is
+	// its own capability and works only in the house's Wi-Fi: Homes' guest
+	// page /gast/ (homes ADR 0007).
+	LanBypass []string `yaml:"lanBypass"`
 	// PublicPaths: on an internal route, path prefixes served to anyone,
 	// from the internet too, without a login: File Browser's share links on
 	// a name that is otherwise only at home (laib#1133, decision J)

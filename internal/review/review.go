@@ -584,6 +584,14 @@ func outsideChange(old, rt state.Route) []string {
 	return []string{fmt.Sprintf("ändert die Anmeldung von außerhalb des Heimnetzes für %s (%s → %s)", rt.Host, cmp.Or(old.Outside, old.Auth), cmp.Or(rt.Outside, rt.Auth))}
 }
 
+// lanBypassChange: paths that go past the login from the LAN (homes ADR 0007), new or changed.
+func lanBypassChange(old, rt state.Route) []string {
+	if len(rt.LanBypass) == 0 || strings.Join(rt.LanBypass, ",") == strings.Join(old.LanBypass, ",") {
+		return nil
+	}
+	return []string{fmt.Sprintf("%s bekommt Pfade ohne Anmeldung, nur im WLAN zu Hause: %s", label(rt), strings.Join(rt.LanBypass, ", "))}
+}
+
 func authRank(a string) int {
 	switch a {
 	case "none":
@@ -644,6 +652,7 @@ func (r *Result) contract(svc string, b, a state.Contract, existed bool, mints m
 		seen[label(rt)] = true
 		old, had := broutes[label(rt)]
 		r.Human = append(r.Human, publicChange(old, rt)...)
+		r.Human = append(r.Human, lanBypassChange(old, rt)...)
 		if !had {
 			if existed {
 				say("veröffentlicht eine neue Adresse für %s: %s", svc, label(rt))

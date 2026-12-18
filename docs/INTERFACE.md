@@ -639,6 +639,17 @@ bypass paths straight through; Authelia gets a bypass rule per prefix.
 Homes's route also asks the second factor from outside the LAN
 (`outside: two_factor`, docs/STATE.md), the bypass paths excepted.
 
+`lanBypass: [/gast/]` on a public route with a login lists path prefixes
+(ending in `/`) that skip Authelia **from the LAN only** (Caddy's
+`private_ranges`, the same as `@lan`): Caddy proxies them straight through
+from there, without the proxy secret and without `Remote-User`; from
+anywhere else the same paths get the „Nur zu Hause“ page and never reach the
+service. Authelia's bypass rule for them holds for the LAN's networks only.
+Homes' guest links live this way on `www.<domain>` (homes ADR 0007): the
+link's token is the capability, the house's Wi-Fi the place. The review
+says „Pfade ohne Anmeldung, nur im WLAN zu Hause“; `laib net` lists them
+as `lanBypass` (internal/render/lanbypass_test.go runs it in Caddy).
+
 ### `laib remove <service>`
 
 Humans only. Stops the service's units and resets their failed state (a

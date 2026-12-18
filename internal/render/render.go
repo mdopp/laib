@@ -756,6 +756,7 @@ func caddyfile(st *state.State, secrets map[string]string) string {
 				b.WriteString("\t@lan remote_ip private_ranges\n\thandle @lan {\n")
 				indent = "\t\t"
 			}
+			b.WriteString(lanBypassPaths(r, indent))
 			b.WriteString(bypassPaths(r, indent))
 			// an agent reaches a person's instance at /p/<person>/, past
 			// Authelia (its bypass rule) and without the instance's key: the
@@ -832,6 +833,9 @@ func accessRules(st *state.State) []accessRule {
 				}
 				rules = append(rules, accessRule{Domain: fqdn(st, r.Host), Policy: "bypass", Resource: res})
 			}
+			for _, p := range r.LanBypass { // Caddy never asks Authelia for them; the rule says the same for laib net and a check
+				rules = append(rules, accessRule{Domain: fqdn(st, r.Host), Policy: "bypass", Resource: "^" + p + ".*$", Networks: lanNetworks})
+			}
 			rule := accessRule{Domain: fqdn(st, r.Host), Policy: policyOf(r)}
 			if rule.Policy != "bypass" {
 				rule.Subjects = subjects(r)
@@ -884,6 +888,23 @@ func bypassPaths(r state.Route, indent string) string {
 		return ""
 	}
 	return fmt.Sprintf("%s@bypass %s\n%shandle @bypass {\n%s\treverse_proxy 127.0.0.1:%d\n%s}\n", indent, strings.Join(ms, " "), indent, indent, r.Port, indent)
+}
+
+// lanBypassPaths: a public route's paths without a login from the LAN only
+// (homes ADR 0007): straight to the service from Caddy's private_ranges,
+// with no proxy header and no Remote-User; from anywhere else the same
+// paths get the lanonly page and never reach it, Authelia not asked.
+func lanBypassPaths(r state.Route, indent string) string {
+	if len(r.LanBypass) == 0 {
+		return ""
+	}
+	var ms []string
+	for _, p := range r.LanBypass {
+		ms = append(ms, p+"*")
+	}
+	paths := strings.Join(ms, " ")
+	return fmt.Sprintf("%[1]s@lanbypass {\n%[1]s\tpath %[2]s\n%[1]s\tremote_ip private_ranges\n%[1]s}\n%[1]shandle @lanbypass {\n%[1]s\treverse_proxy 127.0.0.1:%[3]d\n%[1]s}\n"+
+		"%[1]s@lanbypass_aussen path %[2]s\n%[1]shandle @lanbypass_aussen {\n%[1]s\timport lanonly\n%[1]s}\n", indent, paths, r.Port)
 }
 
 // agentBypass is the route's bypass and, for a host the persons' instances

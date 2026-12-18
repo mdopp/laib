@@ -123,7 +123,7 @@ func (st *State) pathRouteError(svc *Service, r Route) error {
 		return fmt.Errorf("auth must be none, one_factor or two_factor")
 	case r.Auth != "none" && st.Box.Roles.SSO == "":
 		return fmt.Errorf("path %s wants auth but box.yml has no roles.sso", r.Path)
-	case svc.Contract.PerPerson || len(r.Bypass)+len(r.PublicPaths)+len(r.RedirectFrom) > 0 || r.Caddy != "" || r.Outside != "":
+	case svc.Contract.PerPerson || len(r.Bypass)+len(r.LanBypass)+len(r.PublicPaths)+len(r.RedirectFrom) > 0 || r.Caddy != "" || r.Outside != "":
 		return fmt.Errorf("a path has no person's instances, bypass, publicPaths, redirectFrom, caddy or outside: those need a name of its own")
 	}
 	return nil

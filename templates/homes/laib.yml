@@ -41,6 +41,11 @@ routes:
     # through, Caddy still sends the proxy secret and no Remote-User. /tag/<id>, the page for a phone without
     # the app, stays behind the login.
     bypass: [/napi/, /.well-known/assetlinks.json]
+    # /gast/<token>: a guest's page (owner 2026-12-18, homes ADR 0007): a link an admin made in Homes that switches the
+    # lights, blinds and music it names, no account. Past Authelia from the LAN only (Caddy's private_ranges, WireGuard
+    # included); from outside the „Nur zu Hause“ page and Homes never sees it. No proxy secret, no Remote-User: the 256-bit
+    # token (Homes keeps its hash) and the client's address decide, and Homes checks the address again.
+    lanBypass: [/gast/]
     proxySecret: HOMES_PROXY_SECRET # Caddy sends it as X-Homes-Proxy on the authenticated handler only (ADR 0012 §3)
   # The domain itself (owner 2026-11-08): a visitor without an account sees a short public page, what the box is,
   # „Anmelden“ to www.<domain> and „Zugang anfragen“, a request a person reads (never a registration). It is served by
