@@ -224,7 +224,12 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # session, answering „Homes +~1,200 lines incl. ~400 for QR, Laib +40“, for his wish of guests switching the lights with a
 # link, „Nur im WLAN“): paths past Authelia from the LAN only, the lanonly page from outside, Authelia's rule with the LAN's
 # networks, checked at load, said by laib net and the review; kernel at 26,061 before, 26,101 with it, the cap one above.
-budget kernel 26102 cmd internal
+# kernel 26,268: #1626, secrets nobody reads (owner 2026-12-18, „die kann ganz weg“ to abstimmung's ABSTIMMUNG_EINLADUNG,
+# whose value masked a word in every log; the cap's yes 2026-12-19, „Ja, anheben“, Werkstatt session): a removal takes
+# the secrets only it declared (approve and laib remove), a rollback brings their values back from the history, laib
+# secret weg and its card laib propose --weg drop one nothing reads; kernel at 26,101 before, 26,267 with it, the cap
+# one above.
+budget kernel 26268 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above

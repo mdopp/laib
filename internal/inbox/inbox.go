@@ -53,6 +53,7 @@ func Propose(ctx context.Context, env *cli.Env, args []string) int {
 	var words, waits []string
 	args, pr := cutFlag(args, "--pr")         // a new page from a pull request (#1332): its head's template, merged on the approve
 	args, rotate := cutFlag(args, "--rotate") // a secret laib makes anew once a human approves (#1548)
+	args, weg := cutFlag(args, "--weg")       // a secret nothing reads, dropped once a human approves (owner 2026-12-18)
 	usePatch, word, tplName := false, "", ""
 	box := map[string]string{} // --skill, --hand, --decke: a box skill and its binding (ADR 0039 §7)
 	for i := 0; i < len(args); i++ {
@@ -170,7 +171,7 @@ func Propose(ctx context.Context, env *cli.Env, args []string) int {
 		return env.Fail(err)
 	}
 	defer cleanup()
-	words, facts, rotateErr := rotating(st, rotate, usePatch, &edit, &anchor, words)
+	words, facts, rotateErr := rotating(st, rotate, weg, usePatch, &edit, &anchor, words)
 	withSkill, skillErr := boxSkill(env, st, box, edit) // the paths a caller may name are its own; a skill's binding is the card's
 	if err := errors.Join(MayPaths(st, env.Actor, edit.At), checkWaits(st, waits), skillErr, rotateErr); err != nil {
 		return cli.Refused(env, err.Error())
@@ -534,6 +535,11 @@ func decide(ctx context.Context, env *cli.Env, st *state.State, p *proposal.Prop
 		return env.Fail(err)
 	}
 	cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "approve", Reason: p.Reason, Result: "info", Detail: fmt.Sprintf("#%d von %s%s", p.ID, p.Actor, recomputed(p))})
+	if len(p.Removes) > 0 { // owner 2026-12-18: a service that goes takes its secrets; a revert brings them back
+		if err := DropGone(ctx, env, st, fmt.Sprintf("approve #%d", p.ID)); err != nil {
+			return env.Fail(err)
+		}
+	}
 	closeWays(ctx, env, p, true) // a choice card's other ways, ADR 0036
 	if p.Recomputed && !env.JSON {
 		fmt.Fprintf(env.W(), "#%d neu berechnet auf dem aktuellen Stand\n", p.ID)

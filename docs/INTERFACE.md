@@ -180,6 +180,10 @@ laib ignore <unit>                   an unmanaged unit, deliberately left alone 
 laib ignore --log <service> <re2> <grund>   a log shape answered as harmless (#915): the log review counts it, with its reason, and raises it no more; committed to ignore.yml on main
 laib token mint <hand> | list | revoke <id>   humans only
 laib secret set <NAME> | list        value on stdin, never an argument; list prints names only
+laib secret weg <NAME>               humans only (owner 2026-12-18): drops a secret a service of the state's history declared and
+                                     nothing reads now (no declaration, no value's reference, none of the kernel's own keys);
+                                     committed as `secret weg <NAME>`. A hand files it as a card: `laib propose --weg <NAME>`
+                                     (MCP: laib_propose's `weg`), class human, run as the approving human
 laib init                            first setup as a dialogue
 laib serve                           daemon: /ready, /api, /mcp, the three pages
 ```
@@ -662,7 +666,10 @@ act. They leave the backup with the service unless box.yml `backup.keep`
 names them; a removal proposed as a patch (services/<name> deleted, the
 same change emptying what other services point at it) says both on its
 card: „<Dienst> wird von der Box entfernt“, and whether its data are still
-backed up. A role holder (proxy, sso, identity, dns, model) is refused until
+backed up. Its secrets leave `secrets.age` with it (owner 2026-12-18), at the
+approve or with `laib remove`, but one another service declares or the
+kernel reads stays; a rollback that brings the service back brings their
+values back from the state repo's history, so it finds its data again. A role holder (proxy, sso, identity, dns, model) is refused until
 `box.yml roles` points elsewhere.
 
 ### Tokens a template needs

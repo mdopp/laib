@@ -148,7 +148,7 @@ func (l *lauf) takeBack(ctx context.Context, st *state.State, snaps []snap, ran 
 		if red, waits, back, code = l.alone(ctx); code != cli.ExitOK {
 			return code
 		}
-		dropGone(ctx, env, whole, "rollback "+l.run)
+		DropGone(ctx, env, whole, "rollback "+l.run)
 	} else if st, err := cli.LoadState(env); err != nil {
 		return env.Fail(err)
 	} else {
@@ -339,6 +339,9 @@ func Rollback(ctx context.Context, env *cli.Env, args []string) int {
 		return env.Fail(fmt.Errorf("%s lässt sich nicht allein zurücknehmen: %s wurde danach noch einmal geändert. Die Box bleibt, wie sie ist", subject, cmp.Or(strings.Join(strings.Fields(files), ", "), "eine Datei")))
 	}
 	journal.Append(env.Paths.Journal, journal.Entry{Actor: env.Actor, Verb: "rollback", Result: "info", Detail: subject})
+	if err := bringBack(ctx, env, st, "rollback "+sha[:8]); err != nil {
+		return env.Fail(err)
+	}
 	st, err = cli.LoadState(env)
 	if err != nil {
 		return env.Fail(err)
@@ -392,9 +395,12 @@ func RevertProposal(ctx context.Context, env *cli.Env, st *state.State, id int, 
 	unlock()
 	unlock = func() {}
 	if drop {
-		if err := dropGone(ctx, env, st, fmt.Sprintf("rollback #%d", id)); err != nil {
+		if err := DropGone(ctx, env, st, fmt.Sprintf("rollback #%d", id)); err != nil {
 			return "", err
 		}
+	}
+	if err := bringBack(ctx, env, st, fmt.Sprintf("rollback #%d", id)); err != nil {
+		return "", err
 	}
 	for _, n := range ids {
 		if p, err := proposal.Get(cli.InboxDir(env), n); err == nil { // what came of it (#544)
@@ -434,9 +440,11 @@ func gitAs(ctx context.Context, env *cli.Env, args ...string) (string, error) {
 	return sysd.Run(ctx, "git", append([]string{"-C", env.Paths.State, "-c", "user.name=laib", "-c", "user.email=laib@localhost"}, args...)...)
 }
 
-// dropGone drops the secrets of every service of was that the state on
-// main no longer has (#41): what a revert took off keeps no secret.
-func dropGone(ctx context.Context, env *cli.Env, was *state.State, why string) error {
+// DropGone drops the secrets of every service of was that the state on
+// main no longer has (#41): what a revert or a removal took off keeps no
+// secret, but one something still reads (Needed: another service's, the
+// kernel's) stays; a revert brings them back (bringBack).
+func DropGone(ctx context.Context, env *cli.Env, was *state.State, why string) error {
 	defer proposal.LockRepo(env.Paths.State)()
 	after, err := cli.LoadState(env)
 	if err != nil {
@@ -447,7 +455,10 @@ func dropGone(ctx context.Context, env *cli.Env, was *state.State, why string) e
 	for _, name := range was.ServiceNames() {
 		if _, ok := after.Services[name]; !ok && err == nil {
 			for _, sdecl := range was.Services[name].Contract.Secrets {
-				delete(sec, sdecl.Name)
+				if !Needed(after, sdecl.Name) {
+					delete(sec, sdecl.Name)
+					delete(sec, sdecl.Name+".next")
+				}
 			}
 		}
 	}

@@ -36,6 +36,9 @@ func Repairable(st *state.State, argv []string) bool {
 		_, _, ok := Rotatable(st, argv[2])
 		return ok
 	}
+	if len(argv) == 3 && argv[0] == "secret" && argv[1] == "weg" { // owner 2026-12-18: one nothing reads; the verb checks its history
+		return !Needed(st, argv[2])
+	}
 	if len(argv) == 3 && argv[0] == "secret" && argv[1] == "zurueck" { // #665: a device-held secret goes back
 		for _, svc := range st.Services {
 			for _, s := range svc.Contract.Secrets {

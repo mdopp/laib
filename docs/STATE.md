@@ -963,6 +963,16 @@ A hand proposes a rotation instead of a human typing it: `laib propose
 it: after its rotation a Box-Aufgabe stays open until a person has carried
 the new value to them and ticks it off (docs/INTERFACE.md).
 
+### Secrets nobody reads (owner 2026-12-18)
+
+A removed service's secrets leave `secrets.age` with it, except one another
+service declares or the kernel reads (`inbox.Needed`); a rollback that brings
+the service back takes their values from the newest `secrets.age` in the
+history that has them. A value left behind by an earlier removal stays masked
+in every log and `laib read` (a word as its value masks that word
+everywhere): `laib secret weg <NAME>` drops it, or a hand's card, `laib
+propose --weg <NAME>`. Only a name a service of the history declared goes.
+
 ### Secrets that may stay unset
 
 A contract secret with `external: true` must be in `secrets.age` before

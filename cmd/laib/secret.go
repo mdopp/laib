@@ -27,7 +27,7 @@ import (
 // so it never lands in a shell history; `laib secret list` prints names only.
 func cmdSecret(ctx context.Context, env *cliEnv, args []string) int {
 	if len(args) == 0 {
-		return env.Fail(errors.New("usage: laib secret set <NAME> (value on stdin) | list | rotate <NAME> | zurueck <NAME>"))
+		return env.Fail(errors.New("usage: laib secret set <NAME> (value on stdin) | list | rotate <NAME> | zurueck <NAME> | weg <NAME>"))
 	}
 	st, err := cli.LoadState(env)
 	if err != nil {
@@ -118,6 +118,8 @@ func cmdSecret(ctx context.Context, env *cliEnv, args []string) int {
 		fmt.Fprintf(env.W(), "rotiert: %s · betroffen: %s\n", name, strings.Join(touched, ", "))
 		deviceTask(ctx, env, st, name)
 		return code
+	case "weg":
+		return secretWeg(ctx, env, st, args)
 	case "zurueck":
 		// #665: the value before the last rotation, from the state repo's
 		// history, for a secret devices still hold. Humans only.
@@ -185,4 +187,37 @@ func deviceTask(ctx context.Context, env *cliEnv, st *state.State, name string) 
 	if err != nil {
 		fmt.Fprintf(env.Errw(), "laib: die Box-Aufgabe für die Geräte fehlt: %s\n", err)
 	}
+}
+
+// secretWeg (owner 2026-12-18): a secret nothing reads leaves secrets.age
+// (a removed service's took a value along that masked a word in every
+// log). Humans only; a hand files it as a card, laib propose --weg.
+func secretWeg(ctx context.Context, env *cliEnv, st *state.State, args []string) int {
+	if len(args) != 2 {
+		return env.Fail(errors.New("usage: laib secret weg <NAME>"))
+	}
+	if proposal.Hand(env.Actor) != "human" {
+		return cli.Refused(env, "only a human drops a secret")
+	}
+	unlock, code := apply.TakeLock(env, st, "secret")
+	if code != cli.ExitOK {
+		return code
+	}
+	defer unlock()
+	sec, err := secrets.Load(env.Paths.Secrets, env.Paths.Key)
+	if err == nil {
+		err = inbox.Droppable(ctx, env.Paths.State, st, sec, args[1])
+	}
+	if delete(sec, args[1]); err == nil {
+		err = secrets.Save(env.Paths.Secrets, env.Paths.Key, sec)
+	}
+	if err == nil {
+		err = proposal.CommitSecrets(ctx, env.Paths.State, "secret weg "+args[1])
+	}
+	if err != nil {
+		return env.Fail(err)
+	}
+	journal.Append(env.Paths.Journal, journal.Entry{Actor: env.Actor, Verb: "secret", Result: "info", Detail: "weg " + args[1]})
+	fmt.Fprintln(env.W(), "gelöscht:", args[1])
+	return cli.ExitOK
 }
