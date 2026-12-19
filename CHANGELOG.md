@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.86.0](https://github.com/mdopp/laib/compare/v2.85.1...v2.86.0) (2026-12-19)
+
+
+### Features
+
+* **envelope:** laib read answers a picture as base64 and a folder as its entries ([#1629](https://github.com/mdopp/laib/issues/1629)) ([a258ee2](https://github.com/mdopp/laib/commit/a258ee2be3be014a0e9a9d4ec698314459e05273))
+* **inbox:** a removed service takes its secrets, laib secret weg drops one nothing reads ([#1626](https://github.com/mdopp/laib/issues/1626)) ([08dcc9b](https://github.com/mdopp/laib/commit/08dcc9b85b6dd5bd83d1bae00e91923e056292f0)), closes [#1625](https://github.com/mdopp/laib/issues/1625)
+* **render:** lanBypass, paths past the login from the LAN only; Homes' /gast/ uses it (homes ADR 0007) ([#1627](https://github.com/mdopp/laib/issues/1627)) ([10a0684](https://github.com/mdopp/laib/commit/10a0684ba258fdc89472572ada2070ffb5d8d86f))
+
+
+### Bug Fixes
+
+* **template:** llama saves a projector under its own name (mmprojAs) ([#1630](https://github.com/mdopp/laib/issues/1630)) ([9a0ad9d](https://github.com/mdopp/laib/commit/9a0ad9d29a198d70ac2b753001a07b93069e8bfb))
+
 ## [2.85.1](https://github.com/mdopp/laib/compare/v2.85.0...v2.85.1) (2026-12-18)
 
 
