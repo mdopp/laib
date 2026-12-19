@@ -55,7 +55,7 @@ var pinnedVerbs = map[string]verbRow{
 	"plan":                {"read", true, false, "", "observe: the state against the box"},
 	"apply":               {"apply", true, false, "", "box: render, write, restart, verify"},
 	"inspect":             {"read", true, false, "", "observe: a service's units, files, health"},
-	"read":                {"read", true, false, "", "observe: a file in a service's data paths"},
+	"read":                {"read", true, false, "", "observe: a file or folder in a service's data paths"},
 	"write":               {"apply", true, false, "", "box: a file in a service's data paths, in the envelope"},
 	"look":                {"read", true, false, "", "observe: a read-only command in a service's container"},
 	"exec":                {"apply", true, false, "", "box: a repair inside a service's container, in the envelope"},

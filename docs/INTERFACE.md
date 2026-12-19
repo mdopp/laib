@@ -16,7 +16,12 @@ laib journal [--since 24h] [--limit n] [--verb v] [--kind report|incident|watch]
 laib logs <service> [--since 1h] [--lines 200] [--priority err|warning] [--grep <re2>]   journald of every unit, the containers' output in it (podman log driver journald), secrets redacted; --priority is journalctl -p (this level and worse; a container's stderr is err); --grep reads the whole --since window and keeps the newest --lines lines that match (RE2 on the redacted line; all lower case = any case, #916)
 laib diag [service]                  findings with severity and a proposed diff each
 laib inspect <service>               units, containers, data files, health, last logs (class 1)
-laib read <service> <path>           a file in the service's data paths, secrets redacted (class 1)
+laib read <service> <path>           a file in the service's data paths, secrets redacted (class 1); JSON {path, content, size,
+                                     truncated}, up to 1 MiB. A file that is not UTF-8 (a picture) answers its raw bytes as
+                                     content with encoding: "base64", the 1 MiB counted on the raw bytes, nothing redacted in
+                                     them; a folder answers {path, entries: [{name, size, dir, mtime}], truncated}, one level,
+                                     at most 500. The Werkstatt's `laib read … --out <file>` saves the file's bytes and prints the
+                                     answer without content (owner 2026-12-19: „Laib muss Bilder lesen lernen“)
 laib planned <service>               is a stop planned (#978): the maintenance markers that hold or held the service. Every
                                      action that stops or starts services on purpose — apply and converge (15 min), laib restart and
                                      start (5 min), the backup's quiesce (1 h), the updates run's image restart (10 min), Laib's own
@@ -220,7 +225,7 @@ splitting a command line, so quotes and spaces survive:
 | `laib_logs` | `service`, `since?` (`60m`, `24h`) |
 | `laib_inspect`, `laib_restart` | `service` |
 | `laib_planned` | `service` → `{service, depends, now, windows: [{id, verb, label, by, reason, services, dependents, since, until, end?, result?, from, to, overdue}], findings}`: a line at `t` is expected when `from ≤ t ≤ to` of a window (#978) |
-| `laib_read`, `laib_write` | `service`, `path` (`write`: `stdin`) |
+| `laib_read`, `laib_write` | `service`, `path` (`write`: `stdin`); `read` → `{path, content, size, truncated, encoding?}` (`encoding: "base64"` for a file not UTF-8), a folder `{path, entries, truncated}` |
 | `laib_state` | `path?` → without it the list of files on main; with it `{path, content, redacted}` (read tier: every hand without a verb list reaches it by its ceiling, #576) |
 | `laib_look`, `laib_exec` | `service`, `container?`, `command` (a list) |
 | `laib_escalate` | `service`, `summary` |

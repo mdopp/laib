@@ -6,6 +6,9 @@ pi_servicebay.py). The token is read from a 0600 file, never from argv.
   laib                      list the verbs this hand may call
   laib status [args…]       call laib_status with the arguments as one string
   laib propose --set services/x/values.yml:K=V "grund"
+  laib read homes /path/x.jpg --out x.jpg   the file's bytes into x.jpg
+                            (a picture comes base64; the answer then
+                            without content)
   laib write media /path < file     (stdin becomes the content, for every
                                     verb whose schema takes stdin; not with
                                     --yaml, and an open stdin silent for
@@ -37,7 +40,7 @@ Claude lane) notes the new card's number in the card's folder
 (werkstatt-fertig's .vorschlaege.jsonl): the card does not end while it
 waits, and werkstatt-wecken gives it back to its lane once it is decided.
 """
-import json, os, re, select, sys, urllib.request
+import base64, json, os, re, select, sys, urllib.request
 from datetime import datetime, timedelta, timezone
 
 # the kernel's envelope.MaxWrite: refused here, before the upload (#1238)
@@ -154,6 +157,12 @@ def main(argv: list[str]) -> int:
         # the kernel refuses it too (in English): said here in the worker's words, nothing is called
         sys.stderr.write(refused(verb))
         return 3
+    out = None
+    if verb == "read" and "--out" in rest:   # the file read is saved here, not printed (a picture's bytes)
+        i = rest.index("--out")
+        out, rest = (rest[i + 1:i + 2] or [""])[0], rest[:i] + rest[i + 2:]
+        if not out:
+            raise SystemExit("laib: --out braucht eine Datei")
     args = {"args": argstring(rest)}
     if verb == "propose" and "--patch" in rest:
         args["patch"] = piped()
@@ -168,10 +177,23 @@ def main(argv: list[str]) -> int:
                 args["stdin"] = data
     res = rpc("tools/call", {"name": "laib_" + verb, "arguments": args})
     text = "".join(c.get("text", "") for c in res.get("content", []))
+    if out and not res.get("isError"):
+        text = speichern(text, out)
     sys.stdout.write(text)
     if not res.get("isError"):
         merken(verb, text)
     return 3 if res.get("isError") else 0
+
+def speichern(text: str, out: str) -> str:
+    """laib read's answer into the file out (base64 decoded, else the text); what is left of the answer, without content"""
+    got = json.loads(text)
+    if "content" not in got:
+        raise SystemExit("laib: " + got.get("path", "") + " ist ein Ordner, --out speichert nur eine Datei")
+    data = got.pop("content")
+    with open(out, "wb") as f:
+        f.write(base64.b64decode(data) if got.get("encoding") == "base64" else data.encode())
+    got["out"] = out
+    return json.dumps(got, ensure_ascii=False, indent=2) + "\n"
 
 FERTIG = os.environ.get("LAIB_FERTIG_MODUL") or "/opt/werkstatt/fertig.py"
 

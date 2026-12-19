@@ -4,7 +4,7 @@ subscribe's address, write's content), read off tools/list, and keeps
 --patch for propose. A verb without that parameter gets no stdin. #1291:
 never with an input flag (--yaml), and an open stdin nobody writes to
 counts as empty after a short wait, never a hang."""
-import json, os, subprocess, tempfile, threading, time, unittest
+import base64, json, os, subprocess, tempfile, threading, time, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -21,6 +21,7 @@ TOOLS = [
 class FakeLaib:
     def __init__(self):
         self.calls = []
+        self.answer = "ok"
         fake = self
 
         class H(BaseHTTPRequestHandler):
@@ -33,7 +34,7 @@ class FakeLaib:
                     result = {"tools": TOOLS}
                 elif req["method"] == "tools/call":
                     fake.calls.append((req["params"]["name"], req["params"]["arguments"]))
-                    result = {"content": [{"type": "text", "text": "ok"}]}
+                    result = {"content": [{"type": "text", "text": fake.answer}]}
                 body = json.dumps({"jsonrpc": "2.0", "id": req.get("id"), "result": result}).encode()
                 self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
 
@@ -120,6 +121,56 @@ class Stdin(unittest.TestCase):
         p = self.laib("write", "media", "/x", stdin="a" * ((8 << 20) + 1), code=1)
         self.assertIn("zu groß", p.stderr)
         self.assertEqual(len(self.fake.calls), before)
+
+
+# The owner, 2026-12-19: „Laib muss Bilder lesen lernen“. `laib read`
+# answers a picture base64; the Werkstatt's `laib read … --out <file>` saves
+# its bytes unchanged (text as text), sends no --out to Laib, and prints the
+# answer without its content; a folder is refused for --out.
+JPEG = bytes([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]) + b"JFIF\0" + bytes([0x80, 0xfe]) * 50
+
+
+class ReadOut(unittest.TestCase):
+    def setUp(self):
+        self.fake = FakeLaib()
+        self.addCleanup(self.fake.srv.shutdown)
+        self.tok = tempfile.NamedTemporaryFile("w", delete=False)
+        self.tok.write("synthetic-readout"); self.tok.close()
+        self.addCleanup(os.unlink, self.tok.name)
+        self.dir = tempfile.mkdtemp()
+
+    def laib(self, answer, *args):
+        self.fake.answer = json.dumps(answer)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("LAIB_")}
+        env.update(LAIB_MCP_URL=self.fake.url, LAIB_TOKEN_FILE=self.tok.name, LAIB_RUN_DIR=tempfile.mkdtemp())
+        return subprocess.run(["python3", str(HERE / "laibctl.py"), *args], env=env, capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+
+    def test_a_picture_is_saved_as_its_bytes(self):
+        out = os.path.join(self.dir, "1.jpg")
+        p = self.laib({"path": "/x/1.jpg", "encoding": "base64", "content": base64.b64encode(JPEG).decode(), "size": len(JPEG), "truncated": False},
+                      "read", "homes", "/x/1.jpg", "--out", out)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(Path(out).read_bytes(), JPEG)
+        self.assertEqual(self.fake.calls[-1][1]["args"], "homes /x/1.jpg")
+        said = json.loads(p.stdout)
+        self.assertNotIn("content", said)
+        self.assertEqual((said["out"], said["size"], said["encoding"]), (out, len(JPEG), "base64"))
+
+    def test_text_is_saved_as_text_and_a_folder_refused(self):
+        out = os.path.join(self.dir, "a.txt")
+        p = self.laib({"path": "/x/a.txt", "content": "Küche\n", "size": 7, "truncated": False}, "read", "homes", "/x/a.txt", "--out", out)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(Path(out).read_text(), "Küche\n")
+        p = self.laib({"path": "/x", "entries": [], "truncated": False}, "read", "homes", "/x", "--out", os.path.join(self.dir, "d"))
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("Ordner", p.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "d")))
+
+    def test_without_out_the_answer_is_printed_as_laib_gave_it(self):
+        answer = {"path": "/x/1.jpg", "encoding": "base64", "content": "AAEC", "size": 3, "truncated": False}
+        p = self.laib(answer, "read", "homes", "/x/1.jpg")
+        self.assertEqual(json.loads(p.stdout), answer)
+
 
 
 if __name__ == "__main__":

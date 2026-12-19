@@ -9,6 +9,7 @@ package envelope
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -19,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mdopp/laib/atomicfile"
 
@@ -217,22 +219,76 @@ func Read(ctx context.Context, env *cli.Env, args []string) int {
 		return env.Fail(err)
 	}
 	defer root.Close()
-	b, err := root.ReadFile(rel)
+	p := args[1]
+	ans, text, err := answer(root, rel, p)
 	if err != nil {
 		return env.Fail(err)
 	}
-	p := args[1]
-	b, size, truncated := clip(b, MaxRead)
-	sec, _ := secrets.Load(env.Paths.Secrets, env.Paths.Key)
-	text := journal.Scrub(string(b), sec) // the box's secrets, key material, tokens, password hashes (#1054)
-	if env.JSON {
-		return cli.Emit(env, map[string]any{"path": p, "content": text, "size": size, "truncated": truncated})
+	if !text { // a folder, or a picture the household stored: nothing to redact in its bytes
+		return cli.Emit(env, ans)
 	}
-	fmt.Fprint(env.W(), text)
-	if truncated {
-		fmt.Fprintf(env.Errw(), "\nabgeschnitten: %s hat %d Bytes, gezeigt sind die ersten %d\n", p, size, MaxRead)
+	sec, _ := secrets.Load(env.Paths.Secrets, env.Paths.Key)
+	ans["content"] = journal.Scrub(ans["content"].(string), sec) // the box's secrets, key material, tokens, password hashes (#1054)
+	if env.JSON {
+		return cli.Emit(env, ans)
+	}
+	fmt.Fprint(env.W(), ans["content"])
+	if ans["truncated"].(bool) {
+		fmt.Fprintf(env.Errw(), "\nabgeschnitten: %s hat %d Bytes, gezeigt sind die ersten %d\n", p, ans["size"], MaxRead)
 	}
 	return cli.ExitOK
+}
+
+// answer is laib read's answer for rel: a folder's entries, a file not
+// UTF-8 as base64 of its bytes, else its text (whether it is: text), up to
+// MaxRead bytes.
+func answer(root *os.Root, rel, p string) (map[string]any, bool, error) {
+	if fi, err := root.Stat(rel); err == nil && fi.IsDir() {
+		ls, err := listDir(root, rel, p)
+		return ls, false, err
+	}
+	b, err := root.ReadFile(rel)
+	if err != nil {
+		return nil, false, err
+	}
+	b, size, truncated := clip(b, MaxRead)
+	ans := map[string]any{"path": p, "content": string(b), "size": size, "truncated": truncated}
+	if !isText(b, truncated) {
+		ans["encoding"], ans["content"] = "base64", base64.StdEncoding.EncodeToString(b)
+	}
+	return ans, ans["encoding"] == nil, nil
+}
+
+// isText: b is UTF-8; of a cut file the last three bytes may be a rune split by the cut.
+func isText(b []byte, cut bool) bool {
+	if cut {
+		b = b[:len(b)-utf8.UTFMax+1]
+	}
+	return utf8.Valid(b)
+}
+
+// MaxEntries bounds a folder's list in laib read.
+const MaxEntries = 500
+
+// listDir: a folder's entries, no recursion, at most MaxEntries.
+func listDir(root *os.Root, rel, p string) (map[string]any, error) {
+	f, err := root.Open(rel)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	ents, _ := f.ReadDir(MaxEntries + 1)
+	truncated := len(ents) > MaxEntries
+	if truncated {
+		ents = ents[:MaxEntries]
+	}
+	list := []map[string]any{}
+	for _, e := range ents {
+		if fi, err := e.Info(); err == nil {
+			list = append(list, map[string]any{"name": e.Name(), "size": fi.Size(), "dir": e.IsDir(), "mtime": fi.ModTime().UTC().Format(time.RFC3339)})
+		}
+	}
+	return map[string]any{"path": p, "entries": list, "truncated": truncated}, nil
 }
 
 // clip cuts b to max bytes: the cut, b's size, whether it was cut.

@@ -229,7 +229,10 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # the secrets only it declared (approve and laib remove), a rollback brings their values back from the history, laib
 # secret weg and its card laib propose --weg drop one nothing reads; kernel at 26,101 before, 26,267 with it, the cap
 # one above.
-budget kernel 26268 cmd internal
+# kernel 26,324: laib read learns pictures and folders (owner 2026-12-19, „Laib muss Bilder lesen lernen“, Werkstatt
+# session, for calibrating the furniture recognition on the Hauskarte's room photos): a file not UTF-8 answered base64,
+# a folder as its entries; kernel at 26,267 before, 26,323 with it, the cap one above.
+budget kernel 26324 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above
