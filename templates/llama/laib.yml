@@ -49,7 +49,7 @@ entries:
     note: "Die Box lädt die Gewichte im Hintergrund herunter (bei 30 GB etwa eine Dreiviertelstunde); bis dahin lehnt das Sprachmodell dieses Modell ab, die anderen laufen weiter."
     required: [alias, label, repo, file, ctx]
     min: {ctx: 64000}              # the Auftragsbrett's workers and werkstatt modelltest's agentic runs refuse less (Hermes' minimum)
-    fields: {alias: name, label: text, short: text, repo: pfad, file: pfad, draft: pfad, draftRepo: pfad, mmproj: pfad, mtp: ja/nein,
+    fields: {alias: name, label: text, short: text, repo: pfad, file: pfad, draft: pfad, draftRepo: pfad, mmproj: pfad, mmprojAs: pfad, mtp: ja/nein,
              draftMax: zahl, ctx: zahl, thinking: ja/nein, reasoningEffort: text, cacheK: text, cacheV: text, batch: zahl,
              ubatch: zahl, ngl: zahl, nCpuMoe: zahl, parallel: zahl, flashAttn: ja/nein|auto}
   # A model taken off the box (owner 2026-12-11: „Und Modell löschen sollte auch noch möglich sein.“): values.yml

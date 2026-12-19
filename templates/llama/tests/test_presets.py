@@ -537,5 +537,70 @@ class EmbedWeights(unittest.TestCase):
         self.assertIn("EMBED_ALIAS: embeddinggemma", v)
         self.assertIn("--ubatch-size 2048", (T / "llama-embed.container").read_text())
 
+
+class SameProjectorName(unittest.TestCase):
+    """Repos name their projector alike (Inkling 2 Mini's and Qwen 4's are both mmproj-F16.gguf); every file is saved
+    as models/<name> and one already there is not fetched again, so a second preset's projector of that name was the
+    first's: the wrong model's, garbage or a crash. mmprojAs names the local file; without it nothing moves."""
+    INKLING = {"alias": "inkling", "repo": "unsloth/Inkling-2-Mini-GGUF", "file": "inkling.gguf", "mmproj": "mmproj-F16.gguf", "ctx": 98304}
+    QWEN = {"alias": "qwen4-sehen", "repo": "unsloth/Qwen4-35B-A3B-GGUF", "file": "qwen.gguf", "mmproj": "mmproj-F16.gguf",
+            "mmprojAs": "mmproj-Qwen4-35B-A3B-F16.gguf", "ctx": 98304}
+
+    def test_two_presets_with_one_projector_name_read_two_files(self):
+        presets = {"household": "inkling", "presets": [self.INKLING]}
+        ini = sections(render(presets, PRESET_QWEN4_SEHEN=json.dumps(self.QWEN)))
+        self.assertEqual(ini["inkling"]["mmproj"], "/models/mmproj-F16.gguf", "an existing preset's projector moved")
+        self.assertEqual(ini["qwen4-sehen"]["mmproj"], "/models/mmproj-Qwen4-35B-A3B-F16.gguf")
+        shipped = sections(render(json.loads((T / "presets.json").read_text())))
+        self.assertEqual(shipped["inkling-2-mini"]["mmproj"], "/models/mmproj-F16.gguf", "Inkling's file on the box is fetched anew")
+
+    def test_each_projector_comes_from_its_own_repo_and_the_one_on_disk_stays(self):
+        import http.server, threading
+        seen = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                path = self.path.split("?")[0]
+                seen.append(path)
+                b = path.encode()
+                self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+
+            def log_message(self, *a):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(lambda: (srv.shutdown(), srv.server_close()))
+        with tempfile.TemporaryDirectory() as d:
+            models = Path(d, "llama", "models")
+            models.mkdir(parents=True)
+            for f in ("inkling.gguf", "qwen.gguf"):
+                (models / f).write_text("w")
+            (models / "mmproj-F16.gguf").write_text("Inkling's")
+            hook = hook_dir(d, {"household": "inkling", "presets": [self.INKLING, self.QWEN]})
+            env = {k: v for k, v in os.environ.items() if k not in ("EMBED_REPO", "EMBED_FILE")}
+            env.update(LAIB_DATA_DIR=d, HF_ENDPOINT=f"http://127.0.0.1:{srv.server_port}", NO_PROXY="127.0.0.1", no_proxy="127.0.0.1")
+            r = subprocess.run([sys.executable, str(hook / "post-deploy")], env=env, capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(seen, ["/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/mmproj-F16.gguf"], "Inkling's projector fetched again, or Qwen's not")
+            self.assertEqual((models / "mmproj-F16.gguf").read_text(), "Inkling's")
+            self.assertEqual((models / "mmproj-Qwen4-35B-A3B-F16.gguf").read_text(), "/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/mmproj-F16.gguf")
+            self.assertIn("download mmproj-F16.gguf from unsloth/Qwen4-35B-A3B-GGUF as mmproj-Qwen4-35B-A3B-F16.gguf", r.stdout)
+
+    def test_a_removed_preset_deletes_its_projector_under_its_local_name(self):
+        presets = {"household": "inkling", "presets": [self.INKLING, self.QWEN]}
+        with tempfile.TemporaryDirectory() as d:
+            models = Path(d, "llama", "models")
+            models.mkdir(parents=True)
+            for f in ("inkling.gguf", "qwen.gguf", "mmproj-F16.gguf", "mmproj-Qwen4-35B-A3B-F16.gguf"):
+                (models / f).write_text("w")
+            hook = Path(d, "hook"); hook.mkdir()
+            (hook / "pre-start").write_text((T / "pre-start").read_text())
+            (hook / "presets.json").write_text(json.dumps(presets))
+            env = dict(os.environ, LAIB_DATA_DIR=d, ENTFERNT_QWEN4_SEHEN=json.dumps({"alias": "qwen4-sehen", "label": "Q"}))
+            r = subprocess.run([sys.executable, str(hook / "pre-start")], env=env, capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(sorted(f.name for f in models.glob("*.gguf")), ["inkling.gguf", "mmproj-F16.gguf"], "Inkling's projector went with Qwen's")
+
 if __name__ == "__main__":
     unittest.main()

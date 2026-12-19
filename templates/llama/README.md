@@ -139,7 +139,7 @@ laib propose "Qwen 5 27B zum Testen" --set 'services/llama/values.yml:PRESET_QWE
 
 - **Checked when proposed.** `laib.yml`'s `entries: PRESET_` names every
   field a preset may have and its kind (`alias` a name, `repo`/`file`/
-  `draft`/`mmproj` a relative path without `..`, `ctx` a whole number,
+  `draft`/`mmproj`/`mmprojAs` a relative path without `..`, `ctx` a whole number,
   `flashAttn` yes/no or `auto` …); `alias`, `label`, `repo`, `file` and
   `ctx` must be there, and `ctx` is at least 64000 (the Auftragsbrett's
   workers and `werkstatt modelltest`'s agentic runs refuse less, Hermes'
@@ -295,6 +295,19 @@ A preset reads images when it has an `mmproj` in `presets.json` (the
 vision projector, from the preset's own repo; post-deploy fetches it,
 pre-start renders `mmproj = /models/…` into `presets.ini`). The others
 are text only here, and the router refuses an `image_url` for them.
+
+**A projector's name is not unique across repos.** Many repos call theirs
+`mmproj-F16.gguf` or `mmproj-BF16.gguf`, every file is saved as
+`/models/<name>`, and one already there is not fetched again: a second
+model's projector of the same name would silently be the first's (a wrong
+projector gives garbage or a crash). Such a preset names a local file with
+`mmprojAs`; laden.py saves the repo's `mmproj` under it, and pre-start
+passes `mmproj = /models/<mmprojAs>`. Without `mmprojAs` the name stays the
+repo's, so the files on the box stay where they are:
+
+```
+"mmproj": "mmproj-F16.gguf", "mmprojAs": "mmproj-Qwen4-35B-A3B-F16.gguf"
+```
 
 | Preset | Weights | mmproj |
 |---|---|---|
