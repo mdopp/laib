@@ -302,6 +302,7 @@ var pinnedExec = []string{
 	"internal/apply/apply.go podman image",            // a pull's fallback
 	"internal/apply/apply.go podman pull",             // apply
 	"internal/apply/apply.go podman run",              // Caddy's validate
+	"internal/apply/apply.go podman secret",           // a secret no unit names any more, removed after the restarts (laib#1620)
 	"internal/apply/apply.go sudo nft",                // the firewall
 	"internal/apply/firewall.go sudo nft",             // the firewall
 	"internal/apply/prune.go podman rmi",              // prune

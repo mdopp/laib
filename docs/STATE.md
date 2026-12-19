@@ -1014,7 +1014,10 @@ holds one assignment, read as systemd reads it (blanks around `=`, quotes
 dropped); two assignments, or a key with a comma, quote or blank (podman
 cannot target it), fail the render. With no secret values at all (lint, a
 missing `secrets.age`) plan compares no podman secrets, so it never removes
-their last copy.
+their last copy. A podman secret no unit names any more is removed only
+after apply restarted the units: a container that still runs keeps the names
+of the secrets it started with, and `podman exec` into it (a measurement
+before the restart) fails with „no such secret“ once one is gone (laib#1620).
 
 A secret the app reads from a file (laib#1009: the archive's Radicale
 password, `RADICALE_PASSWORD_FILE`) is a line

@@ -62,14 +62,12 @@ func Run(ctx context.Context, st *state.State, p *plan.Plan, paths boxfs.Paths, 
 	}
 	res.Commit = commit
 	say(ctx, false, "richtet die Änderung ein")
-	// activation owed from here until verify ran (#39): an apply killed in
-	// between is finished by the next apply or converge
+	// activation owed from here until verify ran (#39): an apply killed in between is finished by the next apply or converge
 	if err := WritePending(paths, p.Services, reason); err != nil {
 		return res, fmt.Errorf("pending marker: %w", err)
 	}
 
-	// role outputs are validated before anything is written (#50): a
-	// Caddyfile a snippet broke never reaches the box
+	// role outputs are validated before anything is written (#50): a Caddyfile a snippet broke never reaches the box
 	for _, c := range p.Changes {
 		if c.Kind == "delete" {
 			continue
@@ -86,31 +84,25 @@ func Run(ctx context.Context, st *state.State, p *plan.Plan, paths boxfs.Paths, 
 			}
 		}
 	}
+	var drop []plan.Change // a removed podman secret goes after the restarts, below
 	for _, c := range p.Changes {
 		if name, ok := strings.CutPrefix(c.Path, "secret/"); ok {
-			// a podman secret (#224), the value on stdin (argv shows in ps),
-			// before any unit starts. Plan sorts them after the unit files: a
-			// removed one goes after its unit stopped, and one podman still
-			// holds on to is red here and gone on the next run.
-			args := map[string][]string{"add": {"secret", "create", name, "-"}, "delete": {"secret", "rm", name}}[c.Kind]
-			if c.Kind == "change" {
-				args = []string{"secret", "create", "--replace", name, "-"} // podman 4.9's --replace fails on a new name
-			}
-			out, err := sysd.Run(sysd.WithStdin(ctx, p.Secrets[name]), "podman", args...)
-			if err != nil && c.Kind != "delete" {
-				return res, fmt.Errorf("%s: %s", c.Target, out)
-			} else if err != nil {
-				res.Checks = append(res.Checks, Check{Service: "laib", What: c.Target + " (removed)", Detail: out})
+			// a podman secret (#224), the value on stdin (argv shows in ps), before any unit starts
+			if c.Kind == "delete" {
+				drop = append(drop, c)
 				continue
+			}
+			args := map[bool][]string{false: {"secret", "create", name, "-"}, true: {"secret", "create", "--replace", name, "-"}}[c.Kind == "change"] // podman 4.9's --replace fails on a new name
+			if out, err := sysd.Run(sysd.WithStdin(ctx, p.Secrets[name]), "podman", args...); err != nil {
+				return res, fmt.Errorf("%s: %s", c.Target, out)
 			}
 			res.Written = append(res.Written, c.Target)
 			continue
 		}
 		if c.Kind == "delete" {
-			// a unit whose file goes must stop first: after daemon-reload systemd
-			// forgets it, and a running container would keep running unmanaged;
-			// a host unit is disabled too, or it is back on the next boot (#41);
-			// a failed one is reset, or it stays listed as failed (#551)
+			// a unit whose file goes must stop first: after daemon-reload systemd forgets it, and a running
+			// container would keep running unmanaged; a host unit is disabled too, or it is back on the
+			// next boot (#41); a failed one is reset, or it stays listed as failed (#551)
 			if unit := unitOfFile(c.Path); unit != "" {
 				sysd.Stop(ctx, unit)
 				sysd.ResetFailed(ctx, unit)
@@ -142,9 +134,8 @@ func Run(ctx context.Context, st *state.State, p *plan.Plan, paths boxfs.Paths, 
 		return res, fmt.Errorf("manifest: %w", err)
 	}
 
-	// The declared data paths exist before any unit starts: podman refuses a
-	// bind mount of a missing directory (statfs: no such file), and a
-	// directory podman created would belong to the wrong user.
+	// The declared data paths exist before any unit starts: podman refuses a bind mount of a missing
+	// directory (statfs: no such file), and a directory podman created would belong to the wrong user.
 	for _, name := range st.ServiceNames() {
 		for _, d := range st.Services[name].Contract.Data {
 			dir := strings.ReplaceAll(d.Path, "${DATA_DIR}", st.Box.DataDir)
@@ -169,8 +160,7 @@ func Run(ctx context.Context, st *state.State, p *plan.Plan, paths boxfs.Paths, 
 			}
 		}
 	}
-	// a unit's first start has 90 s and must not include the image pull (#46):
-	// the images of new or re-imaged containers are pulled now
+	// a unit's first start has 90 s and must not include the image pull (#46): new images are pulled now
 	res.Checks = append(res.Checks, pull(ctx, st, secrets, imagesToPull(p, previousImages))...)
 	if err := sysd.DaemonReload(ctx); err != nil {
 		return res, fmt.Errorf("daemon-reload: %w", err)
@@ -191,8 +181,7 @@ func Run(ctx context.Context, st *state.State, p *plan.Plan, paths boxfs.Paths, 
 			}
 		}
 	}
-	// Laib's own programs in containers (ADR 0027): a changed unit or secret
-	// restarts the long-running one, and it is verified like a service's
+	// Laib's own programs in containers (ADR 0027): a changed unit or secret restarts the long-running one, verified like a service's
 	for _, name := range render.Own {
 		if !slices.Contains(p.Services, name) || !strings.Contains(p.Output["quadlet/"+name+"/"+name+".container"], "[Install]") {
 			continue
@@ -207,8 +196,7 @@ func Run(ctx context.Context, st *state.State, p *plan.Plan, paths boxfs.Paths, 
 	}
 	for _, c := range p.Changes {
 		if c.Path == "nftables/laib.nft" && c.Kind == "delete" {
-			// no port is dropped any more: the table goes too, or it keeps
-			// dropping until the next reboot (#102). Already gone is fine.
+			// no port is dropped any more: the table goes too, or it keeps dropping until the next reboot (#102). Already gone is fine.
 			if out, err := sysd.Run(ctx, "sudo", "nft", "delete", "table", "inet", "laib"); err != nil && !strings.Contains(out, "No such file or directory") {
 				res.Checks = append(res.Checks, Check{Service: "laib", What: "nft delete table", OK: false, Detail: out})
 			} else {
@@ -216,8 +204,7 @@ func Run(ctx context.Context, st *state.State, p *plan.Plan, paths boxfs.Paths, 
 			}
 		}
 		if c.Path == "nftables/laib.nft" && c.Kind != "delete" {
-			// core has passwordless sudo on CoreOS; the ruleset is idempotent
-			// (its own table), so loading it twice is harmless.
+			// core has passwordless sudo on CoreOS; the ruleset is idempotent (its own table), so loading it twice is harmless.
 			if out, err := sysd.Run(ctx, "sudo", "nft", "-f", c.Target); err != nil {
 				res.Checks = append(res.Checks, Check{Service: "laib", What: "nft -f", OK: false, Detail: out})
 			} else {
@@ -262,11 +249,11 @@ func Run(ctx context.Context, st *state.State, p *plan.Plan, paths boxfs.Paths, 
 			res.Restarted = append(res.Restarted, unit)
 		}
 	}
-	// Verify what changed — and every role restarted for a changed output
-	// (#50: a Caddy restarted into a bad config was never looked at); with
-	// no change, the scoped service or everything. A service the plan only
-	// deleted (a rollback, a remove) is gone from the state: nothing to
-	// verify, no hook to run (#41).
+	dropSecrets(ctx, drop, &res)
+	// Verify what changed — and every role restarted for a changed output (#50: a Caddy restarted
+	// into a bad config was never looked at); with no change, the scoped service or everything. A
+	// service the plan only deleted (a rollback, a remove) is gone from the state: nothing to verify,
+	// no hook to run (#41).
 	var targets []string
 	seenTarget := map[string]bool{}
 	for _, name := range slices.Concat(p.Services, restartOrder) {
@@ -318,6 +305,18 @@ func Run(ctx context.Context, st *state.State, p *plan.Plan, paths boxfs.Paths, 
 	}
 	ClearPending(paths) // activated and verified
 	return res, nil
+}
+
+// dropSecrets removes the podman secrets no unit names, after the restarts: a container keeps the names of
+// its secrets, and podman exec into it (the measurement before) fails once one is gone (laib#1620).
+func dropSecrets(ctx context.Context, drop []plan.Change, res *Result) {
+	for _, c := range drop { // one podman still holds on to is red, gone on the next run
+		if out, err := sysd.Run(ctx, "podman", "secret", "rm", strings.TrimPrefix(c.Path, "secret/")); err != nil {
+			res.Checks = append(res.Checks, Check{Service: "laib", What: c.Target + " (removed)", Detail: out})
+			continue
+		}
+		res.Written = append(res.Written, c.Target)
+	}
 }
 
 // Verify checks the named services (all when nil): unit active, health answers.

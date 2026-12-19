@@ -129,9 +129,8 @@ func Cmd(ctx context.Context, env *cli.Env, args []string) int {
 	return cli.ExitOK
 }
 
-// Service is one service's findings: what its status file says, and its
-// units' and health's reds, expected while a maintenance marker or a pause
-// holds it or what it depends on (#907, #978).
+// Service is one service's findings: what its status file says, and its units' and health's reds,
+// expected while a maintenance marker or a pause holds it or what it depends on (#907, #978).
 func Service(ctx context.Context, env *cli.Env, st *state.State, name string) []Finding {
 	svc := st.Services[name]
 	var own []Finding // its unit and health reds
@@ -161,18 +160,20 @@ func Service(ctx context.Context, env *cli.Env, st *state.State, name string) []
 	return append(out, hold(own, held(env, st, name), apply.Busy(ctx, st, svc, time.Now()))...)
 }
 
-// unitFinding is a unit that is not active: red, or gelb with Helfer for
-// a helper (2026-11-14), which leaves the service running. Its repair stays.
+// unitFinding is a unit that is not active: red, or gelb with Helfer for a helper (2026-11-14). Its repair is
+// the restart, unless its last start lacked a podman secret, which no restart brings back (#1585, laib#1620).
 func unitFinding(ctx context.Context, svc *state.Service, u, a string) Finding {
 	f := Finding{Severity: "rot", Probe: "unit", Service: svc.Name, Detail: u + " ist " + a, Fix: "laib logs " + svc.Name, Repair: []string{"restart", svc.Name}}
 	if f.Helfer = Helper(ctx, svc, u); f.Helfer != "" {
 		f.Severity = "gelb"
 	}
+	if text, _ := sysd.Run(ctx, "journalctl", "--user", "-u", u, "-n", "40", "--no-pager"); strings.Contains(text[max(strings.LastIndex(text, "Starting "), 0):], "no such secret") {
+		f.Detail, f.Repair = f.Detail+": ein Schlüssel fehlt, ein Neustart hilft nicht", nil
+	}
 	return f
 }
 
-// checkFinding is a failed run of the service's check (2026-12-07): no
-// restart while it is measured again within CheckGrace; past it, it is.
+// checkFinding is a failed run of the service's check (2026-12-07): no restart while it is measured again within CheckGrace; past it, it is.
 func checkFinding(ctx context.Context, svc *state.Service, rep Report) *Finding {
 	f := &Finding{Severity: CheckFailed(ctx, svc, rep, time.Now()), Probe: "messung", Service: svc.Name, Fix: "laib logs " + svc.Name}
 	switch f.Severity {
