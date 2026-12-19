@@ -4,7 +4,7 @@
 # lanes (ADR 0038): the qwen lane's Hermes workers and the Claude lane.
 # The toolbox a small app needs (#262): what the guide prescribes is here,
 # a tool that does not download fails the build instead of going missing.
-FROM docker.io/library/node:22-bookworm-slim@sha256:5ec23b7c622b00547753bc6ffd78085dd868a68aeb41c8e0a1418f033e13d96d
+FROM docker.io/library/node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
 # Claude Code, one exact version (laib#1568): .github/workflows/claude-code.yml bumps it daily when npm has a
 # newer one, the nightly Laib update brings the image, and laib measures Remote Control before and after
 # (templates/werkstatt measure:), taking an image back that loses it. Its own updater is off (below).
