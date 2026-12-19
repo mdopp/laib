@@ -82,6 +82,8 @@ Environment=HOMES_BRETT_KEY=${BRETT_KEY}
 # pod reaches it, and its bearer; never Laib. Without Bumper the key renders empty and Homes shows no chip „WLAN“
 Environment=HOMES_BUMPER_URL=${BUMPER_URL}
 Environment=HOMES_BUMPER_KEY=${BUMPER_KEY}
+# the Rundgang (laib-apps): its bearer for Homes' /intern/rundgang (DATA.md flow 46); empty without it
+Environment=HOMES_RUNDGANG_TOKEN=${RUNDGANG_TOKEN}
 # Box → „Claude neu anmelden“ (laib#1561): the Werkstatt's door with its own bearer, never Laib; an admin starts the
 # login, sees its link and types the code; without the Werkstatt the key renders empty and Box shows no such card
 Environment=HOMES_WERKSTATT_ANMELDUNG_URL=${ANMELDUNG_URL}
