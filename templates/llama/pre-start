@@ -36,10 +36,15 @@ def merge(presets, env):
     return out
 
 
+def projector(p):
+    """the projector's name under models/: mmprojAs when the repo's name is one another repo uses too (mmproj-F16.gguf)"""
+    return p.get("mmprojAs") or p.get("mmproj")
+
+
 def files_of(p):
     """every file a preset reads under models/: its weights (each shard), the drafter, the projector"""
     out = []
-    for name in (p.get("file"), p.get("draft"), p.get("mmproj")):
+    for name in (p.get("file"), p.get("draft"), projector(p)):
         if not name:
             continue
         m = re.search(r"-00001-of-(\d{5})\.gguf$", name)
@@ -91,7 +96,7 @@ for p in presets["presets"]:
     if p.get("draft") or p.get("mtp"):  # "mtp": the MTP head inside the weights drafts; no drafter file, no second copy on the card
         lines += ["spec-type = draft-mtp", f"spec-draft-n-max = {p.get('draftMax', 4)}"]  # --draft-max is gone from llama.cpp (#423)
     if p.get("mmproj"):
-        lines.append(f"mmproj = /models/{p['mmproj']}")
+        lines.append(f"mmproj = /models/{projector(p)}")
     lines.append(f"ctx-size = {p.get('ctx', 32768)}")
     # #501: no thinking unless the preset opts in; a request's chat_template_kwargs.enable_thinking still wins (the Bote's /model denken)
     lines.append(f"reasoning = {'on' if p.get('thinking') else 'off'}")

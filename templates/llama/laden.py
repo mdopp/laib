@@ -6,7 +6,10 @@ file is never mistaken for a model; a .part left behind is resumed where it
 stopped. Stalls abort after LLAMA_DOWNLOAD_STALL_SECONDS without progress.
 A file may sit in a folder of its repo (`UD-IQ2_XXS/…`) and keeps it under
 models/; a split file names its first shard (`…-00001-of-00002.gguf`), and
-every shard is fetched next to it, where llama-server finds them.
+every shard is fetched next to it, where llama-server finds them. A
+projector may be saved under another name (`mmprojAs`): repos name theirs
+alike (`mmproj-F16.gguf`), and a file already there is not fetched again, so
+a second model's projector of the same name would silently be the first's.
 
 A hook has ten minutes (internal/apply runHook), and a large preset does not
 come in that time (Qwen 4's 32 GB at the box's ~12 MB/s: 45 minutes; #733
@@ -42,12 +45,15 @@ def shards(name):
         return [name]
     return [f"{name[:m.start()]}-{i:05d}-of-{m.group(1)}.gguf" for i in range(1, int(m.group(1)) + 1)]
 
-def fetch(repo, name):
-    """True: every shard is complete; False: one failed; OutOfTime: the budget ran out."""
+def fetch(repo, name, local=None):
+    """True: every shard is complete; False: one failed; OutOfTime: the budget ran out.
+    local: the file's name under models/ when it differs from the repo's (one file, no shards)"""
+    if local and local != name:
+        return fetch_one(repo, name, local)
     return all([fetch_one(repo, n) for n in shards(name)])
 
-def fetch_one(repo, name):
-    dst = os.path.join(MODELS, name)
+def fetch_one(repo, name, local=None):
+    dst = os.path.join(MODELS, local or name)
     if os.path.exists(dst):
         return True
     if deadline and time.time() >= deadline:
@@ -56,7 +62,7 @@ def fetch_one(repo, name):
     url = f"{HF}/{repo}/resolve/main/{name}?download=true"
     part = dst + ".part"
     have = os.path.getsize(part) if os.path.exists(part) else 0
-    print(f"download {name} from {repo}" + (f", from byte {have}" if have else ""))
+    print(f"download {name} from {repo}" + (f" as {local}" if local else "") + (f", from byte {have}" if have else ""))
     try:
         req = urllib.request.Request(url, headers={"Range": f"bytes={have}-"} if have else {})
         with urllib.request.urlopen(req, timeout=60) as r:
@@ -108,21 +114,21 @@ needed = {presets.get("household")}  # out of time is red only for these and the
 ok, waiting = True, []
 jobs = []
 for p in presets["presets"]:
-    files = [(p["repo"], p["file"])]
+    files = [(p["repo"], p["file"], None)]
     if p.get("draft"):
-        files.append((p.get("draftRepo", p["repo"]), p["draft"]))
+        files.append((p.get("draftRepo", p["repo"]), p["draft"], None))
     if p.get("mmproj"):
-        files.append((p["repo"], p["mmproj"]))
+        files.append((p["repo"], p["mmproj"], p.get("mmprojAs")))
     jobs.append((p["alias"], p["alias"] in needed, files))
 # llama-embed's model (EMBED_REPO/EMBED_FILE): fetched like the presets' weights, so a changed
 # embedding model arrives with its apply instead of by hand
 if os.environ.get("EMBED_REPO") and os.environ.get("EMBED_FILE"):
-    jobs.append(("embed", True, [(os.environ["EMBED_REPO"], os.environ["EMBED_FILE"])]))
+    jobs.append(("embed", True, [(os.environ["EMBED_REPO"], os.environ["EMBED_FILE"], None)]))
 jobs.sort(key=lambda j: not j[1])  # what the house needs first
 for alias, need, files in jobs:
-    for repo, name in files:
+    for repo, name, local in files:
         try:
-            ok = fetch(repo, name) and ok  # without the lock the budget is spent: a missing file is OutOfTime
+            ok = fetch(repo, name, local) and ok  # without the lock the budget is spent: a missing file is OutOfTime
         except OutOfTime:
             waiting.append(alias)
             ok = ok and not need
