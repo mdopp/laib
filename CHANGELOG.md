@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.87.0](https://github.com/mdopp/laib/compare/v2.86.0...v2.87.0) (2026-12-19)
+
+
+### Features
+
+* **homes:** Homes lends the Rundgang the house and its switch (DATA.md flow 46) ([#1631](https://github.com/mdopp/laib/issues/1631)) ([ecddb14](https://github.com/mdopp/laib/commit/ecddb142d869f3bbd149be4229b4635e1a77d402))
+
+
+### Bug Fixes
+
+* **apply:** a dropped podman secret goes after the restart; a missing secret offers no restart ([#1633](https://github.com/mdopp/laib/issues/1633)) ([735367d](https://github.com/mdopp/laib/commit/735367d656abae19647fc973abbdfbe6e33b9f27))
+
 ## [2.86.0](https://github.com/mdopp/laib/compare/v2.85.1...v2.86.0) (2026-12-19)
 
 
