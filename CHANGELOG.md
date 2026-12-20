@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.88.0](https://github.com/mdopp/laib/compare/v2.87.0...v2.88.0) (2026-12-20)
+
+
+### Features
+
+* **template:** Homes asks the Rundgang for „Möbel erkennen“ (homes ADR 0008 step 3) ([#1635](https://github.com/mdopp/laib/issues/1635)) ([2059c76](https://github.com/mdopp/laib/commit/2059c766f9164ebd93c19ba9ee7c5989165b6884))
+
 ## [2.87.0](https://github.com/mdopp/laib/compare/v2.86.0...v2.87.0) (2026-12-19)
 
 
