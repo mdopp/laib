@@ -133,7 +133,7 @@ image's signature itself before it runs one.
 | druck | none | a job's name and owner only to that owner (`JobPrivateValues`); nothing kept after printing but its log line | root: a waiting job in memory, the journal's job lines | none |
 | kalender | none of its own (service account) | mirrors into the person's own read-only books | root: the subscription addresses | none |
 | bumper (registry laib-apps) | none: the robot and Home Assistant, any login taken | the house's robot, seen by every HA user | root: its database and Bumper's CA key | none |
-| rundgang (registry laib-apps) | none of its own: the family through the box's login (Authelia, `Remote-User`; admin by `Remote-Groups`) | the house, the same for every family member: its plan, the devices, the furniture, the rooms' photos and the robot's map under a floor's plan | root: `haus.json`, `platz.json` | none |
+| rundgang (registry laib-apps) | none of its own: the family through the box's login (Authelia, `Remote-User`; admin by `Remote-Groups`) | the house, the same for every family member: its plan, the devices, the furniture, the rooms' photos and the robot's map under a floor's plan | root: `haus.json`, `platz.json`, `erkennen.json` | none |
 | abstimmung (registry mdopp/abstimmung) | none: invited guests from outside, one cookie id per browser | only the names of who took part, after voting; never another's choice | root: the votes file | none |
 
 ## Per service
@@ -708,9 +708,9 @@ no person's data.
 | `gaeste.json` (0600) | guests' invitations (homes ADR 0007, owner 2026-12-18): per invitation a random id, the SHA-256 of its link's token (never the token: Homes shows the link once), the name an admin gave it („Oma“, may be empty), the rooms and things it may switch, the admin who made it, created, until when (or open), ended, how often it switched and when last. Read by the admins on Box → Gäste; dropped 30 days after its end | household; the guest's name as an admin typed it |
 | `messungen.json` (0600) | what Laib's hands asked a phone to measure (homes ADR 0006): whom, which phone, who asked, kind, target, state, and the phone's result — a body only from a LAN target; the newest 200 of 30 days | the asked person's phone, seen by the admins (Box → Messungen) and the asking hand |
 | `plaetze.json`, `etagen.json` | the Hauskarte: where each device sits on the robot vacuum's map, which floor each of its maps is on (internal/plaetze) | household; set by an admin, shown to every member who sees the Hauskarte |
-| `grundrisse.json`, `grundrisse/<floor>.jpg`, `raumfotos/<area>/<id>.jpg` (+ `<id>.klein.jpg`) | the Hauskarte's pictures (owner 2026-12-18): a floor's plan and its alignment on the robot's map, photos of the home's rooms for a later 3D model (internal/plaetze/bilder.go). Each kept as a new JPEG made from the pixels alone, at most 2048 px: no EXIF, no place, no camera data. Only an admin (`Remote-Groups` `admins`) uploads, deletes, sees them on the Hauskarte or reads them (`/hauskarte/foto/…`, `/hauskarte/grundriss/…`, the JSON `/hauskarte/daten`, internal/pages/hauskarte_bilder.go); another person gets 403. Only „Möbel erkennen (Probe)“ (below) sends a room's newest six, at most 1024 px, to the box's own model proxy; and every Laib hand that reaches the tier read can fetch them, as every file in Homes' data paths, with `laib read` (flow 45): the Werkstatt's Claude sessions so send them to Anthropic | household: the home, which may show people or things in it |
+| `grundrisse.json`, `grundrisse/<floor>.jpg`, `raumfotos/<area>/<id>.jpg` (+ `<id>.klein.jpg`) | the Hauskarte's pictures (owner 2026-12-18): a floor's plan and its alignment on the robot's map, photos of the home's rooms for a later 3D model (internal/plaetze/bilder.go). Each kept as a new JPEG made from the pixels alone, at most 2048 px: no EXIF, no place, no camera data. Only an admin (`Remote-Groups` `admins`) uploads, deletes, sees them on the Hauskarte or reads them (`/hauskarte/foto/…`, `/hauskarte/grundriss/…`, the JSON `/hauskarte/daten`, internal/pages/hauskarte_bilder.go); another person gets 403. Only the Rundgang fetches them besides (flow 46, with its key on Homes' own port): the floor plans and, for „Möbel erkennen“, a room's newest six at most 1024 px, which it sends to the box's own model proxy (DATA.md „rundgang“); Homes itself sends them to no model any more (homes ADR 0008 step 3, 2026-12-20); and every Laib hand that reaches the tier read can fetch them, as every file in Homes' data paths, with `laib read` (flow 45): the Werkstatt's Claude sessions so send them to Anthropic | household: the home, which may show people or things in it |
 | `karten/<vacuum>/<map id, hex>.svg` or `.png` | the Hauskarte's kept maps (owner 2026-12-18): the last picture of each of a robot vacuum's maps, because HA's image entity only shows the map that is loaded. The robot and his path are removed. The file's time is when HA drew it. Homes keeps it when it serves the loaded map and the robot's „Aktive Karte“ names that same map before and after the fetch (internal/plaetze/karten.go, internal/pages/hauskarte_karten.go). A floor whose map is not loaded shows it, to every member who sees the Hauskarte (`/raeume/<vacuum>/karte?karte=<map>`). „Karte löschen“ removes it, and so does the map leaving the select's options. It never leaves the box | household: the home's layout, as HA's live map already shows it |
-| `erkennen.json` | „Möbel erkennen (Probe)“ on the Hauskarte (owner 2026-12-18; internal/erkennen, internal/pages/hauskarte_erkennen.go): per room what each of the box's vision models (`qwen3.6-35b-a3b`, `gemma-4-12b`, `gemma-4-e4b`, `inkling-2-mini`) named on its photos (thing, rough size, where in the room, door, window, stairs, the room height it guessed), its time, its words when they were no JSON, and an admin's „stimmt“ / „stimmt nicht“ and the things he added. The photos go only to the box's own model proxy (`HOMES_LLM_URL`, `HOMES_LLM_KEY`, laib-lease; it does not log bodies), never off the box; for a model outside the household Homes takes the lease as holder `homes` and gives it back at the end (owner 2026-12-18: „In Homes, 500 Zeilen“). Only an admin starts a probe, sees the results and ticks; another person gets 403. A new probe replaces the room's last one | household: what is in the home's rooms |
+| `erkennen.json` (until the Rundgang took it) | „Möbel erkennen“'s results from before it moved to the Rundgang (homes ADR 0008 step 3, 2026-12-20): per room what the box's vision models named on its photos and an admin's word. Homes no longer writes or reads it; it hands it once to the Rundgang on its own port with the Rundgang's key (`GET /intern/rundgang/erkennen-alt.json`) and deletes it when the Rundgang says it has it (`DELETE`, logged); after that the file is gone from Homes and kept by the Rundgang (DATA.md „rundgang“) | household: what is in the home's rooms |
 
   Beside it: `homes-dokumente` (the Paperless mirror, below),
   `homes-qmd` (its index), the share's `notes` (the household's notes,
@@ -805,9 +805,16 @@ no person's data.
     the Rundgang's bearer for Homes' `/intern/rundgang` (homes
     internal/pages/rundgang.go; Homes' own port 8650, refused through
     Caddy), generated by the rundgang template (registry laib-apps) and
-    lent to Homes: the house as the walk draws it and a tap's switch for
-    the person the Rundgang's login named (flow 46). Without it Homes
-    serves none of it.
+    lent to Homes: the house as the walk draws it, the rooms' photos, a
+    tap's switch for the person the Rundgang's login named, and once the
+    old `erkennen.json` (flow 46). Without it Homes serves none of it.
+  - **Homes holds to the Rundgang:** the same `RUNDGANG_HOMES_TOKEN`, the
+    other way, with `HOMES_RUNDGANG_URL` (the Rundgang's own port 18640,
+    not in the Wi-Fi, never through Caddy): an admin's „Möbel erkennen“ on
+    the Hauskarte (homes internal/rundgang): the sheet reads the Rundgang's
+    results and its step, starts a run with a room's photo ids, and sends
+    the admin's word (stimmt, stimmt nicht, a name, a thing added, which
+    device a thing is, a line hidden). Nothing of a person's.
 
 ### bote
 
@@ -1285,8 +1292,20 @@ hand (below).
   metres (walls, doors, rooms; put there on the box, read only, never in a
   repo), and beside it `platz.json`: where an admin put a piece of furniture
   by hand in the top view (floor, room, the thing's name, its place and
-  outline; the house's, no person named). What comes from Homes is passed
-  on, not kept on disk (the robot's map, read, only in memory).
+  outline; the house's, no person named), and `erkennen.json` („Möbel
+  erkennen“, homes ADR 0008 step 3, 2026-12-20; laib-apps
+  apps/rundgang/erkennen): per room what each of the box's vision models
+  (`inkling-2-mini`, then `qwen3.6-35b-a3b`) named on its photos (thing,
+  rough size, where in the room, door, window, stairs, the room height it
+  guessed), its time, its words when they were no list, the household
+  model's merge of the two lists, and an admin's word (stimmt, stimmt
+  nicht, his name for a thing, things he added, which device a thing is,
+  a hidden line); no person named. It took over Homes' file of the same
+  name once (`/intern/rundgang/erkennen-alt.json`, then deleted in Homes).
+  A new run replaces the models' part of the room; the admin's word stays.
+  The photos themselves are not kept: fetched for a run, held in memory
+  until it ends. The rest that comes from Homes is passed on, not kept on
+  disk (the robot's map, read, only in memory).
 - **What it reads from Homes** (`RUNDGANG_HOMES_TOKEN`, generated by this
   template, lent to Homes as `HOMES_RUNDGANG_TOKEN`; Homes' own port, never
   through Caddy; flow 46): per floor the devices Homes shows the family
@@ -1297,7 +1316,26 @@ hand (below).
   on a robot's map, that map's picture as Homes keeps it and the alignment
   (`/intern/rundgang/karte/<floor>`), read for where the robot never gets
   (the furniture's footprints; laib-apps apps/rundgang/karte.go,
-  flecken.go). The house's, not a person's.
+  flecken.go); for „Möbel erkennen“ a room's newest six photos at most
+  1024 px (`foto/<room>/<id>.jpg?px=1024`, apps/rundgang/erkennung.go). The
+  house's, not a person's.
+- **Keys it holds:** the box's model key (`MODEL_KEY`, the builtin,
+  laib-lease's one key: `MODEL_URL`, `MODEL_LEASE`), new on 2026-12-20, for
+  „Möbel erkennen“: a room's photos go, as images in one chat completion
+  per model, temperature 0, to `inkling-2-mini` and then `qwen3.6-35b-a3b`
+  on the box's own model proxy (it does not log bodies), never off the box;
+  for a model outside the household it takes the lease as holder
+  `rundgang` (`ttl_s` 1200) and gives it back before the household model
+  is asked and at the end on every path, never while another holder has
+  the GPU (said, and that model skipped). While it holds the window the
+  household model is not served: the Bote and the voice are slower, which
+  the Hauskarte says. The household model (no lease) merges what the two
+  named differently, as text, no photos. Only an admin starts a run (in
+  Homes, which checks it).
+- **Who answers Homes:** `/intern/erkennen` on its own port 18640 (not in
+  the Wi-Fi, never through Caddy: a request with Caddy's headers is 403),
+  only with `RUNDGANG_HOMES_TOKEN`: the results and the step, a start, an
+  admin's word.
 - **What it writes to Homes:** a tap's switch, `{geraet, person}`, the
   person being the Rundgang's `Remote-User`; Homes applies the family pages'
   rule (a lamp, a switch, a blind, a player; never a lock, a garage, a door
@@ -1360,7 +1398,7 @@ design and not listed again.
 | 43 | **Owner-decided 2026-12-14 (laib#1577, option A).** The Werkstatt looks at the family's pages as the test account `pruefer`: Homes' shared household pages (calendar, contacts, shopping list, the home's devices) and the pages under `apps.<domain>/`, as a screenshot and the page's text, to the owner's session or, through dev's proxy, to a worker of the Auftragsbrett, who may write what it saw on its card. Only pages a family member sees anyway; nothing private of a person (none is keyed to `pruefer`); the password stays in dev's 0600 file. | household's shared pages → the Werkstatt (owner's sessions, workers' cards) | werkstatt/laibapp.py `cmd_look`, `login_erlaubt`; werkstatt/werkstattctl.py `ansehen`; templates/auth/post-deploy |
 | 44 | **Owner-decided 2026-12-18** („Zugriff auf grundlegende Funktionen des Hauses für Gäste über einen Einladungslink. Nichts ändern lassen. Aber Licht schalten“; „Nur im WLAN“; homes ADR 0007): a guest without an account holds a link (a 256-bit token) an admin made on Box → Gäste. It opens `/gast/<token>` on `www.<domain>` past Authelia **only from the LAN** (templates/homes `lanBypass`; Homes checks the address again) and shows the house's name from Home Assistant and the names and states of exactly the things the invitation names (its rooms' and its own lamps, switches, blinds and players), and switches them: on, off, up, down, stop, pause, play, louder, quieter — nothing else, no lock, door, garage, camera, automation, setting or colour, no calendar, contact or document. Each switch: Homes' log with the invitation's id and name, Laib's journal (note `watch`) with the id only (`person=gast-<id>`), the count on the invitation; an admin ends it at once | the household's device names and states (the invited ones) → whoever holds the link, at home, until its day or until ended | homes internal/gast, internal/pages/gast.go, internal/pages/box_gaeste.go |
 | 45 | **Owner-decided 2026-12-19** (Werkstatt session: „Beides: erst eichen, dann lokal“; „Laib muss Bilder lesen lernen“): `laib read <service> <path>` answers a file that is not UTF-8 (a picture) as its bytes, base64, up to 1 MiB, and a folder as its entries (name, size, dir, mtime), one level, up to 500 — in every service's data paths, as it answered text before; `private:` (ADR 0032, Einblick) and the jail to the data paths hold as before, and nothing is redacted in a picture's bytes. Who can read so: every hand whose ceiling reaches read and that the verb list does not hold back — the owner at the shell, the Werkstatt's hand `claude` (its sessions), the workers' hand `arbeiter` (the Auftragsbrett's lane `qwen` and the Claude lane), the Operator. Homes is not `private:`, so this reaches the Hauskarte's floor plans and room photos (`raumfotos/<area>/<id>.jpg`), which may show people or things of the home, without a grant. What a Claude session or the Claude lane reads goes to Anthropic: the owner accepted that once for the room photos, to calibrate the local models' furniture recognition against Claude, after which the recognition stays on the box's own models. A picture a worker saves can land on its card. | a service's data files (the household's pictures among them) → Laib's read hands, the Werkstatt (and with Claude, Anthropic) | internal/envelope/envelope.go (`Read`, `isText`, `listDir`), werkstatt/laibctl.py (`--out`) |
-| 46 | **Owner-decided 2026-12-19** (laib-apps#37; looking at the Rundgang: „Auf der Darstellung sieht man nichts von den Fotos, also nichts von der Einrichtung. Und damit auch nichts Echtes, was geschaltet werden kann.“): Homes hands the Rundgang the house as the family sees it in Homes — per floor the devices (name, kind, room, live state, a lamp's colour, the place an admin gave it on the Hauskarte), each room's furniture from the furniture probe (what a person confirmed; else what most of the box's vision models named, marked `vermutet`) and the rooms' photos; where a floor's plan lies on a robot's map, that map's picture (owner 2026-12-19, „Real footprints from Robert's map“) — and switches a device the Rundgang asks for, for the person signed in there, by the family pages' rule, noted in the journal under that person. Nothing of one person: the house's data, which every family member already sees on the Hauskarte; the photos are the rooms', taken by an admin. Neither side keeps what the other sent | Homes (the house) → the Rundgang → every family member signed in there; a tap → Homes → Home Assistant | homes internal/pages/rundgang.go, cmd/homes/main.go `rundgangToken`; laib-apps apps/rundgang/homes.go, karte.go, web/dinge.js; templates/homes `RUNDGANG_HOMES_TOKEN` |
+| 46 | **Owner-decided 2026-12-19** (laib-apps#37; looking at the Rundgang: „Auf der Darstellung sieht man nichts von den Fotos, also nichts von der Einrichtung. Und damit auch nichts Echtes, was geschaltet werden kann.“): Homes hands the Rundgang the house as the family sees it in Homes — per floor the devices (name, kind, room, live state, a lamp's colour, the place an admin gave it on the Hauskarte), each room's furniture from the furniture probe (what a person confirmed; else what most of the box's vision models named, marked `vermutet`) and the rooms' photos; where a floor's plan lies on a robot's map, that map's picture (owner 2026-12-19, „Real footprints from Robert's map“) — and switches a device the Rundgang asks for, for the person signed in there, by the family pages' rule, noted in the journal under that person. Nothing of one person: the house's data, which every family member already sees on the Hauskarte; the photos are the rooms', taken by an admin. **Amended 2026-12-20** (homes ADR 0008 step 3; owner 2026-12-19: „Auslagern“): „Möbel erkennen“ is the Rundgang's — it fetches a room's newest six photos at most 1024 px from Homes, sends them to the box's own model proxy (`inkling-2-mini`, `qwen3.6-35b-a3b`, under the lease as holder `rundgang`) and keeps the results and an admin's word in its `erkennen.json` (it took over Homes' once); Homes, with the same key the other way, shows them in an admin's room sheet and sends his word. Otherwise neither side keeps what the other sent | Homes (the house) → the Rundgang → every family member signed in there; a tap → Homes → Home Assistant; a room's photos → the Rundgang → the box's model proxy, its results → an admin's Homes | homes internal/pages/rundgang.go, internal/rundgang, internal/pages/hauskarte_erkennen.go, cmd/homes/main.go `rundgangToken`; laib-apps apps/rundgang/homes.go, karte.go, erkennung.go, erkennen/, ki/, web/dinge.js; templates/homes `RUNDGANG_HOMES_TOKEN`, `RUNDGANG_URL` |
 
 Not crossings, checked: location goes to the person's own Reitti with
 their own token (homes internal/napi/standort.go); phone backups go to
