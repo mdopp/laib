@@ -133,7 +133,7 @@ image's signature itself before it runs one.
 | druck | none | a job's name and owner only to that owner (`JobPrivateValues`); nothing kept after printing but its log line | root: a waiting job in memory, the journal's job lines | none |
 | kalender | none of its own (service account) | mirrors into the person's own read-only books | root: the subscription addresses | none |
 | bumper (registry laib-apps) | none: the robot and Home Assistant, any login taken | the house's robot, seen by every HA user | root: its database and Bumper's CA key | none |
-| rundgang (registry laib-apps) | none of its own: the family through the box's login (Authelia, `Remote-User`; admin by `Remote-Groups`) | the house, the same for every family member: its plan, the devices, the furniture, the rooms' photos and the floors' plan pictures (kept here since 2026-12-21, homes ADR 0008), the rooms' names and areas, the robot's map under a floor's plan | root: `haus.json`, `platz.json`, `roboterkarte.json`, `erkennen.json`, `raeume.json`, `grundrisse.json`, `grundrisse/`, `raumfotos/` | none |
+| rundgang (registry laib-apps) | none of its own: the family through the box's login (Authelia, `Remote-User`; admin by `Remote-Groups`) | the house, the same for every family member: its plan, the devices, the furniture, the rooms' photos and the floors' plan pictures (kept here since 2026-12-21, homes ADR 0008), the rooms' names and areas, the robot's map under a floor's plan | root: `haus.json`, `platz.json`, `roboterkarte.json`, `erkennen.json`, `raeume.json`, `grundrisse.json`, `grundrisse/`, `raumfotos/`, `zeichnungen/` (each floor's plan as the family top view draws it, saved by an admin's page; Homes' Hauskarte draws it, homes ADR 0008) | none |
 | abstimmung (registry mdopp/abstimmung) | none: invited guests from outside, one cookie id per browser | only the names of who took part, after voting; never another's choice | root: the votes file | none |
 
 ## Per service
@@ -815,7 +815,9 @@ no person's data.
     not in the Wi-Fi, never through Caddy): since 2026-12-21 (Homes holds
     no house model, homes ADR 0008) the Hauskarte reads the house from the
     Rundgang (`GET /intern/hauskarte.json`: per floor the robot maps put on
-    it and each device's place on them; the kept pictures,
+    it and how each lies on the plan, and since 2026-12-22 the floor's plan
+    as the Rundgang's family top view draws it, `zeichnung`: rooms, walls,
+    stairs, furniture, each device's symbol; the kept pictures,
     `/intern/hauskarte/karte/<vacuum>/<hex>`; homes internal/rundgang),
     read only. Nothing of a person's.
 
@@ -1367,7 +1369,8 @@ below).
   the Rundgang's „Einrichten › Räume“, by the box's login, or in Homes,
   which checks it); the photos it sends are its own, else Homes'.
 - **Who answers Homes:** `/intern/erkennen` and, since 2026-12-21,
-  `/intern/hauskarte.json` with the kept map pictures (what the Hauskarte
+  `/intern/hauskarte.json` with each floor's plan drawing (`zeichnungen/`)
+  and the kept map pictures (what the Hauskarte
   draws for every family member) on its own port 18640 (not in the Wi-Fi,
   never through Caddy: a request with Caddy's headers is 403), only with
   `RUNDGANG_HOMES_TOKEN`.
