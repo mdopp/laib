@@ -12,7 +12,10 @@ pi_servicebay.py). The token is read from a 0600 file, never from argv.
   laib write media /path < file     (stdin becomes the content, for every
                                     verb whose schema takes stdin; not with
                                     --yaml, and an open stdin silent for
-                                    LAIB_STDIN_WAIT seconds is empty, #1291)
+                                    LAIB_STDIN_WAIT seconds is empty, #1291;
+                                    bytes that are not UTF-8, a picture, or
+                                    with --base64: sent as base64 with
+                                    --encoding base64, up to 8 MiB of bytes)
   laib template lint <dir>  runs here, with the release's laib binary
   laib --headers            the Authorization header as JSON: Claude Code's
                             headersHelper for the laib MCP server (#380)
@@ -128,16 +131,16 @@ def rpc(method: str, params: dict, bearer: str | None = None):
         raise SystemExit(f"laib: {env['error'].get('message')}")
     return env["result"]
 
-def piped() -> str:
-    """stdin's content when it is not a TTY and has data (or its end) within
+def piped() -> bytes:
+    """stdin's bytes when it is not a TTY and has data (or its end) within
     STDIN_WAIT; never blocks on an open stdin nobody writes to (#1291)"""
     if sys.stdin is None or sys.stdin.isatty():
-        return ""
+        return b""
     try:
         ready, _, _ = select.select([sys.stdin], [], [], STDIN_WAIT)
     except (OSError, ValueError):
-        return ""
-    return sys.stdin.read() if ready else ""
+        return b""
+    return sys.stdin.buffer.read() if ready else b""
 
 def main(argv: list[str]) -> int:
     if argv == ["--headers"]:
@@ -163,18 +166,20 @@ def main(argv: list[str]) -> int:
         out, rest = (rest[i + 1:i + 2] or [""])[0], rest[:i] + rest[i + 2:]
         if not out:
             raise SystemExit("laib: --out braucht eine Datei")
+    b64 = "--base64" in rest   # stdin's bytes go as base64 even when they are UTF-8
+    rest = [a for a in rest if a != "--base64"]
     args = {"args": argstring(rest)}
     if verb == "propose" and "--patch" in rest:
-        args["patch"] = piped()
+        args["patch"] = piped().decode()
     elif sys.stdin is not None and not sys.stdin.isatty() and not any(a.split("=")[0] in FLAG_INPUT for a in rest):
         # every verb whose schema takes stdin gets ours: calendar
         # subscribe's address, write's content (#617)
         tools = {t["name"]: t for t in rpc("tools/list", {}).get("tools", [])}
         if "stdin" in tools.get("laib_" + verb, {}).get("inputSchema", {}).get("properties", {}):
             if data := piped():
-                if len(data.encode()) > MAX_WRITE:
-                    raise SystemExit(f"laib: zu groß: {len(data.encode())} Bytes, laib {verb} nimmt höchstens {MAX_WRITE >> 20} MiB (#1238)")
-                args["stdin"] = data
+                if len(data) > MAX_WRITE:
+                    raise SystemExit(f"laib: zu groß: {len(data)} Bytes, laib {verb} nimmt höchstens {MAX_WRITE >> 20} MiB (#1238)")
+                args["stdin"] = stdin_text(data, b64, args, rest)
     res = rpc("tools/call", {"name": "laib_" + verb, "arguments": args})
     text = "".join(c.get("text", "") for c in res.get("content", []))
     if out and not res.get("isError"):
@@ -183,6 +188,18 @@ def main(argv: list[str]) -> int:
     if not res.get("isError"):
         merken(verb, text)
     return 3 if res.get("isError") else 0
+
+def stdin_text(data: bytes, b64: bool, args: dict, rest: list[str]) -> str:
+    """stdin as the call's string: UTF-8 as it is; bytes that are not (a
+    picture), or with --base64, as base64 with --encoding base64, the shape
+    laib read answers a picture in (2026-12-21: „Laib lernt Bilder“)"""
+    if not b64:
+        try:
+            return data.decode()
+        except UnicodeDecodeError:
+            pass
+    args["args"] = argstring([*rest, "--encoding", "base64"])
+    return base64.b64encode(data).decode()
 
 def speichern(text: str, out: str) -> str:
     """laib read's answer into the file out (base64 decoded, else the text); what is left of the answer, without content"""

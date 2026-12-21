@@ -304,7 +304,7 @@ const MaxRead, MaxWrite = 1 << 20, 8 << 20
 
 func Write(ctx context.Context, env *cli.Env, args []string) int {
 	if len(args) < 2 {
-		return env.Fail(errors.New("usage: laib write <service> <path>   (content on stdin)"))
+		return env.Fail(errors.New("usage: laib write <service> <path> [--encoding base64]   (content on stdin; with base64 its bytes as base64)"))
 	}
 	st, svc, err := LoadSvc(env, args[0])
 	if err != nil {
@@ -325,6 +325,11 @@ func Write(ctx context.Context, env *cli.Env, args []string) int {
 	content, err := io.ReadAll(env.Stdin()) // over MCP bounded by its body limit
 	if err != nil {
 		return env.Fail(err)
+	}
+	if len(args) > 2 { // a picture's bytes, as laib read gives them: decoded before the limit, which holds for the bytes
+		if content, err = base64.StdEncoding.DecodeString(string(content)); err != nil || !slices.Equal(args[2:], []string{"--encoding", "base64"}) {
+			return env.Fail(fmt.Errorf("%s: nur --encoding base64 geht, und stdin muss dann base64 sein", p))
+		}
 	}
 	if _, _, over := clip(content, MaxWrite); over {
 		return cli.Refused(env, fmt.Sprintf("%s ist zu groß: laib write nimmt höchstens %d MiB. Teile die Datei, oder leg sie über die Dateiablage ab", p, MaxWrite>>20))

@@ -193,9 +193,6 @@ func InputSchema(verb string) map[string]any {
 	props := map[string]any{
 		"args": map[string]any{"type": "string", "description": "arguments exactly as on the command line, e.g. \"media --since 2h\" or \"\\\"reason text\\\"\""},
 	}
-	if verb == "write" {
-		props["stdin"] = map[string]any{"type": "string", "description": "the file content"}
-	}
 	if verb == "propose" {
 		props["args"] = map[string]any{"type": "string", "description": "the reason in quotes, plus --set services/<svc>/values.yml:KEY=VALUE (repeatable), --path box.yml:a.b.c=VALUE, --add <template> [--name <svc>] [KEY=VALUE…], or --patch together with the patch property"}
 		props["patch"] = map[string]any{"type": "string", "description": "a unified diff against the state repo root (paths like services/x/values.yml); applied in a worktree, validated, refused if the state does not load"}

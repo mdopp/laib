@@ -122,6 +122,38 @@ class Stdin(unittest.TestCase):
         self.assertIn("zu groß", p.stderr)
         self.assertEqual(len(self.fake.calls), before)
 
+    def laib_bytes(self, *args, stdin=b"", code=0):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("LAIB_")}
+        env.update(LAIB_MCP_URL=self.fake.url, LAIB_TOKEN_FILE=self.tok.name, LAIB_RUN_DIR=tempfile.mkdtemp())
+        p = subprocess.run(["python3", str(HERE / "laibctl.py"), *args], input=stdin, env=env, capture_output=True, timeout=30)
+        self.assertEqual(p.returncode, code, (p.stdout + p.stderr).decode(errors="replace"))
+        return p if code else self.fake.calls[-1]
+
+    def test_a_picture_goes_as_base64_with_its_encoding(self):
+        # 2026-12-21, „Laib lernt Bilder“: bytes that are not UTF-8 crashed here (UnicodeEncodeError);
+        # now they go base64 with --encoding base64, and the kernel decodes them byte for byte
+        name, args = self.laib_bytes("write", "homes", "/raum/1.jpg", stdin=JPEG)
+        self.assertEqual(name, "laib_write")
+        self.assertEqual(args["args"], "homes /raum/1.jpg --encoding base64")
+        self.assertEqual(base64.b64decode(args["stdin"]), JPEG)
+
+    def test_base64_flag_sends_text_as_base64_too(self):
+        args = self.laib_bytes("write", "homes", "/a.txt", "--base64", stdin="Küche\n".encode())[1]
+        self.assertEqual(args["args"], "homes /a.txt --encoding base64")
+        self.assertEqual(base64.b64decode(args["stdin"]).decode(), "Küche\n")
+
+    def test_utf8_text_stays_text(self):
+        args = self.laib_bytes("write", "homes", "/a.txt", stdin="Küche\n".encode())[1]
+        self.assertEqual(args, {"args": "homes /a.txt", "stdin": "Küche\n"})
+
+    def test_a_picture_above_the_limit_is_refused_before_upload(self):
+        # the limit is the kernel's on the bytes, not on their base64
+        self.assertEqual(len(base64.b64decode(self.laib_bytes("write", "homes", "/b.jpg", stdin=b"\xff" * (8 << 20))[1]["stdin"])), 8 << 20)
+        before = len(self.fake.calls)
+        p = self.laib_bytes("write", "homes", "/b.jpg", stdin=b"\xff" * ((8 << 20) + 1), code=1)
+        self.assertIn("zu groß", p.stderr.decode())
+        self.assertEqual(len(self.fake.calls), before)
+
 
 # The owner, 2026-12-19: „Laib muss Bilder lesen lernen“. `laib read`
 # answers a picture base64; the Werkstatt's `laib read … --out <file>` saves

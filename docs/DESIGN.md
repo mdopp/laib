@@ -318,7 +318,9 @@ backed-up data paths (`backup: false` paths are not snapshotted; pre-repair
 snapshots are kept seven days), and a missing backup target or a failed
 snapshot refuses the action — `policy.yml envelope.snapshot: optional` is
 the only way around it. `write` and `read` go through an `os.Root` opened
-on the service's data path, so no symlink and no `..` leaves it; `exec`
+on the service's data path, so no symlink and no `..` leaves it (a
+picture's bytes travel as base64 both ways, `encoding: base64`, and are
+written as a text file is, 0644); `exec`
 runs only in the service's own containers; `look` runs a read-only command
 there without budget or snapshot, because looking is unbounded — except
 in the family's data (ADR 0032): a template's `private: sealed` (the
