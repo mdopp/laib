@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.89.0](https://github.com/mdopp/laib/compare/v2.88.0...v2.89.0) (2026-12-21)
+
+
+### Features
+
+* **envelope:** laib write takes a picture's bytes as base64 ([#1638](https://github.com/mdopp/laib/issues/1638)) ([c7ddc33](https://github.com/mdopp/laib/commit/c7ddc3325ed576eae80a3667b5d5f73196af5d41))
+
 ## [2.88.0](https://github.com/mdopp/laib/compare/v2.87.0...v2.88.0) (2026-12-20)
 
 
