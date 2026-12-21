@@ -38,7 +38,8 @@ laib state [<path>]                  the state repo's files on main, or one file
                                      never listed or shown, a secret's value and a literal under a declared secret's key
                                      read ${secret:NAME}, and the output names what was redacted (#576)
 laib exec <service> [--container c] -- <cmd>   inside the container, output journaled (envelope)
-laib write <service> <path>          content on stdin, in the data paths (envelope)
+laib write <service> <path> [--encoding base64]   content on stdin, in the data paths, at most 8 MiB of bytes (envelope);
+                                     with --encoding base64 stdin is the bytes as base64 (a picture), as laib read answers it
 laib restart <service>               restart + verify (envelope)
 laib start <service>                 start its units, lift a stop's pause, verify (envelope, #441)
 laib stop <service> [--until 2h] ["<grund>"]   stop its units and pause the service, at most a day; converge leaves it alone (envelope, #441); off for good is laib remove
@@ -225,7 +226,7 @@ splitting a command line, so quotes and spaces survive:
 | `laib_logs` | `service`, `since?` (`60m`, `24h`) |
 | `laib_inspect`, `laib_restart` | `service` |
 | `laib_planned` | `service` → `{service, depends, now, windows: [{id, verb, label, by, reason, services, dependents, since, until, end?, result?, from, to, overdue}], findings}`: a line at `t` is expected when `from ≤ t ≤ to` of a window (#978) |
-| `laib_read`, `laib_write` | `service`, `path` (`write`: `stdin`); `read` → `{path, content, size, truncated, encoding?}` (`encoding: "base64"` for a file not UTF-8), a folder `{path, entries, truncated}` |
+| `laib_read`, `laib_write` | `service`, `path` (`write`: `stdin`, and `encoding: "base64"` when `stdin` is a file's bytes as base64, decoded before the 8 MiB limit; the Werkstatt's `laib write` sends a stdin that is not UTF-8, or with `--base64`, so); `read` → `{path, content, size, truncated, encoding?}` (`encoding: "base64"` for a file not UTF-8), a folder `{path, entries, truncated}` |
 | `laib_state` | `path?` → without it the list of files on main; with it `{path, content, redacted}` (read tier: every hand without a verb list reaches it by its ceiling, #576) |
 | `laib_look`, `laib_exec` | `service`, `container?`, `command` (a list) |
 | `laib_escalate` | `service`, `summary` |

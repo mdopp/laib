@@ -38,11 +38,12 @@ var mcpParams = map[string][]mcpParam{
 		{name: "wege", typ: "array", flag: "--", required: true, desc: "ein bis drei Wege, je ein Element: Name (bis 40 Zeichen)|was daraus folgt, ein bis zwei Sätze|Nummer eines offenen Vorschlags, oder nachdenken (noch einmal gründlicher nachsehen); „Als Aufgabe weitergeben“ legt Laib selbst dazu"}},
 	"logs": {{name: "service", typ: "string", desc: "der Dienst, oder Laib selbst: laib, operator, notify, updates, haushalt, updater, backup (#947)", required: true}, sinceParam, {name: "grep", typ: "string", flag: "--grep", desc: "nur Zeilen, die dieses Muster (RE2) treffen, gefiltert vor dem Schnitt (#916); klein geschrieben = Groß/klein egal"},
 		{name: "lines", typ: "string", flag: "--lines", desc: "höchstens so viele Zeilen je Unit, die neuesten (200)"}},
-	"inspect":    {svcParam},
-	"planned":    {svcParam},
-	"read":       {svcParam, {name: "path", typ: "string", desc: "die Datei in den Datenpfaden des Dienstes", required: true}},
-	"state":      {{name: "path", typ: "string", desc: "die Datei im State-Repo, z. B. policy.yml oder services/jellyfin/values.yml; leer = die Liste der Dateien"}},
-	"write":      {svcParam, {name: "path", typ: "string", desc: "die Datei in den Datenpfaden des Dienstes", required: true}},
+	"inspect": {svcParam},
+	"planned": {svcParam},
+	"read":    {svcParam, {name: "path", typ: "string", desc: "die Datei in den Datenpfaden des Dienstes", required: true}},
+	"state":   {{name: "path", typ: "string", desc: "die Datei im State-Repo, z. B. policy.yml oder services/jellyfin/values.yml; leer = die Liste der Dateien"}},
+	"write": {svcParam, {name: "path", typ: "string", desc: "die Datei in den Datenpfaden des Dienstes", required: true},
+		{name: "encoding", typ: "string", flag: "--encoding", enum: []string{"base64"}, desc: "base64: stdin trägt die Bytes der Datei als base64 (ein Bild), wie laib read sie gibt"}},
 	"look":       cmdParams,
 	"exec":       cmdParams,
 	"restart":    {svcParam},
@@ -169,10 +170,7 @@ func mcpSchema(st *state.State, verb string) map[string]any {
 	if verb == "propose" {
 		props["patch"] = map[string]any{"type": "string", "description": "statt service/key/value: ein unified diff gegen das Zustands-Repo"}
 	}
-	if verb == "write" {
-		props["stdin"] = map[string]any{"type": "string", "description": "der Inhalt der Datei"}
-	}
-	if desc, ok := map[string]string{"calendar": "subscribe: die Kalender-Adresse (https:// oder webcal://); sie kommt in keiner Antwort vor"}[verb]; ok {
+	if desc, ok := map[string]string{"write": "der Inhalt der Datei; mit encoding base64 ihre Bytes als base64", "calendar": "subscribe: die Kalender-Adresse (https:// oder webcal://); sie kommt in keiner Antwort vor"}[verb]; ok {
 		props["stdin"] = map[string]any{"type": "string", "description": desc}
 	}
 	return map[string]any{"type": "object", "properties": props, "required": required}
