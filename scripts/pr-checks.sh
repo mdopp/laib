@@ -5,7 +5,10 @@
 # PR and the architektur PR would never get a check and could never merge.
 # GITHUB_TOKEN may dispatch workflows, and a dispatched run's check runs land
 # on the branch's head commit under the same names as a pull_request run's:
-# real runs, no status written by hand.
+# real runs, no status written by hand. Main's ruleset does not count them for
+# the merge while the pull request's own runs are held back
+# („action_required“, 2026-12-22): release-merge.yml starts those instead
+# (scripts/release-pr.py) and only waits here.
 #
 #   scripts/pr-checks.sh dispatch <branch>   dispatch the workflows whose checks
 #                                            the head of <branch> lacks; prints the sha

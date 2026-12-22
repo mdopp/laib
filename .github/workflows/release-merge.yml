@@ -16,11 +16,13 @@
 #
 # Main merges only what passed every required check (ADR 0037 §8, the ruleset
 # "main nur bei grün", no bypass: a personal repository cannot put GitHub
-# Actions on a ruleset's bypass list). release-please opens its PR with
-# GITHUB_TOKEN, which starts no workflow, so this dispatches the required
-# workflows on the release branch (scripts/pr-checks.sh), waits for their
-# check runs on its head and merges exactly that head. With the owner's
-# PR_BOT_TOKEN the PR's own runs are there already and nothing is dispatched.
+# Actions on a ruleset's bypass list). GitHub creates the runs of the PR
+# release-please opens with GITHUB_TOKEN, but holds them back
+# („action_required“), and the ruleset counts these, not runs dispatched on
+# the branch. scripts/release-pr.py starts them with this workflow's token,
+# only when the PR holds nothing but versions and the changelog; this waits
+# for their checks and merges exactly that head. With the owner's
+# PR_BOT_TOKEN they run by themselves and none is started.
 #
 # Not on PR open: that would release code no VM has run. A commit that
 # touches none of vm-install's paths (docs only) starts no vm-install on
@@ -35,7 +37,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  actions: write
+  actions: write # start the release PR's runs, dispatch release.yml
   checks: read # the release PR's checks before the merge (ADR 0037 §8)
 concurrency:
   group: release-merge
@@ -66,13 +68,13 @@ jobs:
           if [ "$ok" = 0 ]; then
             echo "no green vm-install of $head yet: its completion runs this again"; exit 0
           fi
-          pr=$(gh pr list --head release-please--branches--main --base main --state open --json number --jq '.[0].number // empty')
+          pr=$(gh pr list --head release-please--branches--main --base main --state open --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
           if [ -z "$pr" ]; then
             echo "no open release PR"; exit 0
           fi
-          # ADR 0037 §8: the required checks on the release PR's head, dispatched when it has none;
-          # a red one leaves it open (re-run the red job, then dispatch this)
-          sha=$(scripts/pr-checks.sh dispatch release-please--branches--main)
+          # ADR 0037 §8: the PR's own runs, held back by GitHub, started when it holds only versions and
+          # the changelog; a red one leaves it open (re-run the red job, then dispatch this)
+          sha=$(scripts/release-pr.py "$pr")
           scripts/pr-checks.sh wait "$sha" || { echo "a required check of #$pr ($sha) is not green: not merged"; exit 1; }
           # exactly the head that passed: a newer one (release-please updated it) waits for its own run
           gh pr merge "$pr" --squash --match-head-commit "$sha"
