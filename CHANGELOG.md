@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.93.0](https://github.com/mdopp/laib/compare/v2.92.0...v2.93.0) (2026-12-22)
+
+
+### Features
+
+* **template:** Homes reaches Dokumente for a person's own scan; what a joined scan replaces goes to the trash ([#1675](https://github.com/mdopp/laib/issues/1675)) ([a067c98](https://github.com/mdopp/laib/commit/a067c98a7bfab260ccfd63256f7e51e147e840ba))
+
+
+### Bug Fixes
+
+* **home-assistant:** what people say stays out of its log when something fails ([#1679](https://github.com/mdopp/laib/issues/1679)) ([6bd8624](https://github.com/mdopp/laib/commit/6bd862456ab2c159f5e57f20afafe92d39f904b4))
+
 ## [2.92.0](https://github.com/mdopp/laib/compare/v2.91.0...v2.92.0) (2026-12-22)
 
 
