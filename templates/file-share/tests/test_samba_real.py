@@ -159,6 +159,36 @@ class People(Real):
         self.no(ALL, "anna", "ls Ben\\*")    # gone, still private
         self.no(ALL, "anna", "ls olda\\*")
 
+    # Ablauf L-216
+    def test_a_phone_is_its_person_until_it_is_removed(self):
+        self.start(admins=("anna",))
+        anna, ben = self.box.phone("anna", "0a1b2c3d4e5f"), self.box.phone("ben", "ffeeddccbbaa")
+        self.assertEqual(self.box.shares(anna), self.box.shares("anna"))
+        self.assertEqual(self.box.shares(ben), self.box.shares("ben"))
+        self.assertNotIn("werkstatt", self.box.shares(ben))
+        self.ok(MINE, anna, "put /etc/hostname vom-handy.txt")
+        self.assertIn("vom-handy.txt", self.ok(MINE, "anna", "ls"))
+        self.assertNotIn("vom-handy.txt", self.ok(MINE, ben, "recurse; ls"))
+        self.ok(MINE, anna, "del vom-handy.txt")
+        self.assertIn("vom-handy.txt", self.ok(MINE, "anna", "ls Papierkorb\\*"))
+        self.assertNotRegex(self.ok(ALL, anna, "recurse; ls"), r"(?i)\bben\b|olda|geheim")
+        # connections that stay open while the phone is removed
+        self.box.sh("echo 'touch /tmp/$1.on; while [ ! -e /tmp/go ]; do sleep 0.2; done' > /tmp/hold")
+        for who in (anna, "anna"):
+            self.box.sh(f"(printf 'ls\\n!sh /tmp/hold {who}\\nls\\n' | smbclient '//127.0.0.1/{MINE}' -U {who}%pw-{who}-1 >/tmp/{who}.out 2>&1; touch /tmp/{who}.done) >/dev/null 2>&1 &")
+            self.box.wait(lambda: not self.box.sh(f"ls /tmp/{who}.on")[0], "the open connection", 20)
+        self.box.line("forget 0a1b2c3d4e5f")
+        self.box.wait(lambda: "0a1b2c3d4e5f" not in self.box.sh("cat /samba-accounts/devices; smbstatus -p")[1], "the phone gone", 20)
+        self.box.sh("touch /tmp/go")
+        self.box.wait(lambda: not self.box.sh(f"ls /tmp/{anna}.done /tmp/anna.done")[0], "both clients", 40)
+        self.assertRegex(self.box.sh(f"cat /tmp/{anna}.out")[1], "NT_STATUS_CONNECTION_")
+        self.assertNotIn("NT_STATUS", self.box.sh("cat /tmp/anna.out")[1])
+        self.no(ALL, anna, "ls")
+        # ben leaves the household: his phone goes without anybody telling Samba about it
+        self.box.members(["anna"])
+        self.box.wait(lambda: "ffeeddccbbaa" not in self.box.sh("cat /samba-accounts/devices")[1], "ben's phone gone")
+        self.no(ALL, ben, "ls")
+
     def test_without_a_member_list_nothing_is_open(self):
         self.start()
         (self.box.accounts / "members").unlink()
