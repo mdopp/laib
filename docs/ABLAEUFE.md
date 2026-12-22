@@ -867,6 +867,17 @@ Wenn ein Dienst rot wird und der Befund nicht sagt, dass ein Neustart hilft (der
 Dann startet der Operator ihn nicht neu, auch wenn sein Modell es will: es bekommt den Grund und eskaliert einmal damit, oder schlägt die Änderung vor.
 Und läuft der Dienst nicht, hängt er oder ist er nach dem Start nicht verbunden (der Befund bietet den Neustart an), startet der Operator ihn wie bisher neu.
 
+### L-210 Der Operator sagt dir eine Ursache einmal, nicht alle zehn Minuten
+Wenn ein Dienst rot wird, der Operator nachgesehen, höchstens einmal neu gestartet und den Fall weitergegeben hat, und es bleibt rot oder kommt und geht,
+Dann hörst du davon höchstens einmal am Tag wieder, und derselbe Neustart wird für diese Ursache nicht noch einmal versucht, auch nicht als Karte.
+Und kommt etwas Neues dazu (ein anderer Dienst, eine andere Ursache, eine neue Fassung wurde eingespielt, oder es war sechs Stunden lang gut), sieht er sofort wieder nach.
+Und die Notiz sagt zuerst, was nicht geht, dann was schon versucht wurde und was als Nächstes kommt; Technisches steht am Ende.
+
+### L-211 Was sich von selbst klärt, wird keine Karte
+Wenn ein Hilfslauf mit eigenem Zeitplan scheitert, etwa weil sein Dienst gerade eine neue Fassung bekommt, oder Dateien abweichen, während Laib sie noch einspielt,
+Dann wartet der Operator den nächsten Lauf ab (75 Minuten) und bei Dateien 30 Minuten, ohne Karte, Notiz oder Neustart.
+Und bleibt der Hilfslauf gescheitert, sagt er es einmal; einen Neustart des ganzen Dienstes schlägt er dafür nicht vor, denn der startet den Hilfslauf nicht. Eine Abweichung, die bleibt, wird eine Karte.
+
 ### L-188 Ein Arbeiter liest die Skills des Operators und stößt den Update-Lauf an, unter dessen Sperren
 Wenn ein Arbeiter vom Auftragsbrett wissen muss, welche Skills der Operator hat, oder eine gemergte Änderung gleich auf die Box bringen soll,
 Dann liest er die Liste der Skills; einschalten oder anhalten kann einen Skill weiter nur ein Mensch.

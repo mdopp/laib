@@ -259,12 +259,19 @@ func (t SkillTrigger) raisedBy(tr Trigger) bool {
 	return t.Event == "red" || t.Event != "" && slices.Contains(tr.Ereignisse, t.Event)
 }
 
-// Event runs every active event skill for a red: one of rot's on every red,
+// Event runs every active event skill for a red: one of rot's on every red
+// that is news (melden), so a cause already worked is not worked again,
 // one of another event (durchgang-rot) when the red raised it.
 func (r *Runner) Event(ctx context.Context, skills []Skill, tr Trigger) []Session {
 	var out []Session
+	fresh := tr.Opened
+	if !fresh {
+		r.mu.Lock()
+		fresh = r.Op.melden(&tr, r.Op.clock())
+		r.mu.Unlock()
+	}
 	for _, sk := range skills {
-		if sk.Status == "active" && sk.Trigger.raisedBy(tr) {
+		if sk.Status == "active" && sk.Trigger.raisedBy(tr) && (fresh || sk.Trigger.Event != "red") {
 			out = append(out, r.RunNow(ctx, sk, tr))
 		}
 	}

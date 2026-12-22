@@ -44,8 +44,8 @@ class FirstAid(unittest.TestCase):
         self.assertEqual(r["outcome"], "")
         self.assertEqual((r["trigger"]["aided"], r["trigger"]["saw"], r["trigger"]["done"]), (True, "bote: „Error: exit status 125“", "bote neu gestartet (grün: bote)"))
         note = s.calls[-1][1]["text"]
-        self.assertTrue(note.startswith("Vorfall 10:31: bote: unit bote-check.service ist failed. Im Log: bote: „Error: exit status 125“."), note)
-        self.assertIn("ist es um 11:01 noch rot, eskaliere ich", note)
+        self.assertTrue(note.startswith("Vorfall 10:31: bote: unit bote-check.service ist failed. Schon versucht: bote neu gestartet (grün: bote). Als Nächstes") and note.endswith("Im Log: bote: „Error: exit status 125“."), note)
+        self.assertIn("findet er bis 11:01 keine Hilfe, gibt er den Fall einmal weiter", note)
 
     def test_the_boxs_json_gives_the_last_real_error_and_the_restarts_result(self):
         # #978: on the box laib logs answers {unit: lines} and laib restart {checks, green}; the
@@ -56,13 +56,31 @@ class FirstAid(unittest.TestCase):
         s = Fake(dict(OPENED, service="home-assistant", restart=["home-assistant"]), diag_after="[]")
         s.call = lambda tool, **a: s.calls.append((tool, a)) or laibskill.Reply({"laib_logs": json.dumps(logs), "laib_restart": '{"checks": [], "green": true}', "laib_diag": "[]"}.get(tool, "ok"))
         r = run.run(s)
-        self.assertIn("Im Log: home-assistant: „2026-11-01 04:09:20 ERROR (MainThread) [homeassistant.setup] Setup failed for zwave_js“. Schon getan: home-assistant neu gestartet (grün).", r["note"])
+        self.assertIn("Schon versucht: home-assistant neu gestartet (grün). Danach", r["note"])
+        self.assertIn("Im Log: home-assistant: „2026-11-01 04:09:20 ERROR (MainThread) [homeassistant.setup] Setup failed for zwave_js“.", r["note"])
+
+    def test_the_note_starts_with_what_a_person_notices_and_what_the_case_holds(self):
+        # Ablauf L-210
+        r = run.run(Fake(dict(OPENED, sagt="Der Bote läuft nicht.", vorher="bekannt seit 26.10. 10:31, ein Neustart von bote half nicht auf Dauer", restart=[])))
+        self.assertEqual((r["outcome"], r["trigger"]["done"]), ("", "Logs gelesen"))
+        s = Fake(dict(OPENED, sagt="Der Bote läuft nicht."), diag_after="[]")
+        run.run(s)
+        note = s.calls[-1][1]["text"]
+        self.assertTrue(note.startswith("Vorfall 10:31: Der Bote läuft nicht. Schon versucht: "), note)
+        self.assertIn("du musst nichts tun. Befund: bote: unit", note)
+
+    def test_a_failed_timer_job_offers_no_restart(self):
+        # #1641: laib restart restarts the service and never runs the oneshot
+        diag = RED.replace('"}]', '","repair":["restart","bote"],"helfer":"Bote läuft; ein Helfer meldet einen Fehler"}]').replace("rot", "gelb")
+        s = Fake(dict(OPENED, aided=True, restart=[]), diag_after=diag)
+        run.run(s)
+        self.assertTrue(run.check(s, "laib_restart", {"service": "bote"}))
 
     def test_green_after_the_restart_ends_without_a_model(self):
         s = Fake(dict(OPENED), diag_after="[]")
         r = run.run(s)
         self.assertEqual(r["outcome"], "green")
-        self.assertIn("Danach ist nichts davon mehr rot.", r["note"])
+        self.assertIn("Danach ist nichts davon mehr rot", r["note"])
 
     def test_the_lesson_for_the_finding_is_named(self):  # #861
         s = Fake(dict(OPENED, finding=["unit bote"]), diag_after="[]")

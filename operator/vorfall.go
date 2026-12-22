@@ -138,24 +138,29 @@ func (t Trigger) services() []string {
 }
 
 // open turns a look's new reds into one incident, as a cascade within a
-// minute is one (#287). A red is opened once — memory.Repaired marks it,
-// and forgets it when the red goes away — so its return is a new incident.
-func (o *Operator) open(fs []finding, m *memory) []Trigger {
+// minute is one (#287). A red is opened once a case (fall.go), and a
+// restart its case already saw is not offered again.
+func (o *Operator) open(fs []finding, m *memory, now time.Time) []Trigger {
 	var tr *Trigger
 	for _, f := range fs {
 		id := f.id()
-		if f.Severity != "rot" || f.Service == "" || f.Probe == "operator" || m.Repaired[id] != "" {
+		if f.Severity != "rot" || f.Service == "" || f.Probe == "operator" || !m.neu(id, now) {
 			continue
 		}
-		m.Repaired[id] = "vorfall"
+		c, vorher := m.Faelle[id], m.vorher([]string{id})
+		c.Gesagt = now.Unix()
 		what, fd := f.Service+": "+f.Probe+" "+f.Detail, label(id)
 		if tr == nil {
 			tr = &Trigger{Kind: "event", Service: f.Service, Detail: what, Opened: true}
 		} else {
 			tr.Detail += "; " + what
 		}
-		tr.Finding = append(tr.Finding, fd)
-		if len(f.Repair) == 2 && f.Repair[0] == "restart" {
+		tr.Finding, tr.Ursachen = append(tr.Finding, fd), append(tr.Ursachen, id)
+		tr.Vorher = strings.Trim(tr.Vorher+"; "+vorher, "; ")
+		if !strings.Contains(tr.Sagt, f.Say) {
+			tr.Sagt = strings.TrimSpace(tr.Sagt + " " + f.Say)
+		}
+		if len(f.Repair) == 2 && f.Repair[0] == "restart" && !slices.Contains(c.Neustart, f.Repair[1]) {
 			tr.Restart = append(tr.Restart, f.Repair[1])
 		}
 	}
@@ -176,7 +181,7 @@ func (t Trigger) said() string {
 		s += " Im Log: " + t.Saw + "."
 	}
 	if t.Done != "" {
-		s += " Schon getan: " + t.Done + "."
+		s += " Schon versucht: " + t.Done + "."
 	}
 	return s
 }
@@ -213,8 +218,8 @@ func (o *Operator) escalate(ctx context.Context, w waiting, why string) {
 	if !known {
 		red = tr.services()
 	}
-	summary := fmt.Sprintf("Vorfall seit %s, %d× gemeldet: %s.%s", time.Unix(tr.Queued, 0).Format("15:04"), max(tr.Count, 1), clip(tr.Detail), tr.said())
-	summary += fmt.Sprintf(" Das Modell war %d Minuten lang nicht zu haben: %s.", int(incidentWait.Minutes()), cmp.Or(why, "die Sitzungen scheiterten"))
+	summary := tr.meldung(fmt.Sprintf("das Modell der Box, das danach sucht, war %d Minuten lang nicht zu haben: %s", int(incidentWait.Minutes()), cmp.Or(why, "die Sitzungen scheiterten")),
+		fmt.Sprintf("Gemeldet seit %s, %d×.", time.Unix(tr.Queued, 0).Format("15:04"), max(tr.Count, 1)))
 	for _, svc := range red {
 		mcp.Call(ctx, "laib_escalate", map[string]any{"service": svc, "summary": summary})
 	}

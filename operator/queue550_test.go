@@ -21,7 +21,8 @@ func TestALookThatFindsNothingNewWritesNoNote(t *testing.T) {
 		{Role: "assistant", ToolCalls: []ToolCall{tcall("1", "laib_note", `{"kind":"watch","text":"gelb"}`)}},
 		{Role: "assistant", Content: "fertig"},
 	})
-	op := &Operator{Skills: "../skills", MCP: &MCP{URL: mcp.URL, Token: "tok"}, LLM: &LLM{URL: llm.URL, Model: "test"}, Home: t.TempDir(), Typed: true}
+	clock := time.Date(2026, 10, 24, 9, 0, 0, 0, time.Local)
+	op := &Operator{Skills: "../skills", MCP: &MCP{URL: mcp.URL, Token: "tok"}, LLM: &LLM{URL: llm.URL, Model: "test"}, Home: t.TempDir(), Typed: true, Now: func() time.Time { return clock }}
 	look := skillFor(t, Trigger{Kind: "tick"}, "routineblick")
 	run := func() Session {
 		t.Helper()
@@ -41,8 +42,15 @@ func TestALookThatFindsNothingNewWritesNoNote(t *testing.T) {
 	}
 	replies["laib_diag"] = "[" + restoreTest + "]"
 	before := len(*asked)
+	if s := run(); s.Outcome != "unchanged" || len(*asked) != before {
+		t.Fatalf("a finding back within its case is no news: %+v", s)
+	}
+	clock = clock.Add(7 * time.Hour)
+	replies["laib_diag"] = "[]"
+	run()
+	replies["laib_diag"] = "[" + restoreTest + "]"
 	if s := run(); s.Outcome == "unchanged" || len(*asked) == before {
-		t.Fatalf("a finding back after it went away is news: %+v", s)
+		t.Fatalf("a finding back after six quiet hours is news: %+v", s)
 	}
 }
 

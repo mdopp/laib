@@ -111,9 +111,7 @@ func main() {
 	}
 
 	// Webhook: Laib posts journal entries (red results, proposals, readiness).
-	// A red runs the event skills for its service, debounced for ten minutes.
-	last := map[string]time.Time{}
-	var lastMu sync.Mutex
+	// A red runs the event skills once a cause (operator/fall.go).
 	// reds within a minute are one cascade and one session (#287)
 	wait, err := time.ParseDuration(env("OPERATOR_EVENT_GATHER", "60s"))
 	if err != nil || wait <= 0 {
@@ -138,19 +136,6 @@ func main() {
 		w.WriteHeader(http.StatusAccepted)
 		if !operator.Opens(e.Verb, e.Actor, e.Result, e.Detail) {
 			return // our own reds, escalations, a hand's exec and a refusal open nothing (#908)
-		}
-		key := e.Service
-		if key == "" {
-			key = e.Verb
-		}
-		lastMu.Lock()
-		recent := time.Since(last[key]) < 10*time.Minute
-		if !recent {
-			last[key] = time.Now()
-		}
-		lastMu.Unlock()
-		if recent {
-			return
 		}
 		gather.Add(e.Service, e.Verb+": "+e.Detail, operator.Ereignisse(e.Verb, e.Reason)...)
 	})
