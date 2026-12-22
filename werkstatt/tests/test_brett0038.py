@@ -216,6 +216,13 @@ class Einrichten(unittest.TestCase):
         self.assertIn("{enable_thinking: false, reasoning_effort: none}", cfg.read_text())
         self.assertNotIn("reasoning_budget_tokens", cfg.read_text(), "a budget without thinking")
         self.assertNotIn("skills:", cfg.read_text())
+        # Ablauf L-219: the order's skills, their short form in the worker's SOUL, and the next card without them
+        soul = self.d / "home" / "profiles" / "qwen" / "SOUL.md"
+        self.assertNotIn("Für diesen Auftrag gilt außerdem", soul.read_text())
+        self.assertIn("schreib-fuer-menschen: Zuerst, was es", soul.read_text(), "the writing rules are always there")
+        brett.profil(dict(env, BRETT_RAHMEN=json.dumps({"skills": ["geraete-im-haus", "gibt-es-nicht"]})), ask=lambda u, k: {"m": 65536})
+        self.assertIn("### Geräte im Haus finden (geraete-im-haus)\n- Such die Geräte selbst", soul.read_text())
+        self.assertNotIn("gibt-es-nicht", soul.read_text())
         for kaputt in ("", "nicht json", "[1]"):
             brett.profil(dict(env, BRETT_RAHMEN=kaputt), ask=lambda u, k: {"m": 65536})
             self.assertNotIn("extra_body", cfg.read_text())
