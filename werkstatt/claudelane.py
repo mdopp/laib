@@ -106,6 +106,7 @@ import json
 import os
 import re
 import signal
+import socket
 import sqlite3
 import stat
 import subprocess
@@ -251,6 +252,8 @@ def config_from_env(environ=os.environ) -> dict:
         "suche": environ.get("WERKSTATT_SUCHE_URL") or "",
         # the lane's capabilities measured hourly as a card has them (laib#1489); empty: not measured
         "faehig": environ.get("CLAUDELANE_FAEHIG", "werkstatt-faehig"),
+        # dev's proxy, which five of those capabilities go through (werkstattctl.PROXY_SOCKET)
+        "proxy": environ.get("WERKSTATT_PROXY") or "/run/werkstatt-proxy/dienste.sock",
     }
 
 
@@ -1058,6 +1061,27 @@ def pause(cfg: dict, zuletzt: float | None, jetzt: float) -> float:
 FAEHIG_S = 3600   # the lane's capabilities, measured once an hour (werkstatt-faehig, laib#1489)
 
 
+PROXY_WARTEN_S = 120   # how long a measurement waits for dev's proxy to listen, at most
+
+
+def proxy_bereit(pfad: str, sleep=time.sleep, clock=time.monotonic) -> bool:
+    """Wait until dev's proxy accepts on its socket, PROXY_WARTEN_S at most. After a restart of the Werkstatt
+    this container is up before dev's listens: the first measurement found the last start's socket file with
+    nobody behind it (Errno 111) and five capabilities stayed yellow for an hour (2026-12-22)."""
+    ende = clock() + PROXY_WARTEN_S
+    while True:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(5)
+            try:
+                s.connect(pfad)
+                return True
+            except OSError:
+                pass
+        if clock() >= ende:
+            return False
+        sleep(1)
+
+
 def faehig(cfg: dict, run=subprocess.run) -> bool:
     """The matrix's probes for this lane, run with the environment a card's Claude gets (claude_env: the
     werkstatt suche, the GitHub token, the hand arbeiter), written to the Werkstatt's status folder, where
@@ -1066,6 +1090,9 @@ def faehig(cfg: dict, run=subprocess.run) -> bool:
     if not cfg.get("faehig"):
         return False
     env = dict(claude_env(cfg, "faehig", web=bool(cfg.get("suche"))), WERKSTATT_SPUR="claude", WERKSTATT_ROLE="claudelane")
+    # a proxy that stays dead is measured all the same: the probes say so, and the status turns yellow
+    if cfg["enabled"] and not proxy_bereit(cfg["proxy"]):
+        jlog("warn", "dev's proxy does not answer, measuring without it", waited_s=PROXY_WARTEN_S)
     try:
         if cfg["enabled"]:
             p = run([cfg["faehig"], "pruefen", "--spur", "claude", "--json"], env=env, capture_output=True, text=True,

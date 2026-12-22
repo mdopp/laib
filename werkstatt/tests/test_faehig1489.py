@@ -4,7 +4,7 @@ and the hourly check that a promised capability still works (werkstatt/faehig.py
 The owner, 2026-12-07: „Ich habe ehrlich keinen Bock jetzt jede Lücke zu suchen … Sorge dafür dass sie das
 Werkzeug hat!“ The matrix is code; the guide's page is rendered from it; the check runs each lane's probes as
 that lane, and a probe is shown to go red when its capability is gone."""
-import importlib.util, json, os, stat, subprocess, sys, tempfile, time, unittest, unittest.mock
+import importlib.util, json, os, socket, stat, subprocess, sys, tempfile, threading, time, unittest, unittest.mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent          # werkstatt/
@@ -389,7 +389,8 @@ class ClaudeLane(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.ws = Path(self.tmp.name) / "ws"
         self.ws.mkdir()
-        self.cfg = lane.config_from_env({"HOME": self.tmp.name, "CLAUDELANE_ENABLED": "true"})
+        self.cfg = lane.config_from_env({"HOME": self.tmp.name, "CLAUDELANE_ENABLED": "true",
+                                         "WERKSTATT_PROXY": os.path.join(self.tmp.name, "dienste.sock")})
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -430,6 +431,7 @@ class ClaudeLane(unittest.TestCase):
         def run(argv, **kw):
             calls.append((argv[1], kw.get("input"), kw["env"].get("WERKSTATT_SPUR")))
             return subprocess.CompletedProcess(argv, 0, stdout='{"ergebnisse": [{"id": "box-lesen", "ok": true}]}')
+        self.lauscht(self.cfg["proxy"])
         self.assertTrue(lane.faehig(self.cfg, run=run))
         self.assertEqual([c[0] for c in calls], ["pruefen", "ablegen"])
         self.assertEqual(calls[0][2], "claude")
@@ -438,6 +440,58 @@ class ClaudeLane(unittest.TestCase):
         self.assertEqual(calls, [("ablegen", '{"aus": true}', "claude")])
         broken = lambda argv, **kw: subprocess.CompletedProcess(argv, 1, stdout="")
         self.assertFalse(lane.faehig(self.cfg, run=broken), "no run, nothing written")
+
+    def lauscht(self, pfad):
+        """dev's proxy listens, on a socket file the last start may have left"""
+        Path(pfad).unlink(missing_ok=True)
+        s = socket.socket(socket.AF_UNIX)
+        self.addCleanup(s.close)
+        s.bind(pfad)
+        s.listen()
+
+    def messen(self):
+        """the lane measures one capability that goes through dev's proxy, with the matrix's own code"""
+        pfad, abgelegt = self.cfg["proxy"], []
+
+        def run(argv, **kw):
+            if argv[1] == "ablegen":
+                abgelegt.append(json.loads(kw["input"]))
+                return subprocess.CompletedProcess(argv, 0, stdout="")
+            frage = f"{sys.executable} -c 'import socket; socket.socket(socket.AF_UNIX).connect(\"{pfad}\")' 2>&1 | tail -1 | grep . && exit 1 || true"
+            ok, warum = faehig.probe_laufen(faehig.p(frage))
+            return subprocess.CompletedProcess(argv, int(not ok), stdout=json.dumps({"ergebnisse": [{"id": "messen", "versprochen": True, "ok": ok, "warum": warum}]}))
+        self.assertTrue(lane.faehig(self.cfg, run=run))
+        return abgelegt[0]["ergebnisse"][0]
+
+    def test_after_a_restart_the_lane_waits_for_devs_proxy(self):
+        # the box, 2026-12-22: the last start's socket file, nobody behind it yet (Errno 111)
+        s = socket.socket(socket.AF_UNIX)
+        s.bind(self.cfg["proxy"])
+        s.close()
+        spaeter = threading.Timer(1.5, self.lauscht, [self.cfg["proxy"]])
+        spaeter.start()
+        self.addCleanup(spaeter.join)
+        self.assertEqual(self.messen(), {"id": "messen", "versprochen": True, "ok": True, "warum": ""})
+
+    def test_a_proxy_that_stays_dead_is_measured_and_turns_yellow(self):
+        s = socket.socket(socket.AF_UNIX)
+        s.bind(self.cfg["proxy"])
+        s.close()
+        with unittest.mock.patch.object(lane, "PROXY_WARTEN_S", 1):
+            r = self.messen()
+        self.assertFalse(r["ok"])
+        self.assertIn("Errno 111", r["warum"])
+        with tempfile.TemporaryDirectory() as d:
+            faehig.ablegen("claude", {"ergebnisse": [r]}, d)
+            self.assertIn(("gelb", True), [(f["severity"], "Errno 111" in f["detail"]) for f in faehig.befunde(d)])
+
+    def test_the_wait_for_the_proxy_is_bounded(self):
+        uhr = [0.0]
+
+        def sleep(s):
+            uhr[0] += s
+        self.assertFalse(lane.proxy_bereit(self.cfg["proxy"], sleep=sleep, clock=lambda: uhr[0]))
+        self.assertEqual(uhr[0], lane.PROXY_WARTEN_S)
 
     def test_the_loop_measures_hourly(self):
         n = []
