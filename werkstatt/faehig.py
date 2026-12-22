@@ -9,7 +9,7 @@ as the hand arbeiter too (#1402). FAEHIGKEITEN is the matrix: every capability, 
 gate that makes a yes safe (an effect gate: the owner's yes in the Inbox, his code on Signal, the
 person's yes on her phone, a pull request, or only reading) or why a no stays one, how to use it, and a
 read-only probe. A worker gets a capability when such a gate already protects it; it stays withheld only
-where none exists (does-this-gate-separate-by-place-or-by-effect). guide/faehigkeiten.md is rendered
+where none exists (tor-nach-wirkung). guide/faehigkeiten.md is rendered
 from it (`werkstatt-faehig md`); a test holds them equal.
 
   werkstatt-faehig zeigen [--spur dev|qwen|claude]
@@ -162,7 +162,7 @@ FAEHIGKEITEN = [
      "nur lesen: der Browser der Werkstatt öffnet die Seite und macht ein Bild, er tut nichts für die Familie (laib#1566)",
      "`laib-app look <adresse> --phone` (die Namen der Box über ihren Caddy, wie im Haus), `--direct` so, wie das Netz "
      "den Namen auflöst; was ein Telefon von außen sieht: `werkstatt messen <person> http <adresse>`; Skill "
-     "a-page-is-not-done-until-you-looked",
+     "fertig-pruefen",
      {s: [p(BLICK, muss=r"title 'probe'")] for s in SPUREN}),
     ("spieltest", "Ein Spiel oder eine Seite spielen lassen, nicht nur laden: ihr eigener Spieltest",
      {"dev": "ja", "qwen": "ja", "claude": "ja"},
@@ -543,7 +543,7 @@ Three lanes do the Werkstatt's work: **dev**, the owner's own Claude sessions (t
 `arbeiter`; **claude**, the Claude lane's container, whose cards reach Laib as the hand `arbeiter` too
 (laib#1402). A worker gets a capability when an effect gate already protects it — the owner's yes in
 the Inbox, his code on Signal, the person's yes on her phone, a pull request, or only reading — and it
-stays withheld only where no such gate exists (skill `does-this-gate-separate-by-place-or-by-effect`).
+stays withheld only where no such gate exists (skill `tor-nach-wirkung`).
 
 **A worker that can do something does it, and does not tell the owner to do it himself.** What a lane
 cannot do, the last column says what to do instead. `werkstatt-faehig zeigen` prints the same for the

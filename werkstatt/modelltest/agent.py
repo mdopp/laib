@@ -26,7 +26,8 @@ the file went instead, if it is anywhere below), never „offen“.
 
 The A/B of a skill (`--skill <name>` / `--ohne-skill <name>`) and the
 thinking level (`--denken <stufe>`): a skill to load is Hermes' own card
-field (`--skill`, preloaded into the worker); a skill taken away and the
+field (`--skill`, preloaded into the worker), `--skill nach-art` the
+table of the real orders (brett_skills.py) in the frame; a skill taken away and the
 thinking are the card's frame, `<folder>.rahmen.json` beside the folder,
 which werkstatt-brett-arbeiter renders into the lane's config for that one
 worker (Hermes' skills.disabled; chat_template_kwargs.enable_thinking and
@@ -100,7 +101,8 @@ ABLAGE = {"code": ("loesung.py", "code"), "zahl": ("antwort.md", "zahl"), "scan"
           "json": ("antwort.json", "json"), "termine": ("antwort.json", "json"), "units": ("", "units"),
           "sql": ("abfrage.sql", "sql"), "fakten": ("antwort.md", "text"), "rubrik": ("antwort.md", "text"),
           "menschen": ("antwort.md", "text"),
-          "spiel": ("spiel.html", "spiel")}
+          "spiel": ("spiel.html", "spiel"), "seite": ("seite.html", "seite")}
+NACH_ART = "nach-art"   # --skill nach-art: each card gets the skills the table gives a real order (brett_skills.py)
 
 
 def zahl_env(name: str, standard: float) -> float:
@@ -190,7 +192,7 @@ class Brett:
                 "--priority", "-1"]
         if self.modell != CLAUDE and not self.route:   # claude: the lane's default, no model on the card; a route:
             args += ["--model", self.modell]           # none either, the arbeiter places it by its kind (ADR 0040 §1)
-        if self.skill and self.skill["wie"] == "geladen":   # Hermes preloads it into the worker (--skills)
+        if self.skill and self.skill["wie"] == "geladen" and self.skill["name"] != NACH_ART:   # Hermes preloads it into the worker (--skills)
             args += ["--skill", self.skill["name"]]
         self.offen = json.loads(self.hermes(args + ["--json"]))["id"]
         if self.bei_karte:
@@ -208,6 +210,8 @@ class Brett:
             r["route"] = self.route
             if self.stufen:
                 r["stufen"] = self.stufen
+        if self.skill and self.skill["name"] == NACH_ART:
+            r["skills_nach_art"] = True
         if self.skill and self.skill["wie"] == "aus":
             r["ohne_skills"] = [self.skill["name"]]
         if self.denken is not None:
@@ -382,7 +386,7 @@ def ergebnis(a: dict, ws: Path) -> str:
     t = lesen(ws / datei)
     if t is None:
         return ""
-    return {"code": f"```python\n{t}\n```", "sql": f"```sql\n{t}\n```", "spiel": f"```html\n{t}\n```"}.get(a["art"], t)
+    return {"code": f"```python\n{t}\n```", "sql": f"```sql\n{t}\n```", "spiel": f"```html\n{t}\n```", "seite": f"```html\n{t}\n```"}.get(a["art"], t)
 
 
 def ohne_ergebnis(a: dict, ws: Path, status: str | None) -> str:
@@ -646,6 +650,8 @@ def aufgabe(brett: Brett, a: dict, k: int, stamm: str, say=print, sleep=time.sle
     ordner_anlegen(ws, a)
     rahmen = Path(f"{ws}.rahmen.json")   # beside the folder, not in it: the worker does not see it
     r = brett.rahmen()
+    if r.get("skills_nach_art"):   # the table reads the task's own words, not the model test's frame around them
+        r["auftrag"] = a["prompt"][:1500]
     if brett.route:   # what the arbeiter classifies: the task as a person would write it, not the brief's bookkeeping
         r["auftrag"] = a["prompt"][:4000]
     if r:

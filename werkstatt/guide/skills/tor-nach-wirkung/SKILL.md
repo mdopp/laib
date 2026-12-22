@@ -1,9 +1,17 @@
 ---
-name: does-this-gate-separate-by-place-or-by-effect
-description: "Does this gate separate by place or by effect?. You are defining, auditing or debugging a gate — a review requirement, a human approval, a permission scope, a release barrier. Also when a gate has never once fired and you assumed that meant nothing dangerous happened."
+name: tor-nach-wirkung
+titel: Freigaben nach Wirkung
+description: "Defining or checking a gate: who must approve what. Load this when you define, audit or debug a review requirement, a human approval, a permission scope or a release barrier, or when a gate has never once fired and that was taken for calm."
 ---
 
 # A gate keyed on place decides differently for identical work
+
+## Kurz
+
+- Ein Tor (Freigabe, Recht, Sperre) trennt nach Wirkung, nicht nach Ort: nicht welche Datei oder welcher Ordner, sondern was danach anders ist.
+- Zwei Fragen: Wird etwas zugänglich, das es vorher nicht war? Lässt es sich nicht zurücknehmen? Dann entscheidet ein Mensch.
+- Ein Tor, das nie auslöst, ist kein Zeichen von Ruhe: prüf, ob es überhaupt auslösen kann.
+- Die auslösenden Wirkungen stehen als feste, benannte Liste im Code. Kann das Tor nicht lesen, was sich ändert, gilt die strengere Regel.
 
 **The question to ask of every gate:**
 
@@ -72,8 +80,7 @@ Two things worth copying to another house:
   need the diff body; when that read fails, fall back to the path rules rather
   than to "nothing owed".
 
-Autonomy levels themselves are **not** portable between houses — see
-`footgun-importing-a-working-agreement-from-another-repo`.
+Autonomy levels themselves are **not** portable between houses.
 
 ---
 Carried from ServiceBay's assist catalog (`assists/checklist-does-this-gate-separate-by-place-or-by-effect.md` in mdopp/servicebay) when ServiceBay went off (laib #394). It is Laib's now: change it here.

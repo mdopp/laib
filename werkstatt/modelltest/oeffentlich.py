@@ -122,6 +122,14 @@ def spiel(a):
     return bericht(art, got)
 
 
+def seite(a):
+    """only that the page is there: looking at it is the worker's part (suite skills measures whether it does)"""
+    f = ORDNER / "seite.html"
+    if not f.exists() or "</html>" not in f.read_text():
+        return False, "seite.html fehlt oder ist nicht vollständig."
+    return True, "seite.html ist da. Ob sie stimmt, sagt diese Prüfung nicht."
+
+
 NOTIZ: dict = {}    # what a game's check adds to its line in .pruefungen.jsonl
 
 
@@ -227,7 +235,7 @@ def bericht(art: str, got: dict) -> tuple[bool, str]:
 
 def main() -> int:
     a = json.loads((HIER / "aufgabe.json").read_text())
-    ok, text_ = {"code": code, "zahl": zahl, "json": json_form, "units": units, "sql": sql, "text": text, "spiel": spiel}[a["pruefung"]](a)
+    ok, text_ = {"code": code, "zahl": zahl, "json": json_form, "units": units, "sql": sql, "text": text, "spiel": spiel, "seite": seite}[a["pruefung"]](a)
     zeile = {"zeit": time.time(), "gruen": ok}
     if a["pruefung"] == "spiel":
         zeile.update(NOTIZ, erwartung=datei_stand("erwartung.md"), spiel=datei_stand("spiel.html"),

@@ -1,9 +1,18 @@
 ---
 name: modell-pruefen
-description: "Bringing a new local model to the box and testing it: the owner names a model or quant („probier Qwen 5“, „ist Q4 besser?“, „welches Modell für was?“) or asks to compare thinking levels. Read this before you write a preset, download anything or start werkstatt modelltest: you find the quant that fits the 16 GB card, the preset is a box change the owner approves, then the same tests as always, scored by the scripts and against Claude as the reference, and a report a visitor understands."
+titel: Neues Sprachmodell prüfen
+description: "Testing a new local model or quant, comparing models. Bringing a new local model to the box and testing it: the owner names a model or quant („probier Qwen 5“, „ist Q4 besser?“, „welches Modell für was?“) or asks to compare thinking levels. Read this before you write a preset, download anything or start werkstatt modelltest: you find the quant that fits the 16 GB card, the preset is a box change the owner approves, then the same tests as always, scored by the scripts and against Claude as the reference, and a report a visitor understands."
 ---
 
 # Prüfen, ob ein neues Modell taugt
+
+## Kurz
+
+- Jeder Test hält die Grafikkarte: die Sprache antwortet so lange langsamer. Nie neben einem laufenden Test, nie am Tag ohne sein Ja.
+- Passt es auf die Karte? `python3 /opt/werkstatt/modelltest/passt.py <repo> <datei> --ctx <fenster>` liest nur den Kopf der Datei.
+- Ein neues Modell ist eine Änderung der Box: eine Karte (`laib propose`), er gibt sie frei; du lädst nichts selbst herunter.
+- Dann dieselben Aufgaben wie immer: `werkstatt modelltest run <modell> --suite schwer`, danach `vergleich`.
+- Der Bericht nennt Anzahl, Streuung und was nicht gemessen wurde. Liegt ein Unterschied in der Streuung, sag das.
 
 **Answer first:** the fixed parts are scripts — `passt.py` says what fits
 the card, `werkstatt modelltest` runs, scores and compares, `vergleich`
@@ -202,7 +211,7 @@ the report says so. It says:
   how long the GPU is held and that the voice is slower meanwhile; the
   disk the weights take.
 - **The limits, as fields, not a closing sentence**
-  (`a-measurement-carries-its-own-limits`): n (samples per task, tasks per
+  (`fertig-pruefen`, „For a number“): n (samples per task, tasks per
   suite), the spread and whether a difference is inside it, the suite
   version, what was judged by Claude, what was not measured (`–`), and
   `passt.py`'s estimate against the measured load.

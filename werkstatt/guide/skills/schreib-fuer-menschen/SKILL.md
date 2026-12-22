@@ -1,9 +1,14 @@
 ---
 name: schreib-fuer-menschen
-description: "Write so a person wants to read it and understands it cold. Load this before you write anything the owner or the family reads: a card comment, a block question, the summary of kanban_complete or kanban_block, a report or a note, an Inbox reason (laib propose), a Signal message. The effect first, everyday words, du, ask only on a real trade-off, what each button does, what happens if he does nothing."
+titel: Schreiben für Menschen
+description: "Anything the owner or the family will read. Write so a person wants to read it and understands it cold. Load this before you write anything the owner or the family reads: a card comment, a block question, the summary of kanban_complete or kanban_block, a report or a note, an Inbox reason (laib propose), a Signal message. The effect first, everyday words, du, ask only on a real trade-off, what each button does, what happens if he does nothing."
 ---
 
 # Write for people
+
+## Kurz
+
+Zuerst, was es für ihn heißt, und ob schon etwas passiert ist; Alltagsworte, die jemand ohne Vorwissen versteht (nicht Pflicht, Laib, Werkstatt, Inbox …); du, nie Sie; frag nur, wenn es wirklich etwas abzuwägen gibt, sonst tu es und sag es; fragst du, eine Entscheidung mit wahl, die empfohlene zuerst, jede Antwort sagt, was sie tut; was passiert, wenn er nichts tut; etwa vier kurze Zeilen; kein „Ich habe …“.
 
 The owner (2026-12-07), on a worker's blocked card: „Du musst dem System auch
 erst mal beibringen wie man Appealing für Menschen schreibt. Ich sterbe vor
@@ -125,7 +130,7 @@ wahl: ["Installieren (jederzeit zurücknehmbar)", "Nicht jetzt"]
 
 ## With the other skills
 
-- `when-to-ask-and-how-to-put-a-decision-to-the-operator`: when to ask at
+- `besitzer-fragen`: when to ask at
   all, and the three parts (explain, propose, ask). This skill is how they
   fit on a phone, and rule 3 here is its „decide what is reversible“.
 - `fuehre-mich`: several decisions waiting, one question at a time, with

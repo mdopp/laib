@@ -145,12 +145,13 @@ the search is the tool, not a wall.
   sources it may fetch are its `quellen.json`
   (`/opt/werkstatt/routinen/modellausschau/`); a new one is a line there.
 - **How to check, measure and ask:** the skills in
-  `/opt/werkstatt/guide/skills/` (Claude Code and the Auftragsbrett's
-  workers load them by their description): a probe that cannot fail, a deployment you have looked at,
-  a measurement with its limits, a gate by place or effect, how to put a
-  decision to the owner, and the loop for anything you build: a thesis
-  first, a program that tells what it does, an evaluation, then the
-  decision (`these-log-auswertung`).
+  `/opt/werkstatt/guide/skills/`, loaded by their description: before you
+  say done `fertig-pruefen` (a page looked at, a service measured, a number
+  with its limits), a check that can fail `pruefung-bauen`, a gate by effect
+  `tor-nach-wirkung`, a decision for the owner `besitzer-fragen`, and for
+  anything you build `these-log-auswertung`: a thesis first, a program that
+  tells what it does, an evaluation, then the decision. An order on the
+  Auftragsbrett gets the short form of the one or two that fit it.
 
 ## The Werkstatt's knowledge
 

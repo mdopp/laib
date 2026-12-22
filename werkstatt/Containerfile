@@ -107,6 +107,8 @@ COPY brett_kontext.py /opt/werkstatt/brett_kontext.py
 # routing and escalation (laib ADR 0040): the arbeiter loads it, a worker hands its card up with werkstatt-weitergeben
 COPY brett_route.py /opt/werkstatt/brett_route.py
 RUN chmod 755 /opt/werkstatt/brett_route.py && ln -s /opt/werkstatt/brett_route.py /usr/local/bin/werkstatt-weitergeben
+# which of the guide's skills an order gets (owner 2026-12-22): the arbeiter, werkstatt-brett, laib-kontext and claudelane load it
+COPY brett_skills.py /opt/werkstatt/brett_skills.py
 # a card is done when its „Fertig, wenn“ is measured (laib#1566): the gate's, the runners' and the workers' command
 COPY fertig.py /opt/werkstatt/fertig.py
 RUN chmod 755 /opt/werkstatt/fertig.py && ln -s /opt/werkstatt/fertig.py /usr/local/bin/werkstatt-fertig

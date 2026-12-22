@@ -101,7 +101,7 @@ class Brett(unittest.TestCase):
         # werkstatt modelltest's A/B, read by Hermes' own code in the lane's home as werkstatt-brett renders it:
         # the frame's skill is out of the worker's skill index and refused when asked for; without a frame it is
         # offered; a card's --skill is preloaded into the worker; thinking reaches llama as chat_template_kwargs
-        name = "am-i-right-and-am-i-done"
+        name = "fertig-pruefen"
         prof = self.d / "werkstatt" / "profiles" / "qwen"
         probe = (
             "import json, os\n"
@@ -116,7 +116,7 @@ class Brett(unittest.TestCase):
             "eb = _custom_provider_extra_body_for_agent(provider='custom', model='m', base_url=cfg['model']['base_url'],"
             " custom_providers=cfg.get('custom_providers') or [])\n"
             "print(json.dumps({'aus': sorted(get_disabled_skill_names()), 'angeboten': %r in index,"
-            " 'andere': 'a-probe-that-cannot-fail-is-not-a-check' in index, 'geladen': geladen, 'text': 'Am I right' in pre,"
+            " 'andere': 'pruefung-bauen' in index, 'geladen': geladen, 'text': 'Done means' in pre,"
             " 'extra': eb}))\n" % (name, name))
 
         def hermes_sieht(rahmen):

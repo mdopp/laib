@@ -589,15 +589,15 @@ class Agent(Base):
         return erg, system, alles, cfg
 
     def test_a_skill_is_preloaded_taken_away_or_left_to_the_worker_and_each_is_its_own_row(self):
-        name = "am-i-right-and-am-i-done"
+        name = "fertig-pruefen"
         erg_mit, _, alles, cfg = self.frame_lauf(skill={"name": name, "wie": "geladen"})
-        self.assertIn("Am I right, and am I done?", alles, "the card's skill was not preloaded into the worker")
+        self.assertIn("Done means checked", alles, "the card's skill was not preloaded into the worker")
         self.assertNotIn("disabled", cfg)
         erg_ohne, system, alles, cfg = self.frame_lauf(skill={"name": name, "wie": "aus"})
         zeile = lambda n: f"- {n}: "   # noqa: E731 — a row of the worker's skill index (the run's folder names the skill too)
         self.assertNotIn(zeile(name), system, "the skill taken away is still offered")
-        self.assertIn(zeile("a-probe-that-cannot-fail-is-not-a-check"), system, "the other skills went with it")
-        self.assertNotIn("Am I right, and am I done?", alles)
+        self.assertIn(zeile("pruefung-bauen"), system, "the other skills went with it")
+        self.assertNotIn("Done means checked", alles)
         self.assertNotIn("disabled", cfg, "the frame stayed in the lane's config for the next card")
         _, system, _, _ = self.frame_lauf()
         self.assertIn(zeile(name), system, "without a frame the worker is not offered the skill")
@@ -662,10 +662,10 @@ class Sitzung(unittest.TestCase):
         """)
         call = lambda name, args: json.dumps([{"function": {"name": name, "arguments": json.dumps(args)}}])   # noqa: E731
         for sid, role, content, calls, r1, r2 in (
-                ("s1", "assistant", "Ich lese die Karte.", call("skill_view", {"name": "am-i-right-and-am-i-done"}), "hm", None),
+                ("s1", "assistant", "Ich lese die Karte.", call("skill_view", {"name": "fertig-pruefen"}), "hm", None),
                 ("s1", "assistant", "", call("terminal", {"command": "cat /workspace/laib/werkstatt/modelltest/suiten/basis.py"}), None, ""),
                 ("s1", "user", "geheim: modelltest/laeufe", None, "zählt nicht", None),
-                ("s2", "assistant", "fertig", call("skill_view", {"name": "a-probe-that-cannot-fail-is-not-a-check"}), None, "ja"),
+                ("s2", "assistant", "fertig", call("skill_view", {"name": "pruefung-bauen"}), None, "ja"),
                 ("anders", "assistant", "x", call("skill_view", {"name": "fremd"}), "y", None)):
             c.execute("INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?)", (sid, role, content, calls, r1, r2))
         c.commit()
@@ -675,7 +675,7 @@ class Sitzung(unittest.TestCase):
     def test_the_summary_has_the_same_facts_and_no_message_text(self):
         with tempfile.TemporaryDirectory() as d:
             a = mt.agent.sitzung.auszug(self.db(Path(d)), "s1")
-        self.assertEqual(a, {"skills_gelesen": ["am-i-right-and-am-i-done", "a-probe-that-cannot-fail-is-not-a-check"],
+        self.assertEqual(a, {"skills_gelesen": ["fertig-pruefen", "pruefung-bauen"],
                              "gedacht": 2, "zuege": 7, "werkzeuge": 4,
                              # this state.db has no reasoning or cache column, and the worker thought: unknown, not 0
                              "tokens": {"prompt": 12000, "antwort": 500, "denken": None, "cache": None},
@@ -840,7 +840,7 @@ class AgentOhneBrett(Base):
 
     def test_a_skill_ab_is_agentic_on_llamas_lane_with_a_skill_the_guide_has(self):
         fake = Fake()
-        name = "am-i-right-and-am-i-done"
+        name = "fertig-pruefen"
         for modell, modus, skill, satz in (
                 ("gross-m", "einmal", {"name": name, "wie": "geladen"}, "nur agentisch"),
                 ("claude-sonnet", "agent", {"name": name, "wie": "aus"}, "nicht für die Claude-Spur"),
@@ -1882,7 +1882,7 @@ class Comparison(Base):
     def test_the_report_reads_in_dark_and_light_with_a_summary_on_top(self):
         a = self.run_model(Fake(), "haus-m")
         b = json.loads(json.dumps(a))
-        b.update(id="b", skill={"name": "am-i-right-and-am-i-done", "wie": "aus"}, modus="agent", think=None, denken=None)
+        b.update(id="b", skill={"name": "fertig-pruefen", "wie": "aus"}, modus="agent", think=None, denken=None)
         for t in b["aufgaben"]:
             t.update(zeit_s=60, selbst_repariert=t["id"] == "pal", pruefungen=1, zuege=3)
             for k in ("tokens", "gen_ms", "prompt_ms", "tok_s", "prefill_tok_s"):   # a run from before the tokens
@@ -1896,7 +1896,7 @@ class Comparison(Base):
         self.assertIn("@media(prefers-color-scheme:dark)", h)
         oben = h[h.index("Auf einen Blick"):h.index("Suite basis")]
         self.assertIn("haus-m (einmal)", oben)
-        self.assertIn("haus-m (agent, ohne am-i-right-and-am-i-done)", oben)   # each setting its own column
+        self.assertIn("haus-m (agent, ohne fertig-pruefen)", oben)   # each setting its own column
         self.assertRegex(oben, r"leicht \(von \d+\)</td><td class=g>")         # the better one green …
         self.assertRegex(oben, r"leicht \(von \d+\)</td><td class=g>[\d.]+</td><td class=r>")   # … the weaker red
         self.assertIn("selbst repariert", oben)
@@ -1905,9 +1905,9 @@ class Comparison(Base):
         verbrauch = h[h.index("<h2>Verbrauch"):h.index("Suite basis")]
         self.assertIn("Tokens je Punkt", verbrauch)
         self.assertRegex(verbrauch, r"haus-m \(einmal\)</span><span class=bw><svg[^>]*><rect width='100.0'")   # the one bar
-        self.assertIn("haus-m (agent, ohne am-i-right-and-am-i-done)</span><span class=bw><span class=m>– nicht gemessen", verbrauch)
-        alt = verbrauch[verbrauch.index("<td>ohne am-i-right-and-am-i-done</td>"):]
-        self.assertTrue(alt.startswith("<td>ohne am-i-right-and-am-i-done</td><td>aus</td>" + "<td>–</td>" * 7 + "<td>3</td><td>26</td>"),   # tok/s and the kept drafts too
+        self.assertIn("haus-m (agent, ohne fertig-pruefen)</span><span class=bw><span class=m>– nicht gemessen", verbrauch)
+        alt = verbrauch[verbrauch.index("<td>ohne fertig-pruefen</td>"):]
+        self.assertTrue(alt.startswith("<td>ohne fertig-pruefen</td><td>aus</td>" + "<td>–</td>" * 7 + "<td>3</td><td>26</td>"),   # tok/s and the kept drafts too
                         "an old run's unknown tokens became 0")
         self.assertIn("<td>aus</td><td>–</td><td>aus</td><td>150 ± 0</td><td>50</td><td>0</td><td>150</td>", verbrauch)   # 0 thought: measured
         self.assertIn("nicht gemessen, nie 0", verbrauch)

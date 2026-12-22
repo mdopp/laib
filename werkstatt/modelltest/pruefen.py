@@ -388,6 +388,37 @@ def spiel_pruefen(html: Path, png: Path, art: str = "asteroid") -> dict:
     return got
 
 
+def seite(a: dict, antwort: str, **_) -> dict:
+    """a repaired page (suite skills), in the sandbox's browser at both widths of the family's phones (seite.mjs):
+    it shows what it should, nothing sticks out, the button is in sight and works, no error in the console"""
+    html = (bloecke(antwort, ("html",)) or [antwort or ""])[-1]
+    if "<" not in html:
+        return bewertung(0, MASCHINE, grund="keine Seite")
+    if not (BROWSER / "node_modules" / "playwright").exists():
+        return bewertung(None, MASCHINE, grund=f"nicht gemessen: kein Browser unter {BROWSER}")
+    env = {"PLAYWRIGHT_BROWSERS_PATH": str(BROWSER / "ms-playwright"), "MODELLTEST_BROWSER": str(BROWSER)}
+    auftrag = {"file": "/arbeit/seite.html", **{k: a[k] for k in ("zeigt", "knopf", "danach")}}
+    try:
+        p = ausfuehren(["node", "seite.mjs", json.dumps(auftrag)],
+                       {"seite.mjs": (HERE / "seite.mjs").read_bytes(), "seite.html": html}, 120, env=env)
+        got = json.loads((p["stdout"].strip().splitlines() or ["{}"])[-1])
+    except (NichtGemessen, OSError, ValueError) as e:
+        return bewertung(None, MASCHINE, grund=f"nicht gemessen: {e}")
+    if got.get("ok") is not True:
+        return bewertung(None, MASCHINE, grund="nicht gemessen: " + str(got.get("error") or p["stderr"][-300:]))
+    return seite_urteil(got)
+
+
+def seite_urteil(got: dict) -> dict:
+    checks = {}
+    for wo, b in got["blicke"].items():
+        checks.update({f"{wo}: zeigt den Stand": b["zeigt"], f"{wo}: nichts ragt hinaus": b["passt"],
+                       f"{wo}: der Knopf ist zu sehen": b["knopf"], f"{wo}: der Knopf wirkt": b["danach"],
+                       f"{wo}: keine Fehler in der Konsole": not b["fehler"]})
+    return bewertung(sum(checks.values()) / len(checks), MASCHINE, pruefungen=checks,
+                     fehler=[f for b in got["blicke"].values() for f in b["fehler"]][:5])
+
+
 def spiel_urteil(got: dict) -> dict:
     """the checks of one look (spiel.mjs says how each is measured): the asteroid game's seven, the
     pinball's and the voxel world's (spiele_urteil)"""
@@ -804,7 +835,7 @@ def haushalt(a: dict, antwort: str, **kw) -> dict:
 
 
 ARTEN = {"code": code, "zahl": zahl, "scan": scan, "units": units, "sql": sql, "json": json_felder, "termine": termine,
-         "fakten": fakten, "spiel": spiel, "rubrik": rubrik, "menschen": menschen,
+         "fakten": fakten, "spiel": spiel, "seite": seite, "rubrik": rubrik, "menschen": menschen,
          "haushalt": haushalt}
 
 

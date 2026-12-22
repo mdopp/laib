@@ -71,7 +71,7 @@ class Schreiben(unittest.TestCase):
     def test_the_workers_are_told(self):
         for f in ("brett.py", "claudelane.py", "guide/AGENTS.md"):
             self.assertIn("schreib-fuer-menschen", (HERE / f).read_text(), f)
-        for f in ("fuehre-mich", "when-to-ask-and-how-to-put-a-decision-to-the-operator"):
+        for f in ("fuehre-mich", "besitzer-fragen"):
             self.assertIn("schreib-fuer-menschen", (HERE / "guide" / "skills" / f / "SKILL.md").read_text(), f)
 
 

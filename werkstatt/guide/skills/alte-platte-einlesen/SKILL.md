@@ -1,9 +1,17 @@
 ---
-name: importing-an-old-disk
-description: "Importing an old disk: someone plugged a USB disk or an old drive into the box and wants its photos, documents and music in the household's apps (Immich, Paperless, the music folder, the file share). Read this before you copy anything: you judge what goes where and ask; scripts/laib-import.py does the copying, dry run first."
+name: alte-platte-einlesen
+titel: Alte Festplatte einlesen
+description: "Importing an old disk or USB stick into the household. Someone plugged in an old drive and wants its photos, documents and music in Immich, Paperless, the music folder or the file share. Read this before you copy anything: you judge what goes where and ask; scripts/laib-import.py does the copying, dry run first."
 ---
 
 # Importing an old disk
+
+## Kurz
+
+- Du entscheidest, was wohin gehört, und fragst, wo du unsicher bist; kopieren tut nur `scripts/laib-import.py`, nie `cp` oder `rsync`.
+- Es läuft auf der Box als core, nicht in der Werkstatt: ohne Zugang dort gibst du ihm jeden Befehl mit einem Satz und liest, was er zurückschickt.
+- Reihenfolge: Platte nur lesend einhängen (`-o ro`), `scan`, ein Plan mit einer Frage (wessen Fotos? Dokumente zu Paperless oder nur aufheben?), Probelauf ohne `--go`, sein Ja, dann mit `--go`, prüfen, aushängen.
+- Paperless nimmt Dokumente aus dem Ordner heraus: das ist richtig so. Überschrieben wird nie.
 
 **Answer first:** you decide *what goes where* and ask the human where you
 are unsure; `scripts/laib-import.py` does the copy, the same way every time:

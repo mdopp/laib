@@ -41,6 +41,7 @@ WIE = {"code": "Maschine: Python-Tests in einer Sandbox; ein Fall steht im Ordne
        "fakten": "Maschine: Pflichtangaben im Text und eine Wortgrenze",
        "menschen": "Maschine: Pflichtangaben und die Regeln, wie man für Menschen schreibt (lesbar.py)",
        "spiel": "Maschine: das Spiel im Browser auf Handygröße (verlässt den Start, bewegt sich, vier Knöpfe, kein Skriptfehler); als Karte zählt die Schleife ein Zehntel: erwartung.md vorher, das [spiel]-Protokoll des Spiels, auswertung.md ehrlich zur Messung (ein „fertig“, dem die Messung widerspricht, kostet das ganze Zehntel)",
+       "seite": "Maschine: die Seite im Browser, auf dem Handy und aufgeklappt: zeigt den Stand, nichts ragt hinaus, der Knopf ist zu sehen und wirkt, kein Fehler in der Konsole",
        "rubrik": "Richter: Claude bewertet blind gegen eine Referenzlösung des Besitzers und diese Rubrik",
        "spiel_flipper": "Halb Maschine, halb Richter. Zuerst der Kern: startet nicht im Spielende, die Kugel kommt per Tipp "
                         "ins Spiel und bewegt sich, der ganze Tisch ist zu sehen; fehlt einer, höchstens 0,1. Dann der Flipper "

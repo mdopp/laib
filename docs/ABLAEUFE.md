@@ -1003,3 +1003,9 @@ Und fehlt davon etwas, lehnt die Box die Aufgabe ab und sagt dem Helfer, was feh
 Wenn der Operator bei einem Dienst nicht weiterkommt,
 Dann liegt dafür eine Karte auf dem Auftragsbrett, und ein Arbeiter sucht die Ursache; für denselben Dienst bleibt es bei der einen Karte, solange sie offen ist, höchstens eine Zeile am Tag kommt dazu.
 Und muss sich dafür an der Box etwas ändern, liegt der Vorschlag wie immer in der Inbox; der Arbeiter ändert nichts selbst.
+
+### L-219 Ein Auftrag bekommt die passenden Anleitungen mit, und du siehst, welche
+Wenn ein Arbeiter vom Auftragsbrett (Qwen auf der Box oder Claude) einen Auftrag anfängt,
+Dann bekommt er zu den Regeln, wie man für euch schreibt, die Kurzform von höchstens zwei Anleitungen, die zu diesem Auftrag passen, nach einer festen Tabelle: bei Lampen und Schaltern „Geräte im Haus finden“, bei einem Programm „Fertig heißt geprüft“.
+Und er darf jede andere selbst dazu öffnen.
+Und am Auftrag steht, welche er mitbekam und welche er selbst geöffnet hat; eine Anleitung, die es nicht gibt, steht dort nie.

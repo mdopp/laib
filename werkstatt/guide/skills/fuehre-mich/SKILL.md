@@ -1,9 +1,18 @@
 ---
 name: fuehre-mich
-description: "Guide the owner through a set of decisions one question at a time, interview style („führ mich“), instead of handing him a long text to read. Use it whenever several things wait for his yes or no: the card „Wissen“ (proposed lines), a „Bearbeiten“ card (a skill or the knowledge reworded), a talk about the Inbox, or any list of choices you were about to post at once."
+titel: Eine Frage nach der anderen
+description: "Several decisions wait: ask them one at a time. Guide the owner through a set of decisions one question at a time, interview style („führ mich“), instead of handing him a long text to read. Use it whenever several things wait for his yes or no: the card „Wissen“ (proposed lines), a „Bearbeiten“ card (a skill or the knowledge reworded), a talk about the Inbox, or any list of choices you were about to post at once."
 ---
 
 # Guide him, one question at a time
+
+## Kurz
+
+- Genau eine Frage ist offen; was danach kommt, nennst du nicht.
+- Ein kurzer Satz als Frage, höchstens eine Zeile dazu: was entschieden wird, warum, was jede Antwort bewirkt.
+- Am Ende `wahl: ["…", "…"]`, zwei bis vier Antworten, die empfohlene zuerst, „Später weiter“ immer dabei.
+- Nach jeder Antwort eine Zeile, was sich geändert hat, dann die nächste Frage; davor der Stand („3 von 12“).
+- Zusammenfassen nur, was zusammengehört und keine seiner Regeln ändert.
 
 The owner (2026-12-06, on 55 raw lines in one comment): „das ist nicht
 menschenfreundlich dargestellt. das ließt sich kein mensch durch“. He wants to
