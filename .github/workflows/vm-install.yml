@@ -593,6 +593,12 @@ jobs:
         run: |
           SSH="ssh -q -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i key -p 2222 core@127.0.0.1"
           $SSH 'set -euo pipefail; export LAIB_HOME=/mnt/data/laib LAIB_ACTOR=human:core; L=lw; lw() { local i rc; for i in $(seq 1 60); do rc=0; /var/opt/laib/laib "$@" || rc=$?; [ "$rc" = 4 ] || return "$rc"; echo "laib $1: the lock is busy (the converge timer, #211), trying again" >&2; sleep 3; done; return 4; }
+                # from here on the steps read what their own laib add prints. The converge timer (every ten minutes) must
+                # not take the lock then: its run would carry the service, and the add, with nothing left to do, says so
+                # little that its checks went red (2026-12-22). A run under way ends first; the boxes disks and recovery keep it
+                systemctl --user stop laib-converge.timer
+                for i in $(seq 1 180); do [ "$(systemctl --user show -P ActiveState laib-converge.service)" = activating ] || break; sleep 1; done
+                if systemctl --user is-active --quiet laib-converge.timer; then echo "the converge timer still runs"; exit 1; fi
                 podman pull -q "${{ env.HOOKS }}" >/dev/null; echo "hooks image pulled with the box'"'"'s own credentials"
                 # pre-pull, as the caddy step does: a unit start has 90 s and must not include the pull
                 for img in docker.io/authelia/authelia:4 docker.io/lldap/lldap:stable docker.io/valkey/valkey:8-alpine docker.io/adguard/adguardhome:latest docker.io/tomsquest/docker-radicale:latest mirror.gcr.io/library/busybox:stable; do podman pull -q "$img" >/dev/null; done; echo "service images pre-pulled"
