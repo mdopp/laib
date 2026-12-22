@@ -27,7 +27,7 @@ func TestATemplateUpdateAddsModuleAus(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "values.yml")
 	os.WriteFile(path, []byte(strings.Join(old, "\n")), 0o644)
-	if err := newValues(path, example, nil); err != nil {
+	if err := valuesFile(path, example, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := os.ReadFile(path)

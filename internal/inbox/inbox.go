@@ -571,11 +571,13 @@ func Reject(ctx context.Context, env *cli.Env, args []string) int {
 // TemplateFS finds a template: a registry under /mnt/data/laib/registries
 // first (issue #14), then the built-ins embedded in the binary.
 func TemplateFS(env *cli.Env, name string) (fs.FS, error) {
-	regs, _ := filepath.Glob(filepath.Join(env.Paths.Home, "registries", "*", "templates", name, "laib.yml"))
-	sites, _ := filepath.Glob(filepath.Join(env.Paths.Home, "registries", "*", "sites", name, "laib.yml")) // a site's folder: its template and its files (#1333)
-	regs = append(regs, sites...)
-	if len(regs) > 0 {
-		return os.DirFS(filepath.Dir(regs[0])), nil
+	clones, _ := filepath.Glob(filepath.Join(env.Paths.Home, "registries", "*"))
+	for _, dir := range []string{"templates/", "sites/"} { // a site's folder: its template and its files (#1333)
+		for _, clone := range clones {
+			if tpl, err := folder(clone, dir+name); err == nil {
+				return tpl, nil
+			}
+		}
 	}
 	sub, err := fs.Sub(templates.FS, name)
 	if err != nil {

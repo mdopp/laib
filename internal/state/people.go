@@ -61,7 +61,7 @@ func (st *State) validatePeople() []error {
 		errs = append(errs, fmt.Errorf("box.yml notify.person: %q is not in people, so the Bote cannot reach them (#441)", p))
 	}
 	for _, name := range slices.Sorted(maps.Keys(st.Box.People)) {
-		if !nameRe.MatchString(name) {
+		if !NameRe.MatchString(name) {
 			errs = append(errs, fmt.Errorf("box.yml people: %q is not a name (lowercase, like mama)", name))
 		}
 		if len(st.Box.People[name]) == 0 {

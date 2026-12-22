@@ -97,7 +97,7 @@ func TestNewValuesDropsOnlyARetiredSecret(t *testing.T) {
 	} {
 		path := filepath.Join(t.TempDir(), "values.yml")
 		os.WriteFile(path, []byte(c.have), 0o644)
-		err := newValues(path, []byte(c.example), c.declared)
+		err := valuesFile(path, []byte(c.example), c.declared)
 		if got, _ := os.ReadFile(path); err != nil || string(got) != c.want {
 			t.Errorf("%q + %q → %q, %v; want %q", c.have, c.example, got, err, c.want)
 		}

@@ -59,7 +59,10 @@ func newCbox(t *testing.T) *cbox {
 		c.mu.Unlock()
 		switch {
 		case name == "git":
-			return runGitCmd(t, args...)
+			cmd := exec.Command("git", args...)
+			cmd.Stdin = strings.NewReader(sysd.Stdin(ctx)) // a proposal's patch
+			out, err := cmd.CombinedOutput()
+			return string(out), err
 		case strings.HasPrefix(line, "podman secret create"):
 			in := sysd.Stdin(ctx)
 			c.mu.Lock()

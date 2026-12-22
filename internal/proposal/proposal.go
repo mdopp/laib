@@ -310,6 +310,19 @@ func CommitPath(ctx context.Context, repo, path, why, actor string) error {
 	return err
 }
 
+// judged is a proposal as the judge read it, with the files git status names.
+func judged(kind string, v Verdict, status string) *Proposal {
+	p := &Proposal{Kind: kind, Class: classOf(kind, v), Reasons: v.Human, Mints: v.Mints, Adds: v.Added, Removes: v.Removed, Facts: v.Facts, Changes: v.Changes, Lines: v.Lines}
+	for _, line := range strings.Split(strings.TrimSpace(status), "\n") {
+		// Run trims the output, so the two status columns may be gone; the
+		// path is always the last field.
+		if f := strings.Fields(line); len(f) > 0 {
+			p.Files = append(p.Files, f[len(f)-1])
+		}
+	}
+	return p
+}
+
 // Create commits the working tree to proposal/<id> and returns to main with
 // a clean tree. The inbox entry lists the files the branch changes. The
 // judge reads the dirty tree against a detached checkout of HEAD first.
@@ -350,15 +363,8 @@ func Create(ctx context.Context, repo, inbox, actor, reason string, judge Judge)
 			return nil, err
 		}
 	}
-	p := &Proposal{ID: id, Actor: actor, Reason: reason, Branch: fmt.Sprintf("proposal/%d", id), Tier: "apply", Status: "open", Created: now(), Probe: IsProbe(ctx),
-		Kind: "tree", Class: classOf("tree", verdict), Reasons: verdict.Human, Mints: verdict.Mints, Adds: verdict.Added, Removes: verdict.Removed, Facts: verdict.Facts, Changes: verdict.Changes, Lines: verdict.Lines}
-	for _, line := range strings.Split(strings.TrimSpace(status), "\n") {
-		// Run trims the output, so the two status columns may be gone; the
-		// path is always the last field.
-		if f := strings.Fields(line); len(f) > 0 {
-			p.Files = append(p.Files, f[len(f)-1])
-		}
-	}
+	p := judged("tree", verdict, status)
+	p.ID, p.Actor, p.Reason, p.Branch, p.Tier, p.Status, p.Created, p.Probe = id, actor, reason, fmt.Sprintf("proposal/%d", id), "apply", "open", now(), IsProbe(ctx)
 	if _, err := git(ctx, repo, "checkout", "-q", "-b", p.Branch); err != nil {
 		return nil, err
 	}

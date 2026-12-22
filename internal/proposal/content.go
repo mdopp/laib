@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -18,6 +20,7 @@ import (
 
 	"github.com/mdopp/laib/internal/policy"
 	"github.com/mdopp/laib/internal/state"
+	"github.com/mdopp/laib/internal/sysd"
 )
 
 // Edit is one change an agent asks for without file access (issue #11).
@@ -176,40 +179,17 @@ func CreateFromEdit(ctx context.Context, repo, inbox, actor, reason string, e Ed
 // steps again on the current main (#637).
 func prepare(ctx context.Context, repo, wt string, e Edit, judge Judge) (*Proposal, error) {
 	if e.Patch != "" {
-		pf := filepath.Join(wt, ".laib-patch")
-		if err := os.WriteFile(pf, []byte(e.Patch), 0o600); err != nil {
-			return nil, err
-		}
-		if out, err := git(ctx, wt, "apply", "--index", "--unidiff-zero", "--whitespace=nowarn", pf); err != nil {
-			return nil, fmt.Errorf("patch does not apply: %s", out)
-		}
-		os.Remove(pf)
-	}
-	if len(e.Grant) > 0 {
-		path := filepath.Join(wt, "policy.yml")
-		text, err := os.ReadFile(path)
-		for _, g := range e.Grant {
-			if err == nil {
-				text, err = applyGrant(text, g)
-			}
-		}
-		if err == nil {
-			err = os.WriteFile(path, text, 0o644)
-		}
-		if err != nil {
+		if err := applyPatch(ctx, wt, e.Patch); err != nil {
 			return nil, err
 		}
 	}
-	for key, val := range e.Set {
-		file, k, ok := strings.Cut(key, ":")
-		if !ok {
-			return nil, fmt.Errorf("--set wants path:KEY=VALUE, got %q", key)
-		}
-		if err := setValue(filepath.Join(wt, file), k, val); err != nil {
+	for _, g := range e.Grant {
+		add := func(text []byte) ([]byte, error) { return applyGrant(text, g) }
+		if err := change(wt, "policy.yml", 0o644, add); err != nil {
 			return nil, err
 		}
 	}
-	if err := writeFiles(wt, e.Files, e.At); err != nil {
+	if err := writeFiles(wt, e); err != nil {
 		return nil, err
 	}
 	if e.Add != nil {
@@ -255,12 +235,8 @@ func prepare(ctx context.Context, repo, wt string, e Edit, judge Judge) (*Propos
 	if strings.TrimSpace(status) == "" || onlyBase {
 		return nil, errors.New("nothing to propose: the edit changes nothing")
 	}
-	p := &Proposal{Kind: e.Class(), Class: classOf(e.Class(), verdict), Reasons: verdict.Human, Mints: verdict.Mints, Adds: verdict.Added, Removes: verdict.Removed, Facts: verdict.Facts, Snapshot: verdict.Snap, Changes: verdict.Changes, Lines: verdict.Lines, News: news}
-	for _, line := range strings.Split(strings.TrimSpace(status), "\n") {
-		if f := strings.Fields(line); len(f) > 0 {
-			p.Files = append(p.Files, f[len(f)-1])
-		}
-	}
+	p := judged(e.Class(), verdict, status)
+	p.News, p.Snapshot = news, verdict.Snap
 	p.Warnings = slices.Concat(ownWarnings(repo, proposed.Warnings, append(servicesOf(p), p.Adds...)), updateWarnings, verdict.Ask)
 	return p, nil
 }
@@ -299,37 +275,82 @@ func ownWarnings(repo string, warnings, touched []string) []string {
 	})
 }
 
-// setValue sets one key of a values.yml to a string, or "!secret NAME" to a
-// tagged node; the other entries keep their comments and tags.
-func setValue(path, key, val string) error {
-	v := &yaml.Node{Kind: yaml.ScalarNode, Value: val, Tag: "!!str"}
+// scalar is a value as --set gives it: a string, or "!secret NAME" a tagged node.
+func scalar(val string) *yaml.Node {
 	if name, ok := strings.CutPrefix(val, "!secret "); ok {
-		v.Value, v.Tag = name, "!secret"
+		return &yaml.Node{Kind: yaml.ScalarNode, Value: name, Tag: "!secret"}
 	}
-	return setAt(path, key, v)
+	return &yaml.Node{Kind: yaml.ScalarNode, Value: val, Tag: "!!str"}
 }
 
 // setAt sets the value at a dotted path of one file as state.WithPath does
 // (#598); a missing file starts empty.
-func setAt(path, at string, v *yaml.Node) error {
-	b, _ := os.ReadFile(path)
-	b, err := state.WithPath(b, filepath.Base(path), at, v)
+func setAt(wt, file, at string, v *yaml.Node) error {
+	return change(wt, file, 0o644, func(b []byte) ([]byte, error) { return state.WithPath(b, filepath.Base(file), at, v) })
+}
+
+// change is the one way a proposal writes: edit gets the file rel as the
+// worktree wt has it (nil when missing) and gives its new text, nil to leave
+// it. rel stays inside wt (os.Root), runs through no symlink and is not
+// Git's own.
+func change(wt, rel string, mode fs.FileMode, edit func([]byte) ([]byte, error)) error {
+	root, err := os.OpenRoot(wt)
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, b, 0o644)
+	defer root.Close()
+	at := ""
+	for _, part := range strings.Split(filepath.Clean(rel), "/") {
+		at = filepath.Join(at, part)
+		if fi, err := root.Lstat(at); strings.EqualFold(part, ".git") || part == ".." || err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+			return fmt.Errorf("%s: a proposal writes only files of the state repo", rel)
+		}
+	}
+	old, err := root.ReadFile(rel)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	b, err := edit(old)
+	if err != nil || b == nil {
+		return err
+	}
+	if err := root.MkdirAll(filepath.Dir(rel), 0o755); err != nil {
+		return err
+	}
+	return root.WriteFile(rel, b, mode)
 }
+
+// put is change with the whole text.
+func put(wt, rel string, b []byte, mode fs.FileMode) error {
+	return change(wt, rel, mode, func([]byte) ([]byte, error) { return b, nil })
+}
+
+// applyPatch applies a unified diff in wt. It brings plain files only: a
+// symlink or a submodule would have the loader read outside the repo.
+func applyPatch(ctx context.Context, wt, patch string) error {
+	if out, err := git(sysd.WithStdin(ctx, patch), wt, "apply", "--index", "--unidiff-zero", "--whitespace=nowarn", "-"); err != nil {
+		return fmt.Errorf("patch does not apply: %s", out)
+	}
+	raw, err := git(ctx, wt, "diff", "--cached", "--raw", "--no-renames", "HEAD")
+	if noFile.MatchString(raw) {
+		err = errors.New("a patch brings plain files only, no symlink and no submodule")
+	}
+	return err
+}
+
+// noFile is a line of git diff --raw whose new mode is a symlink's or a submodule's.
+var noFile = regexp.MustCompile(`(?m)^:\d+ 1[26]0000 `)
 
 // addService copies the template files into services/<name>, writes
 // values.yml from values.example.yml plus the given values, and sets the
 // contract's name to the service name.
 func addService(wt string, a *AddService) error {
-	dst := filepath.Join(wt, "services", a.Name)
-	if _, err := os.Stat(dst); err == nil {
-		return fmt.Errorf("services/%s exists", a.Name)
+	if !state.NameRe.MatchString(a.Name) {
+		return fmt.Errorf("%q is no service name (%s)", a.Name, state.NameRe)
 	}
-	if err := os.MkdirAll(dst, 0o755); err != nil {
-		return err
+	dst := "services/" + a.Name
+	if _, err := os.Stat(filepath.Join(wt, dst)); err == nil {
+		return fmt.Errorf("services/%s exists", a.Name)
 	}
 	entries, err := fs.ReadDir(a.Template, ".")
 	if err != nil {
@@ -349,7 +370,7 @@ func addService(wt string, a *AddService) error {
 		others, _ := filepath.Glob(filepath.Join(wt, "services", "*", "laib.yml"))
 		for _, f := range others {
 			var c state.Contract
-			if b, err := os.ReadFile(f); err == nil && yaml.Unmarshal(b, &c) == nil && c.Person != "" && c.Template.Name == tpl.Template.Name {
+			if state.ReadYAML(f, &c) == nil && c.Person != "" && c.Template.Name == tpl.Template.Name {
 				used[c.PortOffset] = true
 			}
 		}
@@ -373,21 +394,16 @@ func addService(wt string, a *AddService) error {
 		if name == "laib.yml" {
 			b = ContractOf(b, a.Name, a.Person, a.offset)
 		}
-		mode := fs.FileMode(0o644)
-		if isHook(name) {
-			mode = 0o755
+		base := b
+		if name == "values.yml" || name == "README.md" {
+			base = nil
 		}
-		if name != "values.yml" && name != "README.md" {
-			if err := writeBase(dst, name, b); err != nil {
-				return err
-			}
-		}
-		if err := os.WriteFile(filepath.Join(dst, name), b, mode); err != nil {
+		if err := install(wt, dst, name, base, b); err != nil {
 			return err
 		}
 	}
 	for k, v := range a.Values {
-		if err := setValue(filepath.Join(dst, "values.yml"), k, v); err != nil {
+		if err := setAt(wt, dst+"/values.yml", k, scalar(v)); err != nil {
 			return err
 		}
 	}
@@ -412,9 +428,7 @@ func updateService(wt string, u *UpdateService) ([]string, error) {
 		return nil, err
 	}
 	var was state.Contract // a person's instance stays theirs (#986)
-	if b, err := os.ReadFile(filepath.Join(dst, "laib.yml")); err == nil {
-		yaml.Unmarshal(b, &was)
-	}
+	state.ReadYAML(filepath.Join(dst, "laib.yml"), &was)
 	var noBase, conflicts []string
 	shipped := map[string]bool{}
 	for _, e := range entries {
@@ -442,14 +456,7 @@ func updateService(wt string, u *UpdateService) ([]string, error) {
 				conflicts = append(conflicts, e.Name())
 			}
 		}
-		if err := writeBase(dst, e.Name(), b); err != nil {
-			return nil, err
-		}
-		mode := fs.FileMode(0o644)
-		if isHook(e.Name()) {
-			mode = 0o755
-		}
-		if err := os.WriteFile(filepath.Join(dst, e.Name()), file, mode); err != nil {
+		if err := install(wt, "services/"+u.Name, e.Name(), b, file); err != nil {
 			return nil, err
 		}
 		shipped[e.Name()] = true
@@ -467,7 +474,8 @@ func updateService(wt string, u *UpdateService) ([]string, error) {
 				declared[state.OIDCSecretName(c.OIDC.ClientID)] = state.OIDCSecretName(c.OIDC.ClientID)
 			}
 		}
-		if err := newValues(filepath.Join(dst, "values.yml"), ex, declared); err != nil {
+		merge := func(have []byte) ([]byte, error) { return newValues(have, ex, declared) }
+		if err := change(wt, "services/"+u.Name+"/values.yml", 0o644, merge); err != nil {
 			return nil, err
 		}
 	}
@@ -577,11 +585,13 @@ func newsSince(was, now []byte) []string {
 	return out
 }
 
-func writeBase(dst, name string, b []byte) error {
-	if err := os.MkdirAll(filepath.Join(dst, state.BaseDir), 0o755); err != nil {
-		return err
+// install writes a service's file and, beside it, the template it came from (base, #511; nil: none).
+func install(wt, dir, name string, base, file []byte) error {
+	mode := fs.FileMode(0o644)
+	if isHook(name) {
+		mode = 0o755
 	}
-	return os.WriteFile(filepath.Join(dst, state.BaseDir, name), b, 0o644)
+	return errors.Join(put(wt, dir+"/"+state.BaseDir+"/"+name, base, 0o644), put(wt, dir+"/"+name, file, mode))
 }
 
 // merge3 merges base→theirs into cur, line by line (git merge-file); false
@@ -601,8 +611,8 @@ func merge3(cur, base, theirs []byte) ([]byte, bool) {
 	return out, err == nil
 }
 
-// newValues appends to values.yml each key the template's example has and
-// values.yml lacks, as the example's line writes it (#215): a template
+// newValues is values.yml with each key the template's example has and
+// values.yml lacks appended, as the example's line writes it (#215): a template
 // update never leaves a new placeholder without a value, and what the
 // operator set stays as it is, byte for byte. A key the example no longer
 // has whose !secret the new contract does not declare goes (#696: the
@@ -610,17 +620,16 @@ func merge3(cur, base, theirs []byte) ([]byte, bool) {
 // declared (nil) nothing goes; a plain value never does. A !secret naming a
 // secret's former name (was:) names the new one, or neither loads (laib#1021);
 // under a key the example no longer has, it goes (archiv's old secret).
-func newValues(path string, example []byte, declared map[string]string) error {
-	have, _ := os.ReadFile(path)
+func newValues(have, example []byte, declared map[string]string) ([]byte, error) {
 	var cur, ex yaml.Node
 	if err := yaml.Unmarshal(have, &cur); err != nil {
-		return fmt.Errorf("%s: %w", path, err)
+		return nil, fmt.Errorf("values.yml: %w", err)
 	}
 	if err := yaml.Unmarshal(example, &ex); err != nil {
-		return fmt.Errorf("the template's values.example.yml: %w", err)
+		return nil, fmt.Errorf("the template's values.example.yml: %w", err)
 	}
 	if len(ex.Content) == 0 {
-		return nil
+		return nil, nil
 	}
 	known, inEx, m := map[string]bool{}, map[string]bool{}, ex.Content[0]
 	for i := 0; i < len(m.Content); i += 2 {
@@ -648,18 +657,18 @@ func newValues(path string, example []byte, declared map[string]string) error {
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		if k, v := m.Content[i], m.Content[i+1]; !known[k.Value] {
 			if v.Line != k.Line || v.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 {
-				return fmt.Errorf("the template's values.example.yml: %s is not one line", k.Value)
+				return nil, fmt.Errorf("the template's values.example.yml: %s is not one line", k.Value)
 			}
 			add = append(add, lines[k.Line-1]+"\n"...)
 		}
 	}
 	if len(add) == 0 && len(stale) == 0 && !renamed {
-		return nil
+		return nil, nil
 	}
 	if len(have) > 0 && have[len(have)-1] != '\n' && len(add) > 0 {
 		have = append(have, '\n')
 	}
-	return os.WriteFile(path, append(have, add...), 0o644)
+	return append(have, add...), nil
 }
 
 // wireBox: a template that provides a platform role (proxy, sso, identity,
@@ -668,34 +677,20 @@ func newValues(path string, example []byte, declared map[string]string) error {
 // would do by hand right after --add, and the order of the first
 // installation (caddy, auth, adguard, whoami) needs them before validate.
 func wireBox(wt, name string) error {
-	var contract struct {
-		Provides    []string `yaml:"provides"`
-		HostNetwork bool     `yaml:"hostNetwork"`
-	}
+	var contract state.Contract
 	var box struct {
 		Roles       map[string]string `yaml:"roles"`
 		HostNetwork []string          `yaml:"hostNetwork"`
 	}
-	path := filepath.Join(wt, "box.yml")
-	cb, err := os.ReadFile(filepath.Join(wt, "services", name, "laib.yml"))
+	err := errors.Join(state.ReadYAML(filepath.Join(wt, "services", name, "laib.yml"), &contract), state.ReadYAML(filepath.Join(wt, "box.yml"), &box))
 	if err != nil {
-		return err
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	if err := yaml.Unmarshal(cb, &contract); err != nil {
-		return err
-	}
-	if err := yaml.Unmarshal(b, &box); err != nil {
 		return err
 	}
 	for _, p := range contract.Provides {
 		switch p {
 		case "proxy", "sso", "identity", "dns", "model":
 			if box.Roles[p] == "" && err == nil {
-				err = setAt(path, "roles."+p, &yaml.Node{Kind: yaml.ScalarNode, Value: name})
+				err = setAt(wt, "box.yml", "roles."+p, &yaml.Node{Kind: yaml.ScalarNode, Value: name})
 			}
 		}
 	}
@@ -704,7 +699,7 @@ func wireBox(wt, name string) error {
 		for _, s := range append(box.HostNetwork, name) {
 			hn.Content = append(hn.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: s})
 		}
-		err = setAt(path, "hostNetwork", hn)
+		err = setAt(wt, "box.yml", "hostNetwork", hn)
 	}
 	return err
 }
@@ -725,25 +720,27 @@ func dropped(name string) bool {
 func isHook(name string) bool { return name == "pre-start" || name == "post-deploy" }
 
 // writeFiles: a box skill's folder as whole files (ADR 0039 §7), only
-// under skills/ and inside the worktree; then each value at its path (#598).
-func writeFiles(wt string, files map[string][]byte, ats map[string]*yaml.Node) error {
-	for f, b := range files {
+// under skills/; then each value of --path (#598) and --set at its place.
+func writeFiles(wt string, e Edit) error {
+	for f, b := range e.Files {
 		if !filepath.IsLocal(f) || !strings.HasPrefix(filepath.ToSlash(f), "skills/") {
 			return fmt.Errorf("%s: a proposal writes whole files only under skills/", f)
 		}
-		if err := os.MkdirAll(filepath.Dir(filepath.Join(wt, f)), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(filepath.Join(wt, f), b, 0o644); err != nil {
+		if err := put(wt, f, b, 0o644); err != nil {
 			return err
 		}
 	}
-	for key, v := range ats {
+	values := map[string]*yaml.Node{}
+	maps.Copy(values, e.At)
+	for key, val := range e.Set {
+		values[key] = scalar(val)
+	}
+	for key, v := range values {
 		file, at, ok := strings.Cut(key, ":")
 		if !ok {
-			return fmt.Errorf("--path wants file:path=VALUE, got %q", key)
+			return fmt.Errorf("--set and --path want file:key=VALUE, got %q", key)
 		}
-		if err := setAt(filepath.Join(wt, file), at, v); err != nil {
+		if err := setAt(wt, file, at, v); err != nil {
 			return err
 		}
 	}

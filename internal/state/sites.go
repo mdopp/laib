@@ -113,8 +113,8 @@ func (st *State) pathRouteError(svc *Service, r Route) error {
 	switch {
 	case r.Host != "":
 		return fmt.Errorf("a route has host or path, not both")
-	case !nameRe.MatchString(r.Path):
-		return fmt.Errorf("path %q must match %s: one word, no slash", r.Path, nameRe)
+	case !NameRe.MatchString(r.Path):
+		return fmt.Errorf("path %q must match %s: one word, no slash", r.Path, NameRe)
 	case site != (r.Port == 0):
 		return fmt.Errorf("a site's path has no port (Caddy serves its files), an app's path has its port")
 	case r.Exposure != "internal" && r.Exposure != "public":
