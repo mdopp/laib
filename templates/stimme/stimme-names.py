@@ -274,7 +274,7 @@ def main(path: str, token: str, connect, sender: str = "") -> int:
         f.write(text)
     os.chmod(path + ".tmp", 0o644)   # Whisper runs as the image's user abc
     os.replace(path + ".tmp", path)
-    print(f"names changed ({text.count(', ') + 1 if text else 0}): {text}")
+    print(f"names changed ({text.count(', ') + 1 if text else 0})")
     return 0
 
 

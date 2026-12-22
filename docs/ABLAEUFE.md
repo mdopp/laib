@@ -980,3 +980,8 @@ Und jede andere, etwa eine Adresse, ein Schlüssel oder wer sich melden darf, ko
 Wenn ein Programm auf der Box ein anderes ansprechen will, das seine Vorlage nicht nennt,
 Dann meldet Laib das mit dem Namen des Programms und der Nummer des Ports, statt dass etwas rätselhaft ausfällt.
 Und steht das Programm in der Liste der gesperrten, wird es dort sofort abgewiesen; was die Vorlage nennt, geht weiter, und das Programm startet dafür nicht neu.
+
+### L-203 Was ihr schreibt und sagt, liest kein Helfer im Protokoll mit
+Wenn jemand dem Boten schreibt oder mit dem Haus spricht,
+Dann steht der Text nicht im Protokoll der Box.
+Und sieht ein Helfer der Box in das Protokoll eines privaten Dienstes, bekommt er Start, Ende und Fehler; was das Programm selbst geschrieben hat, erst nach deinem Einblick, und die Antwort sagt ihm, dass Zeilen fehlen.

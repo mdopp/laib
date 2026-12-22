@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -80,6 +81,9 @@ func OperatorState(f OpFacts) (string, *Finding) {
 	for _, r := range f.Work.Skills {
 		if r.At.After(alive) {
 			alive, last = r.At, r.Outcome+": "+r.Why
+		}
+		if r.At.After(f.LastNote) && !slices.Contains([]string{"error", "fallback", "skipped"}, r.Outcome) { // work done, the /ready of a restarted Operator still without looked
+			f.LastNote = r.At
 		}
 	}
 	if f.LastNote.IsZero() {

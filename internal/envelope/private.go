@@ -16,9 +16,11 @@ import (
 
 	"github.com/mdopp/laib/internal/cli"
 	"github.com/mdopp/laib/internal/inbox"
+	"github.com/mdopp/laib/internal/journal"
 	"github.com/mdopp/laib/internal/policy"
 	"github.com/mdopp/laib/internal/proposal"
 	"github.com/mdopp/laib/internal/state"
+	"github.com/mdopp/laib/internal/sysd"
 )
 
 // GrantFor is how long an approved Einblick lets its hand look (ADR 0032).
@@ -36,35 +38,64 @@ func gate(ctx context.Context, env *cli.Env, st *state.State, svc *state.Service
 	case private != "approval" || hand == "human" || verb == "write":
 		return cli.ExitOK
 	}
-	all, _ := proposal.List(cli.InboxDir(env), false)
-	suffix := "-" + hand + "-" + svc.Name + ".md"
-	for _, p := range all {
-		if !p.Boxless() || !strings.HasPrefix(p.Reason, "Einblick:") || !strings.HasSuffix(strings.Join(p.Files, " "), suffix) {
-			continue
-		}
-		switch {
-		case p.Status == "approved" && proposal.Hand(p.DecidedBy) == "human" && time.Since(p.Decided) < GrantFor:
-			return cli.ExitOK
-		case p.Status == "open":
-			return cli.Refused(env, fmt.Sprintf("%s ist privat: das wartet auf Freigabe #%d im Eingang; danach eine Stunde lang", svc.Name, p.ID))
-		}
+	granted, open := einblick(env, svc)
+	if granted {
+		return cli.ExitOK
 	}
-	if !policy.Allowed(st.Policy, hand, "propose") {
+	if open == 0 && !policy.Allowed(st.Policy, hand, "propose") {
 		return cli.Refused(env, svc.Name+" ist privat: hineinsehen nur mit einer Freigabe, und "+env.Actor+" darf keine erbitten")
 	}
-	does := proposal.HandName(hand, false) + " darf eine Stunde lang in " + proposal.Named(svc.Name) + " hineinsehen"
-	name := "einblicke/" + time.Now().UTC().Format("2006-01-02T15-04-05.000000") + suffix
-	cmdline := "laib einblick " + verb + " " + svc.Name + " " + what
-	patch := fmt.Sprintf("--- /dev/null\n+++ b/%s\n@@ -0,0 +1,3 @@\n+# %s\n+\n+%s\n", name, does, cmdline)
-	p, err := proposal.CreateFromEdit(ctx, env.Paths.State, cli.InboxDir(env), env.Actor, "Einblick: "+does+" — "+cmdline, proposal.Edit{Patch: patch}, inbox.JudgeFor(st, env.Actor))
-	if err == nil {
-		p.Does = does // the card's headline (#746)
-		err = proposal.Save(cli.InboxDir(env), p)
+	if open == 0 {
+		does := proposal.HandName(hand, false) + " darf eine Stunde lang in " + proposal.Named(svc.Name) + " hineinsehen"
+		name := "einblicke/" + time.Now().UTC().Format("2006-01-02T15-04-05.000000") + "-" + hand + "-" + svc.Name + ".md"
+		cmdline := "laib einblick " + verb + " " + svc.Name + " " + what
+		patch := fmt.Sprintf("--- /dev/null\n+++ b/%s\n@@ -0,0 +1,3 @@\n+# %s\n+\n+%s\n", name, does, cmdline)
+		p, err := proposal.CreateFromEdit(ctx, env.Paths.State, cli.InboxDir(env), env.Actor, "Einblick: "+does+" — "+cmdline, proposal.Edit{Patch: patch}, inbox.JudgeFor(st, env.Actor))
+		if err == nil {
+			p.Does, open = does, p.ID // the card's headline (#746)
+			err = proposal.Save(cli.InboxDir(env), p)
+		}
+		if err != nil {
+			return env.Fail(err)
+		}
 	}
-	if err != nil {
-		return env.Fail(err)
+	return cli.Refused(env, fmt.Sprintf("%s ist privat: das wartet auf Freigabe #%d im Eingang; danach eine Stunde lang", svc.Name, open))
+}
+
+// einblick: whether env's hand may look into svc — a human, or an agent whose
+// Einblick a human approved within GrantFor — and else the card that waits.
+func einblick(env *cli.Env, svc *state.Service) (granted bool, open int) {
+	hand := proposal.Hand(env.Actor)
+	granted = hand == "human"
+	all, _ := proposal.List(cli.InboxDir(env), false)
+	for _, p := range all {
+		if !p.Boxless() || !strings.HasPrefix(p.Reason, "Einblick:") || !strings.HasSuffix(strings.Join(p.Files, " "), "-"+hand+"-"+svc.Name+".md") {
+			continue
+		}
+		granted = granted || p.Status == "approved" && proposal.Hand(p.DecidedBy) == "human" && p.Decided.Add(GrantFor).After(time.Now())
+		if p.Status == "open" {
+			open = p.ID
+		}
 	}
-	return cli.Refused(env, fmt.Sprintf("%s ist privat: das wartet auf Freigabe #%d im Eingang; danach eine Stunde lang", svc.Name, p.ID))
+	return granted, open
+}
+
+// Withheld starts the line that says lines are missing; laib logs --grep keeps it.
+const Withheld = "— "
+
+// Journal is a unit's journal, secrets redacted. What a private service's
+// container writes itself is the family's (signal-cli wrote every message,
+// 2026-12-22): without an Einblick only what systemd and podman say of it,
+// its start, end and failure. A check beside it is ours and names no content.
+func Journal(ctx context.Context, env *cli.Env, svc *state.Service, unit string, args ...string) string {
+	args, note := append([]string{"--user", "-u", unit, "--no-pager", "-o", "short-iso"}, args...), ""
+	if svc != nil && svc.Contract.Private != "" && !slices.Contains(svc.Oneshots(), unit) {
+		if granted, _ := einblick(env, svc); !granted {
+			args, note = append(args, "-t", "systemd", "-t", "podman"), Withheld+svc.Name+" ist privat: hier stehen nur Start, Ende und Fehler; was das Programm selbst schreibt, erst nach einem Einblick (laib look)\n"
+		}
+	}
+	text, _ := sysd.Run(ctx, "journalctl", args...)
+	return journal.Scrub(text, journal.KnownNow()) + note
 }
 
 // reaches says whether what names one of svc's credentials (#1313) by

@@ -223,7 +223,7 @@ func TestBoteSignalRunsSignalCLIsDaemon(t *testing.T) {
 		t.Fatal(err)
 	}
 	unit := out["quadlet/bote/bote-signal.container"]
-	for _, w := range []string{"Entrypoint=/usr/bin/signal-cli-native", "daemon --http 127.0.0.1:8080", "-a +4915112345678", "--config /home/.local/share/signal-cli"} {
+	for _, w := range []string{"Entrypoint=/usr/bin/signal-cli-native", "daemon --no-receive-stdout --http 127.0.0.1:8080", "-a +4915112345678", "--config /home/.local/share/signal-cli"} {
 		if !strings.Contains(unit, w) {
 			t.Errorf("bote-signal lacks %q:\n%s", w, unit)
 		}

@@ -176,12 +176,16 @@ Aus `private:`, `oidc:` und `perPerson:` jeder `laib.yml` (ADR 0032; wer sich wo
 |---|---|---|---|
 | `archiv` | versiegelt: kein Verb sieht hinein | — | je Person |
 | `audiobookshelf` | — | `audiobookshelf` | — |
+| `bote` | Einblick nur nach Freigabe, eine Stunde | — | — |
 | `file-share` | Einblick nur nach Freigabe, eine Stunde | — | — |
+| `frage` | Einblick nur nach Freigabe, eine Stunde | — | — |
 | `home-assistant` | — | `homeassistant` | — |
 | `immich` | Einblick nur nach Freigabe, eine Stunde | `immich` | — |
 | `paperless` | Einblick nur nach Freigabe, eine Stunde | `paperless` | — |
 | `radicale` | Einblick nur nach Freigabe, eine Stunde | — | — |
 | `reitti` | Einblick nur nach Freigabe, eine Stunde | `reitti` | — |
+| `scan` | Einblick nur nach Freigabe, eine Stunde | — | — |
+| `stimme` | Einblick nur nach Freigabe, eine Stunde | — | — |
 | `vaultwarden` | Einblick nur nach Freigabe, eine Stunde | `vaultwarden` | — |
 | `whoami` | — | `whoami` | — |
 

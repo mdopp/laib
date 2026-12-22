@@ -64,3 +64,20 @@ func TestALiveOperatorWithoutWorkSaysWhy(t *testing.T) {
 		t.Fatalf("ticks that end in an error: %q %+v, want gelb naming the error", state, finding)
 	}
 }
+
+// 2026-12-22: the Operator restarted itself, so /ready had no look yet, and
+// the session its restart cut off was the newest: diag said „seit 2h8m keinen
+// Blick beendet“ though a look had ended „unchanged“ minutes before.
+func TestALookThatFoundNothingNewIsALookThatEnded(t *testing.T) {
+	now, tick := time.Now(), 10*time.Minute
+	f := OpFacts{Enabled: true, UnitActive: true, Answers: true, LastNote: now.Add(-128 * time.Minute), Now: now, Tick: tick}
+	ran(&f.Work, "routineblick", now.Add(-8*time.Minute), "unchanged", "nichts Neues seit dem letzten Blick")
+	ran(&f.Work, "durchgang", now.Add(-3*time.Minute), "error", "")
+	if state, finding := OperatorState(f); state != "läuft" || finding != nil {
+		t.Fatalf("a look ended eight minutes ago: %q %+v", state, finding)
+	}
+	ran(&f.Work, "routineblick", now.Add(-50*time.Minute), "unchanged", "")
+	if _, finding := OperatorState(f); finding == nil || !strings.Contains(finding.Detail, "50m") {
+		t.Fatalf("no look for 50 minutes, then an error: %+v", finding)
+	}
+}

@@ -76,3 +76,24 @@ seen; `exec` is budgeted and journaled. `templates/credentials1313_test.go`
 fails on a data path named like an auth store that names no credential.
 The owner approved this fix on 2026-12-02.
 
+## Amendment 2026-12-22: a private service's log is the family's too
+
+„`inspect`, `logs` … are unchanged“ rested on logs holding a state. They held
+more: signal-cli's daemon prints every message it receives, Whisper every
+sentence it heard, Dokumente a letter's title and sender, SearXNG the search
+that failed; every hand with `logs` read them without an Einblick. Now:
+
+1. **At the source.** A program that can be told not to log content is told so
+   (signal-cli `--no-receive-stdout --scrub-log`, Whisper a log format without
+   the message). `templates/protokoll_test.go` holds the two.
+2. **At the door.** Of a private service's containers `logs` and `inspect`
+   (`envelope.Journal`) give an agent what systemd and podman say: start, end,
+   exit, podman's error. What the program writes itself takes the same Einblick
+   as a `look`; reading logs files no card, the answer says that lines are
+   missing. A human reads everything, a sealed service's container lines
+   included; an agent never those. The one-shots beside a container (checks, a
+   backup) are Laib's own, name no content and stay readable.
+3. **bote, scan, frage and stimme are `private: approval`.** The price: an
+   agent that repairs one of them sees that and how it failed, and asks for an
+   Einblick to see more; the Operator's morning look at error lines finds none
+   of theirs.

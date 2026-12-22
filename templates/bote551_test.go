@@ -14,7 +14,7 @@ import (
 // (curl without -f exits 0 on a 404: a probe that cannot fail).
 func TestBoteSignalHealthAsksTheDaemonItRuns(t *testing.T) {
 	unit := readT(t, "bote/bote-signal.container")
-	m := regexp.MustCompile(`(?m)^Exec=.* daemon --http (\S+)$`).FindStringSubmatch(unit)
+	m := regexp.MustCompile(`(?m)^Exec=.* daemon .*--http (\S+)$`).FindStringSubmatch(unit)
 	if m == nil {
 		t.Fatalf("no signal-cli daemon --http in Exec:\n%s", unit)
 	}
