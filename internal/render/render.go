@@ -690,7 +690,12 @@ func denySnippets(st *state.State) string {
 // Caddy's DNS-01 checks and diag's challenge probe ask them (#378).
 var PublicResolvers = []string{"9.9.9.9", "1.1.1.1"}
 
-const stripRemote = "\trequest_header -Remote-*\n"
+// site opens an HTTPS name's block: the client's own Remote-* go, and for 30 days its browser asks for
+// https alone; not with Caddy's own CA, whose warning a phone could then not pass.
+func site(st *state.State, name string) string {
+	hsts := map[bool]string{false: "\theader ?Strict-Transport-Security \"max-age=2592000\"\n"}[st.Box.TLS == "internal"]
+	return name + " {\n\trequest_header -Remote-*\n" + hsts
+}
 
 func caddyfile(st *state.State, secrets map[string]string) string {
 	var b strings.Builder
@@ -727,7 +732,7 @@ func caddyfile(st *state.State, secrets map[string]string) string {
 	if st.Box.Roles.Proxy != "" {
 		// Laib's own page: LAN only, Authelia, and a proxy secret so the pages
 		// trust Remote-User only when it arrived through Caddy (ADR 0012).
-		fmt.Fprintf(&b, "%s {\n%s\timport down\n\t@lan remote_ip private_ranges\n\thandle @lan {\n", fqdn(st, st.Box.Laib.Host), stripRemote)
+		b.WriteString(site(st, fqdn(st, st.Box.Laib.Host)) + "\timport down\n\t@lan remote_ip private_ranges\n\thandle @lan {\n")
 		if st.Box.Roles.SSO != "" {
 			b.WriteString("\t\timport authelia\n")
 		}
@@ -738,7 +743,7 @@ func caddyfile(st *state.State, secrets map[string]string) string {
 		// one wildcard certificate: Caddy (2.10+) then gets none per name, a
 		// new route has a certificate at once and no name reaches the CT logs;
 		// a name without a route proxies nowhere and says so (#480)
-		fmt.Fprintf(&b, "*.%s {\n%s\timport unknown\n}\n\n", st.Box.Domain, stripRemote)
+		b.WriteString(site(st, "*."+st.Box.Domain) + "\timport unknown\n}\n\n")
 	}
 	done := map[string]bool{st.Box.SitesHost(): true} // the paths' name is one site of its own (#1330)
 	for _, name := range st.ServiceNames() {
@@ -748,7 +753,7 @@ func caddyfile(st *state.State, secrets map[string]string) string {
 				continue // the persons' instances share one site (#986)
 			}
 			done[r.Host] = true
-			fmt.Fprintf(&b, "%s {\n%s\timport down\n%s", fqdn(st, r.Host), stripRemote, publicPaths(r))
+			b.WriteString(site(st, fqdn(st, r.Host)) + "\timport down\n" + publicPaths(r))
 			indent := "\t"
 			if r.Exposure == "internal" {
 				b.WriteString("\t@lan remote_ip private_ranges\n\thandle @lan {\n")
@@ -796,7 +801,7 @@ func caddyfile(st *state.State, secrets map[string]string) string {
 				for _, h := range r.RedirectFrom {
 					from = append(from, fqdn(st, h))
 				}
-				fmt.Fprintf(&b, "%s {\n\tredir https://%s{uri}\n}\n\n", strings.Join(from, ", "), fqdn(st, r.Host))
+				b.WriteString(site(st, strings.Join(from, ", ")) + "\tredir https://" + fqdn(st, r.Host) + "{uri}\n}\n\n")
 			}
 		}
 	}

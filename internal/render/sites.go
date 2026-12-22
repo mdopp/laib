@@ -91,7 +91,7 @@ func sitesSite(st *state.State, secrets map[string]string) string {
 		return ""
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s {\n%s\timport down\n\t@lan remote_ip private_ranges\n", fqdn(st, st.Box.SitesHost()), stripRemote)
+	b.WriteString(site(st, fqdn(st, st.Box.SitesHost())) + "\timport down\n\t@lan remote_ip private_ranges\n")
 	for _, p := range routes {
 		r := p.route
 		fmt.Fprintf(&b, "\tredir /%[1]s /%[1]s/ 308\n\thandle /%[1]s/* {\n", r.Path)

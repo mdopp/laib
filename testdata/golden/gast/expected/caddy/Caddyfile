@@ -49,6 +49,7 @@
 
 laib.example.home {
 	request_header -Remote-*
+	header ?Strict-Transport-Security "max-age=2592000"
 	import down
 	@lan remote_ip private_ranges
 	handle @lan {
@@ -74,6 +75,7 @@ http://192.168.1.10 {
 
 dns.example.home {
 	request_header -Remote-*
+	header ?Strict-Transport-Security "max-age=2592000"
 	import down
 	@lan remote_ip private_ranges
 	handle @lan {
@@ -87,12 +89,14 @@ dns.example.home {
 
 auth.example.home {
 	request_header -Remote-*
+	header ?Strict-Transport-Security "max-age=2592000"
 	import down
 	reverse_proxy 127.0.0.1:9091
 }
 
 ldap.example.home {
 	request_header -Remote-*
+	header ?Strict-Transport-Security "max-age=2592000"
 	import down
 	@lan remote_ip private_ranges
 	handle @lan {
@@ -106,6 +110,7 @@ ldap.example.home {
 
 kontakt.example.home {
 	request_header -Remote-*
+	header ?Strict-Transport-Security "max-age=2592000"
 	import down
 	reverse_proxy 127.0.0.1:8652 {
 		header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
@@ -114,6 +119,7 @@ kontakt.example.home {
 
 example.home {
 	request_header -Remote-*
+	header ?Strict-Transport-Security "max-age=2592000"
 	import down
 	reverse_proxy 127.0.0.1:8652 {
 		header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
@@ -122,6 +128,7 @@ example.home {
 
 intern.example.home {
 	request_header -Remote-*
+	header ?Strict-Transport-Security "max-age=2592000"
 	import down
 	@lan remote_ip private_ranges
 	handle @lan {
