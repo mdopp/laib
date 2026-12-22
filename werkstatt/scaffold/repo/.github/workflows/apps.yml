@@ -8,9 +8,7 @@ on:
     branches: [main]
   pull_request:
 permissions:
-  contents: read
-  packages: write
-  id-token: write # cosign signs keyless with this workflow's identity (laib ADR 0034, laib#1520)
+  contents: read # only `image` may publish and sign: what a test installs cannot
 jobs:
   list:
     runs-on: ubuntu-24.04
@@ -48,6 +46,10 @@ jobs:
     # names (laib-app ship, laib#1332) — built before the owner's tap, run only after it
     if: needs.list.outputs.apps != '[]' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # cosign signs keyless with this workflow's identity (laib ADR 0034, laib#1520)
     strategy:
       matrix:
         app: ${{ fromJSON(needs.list.outputs.apps) }}

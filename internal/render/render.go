@@ -358,8 +358,7 @@ func variables(st *state.State, svc *state.Service, secrets map[string]string) m
 		"APPS_URL":      appsURL(st),
 	}
 	maps.Copy(vars, ModelVars(st, secrets))
-	maps.Copy(vars, state.LegacyBuiltins) // a unit from before ADR 0030 renders as 0.x rendered it (#1024)
-	vars["ASSISTANT"] = st.Box.Assistant  // the name the family talks to (ADR 0030)
+	vars["ASSISTANT"] = st.Box.Assistant // the name the family talks to (ADR 0030)
 	vars["WAKEWORD"], vars["WAKEWORD_PHRASE"] = st.Box.Wakeword, state.Wakewords[st.Box.Wakeword]
 	vars["PEOPLE_REV"], vars["NOTIFY_PERSON"], vars["BOTE_SIGNAL"] = st.PeopleRev(), st.Box.Notify.Person, st.BoteSignal()
 	maps.Copy(vars, st.ZuhauseVars())

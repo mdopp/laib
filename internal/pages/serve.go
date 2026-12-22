@@ -109,8 +109,20 @@ func Serve(ctx context.Context, env *cli.Env, args []string) int {
 }
 
 // Routes are the daemon's routes: /mcp, /ready and the pages, each page
-// behind guard (Caddy's secret header in Serve).
-func Routes(env *cli.Env, guard func(http.HandlerFunc) http.HandlerFunc) *http.ServeMux {
+// behind via (Caddy's secret header in Serve): in no other page's frame, and
+// it takes a tap only from Laib's own pages, not from another name of the box.
+func Routes(env *cli.Env, via func(http.HandlerFunc) http.HandlerFunc) *http.ServeMux {
+	cop := http.NewCrossOriginProtection()
+	guard := func(h http.HandlerFunc) http.HandlerFunc {
+		return via(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+			if err := cop.Check(r); err != nil {
+				http.Error(w, "nur von der Box-Seite selbst", http.StatusForbidden)
+				return
+			}
+			h(w, r)
+		})
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/mcp", mcp.Handler(env))
 	mux.HandleFunc("/v1/", FleetLock(env, time.Now))

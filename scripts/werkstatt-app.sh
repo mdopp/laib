@@ -39,6 +39,7 @@ L() { LAIB_ACTOR=human:owner "$BIN" "$@"; }       # the owner, on the box
 say() { printf '\n== %s\n' "$*"; }
 fail() {
   echo "FAIL: $*" >&2
+  echo "--- who holds 80 and 443" >&2; sudo ss -tanp "( sport = :80 or sport = :443 )" >&2 || true   # a runner had 443 taken (2026-12-22)
   for u in hallo werkstatt caddy auth-authelia; do echo "--- $u" >&2; journalctl --user -u "$u.service" --no-pager 2>/dev/null | tail -15 >&2 || true; done
   L journal --since 1h 2>/dev/null | tail -30 >&2 || true
   exit 1

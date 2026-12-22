@@ -17,6 +17,7 @@ import (
 	"github.com/mdopp/laib/internal/journal"
 	"github.com/mdopp/laib/internal/policy"
 	"github.com/mdopp/laib/internal/proposal"
+	"github.com/mdopp/laib/internal/review"
 	"github.com/mdopp/laib/internal/secrets"
 	"github.com/mdopp/laib/internal/state"
 	"github.com/mdopp/laib/internal/sysd"
@@ -285,6 +286,9 @@ func Rollback(ctx context.Context, env *cli.Env, args []string) int {
 	if strings.HasPrefix(arg, "-") {
 		return env.Fail(fmt.Errorf("%q ist kein Commit", arg))
 	}
+	if err := mayTakeBack(ctx, env, append([]string{arg}, args[min(1, len(args)):]...)); err != nil {
+		return cli.Refused(env, err.Error())
+	}
 	apply.AwaitLock(env) // behind the work before it, like an approve (#854)
 	unlock, code := apply.TakeLock(env, st, "rollback")
 	if code != cli.ExitOK {
@@ -347,6 +351,38 @@ func Rollback(ctx context.Context, env *cli.Env, args []string) int {
 		return env.Fail(err)
 	}
 	return apply.ApplyHeld(ctx, env, st, "", "rollback "+subject)
+}
+
+// mayTakeBack refuses a hand's rollback of what only a person decides: each
+// commit, or card as #N, is judged as a change from it to what was before
+// it. An image that ran before is none of it.
+func mayTakeBack(ctx context.Context, env *cli.Env, args []string) error {
+	if h := proposal.Hand(env.Actor); policy.IsHuman(h) || h == "laib" {
+		return nil
+	}
+	for _, a := range args {
+		if id, err := strconv.Atoi(strings.TrimPrefix(a, "#")); err == nil && a[0] == '#' {
+			p, err := proposal.Get(cli.InboxDir(env), id)
+			if err != nil {
+				return err
+			}
+			a = p.Merge
+		}
+		is, dropIs, err1 := proposal.Checkout(ctx, env.Paths.State, a, "--detach")
+		defer dropIs()
+		was, dropWas, err2 := proposal.Checkout(ctx, env.Paths.State, a+"^", "--detach")
+		defer dropWas()
+		if err := errors.Join(err1, err2); err != nil {
+			return err
+		}
+		r := review.Dirs(is, was)
+		for _, why := range slices.Concat(r.Human, r.Settings) {
+			if !strings.HasPrefix(why, review.NewImage) {
+				return errors.New("das nimmt nur ein Mensch zurück, in der Inbox an seiner Karte oder an der Shell: " + why)
+			}
+		}
+	}
+	return nil
 }
 
 // Spaeter is a card's rollback that conflicts with later cards, newest first (owner 2026-12-05): they changed the same file after it.

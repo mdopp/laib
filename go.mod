@@ -2,6 +2,8 @@ module github.com/mdopp/laib
 
 go 1.27
 
+toolchain go1.27.5
+
 require (
 	filippo.io/age v1.2.1
 	github.com/coreos/butane v0.29.0

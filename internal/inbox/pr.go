@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strings"
 
 	"github.com/mdopp/laib/internal/cli"
 	"github.com/mdopp/laib/internal/proposal"
@@ -63,17 +62,14 @@ func prTemplate(ctx context.Context, env *cli.Env, st *state.State, pr, name str
 	if out, err := sysd.Run(ctx, "git", "-C", dir, "fetch", "-q", "--depth", "1", "origin", "pull/"+num+"/head"); err != nil {
 		return nil, "", "", nil, fmt.Errorf("Pull Request %s nicht geholt: %s", pr, out)
 	}
-	head, err := sysd.Run(ctx, "git", "-C", dir, "rev-parse", "FETCH_HEAD")
-	head = strings.TrimSpace(head)
-	wt, err2 := os.MkdirTemp("", "laib-pr")
-	if err = errors.Join(err, err2); err == nil {
-		os.Remove(wt)
-		_, err = sysd.Run(ctx, "git", "-C", dir, "worktree", "add", "-q", "--detach", wt, head)
+	wt, cleanup, err := proposal.Checkout(ctx, dir, "FETCH_HEAD", "--detach")
+	head := ""
+	if err == nil {
+		head, err = sysd.Run(ctx, "git", "-C", wt, "rev-parse", "HEAD")
 	}
 	if err != nil {
 		return nil, "", "", nil, fmt.Errorf("Pull Request %s nicht ausgecheckt: %w", pr, err)
 	}
-	cleanup := func() { sysd.Run(context.WithoutCancel(ctx), "git", "-C", dir, "worktree", "remove", "--force", wt) }
 	for _, sub := range []string{"templates", "sites"} { // a registry's path (#906) is the clone's templates link
 		if p, err := os.Readlink(filepath.Join(dir, sub)); err == nil && filepath.IsLocal(p) { // that link only: the box's home is behind one too (#1600)
 			sub = p

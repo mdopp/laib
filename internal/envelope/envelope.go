@@ -32,7 +32,6 @@ import (
 	"github.com/mdopp/laib/internal/journal"
 	"github.com/mdopp/laib/internal/policy"
 	"github.com/mdopp/laib/internal/proposal"
-	"github.com/mdopp/laib/internal/render"
 	"github.com/mdopp/laib/internal/secrets"
 	"github.com/mdopp/laib/internal/state"
 	"github.com/mdopp/laib/internal/sysd"
@@ -137,13 +136,26 @@ func envelope(ctx context.Context, env *cli.Env, st *state.State, svc *state.Ser
 	return code
 }
 
-func Inspect(ctx context.Context, env *cli.Env, args []string) int {
-	if len(args) == 0 {
-		return env.Fail(errors.New("usage: laib inspect <service>"))
+// enter is every verb's way to its service: the arguments it needs, the
+// service it names, and a hand whose ceiling reaches tier.
+func enter(env *cli.Env, args []string, need int, tier, usage string) (*state.State, *state.Service, int) {
+	if len(args) < need {
+		return nil, nil, env.Fail(errors.New(usage))
 	}
 	st, svc, err := LoadSvc(env, args[0])
 	if err != nil {
-		return env.Fail(err)
+		return nil, nil, env.Fail(err)
+	}
+	if !policy.Allowed(st.Policy, proposal.Hand(env.Actor), tier) {
+		return nil, nil, cli.Refused(env, env.Actor+" darf das nicht (Stufe "+tier+")")
+	}
+	return st, svc, cli.ExitOK
+}
+
+func Inspect(ctx context.Context, env *cli.Env, args []string) int {
+	st, svc, code := enter(env, args, 1, "read", "usage: laib inspect <service>")
+	if code != cli.ExitOK {
+		return code
 	}
 	out := map[string]any{"service": svc.Name, "contract": svc.Contract}
 	units := map[string]string{}
@@ -164,6 +176,7 @@ func Inspect(ctx context.Context, env *cli.Env, args []string) int {
 		files[p] = ls
 	}
 	out["data"] = files
+	sec, _ := secrets.Load(env.Paths.Secrets, env.Paths.Key)
 	if h := svc.Contract.Health.HTTP; h != "" {
 		client := &http.Client{Timeout: 5 * time.Second}
 		if resp, err := client.Get(h); err != nil {
@@ -171,14 +184,13 @@ func Inspect(ctx context.Context, env *cli.Env, args []string) int {
 		} else {
 			b, _ := io.ReadAll(io.LimitReader(resp.Body, 2000))
 			resp.Body.Close()
-			out["health"] = resp.Status + " " + strings.TrimSpace(string(b))
+			out["health"] = resp.Status + " " + journal.Scrub(strings.TrimSpace(string(b)), sec)
 		}
 	}
-	sec, _ := secrets.Load(env.Paths.Secrets, env.Paths.Key)
 	logs := map[string]string{}
 	for _, u := range svc.UnitNames() {
 		text, _ := sysd.Run(ctx, "journalctl", "--user", "-u", u, "-n", "100", "--no-pager", "-o", "short-iso")
-		logs[u] = render.Redact(render.Output{"l": text}, sec)["l"]
+		logs[u] = journal.Scrub(text, sec)
 	}
 	out["logs"] = logs
 	if env.JSON {
@@ -204,12 +216,9 @@ func Inspect(ctx context.Context, env *cli.Env, args []string) int {
 }
 
 func Read(ctx context.Context, env *cli.Env, args []string) int {
-	if len(args) < 2 {
-		return env.Fail(errors.New("usage: laib read <service> <path>"))
-	}
-	st, svc, err := LoadSvc(env, args[0])
-	if err != nil {
-		return env.Fail(err)
+	st, svc, code := enter(env, args, 2, "read", "usage: laib read <service> <path>")
+	if code != cli.ExitOK {
+		return code
 	}
 	if code := gate(ctx, env, st, svc, "read", args[1]); code != cli.ExitOK {
 		return code
@@ -303,15 +312,9 @@ func clip(b []byte, max int) ([]byte, int, bool) {
 const MaxRead, MaxWrite = 1 << 20, 8 << 20
 
 func Write(ctx context.Context, env *cli.Env, args []string) int {
-	if len(args) < 2 {
-		return env.Fail(errors.New("usage: laib write <service> <path> [--encoding base64]   (content on stdin; with base64 its bytes as base64)"))
-	}
-	st, svc, err := LoadSvc(env, args[0])
-	if err != nil {
-		return env.Fail(err)
-	}
-	if !policy.Allowed(st.Policy, proposal.Hand(env.Actor), "apply") {
-		return cli.Refused(env, env.Actor+" may not write")
+	st, svc, code := enter(env, args, 2, "apply", "usage: laib write <service> <path> [--encoding base64]   (content on stdin; with base64 its bytes as base64)")
+	if code != cli.ExitOK {
+		return code
 	}
 	if code := gate(ctx, env, st, svc, "write", args[1]); code != cli.ExitOK {
 		return code
@@ -355,22 +358,15 @@ func Write(ctx context.Context, env *cli.Env, args []string) int {
 }
 
 func Exec(ctx context.Context, env *cli.Env, args []string) int {
-	// laib exec <service> [--container name] -- cmd args…
-	if len(args) < 1 {
-		return env.Fail(errors.New("usage: laib exec <service> [--container <name>] -- <cmd…>"))
-	}
-	st, svc, err := LoadSvc(env, args[0])
-	if err != nil {
-		return env.Fail(err)
-	}
-	if !policy.Allowed(st.Policy, proposal.Hand(env.Actor), "apply") {
-		return cli.Refused(env, env.Actor+" may not exec")
+	st, svc, code := enter(env, args, 1, "apply", "usage: laib exec <service> [--container <name>] -- <cmd…>")
+	if code != cli.ExitOK {
+		return code
 	}
 	container, cmd := containerArgs(args[1:])
 	if len(cmd) == 0 {
 		return env.Fail(errors.New("no command after --"))
 	}
-	container, err = pickContainer(svc, container)
+	container, err := pickContainer(svc, container)
 	if err != nil {
 		return cli.Refused(env, err.Error())
 	}
@@ -408,15 +404,9 @@ func Start(ctx context.Context, env *cli.Env, args []string) int {
 func Stop(ctx context.Context, env *cli.Env, args []string) int { return units(ctx, env, "stop", args) }
 
 func units(ctx context.Context, env *cli.Env, verb string, args []string) int {
-	if len(args) < 1 {
-		return env.Fail(errors.New("usage: laib " + verb + " <service>"))
-	}
-	st, svc, err := LoadSvc(env, args[0])
-	if err != nil {
-		return env.Fail(err)
-	}
-	if !policy.Allowed(st.Policy, proposal.Hand(env.Actor), "apply") {
-		return cli.Refused(env, env.Actor+" may not "+verb)
+	st, svc, code := enter(env, args, 1, "apply", "usage: laib "+verb+" <service>")
+	if code != cli.ExitOK {
+		return code
 	}
 	// mid-work by its own word (#908): a hand's restart or stop waits, a
 	// person's tap (the shell, the Inbox, Homes) does it at once
@@ -498,12 +488,9 @@ func units(ctx context.Context, env *cli.Env, verb string, args []string) int {
 // /mnt/data/laib/escalations and a red journal line that reaches the
 // webhook, so the Werkstatt's claude hand (or the human) picks it up.
 func Escalate(ctx context.Context, env *cli.Env, args []string) int {
-	if len(args) < 2 {
-		return env.Fail(errors.New("usage: laib escalate <service> \"<was ich weiß>\""))
-	}
-	st, svc, err := LoadSvc(env, args[0])
-	if err != nil {
-		return env.Fail(err)
+	st, svc, code := enter(env, args, 2, "propose", "usage: laib escalate <service> \"<was ich weiß>\"")
+	if code != cli.ExitOK {
+		return code
 	}
 	dir := filepath.Join(env.Paths.Home, "escalations")
 	os.MkdirAll(dir, 0o755)
@@ -531,7 +518,7 @@ func Escalate(ctx context.Context, env *cli.Env, args []string) int {
 	detail, out := p, map[string]any{"file": p, "issue": ""}
 	if proposal.Hand(env.Actor) == "bote" {
 		var a aufgaben.Aufgabe
-		err = aufgaben.Update(ctx, env.Paths.State, env.Actor, func(list []aufgaben.Aufgabe) ([]aufgaben.Aufgabe, string, error) {
+		err := aufgaben.Update(ctx, env.Paths.State, env.Actor, func(list []aufgaben.Aufgabe) ([]aufgaben.Aufgabe, string, error) {
 			list, a = aufgaben.Add(list, aufgaben.Aufgabe{Titel: "Frage aus dem Boten: " + firstLine(strings.Join(args[1:], " "), 150),
 				Warum: "Der Bote kam bei " + svc.Name + " nicht weiter; was er wusste und der Stand liegen in " + p}, env.Actor, time.Now())
 			return list, fmt.Sprintf("aufgabe add #%d %s", a.ID, a.Titel), nil
@@ -627,12 +614,9 @@ var lookCommands = map[string]bool{"cat": true, "ls": true, "head": true, "tail"
 // Look runs a read-only command in one of the service's containers:
 // no budget, no snapshot, journaled.
 func Look(ctx context.Context, env *cli.Env, args []string) int {
-	if len(args) < 1 {
-		return env.Fail(errors.New("usage: laib look <service> [--container <name>] -- <cat|ls|grep|ps|…>"))
-	}
-	st, svc, err := LoadSvc(env, args[0])
-	if err != nil {
-		return env.Fail(err)
+	st, svc, code := enter(env, args, 1, "read", "usage: laib look <service> [--container <name>] -- <cat|ls|grep|ps|…>")
+	if code != cli.ExitOK {
+		return code
 	}
 	container, cmd := containerArgs(args[1:])
 	if len(cmd) == 0 {
@@ -646,7 +630,7 @@ func Look(ctx context.Context, env *cli.Env, args []string) int {
 			return cli.Refused(env, "look takes one plain command, no shell")
 		}
 	}
-	container, err = pickContainer(svc, container)
+	container, err := pickContainer(svc, container)
 	if err != nil {
 		return cli.Refused(env, err.Error())
 	}

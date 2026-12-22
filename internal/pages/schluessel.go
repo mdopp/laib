@@ -94,10 +94,9 @@ func backTo(st *state.State, raw string) string {
 // Keys is „Schlüssel hinterlegen“ (#696): GET the form, POST takes the
 // value into secrets.age and applies what uses it (apply.SetSecret, as
 // `laib secret rotate`), detached from the request. It sits behind the box
-// page's guard like Freigeben, refuses a form from another site, and no
+// page's guard like Freigeben, and no
 // agent token reaches it (the secret verb is no MCP row).
 func Keys(env *cli.Env) http.HandlerFunc {
-	cop := http.NewCrossOriginProtection()
 	return func(w http.ResponseWriter, r *http.Request) {
 		st, err := cli.LoadState(env)
 		var sec map[string]string
@@ -110,10 +109,6 @@ func Keys(env *cli.Env) http.HandlerFunc {
 		}
 		name, back, note := r.FormValue("name"), backTo(st, r.FormValue("zurueck")), ""
 		if r.Method == http.MethodPost {
-			if err := cop.Check(r); err != nil {
-				http.Error(w, "nur von der Box-Seite selbst", http.StatusForbidden)
-				return
-			}
 			value, actor, key := strings.TrimSpace(r.PostFormValue("wert")), webActor(r), keyFor(st, name)
 			switch {
 			case key == nil:

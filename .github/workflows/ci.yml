@@ -122,11 +122,11 @@ jobs:
           # the nuc case (tls internal: no ACME from CI); the page Render leaves before laib serve's first
           d=testdata/golden/nuc/expected
           docker run -d --name lan --network host -v "$PWD/$d/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$PWD/$d/status:/srv/status:ro" ghcr.io/mdopp/laib-caddy:2 >/dev/null
-          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1/ && break; sleep 1; done # the site itself: the admin port answers before it
+          for i in $(seq 1 60); do curl -sf -o /dev/null -H 'Host: 192.168.1.10' http://127.0.0.1/ && break; sleep 1; done # the page itself: the admin port answers before it
           # a LAN client: loopback is one of Caddy's private_ranges
           code=$(curl -s -o lan.html -w '%{http_code}' -H 'Host: 192.168.1.10' http://127.0.0.1/ || true)
           echo "LAN client: HTTP $code"
-          [ "$code" = 200 ] && grep -q '<title>Box-Status</title>' lan.html || { cat lan.html; docker logs lan; exit 1; }
+          [ "$code" = 200 ] && grep -q '<title>Box-Status</title>' lan.html || { docker logs lan; sudo ss -tanp '( sport = :80 or sport = :443 )'; cat lan.html; exit 1; }
           # a public client: TEST-NET-3 on a veth pair, the client in its own namespace, the same Host
           sudo ip netns add pub
           sudo ip link add lanpub type veth peer name lanpubns
@@ -135,7 +135,7 @@ jobs:
           sudo ip netns exec pub ip addr add 203.0.113.2/24 dev lanpubns && sudo ip netns exec pub ip link set lanpubns up
           code=$(sudo ip netns exec pub curl -s -m 10 -o pub.html -w '%{http_code}' -H 'Host: 192.168.1.10' http://203.0.113.1/ || true)
           echo "public client 203.0.113.2: HTTP $code"
-          [ "$code" = 403 ] && grep -q 'nur zu Hause' pub.html && ! grep -q 'Box-Status' pub.html || { cat pub.html; docker logs lan; exit 1; }
+          [ "$code" = 403 ] && grep -q 'nur zu Hause' pub.html && ! grep -q 'Box-Status' pub.html || { docker logs lan; cat pub.html; exit 1; }
           docker rm -f lan >/dev/null
       - run: scripts/loc.sh
       - name: the Kern-Diät issue at 95 % of the kernel's cap (#309)

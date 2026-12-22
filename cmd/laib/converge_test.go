@@ -51,6 +51,7 @@ func newCbox(t *testing.T) *cbox {
 	c := &cbox{env: &cliEnv{Paths: paths, Actor: "human:test"}, down: map[string]bool{}}
 	real := sysd.Run
 	t.Cleanup(func() { sysd.Run = real })
+	t.Cleanup(tapsDone)
 	podSecrets := map[string]string{} // the box's podman secrets (#224)
 	sysd.Run = func(ctx context.Context, name string, args ...string) (string, error) {
 		line := name + " " + strings.Join(args, " ")
