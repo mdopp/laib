@@ -124,6 +124,9 @@ netz:
   - weg: Seiten unter einem Namen
     schutz: "die kleinen Seiten des Haushalts teilen einen Namen (box.yml sites.host, apps.<domain>), jede unter ihrem Pfad mit eigener Regel: Caddy prüft je Pfad Heimnetz und Authelia, Authelias Regel gilt nur für diesen Pfad (resources), alles andere auf dem Namen ist gesperrt; ein vom Aufrufer gesetztes Remote-User streicht Caddy vorher. Eine Seite ohne Server (kind: site) sind Dateien, die Caddy nur lesend ausliefert: kein Container, kein Geheimnis, keine Daten. Jeder Name sagt dem Browser für 30 Tage, dass er nur über HTTPS geht (HSTS, je Name). Ein öffentlicher Pfad ist wie jede öffentliche Adresse eine Karte; er macht den Namen nicht zum Gast-Namen, damit die Familienpfade zu Hause im Heimnetz bleiben (#1330, #1333)"
     stand: {status: läuft}
+  - weg: Zwischen den Programmen der Box
+    schutz: "ein Dienst mit reaches: in seiner Vorlage hat eine eigene Adresse, die pasta außerhalb des Containers setzt; nftables lässt sie nur zu den Ports der Box, die seine Vorlage nennt (ADR 0042). Zuerst wird ein anderer Port nur gemeldet (Befund reach), abgewiesen erst, wenn box.yml laib.enforce den Dienst nennt. Ohne reaches: erreicht ein Container jeden Port, der nicht nur auf loopback hört; dort schützt die Anmeldung des Ziels. Dienste im Host-Netz stehen außerhalb (templates/hostnet.yml)"
+    stand: {status: geplant, notiz: "teils: meldet für Homes, die Anmeldung und die geteilten Fotos", issues: ["1166"]}
   - weg: Laibs Tür (MCP)
     schutz: nur vom Host und den eigenen Containern, nie aus dem WLAN; jedes Verb prüft Hand und Stufe; jede Antwort ohne Geheimnisse
     stand: {status: läuft}

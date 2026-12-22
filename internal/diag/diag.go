@@ -231,7 +231,7 @@ func Probes(ctx context.Context, env *cli.Env, st *state.State, only string) []F
 			out = append(out, Finding{Severity: "info", Probe: "drift", Detail: "nicht verwaltet: " + u, Fix: "laib ignore " + u + " | als Vorlage: laib propose --add"})
 		}
 	}
-	for _, f := range append(deviceFindings(env, st), keyFindings(st, sec)...) { // device-held secrets (#665)
+	for _, f := range slices.Concat(deviceFindings(env, st), keyFindings(st, sec), ReachFindings(st, apply.Asked(ctx, st))) { // device-held secrets (#665), the gate (ADR 0042)
 		if only == "" || f.Service == only { // laib repair secret <svc> asks for one service
 			out = append(out, f)
 		}

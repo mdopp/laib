@@ -583,6 +583,11 @@ jobs:
                 echo "box config back from install-box.sh --box-config: diag green on it, journald on 4G"'
           $SSH 'set -euo pipefail; export LAIB_HOME=/mnt/data/laib LAIB_ACTOR=human:core; /var/opt/laib/laib remove probe >/dev/null; rm -rf /mnt/data/laib/registries/vm'
 
+      - name: a program reaches the box's ports it names and no other (ADR 0042)
+        if: matrix.part == 'services'
+        run: |
+          . ./box.sh
+          $SSH 'bash -s' < scripts/vm/reach.sh
       - name: auth, adguard, radicale — hooks in the image, pre-start before the first start (#36)
         if: matrix.part == 'services' || matrix.part == 'logins'
         run: |

@@ -202,3 +202,4 @@ status:                          # the Box page's line (#785): "3 Geräte angeme
 ports:
   - {port: 8650, lan: false}
   - {port: 8652, lan: false}       # the public listener: Kontakt prüfen lassen (kontakt.<domain>) and the teaser (<domain>)
+reaches: []   # the gate between the programs (ADR 0042): what the values name, nothing more

@@ -43,3 +43,4 @@ health:
   http: http://127.0.0.1:2284/share/healthcheck   # ok only while IPP reaches Immich
 ports:
   - {port: 2284, lan: false}       # Caddy's fotos.<domain> only
+reaches: []   # the gate between the programs (ADR 0042): Immich, as the unit names it, nothing more

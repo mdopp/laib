@@ -97,7 +97,7 @@ func Render(st *state.State, secrets map[string]string) (Output, error) {
 	if st.Box.Roles.DNS != "" && st.Box.LanIP != "" {
 		out["adguard/rewrites.json"] = adguardRewrites(st)
 	}
-	if nft := nftables(st); nft != "" {
+	if nft := nftables(st, gate(st, out)); nft != "" {
 		out["nftables/laib.nft"] = nft
 	}
 	if st.Box.Backup.Repo != "" {
@@ -1034,12 +1034,12 @@ func droppedPorts(st *state.State) []int {
 	return ports
 }
 
-func nftables(st *state.State) string {
+func nftables(st *state.State, gate string) string {
 	var ports []string
 	for _, p := range droppedPorts(st) {
 		ports = append(ports, fmt.Sprint(p))
 	}
-	if len(ports) == 0 {
+	if len(ports) == 0 && gate == "" {
 		return ""
 	}
 	// a port's devices pass the drop; their connections to its from port are
@@ -1058,6 +1058,9 @@ func nftables(st *state.State) string {
 			}
 		}
 	}
+	if len(ports) > 0 {
+		accept += "\t\t" + phys + "tcp dport { " + strings.Join(ports, ", ") + " } drop\n"
+	}
 	if redirect != "" {
 		redirect = "\tchain prerouting {\n\t\ttype nat hook prerouting priority dstnat; policy accept;\n" + redirect + "\t}\n"
 	}
@@ -1070,8 +1073,7 @@ func nftables(st *state.State) string {
 	// failing on a boot where the table does not exist yet.
 	return "# Rendered by laib: ports declared lan: false are dropped on physical interfaces (en*, eth*, wl*).\n" +
 		"table inet laib\ndelete table inet laib\n" +
-		"table inet laib {\n\tchain input {\n\t\ttype filter hook input priority -10; policy accept;\n" + accept +
-		"\t\t" + phys + "tcp dport { " + strings.Join(ports, ", ") + " } drop\n\t}\n" + redirect + "}\n"
+		"table inet laib {\n\tchain input {\n\t\ttype filter hook input priority -10; policy accept;\n" + accept + "\t}\n" + redirect + gate + "}\n"
 }
 
 // clientSecretHash renders Authelia's expected PBKDF2-SHA512 digest of the

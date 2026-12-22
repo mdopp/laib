@@ -33,7 +33,7 @@ func devicesState(t *testing.T, devices string) *state.State {
 // are redirected to it; everyone else keeps the drop and the box's 443.
 // Ablauf L-196
 func TestDevicesPassTheDropAndTheirPortIsRedirected(t *testing.T) {
-	nft := nftables(devicesState(t, "192.168.178.201 192.168.178.202"))
+	nft := nftables(devicesState(t, "192.168.178.201 192.168.178.202"), "")
 	accept := "\t\tiifname { \"en*\", \"eth*\", \"wl*\" } ip saddr { 192.168.178.201, 192.168.178.202 } tcp dport 8080 accept\n"
 	drop := "\t\tiifname { \"en*\", \"eth*\", \"wl*\" } tcp dport { 8083, 9091, 17170, 3890, 8710, 8094, 8080 } drop\n"
 	redirect := "\tchain prerouting {\n\t\ttype nat hook prerouting priority dstnat; policy accept;\n" +
@@ -42,7 +42,7 @@ func TestDevicesPassTheDropAndTheirPortIsRedirected(t *testing.T) {
 		t.Fatalf("the devices' accept goes before the drop, the redirect into its own nat chain:\n%s", nft)
 	}
 	// not set yet: the port is a plain lan: false port, no rule names a device
-	nft = nftables(devicesState(t, ""))
+	nft = nftables(devicesState(t, ""), "")
 	if strings.Contains(nft, "saddr") || strings.Contains(nft, "prerouting") || !strings.Contains(nft, drop) {
 		t.Fatalf("without addresses only the drop stays:\n%s", nft)
 	}

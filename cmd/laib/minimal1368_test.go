@@ -304,6 +304,8 @@ var pinnedExec = []string{
 	"internal/apply/apply.go podman run",              // Caddy's validate
 	"internal/apply/apply.go podman secret",           // a secret no unit names any more, removed after the restarts (laib#1620)
 	"internal/apply/apply.go sudo nft",                // the firewall
+	"internal/apply/firewall.go ip -4",                // is the route of the gate between the programs there (ADR 0042)
+	"internal/apply/firewall.go sudo ip",              // that route: without it a program goes past the gate
 	"internal/apply/firewall.go sudo nft",             // the firewall
 	"internal/apply/prune.go podman rmi",              // prune
 	"internal/apply/prune.go podman image",            // prune
