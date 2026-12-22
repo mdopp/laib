@@ -116,3 +116,4 @@ ports:
   - {port: 8646, lan: false}         # the Automat for the Werkstatt (werkstatt automat, homes ADR 0004 §3, laib#1358): beyond loopback for its container, with BOTE_AUTOMAT_TOKEN
   - {port: 8644, lan: false}         # the directory's MCP, loopback only
   - {port: 8645, lan: false}         # bote-notify: POST /mitteilung with the bearer; beyond loopback for the homes pod (laib#1360), on loopback for Home Assistant (host network), laib-notify and the host's units (beets, auth)
+reaches: []   # the gate between the programs (ADR 0042): what the values and units name, nothing more

@@ -32,3 +32,4 @@ status:                            # the Box page's line (#785): "Websuche antwo
   stale: 90m
 ports:
   - {port: 8710, lan: false}       # on every address for pods (host.containers.internal), never the LAN (#490)
+reaches: []   # the gate between the programs (ADR 0042): Home Assistant, stimme-wakes and the model, as the values name them

@@ -24,3 +24,4 @@ health:
   http: http://127.0.0.1:8080/
 ports:
   - {port: 8080, lan: false}
+reaches: []   # the gate between the programs (ADR 0042): it asks no other program of the box

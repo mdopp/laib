@@ -126,7 +126,7 @@ netz:
     stand: {status: läuft}
   - weg: Zwischen den Programmen der Box
     schutz: "ein Dienst mit reaches: in seiner Vorlage hat eine eigene Adresse, die pasta außerhalb des Containers setzt; nftables lässt sie nur zu den Ports der Box, die seine Vorlage nennt (ADR 0042). Zuerst wird ein anderer Port nur gemeldet (Befund reach), abgewiesen erst, wenn box.yml laib.enforce den Dienst nennt. Ohne reaches: erreicht ein Container jeden Port, der nicht nur auf loopback hört; dort schützt die Anmeldung des Ziels. Dienste im Host-Netz stehen außerhalb (templates/hostnet.yml)"
-    stand: {status: geplant, notiz: "teils: meldet für Homes, die Anmeldung und die geteilten Fotos", issues: ["1166"]}
+    stand: {status: geplant, notiz: "meldet für alle eingebauten Dienste außerhalb des Host-Netzes; abgewiesen wird noch bei keinem", issues: ["1166"]}
   - weg: Laibs Tür (MCP)
     schutz: nur vom Host und den eigenen Containern, nie aus dem WLAN; jedes Verb prüft Hand und Stufe; jede Antwort ohne Geheimnisse
     stand: {status: läuft}

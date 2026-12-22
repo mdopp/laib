@@ -125,9 +125,6 @@ var askedFromTheHost = map[string]string{
 	"audiobookshelf 13378": "abs-pflege runs beside the service, in a container of its own that is not held",
 	"usage-metrics 8094":   "usage-metrics-check runs beside the service, in a container of its own that is not held",
 	"scan ":                "on the box's own network, no gate holds it (templates/hostnet.yml)",
-	"media ":               "not held yet: LDAP, 3890",
-	"paperless 8720":       "not held yet",
-	"radicale 3890":        "not held yet",
 }
 
 func TestEveryPortATemplateNamesIsOnItsList(t *testing.T) {
@@ -143,6 +140,9 @@ func TestEveryPortATemplateNamesIsOnItsList(t *testing.T) {
 		b, _ := os.ReadFile(laib)
 		if err := yaml.Unmarshal(b, &c); err != nil {
 			t.Fatal(err)
+		}
+		if units, _ := filepath.Glob(filepath.Join(dir, "*.container")); len(units) > 0 && !c.HostNetwork && c.Reaches == nil {
+			t.Errorf("%s: laib.yml has no reaches:, so it asks any port of the box unseen (ADR 0042); reaches: [] when its units and values name them all", name)
 		}
 		named, scripts := map[string]bool{}, map[string]string{}
 		for _, p := range c.Reaches {

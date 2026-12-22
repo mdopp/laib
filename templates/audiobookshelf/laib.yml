@@ -51,3 +51,4 @@ status:                            # the care (#646): "Hörbücher: 140 abgeglic
   stale: 1h                        # the timer runs every 30 min
 ports:
   - {port: 13378, lan: true}       # the apps at home talk to it directly
+reaches: []   # the gate between the programs (ADR 0042): the login, by its name; nothing more

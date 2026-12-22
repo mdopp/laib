@@ -5,7 +5,8 @@ Applies when a template's container asks another program of the box over
 the values; when `laib diag` reports `reach`; when you think of a container's
 network.
 
-- **Status:** Accepted, 2026-12-22. Rolled out service by service.
+- **Status:** Accepted, 2026-12-22. Every built-in service off the host network
+  reports; none refuses yet.
 - **Deciders:** the owner (mdopp), 2026-12-22: „Wir müssen die Angriffswinkel
   klein und den Blast Radius begrenzt halten“.
 - **Builds on:** ADR 0007 (loopback), ADR 0012 (Laib's door), #1166 (the host
@@ -52,7 +53,8 @@ their connections as the user, from the box's own address.
 - A held service has no IPv6 of its own: with it, it would need a second
   address, and the box's IPv6 addresses a second gate.
 - Containers on the host network are outside it (`templates/hostnet.yml`), and
-  so are the short-lived ones a `.service` runs beside a program (`podman run`).
+  so is scan's `scan-mqtt`, the one bridge container of a host-network service,
+  and so are the short-lived ones a `.service` runs beside a program (`podman run`).
 - Between the start of the containers and Laib's own, a reboot has no ruleset
   yet; the same holds for the LAN's drop (#37).
 

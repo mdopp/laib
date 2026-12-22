@@ -32,3 +32,4 @@ status:                            # the Box page's line (#785): "2 Kalender, 2 
   stale: 20m                       # the timer runs every 15 minutes; a look starts a check when it is older
 ports:
   - {port: 5232, lan: true}        # DAVx⁵ at home
+reaches: [3890]   # the gate between the programs (ADR 0042): LLDAP for every login, which pre-start writes into Radicale's config
