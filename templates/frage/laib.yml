@@ -1,6 +1,7 @@
 name: frage
 title: Fragen
 beschreibung: Websuche mit Zusammenfassung
+private: approval     # ADR 0032: what the household searches for; an agent looks in, and reads what its programs log, for an hour after a human's Einblick
 template: {registry: builtin, name: frage, version: 1}
 provides: [frage]
 upstream: [https://github.com/searxng/searxng, https://docs.searxng.org/]   # where the Operator's web search looks first (#544)

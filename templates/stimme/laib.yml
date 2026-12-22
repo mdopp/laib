@@ -1,6 +1,7 @@
 name: stimme
 title: Stimme
 beschreibung: Hören, Sprechen, Weckwort
+private: approval     # ADR 0032: what is spoken to the house; an agent looks in, and reads what its programs log, for an hour after a human's Einblick
 template: {registry: builtin, name: stimme, version: 1}
 free: [WHISPER_LANG]
 provides: [voice]

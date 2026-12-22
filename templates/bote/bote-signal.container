@@ -8,7 +8,9 @@ Pod=bote.pod
 # /api/v1/check, /api/v1/events and /api/v1/rpc (#469). The image runs as uid
 # 1000; pre-start gives it the data dir (a container in a pod has no user namespace of its own).
 Entrypoint=/usr/bin/signal-cli-native
-Exec=--config /home/.local/share/signal-cli -a ${SIGNAL_ACCOUNT} daemon --http 127.0.0.1:8080
+# --no-receive-stdout: without it the daemon prints every message it receives, with sender and text, into
+# the journal; --scrub-log takes numbers and ids out of what it still logs
+Exec=--config /home/.local/share/signal-cli --scrub-log -a ${SIGNAL_ACCOUNT} daemon --no-receive-stdout --http 127.0.0.1:8080
 Volume=${DATA_DIR}/bote/signal:/home/.local/share/signal-cli:z
 # the image's HEALTHCHECK asks the REST API's /v1/health, which the daemon does
 # not serve: unhealthy for good (#551). The check asks the daemon itself, on the

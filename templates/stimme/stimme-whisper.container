@@ -8,6 +8,9 @@ Network=host
 Environment=WHISPER_MODEL=${WHISPER_MODEL}
 Environment=WHISPER_LANG=${WHISPER_LANG}
 Environment=WHISPER_BEAM=1
+# Whisper logs each sentence it heard as an info line: its log says the level and the place, never the
+# message; a traceback stays (--log-format, by the environment; %% is systemd's %)
+Environment="WYO_WHISPER_LOG_FORMAT=%%(levelname)s:%%(name)s:%%(funcName)s:%%(lineno)d"
 # the household's names from Home Assistant as Whisper's initial prompt, read at start: stimme-names.service
 # writes the file and restarts Whisper when the names change. A missing file stops Whisper, so ExecStartPre makes it
 Environment=WYO_WHISPER_INITIAL_PROMPT_FILE=/config/laib-names.txt

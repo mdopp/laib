@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -175,28 +176,20 @@ func Inspect(ctx context.Context, env *cli.Env, args []string) int {
 	}
 	logs := map[string]string{}
 	for _, u := range svc.UnitNames() {
-		text, _ := sysd.Run(ctx, "journalctl", "--user", "-u", u, "-n", "100", "--no-pager", "-o", "short-iso")
-		logs[u] = journal.Scrub(text, sec)
+		logs[u] = Journal(ctx, env, svc, u, "-n", "100")
 	}
 	out["logs"] = logs
 	if env.JSON {
 		return cli.Emit(env, out)
 	}
 	fmt.Fprintf(env.W(), "# %s\n", svc.Name)
-	for u, s := range units {
-		fmt.Fprintf(env.W(), "## unit %s\n%s\n", u, s)
-	}
-	for c, s := range containers {
-		fmt.Fprintf(env.W(), "## container %s\n%s\n", c, s)
-	}
-	for p, s := range files {
-		fmt.Fprintf(env.W(), "## data %s\n%s\n", p, s)
-	}
 	if h, ok := out["health"]; ok {
 		fmt.Fprintf(env.W(), "## health\n%v\n", h)
 	}
-	for u, s := range logs {
-		fmt.Fprintf(env.W(), "## logs %s\n%s\n", u, s)
+	for i, part := range []map[string]string{units, containers, files, logs} {
+		for _, name := range slices.Sorted(maps.Keys(part)) {
+			fmt.Fprintf(env.W(), "## %s %s\n%s\n", []string{"unit", "container", "data", "logs"}[i], name, part[name])
+		}
 	}
 	return cli.ExitOK
 }
@@ -344,34 +337,7 @@ func Write(ctx context.Context, env *cli.Env, args []string) int {
 }
 
 func Exec(ctx context.Context, env *cli.Env, args []string) int {
-	st, svc, code := enter(env, args, 1, "apply", "usage: laib exec <service> [--container <name>] -- <cmd…>")
-	if code != cli.ExitOK {
-		return code
-	}
-	container, cmd := containerArgs(args[1:])
-	if len(cmd) == 0 {
-		return env.Fail(errors.New("no command after --"))
-	}
-	container, err := pickContainer(svc, container)
-	if err != nil {
-		return cli.Refused(env, err.Error())
-	}
-	if code := gate(ctx, env, st, svc, "exec", strings.Join(cmd, " ")); code != cli.ExitOK {
-		return code
-	}
-	if code := envelope(ctx, env, st, svc, "exec", strings.Join(cmd, " ")); code != cli.ExitOK {
-		return code
-	}
-	out, entry, err := runIn(ctx, env, svc, "exec", container, cmd)
-	cli.Record(env, st, entry)
-	if env.JSON {
-		return cli.Emit(env, map[string]any{"container": container, "output": out, "ok": err == nil})
-	}
-	fmt.Fprintln(env.W(), out)
-	if err != nil {
-		return cli.ExitRed
-	}
-	return cli.ExitOK
+	return inside(ctx, env, args, "exec", "apply")
 }
 
 func Restart(ctx context.Context, env *cli.Env, args []string) int {
@@ -572,27 +538,6 @@ func containerArgs(args []string) (container string, cmd []string) {
 	return container, cmd
 }
 
-// runIn runs cmd in one of the service's containers and returns its output,
-// secrets redacted, with the journal entry for it — red when cmd failed.
-// The caller books the entry: exec through record, so a red reaches the
-// webhook; look straight into the journal.
-func runIn(ctx context.Context, env *cli.Env, svc *state.Service, verb, container string, cmd []string) (string, journal.Entry, error) {
-	start := time.Now()
-	out, err := sysd.Run(ctx, "podman", append([]string{"exec", container}, cmd...)...)
-	sec, _ := secrets.Load(env.Paths.Secrets, env.Paths.Key)
-	out = journal.Scrub(out, sec) // a cat of a file shows what laib read would (#1054)
-	shown := cli.Tail(out, 1500)
-	if svc.Contract.Private != "" || reaches(svc, verb, strings.Join(cmd, " ")) { // the family's data and credentials stay out of the journal (ADR 0032, #1313)
-		shown = outputSize(out)
-	}
-	entry := journal.Entry{Actor: env.Actor, Verb: verb, Service: svc.Name, Reason: strings.Join(cmd, " "), Result: "info", Detail: shown, MS: time.Since(start).Milliseconds()}
-	if err != nil {
-		entry.Result = "red"
-		entry.Detail = err.Error() + "\n" + shown
-	}
-	return out, entry, err
-}
-
 // lookCommands: read-only, none runs a program or writes by a flag (GHSA-82vj-mcw4-8c8m);
 // looking is unbounded (ADR 0013), changing is budgeted.
 var lookCommands = map[string]bool{"cat": true, "ls": true, "head": true, "tail": true, "grep": true, "ps": true, "df": true, "du": true, "id": true, "stat": true, "wc": true, "date": true, "uptime": true, "echo": true, "test": true, "readlink": true, "nproc": true, "free": true, "true": true, "printenv": true, "md5sum": true, "sha256sum": true}
@@ -600,7 +545,14 @@ var lookCommands = map[string]bool{"cat": true, "ls": true, "head": true, "tail"
 // Look runs a read-only command in one of the service's containers:
 // no budget, no snapshot, journaled.
 func Look(ctx context.Context, env *cli.Env, args []string) int {
-	st, svc, code := enter(env, args, 1, "read", "usage: laib look <service> [--container <name>] -- <cat|ls|grep|ps|…>")
+	return inside(ctx, env, args, "look", "read")
+}
+
+// inside runs one command in one of a service's containers, for exec and
+// look: the gate before the family's data stands here for both. exec is
+// booked through Record, so a red reaches the webhook, look in the journal.
+func inside(ctx context.Context, env *cli.Env, args []string, verb, tier string) int {
+	st, svc, code := enter(env, args, 1, tier, "usage: laib "+verb+" <service> [--container <name>] -- <cmd…>")
 	if code != cli.ExitOK {
 		return code
 	}
@@ -608,27 +560,43 @@ func Look(ctx context.Context, env *cli.Env, args []string) int {
 	if len(cmd) == 0 {
 		return env.Fail(errors.New("no command after --"))
 	}
-	if !lookCommands[filepath.Base(cmd[0])] {
+	if verb == "look" && !lookCommands[filepath.Base(cmd[0])] {
 		return cli.Refused(env, cmd[0]+" is not a read-only command; laib exec is the budgeted way to change something")
 	}
-	for _, a := range cmd[1:] {
-		if strings.ContainsAny(a, ";&|><`$") {
-			return cli.Refused(env, "look takes one plain command, no shell")
-		}
+	if verb == "look" && strings.ContainsAny(strings.Join(cmd[1:], ""), ";&|><`$") {
+		return cli.Refused(env, "look takes one plain command, no shell")
 	}
 	container, err := pickContainer(svc, container)
 	if err != nil {
 		return cli.Refused(env, err.Error())
 	}
-	if code := gate(ctx, env, st, svc, "look", strings.Join(cmd, " ")); code != cli.ExitOK {
+	line := strings.Join(cmd, " ")
+	if code = gate(ctx, env, st, svc, verb, line); code == cli.ExitOK && verb == "exec" {
+		code = envelope(ctx, env, st, svc, verb, line)
+	}
+	if code != cli.ExitOK {
 		return code
 	}
-	out, entry, err := runIn(ctx, env, svc, "look", container, cmd)
-	journal.Append(env.Paths.Journal, entry)
+	start := time.Now()
+	out, err := sysd.Run(ctx, "podman", append([]string{"exec", container}, cmd...)...)
+	out = journal.Scrub(out, journal.KnownNow()) // a cat of a file shows what laib read would (#1054)
+	shown := cli.Tail(out, 1500)
+	if svc.Contract.Private != "" || reaches(svc, verb, line) { // the family's data and credentials stay out of the journal (ADR 0032, #1313)
+		shown = outputSize(out)
+	}
+	entry := journal.Entry{Actor: env.Actor, Verb: verb, Service: svc.Name, Reason: line, Result: "info", Detail: shown, MS: time.Since(start).Milliseconds()}
+	if err != nil {
+		entry.Result, entry.Detail = "red", err.Error()+"\n"+shown
+	}
+	if verb == "exec" {
+		cli.Record(env, st, entry)
+	} else {
+		journal.Append(env.Paths.Journal, entry)
+	}
 	if env.JSON {
 		return cli.Emit(env, map[string]any{"container": container, "output": out, "ok": err == nil})
 	}
-	fmt.Println(out)
+	fmt.Fprintln(env.W(), out)
 	if err != nil {
 		return cli.ExitRed
 	}

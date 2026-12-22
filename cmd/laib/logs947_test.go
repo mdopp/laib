@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mdopp/laib/internal/cli"
+	"github.com/mdopp/laib/internal/journal"
 	"github.com/mdopp/laib/internal/sysd"
 )
 
@@ -17,6 +18,9 @@ import (
 // units are read under short names, with the same flags as a service.
 func TestLogsReadsLaibsOwnUnits(t *testing.T) {
 	c := newCbox(t)
+	known := journal.Known
+	journal.Known = func() map[string]string { return map[string]string{"DNS_API_TOKEN": "x"} } // as main sets it
+	t.Cleanup(func() { journal.Known = known })
 	fake := sysd.Run
 	sysd.Run = func(ctx context.Context, name string, args ...string) (string, error) {
 		if name != "journalctl" {

@@ -175,7 +175,7 @@ func (o *Operator) Run(ctx context.Context, sk Skill, tr Trigger) (s Session, er
 			}
 			o.remember(mem)
 		}
-		o.record(s) // every run once, also one with nothing to do (#839)
+		o.record(ctx, s) // every run once, also one with nothing to do (#839)
 		if s.Outcome == "error" && tr.Kind == "event" && o.Home != "" {
 			o.enqueue(ctx, sk.Name, tr, now()) // a failed incident waits too, and is escalated in time (#792)
 		}
@@ -768,9 +768,9 @@ func (o *Operator) chat(ctx context.Context, s *Session, msgs []Message, defs []
 	return reply, err
 }
 
-func (o *Operator) record(s Session) {
+func (o *Operator) record(ctx context.Context, s Session) {
 	o.work.ran(s)
-	if o.Home == "" {
+	if o.Home == "" || errors.Is(ctx.Err(), context.Canceled) { // cut off by the Operator's own restart: no run that failed
 		return
 	}
 	os.MkdirAll(o.Home, 0o755)

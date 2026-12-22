@@ -1,6 +1,7 @@
 name: bote
 title: Bote
 beschreibung: Der Assistent in Signal und Co.
+private: approval     # ADR 0032: the messages people write the Bote; an agent looks in, and reads what its programs log, for an hour after a human's Einblick
 template: {registry: builtin, name: bote, version: 1}
 free: [COMPACT_TOKENS, SESSION_RESET_HOUR, SESSION_IDLE_HOURS]
 provides: [bote]

@@ -293,41 +293,40 @@ var anywhere = []string{"systemctl", "git"}
 // A new program, subcommand or place fails until pinned here with its
 // reason; another service's CLI in a throwaway container is not one (#1350).
 var pinnedExec = []string{
-	"cmd/laib/disk.go <diag.DiskBin()> *",             // laib-disk, the RAID (humans)
-	"cmd/laib/logs.go journalctl *",                   // logs
-	"cmd/laib/self.go env *",                          // self rollback's converge
-	"cmd/laib/self.go sudo mv",                        // self rollback's binaries
-	"internal/apply/apply.go podman *",                // RunHook: the hooks image
-	"internal/apply/apply.go podman exec",             // a hook's laib-exec, in the service's own container
-	"internal/apply/apply.go podman image",            // a pull's fallback
-	"internal/apply/apply.go podman pull",             // apply
-	"internal/apply/apply.go podman run",              // Caddy's validate
-	"internal/apply/apply.go podman secret",           // a secret no unit names any more, removed after the restarts (laib#1620)
-	"internal/apply/apply.go sudo nft",                // the firewall
-	"internal/apply/firewall.go ip -4",                // is the route of the gate between the programs there (ADR 0042)
-	"internal/apply/firewall.go sudo ip",              // that route: without it a program goes past the gate
-	"internal/apply/firewall.go sudo nft",             // the firewall
-	"internal/apply/prune.go podman rmi",              // prune
-	"internal/apply/prune.go podman image",            // prune
-	"internal/apply/prune.go podman images",           // prune
-	"internal/apply/prune.go podman info",             // prune
-	"internal/apply/prune.go podman ps",               // prune
-	"internal/backup/backup.go <name> *",              // restic and rclone
-	"internal/backup/probe.go sqlite3 *",              // the restore test's integrity check
-	"internal/diag/auslastung.go <DiskBin()> *",       // laib-disk status
-	"internal/diag/diag.go <DiskBin()> *",             // laib-disk status
-	"internal/diag/diag.go journalctl --user",         // diag
-	"internal/diag/osupdate.go rpm-ostree status",     // diag
-	"internal/envelope/envelope.go journalctl --user", // inspect
-	"internal/envelope/envelope.go ls -lnA",           // inspect
-	"internal/envelope/envelope.go podman exec",       // look and exec, in the service's own container
-	"internal/envelope/envelope.go podman inspect",    // inspect
-	"internal/plan/plan.go diff -u",                   // plan
-	"internal/plan/plan.go podman secret",             // plan
-	"internal/registry/notes.go podman image",         // a digest's labels
-	"internal/registry/notes.go podman run",           // cosign verify
-	"internal/registry/updates.go podman image",       // updates
-	"internal/sysd/sysd.go <name> *",                  // the seam itself
+	"cmd/laib/disk.go <diag.DiskBin()> *",          // laib-disk, the RAID (humans)
+	"cmd/laib/self.go env *",                       // self rollback's converge
+	"cmd/laib/self.go sudo mv",                     // self rollback's binaries
+	"internal/apply/apply.go podman *",             // RunHook: the hooks image
+	"internal/apply/apply.go podman exec",          // a hook's laib-exec, in the service's own container
+	"internal/apply/apply.go podman image",         // a pull's fallback
+	"internal/apply/apply.go podman pull",          // apply
+	"internal/apply/apply.go podman run",           // Caddy's validate
+	"internal/apply/apply.go podman secret",        // a secret no unit names any more, removed after the restarts (laib#1620)
+	"internal/apply/apply.go sudo nft",             // the firewall
+	"internal/apply/firewall.go ip -4",             // is the route of the gate between the programs there (ADR 0042)
+	"internal/apply/firewall.go sudo ip",           // that route: without it a program goes past the gate
+	"internal/apply/firewall.go sudo nft",          // the firewall
+	"internal/apply/prune.go podman rmi",           // prune
+	"internal/apply/prune.go podman image",         // prune
+	"internal/apply/prune.go podman images",        // prune
+	"internal/apply/prune.go podman info",          // prune
+	"internal/apply/prune.go podman ps",            // prune
+	"internal/backup/backup.go <name> *",           // restic and rclone
+	"internal/backup/probe.go sqlite3 *",           // the restore test's integrity check
+	"internal/diag/auslastung.go <DiskBin()> *",    // laib-disk status
+	"internal/diag/diag.go <DiskBin()> *",          // laib-disk status
+	"internal/diag/diag.go journalctl --user",      // diag
+	"internal/diag/osupdate.go rpm-ostree status",  // diag
+	"internal/envelope/private.go journalctl *",    // logs and inspect, a private service's without its programs' lines (ADR 0032)
+	"internal/envelope/envelope.go ls -lnA",        // inspect
+	"internal/envelope/envelope.go podman exec",    // look and exec, in the service's own container
+	"internal/envelope/envelope.go podman inspect", // inspect
+	"internal/plan/plan.go diff -u",                // plan
+	"internal/plan/plan.go podman secret",          // plan
+	"internal/registry/notes.go podman image",      // a digest's labels
+	"internal/registry/notes.go podman run",        // cosign verify
+	"internal/registry/updates.go podman image",    // updates
+	"internal/sysd/sysd.go <name> *",               // the seam itself
 }
 
 // pinnedNet is every place the kernel opens a connection or listens.

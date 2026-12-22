@@ -5,14 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/mdopp/laib/internal/cli"
 	"github.com/mdopp/laib/internal/envelope"
-	"github.com/mdopp/laib/internal/render"
-	"github.com/mdopp/laib/internal/secrets"
-	"github.com/mdopp/laib/internal/sysd"
+	"github.com/mdopp/laib/internal/state"
 )
 
 // ownUnits are Laib's own user units, read under short names like a
@@ -29,7 +28,7 @@ func cmdLogs(ctx context.Context, env *cliEnv, args []string) int {
 	if len(args) == 0 {
 		return env.Fail(errors.New("usage: laib logs <service|laib|operator|notify|updates|haushalt|updater|backup> [--since 1h] [--lines 200] [--priority warning] [--grep muster]"))
 	}
-	units, err := logUnits(env, args[0])
+	units, svc, err := logUnits(env, args[0])
 	if err != nil {
 		return env.Fail(err)
 	}
@@ -62,25 +61,18 @@ func cmdLogs(ctx context.Context, env *cliEnv, args []string) int {
 			return env.Fail(fmt.Errorf("--grep: %w", err))
 		}
 	}
-	sec, _ := secrets.Load(env.Paths.Secrets, env.Paths.Key)
 	out := map[string]string{}
 	for _, unit := range units {
-		jargs := []string{"--user", "-u", unit, "--since", "-" + since, "--no-pager", "-o", "short-iso"}
+		jargs := []string{"--since", "-" + since}
 		if re == nil {
 			jargs = append(jargs, "-n", lines)
 		}
 		if prio != "" {
 			jargs = append(jargs, "-p", prio)
 		}
-		text, _ := sysd.Run(ctx, "journalctl", jargs...)
-		text = render.Redact(render.Output{"l": text}, sec)["l"] // before the filter: a pattern cannot probe a secret
-		if re != nil {                                           // the whole window, filtered here, then the newest n matches
-			var hits []string
-			for _, l := range strings.Split(text, "\n") {
-				if re.MatchString(l) {
-					hits = append(hits, l)
-				}
-			}
+		text := envelope.Journal(ctx, env, svc, unit, jargs...) // redacted before the filter: a pattern cannot probe a secret
+		if re != nil {                                          // the whole window, filtered here, then the newest n matches
+			hits := slices.DeleteFunc(strings.Split(text, "\n"), func(l string) bool { return !re.MatchString(l) && !strings.HasPrefix(l, envelope.Withheld) })
 			text = strings.Join(hits[max(0, len(hits)-n):], "\n")
 		}
 		out[unit] = text
@@ -96,13 +88,13 @@ func cmdLogs(ctx context.Context, env *cliEnv, args []string) int {
 
 // logUnits: a service's units and its oneshots (a timer's failed run is read
 // here, #195), else Laib's own units of that name.
-func logUnits(env *cliEnv, name string) ([]string, error) {
+func logUnits(env *cliEnv, name string) ([]string, *state.Service, error) {
 	_, svc, err := envelope.LoadSvc(env, name)
 	if err == nil {
-		return append(svc.UnitNames(), svc.Oneshots()...), nil
+		return append(svc.UnitNames(), svc.Oneshots()...), svc, nil
 	}
 	if own, ok := ownUnits[name]; ok {
-		return own, nil
+		return own, nil, nil
 	}
-	return nil, err
+	return nil, nil, err
 }

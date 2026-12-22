@@ -80,7 +80,8 @@ repeated per service:
   except a closed archive vault and Vaultwarden's vault contents.
 - **Agents** (the Operator, Claude, the Bote, the Auftragsbrett's
   workers as the hand `arbeiter`, #1402) look into a service's
-  containers and files only as ADR 0032 allows: never into `private:
+  containers and files, and read what their programs log, only as ADR
+  0032 allows: never into `private:
   sealed`, into `private: approval` only for an hour after a human's
   Einblick in the Inbox, freely into a service without `private:`. The
   journal keeps only the size of a private service's output
@@ -124,11 +125,11 @@ image's signature itself before it runs one.
 | vaultwarden | per person, SSO | no (vaults are encrypted per person) | admin page: accounts, not contents | approval |
 | archiv | one instance per person | no | root: nothing while the vault is closed (with listed exceptions), everything while open | sealed |
 | homes | per person, forward-auth | by design for the household parts; Paperless as its read-only user `homes` sees it; see flows | root: all of `${DATA_DIR}/homes` | none |
-| bote | per messenger number | no memory across conversations since 2026-12-07; each chat its own session | root: all | none |
-| scan (Dokumente) | none of its own | files into Paperless as Dokumente's (tag Eingang) until its sorting gives it to a person or the household | root: all | none |
+| bote | per messenger number | no memory across conversations since 2026-12-07; each chat its own session | root: all | approval |
+| scan (Dokumente) | none of its own | files into Paperless as Dokumente's (tag Eingang) until its sorting gives it to a person or the household | root: all | approval |
 | home-assistant | per person, OIDC | yes: one house | admins group are HA admins | none |
 | media, audiobookshelf, music-assistant | per person (LDAP / OIDC / via HA) | no, per-person progress | admin keys read every person's progress | none |
-| frage | none | no: nothing kept; a search goes to public engines from the box's address | root: SearXNG's settings | none |
+| frage | none | no: nothing kept; a search goes to public engines from the box's address | root: SearXNG's settings | approval |
 | usage-metrics | none | counts, no who; unanswered sentences 30 days | root: all | none |
 | druck | none | a job's name and owner only to that owner (`JobPrivateValues`); nothing kept after printing but its log line | root: a waiting job in memory, the journal's job lines | none |
 | kalender | none of its own (service account) | mirrors into the person's own read-only books | root: the subscription addresses | none |
@@ -866,7 +867,8 @@ no person's data.
 
 ### bote
 
-No `private:` (templates/bote/laib.yml).
+`private: approval` (templates/bote/laib.yml, since 2026-12-22): an agent
+needs an Einblick to look in or to read what its programs log.
 
 - **Accounts:** none in an app; who may write is box.yml `people`'s
   messenger ids plus the platform allow-lists (templates/bote/
@@ -973,7 +975,8 @@ No `private:` (templates/bote/laib.yml).
 
 ### scan
 
-No `private:` (templates/scan/laib.yml). Dokumente (ADR 0028) has no
+`private: approval` (templates/scan/laib.yml, since 2026-12-22: its log names
+documents, senders and contacts). Dokumente (ADR 0028) has no
 accounts of its own. A stack from the share's `scan-eingang` or a SANE
 scanner goes into Paperless' consume folder, where it is Dokumente's
 (tag `Eingang`) until its sorting (`ordnen/zuteilen.py`) gives it to the
@@ -1133,7 +1136,8 @@ declares beyond its own `data/`. MA keeps a play history per user
 
 ### frage
 
-No `private:`, no accounts. SearXNG and Frage in one pod (templates/frage):
+`private: approval` (since 2026-12-22: SearXNG logs the address of a search
+that failed, search words included), no accounts. SearXNG and Frage in one pod (templates/frage):
 a question goes out as a search, the hits come back, nothing is kept but
 SearXNG's settings and frage-check's status line. Who asks: the speakers
 through Home Assistant („Was ist …“, summarised by the box's model), the
@@ -1147,6 +1151,14 @@ SearXNG as its only backend and turns its keyless free-tier ring and
 rescue off, werkstatt/brett.py; the Claude lane has Claude Code's
 WebSearch and WebFetch off, werkstatt/claudelane.py). Reached on port 8710 from the box's
 containers only (`lan: false`), without a key.
+
+### stimme
+
+`private: approval` (templates/stimme/laib.yml, since 2026-12-22), no
+accounts. Whisper turns what is spoken to the house into text for Home
+Assistant and keeps none of it; until 2026-12-22 it also logged each
+sentence, now its log lines carry the level and the place only.
+`stimme-wakes` counts wakes per day, never the words.
 
 ### usage-metrics
 
