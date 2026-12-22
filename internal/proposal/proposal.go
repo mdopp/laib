@@ -312,6 +312,9 @@ func CommitPath(ctx context.Context, repo, path, why, actor string) error {
 
 // judged is a proposal as the judge read it, with the files git status names.
 func judged(kind string, v Verdict, status string) *Proposal {
+	if kind != "template-update" {
+		v.Human = append(v.Human, v.Settings...)
+	}
 	p := &Proposal{Kind: kind, Class: classOf(kind, v), Reasons: v.Human, Mints: v.Mints, Adds: v.Added, Removes: v.Removed, Facts: v.Facts, Changes: v.Changes, Lines: v.Lines}
 	for _, line := range strings.Split(strings.TrimSpace(status), "\n") {
 		// Run trims the output, so the two status columns may be gone; the

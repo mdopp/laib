@@ -269,7 +269,7 @@ var NotifyHand = defaults.Hands["notify"] // inbox: the proposals it announces (
 var (
 	// laib-haushalt's call back from behind the verb door: proposes, and the dial applies nothing of it; adds the Bote's wish as a Box-Aufgabe (#883);
 	// the paths are laib zuhause's, laib person signal's (#677) and laib module's, Homes' switch (#1036); reads the Inbox back for laib wish stand (#1038)
-	HaushaltHand = Hand{Ceiling: "propose", Verbs: []string{"propose", "aufgabe", "inbox"}, Paths: []string{"zuhause", "people.*.signal", "services/homes/values.yml:MODULE_AUS"}}
+	HaushaltHand = Hand{Ceiling: "propose", Verbs: []string{"propose", "aufgabe", "inbox"}, Paths: []string{"zuhause", "people.*.signal", "services/homes/values.yml:MODULE_AUS", "services/*/values.yml:SCANNER"}}
 	// laib-lease in its container: pauses and resumes the services a GPU window stops, notes a long one
 	LeaseHand = Hand{Ceiling: "apply", Verbs: []string{"status", "pause", "resume", "note"}}
 	// the Auftragsbrett's workers in the Werkstatt (ADR 0038, #1402): the lane qwen's and the Claude
@@ -352,6 +352,9 @@ type Contract struct {
 	// JSON object each, an entry the box adds to a list the template ships
 	// (llama's presets): checked at load, a change of one a person's card.
 	Entries map[string]Entries `yaml:"entries"`
+	// Free: the values an agent may change without a person's yes, while the
+	// new one is plain text (Plain). Every other value is a person's call.
+	Free []string `yaml:"free"`
 }
 
 // Entries: Fields an entry may have and their kind (text, name, pfad,

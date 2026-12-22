@@ -1,5 +1,6 @@
 name: whoami
 provides: [demo]
+free: [PUBLIC_URL, GRUSS]
 template: {registry: builtin, name: whoami, version: 1}
 routes:
   - host: whoami

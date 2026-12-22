@@ -60,6 +60,8 @@ type Verdict struct {
 	// Changes: what the change does, before → after, for the card (#616)
 	Changes []Change
 	Lines   []string // the single lines Human tells grouped by file (#661)
+	// Settings: values changed that a person decides, but for a template update's own
+	Settings []string
 }
 
 // Judge reads the change — a checkout of main and one of the change — and

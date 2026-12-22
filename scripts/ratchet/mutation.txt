@@ -1,6 +1,6 @@
 # scripts/ratchet.py mutation: surviving mutants, the number is how many on that line's text
 # written by `scripts/ratchet.py --update`; lowered in the PR that fixes one, raised only with --accept
-# total 461
+# total 452
 3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: Warum: "Der Bote kam bei " + svc.Name + " nicht weiter; was er wusste und der Stand liegen in " + p}, env.Actor, time.Now())
 2 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: bad = append(bad, c.What+" "+c.Detail)
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: case args[i] == "--container" && i+1 < len(args):
@@ -422,7 +422,6 @@
 1 internal/proposal/content.go: not-covered CONDITIONALS_NEGATION: if verdict, err = judge(repo, wt); err != nil {
 1 internal/proposal/plain.go: not-covered ARITHMETIC_BASE: return strings.TrimSuffix(raw, ".") + ". Versuch es noch einmal; klappt es wieder nicht, steht mehr im Journal."
 1 internal/proposal/plain.go: not-covered CONDITIONALS_NEGATION: if raw == "" || Technical(raw) {
-1 internal/proposal/proposal.go: lived CONDITIONALS_BOUNDARY: if f := strings.Fields(line); len(f) > 0 {
 1 internal/proposal/proposal.go: lived CONDITIONALS_BOUNDARY: if open, _ := List(inbox, true); len(open) > 0 {
 1 internal/proposal/proposal.go: lived CONDITIONALS_BOUNDARY: sort.Slice(out, func(i, j int) bool { return out[i].ID > out[j].ID })
 1 internal/proposal/proposal.go: lived CONDITIONALS_NEGATION: if _, err := git(ctx, repo, "commit", "-q", "--allow-empty", "-m", "init: state repo"); err != nil {

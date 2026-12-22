@@ -2,6 +2,7 @@ name: scan
 title: Scannen
 beschreibung: Papierstapel nach Paperless, Verträge lesen
 template: {registry: builtin, name: scan, version: 1}
+free: [SCAN_DPI, SCAN_MODE, SCAN_AREA, SCAN_DUPLEX, SCAN_BACK_FIRST, SCAN_TAG, VERTRAG_ARTEN, VERTRAG_VORLAUF_TAGE, RECHNUNG_ARTEN]
 provides: [scan]
 # Dokumente (ADR 0028, mdopp/dokumente) runs here: the program is its own
 # repo and image; this template is the box's part (the scanner, the folders,

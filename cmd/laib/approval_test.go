@@ -64,7 +64,7 @@ func testBox(t *testing.T) (env *cliEnv, dataDir string) {
 		t.Fatal(err)
 	}
 	for name, content := range map[string]string{
-		"laib.yml":         "name: whoami\nsecrets:\n  - name: WHOAMI_TOKEN\n",
+		"laib.yml":         "free: [GREETING, FAREWELL, FARBE]\nname: whoami\nsecrets:\n  - name: WHOAMI_TOKEN\n",
 		"values.yml":       "IMAGE: docker.io/traefik/whoami:v1.10\nTOKEN: !secret WHOAMI_TOKEN\n",
 		"whoami.container": "[Container]\nImage=${IMAGE}\nEnvironment=TOKEN=${TOKEN}\nAutoUpdate=registry\n\n[Install]\nWantedBy=default.target\n",
 	} {

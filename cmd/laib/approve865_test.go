@@ -29,7 +29,7 @@ func TestAnAgentHandApprovesWhatIsNotHumanClass(t *testing.T) {
 	svc := filepath.Join(env.Paths.State, "services", "vault")
 	os.MkdirAll(svc, 0o755)
 	for name, content := range map[string]string{
-		"laib.yml":        "name: vault\ndata:\n  - path: ${DATA_DIR}/vault\n    quiesce: true\n",
+		"laib.yml":        "name: vault\nfree: [MODE]\ndata:\n  - path: ${DATA_DIR}/vault\n    quiesce: true\n",
 		"values.yml":      "IMAGE: docker.io/vaultwarden/server:latest\nMODE: a\n",
 		"vault.container": "[Container]\nImage=${IMAGE}\nEnvironment=MODE=${MODE}\n\n[Install]\nWantedBy=default.target\n",
 	} {

@@ -134,7 +134,7 @@ func TestTheHaushaltHandProposesAndTheDialDecidesNothingOfIt(t *testing.T) {
 	}
 	propose := func(tok, ceiling string, key ...string) (*proposal.Proposal, string) {
 		t.Helper()
-		out, isErr := call(tok, ceiling, "laib_propose", `--set services/whoami/values.yml:`+append(key, "GREETING")[0]+`=hallo "Gruß setzen"`)
+		out, isErr := call(tok, ceiling, "laib_propose", `--set services/whoami/values.yml:`+append(key, "SCANNER")[0]+`=hallo "Gruß setzen"`)
 		var p proposal.Proposal
 		if isErr || json.Unmarshal([]byte(out), &p) != nil || p.ID == 0 {
 			return nil, out
@@ -148,6 +148,9 @@ func TestTheHaushaltHandProposesAndTheDialDecidesNothingOfIt(t *testing.T) {
 	}
 	if out, isErr := call(hh, "", "laib_approve", "1"); !isErr {
 		t.Fatalf("haushalt approved: %s", out)
+	}
+	if p, out := propose(hh, "", "GREETING"); p != nil || !strings.Contains(out, "gibt der Hand diesen Pfad nicht") {
+		t.Fatalf("haushalt set a value outside its paths: %+v %s", p, out)
 	}
 	if p, out := propose(hh, "read"); p != nil {
 		t.Fatalf("a call back under ceiling read proposed: %s", out)

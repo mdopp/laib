@@ -35,7 +35,7 @@
 51 internal/render/render.go: render.caddyfile
 72 internal/review/review.go: review.(*Result).contract
 46 internal/review/review.go: review.(*Result).units
-67 internal/review/review.go: review.dirs
+66 internal/review/review.go: review.dirs
 36 internal/review/review.go: review.policyChanges
 37 internal/skill/skill.go: skill.check
 44 internal/state/edit.go: state.WithPath

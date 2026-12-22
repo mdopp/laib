@@ -122,7 +122,7 @@ jobs:
           # the nuc case (tls internal: no ACME from CI); the page Render leaves before laib serve's first
           d=testdata/golden/nuc/expected
           docker run -d --name lan --network host -v "$PWD/$d/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$PWD/$d/status:/srv/status:ro" ghcr.io/mdopp/laib-caddy:2 >/dev/null
-          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:2019/config/ && break; sleep 1; done
+          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1/ && break; sleep 1; done # the site itself: the admin port answers before it
           # a LAN client: loopback is one of Caddy's private_ranges
           code=$(curl -s -o lan.html -w '%{http_code}' -H 'Host: 192.168.1.10' http://127.0.0.1/ || true)
           echo "LAN client: HTTP $code"

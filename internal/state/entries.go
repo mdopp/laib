@@ -18,6 +18,10 @@ var (
 	entryPathRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._+-]*(/[A-Za-z0-9_][A-Za-z0-9._+-]*)*$`) // no .., no leading /
 )
 
+// Plain is a value that stays one word or list wherever a unit puts it: no
+// quote, =, %, $ or backslash, and no word that reads as an option.
+var Plain = regexp.MustCompile(`^(?:[\p{L}\p{N}_.,:;+/()][\p{L}\p{N}_.,:;+/()-]*(?: |$))*$`)
+
 // EntryKey is the values.yml key of the entry named name under prefix.
 func EntryKey(prefix, name string) string {
 	return prefix + notKeyRe.ReplaceAllString(strings.ToUpper(name), "_")
