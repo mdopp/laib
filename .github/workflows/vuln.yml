@@ -1,6 +1,7 @@
 # Known vulnerabilities in code the programs reach, their modules' and the Go
 # toolchain's (govulncheck reads vuln.go.dev). Nightly too: an advisory comes
-# without a commit of ours.
+# without a commit of ours. The same night, for the same reason: does what
+# people say still stay out of the newest Home Assistant's log?
 name: vuln
 on:
   pull_request:
@@ -19,3 +20,13 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+  home-assistant-log:
+    # a filter of laib_protokoll.yaml works on the exact logger: red here when a release moved or reworded its line,
+    # before the box takes that release. The newest released image on purpose, so not pinned; a pull request has the
+    # template's own test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker run --rm -v "$PWD:/laib:ro" --entrypoint python3 ghcr.io/home-assistant/home-assistant:stable /laib/scripts/ha-protokoll.py
