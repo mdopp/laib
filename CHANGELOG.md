@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.97.0](https://github.com/mdopp/laib/compare/v2.96.0...v2.97.0) (2026-12-22)
+
+
+### Features
+
+* **template:** every service off the host network names the ports it reaches ([#1688](https://github.com/mdopp/laib/issues/1688)) ([cda7b3e](https://github.com/mdopp/laib/commit/cda7b3e1fd8b654396e8a48cfd1f979dfe6cb93f))
+
 ## [2.96.0](https://github.com/mdopp/laib/compare/v2.95.0...v2.96.0) (2026-12-22)
 
 
