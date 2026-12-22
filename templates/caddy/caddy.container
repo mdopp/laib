@@ -4,6 +4,13 @@ After=network-online.target
 
 [Container]
 Image=${IMAGE}
+# held to what it needs: its binary carries the right to low ports and starts only with it
+DropCapability=all
+AddCapability=NET_BIND_SERVICE
+NoNewPrivileges=true
+ReadOnly=true
+Tmpfs=/config
+PidsLimit=500
 Network=host
 Environment=LAIB_DNS_TOKEN=${DNS_TOKEN}
 Volume=/mnt/data/laib/render/caddy/Caddyfile:/etc/caddy/Caddyfile:ro,z

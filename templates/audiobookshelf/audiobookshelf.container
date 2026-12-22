@@ -3,6 +3,11 @@ Description=Audiobookshelf — Hörbücher und Podcasts
 
 [Container]
 Image=${IMAGE}
+# held to what it needs: port 80 in its own network
+DropCapability=all
+AddCapability=NET_BIND_SERVICE
+NoNewPrivileges=true
+PidsLimit=1000
 PublishPort=13378:80
 Environment=TZ=${TZ}
 # ABS does not read this: it ties the OIDC secret to this unit, so a rotation

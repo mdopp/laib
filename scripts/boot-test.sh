@@ -250,6 +250,11 @@ Description=Homes boot test (#266)
 [Container]
 Image=${IMAGE}
 PublishPort=127.0.0.1:18650:8650
+DropCapability=all
+AddCapability=DAC_OVERRIDE
+NoNewPrivileges=true
+ReadOnly=true
+PidsLimit=1000
 Environment=HOMES_LISTEN=0.0.0.0:8650
 Environment=LAIB_URL=http://127.0.0.1:1
 Environment=LAIB_TOKEN=${LAIB}

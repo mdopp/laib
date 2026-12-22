@@ -3,6 +3,10 @@ Description=Radicale — Kalender und Kontakte (CalDAV/CardDAV)
 
 [Container]
 Image=${IMAGE}
+# held to what it needs
+DropCapability=all
+NoNewPrivileges=true
+PidsLimit=200
 PublishPort=5232:5232
 Environment=TZ=${TZ}
 Environment=RADICALE_CONFIG=/config/config

@@ -4,6 +4,12 @@ After=auth-lldap.service auth-sessions.service
 
 [Container]
 Image=${AUTHELIA_IMAGE}
+# held to what it needs: started without the image's entrypoint, which would change user first (to
+# the one it is); not ReadOnly, it writes its health check's address beside itself
+Exec=authelia
+DropCapability=all
+NoNewPrivileges=true
+PidsLimit=500
 Pod=auth.pod
 Environment=TZ=${TZ}
 Environment=X_AUTHELIA_CONFIG=/config/configuration.yml,/laib/laib-access.yml,/config/oidc-clients.yml

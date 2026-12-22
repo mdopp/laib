@@ -3,6 +3,12 @@ Description=Valkey — Authelia's sessions, on disk, so a restart logs nobody ou
 
 [Container]
 Image=${SESSIONS_IMAGE}
+# held to what its entrypoint needs: it gives /data to its own user and becomes it
+DropCapability=all
+AddCapability=CHOWN DAC_OVERRIDE SETGID SETUID
+NoNewPrivileges=true
+ReadOnly=true
+PidsLimit=200
 Pod=auth.pod
 # loopback of the pod only: Authelia is the one client; append-only file plus
 # snapshots in /data, read back on start

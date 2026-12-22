@@ -3,6 +3,10 @@ Description=Jellyfin — Musik und Video (GPU transcoding)
 
 [Container]
 Image=${IMAGE}
+# held to what it needs
+DropCapability=all
+NoNewPrivileges=true
+PidsLimit=2000
 PublishPort=8096:8096
 Environment=TZ=${TZ}
 Environment=JELLYFIN_PublishedServerUrl=https://media.${DOMAIN}
