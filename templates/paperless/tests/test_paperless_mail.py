@@ -436,7 +436,7 @@ class Dokumente(unittest.TestCase):
     def test_without_the_hook_token_no_workflow(self):
         fake = Fake()
         r = self.setup(fake, LAIB_SECRET_DOKUMENTE_WEBHOOK_TOKEN="")
-        self.assertEqual([w["name"] for w in fake.workflows], ["Eingang", "Für den Haushalt"], "the hourly run sorts what comes in")
+        self.assertEqual([w["name"] for w in fake.workflows], ["Eingang", "Für den Haushalt", "In den Papierkorb"], "the hourly run sorts what comes in")
         self.assertIn("erst zur vollen Stunde", r.stdout)
         self.assertIn("laib-secret: PAPERLESS_TOKEN=", r.stdout, "the hourly run still gets its token")
 
@@ -571,7 +571,7 @@ class Eingang(unittest.TestCase):
         self.setup(fake)
         dok = next(u["id"] for u in fake.users if u["username"] == "dokumente")
         tags = {t["name"]: t["id"] for t in fake.tags}
-        self.assertEqual(set(tags), {"Eingang", "Haushalt"})
+        self.assertEqual(set(tags), {"Eingang", "Haushalt", "In den Papierkorb"})
         self.assertTrue(all(t["owner"] is None for t in fake.tags), "the tags are everybody's")
         w = {x["name"]: x for x in fake.workflows}
         ein = w["Eingang"]
@@ -584,6 +584,9 @@ class Eingang(unittest.TestCase):
         self.assertTrue(all(t["filter_has_tags"] == [tags["Haushalt"]] for t in hh["triggers"]))
         self.assertEqual(hh["actions"], [{"type": 2, "remove_all_owners": True, "remove_all_permissions": True,
                                           "remove_tags": [tags["Eingang"]]}])
+        weg = w["In den Papierkorb"]   # Dokumente tags what a joined scan replaces; the trash keeps the owner
+        self.assertEqual(([t["type"] for t in weg["triggers"]], weg["triggers"][0]["filter_has_tags"], weg["actions"]),
+                         ([3], [tags["In den Papierkorb"]], [{"type": 6}]), "only an updated document with the tag, only to the trash")
         haus = next(r for r in fake.rules if r["filter_to"] == "dokumente@example.org")
         self.assertEqual((haus["owner"], haus["assign_owner_from_rule"], haus["assign_tags"], haus["order"]),
                          (dok, True, [tags["Eingang"]], 100))

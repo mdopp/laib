@@ -44,7 +44,7 @@ mail and the consume folder file as the next section says.
 
 The owner, 2026-11-10: „Was du scannst oder hochlädst, gehört von Anfang
 an dir. Geteilt wird nur, was die Sortierung als Haushaltsdokument erkennt
-oder was du teilst.“ post-deploy makes two workflows and two tags (owner
+oder was du teilst.“ post-deploy makes three workflows and their tags (owner
 `null`, everybody's):
 
 - **„Eingang“** (Consumption Started, the consume folder): the document is
@@ -63,9 +63,15 @@ oder was du teilst.“ post-deploy makes two workflows and two tags (owner
   consume folder does the same). The workflow runs as Paperless, which may
   take a document out of its owner's hands; through the API only the owner
   may (or a superuser).
+- **„In den Papierkorb“** (Document Updated): a document with that tag goes
+  to Paperless' trash and keeps its owner, who can fetch it back there for 30
+  days. When a person makes one document of their own scan, or splits it
+  again (mdopp/dokumente, `POST /stapel`), Dokumente sets it on a person's
+  documents that the new one replaces, once Paperless has the new one:
+  through the API only the owner may delete. Paperless 3 has the action.
 
-`EINGANG_SORTIERT: "false"` (a box without the scan service) makes neither
-workflow and files what comes in without an owner, as before. A document
+`EINGANG_SORTIERT: "false"` (a box without the scan service) makes none of
+them and files what comes in without an owner, as before. A document
 still in the Eingang a day after it came is a yellow finding in diag.
 
 ## The consume folder from a PC
