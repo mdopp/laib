@@ -76,9 +76,9 @@ Environment=HOMES_LLM_KEY=${MODEL_KEY}
 # without the Bote the key renders empty and Homes shows no field
 Environment=HOMES_BOTE_URL=${BOTE_URL}
 Environment=HOMES_BOTE_KEY=${BOTE_KEY}
-# away from home the app's Sprechen asks the Hermes that only reads (homes ADR 0009); without its key it stays off there
-Environment=HOMES_BOTE_LESEN_URL=${BOTE_LESEN_URL}
-Environment=HOMES_BOTE_LESEN_KEY=${BOTE_LESEN_KEY}
+# away from home the app's Sprechen asks the Hermes without a switch (homes ADR 0009); without its key it stays off there
+Environment=HOMES_BOTE_UNTERWEGS_URL=${BOTE_UNTERWEGS_URL}
+Environment=HOMES_BOTE_UNTERWEGS_KEY=${BOTE_UNTERWEGS_KEY}
 # a message for one person (laib#1360): bote-notify in the bote pod, as this pod reaches it, and its bearer;
 # never Laib. Without the Bote the key renders empty and Homes tells nobody, and says so
 Environment=HOMES_NOTIFY_URL=${NOTIFY_URL}

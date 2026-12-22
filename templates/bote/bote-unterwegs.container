@@ -1,9 +1,9 @@
 [Unit]
-Description=Bote: lesen — a second Hermes that only reads, for Homes' Sprechen away from home (homes ADR 0009)
+Description=Bote: unterwegs — a second Hermes without a switch, for Homes' Sprechen away from home (homes ADR 0009)
 
 [Container]
 # the stock Hermes image with a home of its own (pre-start renders it whole, before the first start): no channel, no
-# plugin, and only the tools that read. Nothing in it can switch the house, whatever the model says
+# plugin, no tool that acts on Home Assistant. Nothing in it can switch the house, whatever the model says
 Image=${HERMES_IMAGE}
 Pod=bote.pod
 # Hermes itself, not the image's init, which starts with root's rights to change users: as bote-notify, container
@@ -17,7 +17,7 @@ PidsLimit=256
 Environment=HERMES_ALLOW_ROOT_GATEWAY=1
 Environment=HERMES_DOCKER_EXEC_AS_ROOT=1
 Environment=HOME=/opt/data
-Volume=${DATA_DIR}/bote/lesen:/opt/data:z
+Volume=${DATA_DIR}/bote/unterwegs:/opt/data:z
 Environment=HERMES_HOME=/opt/data
 # as bote-hermes: a newly minted token is a change of this unit, and the apply that minted it restarts it
 Environment=HA_TOKEN=${HA_TOKEN}

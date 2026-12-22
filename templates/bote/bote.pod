@@ -11,8 +11,8 @@ PublishPort=8645:8645
 # the Auftragsbrett's door (bote-brett, ADR 0038 §4) beyond loopback so the homes pod reaches it over
 # host.containers.internal, as 8642; lan: false keeps the LAN out, and only BOTE_BRETT_KEY gets an answer
 PublishPort=8647:8647
-# bote-lesen, the Hermes that only reads, beyond loopback for Homes's Sprechen away from home (homes ADR 0009),
-# as 8642; lan: false keeps the LAN out, and only BOTE_LESEN_KEY gets an answer
+# bote-unterwegs, the Hermes without a switch, beyond loopback for Homes's Sprechen away from home (homes ADR 0009),
+# as 8642; lan: false keeps the LAN out, and only BOTE_UNTERWEGS_KEY gets an answer
 PublishPort=8648:8648
 # the Automat's bearer port beyond loopback so the Werkstatt reaches it over host.containers.internal
 # (homes ADR 0004 §3, laib#1358): `werkstatt automat`, the Werkstatt's way to HA's automations; lan:
