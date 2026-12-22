@@ -821,7 +821,7 @@ no person's data.
     homes#542, laib-apps#73): the Hauskarte is the Rundgang's own map,
     `/hauskarte` only redirects there; Homes no longer reads
     `/intern/hauskarte.json` (gone) and keeps `HOMES_RUNDGANG_TOKEN` only
-    for the relay above and to know the Rundgang is installed
+    for the door above (`/intern/rundgang`) and to know the Rundgang is installed
     (`HOMES_RUNDGANG_URL` is set by the template but no longer read).
 
 ### bote
