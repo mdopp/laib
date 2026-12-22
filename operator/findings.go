@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -73,7 +74,11 @@ func parseDiag(text string) ([]finding, []json.RawMessage, bool) {
 // Assistant's "Update: …" and "Firmware: …", and a red diag expects while an
 // apply or a pause holds the service (#907): its return as red is news.
 func (m *memory) blick(fs []finding, raw []json.RawMessage, now time.Time, look bool) ([]finding, []json.RawMessage) {
-	m.sehen(ids(fs), now)
+	cur := ids(fs)
+	maps.DeleteFunc(m.Faelle, func(id string, c *fall) bool { // quiet for ruhe, and gone: closed; what outlasts an outage keeps its case
+		return now.Sub(time.Unix(c.Zuletzt, 0)) >= ruhe && !slices.Contains(cur, id)
+	})
+	m.sehen(cur, now)
 	kf, kr := []finding{}, []json.RawMessage{}
 	for i, f := range fs {
 		version := f.Probe == "status" && (strings.HasPrefix(f.Detail, "Update: ") || strings.HasPrefix(f.Detail, "Firmware: "))
@@ -101,6 +106,8 @@ func ids(fs []finding, more ...string) []string {
 type memory struct {
 	Seen   map[string][]string `json:"seen"`
 	Faelle map[string]*fall    `json:"faelle"`
+	// before the cases (until 2.89): what came of a finding, taken over once
+	Repaired map[string]string `json:"repaired,omitempty"`
 }
 
 func (o *Operator) memory() *memory {
@@ -116,6 +123,12 @@ func (o *Operator) memory() *memory {
 	if m.Faelle == nil {
 		m.Faelle = map[string]*fall{}
 	}
+	for id, v := range m.Repaired { // so a card the owner refused is not filed again
+		if p, t := strings.SplitN(id, " ", 4), o.clock(); len(p) == 4 {
+			m.Faelle[ursache(p[0], p[1], p[2], p[3])] = &fall{Seit: t.Unix(), Zuletzt: t.Unix(), Gesagt: t.Unix(), Karte: v}
+		}
+	}
+	m.Repaired = nil
 	return m
 }
 

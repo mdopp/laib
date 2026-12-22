@@ -937,6 +937,8 @@ posts every ten minutes (converge's spent budget; that path had no memory).
   key is severity, probe, service and what is broken, without counts, log
   quotes or a health error's wording. It holds since when, when it was last
   said, what was restarted, when it was handed over, what came of its card.
+  What came of a finding before the cases is taken over once, so a card the
+  owner refused is not filed again.
 - **Nothing is repeated while nothing changed.** A red is worked again when a
   part of it is new, an apply went in, it was gone for six hours, or a day
   passed. A restart that did not last is not made again for that cause, by

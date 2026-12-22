@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -243,4 +245,21 @@ func TestADriftWhileAnApplyRunsIsNoCard(t *testing.T) {
 		a.blick(drift("c"))
 	}
 	a.want("a drift that stays", 0, 1, 0)
+}
+
+// A card stays filed over an outage longer than six hours, and over the
+// change to the cases: the owner is not asked twice.
+func TestAFiledCardOutlastsAnOutageAndTheChangeToCases(t *testing.T) {
+	const card = `{"severity":"gelb","probe":"restore-test","service":"","detail":"seit 35 Tagen kein Test","repair":["backup","check"]}`
+	a := neuesAbspiel(t)
+	a.blick(card)
+	a.want("filed", 0, 1, 0)
+	a.clock = a.clock.Add(12 * time.Hour)
+	a.blick(card)
+	a.want("after an outage", 0, 1, 0)
+
+	b := neuesAbspiel(t)
+	os.WriteFile(filepath.Join(b.r.Op.Home, "findings.json"), []byte(`{"seen":{"routineblick":[]},"repaired":{"gelb restore-test  seit # Tagen kein Test":"proposed"}}`), 0o644)
+	b.blick(card)
+	b.want("filed before the cases", 0, 0, 0)
 }

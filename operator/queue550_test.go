@@ -46,6 +46,9 @@ func TestALookThatFindsNothingNewWritesNoNote(t *testing.T) {
 		t.Fatalf("a finding back within its case is no news: %+v", s)
 	}
 	clock = clock.Add(7 * time.Hour)
+	replies["laib_diag"] = "[]"
+	run()
+	replies["laib_diag"] = "[" + restoreTest + "]"
 	if s := run(); s.Outcome == "unchanged" || len(*asked) == before {
 		t.Fatalf("a finding back after six quiet hours is news: %+v", s)
 	}

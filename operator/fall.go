@@ -91,9 +91,8 @@ func (m *memory) fall(id string) *fall {
 	return nil
 }
 
-// sehen notes the causes seen now and closes the cases quiet for ruhe.
+// sehen notes the causes seen now.
 func (m *memory) sehen(ids []string, now time.Time) {
-	maps.DeleteFunc(m.Faelle, func(_ string, c *fall) bool { return now.Sub(time.Unix(c.Zuletzt, 0)) >= ruhe })
 	for _, id := range ids {
 		c := m.fall(id)
 		if c == nil {
