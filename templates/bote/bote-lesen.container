@@ -1,0 +1,31 @@
+[Unit]
+Description=Bote: lesen — a second Hermes that only reads, for Homes' Sprechen away from home (homes ADR 0009)
+
+[Container]
+# the stock Hermes image with a home of its own (pre-start renders it whole, before the first start): no channel, no
+# plugin, and only the tools that read. Nothing in it can switch the house, whatever the model says
+Image=${HERMES_IMAGE}
+Pod=bote.pod
+# Hermes itself, not the image's init, which starts with root's rights to change users: as bote-notify, container
+# root is the box's unprivileged user, whose files pre-start writes, and it holds no capability
+Entrypoint=/opt/hermes/.venv/bin/python
+Exec=-m hermes_cli.main gateway run
+WorkingDir=/opt/hermes
+DropCapability=all
+NoNewPrivileges=true
+PidsLimit=256
+Environment=HERMES_ALLOW_ROOT_GATEWAY=1
+Environment=HERMES_DOCKER_EXEC_AS_ROOT=1
+Environment=HOME=/opt/data
+Volume=${DATA_DIR}/bote/lesen:/opt/data:z
+Environment=HERMES_HOME=/opt/data
+# as bote-hermes: a newly minted token is a change of this unit, and the apply that minted it restarts it
+Environment=HA_TOKEN=${HA_TOKEN}
+Environment=HERMES_KANBAN_DISPATCH_IN_GATEWAY=false
+AutoUpdate=registry
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

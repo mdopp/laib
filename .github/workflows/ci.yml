@@ -84,6 +84,12 @@ jobs:
           # the image the Bote pins: its Hermes with the MCP client, as the Werkstatt's (--extra mcp) now has it
           docker run --rm --user "$(id -u)" --entrypoint /opt/hermes/.venv/bin/python -e HOME=/tmp -e HERMES_SRC=/opt/hermes -e BOTE_HERMES_PFLICHT=1 -e PYTHONDONTWRITEBYTECODE=1 \
             -v "$PWD:/r:ro" -w /r "$(sed -n 's/^HERMES_IMAGE: *//p' templates/bote/values.example.yml)" -m unittest -v -k HermesAlsBote werkstatt/tests/test_modelltest_haushalt.py
+      - name: bote-lesen against Hermes itself (homes ADR 0009) — a model that calls every switch, a house nothing but a read reaches
+        run: |
+          # as bote-lesen.container holds it: root without a capability, no new privileges, 256 processes
+          docker run --rm --user 0:0 --cap-drop=all --security-opt no-new-privileges --pids-limit 256 --entrypoint /opt/hermes/.venv/bin/python \
+            -e HOME=/tmp -e HERMES_SRC=/opt/hermes -e BOTE_HERMES_PFLICHT=1 -e PYTHONDONTWRITEBYTECODE=1 \
+            -v "$PWD:/r:ro" -w /r "$(sed -n 's/^HERMES_IMAGE: *//p' templates/bote/values.example.yml)" -m unittest -v templates/bote/tests/test_lesen.py
       - name: the Auftragsbrett's door for Homes against Hermes itself (ADR 0038 §4) — nine routes, the board haus, a card's round trip
         run: |
           # bote-brett's own entrypoint in the image the Bote pins: every other route of Hermes' Kanban API refused, another board refused

@@ -378,6 +378,25 @@ list as every platform) plus the MCP servers. Hermes logs a warning at
 start that the API server is network-accessible. That is expected here:
 the port is off the LAN and needs the key.
 
+### Away from home: `bote-lesen`, a Hermes that only reads (homes ADR 0009)
+
+Away from home a phone's token switches nothing in the house, and the Bote
+switches when asked to. So the app's Sprechen asks a second Hermes there,
+`bote-lesen` in the same pod: the stock image with a home of its own
+(`bote/lesen`, rendered whole by `pre-start`), its API server on 8648 with a key
+of its own (`BOTE_LESEN_KEY`, lent to Homes as `HOMES_BOTE_LESEN_KEY`; the Bote's
+key opens nothing there). It holds because of what it does not have, whatever
+the model says: no channel, no plugin (laib-directory hands a sentence to
+Home Assistant, which acts on it), no Automat, no laib, none of Hermes' own
+tools; of Home Assistant `GetLiveContext` alone, of the Haushalt the reading
+tools, and Frage. `tests/test_lesen.py` runs both Hermes against a model that
+calls every switch: the Bote switches, `bote-lesen` reaches the house with a
+read at most. The config is `pre-start`'s, not `post-deploy`'s: without one
+Hermes would start with its defaults, a terminal among them.
+
+It costs a second Hermes process; it shares the household's model, so a
+question from away waits its turn like any other.
+
 ## A Box-Aufgabe with the Bote (#878)
 
 A Box-Aufgabe whose `weg` is `gespraech` (docs/INTERFACE.md, "Box-Aufgaben
