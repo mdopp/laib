@@ -1375,9 +1375,16 @@ below).
   never through Caddy: a request with Caddy's headers is 403), only with
   `RUNDGANG_HOMES_TOKEN`.
 - **What it writes to Homes:** a tap's switch, `{geraet, person}`, the
-  person being the Rundgang's `Remote-User`; Homes applies the family pages'
-  rule (a lamp, a switch, a blind, a player; never a lock, a garage, a door
-  or a gate) and notes who switched in Laib's journal, as for any page.
+  person being the Rundgang's `Remote-User`, and since 2026-12-22 (homes#541,
+  the one map) `{geraet, person, tun, wert}`: a lamp's brightness or one of
+  Homes' colour chips, a blind's open, close, stop or position, a robot's
+  start, pause, return or „Hier saugen“ in one HA area. Homes applies the
+  family pages' rule and only what its own page offers for that device
+  (never a lock, never opening a garage, a door or a gate) and notes who
+  switched in Laib's journal, as for any page. What it reads gains, per
+  device, how a tap acts, its brightness, colour chips, position, a
+  sensor's worded value and a robot's battery; per room, which robots can
+  clean it. Nothing of a person's.
 - **Who reaches it:** the family, signed in, at home; the page reaches Homes
   only through the Rundgang's server, which builds each path itself. Only
   an admin (`Remote-Groups` with `admins`) saves a place by hand
