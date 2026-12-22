@@ -482,11 +482,11 @@ Wenn ein Admin in Homes jemanden einlädt,
 Dann bekommt Homes den Einladungslink zurück, auch ohne Mail.
 Und einen Admin einladen darf nur ein Mensch.
 
-### L-80 Im Netzlaufwerk im Browser sieht jede Person nur ihren Ordner und die gemeinsamen
-Wenn eine Person aus der Familie das Netzlaufwerk im Browser (files) öffnet, auch zum ersten Mal,
-Dann sieht sie die gemeinsamen Ordner des Hauses, ihren eigenen Ordner unter personen und ihre Fotos unter photos, aber keinen Ordner einer anderen Person.
-Und die Admins sehen alles; wird eine Person neu in die Familie aufgenommen, ist ihr Ordner nach wenigen Minuten da.
-Und hält diese Regel für ein Konto nicht, meldet laib diag es, ohne den Namen.
+### L-80 Das Netzlaufwerk im Browser gibt es nicht mehr
+Wenn die Box das Update des Netzlaufwerks bekommt,
+Dann ist die Seite „files“ weg, und das Programm dahinter läuft nicht mehr.
+Und alle Dateien bleiben, wo sie sind: am Computer über das Netzlaufwerk, am Handy in der Homes-App unter „Zuhause“.
+Und schon vor dem Update lässt die Seite niemanden mehr hinein.
 
 ### L-212 Die Box sagt, wer das Netzlaufwerk noch auf dem alten Weg öffnet
 Wenn ein Gerät das Netzlaufwerk über das gemeinsame Konto öffnet oder nur unverschlüsselt verbinden kann,

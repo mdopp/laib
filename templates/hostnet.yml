@@ -21,8 +21,6 @@ druck/druck.container:
   labelling off: "a container_t process may not open the USB node (#417), and the scripts above lie in laib's config folder"
 esphome/esphome.container:
   host network: "the dashboard finds the ESP devices by mDNS and pings them, and OTA reaches them in the LAN"
-file-share/file-share-filebrowser.container:
-  labelling off: "the shared file-share tree: never relabelled (:z walks it on every start and fails on an entry core does not own, #230); labelling off for this container"
 file-share/file-share-samba-members.container:
   host network: "LLDAP listens on the host's loopback only"
 file-share/file-share-samba.container:

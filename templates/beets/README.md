@@ -15,8 +15,7 @@ hand.
 ## Musik-Eingang
 
 **Für die Familie:** Neue Musik kommt in den Ordner `musik-eingang` auf der
-Freigabe (`\\<box>\data\musik-eingang`, in File Browser unter `data`, oder
-über die Homes-App). Hinein darf ein einzelnes Lied (mp3, flac, m4a/aac,
+Freigabe (`\\<box>\Gemeinsam\musik-eingang`, oder über die Homes-App). Hinein darf ein einzelnes Lied (mp3, flac, m4a/aac,
 ogg/opus, wav), ein ganzer Album-Ordner, auch mit Unterordnern wie `CD1`
 und `CD2`, oder eine ZIP-Datei. Etwa eine Minute, nachdem das Kopieren
 fertig ist, holt beets die Musik ab, ergänzt die Angaben (Interpret, Album,

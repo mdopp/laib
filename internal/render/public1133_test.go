@@ -17,8 +17,8 @@ import (
 	"github.com/mdopp/laib/internal/state"
 )
 
-// laib#1133, owner decision J: files.<domain> is only at home, its share
-// links are for everyone. The golden case perperson gives leser (an internal
+// laib#1133, owner decision J: a name that is only at home, its share
+// links for everyone. The golden case perperson gives leser (an internal
 // route) publicPaths: /share/ and /api/public/.
 
 func publicSite1133(t *testing.T) string {

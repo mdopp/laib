@@ -11,7 +11,7 @@ through Homes' library, findable in Homes and by the Bote (haus#13):
 | E-mail to a person's own address `<login>+doc@<domain>` | Paperless fetches it itself | as above | the person's |
 | The Bote, a photo or PDF with "ablegen" or "archivieren" | `paperless-consume/Bote/von-<login>/` (a stranger: `Bote/<chat name>/`) | the words besides "ablegen", else sender and time; tags Bote, von-<login>, Eingang | the person's (Dokumente hands it over) |
 | Homes, "Dokument ablegen" (page and app) | `paperless-consume/von-<login>/` | the file's name; von-<login>, Eingang | the person's (Dokumente hands it over) |
-| The scanner, the PC: File Browser or the network drive | `paperless-consume/`, any subfolder | the file's name; each folder on the way is a tag; Eingang | Dokumente's, until its sorting decides |
+| The scanner, the PC: the network drive | `paperless-consume/`, any subfolder | the file's name; each folder on the way is a tag; Eingang | Dokumente's, until its sorting decides |
 
 ## Logins and groups (#231)
 
@@ -77,14 +77,10 @@ still in the Eingang a day after it came is a yellow finding in diag.
 ## The consume folder from a PC
 
 `paperless-consume` is a folder of the file share's data tree
-(`${DATA_DIR}/file-share/data/paperless-consume`, the value `CONSUME`), and
-both of the share's doors show that whole tree:
-
-- **File Browser**, `https://files.<domain>` with the family login: the
-  folder `paperless-consume` at the top. Drag files in.
-- **Network drive** (Samba, LAN only; each person's password on Homes'
-  Netzlaufwerk page): `\\<box>\data\paperless-consume` on Windows,
-  `smb://<box>/data/paperless-consume` on a Mac or phone.
+(`${DATA_DIR}/file-share/data/paperless-consume`, the value `CONSUME`).
+The network drive shows it (Samba, LAN only; each person's password on
+Homes' Netzlaufwerk page): `\\<box>\Gemeinsam\paperless-consume` on
+Windows, `smb://<box>/Gemeinsam/paperless-consume` on a Mac or phone.
 
 A file dropped there is filed within a minute and then removed from the
 folder; a file that stays was refused (Paperless' log says why, often a

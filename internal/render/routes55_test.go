@@ -8,14 +8,13 @@ import (
 )
 
 // #55 (1): apps with their own login or OIDC cannot pass Authelia's
-// forward-auth — Jellyfin's clients, the Paperless apps, File Browser.
+// forward-auth — Jellyfin's clients, the Paperless apps.
 // Their routes are auth: none; the browser-only admin surfaces stay
 // behind Authelia. The policy is written down in templates/README.md.
 func TestFamilyAppsRouteWithTheirOwnLogin(t *testing.T) {
 	for _, tc := range []struct{ tpl, host, want string }{
 		{"media", "media", "auth: none"},
-		{"paperless", "paperless", "auth: none"},    // OIDC via Authelia, the apps keep their tokens (#231)
-		{"file-share", "files", "auth: one_factor"}, // back behind Authelia, File Browser in proxy auth (#231)
+		{"paperless", "paperless", "auth: none"}, // OIDC via Authelia, the apps keep their tokens (#231)
 		{"file-share", "sync", "auth: one_factor"},
 	} {
 		b, _ := os.ReadFile(filepath.Join("..", "..", "templates", tc.tpl, "laib.yml"))
