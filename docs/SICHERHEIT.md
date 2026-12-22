@@ -83,7 +83,7 @@ Aus `internal/state` (die `policy.yml`, die `laib init` schreibt, und die Hände
 | `resident` | read | `status` | — | — | policy.yml |
 | `werkstatt` | read | `session` | — | — | policy.yml |
 | `arbeiter` | propose | `status`, `diag`, `auslastung`, `befunde`, `plan`, `inspect`, `read`, `look`, `logs`, `journal`, `context`, `state`, `planned`, `backups`, `net`, `inbox`, `template`, `version`, `updates`, `skill`, `propose`, `repair` | — | — | fest im Code |
-| `haushalt` | propose | `propose`, `aufgabe`, `inbox` | `zuhause`, `people.*.signal`, `services/homes/values.yml:MODULE_AUS` | — | fest im Code |
+| `haushalt` | propose | `propose`, `aufgabe`, `inbox` | `zuhause`, `people.*.signal`, `services/homes/values.yml:MODULE_AUS`, `services/*/values.yml:SCANNER` | — | fest im Code |
 | `lease` | apply | `status`, `pause`, `resume`, `note` | — | — | fest im Code |
 
 Was die Box selbst anwendet (`autonomy:`, `auto`) und was ein Mensch freigibt (`proposal`); was die Inhaltsprüfung markiert (ein Skript auf der Box, eine öffentliche Adresse, `policy.yml`, ein Token, ein Host-Ordner), wartet immer auf einen Menschen:
@@ -362,7 +362,7 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 13, `kalender` 1, `scan` 7.
 | Fall | Was die Grenzen bewirken |
 |---|---|
 | ein Baustein hat eine Sicherheitslücke | er sieht nur seine eigenen Daten und Ordner; kein Host, keine fremden Schlüssel, kein Tresor |
-| eine fremde Nachricht lenkt den Boten | seine Hand reicht nur ihre Liste (Status, Befunde, Inbox, Journal, Notiz, Eskalation, Vorschlag, Wunsch, Box-Aufgabe, Signal-Nummer, Scan); kein Blick in Dienste, keine Logs, keine Sicherung, kein Holen der Register; freigeben nie (#1365). Auf einer Box von vorher wird die Hand erst mit der Freigabe des Vorschlags „nur noch (…)“ so eng |
+| eine fremde Nachricht lenkt den Boten | seine Hand reicht nur ihre Liste (Status, Befunde, Inbox, Journal, Notiz, Eskalation, Vorschlag, Wunsch, Box-Aufgabe, Signal-Nummer, Scan); kein Blick in Dienste, keine Logs, keine Sicherung, kein Holen der Register; freigeben nie (#1365). Von einem Vorschlag spielt sich nur ein, was die Vorlage ausdrücklich frei lässt (`free:` in laib.yml, etwa eine Sprache) und reiner Text ist; jede andere Einstellung ist eine Karte. Auf einer Box von vorher wird die Hand erst mit der Freigabe des Vorschlags „nur noch (…)“ so eng |
 | Homes wird übernommen | der Angreifer hat Homes' Dienstkonten (meist lesend) und Homes' Hand (vorschlagen, nicht freigeben); keine Tresore, kein Host (nach |
 | ein Archiv-Programm hat einen Fehler | nur seine Bereiche, nur solange die Person den Tresor offen hat; Nachrichten bleiben für den Stammbaum unerreichbar |
 | eine Registry oder ein Changelog ist manipuliert | der Updater liefert höchstens falsche Angaben; der Kern fragt nie selbst im Netz und prüft Prüfsumme und Signatur vor dem Vorschlag und noch einmal vor dem Einspielen selbst (#1233) |

@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"gopkg.in/yaml.v3"
 )
@@ -114,6 +115,8 @@ func loadService(dir string) (*Service, error) {
 				switch {
 				case v.Kind != yaml.ScalarNode || tagged && v.Tag != "!secret" || v.Tag == "!secret" && strings.TrimSpace(v.Value) == "":
 					bad = append(bad, fmt.Errorf("services/%s/values.yml:%d: %s is neither text nor `!secret NAME`", svc.Name, v.Line, k.Value))
+				case strings.ContainsFunc(k.Value+v.Value, unicode.IsControl): // it would end its line in a unit or a hook's env file
+					bad = append(bad, fmt.Errorf("services/%s/values.yml:%d: %q is not one line of text", svc.Name, v.Line, k.Value))
 				case v.Tag == "!secret":
 					svc.Values[k.Value] = Value{Secret: v.Value}
 				default:

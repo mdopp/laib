@@ -2,6 +2,7 @@ name: bote
 title: Bote
 beschreibung: Der Assistent in Signal und Co.
 template: {registry: builtin, name: bote, version: 1}
+free: [COMPACT_TOKENS, SESSION_RESET_HOUR, SESSION_IDLE_HOURS]
 provides: [bote]
 # The Bote (ADR 0016): Hermes as stock on Signal, Matrix, Telegram and/or
 # Discord (#184, #421: each optional, at least one), the Laib MCP as the hand `bote`, the

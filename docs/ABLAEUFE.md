@@ -950,3 +950,8 @@ Wenn ein Admin dem Boten auf Signal etwas wünscht, das der Bote als Wunsch weit
 Dann wird daraus keine Box-Aufgabe für die Admins, die wieder bei ihm landet, sondern eine Karte auf dem Auftragsbrett in Besprechung, und der Bote sagt ihm das in einem Satz mit dem Link.
 Und ruft der Bote den Wunsch noch einmal auf, in derselben Antwort oder mit denselben Worten, bleibt es bei der einen Karte.
 Und lehnt Laib dreimal hintereinander denselben Aufruf ab (etwa einen Neustart als Vorschlag), versucht der Bote ihn in diesem Gespräch nicht noch einmal, auch nicht nach „weiter“, und sagt, was nicht geht und wer es kann.
+
+### L-201 Ein Helfer der Box stellt nur Kleinigkeiten ohne dich um
+Wenn ein Agent eine Einstellung eines Dienstes ändern will,
+Dann gilt sie ohne dich nur, wenn die Vorlage sie frei lässt (etwa die Sprache der Spracherkennung) und der neue Wert einfacher Text ist; geht danach etwas schief, nimmt die Box sie zurück.
+Und jede andere, etwa eine Adresse, ein Schlüssel oder wer sich melden darf, kommt als Karte zu dir und bleibt bis zu deinem Ja, wie sie ist.

@@ -173,7 +173,7 @@ func Propose(ctx context.Context, env *cli.Env, args []string) int {
 	defer cleanup()
 	words, facts, rotateErr := rotating(st, rotate, weg, usePatch, &edit, &anchor, words)
 	withSkill, skillErr := boxSkill(env, st, box, edit) // the paths a caller may name are its own; a skill's binding is the card's
-	if err := errors.Join(MayPaths(st, env.Actor, edit.At), checkWaits(st, waits), skillErr, rotateErr); err != nil {
+	if err := errors.Join(MayPaths(st, env.Actor, edit), checkWaits(st, waits), skillErr, rotateErr); err != nil {
 		return cli.Refused(env, err.Error())
 	}
 	edit = withSkill
@@ -270,7 +270,7 @@ func JudgeFor(st *state.State, actor string) proposal.Judge {
 				return proposal.Verdict{}, err
 			}
 		}
-		return proposal.Verdict{Human: r.Human, Mints: r.Mints, Added: r.Added, Removed: r.Removed, Facts: r.Facts, Ask: r.Ask, Snap: r.Snapshot, Changes: r.Changes, Lines: r.Lines}, nil
+		return proposal.Verdict{Human: r.Human, Mints: r.Mints, Added: r.Added, Removed: r.Removed, Facts: r.Facts, Ask: r.Ask, Snap: r.Snapshot, Changes: r.Changes, Lines: r.Lines, Settings: r.Settings}, nil
 	}
 }
 
@@ -786,8 +786,13 @@ func isValueArg(a string) bool {
 
 // MayPaths refuses the first path policy.yml does not let the actor's hand
 // propose a value at (#598), before anything is written.
-func MayPaths(st *state.State, actor string, at map[string]*yaml.Node) error {
-	for _, p := range slices.Sorted(maps.Keys(at)) {
+func MayPaths(st *state.State, actor string, e proposal.Edit) error {
+	paths := slices.Collect(maps.Keys(e.At))
+	if len(st.Policy.Hands[proposal.Hand(actor)].Paths) > 0 { // a hand with paths is held to them by --set too
+		paths = slices.AppendSeq(paths, maps.Keys(e.Set))
+	}
+	slices.Sort(paths)
+	for _, p := range paths {
 		if !policy.MayPath(st.Policy, proposal.Hand(actor), p) {
 			return fmt.Errorf("%s darf keinen Wert für %s vorschlagen: policy.yml gibt der Hand diesen Pfad nicht (paths)", proposal.Hand(actor), p)
 		}

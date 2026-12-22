@@ -2,6 +2,7 @@ name: druck
 title: Drucken
 beschreibung: Jeder Drucker für jedes Gerät, ohne App
 template: {registry: builtin, name: druck, version: 1}
+free: [DRUCK_VERGESSEN_TAGE]
 provides: [print]
 upstream: [https://github.com/OpenPrinting/cups, https://github.com/OpenPrinting/cups-filters, https://github.com/OpenPrinting/libcupsfilters]   # where the Operator's web search looks first (#544)
 # The household's print server (owner 2026-11-14): CUPS finds every printer announced in the home

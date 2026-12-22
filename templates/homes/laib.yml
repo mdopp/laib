@@ -2,6 +2,7 @@ name: homes
 title: Homes
 beschreibung: Seiten und App der Familie
 template: {registry: builtin, name: homes, version: 1}
+free: [STT_LANGUAGE, COVER_INVERTED, MODULE_AUS]
 provides: [homes]
 # Homes (ADR 0014, ADR 0031, mdopp/homes): the family's pages and the companion API
 # the Android widgets speak. Loopback only; Caddy fronts it. /napi/ bypasses

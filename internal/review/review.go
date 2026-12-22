@@ -48,6 +48,9 @@ type Result struct {
 	// Lines: the single lines Human tells grouped by file (#661), for the
 	// card's technical details
 	Lines []string
+	// Settings: values changed that the template does not leave free; a
+	// person's call unless they came with a template update
+	Settings []string
 
 	domain   string      // the box's domain, for the facts
 	unjudged [][2]string // file, line: a line of a unit or script Laib cannot judge
@@ -318,15 +321,16 @@ func dirs(base, changed string) Result {
 			bc = b.Contract
 		}
 		r.contract(name, bc, a.Contract, existed, mints)
+		r.values(name, ast, b, a, existed)
+		touched := existed && !maps.Equal(b.Values, a.Values)
 		if existed {
 			r.foreignData(name, bc.Data, a.Contract.Data, ast)
-		}
-		r.values(name, ast, b, a, existed)
-		if existed {
-			r.Changes = append(r.Changes, valueChanges(name, b.Values, a.Values)...)
+			changes := valueChanges(name, b.Values, a.Values)
+			r.Changes = append(r.Changes, changes...)
+			r.settings(bc, a, b, changes)
 			r.entries(name, a.Contract)
 		}
-		if existed && !maps.Equal(b.Values, a.Values) && slices.ContainsFunc(a.Contract.Data, func(d state.DataPath) bool { return d.Quiesce }) {
+		if touched && slices.ContainsFunc(a.Contract.Data, func(d state.DataPath) bool { return d.Quiesce }) {
 			r.data(name, "ändert die Werte (ein Image, eine Einstellung) von "+name+", einem Dienst mit Datenbank")
 		}
 	}
@@ -474,6 +478,23 @@ func valueChanges(svc string, b, a map[string]state.Value) []proposal.Change {
 		}
 	}
 	return out
+}
+
+// settings: a value the template does not leave free, or not in plain
+// text, is a person's call; what a new image is, the units say. A free one
+// is judged here, so the units are compared as if it had not changed.
+func (r *Result) settings(c state.Contract, a, b *state.Service, changes []proposal.Change) {
+	for _, v := range changes {
+		switch {
+		case slices.Contains(c.Free, v.Key) && a.Values[v.Key].Secret == "" && state.Plain.MatchString(v.New):
+			a.Values[v.Key] = b.Values[v.Key]
+		case !strings.HasSuffix(v.Key, "IMAGE"):
+			r.Settings = append(r.Settings, fmt.Sprintf("ändert die Einstellung %s von %s", v.Key, v.Service))
+		}
+	}
+	if !slices.Equal(c.Free, a.Contract.Free) {
+		r.Human = append(r.Human, "ändert, welche Einstellungen von "+a.Name+" ohne dich gehen")
+	}
 }
 
 // entries: an entry of the box's that changed (ADR 0041) is a person's
@@ -792,8 +813,8 @@ var harmless = map[string]map[string]bool{
 	"Unit":    set("Description", "After", "Before", "Wants", "Requires", "Requisite", "BindsTo", "PartOf", "Documentation", "StartLimitIntervalSec", "StartLimitBurst", "ConditionPathExists"),
 	"Install": set("WantedBy", "RequiredBy", "Also", "Alias"),
 	"Service": set("Restart", "RestartSec", "TimeoutStartSec", "TimeoutStopSec", "TimeoutSec", "KillMode", "KillSignal", "StandardOutput", "StandardError", "SyslogIdentifier", "Type", "Delegate", "OOMScoreAdjust"),
-	"Container": set("Environment", "Label", "Annotation", "Exec", "Entrypoint", "AutoUpdate", "Notify", "Timezone", "WorkingDir", "HealthCmd", "HealthInterval", "HealthRetries", "HealthStartPeriod", "HealthTimeout", "HealthOnFailure", "HealthStartupCmd", "HealthStartupInterval", "HealthStartupRetries", "HealthStartupSuccess", "HealthStartupTimeout", "HealthLogDestination", "HealthMaxLogCount", "HealthMaxLogSize",
-		"Pull", "LogDriver", "LogOpt", "StopTimeout", "StopSignal", "Tmpfs", "ContainerName", "HostName", "IP", "IP6", "DNS", "DNSOption", "DNSSearch", "Retry", "RetryTime", "ReloadCmd", "ReloadSignal", "RunInit", "ShmSize", "PidsLimit", "Pod", "Secret", "Memory", "ExposeHostPort"),
+	"Container": set("Environment", "Label", "AutoUpdate", "Notify", "Timezone", "WorkingDir", "HealthInterval", "HealthRetries", "HealthStartPeriod", "HealthTimeout", "HealthOnFailure", "HealthStartupInterval", "HealthStartupRetries", "HealthStartupSuccess", "HealthStartupTimeout", "HealthMaxLogCount", "HealthMaxLogSize",
+		"Pull", "StopTimeout", "StopSignal", "Tmpfs", "ContainerName", "HostName", "IP", "IP6", "DNS", "DNSOption", "DNSSearch", "Retry", "RetryTime", "ReloadSignal", "RunInit", "ShmSize", "PidsLimit", "Pod", "Memory", "ExposeHostPort"),
 	"Pod":     set("PodName", "Label", "DNS", "DNSOption", "DNSSearch", "AddHost", "HostName", "IP", "IP6", "ShmSize", "ServiceName"),
 	"Volume":  set("Label", "VolumeName", "User", "Group", "Copy", "Type"),
 	"Network": set("Label", "NetworkName", "Subnet", "Gateway", "IPRange", "Internal", "IPv6", "DisableDNS", "DNS"),
@@ -808,6 +829,15 @@ func set(keys ...string) map[string]bool {
 }
 
 var commandKeys = set("ExecStart", "ExecStartPre", "ExecStartPost", "ExecStop", "ExecStopPost", "ExecReload", "ExecCondition")
+
+// commandInside: what runs in the container; a running service's changes by a person's yes.
+var commandInside = set("Exec", "Entrypoint", "HealthCmd", "HealthStartupCmd", "ReloadCmd")
+
+// ownMatter: a secret of the service's own, or what a new service runs (its card names its image).
+func ownMatter(svc string, e entry, running bool) bool {
+	return e.Key == "Secret" && strings.HasPrefix(e.Value, "laib."+svc+".") || commandInside[e.Key] && !running
+}
+
 var privilegeKeys = set("PodmanArgs", "GlobalArgs", "AddCapability", "AddDevice", "SecurityLabelDisable", "SecurityLabelType", "SecurityLabelLevel", "SecurityLabelFileType", "SeccompProfile", "UserNS", "Sysctl", "Mask", "Unmask", "Ulimit", "CgroupsMode", "User", "Group", "GIDMap", "UIDMap", "SubGIDMap", "SubUIDMap", "Rootfs", "EnvironmentHost", "EnvironmentFile", "ContainersConfModule", "Module", "Driver", "Device", "Options", "Yaml", "KubeDownForce")
 
 // units judges the entries added to and removed from one rendered unit.
@@ -873,7 +903,7 @@ func (r *Result) units(svc, key string, st *state.State, added, removed []entry,
 			}
 		case privilegeKeys[e.Key]:
 			say("gibt %s Sonderrechte (%s=%s in %s)", svc, e.Key, e.Value, unit)
-		case restrictive[e.Key]:
+		case restrictive[e.Key], ownMatter(svc, e, existedService):
 			// a restriction added: fine
 		case harmless[e.Section][e.Key]:
 			// fine

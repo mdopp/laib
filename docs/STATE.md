@@ -236,7 +236,7 @@ envelope:                       # the class-2 envelope (docs/DESIGN.md "The enve
   budget: 8                     # mutating actions per service per hour, all hands together; a refused one does not count
 autonomy:                       # the repair dial (docs/DESIGN.md "Repair")
   converge: on                  # ten-minute loop: re-apply drift, restart inactive units, budget 3/h
-  values: auto                  # auto | proposal; auto = laib applies and rolls back on red
+  values: auto                  # auto | proposal; auto = laib applies a value the template leaves free: and rolls back on red
   template-update: auto
   patch: auto
   new-service: proposal         # adds surface: a human decides
@@ -255,7 +255,8 @@ the subtree under it; `services/*/values.yml:KEY` names a values.yml key.
 Only a hand with a verb list is held to its paths; a hand without one and
 a ceiling of at least `propose` (claude, pi, the Bote) may propose a value
 at any path. A path grant is a policy.yml change, so the owner decides it,
-like a verb grant; what the proposal changes is still reviewed and
+like a verb grant; `--set` is held to the same paths for a hand that has
+any. What the proposal changes is still reviewed and
 classed as any other (a box.yml change waits for a human).
 
 `skillHands` (ADR 0039 §3) binds each skill to the hand it runs under, the
@@ -446,6 +447,7 @@ updates:                               # optional (ADR 0037 §9): how a new imag
   auto: patch                           # only a patch step (2026.12.1) applies itself; 2026.12.0 is a card
   extensions: INSTALL                   # the value that installs the service's extensions, "<update>=<version>,…"
 soak: 3                                # days a third party's new digest waits before it may apply itself (ADR 0037)
+free: [LANGUAGE, MODULE_OFF]            # optional: the values the dial may apply without a person, while the new one is plain text (state.Plain); any other value is a person's card
 entries:                               # optional (ADR 0041): values.yml keys with this prefix hold one JSON object each, an entry the box adds to a list the template ships
   PRESET_:                              # llama's presets: PRESET_QWEN5_27B: '{"alias": "qwen5-27b", …}'
     name: alias                         # the key's rest is this field upper-cased, every other sign _: a name is there once
