@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.94.0](https://github.com/mdopp/laib/compare/v2.93.0...v2.94.0) (2026-12-22)
+
+
+### Features
+
+* **bote:** a person puts their last scan right by answering „Scan fertig“ ([#1676](https://github.com/mdopp/laib/issues/1676)) ([cbd9fae](https://github.com/mdopp/laib/commit/cbd9fae4de78eb6327d6e84e81b96afd006516c8))
+
+
+### Bug Fixes
+
+* **template:** a phone does not carry the Werkstatt share ([#1680](https://github.com/mdopp/laib/issues/1680)) ([6c72b06](https://github.com/mdopp/laib/commit/6c72b06df1be24a540aad178e2cb9824edb3fb05))
+
 ## [2.93.0](https://github.com/mdopp/laib/compare/v2.92.0...v2.93.0) (2026-12-22)
 
 
