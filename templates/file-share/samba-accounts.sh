@@ -175,6 +175,7 @@ request() {
 
 mkdir -p "$D"
 [ "$1" != shares ] || { shares; exit 0; }
+touch "$D/devices"   # Homes offers a phone its account where this is
 [ -p "$D/passwords" ] || { rm -f "$D/passwords" && mkfifo -m 600 "$D/passwords"; }
 reconcile
 echo "samba: accounts in step with $D/members, passwords from $D/passwords"
