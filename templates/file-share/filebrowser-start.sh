@@ -4,13 +4,15 @@
 #
 # Who sees what (owner 2026-11-29: „neue Konten sehen nur ihren Ordner plus
 # den gemeinsamen“). The private part of the share is personen/<login> (each
-# person's own folder) and photos/<login> (Immich's library per person);
+# person's own folder), photos/<login> (Immich's library per person) and a
+# top-level folder named like a login, as Samba holds it (samba-accounts.sh);
 # everything else, photos/shared among it, is the household's. File Browser
 # gives a user one scope and refuses a symlink out of it, so every account
 # keeps the scope / and File Browser's rules hide the private part instead:
-#   global:   deny ^/(personen|photos)/, allow ^/photos/shared(/|$)
-#   a person: allow ^/(personen|photos)/<login>(/|$)
-#   an admin: allow ^/(personen|photos)/   (File Browser's admin and the
+#   global:   deny ^/(personen|photos)/, allow ^/photos/shared(/|$), deny
+#             (?i)^/(\.stversions|<login>|<login>…)(/|$)
+#   a person: allow (?i)^/((personen|photos)/)?<login>(/|$)
+#   an admin: allow what the global rules deny   (File Browser's admin and the
 #             LLDAP admins keep the whole tree)
 # The global deny holds for an account made at its first visit too, before any
 # rule of its own: it sees the household's folders and nobody's private one.
@@ -38,12 +40,13 @@ SHARED='^/photos/shared(/|$)'
 fb() { filebrowser "$@" 2>/dev/null; }
 name() { case $1 in "" | [!a-z0-9]* | *[!a-z0-9._-]*) return 1 ;; esac; [ ${#1} -le 32 ]; }
 listed() { [ -f "$D/$1" ] && grep -qxF -- "$2" "$D/$1"; }
+regex() { echo "$1" | sed 's/\./\\./g'; }
 password() { tr -dc A-Za-z0-9 </dev/urandom | head -c 32; }
 
 # ours <user|"">: our rules of a user (or the global ones), "<index> allow|deny <regex>" each
 ours() {
 	fb rules ls ${1:+--username=$1} | awk -F'\t' '
-		/^\([0-9]+\) (Allow|Disallow) Regex:/ && (index($2, "^/(personen|photos)/") == 1 || index($2, "^/photos/shared") == 1) {
+		/^\([0-9]+\) (Allow|Disallow) Regex:/ && (index($2, "^/(personen|photos)/") == 1 || index($2, "^/photos/shared") == 1 || index($2, "(?i)^/(") == 1) {
 			i = substr($1, 2, index($1, ")") - 2); print i, ($1 ~ /Disallow/ ? "deny" : "allow"), $2 }'
 }
 
@@ -76,8 +79,12 @@ konten() {
 			fb users add "$FILEBROWSER_ADMIN_USER" "$(password)" --perm.admin --lockPassword >/dev/null ||
 			echo "File Browser: no admin $FILEBROWSER_ADMIN_USER" >&2
 	fi
+	# every login there is or was (personen/ keeps the folder of who left)
+	logins=$({ cat "$D/members"; echo "$FILEBROWSER_ADMIN_USER"; ls "$SRV/personen"; } 2>/dev/null | sort -u | while read -r n; do name "$n" && printf '|%s' "$(regex "$n")"; done)
+	named="(?i)^/(\.stversions$logins)(/|\$)"
 	if want "" "deny $OURS
-allow $SHARED"; then echo "* eigen"; else echo "* offen"; fi
+allow $SHARED
+deny $named"; then echo "* eigen"; else echo "* offen"; fi
 	known=$(users)
 	[ -f "$D/members" ] && while read -r n; do
 		name "$n" || continue
@@ -89,9 +96,10 @@ allow $SHARED"; then echo "* eigen"; else echo "* offen"; fi
 		if ! name "$n"; then echo "$n eigen"; continue; fi   # not a login: the global rules alone, no folder
 		mkdir -p "$SRV/personen/$n" || { echo "$n offen"; continue; }
 		if [ "$adm" = true ] || listed admins "$n"; then
-			want "$n" "allow $OURS" && echo "$n admin" || echo "$n offen"
+			want "$n" "allow $OURS
+allow $named" && echo "$n admin" || echo "$n offen"
 		else
-			want "$n" "allow ^/(personen|photos)/$(echo "$n" | sed 's/\./\\./g')(/|\$)" && echo "$n eigen" || echo "$n offen"
+			want "$n" "allow (?i)^/((personen|photos)/)?$(regex "$n")(/|\$)" && echo "$n eigen" || echo "$n offen"
 		fi
 	done
 }

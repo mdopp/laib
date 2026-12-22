@@ -147,7 +147,6 @@ Ports, die ein Gerät zu Hause ohne Caddy erreicht (`ports:` mit `lan: true`); j
 |---|---|---|
 | `audiobookshelf` | 13378 | Audiobookshelf |
 | `druck` | 631 | Drucken |
-| `file-share` | 139 | Netzlaufwerk |
 | `file-share` | 445 | Netzlaufwerk |
 | `file-share` | 22000 | Netzlaufwerk |
 | `immich` | 2283 | Immich |
@@ -362,7 +361,7 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 14, `kalender` 1, `scan` 7.
 
 | Fall | Was die Grenzen bewirken |
 |---|---|
-| ein Baustein hat eine Sicherheitslücke | er sieht nur seine eigenen Daten und Ordner; kein Host, keine fremden Schlüssel, kein Tresor. Das Netzlaufwerk im Browser (File Browser, von seinen Machern eingestellt, mit offenen Lücken) geht nur noch zu Hause, auch geteilte Links; es läuft im eigenen Netz ohne Sonderrechte, kann in die Eingangsordner nichts legen und glaubt nur Caddy, wer angemeldet ist (der Name der Kopfzeile ist ein Geheimnis) |
+| ein Baustein hat eine Sicherheitslücke | er sieht nur seine eigenen Daten und Ordner; kein Host, keine fremden Schlüssel, kein Tresor. Das Netzlaufwerk im Browser (File Browser, von seinen Machern eingestellt, mit offenen Lücken) geht nur noch zu Hause, auch geteilte Links; es läuft im eigenen Netz ohne Sonderrechte, kann in die Eingangsordner nichts legen und glaubt nur Caddy, wer angemeldet ist (der Name der Kopfzeile ist ein Geheimnis). Im Netzlaufwerk selbst (Samba) kommt jede Person nur an ihre Dateien und die gemeinsamen, verschlüsselt, auch ein Admin; das Programm hält dabei den ganzen Ordnerbaum und läuft im Netz der Box; wer es übernimmt, liest die Dateien der Familie |
 | eine fremde Nachricht lenkt den Boten | seine Hand reicht nur ihre Liste (Status, Befunde, Inbox, Journal, Notiz, Eskalation, Vorschlag, Wunsch, Box-Aufgabe, Signal-Nummer, Scan); kein Blick in Dienste, keine Logs, keine Sicherung, kein Holen der Register; freigeben nie (#1365). Von einem Vorschlag spielt sich nur ein, was die Vorlage ausdrücklich frei lässt (`free:` in laib.yml, etwa eine Sprache) und reiner Text ist; jede andere Einstellung ist eine Karte. Auf einer Box von vorher wird die Hand erst mit der Freigabe des Vorschlags „nur noch (…)“ so eng |
 | Homes wird übernommen | der Angreifer hat Homes' Dienstkonten (meist lesend) und Homes' Hand (vorschlagen, nicht freigeben); keine Tresore, kein Host (nach |
 | ein Archiv-Programm hat einen Fehler | nur seine Bereiche, nur solange die Person den Tresor offen hat; Nachrichten bleiben für den Stammbaum unerreichbar |

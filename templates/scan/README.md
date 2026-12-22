@@ -16,10 +16,11 @@ stack at a time, and exactly one closing message per stack.
 
 **A — the inbox folder (default, no device control).** A scanner that scans
 to a network folder writes to `\\<box>\data\scan-eingang` (Samba, the
-file-share). One file is one stack: PDF, a multi-page TIFF, JPG or PNG. It
+file-share; it must speak SMB3 with encryption). One file is one stack: PDF, a multi-page TIFF, JPG or PNG. It
 is taken once its size held still for 15 s and it carries no temporary
 ending (`.part`, `.tmp`, `~`, a leading dot). A subfolder names the person
-the message goes to: `scan-eingang/mama/…`. The file moves into the
+the message goes to: `scan-eingang/mama/…` (not a login: such a folder is
+hidden in the common share). The file moves into the
 stack's archive at once; nothing stays in the inbox. A PDF's own text layer
 is used as it is, and its documents are cut from the original's pages.
 

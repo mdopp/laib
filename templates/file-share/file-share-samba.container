@@ -9,32 +9,30 @@ Environment=TZ=${TZ}
 # the shared account: the fallback for devices that mount with it, as ServiceBay kept its own
 Environment=ACCOUNT_${SHARE_USER}=${SHARE_PW}
 Environment=SHARE_USER=${SHARE_USER}
-# any account in the passdb may mount: the shared one and one per family member (#296).
-# force user: every write is the container's root, the box's core, as File Browser's and
-# Syncthing's are, so one person's file is everyone's to change, and the tree stays core's (#230)
-Environment="SAMBA_VOLUME_CONFIG_data=[data]; path=/data; browseable=yes; read only=no; force user=root; force group=root"
-# the Werkstatt's workspace (#666): the LLDAP admins only (the group samba-accounts.sh keeps),
-# unlisted for everyone else. smbd writes as root and hands each new file to its folder's owner,
-# the Werkstatt's dev: a checkout stays dev's, git and the Werkstatt go on writing
-Environment="SAMBA_VOLUME_CONFIG_werkstatt=[werkstatt]; path=/werkstatt; browseable=yes; read only=no; valid users=@admins; access based share enum=yes; force user=root; force group=root; inherit owner=unix only"
-# samba-seen.sh notes, before the share asks for encryption and the shared account goes, which device still
-# uses that account and which speaks SMB2 only (%% is systemd's %)
-Environment="SAMBA_GLOBAL_STANZA=server min protocol = SMB2; root preexec = /bin/sh /laib/samba-seen.sh %%U %%I %%R"
-# a failed login is one "Auth: … status [NT_STATUS_WRONG_PASSWORD] … remote host […]" line in the journal
-# (Samba's auth_audit at level 2, failures only; level 3 would log every success): the auth template's
-# counter reads it and tells the owner when one device keeps trying (#703). The image runs smbd
-# --foreground, which points its stdout at /dev/null before it opens "log file = /dev/stdout": smbd
-# never logged a line. --debug-stdout keeps stdout, so its log reaches the journal (Exec below)
-Environment="SAMBA_CONF_LOG_LEVEL=1 auth_audit:2"
-# the family's accounts (#296): samba-accounts.sh runs beside smbd under the image's runit;
-# the member list comes from file-share-samba-members, the passwords from Homes, both in samba-accounts/
-Exec=/bin/sh -c "sed -i -e '/--debug-stdout/!s/exec smbd --foreground/& --debug-stdout/' /container/config/runit/samba/run && install -D -m 755 /laib/samba-accounts.sh /container/config/runit/accounts/run && exec runsvdir -P /container/config/runit"
+Environment=NETBIOS_DISABLE=1
+# only what smbd (it becomes the login's user, writes as root, hands a file of the Werkstatt to dev) and
+# avahi (it announces the drive) need
+DropCapability=all
+AddCapability=CHOWN DAC_OVERRIDE FOWNER KILL SETGID SETUID SYS_CHROOT NET_BIND_SERVICE
+NoNewPrivileges=true
+# smb.conf is ours, not the image's (which follows links out of a share and lets guests in). The image runs
+# smbd --foreground, which points its stdout at /dev/null before it opens "log file = /dev/stdout":
+# --debug-stdout keeps it, so the failed logins reach the journal (#703). samba-accounts.sh writes who may
+# open what, once before smbd starts, and then runs beside it under the image's runit (#296)
+Exec=/bin/sh -c "cp /laib/smb.conf /etc/samba/smb.conf && /bin/sh /laib/samba-accounts.sh shares && sed -i -e '/--debug-stdout/!s/exec smbd --foreground/& --debug-stdout/' /container/config/runit/samba/run && install -D -m 755 /laib/samba-accounts.sh /container/config/runit/accounts/run && exec runsvdir -P /container/config/runit"
+Volume=./smb.conf:/laib/smb.conf:ro
 Volume=./samba-accounts.sh:/laib/samba-accounts.sh:ro
 Volume=./samba-seen.sh:/laib/samba-seen.sh:ro
 # the shared file-share tree: never relabelled (:z walks it on every start and
 # fails on an entry core does not own, #230); labelling off for this container
 SecurityLabelDisable=true
+# the common share's tree: the persons' folders are not in it, of the photos only the shared ones.
+# notmpcopyup: podman would else copy the folder it covers into the tmpfs
 Volume=${DATA_DIR}/file-share/data:/data
+Volume=${DATA_DIR}/file-share/data/photos/shared:/data/photos
+Tmpfs=/data/personen:ro,notmpcopyup
+# the whole tree, for the persons' own shares
+Volume=${DATA_DIR}/file-share/data:/tree
 Volume=${DATA_DIR}/werkstatt/workspace:/werkstatt
 Volume=${DATA_DIR}/file-share/samba-private:/var/lib/samba/private:z
 Volume=${DATA_DIR}/file-share/samba-accounts:/samba-accounts

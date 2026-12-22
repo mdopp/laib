@@ -15,11 +15,13 @@ upstream: [https://github.com/syncthing/syncthing, https://docs.syncthing.net/, 
 # (#666): not in File Browser, which writes as core, nor in Syncthing.
 # Syncthing keeps what another device deleted or overwrote for 30 days
 # (haus#174, file-share-versioning): in each folder's .stversions. A delete
-# on the box itself (Samba, File Browser) is not kept by it.
+# on the box itself is not kept by it: Samba has its bin, File Browser none.
 # File Browser shows each person their own folders (personen/<login>, and
 # photos/<login>, Immich's) and the household's, nobody another's; the admins
-# all (owner 2026-11-29, filebrowser-start.sh). Samba still shows everyone the
-# whole tree.
+# all (owner 2026-11-29, filebrowser-start.sh). Samba separates the same way
+# (smb.conf, samba-accounts.sh; owner 2026-12-22), without an exception for the
+# admins: „Meine Dateien“ is the person's alone, „Gemeinsam“ everybody's. What
+# is deleted over Samba waits 30 days in a bin (file-share-papierkorb.py).
 hostNetwork: true
 after: [auth]
 routes:
@@ -54,6 +56,8 @@ data:
   - path: ${DATA_DIR}/file-share/data/personen          # each person's own folder, in File Browser theirs alone (owner 2026-11-29)
   - path: ${DATA_DIR}/file-share/data/documents
   - path: ${DATA_DIR}/file-share/data/photos            # immich reads them (#36)
+  - path: ${DATA_DIR}/file-share/data/photos/shared     # the household's, all the common share has of them
+    backup: false                                       # with photos
   - path: ${DATA_DIR}/file-share/data/paperless-consume # paperless's inbox: transient
     backup: false
   - path: ${DATA_DIR}/file-share/data/musik-eingang     # beets' inbox; here so File Browser's read-only mount has it
@@ -82,6 +86,5 @@ ports:
   - {port: 8384, lan: false}
   - {port: 8088, lan: false}
   # Samba and Syncthing listen in the host network for the LAN (#487)
-  - {port: 139, lan: true}
   - {port: 445, lan: true}
   - {port: 22000, lan: true}

@@ -148,7 +148,7 @@ func TestTheNetworkMapIsWhatAutheliaAndNftablesGet(t *testing.T) {
 			t.Errorf("listen %s: Laib's own port %d is not on the map: %v", listen, st.Box.Laib.Port, listed)
 		}
 		// Samba and Syncthing run in the host network and reach the LAN (#487)
-		for _, port := range []int{139, 445, 22000} {
+		for _, port := range []int{445, 22000} {
 			if listed[port] != "file-share" {
 				t.Errorf("port %d: %q, want file-share on the LAN", port, listed[port])
 			}

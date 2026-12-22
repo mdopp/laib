@@ -121,9 +121,7 @@ printf '%s:1000:XX:NT:[U          ]:LCT-%X:\n' "$u" "$(date +%s)" >> "$FAKE/pass
     "adduser": '#!/bin/bash\necho "adduser $*" >> "$FAKE/argv"; echo "${@: -1}" >> "$FAKE/posix"',
     "deluser": '#!/bin/bash\necho "deluser $*" >> "$FAKE/argv"; grep -vx "$1" "$FAKE/posix" > "$FAKE/x.tmp"; mv "$FAKE/x.tmp" "$FAKE/posix"',
     "id": '#!/bin/bash\ngrep -qx "${@: -1}" "$FAKE/posix"',
-    # busybox: addgroup GROUP makes it, addgroup USER GROUP adds to it, delgroup USER GROUP takes out
-    "addgroup": '#!/bin/bash\necho "addgroup $*" >> "$FAKE/argv"; [ $# = 2 ] || exit 0; grep -qx "$1" "$FAKE/admins" && exit 1; echo "$1" >> "$FAKE/admins"',
-    "delgroup": '#!/bin/bash\necho "delgroup $*" >> "$FAKE/argv"; grep -qx "$1" "$FAKE/admins" || exit 1; grep -vx "$1" "$FAKE/admins" > "$FAKE/g.tmp"; mv "$FAKE/g.tmp" "$FAKE/admins"',
+    "smbcontrol": '#!/bin/bash\necho "smbcontrol $*" >> "$FAKE/argv"',
 }
 
 
@@ -131,15 +129,15 @@ class Accounts(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.fake, self.dir, self.bin = self.root / "fake", self.root / "accounts", self.root / "bin"
-        for d in (self.fake, self.dir, self.bin):
-            d.mkdir()
+        for d in (self.fake, self.dir, self.bin, self.root / "tree/personen"):
+            d.mkdir(parents=True)
         for n, body in FAKES.items():
             (self.bin / n).write_text(body)
             (self.bin / n).chmod(0o755)
         # ServiceBay's passdb on a migrated box: anna and olda, and the shared account
         (self.fake / "passdb").write_text("samba:1000:XX:NT:[U          ]:LCT-6A000000:\nanna:1001:XX:NT:[U          ]:LCT-6A000001:\nolda:1002:XX:NT:[U          ]:LCT-6A000002:\n")
         (self.fake / "posix").write_text("samba\n")      # the entrypoint made the shared one; a restart lost the rest
-        for f in ("argv", "stdin", "admins"):
+        for f in ("argv", "stdin"):
             (self.fake / f).write_text("")
         self.proc = None
 
@@ -168,7 +166,7 @@ class Accounts(unittest.TestCase):
         if admins is not None:
             (self.dir / "admins").write_text(admins)
         env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", FAKE=str(self.fake), ACCOUNTS_DIR=str(self.dir), SHARE_USER="samba", TICK="1",
-                   PASSDB=str(self.fake / "passdb"))
+                   PASSDB=str(self.fake / "passdb"), TREE=str(self.root / "tree"), BOX=str(self.root / "box"))
         self.out = open(self.root / "out", "w+")
         self.proc = subprocess.Popen(["bash", str(ACCOUNTS)], env=env, stdout=self.out, stderr=subprocess.STDOUT, start_new_session=True)
         self.wait(lambda: "in step" in self.output())
@@ -243,32 +241,38 @@ class Accounts(unittest.TestCase):
         time.sleep(1)
         self.assertFalse((self.fake / "late").exists(), "a fake still ran after stop()")
 
-    def group(self):
-        return (self.fake / "admins").read_text().split()
+    def share(self, name):
+        p = self.root / "box" / name
+        return p.read_text() if p.exists() else ""
 
-    def test_only_admins_with_an_account_are_in_the_werkstatt_group(self):
-        # #666: valid users = @admins on the werkstatt share; the shared account never, ben is family only
-        self.start(admins="anna\nsamba\n")
-        self.wait(lambda: "werkstatt share" in self.output(), "the group")
-        self.assertEqual(self.group(), ["anna"])
-        self.assertIn("werkstatt share for: anna", self.output())
+    def test_only_admins_who_are_members_open_the_werkstatt_share(self):
+        # #666: the shared account never, ben is family only
+        self.start(admins="anna\nsamba\nfremd\n")
+        self.assertEqual(self.share("werkstatt"), "available = yes\nvalid users = anna\n")
 
-    def test_no_admin_list_lets_nobody_in(self):
-        self.start()
-        self.wait(lambda: "werkstatt share" in self.output(), "the group")
-        self.assertEqual(self.group(), [])
+    def test_an_empty_list_opens_nothing(self):
+        # "valid users =" with nobody after it would mean everybody
+        self.start(members="", admins="")
+        self.assertEqual((self.share("werkstatt"), self.share("gemeinsam")), ("", ""))
 
-    def test_an_admin_who_leaves_the_list_loses_the_share(self):
+    def test_a_change_closes_the_open_connections_and_nothing_else_does(self):
         self.start(admins="anna\n")
-        self.wait(lambda: self.group() == ["anna"], "anna in the group")
-        (self.dir / "admins").write_text("")
-        self.wait(lambda: self.group() == [], "anna out of the group")
-        self.assertIn("anna:", (self.fake / "passdb").read_text())   # family still: her account stays
-
-    def test_a_new_admin_account_gets_the_share_with_its_password(self):
-        self.start(admins="anna\nben\n")
+        calls = lambda: [l for l in (self.fake / "argv").read_text().splitlines() if l.startswith("smbcontrol")]
+        n = len(calls())
         self.send("set ben " + base64.b64encode(b"pw-ben").decode())
-        self.wait(lambda: "ben" in self.group(), "ben in the group")
+        self.wait(lambda: self.status().get("ben", "0") != "0", "ben's password")
+        time.sleep(2)
+        self.assertEqual(len(calls()), n, "a password or a tick interrupts nobody's copy")
+        (self.dir / "admins").write_text("")
+        self.wait(lambda: "smbcontrol smbd close-share werkstatt" in calls()[n:], "the share closed")
+        self.assertEqual(self.share("werkstatt"), "")
+
+    def test_names_that_could_break_the_rules_are_left_out(self):
+        for n in ("Familie Meier", "x/y".replace("/", "|"), "%U", "olda"):
+            (self.root / "tree/personen" / n).mkdir()
+        self.start(members="anna\n../ben\n[global]\nsamba\n")
+        self.assertIn("valid users = anna samba\nveto files = /personen/.stversions/anna/olda/\n", self.share("gemeinsam"))
+        self.assertEqual(sorted(p.name for p in (self.root / "box").iterdir()), ["gemeinsam", "person-anna"])
 
 
 def running(pgid):

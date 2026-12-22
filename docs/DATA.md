@@ -120,7 +120,7 @@ image's signature itself before it runs one.
 | paperless | per person, OIDC auto-register | only the household's (no owner: what Dokumente's sorting or the person gave the household); a new document is its person's or Dokumente's first (gap 6) | superuser and `dokumente`: all | approval |
 | radicale | per person, LDAP | household books shared; a person's own books no | `homes` service account writes into every person's `privat-*`/`handy-kontakte` | approval |
 | reitti | per person, OIDC auto-register | no | Reitti admin role given to nobody; root: all | approval |
-| file-share | per person (Samba, File Browser) | Samba: yes, one shared tree; File Browser: the household's folders, not another's `personen/<login>` or `photos/<login>` | File Browser's admins: all; root: all | approval |
+| file-share | per person (Samba, File Browser) | the household's folders, not another's `personen/<login>`, `photos/<login>` or top-level folder named like a login | Samba: nobody; File Browser's admins: all; root: all | approval |
 | vaultwarden | per person, SSO | no (vaults are encrypted per person) | admin page: accounts, not contents | approval |
 | archiv | one instance per person | no | root: nothing while the vault is closed (with listed exceptions), everything while open | sealed |
 | homes | per person, forward-auth | by design for the household parts; Paperless as its read-only user `homes` sees it; see flows | root: all of `${DATA_DIR}/homes` | none |
@@ -350,20 +350,37 @@ writes `KALENDER_ABOS`.
   start, anyone else at the first visit; `FILEBROWSER_ADMIN_USER` is its
   admin (templates/file-share/filebrowser-start.sh). Syncthing's GUI is
   for `admins` only.
-- **Separation: in File Browser, not in Samba.** The Samba share `data`
-  is one tree, `read only=no; force user=root` for every member
-  (file-share-samba.container): Notes, documents, photos, music and the
-  Paperless inbox all live there, and every member reaches all of it.
-  Only the `werkstatt` share is limited, to `@admins`. File Browser
-  (owner 2026-11-29: „neue Konten sehen nur ihren Ordner plus den
-  gemeinsamen“) keeps every account's scope at `/` and hides the
-  private part with its rules (filebrowser-start.sh, at each start):
-  globally deny `^/(personen|photos)/`, allow `^/photos/shared`; per
-  person allow `^/(personen|photos)/<login>(/|$)`, so a person sees the
-  household's folders, `photos/shared`, their own `personen/<login>`
-  and their Immich folder `photos/<login>`, nobody else's. File
+- **Separation: per person, in Samba and in File Browser alike** (owner
+  2026-12-22: „Dateien sollen vor anderen Blicken geschützt sein“).
+  Private are `personen/<login>`, `photos/<login>` and a top-level folder
+  named like a login (any case; also of who has left); everything else is
+  the household's: documents, notes, music, films, `photos/shared`, the
+  inboxes.
+  - *Samba* (smb.conf, samba-accounts.sh): „Meine Dateien“, „Meine Fotos“
+    and „Mein bisheriger Ordner“ (that top-level folder) are shares only
+    the person's login opens; nobody else sees them listed. „Gemeinsam“
+    (and `data`, its old name) shows the rest: `personen` and the
+    persons' photos are not mounted under it, and every login's name and
+    `.stversions` are vetoed at any depth, behind links too, so a folder
+    named like a login is hidden even inside a common one. **Admins are
+    no exception.** The shared account opens „Gemeinsam“ alone. SMB3,
+    encrypted and signed, no guest, no NTLMv1.
+  - **Whoever controls the box can read every file**: root, a service that
+    mounts the tree (Syncthing, whose page is the admins'; File Browser,
+    whose admins see all), and the backup with its password. This
+    separation is among the family, it is not a vault; that is the archive.
+  - *Bins:* what is deleted over Samba goes to `Papierkorb` of the same
+    people, the common one or the person's (`personen/<login>/Papierkorb`,
+    for all three shares), for 30 days, less while under 5 % of the disk is
+    free (file-share-papierkorb.py; its ledger holds inode numbers). It
+    does not hold what is overwritten: a program that encrypts files in
+    place leaves only the nightly backup.
+  - *File Browser* keeps every account's scope at `/` and hides the
+    private part with its rules (filebrowser-start.sh, at each start):
+    globally deny `^/(personen|photos)/`, allow `^/photos/shared`, deny
+    the top-level folders of all logins; per person allow their own. File
   Browser's admin and the LLDAP `admins` keep the whole tree (allow
-  `^/(personen|photos)/`). An account made at its first visit, before
+  what is denied). An account made at its first visit, before
   any rule of its own, is held by the global deny; a member's account
   and folder are made before they come, and File Browser starts again
   when the member list changes. A per-person scope cannot carry the
@@ -1439,7 +1456,7 @@ design and not listed again.
 | 10 | The household's calendars are copied into Home Assistant's own account | household → HA's users | templates/kalender, `[kalender-ha]` |
 | 11 | Notes, and links saved from the app („merken“), are one household folder | the person → the family | homes internal/napi/merken.go; the share's `notes` |
 | 12 | Music and podcast wishes are shared lists naming who wished | the person → the family | homes internal/einkauf/musik.go, internal/podcasts/ |
-| 13 | The file share is one tree for every member in Samba; in File Browser each person sees the household's folders and their own, not another's `personen/<login>` or `photos/<login>` (owner 2026-11-29); a File Browser share link reaches anyone with it | the person → the family; → outside by a link | templates/file-share |
+| 13 | What lies in the file share's common folders is every member's, in Samba („Gemeinsam“) and File Browser; a person's own folders are nobody else's there (owner 2026-11-29, 2026-12-22) | the person → the family | templates/file-share |
 | 14 | A shared Immich album or link, through immich-public-proxy | the person → outside, by their choice | templates/immich-public-proxy |
 | 15 | „Kontakt prüfen lassen“: the outside contact sees the card a person keeps of them, on a single-use link (14 days). „Kontaktdaten eintragen lassen“ (homes#397, owner 2026-11-28): the same page empty, for someone with no card yet (single use, 7 days); the answer of either kind reaches the household book only through the link owner's review (homes#399: candidates by phone, e-mail or a similar name, „Damit zusammenführen“ or „Ins Adressbuch übernehmen“), and the owner is told through bote-notify, which Homes calls itself (laib#1360) | the person's card → that contact; an outside person → the link owner → the household book | homes internal/kontaktantwort/ |
 | 16 | Cameras and house controls reach every paired phone, the controls only from home (homes ADR 0009); who switched is noted | the house → every phone | homes internal/napi/home.go |
@@ -1509,12 +1526,9 @@ listed again.
    superusers. Whether the OIDC `admins` group's members are superusers:
    Box-Aufgabe #37; the
    break-glass admin and `dokumente` see them either way.
-4. **The file share has no per-person space in Samba.** Samba's `data`
-   shows every member the whole tree; a person's files there are the
-   family's. This is ADR 0017's household share, stated here so it is
-   not mistaken for separation. File Browser hides another person's
-   `personen/<login>` and `photos/<login>` (owner 2026-11-29, file-share
-   section); through Samba they stay open to every member.
+4. **The file share separates people, not from the box.** Over Samba no
+   admin reaches another person's folders; in File Browser the admins do,
+   and root, Syncthing and the backup hold every file (file-share section).
 5. **The archive's stated limits** (ADR 0029 and its 2026-11-01
    amendment): root reads an open vault, and the IMAP password sits
    outside the vault (the Signal passphrase and the WhatsApp key moved

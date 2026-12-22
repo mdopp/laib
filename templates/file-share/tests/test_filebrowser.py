@@ -126,6 +126,18 @@ class Start(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in (self.d / "srv" / "personen").iterdir()), ["admin", "anna", "anna.k", "ben", "mdopp"])
 
     # Ablauf L-80
+    def test_a_top_level_folder_named_like_a_login_is_that_persons(self):
+        (self.d / "srv/personen/olda").mkdir(parents=True)   # has left, the folder stays private
+        self.start()
+        st = self.db()
+        for path in ("/Ben", "/ben/a.txt", "/BEN/a.txt", "/olda/x", "/anna.k/x", "/.stversions/Ben/a.txt"):
+            self.assertFalse(visible(st, "anna", path), path)
+            self.assertTrue(visible(st, "mdopp", path), path)
+        for path in ("/Anna", "/anna/a.txt", "/annaliese/x", "/music/ben/x", "/notes/.stversions/a.md"):
+            self.assertTrue(visible(st, "anna", path), path)
+        self.assertTrue(visible(st, "ben", "/Ben/a.txt"))
+
+    # Ablauf L-80
     def test_the_admins_keep_the_whole_tree(self):
         # File Browser's admin and the LLDAP admins (mdopp is not File Browser's admin)
         self.start()
