@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.91.0](https://github.com/mdopp/laib/compare/v2.90.0...v2.91.0) (2026-12-22)
+
+
+### Features
+
+* **bote:** bote-unterwegs, a Hermes without a switch, for Sprechen away from home ([#1667](https://github.com/mdopp/laib/issues/1667)) ([5d7418a](https://github.com/mdopp/laib/commit/5d7418ad3029ab3b9e74984343f9e6f214c46bf8))
+* **render:** a program reaches the box's ports it names, first reported ([#1666](https://github.com/mdopp/laib/issues/1666)) ([8625239](https://github.com/mdopp/laib/commit/8625239141ce451e19180778fe3e71882e2f5150))
+* **template:** file-share says who still opens the drive the old way ([#1665](https://github.com/mdopp/laib/issues/1665)) ([e15afa0](https://github.com/mdopp/laib/commit/e15afa0215b9d2e3e3817428f365eda3a68a4efa))
+
 ## [2.90.0](https://github.com/mdopp/laib/compare/v2.89.1...v2.90.0) (2026-12-22)
 
 
