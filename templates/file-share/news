@@ -1,6 +1,10 @@
 # What each change of this template brings the household, newest first: one
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
+Im Netzlaufwerk hast du jetzt „Meine Dateien“ für dich allein und „Gemeinsam“ für alle; an deine Ordner kommt im Netzlaufwerk niemand anderes mehr, auch kein Admin
+Alle Verbindungen zum Netzlaufwerk sind verschlüsselt; sehr alte Geräte kommen damit nicht mehr hinein
+Was du im Netzlaufwerk löschst, liegt noch 30 Tage im Papierkorb, solange auf der Platte genug Platz ist
+Mit dem gemeinsamen Konto „samba“ siehst du nur noch „Gemeinsam“; für „Meine Dateien“ meldest du dich mit deinem eigenen Namen an
 Auf der Box-Seite steht jetzt, welche Geräte das Netzlaufwerk noch über das gemeinsame Konto öffnen und welche nicht verschlüsselt verbinden können
 Links, die jemand aus dem Netzlaufwerk im Browser geteilt hat, gehen jetzt nur noch zu Hause: das Programm bekommt keine Sicherheitsupdates mehr. Fotos teilst du nach draußen weiter über Immich.
 Im Browser kannst du in die Eingangsordner für Dokumente und Musik nichts mehr legen; das geht in Homes und über das Netzlaufwerk.

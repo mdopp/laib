@@ -1,0 +1,9 @@
+[Unit]
+Description=Dateifreigabe: jede Nacht den Papierkorb leeren
+
+[Timer]
+OnCalendar=*-*-* 02:20
+Persistent=true
+
+[Install]
+WantedBy=timers.target

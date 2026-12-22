@@ -492,6 +492,16 @@ Wenn ein Gerät das Netzlaufwerk über das gemeinsame Konto öffnet oder nur unv
 Dann steht auf der Box-Seite seine Adresse im Heimnetz und der Tag, nie eine Datei oder ein Name.
 Und hat 30 Tage lang niemand das gemeinsame Konto benutzt, sagt sie, dass es weg kann.
 
+### L-213 Im Netzlaufwerk kommt niemand an die Dateien einer anderen Person
+Wenn eine Person das Netzlaufwerk am Computer oder Handy öffnet,
+Dann sieht sie „Meine Dateien“, das nur sie öffnen kann, und „Gemeinsam“ für alle; ihre Fotos und ihr bisheriger eigener Ordner stehen als eigene Einträge daneben, wenn es sie gibt.
+Und die Ordner der anderen sieht und erreicht sie nicht, auch nicht über den eingetippten Pfad oder eine Verknüpfung, und ein Admin auch nicht.
+
+### L-214 Was im Netzlaufwerk gelöscht wird, liegt 30 Tage im Papierkorb
+Wenn jemand im Netzlaufwerk eine Datei löscht,
+Dann liegt sie im Ordner „Papierkorb“: aus „Gemeinsam“ in dem für alle, aus den eigenen Ordnern in dem unter „Meine Dateien“, den nur diese Person sieht.
+Und nach 30 Tagen ist sie weg, früher nur, wenn auf der Platte weniger als 5 % frei sind, die ältesten zuerst.
+
 ### L-44 Jeder Tipp antwortet sofort
 Wenn jemand auf der Box-Seite einen Knopf tippt,
 Dann endet es sichtbar, wo es begann: fertig, rot mit Grund und nächstem Schritt, oder wartend mit Grenze.

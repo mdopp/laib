@@ -1,0 +1,13 @@
+# The network drive's bins (smb.conf): file-share-papierkorb.py in a stock
+# Python image, fed on stdin (as file-share-check), without a network and with
+# the one right it needs, to delete what another service's user wrote. It
+# holds the whole share, unlabelled (never relabelled, #230), and its ledger
+# in samba-private: inode numbers, no names.
+[Unit]
+Description=Dateifreigabe: Papierkorb leeren, nach 30 Tagen oder wenn der Platz knapp wird
+
+[Service]
+Type=oneshot
+StandardInput=file:%h/.config/containers/systemd/file-share/file-share-papierkorb.py
+ExecStart=/usr/bin/podman run --rm -i --name file-share-papierkorb --network none --read-only --cap-drop all --cap-add DAC_OVERRIDE --security-opt no-new-privileges --security-opt label=disable -v ${DATA_DIR}/file-share/data:/share -v ${DATA_DIR}/file-share/samba-private:/seen ${CHECK_IMAGE} python3 -
+TimeoutStartSec=30min
