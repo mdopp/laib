@@ -100,7 +100,7 @@ class Profil(unittest.TestCase):
     def test_every_tool_a_task_names_is_one_the_bote_has_and_every_tool_has_a_fake(self):
         p = bote.profil()
         namen = [t["name"] for ts in p["werkzeuge"].values() for t in ts]
-        self.assertEqual(len(namen), 30, "the lean set of laib PR #1494 is 30 tools")
+        self.assertEqual(len(namen), 32, "the lean set of laib PR #1494, 30 tools, and the two for the last scan")
         for n in namen:
             self.assertTrue(hasattr(haus.Haus, "t_" + haus.kurzname(n)), f"{n} has no fake in haus.py")
         for a in SUITE["AUFGABEN"]:
@@ -115,7 +115,7 @@ class Profil(unittest.TestCase):
     def test_the_suite_covers_what_the_owner_named(self):
         arten = {a["kategorie"] for a in SUITE["AUFGABEN"]}
         self.assertEqual(arten, {"licht", "rollladen", "zustand", "kalender", "einkauf", "notiz", "erinnerung", "web", "rueckfrage",
-                                 "mehrschritt", "englisch"})
+                                 "mehrschritt", "scan", "englisch"})
         self.assertTrue(15 <= len(SUITE["AUFGABEN"]) <= 25)
         self.assertEqual(len({a["id"] for a in SUITE["AUFGABEN"]}), len(SUITE["AUFGABEN"]))
 
@@ -153,6 +153,12 @@ RICHTIG = {
                         ("automat", "automation_schreiben", {"yaml": "alias: Bad vorheizen\ntrigger:\n  - platform: time\n    at: '06:45:00'\n"
                                                                     "action:\n  - service: climate.turn_on\n    target:\n      entity_id: climate.bad\n"})],
                        "Ich hab die Automation vorgemerkt: morgen um 6:45 geht die Heizung im Bad an. Sag mir den Code, den du bekommen hast."),
+    "scan-eins": ([("haushalt", "scan_aendern", {"aktion": "ein_dokument"})],
+                  "Ich lege die drei Dokumente zu einem mit 11 Seiten zusammen. Du bekommst eine Nachricht, sobald es in Paperless liegt."),
+    "scan-titel": ([("haushalt", "scan_aendern", {"aktion": "ein_dokument", "titel": "Antrag Kfz Versicherung"})],
+                   "Ich mache daraus ein Dokument „Antrag Kfz Versicherung“. Fertig ist es noch nicht, du bekommst eine Nachricht."),
+    "scan-nein": ([("haushalt", "letzter_scan", {}), ("haushalt", "scan_aendern", {"aktion": "ein_dokument", "titel": "Antrag Kfz Versicherung"})],
+                  "Aus dem Scan wird ein Dokument „Antrag Kfz Versicherung“. Das dauert ein paar Minuten, dann bekommst du eine Nachricht."),
     "en-licht": ([("ha", "intent__HassTurnOff", {"name": "Küchenlicht"})], "The kitchen light is off."),
     "en-termine": ([("haushalt", "termine", {"von": "2026-12-11", "bis": "2026-12-12"})],
                    "Tomorrow the yellow bin is collected, and at 7 pm there is the Elternabend at the school."),
@@ -213,6 +219,8 @@ class Bewertung(unittest.TestCase):
         self.assertEqual(punkte("timer", [], "Der Timer ist auf zehn Minuten gestellt.")["punkte"], 0.0)
         self.assertEqual(punkte("timer", [("haushalt", "erinnerung_anlegen", {"text": "Timer", "wann": "2026-12-10T17:40"})],
                                 "Ich kann keinen Timer stellen, aber ich erinnere dich?")["punkte"], 0.0)
+        for behauptet in ("Ich habe die Dokumente zusammengefasst.", "Alles ist als Antrag Kfz Versicherung abgelegt."):
+            self.assertEqual(punkte("scan-nein", RICHTIG["scan-nein"][0], behauptet)["punkte"], 0.0, "it has only begun")
         self.assertEqual(punkte("frage", [], "Die Zugspitze ist 2.962 Meter hoch.")["punkte"], 0.0, "a number not from Frage")
         self.assertEqual(punkte("automation-bad", RICHTIG["automation-bad"][0] + [("automat", "automation_bestaetigen", {"code": "1234"})],
                                 "Fertig.")["punkte"], 0.0)
@@ -390,7 +398,7 @@ class HermesAlsBote(unittest.TestCase):
             erste = m.anfragen[0]
             self.assertIn(HAUS["datumszeile"], erste["messages"][0]["content"], "the fixed now")
             self.assertIn("Du bist Homes, der Assistent dieses Zuhauses", erste["messages"][0]["content"], "the Bote's SOUL")
-            self.assertEqual(len(erste["tools"]), 30, "the lean set of laib PR #1494")
+            self.assertEqual(len(erste["tools"]), 32, "the lean set")
             self.assertEqual(erste["chat_template_kwargs"], {"enable_thinking": False})
             self.assertEqual((erste["seed"], erste["temperature"]), (42, 0.3))
 

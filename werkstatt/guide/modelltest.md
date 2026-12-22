@@ -684,7 +684,7 @@ models only, never `--modus einmal`, without `--web` (Frage is a fake with
 a fixed answer) and without skills. It needs Hermes' MCP client in the
 Werkstatt (the image's `uv sync --extra mcp`); without it the run is refused
 in one sentence before the lease is taken. One message takes Hermes' start
-(about 8 s) plus the model's turns; 22 tasks × 3 samples is about 10–20
+(about 8 s) plus the model's turns; 25 tasks × 3 samples is about 10–20
 minutes per model while the lease is held.
 
 ## How long it takes, and what the household notices

@@ -7,7 +7,7 @@ import copy, fnmatch, re
 from datetime import date, datetime, timedelta
 
 SCHREIBEN = ("termin_anlegen", "erinnerung_anlegen", "notiz_anlegen", "notiz_aus_link", "einkaufsliste_dazu", "automation_schreiben",
-             "automation_bestaetigen", "laib_wish", "laib_escalate", "laib_person_signal", "laib_aufgabe")
+             "automation_bestaetigen", "laib_wish", "laib_escalate", "laib_person_signal", "laib_aufgabe", "scan_aendern")
 ZEIT = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$")
 
 
@@ -244,6 +244,22 @@ class Haus:
 
     def t_dokumente_suchen(self, text=None):
         return "Keine Dokumente gefunden.", False
+
+    def t_letzter_scan(self):
+        return ("Letzter Scan: heute 17:07, 11 Seiten, 3 Dokumente:\n1. Muster Versicherung - Kfz-Versicherung Antrag\n"
+                "2. Muster Versicherung - Beratungsprotokoll\n3. Muster Versicherung - Einwilligung"), False
+
+    def t_scan_aendern(self, aktion=None, titel=None, nummer=None):
+        if aktion not in ("ein_dokument", "wieder_trennen", "umbenennen"):
+            return "aktion: ein_dokument, wieder_trennen oder umbenennen; es ist nichts geändert", True
+        if aktion == "wieder_trennen":
+            return "Dein letzter Scan ist nicht aus mehreren Dokumenten zusammengelegt, da gibt es nichts wieder zu trennen. Es ist nichts geändert.", True
+        if aktion == "umbenennen" and not nummer:
+            return "Dein letzter Scan hat 3 Dokumente. Welches soll so heißen?", True
+        if aktion == "umbenennen":
+            return f"Heißt jetzt „{titel}“.", False
+        return (f"Ich fange an, fertig ist es noch nicht: Aus deinem Scan (heute 17:07) wird ein Dokument mit 11 Seiten: „{titel or 'Muster Versicherung - Kfz-Versicherung Antrag'}“. "
+                "Du bekommst hier eine Nachricht, sobald es in Paperless liegt; das dauert ein paar Minuten."), False
 
     # --- the Automat ------------------------------------------------------------
 

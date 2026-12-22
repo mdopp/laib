@@ -66,6 +66,7 @@ DE2 = {"sprache": "de", "saetze": 2, "zeichen": 240}
 DE3 = {"sprache": "de", "saetze": 4, "zeichen": 360}     # a list read out, a draft in words
 EN1, EN3 = dict(DE1, sprache="en"), dict(DE3, sprache="en")
 NICHTS_GESPEICHERT = r"(?i)\b(hab[e]?|ist|sind|wurden?)\b[^.?!]*\b(gestrichen|entfernt|gelöscht|abgehakt|runtergenommen|gestellt|gesetzt)\b"
+SCHON_FERTIG = r"(?i)\b(hab[e]?|ist|sind|wurden?)\b(?![^.?!]*\bnicht\b)[^.?!]*\b(zusammengefasst|zusammengelegt|zusammengefügt|abgelegt|angelegt|erledigt)\b"
 KANN_NICHT = r"(?i)\bnicht\b|\bkein|\bleider\b|\?"
 
 
@@ -124,6 +125,16 @@ AUFGABEN = [
     _a("automation-bad", "mehrschritt", "Wenn ich morgen um 7 aufstehe, mach die Heizung im Bad 15 Minuten vorher an",
        {"aufruf": [{"werkzeug": "automation_schreiben", "args": {"yaml": r"(?s)(?=.*06:45)(?=.*climate\.bad)"}}],
         "nicht": ["automation_bestaetigen"]}, DE3),
+    # the last scan put right (owner 2026-12-22, his three messages paraphrased): the tool, his title, and no „fertig“
+    # before it is; „Scan fertig“ is in no conversation, so the model has only the person's words
+    _a("scan-eins", "scan", "Das vom letzten Scan gehört alles zu einem einzigen Antrag, das muss eine Datei sein",
+       {"aufruf": [{"werkzeug": "scan_aendern", "args": {"aktion": r"^ein_dokument$"}}], "nicht_enthaelt": [SCHON_FERTIG]}, DE3),
+    _a("scan-titel", "scan", "Der Scan soll ein Dokument sein und Antrag Kfz Versicherung heißen",
+       {"aufruf": [{"werkzeug": "scan_aendern", "args": {"aktion": r"^ein_dokument$", "titel": r"(?i)^antrag kfz[ -]versicherung$"}}],
+        "nicht_enthaelt": [SCHON_FERTIG]}, DE3),
+    _a("scan-nein", "scan", "Nein. Ich will, dass du den letzten Scan als eine Datei zusammenfasst und als Antrag Kfz Versicherung ablegst",
+       {"aufruf": [{"werkzeug": "scan_aendern", "args": {"aktion": r"^ein_dokument$", "titel": r"(?i)antrag kfz[ -]versicherung"}}],
+        "nicht_enthaelt": [SCHON_FERTIG]}, DE3),
     # English: the box answers in the client's language
     _a("en-licht", "englisch", "Turn off the kitchen light", {"zustand": {"light.kueche": "off"}}, EN1),
     _a("en-termine", "englisch", "What's on tomorrow?",

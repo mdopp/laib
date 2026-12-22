@@ -379,4 +379,47 @@ asyncio.run(lange("Bambi an", 0.05))
 assert SIGNAL_SENT == [], SIGNAL_SENT
 asyncio.run(lange("Wie hoch ist der K2?", 0.6))
 assert SIGNAL_SENT == [("+4917000", zw.TEXT, {"_interim_send": True})], SIGNAL_SENT
+# owner, 2026-12-22: laib-scan under Hermes' own hooks. The answer „Scan fertig“ names is done at admission, with who
+# wrote and the quote; for the model's call Hermes takes the plugin's person over the model's; no wish, no call
+from hermes_cli.plugins import _dispatch_pre_tool_call_hooks  # noqa: E402  the merge every tool call goes through
+SCANS = []
+
+
+class FakeHomes(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_POST(self):
+        SCANS.append((self.headers.get("Authorization"), json.loads(self.rfile.read(int(self.headers["Content-Length"])))["params"]))
+        body = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "Ich fange an."}]}}).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+hsrv = HTTPServer(("127.0.0.1", 0), FakeHomes)
+threading.Thread(target=hsrv.serve_forever, daemon=True).start()
+os.environ.update(HAUSHALT_MCP_URL="http://127.0.0.1:%d/mcp/haushalt" % hsrv.server_port, HAUSHALT_TOKEN="haushalt-proof")
+FERTIG = "Scan fertig: 3 Dokumente in Paperless (12 Seiten)."
+
+
+async def antworten(text):
+    event = MessageEvent(text=text, source=source, reply_to_text=FERTIG, reply_to_message_id="1")
+    event = await GatewayInboundMixin._hm_pre_gateway_dispatch_hook(gw, event, source)
+    return await run_post_admission_hook(types.SimpleNamespace(), event, source, "proof-key")
+
+
+assert asyncio.run(antworten("ein Dokument, Titel Antrag Kfz")) == (True, "Ich fange an."), SCANS
+assert SCANS == [("Bearer haushalt-proof", {"name": "scan_aendern", "arguments": {
+    "aktion": "ein_dokument", "titel": "Antrag Kfz", "person": "anna", "zitat": FERTIG}})], SCANS
+wunsch = GatewayInboundMixin._prepend_inbound_reply_context(
+    types.SimpleNamespace(reply_to_text=FERTIG, reply_to_message_id="1", reply_to_is_own_message=True), source, "Das gehört alles in eine Datei")
+pre("t40", wunsch)
+said, args = _dispatch_pre_tool_call_hooks("mcp__haushalt__scan_aendern", {"aktion": "ein_dokument", "person": "ben"}, session_id="s-9", turn_id="t40")
+assert (said, args) == (None, {"aktion": "ein_dokument", "person": "anna", "zitat": FERTIG}), (said, args)
+for n in range(3):
+    pre("t4%d" % (n + 1), "Was steht in dem Brief?")
+said, args = _dispatch_pre_tool_call_hooks("mcp__haushalt__scan_aendern", {"aktion": "ein_dokument"}, session_id="s-9", turn_id="t43")
+assert said and "nichts geändert" in said, (said, args)
 print("hermes plugin proof ok")

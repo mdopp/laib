@@ -1532,17 +1532,15 @@
    "name": "telefon_vereinheitlichen"
   },
   {
-   "description": "Sucht in den Dokumenten der Familie (Paperless, Volltext) und zeigt Datum, Absender, Titel, Schlagworte und einen Link; nur lesen.",
+   "description": "Sucht in den Dokumenten der Familie (Paperless, Volltext) und zeigt Datum, Absender, Titel, Schlagworte und einen Link; nur lesen. Ohne text: die zuletzt hinzugefügten, egal welches Datum darauf steht.",
    "inputSchema": {
     "properties": {
      "text": {
-      "description": "Wonach gesucht wird, z. B. Rechnung Stadtwerke",
+      "description": "Wonach gesucht wird, z. B. Rechnung Stadtwerke; leer für die zuletzt hinzugefügten",
       "type": "string"
      }
     },
-    "required": [
-     "text"
-    ],
+    "required": [],
     "type": "object"
    },
    "name": "dokumente_suchen"
@@ -1562,6 +1560,43 @@
     "type": "object"
    },
    "name": "vertraege_finden"
+  },
+  {
+   "description": "Der letzte Scan der Person: wann, wie viele Seiten, welche Dokumente daraus wurden. Ändert nichts.",
+   "inputSchema": {
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "name": "letzter_scan"
+  },
+  {
+   "description": "Ändert den letzten Scan der Person: alles zu einem Dokument („gehört zusammen“, „eine Datei“), wieder trennen oder umbenennen. Sofort aufrufen, ohne Rückfrage; sag danach nur, was die Antwort sagt.",
+   "inputSchema": {
+    "properties": {
+     "aktion": {
+      "enum": [
+       "ein_dokument",
+       "wieder_trennen",
+       "umbenennen"
+      ],
+      "type": "string"
+     },
+     "nummer": {
+      "description": "nur bei umbenennen und mehreren Dokumenten: welches, wie letzter_scan sie zählt",
+      "type": "string"
+     },
+     "titel": {
+      "description": "Der gewünschte Titel in den Worten der Person; leer, wenn keiner genannt ist",
+      "type": "string"
+     }
+    },
+    "required": [
+     "aktion"
+    ],
+    "type": "object"
+   },
+   "name": "scan_aendern"
   }
  ],
  "laib": [

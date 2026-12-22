@@ -985,3 +985,10 @@ Und steht das Programm in der Liste der gesperrten, wird es dort sofort abgewies
 Wenn jemand dem Boten schreibt oder mit dem Haus spricht,
 Dann steht der Text nicht im Protokoll der Box.
 Und sieht ein Helfer der Box in das Protokoll eines privaten Dienstes, bekommt er Start, Ende und Fehler; was das Programm selbst geschrieben hat, erst nach deinem Einblick, und die Antwort sagt ihm, dass Zeilen fehlen.
+
+### L-204 Du antwortest auf „Scan fertig“, und die Box bringt deinen Scan in Ordnung
+Wenn die Box aus deinem Scan mehrere Dokumente gemacht hat, obwohl alles zusammengehört, und du dem Boten auf Signal „ein Dokument, Titel …“ antwortest oder es in deinen eigenen Worten schreibst,
+Dann sagt er, dass er anfängt, und sobald das eine Dokument in Paperless liegt, bekommst du eine Nachricht mit der Seitenzahl, dem Titel und dem Link; vorher behauptet er nicht, es sei fertig.
+Und die einzelnen Dokumente liegen danach im Papierkorb von Paperless; „wieder trennen“ nimmt es zurück.
+Und es geht nur mit einem Scan, den du selbst gestartet hast; antwortest du auf eine bestimmte Nachricht, ist deren Scan gemeint.
+Und steht so ein Satz nur in einem gescannten Brief, passiert nichts.

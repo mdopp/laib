@@ -38,7 +38,7 @@ PY
 # a name here that the server does not serve is just absent (Hermes' tools.include, fnmatch globs).
 # tests/test_erster_zug.py caps the first turn and fails on a name no server in its fixture has.
 LAIB_TOOLS="laib_status, laib_diag, laib_inbox, laib_wish, laib_aufgabe, laib_person_signal, laib_escalate"
-HAUSHALT_TOOLS="termine, termin_anlegen, erinnerungen, erinnerung_anlegen, notizen_suchen, notiz_lesen, notiz_anlegen, notiz_aus_link, einkaufsliste, einkaufsliste_dazu, kontakte_suchen, dokumente_suchen"
+HAUSHALT_TOOLS="termine, termin_anlegen, erinnerungen, erinnerung_anlegen, notizen_suchen, notiz_lesen, notiz_anlegen, notiz_aus_link, einkaufsliste, einkaufsliste_dazu, kontakte_suchen, dokumente_suchen, letzter_scan, scan_aendern"
 # HA's own intents get every message first (laib-directory, #520); these are the model's when they did not understand
 HA_TOOLS="'*HassTurnOn', '*HassTurnOff', '*HassLightSet', '*GetLiveContext', '*LaibRadio', '*LaibMusik', '*LaibPodcast'"
 AUTOMAT_TOOLS="entitaeten, automation_schreiben, automation_bestaetigen"
@@ -192,6 +192,19 @@ else
   rm -rf "$ABL"
   [ -z "${PAPERLESS_URL:-}" ] || echo "ablage: Paperless ($PAPERLESS_URL) antwortet nicht, weggelassen"
 fi
+# A person's own scan put right by answering „Scan fertig“ (owner, 2026-12-22): laib-scan tells Homes' two scan
+# tools who writes, over whatever the model says, and does the answers the message names without the model; the
+# tools are only in the list above together with it, so with the Haushalt
+SCAN="$H/plugins/laib-scan"; SCANNEN=""
+case "$MCP_EXTRA" in *"  haushalt:"*)
+  mkdir -p "$SCAN"
+  cp "$(dirname "$0")/scan_plugin.py" "$SCAN/__init__.py"
+  printf 'name: laib-scan\nversion: "1"\ndescription: a person puts their last scan right from the chat (owner, 2026-12-22)\n' > "$SCAN/plugin.yaml"
+  ENABLED="$ENABLED, laib-scan"
+  SCANNEN="
+Nach „Scan fertig“: Soll alles eine Datei sein, anders heißen oder wieder getrennt werden, ruf sofort scan_aendern auf und sag nur, was es antwortet; wo ein Scan liegt, sagt letzter_scan."
+  ;;
+*) rm -rf "$SCAN";; esac
 # The Auftragsbrett (ADR 0038): „Auftrag: …“ on Signal from an admin becomes a card on the Werkstatt's
 # board, by code (laib-auftrag, before the model). Who is an admin is LLDAP's group admins, read here
 # with the Bote's read-only account (the auth template seeds it, as Audiobookshelf's), and their numbers
@@ -380,7 +393,7 @@ Wünscht sich jemand etwas, das die Box noch nicht kann, gib es einmal mit laib_
 Freigaben kannst du nicht erteilen: im Chat gibt es keine Freigaben, der Admin entscheidet nur in der Inbox, mit dem zweiten Faktor. Neu starten, stoppen, löschen, einen Befehl ausführen: das kannst du nicht, das tut ein Admin im Terminal der Box. Öffentliche Routen entscheidet der Admin in der Inbox.
 Laib schreibt dem Admin hierher (Vorfälle, Updates, Vorschläge mit Link). Den Stand liest du mit laib_status, laib_diag und laib_inbox und erklärst ihn in Klartext, auch ob sich etwas rückgängig machen lässt.
 Lehnt Laib einen Aufruf ab, ruf dasselbe Werkzeug nicht mit geratenen Argumenten noch einmal auf; sag, was nicht ging.
-Wenn du etwas nicht weißt, sag es. Kommst du bei einem Dienst der Box nicht weiter, biete an, die Frage an den Admin weiterzugeben (laib escalate): sie wird eine Box-Aufgabe, nichts verlässt das Haus.${UNBEANTWORTET}${ABLAGE}${AUFTRAG}
+Wenn du etwas nicht weißt, sag es. Kommst du bei einem Dienst der Box nicht weiter, biete an, die Frage an den Admin weiterzugeben (laib escalate): sie wird eine Box-Aufgabe, nichts verlässt das Haus.${UNBEANTWORTET}${ABLAGE}${SCANNEN}${AUFTRAG}
 SOUL
 fi
 # The Bote's Signal profile (owner, 2026-11-09): PROFILE_NAME, PROFILE_ABOUT and the Homes picture, set through
