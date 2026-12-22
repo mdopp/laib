@@ -89,7 +89,10 @@ and `skills/<name>/SKILL.md`, in the image, which is rebuilt on every push
 to main and taken by `AutoUpdate=registry` in the next update window. No
 release, no timer, one source. At every start `werkstatt-skills` links the
 skills for Claude Code (`~/.claude/skills/<name>`); the lane `qwen`
-loads the guide's skills itself. ServiceBay's own catalog stays
+loads the guide's skills itself. An order on the Auftragsbrett does not wait
+for that: `brett_skills.py` gives it the short form (each skill's „## Kurz“)
+of at most two that fit, by its words and its kind, on both lanes; the run
+records what it was given and what its worker opened (`skills`). ServiceBay's own catalog stays
 readable in the checkout `/workspace/servicebay/assists`; its ADRs and
 CLI describe a system that is off and are not carried.
 

@@ -72,6 +72,11 @@ does not do here:
    every new check in the card's folder becomes a „Zwischenstand“ on the card (Melder), at most one every 90 s.
    A model test's card runs without both (BRETT_FERTIG=aus): its measurement compares with earlier runs.
 
+9. **The order's skills** (owner 2026-12-22): which of the guide's skills fit the order says a table (brett_skills.py,
+   by its text and its kind); their short forms go into this worker's SOUL through the frame, and the run records
+   what it was given and what the worker opened (`skills`, laib-kontext adds each one). A model test's card gets
+   them only when its frame asks for it (`skills_nach_art`): earlier runs had none.
+
 Runs with Hermes' own interpreter (the shebang), so it reads and writes the
 board with hermes_cli.kanban_db, never the SQL of its own. The lease talks
 plain HTTP (urllib).
@@ -573,6 +578,11 @@ class Karte:
         t = self._with(lambda conn: self.kb.get_task(conn, self.id))
         return (t.body or "") if t is not None else ""
 
+    def auftrag(self):
+        """title and brief, what the order's kind and skills are chosen by"""
+        t = self._with(lambda conn: self.kb.get_task(conn, self.id))
+        return "%s\n%s" % (t.title or "", t.body or "") if t is not None else ""
+
     def umstellen(self, preset):
         """The card to preset (a model whose window is too small goes back to the lane's)."""
         self._with(lambda conn: self._mine(conn) is not None and self.kb.set_model_override(conn, self.id, preset))
@@ -739,7 +749,7 @@ def gesperrt(connect, task_id, run_id, modell):
 
 
 def finish(kb, connect, task_id, run_id, code, kontext, auszug=None, ende=None, modell="", stopp=False, modellwahl=None,
-           messung=None):
+           messung=None, skills=None):
     """After the worker: a card left running is blocked with ende's sentence (deuten(); a bare code says what
     it can), the third alike in a row with the stop; then the gauge and the failure go into the ended run
     (Hermes' block, like complete, replaces the run's metadata). On a card of the model test, auszug(session
@@ -760,6 +770,8 @@ def finish(kb, connect, task_id, run_id, code, kontext, auszug=None, ende=None, 
         neu = {"kontext": kontext} if kontext else {}
         if modellwahl:   # who works on the card and why (ADR 0040): Homes shows its sentence, the model test counts hops
             neu["modellwahl"] = modellwahl
+        if skills:   # what the order was given and what its worker opened: Homes shows the titles
+            neu["skills"] = skills
         if messung and task is not None and getattr(task, "created_by", None) == MODELLTEST:
             neu.update(messung)   # a route's measurement: the GPU's switch, the fast model's calibration
         if fehler:   # Homes shows the card as failed with this sentence (its `ergebnis`, laib#1349)
@@ -835,16 +847,40 @@ def fenster_aus(tail):
     return int(re.sub(r"\D", "", m.group(1)) or 0) if m else 0
 
 
-def fertig_modul(env):
-    """werkstatt-fertig (laib#1566 §5, stdlib only): beside this file in the repo, /opt/werkstatt in the image; None
-    when it is missing (the card then runs without interim reports, as before)"""
+def modul(env, name):
+    """a module of the Werkstatt (stdlib only): beside this file in the repo, /opt/werkstatt in the image; None when
+    it is missing"""
     for d in (env.get("BRETT_ROUTE_DIR"), os.path.dirname(os.path.realpath(__file__)), ROUTE_DIR):
-        if d and os.path.isfile(os.path.join(d, "fertig.py")):
-            spec = importlib.util.spec_from_file_location("werkstatt_fertig", os.path.join(d, "fertig.py"))
+        if d and os.path.isfile(os.path.join(d, name + ".py")):
+            spec = importlib.util.spec_from_file_location("werkstatt_" + name, os.path.join(d, name + ".py"))
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
             return mod
     return None
+
+
+def fertig_modul(env):
+    """werkstatt-fertig (laib#1566 §5); without it the card runs without interim reports, as before"""
+    return modul(env, "fertig")
+
+
+def skills_geben(S, R, karte, frame, kind, test):
+    """(the frame with the order's skills, the run's record of them): the table's choice (brett_skills.waehlen) by the
+    card's words and its kind — the routing's, else the rules'. A model test's card gets them only when its frame
+    says `skills_nach_art`, chosen by the task's own words (`auftrag`)."""
+    try:
+        r = json.loads(frame or "{}")
+    except ValueError:
+        r = {}
+    r = r if isinstance(r, dict) else {}
+    namen = []
+    if not test or r.get("skills_nach_art") is True:
+        text = r.get("auftrag") if test and isinstance(r.get("auftrag"), str) else karte.auftrag()
+        weg = r.get("ohne_skills") if isinstance(r.get("ohne_skills"), list) else []
+        namen = [n for n in S.waehlen(text, kind or R.einordnen(text)[0]) if n not in weg]
+    if namen:
+        frame = json.dumps(dict(r, skills=namen))
+    return frame, {"gegeben": S.mit_titel([S.IMMER] + namen), "geoeffnet": []}
 
 
 def melden(karte, melder):
@@ -860,14 +896,11 @@ def melden(karte, melder):
 
 
 def route_modul(env):
-    """brett_route.py (stdlib only): beside this file in the repo, /opt/werkstatt in the image"""
-    for d in (env.get("BRETT_ROUTE_DIR"), os.path.dirname(os.path.realpath(__file__)), ROUTE_DIR):
-        if d and os.path.isfile(os.path.join(d, "brett_route.py")):
-            spec = importlib.util.spec_from_file_location("werkstatt_brett_route", os.path.join(d, "brett_route.py"))
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
-            return mod
-    raise FileNotFoundError("brett_route.py fehlt im Image")
+    """brett_route.py, which every card needs"""
+    mod = modul(env, "brett_route")
+    if mod is None:
+        raise FileNotFoundError("brett_route.py fehlt im Image")
+    return mod
 
 
 class Routing:
@@ -1059,11 +1092,19 @@ def main(argv, env=os.environ):
     ws = env.get("HERMES_KANBAN_WORKSPACE") or ""
     F = None if test else fertig_modul(env)   # a model test's card runs as before: its measurement compares runs
     melder = F.Melder(ws, time.time()) if F and ws else None
+    S, skills_datei = modul(env, "brett_skills"), ""
+    if S:
+        frame, stand = skills_geben(S, routing.R, karte, frame, routing.kind, test)
+        fd, skills_datei = tempfile.mkstemp(prefix="skills-", suffix=".json")
+        with os.fdopen(fd, "w") as f:
+            json.dump(stand, f)
+        karte.vermerken({"skills": stand})
     try:
         profil(dict(env, BRETT_RAHMEN=frame) if frame else env)
         web_an = web_im_rahmen(frame)
         while model:
             wenv = worker_env(env, datei, karte.probe(), web_an)
+            wenv["BRETT_SKILLS_DATEI"] = skills_datei
             if routing.datei:
                 wenv[routing.R.DATEI] = routing.datei
             if test:
@@ -1095,8 +1136,11 @@ def main(argv, env=os.environ):
         except (OSError, ValueError):
             kontext = None
         os.unlink(datei)
+        skills = S.lesen(skills_datei) if S else None
+        if skills_datei:
+            os.unlink(skills_datei)
         finish(kb, connect, task_id, run_id, code, kontext, lambda sid: dict(auszug_lesen(env, sid), web=web),
-               ende, model or "", modellwahl=routing.wahl, messung=messung)
+               ende, model or "", modellwahl=routing.wahl, messung=messung, skills=skills)
     return code
 
 

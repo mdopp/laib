@@ -593,7 +593,7 @@ automation drafts, the web): „Ich habe ehrlich keinen Bock jetzt jede Lücke
 zu suchen … Das ist dein Job. Die Werkstatt ist das Tool für das Haus und
 für die Box. Sorge dafür dass sie das Werkzeug hat!“ #1402 narrowed the
 workers by place (who runs the command); the gate that matters is the
-effect (skill `does-this-gate-separate-by-place-or-by-effect`).
+effect (skill `tor-nach-wirkung`).
 
 - **One matrix**, `werkstatt/faehig.py`, rendered as
   `werkstatt/guide/faehigkeiten.md`: every capability the household and the

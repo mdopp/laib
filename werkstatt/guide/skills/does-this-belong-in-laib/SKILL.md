@@ -1,9 +1,17 @@
 ---
 name: does-this-belong-in-laib
+titel: Gehört das in Laib?
 description: "Does this belong in Laib? You are reviewing a Laib diff, a release or the whole kernel for functions that do not belong on the box's control plane — a new MCP tool or verb, a hand's verb list, a kernel part that runs a program or a container, opens a connection, reads another service's files — or a card on the Auftragsbrett asks for this audit. Also before you add any such thing to Laib yourself."
 ---
 
 # Every function in Laib is a risk, every connection one more
+
+## Kurz
+
+- Je Funktion eine Frage: Ändert sie die Box oder beobachtet sie sie dafür? Oder reicht sie nur Daten eines Dienstes durch, den der Aufrufer selbst fragen könnte? Durchreichen gehört nicht in Laib.
+- Was bleibt: Wer ruft es mit welchem Recht? Wo landen die Worte des Aufrufers (Befehl, Pfad, Adresse)? Was liest es, das es nicht selbst geschrieben hat?
+- Ergebnis: eine Tabelle je Funktion und ein Issue je Befund, den es noch nicht gibt. Du verschiebst nichts selbst.
+- Eine echte Lücke nur als Art beschreiben, nie als Anleitung, und nicht als öffentliches Issue.
 
 The owner, 2026-12-04: „Ist nicht jede Funktion in Laib ein Risiko, jede
 Verbindung? Das läuft doch direkt auf dem Server und sollte daher so einfach
@@ -79,7 +87,7 @@ release: the same between two tags.
    a public repo as a private security advisory, not an issue. Say it first in
    the report, to the owner.
 4. **A guard** where the audit found a shape the pins do not hold yet: a test
-   that goes red on the broken version (`a-probe-that-cannot-fail-is-not-a-check`).
+   that goes red on the broken version (`pruefung-bauen`).
 
 ## The rule
 

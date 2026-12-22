@@ -29,7 +29,7 @@ its -wal and -shm with the database file's mode, which is 0664 here. `teilen`
 puts back anything that was written otherwise (a Bote that started first,
 a restore as root) at every start of the Werkstatt.
 """
-import grp, json, os, re, shutil, stat, subprocess, sys, urllib.request
+import grp, importlib.util, json, os, re, shutil, stat, subprocess, sys, urllib.request
 from pathlib import Path
 
 BRETT = Path(os.environ.get("HERMES_KANBAN_HOME") or "/auftragsbrett")
@@ -43,6 +43,7 @@ GUIDE = Path(os.environ.get("BRETT_GUIDE") or "/opt/werkstatt/guide")
 KONTEXT = Path(os.environ.get("BRETT_KONTEXT_PLUGIN") or "/opt/werkstatt/brett_kontext.py")
 WISSEN = os.environ.get("BRETT_WISSEN") or "/usr/local/bin/werkstatt-wissen"   # the Werkstatt's knowledge (laib#1347)
 FAEHIG = os.environ.get("BRETT_FAEHIG") or "/usr/local/bin/werkstatt-faehig"   # what the lane can do (laib#1489)
+SKILLS = os.environ.get("BRETT_SKILLS") or "/opt/werkstatt/brett_skills.py"   # which guide skills an order gets, their short forms
 MARK = "# rendered by werkstatt-brett; do not edit by hand (ADR 0038)"
 ENV_FILE = os.environ.get("BRETT_ENV") or "/run/arbeiter/brett.env"   # the entrypoint's values, 0600 in arbeiter's tmpfs (#1402)
 
@@ -127,8 +128,8 @@ def fenster(model_url, key, timeout=10):
 
 def rahmen_lesen(text):
     """A card's frame (BRETT_RAHMEN, JSON; werkstatt modelltest's A/B): {"ohne_skills": [names], "denken": true|false,
-    "budget": tokens, "web": true|false, "weitergeben": true, "ohne_fertig": true}. Anything else is dropped, so a frame can only take a
-    skill away, switch thinking and bound it, take the web search away or leave it, and name the hand-off to a
+    "budget": tokens, "web": true|false, "weitergeben": true, "ohne_fertig": true, "skills": [names]}. Anything else is dropped, so a
+    frame can only take a skill away or give a guide skill's short form (the arbeiter's table, brett_skills.py), switch thinking and bound it, take the web search away or leave it, and name the hand-off to a
     stronger model (the arbeiter's, laib ADR 0040), nothing more."""
     try:
         r = json.loads(text or "{}")
@@ -139,6 +140,10 @@ def rahmen_lesen(text):
     ohne = [s for s in r.get("ohne_skills") or [] if isinstance(s, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,80}", s)]
     if ohne:
         out["ohne_skills"] = ohne
+    gegeben = [s for s in r.get("skills") or [] if isinstance(s, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,80}", s)] \
+        if isinstance(r.get("skills"), list) else []
+    if gegeben:
+        out["skills"] = gegeben[:4]
     if isinstance(r.get("web"), bool):
         out["web"] = r["web"]
     if r.get("weitergeben") is True:   # a stronger tier above the card (laib ADR 0040): the SOUL names the command
@@ -247,7 +252,7 @@ Jeder Lauf endet mit genau einem dieser Schritte, immer auf Deutsch, in ganzen S
 - eine Frage: kanban_block mit der Frage; gibt es feste Möglichkeiten, schreib sie in die Metadaten als wahl: ["…", "…"];
 - gescheitert: erst kanban_comment mit dem Grund und dem nächsten Schritt, dann kanban_block.
 Hörst du ohne einen dieser Schritte auf, hält die Werkstatt den Auftrag an und schreibt das dazu.{weiter}
-Was der Admin liest (der Satz von kanban_complete, die Frage von kanban_block, jeder Kommentar), schreibst du nach dem Skill schreib-fuer-menschen: zuerst, was es für ihn heißt, und ob schon etwas passiert ist; Alltagsworte, die jemand ohne Vorwissen versteht (nicht Pflicht, Laib, Werkstatt, Inbox …); du, nie Sie; frag nur, wenn es wirklich etwas abzuwägen gibt, sonst tu es und sag es; fragst du, eine Entscheidung mit wahl, die empfohlene zuerst, jede Antwort sagt, was sie tut; was passiert, wenn er nichts tut; etwa vier kurze Zeilen; kein „Ich habe …“.
+Was der Admin liest (der Satz von kanban_complete, die Frage von kanban_block, jeder Kommentar), schreibst du nach dem Skill schreib-fuer-menschen: {schreiben}
 
 Was du gerade tust, zeigt die Werkstatt dem Admin selbst: eine Zeile auf der Karte, aus deinen Werkzeugen (liest die Logs, lässt die Tests laufen …). Darum ist ein Kommentar (kanban_comment) selten und nie ein Bericht über Schritte. Ein Kommentar ist erlaubt als Antwort, wenn der Admin dir während des Laufs schreibt (einmal je Zeile von ihm), und vor kanban_block, wenn du scheiterst. Arbeitest du danach lange weiter, darfst du einen kurzen Zwischenstand schreiben: ein Satz, der mit „Zwischenstand:“ beginnt und sagt, was du Neues herausgefunden hast; die Werkstatt nimmt ihn frühestens 1, 3, 6, 10 Minuten und dann alle 5 Minuten nach der letzten Zeile des Admins an. Wiederhol nichts, was schon auf der Karte steht: einen Kommentar, der einen deiner früheren wiederholt, nimmt die Werkstatt nicht an.
 {fertig}Eine Frage mit festen Möglichkeiten stellst du mit kanban_block und der wahl in den Metadaten. Musst du in einem Kommentar fragen (als Antwort an den Admin während des Laufs), endet der Kommentar mit genau einer letzten Zeile wahl: ["…", "…"] (ein JSON-Array mit zwei bis fünf kurzen Antworten); Homes macht daraus Knöpfe und zeigt die Zeile nicht.
@@ -265,7 +270,7 @@ Die Regeln der Werkstatt:
 Das Wissen der Werkstatt (was der Besitzer ihr beigebracht hat, von ihm bestätigt; es gilt):
 
 {wissen}
-"""
+{vorgabe}"""
 
 
 # the loop against „Fertig, wenn“ (laib#1566 §5): laib-kontext's gate holds it; not in a model test card's SOUL
@@ -315,6 +320,15 @@ def faehig(run=subprocess.run):
     return p.stdout.strip() if p.returncode == 0 and p.stdout.strip() else FAEHIG_ERSATZ
 
 
+def skills_modul():
+    """brett_skills.py: beside this file in the repo, /opt/werkstatt in the image"""
+    hier = Path(os.path.realpath(__file__)).parent / "brett_skills.py"
+    spec = importlib.util.spec_from_file_location("werkstatt_brett_skills", hier if hier.is_file() else SKILLS)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def regeln(guide):
     """the guide's head and its rules that outrank everything else, and where the rest is: the whole guide was
     2.8k of a worker's first turn (2026-12-08), most of it for Claude Code sessions (Signal, a phone's checks,
@@ -351,7 +365,9 @@ def profil(env=os.environ, home=None, ask=fenster, lesen=wissen):
     write(prof / "config.yaml", profile_config(model_url, windows, rahmen_lesen(env.get("BRETT_RAHMEN")), env.get("SUCHE_URL") or ""))
     guide = regeln((GUIDE / "AGENTS.md").read_text()) if (GUIDE / "AGENTS.md").exists() else ""
     rahmen = rahmen_lesen(env.get("BRETT_RAHMEN"))
-    write(prof / "SOUL.md", SOUL.format(mark=MARK, guide=guide.strip(), wissen=lesen().strip() or "(noch nichts)", faehig=faehig(),
+    S = skills_modul()
+    write(prof / "SOUL.md", SOUL.format(mark=MARK, schreiben=S.kurz(S.IMMER, GUIDE),
+                                        vorgabe="\n" + v if (v := S.vorgabe(rahmen.get("skills") or [], "skill_view", GUIDE)) else "", guide=guide.strip(), wissen=lesen().strip() or "(noch nichts)", faehig=faehig(),
                                         weiter=WEITER if rahmen.get("weitergeben") else "",
                                         fertig="" if rahmen.get("ohne_fertig") else FERTIG))
     return windows

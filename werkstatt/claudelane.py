@@ -178,7 +178,7 @@ card above is your order; the folder you run in is the card's workspace.
   Werkstatt's knowledge before you end: werkstatt-wissen vorschlagen "…"
   --karte <this card's id>. You never write the knowledge yourself.
 - End with the structured answer, its text in German for the owner, written
-  by the guide's skill schreib-fuer-menschen (load it first): the effect for
+  by the guide's skill schreib-fuer-menschen (here its short form): the effect for
   him first, words a reader without context understands, du; ask only on a
   real trade-off, each choice saying what it does; what happens if he does
   nothing, about four short lines, no „Ich habe …“:
@@ -412,16 +412,22 @@ def _schritte_modul():
 
 
 class Stand:
-    """The run's live line from Claude Code's stream: the newest tool call's step, the calls so far."""
+    """The run's live line from Claude Code's stream: the newest tool call's step, the calls so far; and in `skills`
+    the guide's skills it opened, beside those it was given (brett_skills.py)."""
 
-    def __init__(self, schritt=None):
+    def __init__(self, schritt=None, S=None, skills=None):
         mod = None if schritt else _schritte_modul()
         self.schritt = schritt or (mod.schritt_claude if mod else None)
         self.ab, self.schritte = 0, 0
+        self.S, self.skills, self.neu = S, skills, False
+
+    def von_vorn(self) -> None:
+        """The next run of Claude Code writes a new stream."""
+        self.ab = 0
 
     def lesen(self, path: str) -> str | None:
         """The step of the newest tool call written since the last look; None when there is none."""
-        if not self.schritt:
+        if not self.schritt and not self.S:
             return None
         try:
             with open(path, "rb") as f:
@@ -441,6 +447,9 @@ class Stand:
                 continue
             for block in (msg.get("message") or {}).get("content") or []:
                 if isinstance(block, dict) and block.get("type") == "tool_use":
+                    name = self.S.geoeffnet(block.get("name"), block.get("input")) if self.S and self.skills else None
+                    if name and self.S.merken(self.skills, name):
+                        self.neu = True
                     try:
                         text = self.schritt(block.get("name"), block.get("input"))
                     except Exception:   # noqa: BLE001
@@ -451,6 +460,8 @@ class Stand:
 
     def schreiben(self, cfg: dict, card: str, run: int, path: str) -> bool:
         text = self.lesen(path)
+        if self.neu:
+            self.neu = not merge_run_metadata(cfg, card, run, "skills", self.skills)
         if not text:
             return False
         return merge_run_metadata(cfg, card, run, "stand", {
@@ -614,9 +625,9 @@ def rahmen_kalibrieren(cfg: dict, workspace: str) -> bool:
     return (rahmen(cfg, workspace) or {}).get("kalibrieren") is True
 
 
-def _route_modul():
-    """brett_route.py beside this file: the question the lane qwen asks, word for word (laib#1509)"""
-    spec = importlib.util.spec_from_file_location("brett_route", os.path.join(os.path.dirname(os.path.realpath(__file__)), "brett_route.py"))
+def _route_modul(name: str = "brett_route"):
+    """brett_route.py beside this file: the question the lane qwen asks, word for word (laib#1509); or brett_skills.py"""
+    spec = importlib.util.spec_from_file_location(name, os.path.join(os.path.dirname(os.path.realpath(__file__)), name + ".py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -671,6 +682,7 @@ def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, sess
     """Claude Code in the card's workspace, the heartbeat and the live line beside it, killed when the budget is spent;
     melder: each new check in the folder as a „Zwischenstand“ on the card (werkstatt-fertig, laib#1566)."""
     stand = stand or Stand()
+    stand.von_vorn()
     with tempfile.TemporaryDirectory(prefix="claudelane-") as tmp:
         out = os.path.join(tmp, "stream.jsonl")
         with open(out, "w", encoding="utf-8") as sink:
@@ -710,6 +722,7 @@ def run_claude(cfg: dict, card: str, run: int, workspace: str, prompt: str, sess
                 if time.monotonic() - beat >= cfg["heartbeat_s"]:
                     beat = time.monotonic()
                     hermes(cfg, "heartbeat", card, "--note", "Claude arbeitet", card=card, run=run)
+        stand.lesen(out)   # what it opened since the last look
         result, compacted, seen, answered = read_stream(out)
     return result, compacted, seen or session, answered, timed_out, p.returncode if p.returncode is not None else -1
 
@@ -847,6 +860,28 @@ def prompt_for(cfg: dict, card: str, show: dict, resume: bool, since: int, attac
     return ctx.rstrip() + "\n\n" + PROTOCOL.format(attachments=attachments or "(none)") + wissen(cfg)
 
 
+def skills_geben(cfg: dict, show: dict, workspace: str, resume: bool):
+    """(brett_skills, the run's record `skills`, the text for the prompt): the order's skills by the same table as
+    the lane qwen's (its words, its kind by brett_route's rules). A resumed session has them already: the record
+    then says what its first run was given. A model test's card gets them only when its frame says so."""
+    try:
+        S, R = _route_modul("brett_skills"), _route_modul()
+    except Exception:   # noqa: BLE001 — without the table a card runs as before
+        return None, None, ""
+    if resume:
+        for r in reversed(show.get("runs") or []):
+            alt = (r.get("metadata") or {}).get("skills") if isinstance(r.get("metadata"), dict) else None
+            if isinstance(alt, dict) and isinstance(alt.get("gegeben"), list):
+                return S, {"gegeben": alt["gegeben"], "geoeffnet": []}, ""
+        return S, {"gegeben": [], "geoeffnet": []}, ""
+    task, r, namen = show.get("task") or {}, rahmen(cfg, workspace), []
+    if r is None or r.get("skills_nach_art") is True:
+        text = r["auftrag"] if r and isinstance(r.get("auftrag"), str) else f"{task.get('title') or ''}\n{task.get('body') or ''}"
+        namen = S.waehlen(text, R.einordnen(text)[0])
+    vor = S.vorgabe(namen, "das Werkzeug Skill mit seinem Namen")
+    return S, {"gegeben": S.mit_titel([S.IMMER] + namen), "geoeffnet": []}, "\n---\n" + vor if vor else ""
+
+
 def wissen(cfg: dict) -> str:
     """The Werkstatt's knowledge as the owner confirmed it (laib#1347), read only: the lane's folder is
     read-only, dev's pass applies his „ja“ (laib#1402); "" when it cannot be read."""
@@ -959,10 +994,13 @@ def work(cfg: dict, task: dict) -> str:
     attachments = att if os.path.isdir(att) else None
     resume = bool(session)
     session = session or str(uuid.uuid4())
-    prompt = prompt_for(cfg, card, show, resume, since, attachments)
+    S, skills, vorgabe = skills_geben(cfg, show, workspace, resume)
+    if skills:
+        merge_run_metadata(cfg, card, run, "skills", skills)
+    prompt = prompt_for(cfg, card, show, resume, since, attachments) + vorgabe
     model = (show.get("task") or {}).get("model_override")
     effort, web = rahmen_aufwand(cfg, workspace), rahmen_web(cfg, workspace)
-    start, stand = time.monotonic(), Stand()
+    start, stand = time.monotonic(), Stand(S=S, skills=skills)
     # the loop against „Fertig, wenn“ (laib#1566), not on a model test's card: its measurement compares runs
     F = fertig_modul() if rahmen(cfg, workspace) is None else None
     beginn = time.time()
@@ -975,7 +1013,10 @@ def work(cfg: dict, task: dict) -> str:
         # the card's whole context in a new one, in what is left of the run
         jlog("warn", "the card's session did not resume; starting a new one", card=card, rc=rc)
         session = str(uuid.uuid4())
-        prompt = prompt_for(cfg, card, show, False, 0, attachments)
+        _, neu, vorgabe = skills_geben(cfg, show, workspace, False)
+        if skills and neu:
+            skills["gegeben"] = neu["gegeben"]
+        prompt = prompt_for(cfg, card, show, False, 0, attachments) + vorgabe
         result, compacted, session, answered, timed_out, rc = run_claude(
             cfg, card, run, workspace, prompt, session, False, attachments, cfg["max_run_s"] - (time.monotonic() - start), model, stand,
             effort, is_probe(show.get("task")), web, melder)
@@ -989,7 +1030,7 @@ def work(cfg: dict, task: dict) -> str:
             cfg, card, run, workspace, (show.get("task") or {}).get("body") or "", F, beginn, melder, start, nochmal,
             (result, compacted, session, answered, timed_out, rc))
     meta = {"kontext": kontext(result, compacted), "sitzung": session, "arbeiter": LANE, "modell": answered or None,
-            "verbrauch": verbrauch(result), "aufwand": effort, "web": web}
+            "verbrauch": verbrauch(result), "aufwand": effort, "web": web, **({"skills": skills} if skills else {})}
     if rahmen_kalibrieren(cfg, workspace) and still_mine(cfg, card, run):   # a model test's card: how sure (laib#1509)
         meta["kalibrierung"] = kalibrieren(cfg, card, (show.get("task") or {}).get("body") or "", workspace, model)
     if not still_mine(cfg, card, run):

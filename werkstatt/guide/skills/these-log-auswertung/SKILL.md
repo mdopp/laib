@@ -1,9 +1,18 @@
 ---
 name: these-log-auswertung
-description: "Thesis, the program tells, evaluation, decision („These → Programm erzählt → Auswertung → entscheiden“). Load this whenever you build or fix something that runs — a game, a page, a script, a service, a check — before you write the first line, and again before you say it works: write down what you expect to see, make the program log what it does in a fixed, machine-readable way, run it, compare what it logged with what you expected, and decide honestly whether to fix or to stop."
+titel: Erst erwarten, dann messen
+description: "Building something that runs: a page, script or game. Load this before you write the first line, and again before you say it works (also a service or a check): write down what you expect to see, make the program log what it does in a fixed, machine-readable way, run it, compare the log with what you expected, and decide honestly whether to fix or to stop."
 ---
 
 # Expect first, let it tell you, then judge
+
+## Kurz
+
+- Bevor du baust: 3 bis 6 messbare Erwartungen aufschreiben (eine Zahl, eine Zeit, etwas Sichtbares). Danach nicht mehr ändern.
+- Das Programm sagt selbst, was es tut: je Ereignis eine Zeile JSON hinter einem festen Kürzel, der Stand mindestens jede Sekunde.
+- Starte es so, wie ein Mensch es benutzt, und heb Protokoll und Bilder auf.
+- Je Erwartung eine Zeile: erfüllt, nicht erfüllt oder besser, mit Beleg. Ohne Beleg heißt es nicht erfüllt.
+- Fertig nur, wenn alles Wichtige belegt ist; sonst nachbessern. Offenes ehrlich nennen.
 
 The owner (2026-12-10): „Das LLM soll vorher eine These aufstellen, was es
 erwartet, dann soll das fertige Programm sagen, was es gerade macht
@@ -57,6 +66,6 @@ keeps it. „Besser als erwartet“ needs the same evidence as „erfüllt“.
 
 ## Related
 
-`am-i-right-and-am-i-done` (where each claim comes from, the stop rule),
-`a-probe-that-cannot-fail-is-not-a-check` (an expectation the log cannot
-contradict checks nothing), `a-page-is-not-done-until-you-looked`.
+`fertig-pruefen` (where each claim comes from, a page looked at, the stop
+rule), `pruefung-bauen` (an expectation the log cannot contradict checks
+nothing).

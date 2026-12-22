@@ -125,7 +125,7 @@ class Einrichten(unittest.TestCase):
             self.assertIn(must, soul)
         self.assertIn((HERE / "guide" / "AGENTS.md").read_text().strip()[:200], soul, "the worker does not get the Werkstatt's guide")
         self.assertIn("- Erst die Entscheidung, dann die Folgen.", soul, "laib#1347: the worker does not get the knowledge")
-        self.assertTrue((q / "skills" / "laib" / "a-probe-that-cannot-fail-is-not-a-check" / "SKILL.md").exists())
+        self.assertTrue((q / "skills" / "laib" / "pruefung-bauen" / "SKILL.md").exists())
         self.assertEqual((q / "plugins" / "laib-kontext" / "__init__.py").read_text(), (HERE / "brett_kontext.py").read_text())
         self.assertTrue((brett.BRETT / "kanban" / "boards" / "haus" / "kanban.db").stat().st_mode & stat.S_IWGRP,
                         "the new board's database is not the group's: the Bote could not file a card")
@@ -198,10 +198,10 @@ class Einrichten(unittest.TestCase):
         # nothing else of it reaches the config, and a card without one renders the lane as it is
         env = {"HERMES_HOME": str(self.d / "home"), "MODEL_URL": "http://p/v1"}
         cfg = self.d / "home" / "profiles" / "qwen" / "config.yaml"
-        brett.profil(dict(env, BRETT_RAHMEN=json.dumps({"ohne_skills": ["am-i-right-and-am-i-done", "x; rm -rf /"],
+        brett.profil(dict(env, BRETT_RAHMEN=json.dumps({"ohne_skills": ["fertig-pruefen", "x; rm -rf /"],
                                                          "denken": True, "model": {"default": "anderes"}})), ask=lambda u, k: {"m": 65536})
         text = cfg.read_text()
-        self.assertIn('skills:\n  disabled: ["am-i-right-and-am-i-done"]\n', text)
+        self.assertIn('skills:\n  disabled: ["fertig-pruefen"]\n', text)
         self.assertRegex(text, r'models:\n      "m": \{context_length: 65536\}\n    extra_body: \{chat_template_kwargs: \{enable_thinking: true, reasoning_effort: max\}\}\n')
         self.assertNotIn("rm -rf", text)
         self.assertNotIn("anderes", text)
@@ -886,7 +886,7 @@ class Kontext(unittest.TestCase):
             ("terminal", "rm -rf build"): "führt einen Befehl aus",
             ("terminal", ""): "führt einen Befehl aus",
             ("terminal", "laib 'unclosed"): "fragt Laib",
-            ("skill_view", "a-probe-that-cannot-fail-is-not-a-check"): "lädt den Skill a-probe-that-cannot-fail-is-not-a-check",
+            ("skill_view", "pruefung-bauen"): "lädt den Skill pruefung-bauen",
             ("skills_list", None): "sieht nach, welche Skills es gibt",
             ("read_file", "/etc/shadow"): "liest eine Datei",
             ("patch", "/workspace/homes/x.go"): "ändert eine Datei",

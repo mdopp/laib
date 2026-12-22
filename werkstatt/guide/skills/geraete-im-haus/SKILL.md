@@ -1,9 +1,19 @@
 ---
 name: geraete-im-haus
-description: "Find the home's devices yourself before you ask. Load this whenever a wish or a card concerns the home's devices, lights, switches, sensors, rooms or a Home Assistant automation, or a device the voice assistant does not find or names wrong (expose it, rename it, give it aliases or a room) („wenn das Licht im Flur angeht …“, „mach die Lampe rot und danach wieder wie vorher“): look the devices up (werkstatt automat entitaeten), propose the matching ones for a yes, ask only on a real ambiguity, know the „wie vorher“ pattern, and put the automation in yourself: draft it, ask the owner for the code from Signal, confirm. Never hand him a YAML file to install."
+titel: Geräte im Haus finden
+description: "Lamps, switches, sensors, blinds, Home Assistant. Find the home's devices yourself before you ask. Load this whenever a wish or a card concerns the home's devices, lights, switches, sensors, rooms or a Home Assistant automation, or a device the voice assistant does not find or names wrong (expose it, rename it, give it aliases or a room) („wenn das Licht im Flur angeht …“, „mach die Lampe rot und danach wieder wie vorher“): look the devices up (werkstatt automat entitaeten), propose the matching ones for a yes, ask only on a real ambiguity, know the „wie vorher“ pattern, and put the automation in yourself: draft it, ask the owner for the code from Signal, confirm. Never hand him a YAML file to install."
 ---
 
 # The home's devices: look them up, don't ask for them
+
+## Kurz
+
+- Such die Geräte selbst: `werkstatt automat entitaeten --suche <Raum oder Name>` (auch `--domain light`), mit seinem Wort und mit dem Raum; `automationen` zeigt, was es schon gibt. Frag nie nach Namen oder Kennungen.
+- Sag, was du gefunden hast, und frag nur, wenn wirklich zwei passen: `wahl` mit den Namen, das wahrscheinlichste zuerst.
+- „Danach wieder wie vorher“: vor der Änderung `scene.create` mit `scene_id: vorher_<name>` und `snapshot_entities: [<Lampen>]`, zurück mit `scene.turn_on` auf `scene.vorher_<name>`. Keine Hilfsschalter, keine Rückfrage.
+- Eine Uhrzeit gehört nur in den Zweig, für den sie gilt; sonst fällt auch der Rückweg aus.
+- `werkstatt automat schreiben` merkt vor. Dann ein Satz, was im Haus passiert, und die Frage nach dem Code von Signal; bestätigt wird genau der, den er schreibt.
+- Findet die Sprache ein Gerät nicht: `freigeben`, `umbenennen`, `alias`, `bereich`; davor und danach `werkstatt automat sprich "<Satz>"`.
 
 The owner's field report (2026-12-07): he described an automation („das
 Licht im Kinderzimmer … und die Lampe im Wohnzimmer rot, danach wieder wie

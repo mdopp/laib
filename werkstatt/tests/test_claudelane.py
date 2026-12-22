@@ -476,7 +476,7 @@ class Lane(Board):
             ("WebSearch", "query", "geheime Frage"): "sucht im Netz",
             ("Task", "prompt", "x"): "gibt eine Teilaufgabe ab",
             ("Agent", "prompt", "x"): "gibt eine Teilaufgabe ab",
-            ("Skill", "skill", "am-i-right-and-am-i-done"): "lädt den Skill am-i-right-and-am-i-done",
+            ("Skill", "skill", "fertig-pruefen"): "lädt den Skill fertig-pruefen",
             ("Skill", "skill", "../x"): "lädt einen Skill",
             ("TodoWrite", "todos", "x"): "plant die nächsten Schritte",
             ("StructuredOutput", "text", "x"): "schreibt die Antwort",

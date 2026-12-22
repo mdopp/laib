@@ -59,6 +59,9 @@ overwritten each time, written like `kontext`. The step comes from a fixed
 map of tool names and their arguments (schritt): no model, nothing of a
 message, no path, no value; only a name from a known namespace (a service,
 a skill) that looks like one. Homes shows it as the card's one live line.
+
+And it notes which of the guide's skills the worker opened (skills_merken): the run's `skills`, begun by the
+arbeiter with what the order was given (brett_skills.py), kept in BRETT_SKILLS_DATEI over Hermes' complete.
 """
 import difflib, json, os, re, shlex, sqlite3, subprocess, time
 
@@ -507,21 +510,39 @@ def gemessen_tor(tool_name, args, run=subprocess.run):
         "hast und dass die Messung nicht grün ist, und frag, ob der Besitzer selbst nachsehen soll.")}
 
 
-FERTIG_MODUL = "/opt/werkstatt/fertig.py"
-
-
-def fertig_modul(env):
-    """werkstatt-fertig's module (laib#1566): beside this file in the repo, /opt/werkstatt in the image (the plugin
-    itself is a copy in the lane's profile)"""
+def modul(name, pfad=None):
+    """a module of the Werkstatt: pfad, beside this file in the repo, /opt/werkstatt in the image (the plugin itself is
+    a copy in the lane's profile); None without it"""
     import importlib.util
-    for p in (env.get("BRETT_FERTIG_MODUL"), os.path.join(os.path.dirname(os.path.realpath(__file__)), "fertig.py"),
-              FERTIG_MODUL):
+    for p in (pfad, os.path.join(os.path.dirname(os.path.realpath(__file__)), name + ".py"), "/opt/werkstatt/" + name + ".py"):
         if p and os.path.isfile(p):
-            spec = importlib.util.spec_from_file_location("werkstatt_fertig", p)
+            spec = importlib.util.spec_from_file_location("werkstatt_" + name, p)
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
             return mod
     return None
+
+
+def fertig_modul(env):
+    """werkstatt-fertig's module (laib#1566)"""
+    return modul("fertig", env.get("BRETT_FERTIG_MODUL"))
+
+
+def skills_merken(tool_name, args, env=None):
+    """a guide skill this call opens, noted once in the run's `skills` and its file; never stops the call"""
+    env = os.environ if env is None else env
+    datei, db, run_id = env.get("BRETT_SKILLS_DATEI"), env.get("HERMES_KANBAN_DB"), env.get("HERMES_KANBAN_RUN_ID")
+    if not datei or tool_name not in ("skill_view", "read_file", "terminal"):
+        return
+    try:
+        S = modul("brett_skills")
+        name, stand = S.geoeffnet(tool_name, args), S.lesen(datei)
+        if name and stand and S.merken(stand, name):
+            with open(datei, "w") as f:
+                json.dump(stand, f)
+            schreiben(db, run_id, stand, key="skills", timeout=5)
+    except Exception:
+        pass
 
 
 def brief(db, task_id):
@@ -577,6 +598,7 @@ def zusammen(tool_name, args, tore=None):
 
 def on_tool_call(tool_name="", args=None, **_):
     stand_schreiben(tool_name, args)
+    skills_merken(tool_name, args)
     try:
         gesperrt = zusammen(tool_name, args)
     except Exception:

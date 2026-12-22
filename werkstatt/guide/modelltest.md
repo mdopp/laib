@@ -21,8 +21,8 @@ werkstatt modelltest run qwen4-35b-a3b --suite offen --modus einmal      # what 
 werkstatt modelltest run bonsai-27b gemma-4-12b --suite haushalt        # as the Bote: Hermes with its profile, a fake house
 werkstatt modelltest run gemma-4-12b --suite haushalt --ton             # … and the replies' tone judged beside the points
 python3 /opt/werkstatt/modelltest/passt.py <repo> <datei> --ctx 98304   # does it fit the card? (GGUF header only)
-werkstatt modelltest run qwen4-35b-a3b --suite schwer --skill am-i-right-and-am-i-done      # A/B of a skill: loaded …
-werkstatt modelltest run qwen4-35b-a3b --suite schwer --ohne-skill am-i-right-and-am-i-done # … and taken away
+werkstatt modelltest run qwen4-35b-a3b --suite schwer --skill fertig-pruefen      # A/B of a skill: loaded …
+werkstatt modelltest run qwen4-35b-a3b --suite schwer --ohne-skill fertig-pruefen # … and taken away
 werkstatt modelltest vergleich                 # table on screen; bericht.md/.html a local working copy
 werkstatt modelltest senden                    # every stored run to the page again (the backfill)
 werkstatt modelltest bewerten <lauf-id>        # score stored answers again with today's checks
@@ -111,7 +111,7 @@ a flag the worker is offered every guide skill (Hermes' skill index) and
 decides itself whether to open one; the run records which it opened
 (`skills_gelesen`; on 2026-12-06 no worker opened any, and Hermes'
 index tells a one-shot worker not to load general process skills). `--skill <name>`
-puts the skill on every card (Hermes' own `--skill`), preloaded into the
+(`nach-art`: below, „Do given skills help?“) puts the skill on every card (Hermes' own `--skill`), preloaded into the
 worker's prompt; `--ohne-skill <name>` takes it away: not in the index,
 refused when asked for. `--denken aus|niedrig|mittel|hoch|maximal` (`--think`
 is the same option; owner 2026-12-06: „unterschiedliche Denkstufen“) sends
@@ -159,6 +159,8 @@ Ctrl-C.
   word problems, a harder scanned stack (pages out of order, a
   continuation page without header, OCR noise, two letters from one sender
   back to back), and the phone that misses Homes at home (judged).
+- **skills** — seven orders where one of the guide's skills should matter
+  (below, „Do given skills help?“); only when named.
 - **spiele** — the two hardest tasks, whole games (below, „The suite spiele
   and the Spielhalle“); only when named.
 
@@ -176,6 +178,40 @@ task, the owner's reference and a rubric (must / must not); the model's
 own names in the answer become „Modell A“; the verdict and its reasons are
 stored. A judge that answers out of form leaves the answer „offen“, never
 zero.
+
+## Do given skills help?
+
+Since 2026-12-22 a real order gets the short form of the one or two guide
+skills that fit it (`brett_skills.py`: its words, then its kind) instead of
+only being offered all of them. A model test's card gets none unless asked,
+so stored runs stay comparable. The comparison, at night, one after the other:
+
+```sh
+werkstatt modelltest run qwen4-35b-a3b --suite skills --wiederholungen 3
+werkstatt modelltest run qwen4-35b-a3b --suite skills --wiederholungen 3 --skill nach-art
+werkstatt modelltest vergleich --suite skills
+```
+
+`--skill nach-art` gives each card what the table gives a real order with
+the task's words. The suite (`suiten/skills.py`): two messages for a person,
+one service that only looks healthy, two pages whose defect no exit code
+tells (the card's own check says only that the page is there; the scoring
+opens it at both phone widths, `seite.mjs`), two device wishes with the
+device list in the brief (never the real house).
+
+The thesis, written 2026-12-22 before the first run:
+
+1. With the skills given, the five tasks they aim at (service, pages,
+   devices) score higher by at least 0.10 on average.
+2. The two messages do not change (±0.05): the writing rules are in every
+   worker's instructions in both runs.
+3. Tokens per task rise by less than 10 %, time per task by less than 20 %.
+4. More pages are looked at in the browser before „fertig“.
+
+If 1 fails, the table gives nothing worth its tokens and the owner hears
+that. What it cannot show: 7 tasks times 3 are few, a difference inside the
+spread is none; and both runs have the merged skills with their new names,
+so it measures the giving, not the merge.
 
 ## The suite spiele and the Spielhalle
 

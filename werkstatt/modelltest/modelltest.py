@@ -5,7 +5,7 @@ so, dass wir diese jederzeit mit anderen Modellen wiederholen können und die
 Ergebnisse verglichen werden können.“). In the Werkstatt, not in Laib: Laib
 stays minimal (owner 2026-12-04), this changes nothing on the box.
 
-  werkstatt modelltest run <modell>… [--suite basis|real|schwer|offen|haushalt|spiele|alle] [--modus agent|einmal]
+  werkstatt modelltest run <modell>… [--suite basis|real|schwer|offen|haushalt|spiele|skills|alle] [--modus agent|einmal]
                    [--denken aus|niedrig|mittel|hoch|maximal] [--wiederholungen N] [--skill <name> | --ohne-skill <name>]
                    [--web an|aus] [--ton]
       one model after the other, each task N times (default 3); the table
@@ -81,7 +81,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import agent, bote, bote_pruefen, leiter, llamalog, metriken, plan, pruefen, senden, sperre, spielhalle  # noqa: E402
 
-SUITEN = ("basis", "real", "schwer", "offen", "haushalt", "spiele")
+SUITEN = ("basis", "real", "schwer", "offen", "haushalt", "spiele", "skills")
 ALLE = ("basis", "real", "schwer")      # `run --suite alle`: offen, haushalt and spiele only when named (offen's truths
                                         # expire; haushalt is the Bote; spiele's two games take an hour a card)
 BOTE = "haushalt"                       # the suite that runs as the Bote (bote.py), not as cards
@@ -250,7 +250,7 @@ def version(suite: str) -> str:
 
 
 def pruefer_version() -> str:
-    return hashlib.sha256(b"".join((HERE / f).read_bytes() for f in ("pruefen.py", "lesbar.py", "spiel.mjs", "blick.mjs", "bote_pruefen.py"))).hexdigest()[:12]
+    return hashlib.sha256(b"".join((HERE / f).read_bytes() for f in ("pruefen.py", "lesbar.py", "spiel.mjs", "seite.mjs", "blick.mjs", "bote_pruefen.py"))).hexdigest()[:12]
 
 
 def modul(suite: str) -> dict:
@@ -460,6 +460,8 @@ def skill_name(skill) -> str:
     """the run's skill setting as the table says it"""
     if not skill:
         return "–"
+    if skill["name"] == agent.NACH_ART:
+        return "mit Skills nach Art"
     return f"{'mit' if skill['wie'] == 'geladen' else 'ohne'} {skill['name']}"
 
 
@@ -471,6 +473,8 @@ def skill_pruefen(skill: dict | None, modus: str, ref: bool):
         raise Abgelehnt("--skill und --ohne-skill gibt es nur agentisch: eine einzelne Anfrage bekommt keine Skills.")
     if ref:
         raise Abgelehnt("--skill und --ohne-skill gibt es für llamas Modelle (Spur qwen), nicht für die Claude-Spur.")
+    if skill == {"name": agent.NACH_ART, "wie": "geladen"}:
+        return
     if not (SKILLS / skill["name"] / "SKILL.md").is_file():
         da = ", ".join(sorted(p.name for p in SKILLS.iterdir() if (p / "SKILL.md").is_file())) if SKILLS.is_dir() else "keine"
         raise Abgelehnt(f"Den Skill {skill['name']} hat der Leitfaden nicht ({SKILLS}). Es gibt: {da}.")
@@ -1184,7 +1188,8 @@ ERKLAERUNG = ("Punkte: je Aufgabe 0 bis 1, gemittelt über die Proben (Temperatu
               "Lauf (ein unvollständiger nur, wo es keinen vollständigen gibt). Direkt verglichen wird nur dieselbe Version einer Suite.")
 
 
-SUITE_NAME = {"basis": "leicht", "real": "echt", "schwer": "schwer", "offen": "offen (Netz)", "haushalt": "Haushalt (Bote)"}
+SUITE_NAME = {"basis": "leicht", "real": "echt", "schwer": "schwer", "offen": "offen (Netz)", "haushalt": "Haushalt (Bote)",
+              "skills": "Skills"}
 
 
 def zusammenfassung(raenge: dict) -> tuple[list[str], list[list[str]], list[list[str]]]:
@@ -1471,7 +1476,7 @@ def main(argv: list[str]) -> int:
     r.add_argument("--suite", choices=SUITEN + ("alle",), default="alle",
                    help="alle: basis, real und schwer; offen (aktuelle öffentliche Fakten), haushalt (der Bote: Hermes "
                         "mit seinem Profil gegen ein erfundenes Haus) und spiele (Voxel-Welt und Flipper, je Karte bis "
-                        "180 Minuten) nur, wenn genannt")
+                        "180 Minuten) und skills (sieben Aufträge, bei denen eine Anleitung zählt) nur, wenn genannt")
     r.add_argument("--ton", action="store_true", help="haushalt: den Ton jeder Antwort zusätzlich vom Richter bewerten "
                                                      "(neben den Punkten, nie in ihnen)")
     r.add_argument("--web", choices=WEB, default=None,
@@ -1487,7 +1492,8 @@ def main(argv: list[str]) -> int:
                    help="jede Aufgabe erst ohne Denken; ist das Modell nicht ganz sicher, prüft PRUEFER (ohne Angabe dasselbe "
                         "Modell) mit Denken maximal und rechnet, wenn er nein sagt, neu; dasselbe wie das Modell leiter:a>b")
     sk = r.add_mutually_exclusive_group()
-    sk.add_argument("--skill", metavar="NAME", help="agentisch: diesen Skill des Leitfadens jedem Arbeiter vorab laden")
+    sk.add_argument("--skill", metavar="NAME", help="agentisch: diesen Skill des Leitfadens jedem Arbeiter vorab laden; "
+                    "nach-art: jedem die, die ein echter Auftrag dieser Art bekommt")
     sk.add_argument("--ohne-skill", metavar="NAME", help="agentisch: diesen Skill dem Arbeiter wegnehmen (nicht angeboten)")
     v = sub.add_parser("vergleich")
     v.add_argument("--suite", choices=SUITEN + ("alle",), default="alle")

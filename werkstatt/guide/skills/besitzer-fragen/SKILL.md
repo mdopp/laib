@@ -1,16 +1,22 @@
 ---
-name: when-to-ask-and-how-to-put-a-decision-to-the-operator
-description: "When to ask the operator, and how to put a decision to them. You need something from the operator — a decision, a review, a device test, a piece of manual work, or an approval — or you are wondering whether you need one. Also before you end a turn, and before you write a closing summary."
+name: besitzer-fragen
+titel: Wann fragen und wie
+description: "When you need the owner: a decision, a test, an approval. Load this when you need something from him or wonder whether you do (also a review or a piece of manual work), before you end a turn, and before a closing summary."
 ---
 
 # Decide what is reversible and defensible; ask when the answer changes what gets built
 
+## Kurz
+
+- Frag nur, wenn eine andere Antwort ändert, was gebaut wird, wohin Daten gehen oder wer woran kommt. Alles andere, was sich zurücknehmen lässt, entscheidest du und sagst es.
+- Was du von ihm brauchst, hat immer drei Teile: worum es geht (als hätte er zwei Wochen nichts davon gehört), was du vorschlägst, eine Frage mit fertigen Antworten, die empfohlene zuerst.
+- Jede Antwort sagt, was sie im Haus bewirkt und ob es sich zurücknehmen lässt.
+- Eine Liste dessen, was auf ihn wartet, ist keine Frage. Jeder Befund endet als erledigt, läuft gerade, oder deine Entscheidung.
+- Frag nicht, ob du die Arbeit fertig machen sollst: mach sie fertig.
+
 **Answer first:** ask when a different answer would change **what** gets built,
 **where data goes**, or **who can reach what**. Everything else that is reversible
 and defensible, decide — and say so.
-
-Which decisions sit above that line is **calibrated per house**; see
-`footgun-importing-a-working-agreement-from-another-repo`.
 
 ## The three parts are mandatory — together, for anything you expect from the operator
 

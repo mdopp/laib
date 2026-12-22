@@ -1,9 +1,18 @@
 ---
-name: a-probe-that-cannot-fail-is-not-a-check
-description: "A probe that cannot fail is not a check. You are writing a health check, a test, a probe or any automated check that will report green or red — or you are about to trust one that reported green. Also when a check has been green for a long time."
+name: pruefung-bauen
+titel: Prüfungen, die auch rot werden
+description: "Writing or trusting an automatic check. Load this when you write a health check, a test, a probe or any check that reports green or red, or when you are about to trust one that reported green, above all one that has been green for a long time."
 ---
 
 # Green means nothing until the check has failed on purpose
+
+## Kurz
+
+- Eine Prüfung zählt erst, wenn sie am kaputten Stand einmal rot war: die tragende Zeile herausnehmen, rot sehen, zurücksetzen.
+- Zu wenig gemessen ist rot, nie grün: eine Mindestzahl nennen. „Leer“, „nicht lesbar“ und „nein“ sind drei verschiedene Antworten; unbekannt ist nie „aus“.
+- Lies beim Empfänger, nicht im eigenen Protokoll. Ein Dienst, der über sich selbst Auskunft gibt, meldet immer, es gehe ihm gut.
+- Was vor dem Ziel antwortet (Weiterleitung, Anmeldung), ist nicht das Ziel: lies etwas, das nur der Dienst selbst sagen kann.
+- Was löscht oder beendet, prüfst du am Nachbarn: er muss danach noch da sein.
 
 **Answer first:** the most-travelled sentence of a four-repo comparison:
 
@@ -62,9 +71,7 @@ human holding a phone.
 ## Related
 
 For reporting the *result* of a measurement, see
-`checklist-a-measurement-carries-its-own-limits`. For the traps specific to
-reading a service's log output, see
-`footgun-journal-conmon-is-not-a-second-emitter`.
+`fertig-pruefen` („For a number“).
 
 ---
 Carried from ServiceBay's assist catalog (`assists/checklist-a-probe-that-cannot-fail-is-not-a-check.md` in mdopp/servicebay) when ServiceBay went off (laib #394). It is Laib's now: change it here.

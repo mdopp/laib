@@ -312,7 +312,7 @@ own, only for this. It works only on the family's pages behind the plain
 login (Homes, `apps.<domain>/<name>/`), never on an admin's page or one
 with a second factor; there, and without the account, look shows Authelia's
 page and says so: the app itself you looked at locally before the PR (skill
-`a-page-is-not-done-until-you-looked`). A worker has no password: the same
+`fertig-pruefen`). A worker has no password: the same
 command asks dev's proxy, which looks and hands back the lines and the
 picture (no `--spieltest` there: what a worker wrote never runs as dev).
 Without the account, look says so; the owner creates it with one card

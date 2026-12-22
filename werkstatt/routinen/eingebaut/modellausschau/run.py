@@ -300,7 +300,7 @@ def lohnt(f: dict) -> list[str]:
 
 
 def messung(f: dict, jetzt: datetime) -> dict:
-    """the fit's limits as fields (a-measurement-carries-its-own-limits)"""
+    """the fit's limits as fields (fertig-pruefen)"""
     return {"groesse": "VRAM-Bedarf je Format: Gewichte (Dateigrößen) + KV-Cache bei der ctx der Presets + Puffer, gegen VRAM minus Reserve",
             "fenster": {"von": (jetzt - timedelta(days=Q["tage"])).isoformat(), "bis": jetzt.isoformat()},
             "n": len(f["modelle"]), "rotprobe": "werkstatt/tests/test_modellausschau1433.py: ein zu großes Format ist „nein“, ein MoE geht nur mit Offload",
