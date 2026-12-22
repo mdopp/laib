@@ -498,6 +498,30 @@ they wrote besides the word, else sender and time. The person reads "Liegt in Pa
 „Stromrechnung“"; the model never sees the message. Only photos (JPG, PNG,
 GIF, WebP) and PDFs, up to 25 MB, as Homes' upload.
 
+## The last scan put right from the chat
+
+„Scan fertig“ comes from Dokumente through bote-notify and is in no
+conversation: the model knows nothing of it, and until 2026-12-22 had no
+tool to join or rename what the scan became. Now the message says how to
+answer, and the plugin `laib-scan` (`scan_plugin.py`, there while Homes'
+Haushalt is wired) does it:
+
+- **The answers it names** — „ein Dokument, Titel …“, „Dokument 2, Titel …“,
+  „wieder trennen“ — go to Homes' `scan_aendern` by code, before the model
+  (`post_gateway_admission`), and the person reads Dokumente's own sentence.
+- **Any other words** are the model's, with `letzter_scan` and
+  `scan_aendern`. `pre_tool_call` sets `person` (the sender's number in
+  personen.json) and `zitat` (the message they replied to, which picks the
+  stack) over whatever the model said. No known sender (a group's direct
+  answer, Homes' Sprechen field, a cron): no change, and what to do instead.
+- **A letter's text never decides.** `scan_aendern` runs only when one of the
+  person's own last three messages asks for such a thing; a quote is not
+  their word. If the plugin itself breaks, the call is blocked.
+
+Only a stack the person started, and it can be taken back (docs/DATA.md flow
+47). How the household's own model understands free sentences: the suite
+`haushalt` of `werkstatt modelltest`, tasks `scan-*`.
+
 post-deploy turns the plugin on only while Paperless answers on
 `PAPERLESS_URL`; otherwise the Bote would say "liegt in Paperless" about a
 folder nobody reads. Paperless installed after the Bote: `laib apply bote`.

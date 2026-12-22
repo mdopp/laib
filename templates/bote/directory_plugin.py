@@ -217,9 +217,9 @@ def _welcomed_now(person):
 
 
 _asked = {}  # (session, line) -> (the directory's answer, when): admitted, HA tried, on to the model
-# what another plugin consumes at admission (laib-auftrag, laib-werkstatt-sitzung, laib-ablage) or a slash
+# what another plugin consumes at admission (laib-auftrag, laib-werkstatt-sitzung, laib-ablage, laib-scan) or a slash
 # command: Hermes runs every consumer, so this one must not answer, nor ask HA, first
-_THEIRS = re.compile(r"^\s*(/|auftrag(\s+sofort)?\s*[:：]|los\b|werkstatt[- ]?sitzung)|\[laib-ablage:", re.I)
+_THEIRS = re.compile(r"^\s*(/|auftrag(\s+sofort)?\s*[:：]|los\b|werkstatt[- ]?sitzung|(nein\W+)?(bitte\s+)?(alles\s+)?(nur\s+)?eine?\s+(dokument|datei|pdf)\b|dokument\s+\d+\W+titel\b|(bitte\s+)?(doch\s+)?wieder\s+trennen\b)|\[laib-ablage:", re.I)
 
 
 def _admit(text, source, platform):

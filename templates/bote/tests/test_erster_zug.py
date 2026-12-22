@@ -19,7 +19,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 HOOK = HERE.parent / "post-deploy"
-CAP = 8000                 # measured 7,695 with the tokenizer on 2026-12-07; was 19,262
+CAP = 8213                 # measured 7,695 with the tokenizer on 2026-12-07; was 19,262. 8,212 estimated with letzter_scan,
+                           # scan_aendern and their line in the SOUL (owner 2026-12-22: „fass den letzten Scan als eine Datei zusammen“
+                           # had no tool; caps: the need + 1), 7,845 before
 JSON_CHARS, TEXT_CHARS = 3.35, 3.8
 
 
@@ -108,7 +110,7 @@ class FirstTurn(unittest.TestCase):
     def test_the_check_goes_red_without_the_lists(self):
         everything = {s: None for s in includes(self.conf)}
         n, sent = first_turn(self.conf, self.soul, everything)
-        self.assertEqual(len(sent), 72, "the fixture holds the 72 tools of 2026-12-07")
+        self.assertEqual(len(sent), 74, "the fixture holds the 72 tools of 2026-12-07 and the two for the last scan")
         self.assertGreater(n, CAP, "all of the servers' tools fit under the cap: the cap measures nothing")
 
     def test_every_listed_tool_is_served(self):
