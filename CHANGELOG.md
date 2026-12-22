@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.95.0](https://github.com/mdopp/laib/compare/v2.94.0...v2.95.0) (2026-12-22)
+
+
+### Features
+
+* **aufgaben:** technical work goes to the Werkstatt, and an agent's task for a person has a way and an end ([#1684](https://github.com/mdopp/laib/issues/1684)) ([cecb96c](https://github.com/mdopp/laib/commit/cecb96c0146d5ffe2bde09dace4ca868384f5916))
+
 ## [2.94.0](https://github.com/mdopp/laib/compare/v2.93.0...v2.94.0) (2026-12-22)
 
 
