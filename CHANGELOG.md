@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.98.0](https://github.com/mdopp/laib/compare/v2.97.1...v2.98.0) (2026-12-22)
+
+
+### Features
+
+* **werkstatt:** each order gets the skills that fit it, and says which ([#1694](https://github.com/mdopp/laib/issues/1694)) ([374a2bb](https://github.com/mdopp/laib/commit/374a2bb8df7dc4511908f545bcafad42701e69c2))
+
 ## [2.97.1](https://github.com/mdopp/laib/compare/v2.97.0...v2.97.1) (2026-12-22)
 
 
