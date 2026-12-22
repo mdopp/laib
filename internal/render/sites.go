@@ -145,6 +145,9 @@ func proxyTo(st *state.State, indent string, svc *state.Service, r state.Route, 
 	if svc.Name == st.Box.Roles.SSO && r.Port == ssoPort(st) {
 		return fmt.Sprintf("%sreverse_proxy 127.0.0.1:%d\n", indent, r.Port)
 	}
+	if r.UserHeader != "" {
+		return upstream(indent, r.Port, secretValue(secrets, r.UserHeader), "{http.request.header.Remote-User}")
+	}
 	if r.ProxySecret == "" {
 		return upstream(indent, r.Port)
 	}

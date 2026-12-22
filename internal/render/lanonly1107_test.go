@@ -9,11 +9,11 @@ import (
 // the family's apps are LAN-only, reached at home or through the Fritz!Box's
 // WireGuard, whose clients have private addresses. fotos is Immich Public
 // Proxy alone: Caddy lets only its paths through. files is at home too
-// since 2026-11-09 (decision J, laib#1133), its share links excepted.
+// since 2026-11-09 (decision J, laib#1133), its share links since 2026-12-22.
 // Ablauf L-42
 func TestTheFamilysAppsAreLANOnlyAndFotosIsTheSharesAlone(t *testing.T) {
 	st := shippedBox(t)
-	out, err := Render(st, map[string]string{})
+	out, err := Render(st, map[string]string{"FILEBROWSER_USER_HEADER": "geheim-X1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,8 +31,8 @@ func TestTheFamilysAppsAreLANOnlyAndFotosIsTheSharesAlone(t *testing.T) {
 			t.Errorf("%s is not LAN-only:\n%s", h, s)
 		}
 	}
-	if s := site("files"); !strings.Contains(s, "\t@public path /share/* /api/public/* /static/*\n\thandle @public {\n\t\treverse_proxy 127.0.0.1:8088\n") {
-		t.Errorf("files' share links are not for everyone:\n%s", s)
+	if s := site("files"); strings.Contains(s, "@public") || !strings.Contains(s, `header_up geheim-X1 "{http.request.header.Remote-User}"`) {
+		t.Errorf("files is at home only, the person in the secret header:\n%s", s)
 	}
 	for _, h := range []string{"auth", "fotos"} {
 		if s := site(h); strings.Contains(s, "@lan") {

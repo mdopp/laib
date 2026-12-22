@@ -16,7 +16,7 @@ import (
 // stale, and the count per kind only falls: lower it here when one goes.
 var exceptions = map[string]string{"Network=host": "host network", "SecurityLabelDisable=true": "labelling off"}
 
-var exceptionBaseline = map[string]int{"host network": 20, "labelling off": 20}
+var exceptionBaseline = map[string]int{"host network": 19, "labelling off": 20}
 
 func TestEveryHostNetworkAndLabelOffSaysWhy(t *testing.T) {
 	b, err := os.ReadFile("hostnet.yml")
