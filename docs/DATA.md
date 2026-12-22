@@ -994,10 +994,12 @@ title; flow 47); the new document belongs to whom the replaced ones did,
 never to more people. It keeps each
 stack's original pages for `SCAN_KEEP_DAYS` in `${DATA_DIR}/scan`
 (`backup: false`) and the contract record in `${DATA_DIR}/dokumente`.
-Its log (the journal) and `laib-status.json`, which every agent of the box
-reads, carry ids, kinds and counts, never a title, sender, contact or file
-name (dokumente#47); a stack's titles go to its person: „Scan fertig“ on
-their chat, with a link for each document they can open, and Homes' page.
+Since dokumente#47 its log and `laib-status.json`, which every agent of the
+box reads, carry ids, kinds and counts, no title, sender, contact or file
+name; the journal keeps what was logged before until it rotates, and the
+stacks' folders hold the letters themselves. A stack's titles go to its
+person: „Scan fertig“ on their chat, with a link for each document they can
+open, and Homes' page.
 Keys: `PAPERLESS_TOKEN` (`dokumente`, sees every document — see
 paperless), `HOMES_HAUSHALT_TOKEN` (notice reminders and the address
 book), `BOTE_NOTIFY_TOKEN`, `SCAN_MQTT_PASSWORD` (below).
