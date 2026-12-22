@@ -50,3 +50,4 @@ Schreibst du als Admin dem Boten „Auftrag: …“, legt er eine Karte für die
 In der Homes-App stehen fertige und archivierte Aufträge wieder unter „Erledigt“, archivierte noch 14 Tage nach ihrer letzten Änderung
 Alte Aufträge räumst du in der Homes-App weg: zur Seite wischen oder „Wegräumen“ tippen; sie stehen danach unter „Erledigt“
 Schaltet Home Assistant etwas, siehst du nur noch seine Antwort, etwa „Licht ausgeschaltet“, ohne „OK“ und ohne eckige Klammer davor
+Neben dem Assistenten läuft ein zweiter mit, der im Haus nichts schalten kann: Er antwortet in der Homes-App, wenn du unterwegs bist, und braucht dafür dauerhaft rund 200 MB Arbeitsspeicher
