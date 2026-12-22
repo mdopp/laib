@@ -51,6 +51,7 @@ status:
   file: ${DATA_DIR}/${SERVICE}/laib-status.json
 ports:
   - {port: 18540, lan: false}   # on every address, so Homes's pod reaches /intern/ through host.containers.internal (laib#1016); the nftables drop keeps the LAN out
+reaches: []   # the gate between the programs (ADR 0042): Immich, Radicale, Homes and the model, as the unit and values name them
 upstream:
   - https://github.com/mdopp/archiv
   - https://www.msgvault.io/docs/

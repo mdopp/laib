@@ -71,3 +71,4 @@ status:                          # the Claude sessions (#1420): "2 von 2 Claude-
 ports:
   - {port: 2222, lan: true}      # the mobile app attaches over SSH; key or password
   - {port: 8792, lan: false}     # the sessions' door for the Bote (werkstatt-sitzungen dienen, laib#1421): beyond loopback for its pod, with WERKSTATT_SITZUNGEN_TOKEN; Homes' Claude login with WERKSTATT_ANMELDUNG_TOKEN (laib#1561)
+reaches: [443]   # the gate between the programs (ADR 0042): the box's own pages through Caddy, which laib-app look and check open by name

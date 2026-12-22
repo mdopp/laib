@@ -64,4 +64,5 @@ status:                            # the Box page's line (#785): "412 Filme, 38 
   stale: 20m                       # the timer runs every 15 minutes; a look starts a check when it is older
 ports:
   - {port: 8096, lan: true}        # LAN clients (TV, Symfonium at home) talk to it directly
+reaches: [3890]   # the gate between the programs (ADR 0042): LLDAP for the family's login, which post-deploy writes into Jellyfin's plugin
 gpu: true

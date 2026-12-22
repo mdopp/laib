@@ -630,6 +630,14 @@ jobs:
                 $L add radicale BASE_DN=dc=vm,dc=test | tee /tmp/add-radicale.txt
                 grep -q "^ok  radicale pre-start" /tmp/add-radicale.txt || { echo "radicale pre-start is not green"; exit 1; }
                 test -s /mnt/data/stacks/radicale/config/config || { echo "pre-start did not write radicale'"'"'s config"; exit 1; }
+                # a login at Radicale asks LLDAP on 3890, through the gate (ADR 0042)
+                dav() { curl -s -u "core:$1" -X PROPFIND -H "Depth: 0" -o /dev/null -w "%{http_code}" http://127.0.0.1:5232/core/ || true; }
+                for i in $(seq 1 30); do code=$(dav vm-operator-pw-254); [ "$code" = 207 ] && break; sleep 2; done; echo "Radicale as core with the LLDAP password -> HTTP $code"; [ "$code" = 207 ]
+                code=$(dav wrong); echo "Radicale as core with a wrong password -> HTTP $code"; [ "$code" = 401 ]
+                # ADR 0042: the login above went through the gate, and nothing asked for a port the template does not name
+                grep -q "^Network=pasta:" ~/.config/containers/systemd/radicale/radicale.container || { echo "radicale has no address of its own"; exit 1; }
+                d=$($L diag --json || true); grep -q "\"Probe\"\|\"probe\"" <<<"$d" || { echo "diag says nothing"; exit 1; }
+                if grep -o "radicale wollte auf der Box Ports[^\"]*" <<<"$d"; then echo "radicale: reaches: lacks a port"; exit 1; fi
                 $L status
                 podman ps --format "{{.Names}} {{.Status}}"
                 # the Authelia portal through Caddy, verified against the local root
@@ -927,6 +935,10 @@ jobs:
                 podman run --rm --network host --add-host auth.vm.test:127.0.0.1 --add-host photos.vm.test:127.0.0.1 \
                   -e OIDC_USER -e OIDC_PASSWORD -e OIDC_EMAIL -e OIDC_CA=/ca.crt -v "$root:/ca.crt:ro,z" -v /tmp/oidc-login.py:/oidc-login.py:ro,z \
                   "${{ env.HOOKS }}" python3 /oidc-login.py immich https://photos.vm.test
+                # ADR 0042: the login above went through the gate, and nothing asked for a port the template does not name
+                grep -q "^Network=pasta:" ~/.config/containers/systemd/immich/immich.pod || { echo "immich has no address of its own"; exit 1; }
+                d=$($L diag --json || true); grep -q "\"Probe\"\|\"probe\"" <<<"$d" || { echo "diag says nothing"; exit 1; }
+                if grep -o "immich wollte auf der Box Ports[^\"]*" <<<"$d"; then echo "immich: reaches: lacks a port"; exit 1; fi
                 $L remove immich >/dev/null
                 rm -rf "$R"; podman unshare rm -rf /mnt/data/stacks/immich /mnt/data/stacks/immich-photos   # Postgres owns pgdata inside the user namespace
                 podman image rm -f ghcr.io/immich-app/immich-server:release ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0 >/dev/null || true
@@ -1058,6 +1070,10 @@ jobs:
                 grep -q "HOMES_JELLYFIN_KEY minted (new)" /tmp/add-media.txt || { echo "HOMES_JELLYFIN_KEY was not minted"; exit 1; }
                 if grep -q "HOMES_JELLYFIN_KEY minted" /tmp/apply-media2.txt; then echo "the key Homes got does not work in Jellyfin: minted again"; exit 1; fi
                 echo "media: Homes has a music-only Jellyfin account and a token that works (#695)"
+                # ADR 0042: the LDAP login above went through the gate, and nothing asked for a port the template does not name
+                grep -q "^Network=pasta:" ~/.config/containers/systemd/media/media.container || { echo "media has no address of its own"; exit 1; }
+                d=$($L diag --json || true); grep -q "\"Probe\"\|\"probe\"" <<<"$d" || { echo "diag says nothing"; exit 1; }
+                if grep -o "media wollte auf der Box Ports[^\"]*" <<<"$d"; then echo "media: reaches: lacks a port"; exit 1; fi
                 $L remove media >/dev/null
                 rm -rf "$R"; podman unshare rm -rf /mnt/data/stacks/media /mnt/data/stacks/jf-media
                 podman image rm -f docker.io/jellyfin/jellyfin:latest >/dev/null || true
@@ -1091,6 +1107,10 @@ jobs:
                 grep -q "family login (OIDC via Authelia) set from Laib" /tmp/rotate-abs.txt || { echo "the rotation did not reach ABS"; exit 1; }
                 for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:9091/api/health && break; sleep 2; done
                 login
+                # ADR 0042: the login above went through the gate, and nothing asked for a port the template does not name
+                grep -q "^Network=pasta:" ~/.config/containers/systemd/audiobookshelf/audiobookshelf.container || { echo "audiobookshelf has no address of its own"; exit 1; }
+                d=$($L diag --json || true); grep -q "\"Probe\"\|\"probe\"" <<<"$d" || { echo "diag says nothing"; exit 1; }
+                if grep -o "audiobookshelf wollte auf der Box Ports[^\"]*" <<<"$d"; then echo "audiobookshelf: reaches: lacks a port"; exit 1; fi
                 $L remove audiobookshelf >/dev/null
                 rm -rf "$R"; podman unshare rm -rf /mnt/data/stacks/audiobookshelf /mnt/data/stacks/abs-media
                 podman image rm -f ghcr.io/advplyr/audiobookshelf:latest >/dev/null || true

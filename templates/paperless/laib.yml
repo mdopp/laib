@@ -80,3 +80,4 @@ status:                             # the mail inbox (#521): whether Paperless g
   stale: 30m                        # the timer runs hourly; a look starts a check when it is older
 ports:
   - {port: 8000, lan: false}
+reaches: [8720]   # the gate between the programs (ADR 0042): Dokumente's webhook, which paperless-mail.py enters as a workflow in Paperless

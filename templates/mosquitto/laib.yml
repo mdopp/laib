@@ -31,3 +31,4 @@ status:                            # the Box page's line (#785): "5 Geräte und 
   stale: 20m                       # the timer runs every 15 minutes; a look starts a check when it is older
 ports:
   - {port: 1883, lan: true}
+reaches: []   # the gate between the programs (ADR 0042): it asks no other program of the box

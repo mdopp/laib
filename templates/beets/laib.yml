@@ -36,3 +36,4 @@ status:                            # the Musik-Eingang: what the last run import
   check: beets-eingang.service
 ports:
   - {port: 8337, lan: false}
+reaches: []   # the gate between the programs (ADR 0042): it asks no other program of the box

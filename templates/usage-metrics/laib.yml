@@ -24,3 +24,4 @@ status:                            # the Box page's line (#785): "letzte 7 Tage:
   stale: 20m
 ports:
   - {port: 8094, lan: false}         # 8095 is music-assistant's; in-box callers only
+reaches: []   # the gate between the programs (ADR 0042): it asks no other program of the box

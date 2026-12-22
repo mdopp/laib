@@ -43,3 +43,4 @@ health:
   http: http://127.0.0.1:8730/actuator/health
 ports:
   - {port: 8730, lan: false}
+reaches: [2283]   # the gate between the programs (ADR 0042): Immich, which each person enters in Reitti's settings (README.md)

@@ -1,6 +1,7 @@
 # What each change of this template brings the household, newest first: one
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
+Der Passwort-Tresor hat auf der Box jetzt eine eigene Adresse. Laib sieht damit, ob er außer der Anmeldung noch etwas anspricht, und meldet es dir. Gesperrt wird dadurch noch nichts.
 Kein anderes Programm der Box liest die Datenbank deines Passwort-Tresors; ob du die Bitwarden-App auf dem Handy eingerichtet hast, hakst du in Homes selbst ab
 Ist dein Passwort-Tresor nur mit dem Master-Passwort geschützt, steht in Homes unter Deine Aufgaben, wie du einen zweiten Faktor einrichtest; die Aufgabe verschwindet von selbst, sobald er eingerichtet ist
 Agenten wie Claude oder der Operator sehen nur noch mit deiner Freigabe im Eingang in Vaultwarden hinein, jedes Mal eine Stunde lang, und das Protokoll der Box hält dabei keine Inhalte mehr fest.

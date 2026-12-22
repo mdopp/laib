@@ -36,3 +36,4 @@ status:                            # the Box page's line (#785): "3 Konten, 2 mi
   stale: 20m                       # the timer runs every 15 minutes; a look starts a check when it is older
 ports:
   - {port: 8222, lan: false}
+reaches: []   # the gate between the programs (ADR 0042): the login, by its name; nothing more
