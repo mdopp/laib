@@ -6,20 +6,19 @@ template: {registry: builtin, name: file-share, version: 1}
 provides: [files]
 upstream: [https://github.com/syncthing/syncthing, https://docs.syncthing.net/, https://github.com/ServerContainers/samba]   # where the Operator's web search looks first (#544)
 # The household's files: Syncthing (phones and laptops), Samba (the LAN
-# share), File Browser (the web). The shared data folder is where music,
+# share). The shared data folder is where music,
 # audiobooks, podcasts, photos, documents and notes live (ADR 0017). Host
 # network for Samba discovery and Syncthing's local announcements.
 # Samba has one account per family member (#296): who is family comes from
 # LLDAP (the auth pod), each password from the person in Homes.
 # The Werkstatt's workspace is Samba's share werkstatt, for the admins only
-# (#666): not in File Browser, which writes as core, nor in Syncthing.
+# (#666), not in Syncthing.
 # Syncthing keeps what another device deleted or overwrote for 30 days
 # (haus#174, file-share-versioning): in each folder's .stversions. A delete
-# on the box itself is not kept by it: Samba has its bin, File Browser none.
-# File Browser shows each person their own folders (personen/<login>, and
-# photos/<login>, Immich's) and the household's, nobody another's; the admins
-# all (owner 2026-11-29, filebrowser-start.sh). Samba separates the same way
-# (smb.conf, samba-accounts.sh; owner 2026-12-22), without an exception for the
+# on the box itself is not kept by it: Samba has its bin.
+# Samba shows each person their own folders (personen/<login>, and
+# photos/<login>, Immich's) and the household's, nobody another's (smb.conf,
+# samba-accounts.sh; owner 2026-12-22), without an exception for the
 # admins: „Meine Dateien“ is the person's alone, „Gemeinsam“ everybody's. What
 # is deleted over Samba waits 30 days in a bin (file-share-papierkorb.py).
 hostNetwork: true
@@ -30,37 +29,27 @@ routes:
     exposure: internal
     auth: one_factor
     group: admins
-  # File Browser only at home, its share links too (2026-12-22): upstream is archived with open advisories.
-  # It takes the person from a header and checks nothing else, so the header's name is a secret Caddy
-  # alone sends: no other program of the box can say who it is.
-  - host: files
-    port: 8088
-    exposure: internal
-    auth: one_factor               # the family's one login (#231)
-    userHeader: FILEBROWSER_USER_HEADER
 secrets:
-  - name: FILEBROWSER_USER_HEADER       # the name of the header File Browser takes the person from
   - name: SAMBA_PASSWORD                # the shared account's, the fallback
     devices: true                       # the laptops and phones that mount the share hold it (#665)
   - name: FILE_SHARE_LDAP_PASSWORD      # the read-only LLDAP account samba-members.py reads with, seeded by the auth template (#296, #55)
     external: true
 data:
   - path: ${DATA_DIR}/file-share/syncthing-config
-  - path: ${DATA_DIR}/file-share/filebrowser
   - path: ${DATA_DIR}/file-share/samba-private   # Samba's TDBs and the passdb with each account's hash (the lint found it unmounted, #36)
   - path: ${DATA_DIR}/file-share/samba-accounts  # the member list, who has a password, the FIFO Homes hands passwords through (#296)
     backup: false                                 # made again from LLDAP and the passdb
   - path: ${DATA_DIR}/file-share/data   # the share itself (the units mount it); backed up folder by folder below
     backup: false
   - path: ${DATA_DIR}/file-share/data/notes
-  - path: ${DATA_DIR}/file-share/data/personen          # each person's own folder, in File Browser theirs alone (owner 2026-11-29)
+  - path: ${DATA_DIR}/file-share/data/personen          # each person's own folder, theirs alone (owner 2026-11-29)
   - path: ${DATA_DIR}/file-share/data/documents
   - path: ${DATA_DIR}/file-share/data/photos            # immich reads them (#36)
   - path: ${DATA_DIR}/file-share/data/photos/shared     # the household's, all the common share has of them
     backup: false                                       # with photos
   - path: ${DATA_DIR}/file-share/data/paperless-consume # paperless's inbox: transient
     backup: false
-  - path: ${DATA_DIR}/file-share/data/musik-eingang     # beets' inbox; here so File Browser's read-only mount has it
+  - path: ${DATA_DIR}/file-share/data/musik-eingang     # beets' inbox: transient
     backup: false
   - path: ${DATA_DIR}/file-share/data/audiobooks        # audiobookshelf; bulk
     backup: false
@@ -84,7 +73,6 @@ status:                            # the Box page's line (#785): "420,8 GB frei 
   stale: 20m
 ports:
   - {port: 8384, lan: false}
-  - {port: 8088, lan: false}
   # Samba and Syncthing listen in the host network for the LAN (#487)
   - {port: 445, lan: true}
   - {port: 22000, lan: true}

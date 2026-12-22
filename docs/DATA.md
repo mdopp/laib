@@ -121,7 +121,7 @@ image's signature itself before it runs one.
 | paperless | per person, OIDC auto-register | only the household's (no owner: what Dokumente's sorting or the person gave the household); a new document is its person's or Dokumente's first (gap 6) | superuser and `dokumente`: all | approval |
 | radicale | per person, LDAP | household books shared; a person's own books no | `homes` service account writes into every person's `privat-*`/`handy-kontakte` | approval |
 | reitti | per person, OIDC auto-register | no | Reitti admin role given to nobody; root: all | approval |
-| file-share | per person (Samba, File Browser) | the household's folders, not another's `personen/<login>`, `photos/<login>` or top-level folder named like a login | Samba: nobody; File Browser's admins: all; root: all | approval |
+| file-share | per person (Samba) | the household's folders, not another's `personen/<login>`, `photos/<login>` or top-level folder named like a login | Samba: nobody; root: all | approval |
 | vaultwarden | per person, SSO | no (vaults are encrypted per person) | admin page: accounts, not contents | approval |
 | archiv | one instance per person | no | root: nothing while the vault is closed (with listed exceptions), everything while open | sealed |
 | homes | per person, forward-auth | by design for the household parts; Paperless as its read-only user `homes` sees it; see flows | root: all of `${DATA_DIR}/homes` | none |
@@ -349,13 +349,9 @@ writes `KALENDER_ABOS`.
 - **Accounts:** Samba has one account per family or admins member
   (`samba-members.py`, from LLDAP), its password set by the person in
   Homes; a shared fallback account (`SAMBA_PASSWORD`) is on devices.
-  File Browser takes the user from Authelia's `Remote-User`; each
-  member (samba-members.py's list) gets the account at File Browser's
-  start, anyone else at the first visit; `FILEBROWSER_ADMIN_USER` is its
-  admin (templates/file-share/filebrowser-start.sh). Syncthing's GUI is
-  for `admins` only.
-- **Separation: per person, in Samba and in File Browser alike** (owner
-  2026-12-22: „Dateien sollen vor anderen Blicken geschützt sein“).
+  Syncthing's GUI is for `admins` only.
+- **Separation: per person** (owner 2026-12-22: „Dateien sollen vor anderen
+  Blicken geschützt sein“).
   Private are `personen/<login>`, `photos/<login>` and a top-level folder
   named like a login (any case; also of who has left); everything else is
   the household's: documents, notes, music, films, `photos/shared`, the
@@ -370,8 +366,7 @@ writes `KALENDER_ABOS`.
     no exception.** The shared account opens „Gemeinsam“ alone. SMB3,
     encrypted and signed, no guest, no NTLMv1.
   - **Whoever controls the box can read every file**: root, a service that
-    mounts the tree (Syncthing, whose page is the admins'; File Browser,
-    whose admins see all), and the backup with its password. This
+    mounts the tree (Syncthing, whose page is the admins'), and the backup with its password. This
     separation is among the family, it is not a vault; that is the archive.
   - *Bins:* what is deleted over Samba goes to `Papierkorb` of the same
     people, the common one or the person's (`personen/<login>/Papierkorb`,
@@ -379,23 +374,6 @@ writes `KALENDER_ABOS`.
     free (file-share-papierkorb.py; its ledger holds inode numbers). It
     does not hold what is overwritten: a program that encrypts files in
     place leaves only the nightly backup.
-  - *File Browser* keeps every account's scope at `/` and hides the
-    private part with its rules (filebrowser-start.sh, at each start):
-    globally deny `^/(personen|photos)/`, allow `^/photos/shared`, deny
-    the top-level folders of all logins; per person allow their own. File
-  Browser's admin and the LLDAP `admins` keep the whole tree (allow
-  what is denied). An account made at its first visit, before
-  any rule of its own, is held by the global deny; a member's account
-  and folder are made before they come, and File Browser starts again
-  when the member list changes. A per-person scope cannot carry the
-  shared folder: File Browser refuses a symlink out of the scope, and
-  following them (`followExternalSymlinks`) would follow any link a
-  member writes through Samba, into the container's `/database` too.
-  On the box (2026-11-29), before this: two accounts, `admin` and
-  `mdopp`, both with scope `/` and no rules, and upstream's default
-  scope `.` (the whole tree) for a new one. `file-share-check.py`
-  reports an account whose rule did not hold (`filebrowser.ordner`,
-  no name).
 - **A phone's own account:** Homes can give a paired phone the account
   `geraet-<its id>` with a random password (FIFO line `device`); the phone
   alone keeps the password, the box its hash. It opens its
@@ -409,12 +387,15 @@ writes `KALENDER_ABOS`.
   only and cannot encrypt: one empty file per address under
   `samba-accounts/seen`, its date the last connection. No person, no file
   name. The admins read address and day in the status.
-- **Shares out:** none since 2026-12-22. A File Browser share link opens
-  at home only, behind the login like the rest of `files`: its upstream is
-  archived with open advisories.
-- **Who File Browser believes:** the person comes in a header whose name is
-  a generated secret (`userHeader`), which Caddy fills from Authelia's
-  `Remote-User`; no other program on the box can name one.
+- **Shares out:** none.
+- **No way in by browser** since 2026-12-22 (owner; File Browser, its
+  upstream archived with open advisories): the PC opens the share, the phone
+  „Zuhause“ in the Homes app. On a box that had it,
+  `${DATA_DIR}/file-share/filebrowser` stays until the owner deletes it, and
+  the backup no longer takes it: File Browser's database, with the logins,
+  random passwords' hashes, the rules and the old share links, none of the
+  family's files. So does `file-share/check/filebrowser`, the logins and
+  who was an admin. Nothing reads either.
 - **A person's task (#1168):** `file-share-check.py` asks, per member
   whose row in samba-accounts' status has no time, for that person's
   Box-Aufgabe „Netzlaufwerk-Passwort festlegen“ (`fuer: person:<login>`,
@@ -1494,7 +1475,7 @@ design and not listed again.
 | 10 | The household's calendars are copied into Home Assistant's own account | household → HA's users | templates/kalender, `[kalender-ha]` |
 | 11 | Notes, and links saved from the app („merken“), are one household folder | the person → the family | homes internal/napi/merken.go; the share's `notes` |
 | 12 | Music and podcast wishes are shared lists naming who wished | the person → the family | homes internal/einkauf/musik.go, internal/podcasts/ |
-| 13 | What lies in the file share's common folders is every member's, in Samba („Gemeinsam“) and File Browser; a person's own folders are nobody else's there (owner 2026-11-29, 2026-12-22) | the person → the family | templates/file-share |
+| 13 | What lies in the file share's common folders is every member's, in Samba („Gemeinsam“); a person's own folders are nobody else's there (owner 2026-11-29, 2026-12-22) | the person → the family | templates/file-share |
 | 14 | A shared Immich album or link, through immich-public-proxy | the person → outside, by their choice | templates/immich-public-proxy |
 | 15 | „Kontakt prüfen lassen“: the outside contact sees the card a person keeps of them, on a single-use link (14 days). „Kontaktdaten eintragen lassen“ (homes#397, owner 2026-11-28): the same page empty, for someone with no card yet (single use, 7 days); the answer of either kind reaches the household book only through the link owner's review (homes#399: candidates by phone, e-mail or a similar name, „Damit zusammenführen“ or „Ins Adressbuch übernehmen“), and the owner is told through bote-notify, which Homes calls itself (laib#1360) | the person's card → that contact; an outside person → the link owner → the household book | homes internal/kontaktantwort/ |
 | 16 | Cameras and house controls reach every paired phone, the controls only from home (homes ADR 0009); who switched is noted | the house → every phone | homes internal/napi/home.go |
@@ -1566,8 +1547,7 @@ listed again.
    Box-Aufgabe #37; the
    break-glass admin and `dokumente` see them either way.
 4. **The file share separates people, not from the box.** Over Samba no
-   admin reaches another person's folders; in File Browser the admins do,
-   and root, Syncthing and the backup hold every file (file-share section).
+   admin reaches another person's folders; root, Syncthing and the backup hold every file (file-share section).
 5. **The archive's stated limits** (ADR 0029 and its 2026-11-01
    amendment): root reads an open vault, and the IMAP password sits
    outside the vault (the Signal passphrase and the WhatsApp key moved

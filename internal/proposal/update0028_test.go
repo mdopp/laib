@@ -10,7 +10,7 @@ import (
 // ADR 0028: the contract helper's values moved from paperless to scan. A box's scan values.yml
 // from before (the old example as laib add wrote it) gets them from the new example on the
 // template update, with the values the box had in paperless, so no hand edit is needed; its own
-// values stay, the image moves by its new key.
+// values stay, the image moves by its new key and the old one goes: the updates would follow it.
 func TestScanUpdateCarriesTheHelpersValues(t *testing.T) {
 	old := `SCAN_IMAGE: ghcr.io/mdopp/laib-scan:latest
 SCANNER: fujitsu
@@ -40,7 +40,7 @@ NOTIFY_TOKEN: !secret BOTE_NOTIFY_TOKEN
 		"\nVERTRAG_ARTEN: Vertrag, Versicherung, Bescheid\n", "\nVERTRAG_VORLAUF_TAGE: \"28\"\n", "\nRECHNUNG_ARTEN: Rechnung ",
 		"\nHAUSHALT_NAMEN: \"\" ", "\nPAPERLESS_TOKEN: !secret PAPERLESS_TOKEN ", "\nDOKUMENTE_WEBHOOK_TOKEN: !secret DOKUMENTE_WEBHOOK_TOKEN ",
 		"\nHAUSHALT_TOKEN: !secret HOMES_HAUSHALT_TOKEN\n"} {
-		if !strings.Contains(string(b), want) {
+		if !strings.Contains("\n"+string(b), want) {
 			t.Errorf("scan's values.yml after the update lacks %q:\n%s", want, b)
 		}
 	}

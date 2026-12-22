@@ -322,7 +322,7 @@ Standard programs that hold data or give a capability, no household logic of the
 | [Musik ordnen](templates/beets/) `beets` | Erkennt und sortiert neue Musik | [beets](https://hub.docker.com/r/linuxserver/beets) |
 | [Drucken](templates/druck/) `druck` | Jeder Drucker für jedes Gerät, ohne App | [laib-druck](druck/) |
 | [ESPHome](templates/esphome/) `esphome` | Firmware für Sprachgeräte und Sensoren | [esphome](https://github.com/esphome/esphome) |
-| [Netzlaufwerk](templates/file-share/) `file-share` | Gemeinsame Ordner im Heimnetz | [syncthing](https://hub.docker.com/r/syncthing/syncthing), [samba](https://hub.docker.com/r/servercontainers/samba), [filebrowser](https://hub.docker.com/r/filebrowser/filebrowser) |
+| [Netzlaufwerk](templates/file-share/) `file-share` | Gemeinsame Ordner im Heimnetz | [syncthing](https://hub.docker.com/r/syncthing/syncthing), [samba](https://hub.docker.com/r/servercontainers/samba) |
 | [Home Assistant](templates/home-assistant/) `home-assistant` | Licht, Geräte, Sprachsteuerung | [home-assistant](https://github.com/home-assistant/home-assistant), [zwave-js-ui](https://github.com/zwave-js/zwave-js-ui), [python-matter-server](https://github.com/home-assistant-libs/python-matter-server) |
 | [Geteilte Fotos](templates/immich-public-proxy/) `immich-public-proxy` | Geteilte Alben für Gäste | [immich-public-proxy](https://github.com/alangrainger/immich-public-proxy) |
 | [Immich](templates/immich/) `immich` | Fotos und Videos | [immich-server](https://github.com/immich-app/immich), [immich-machine-learning](https://github.com/immich-app/immich), [postgres](https://github.com/immich-app/immich), [redis](https://hub.docker.com/_/redis) |

@@ -8,7 +8,7 @@ that has versioning is never written, so a second run changes nothing.
 
 Syncthing keeps a version only when a change arrives from another device
 (it moves the old file into the folder's .stversions). A file deleted on the
-box itself, over Samba or in File Browser, is not kept by it.
+box itself, over Samba, is not kept by it.
 
 Environment: SYNCTHING_URL, SYNCTHING_CONFIG (config.xml, mounted read-only;
 the API key goes into the request header and nowhere else).

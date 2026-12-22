@@ -67,28 +67,10 @@ func TestNoAuthRoutesFrontNoHeaderTrust(t *testing.T) {
 		units, _ := filepath.Glob(filepath.Join(filepath.Dir(y), "*.container"))
 		for _, u := range units {
 			ub, _ := os.ReadFile(u)
-			if strings.Contains(string(ub), "FB_NOAUTH=true") {
-				t.Errorf("%s turns File Browser's login off", u)
-			}
 			for _, m := range trust {
 				if open && strings.Contains(string(ub), m) {
 					t.Errorf("%s trusts %s, but %s has a route with auth: none", u, m, filepath.Base(filepath.Dir(y)))
 				}
-			}
-		}
-	}
-	// files sits behind Authelia and takes the user from it, as in
-	// ServiceBay: one family login, no second password; one LLDAP account is
-	// File Browser's admin from the start, as ServiceBay's post-deploy did;
-	// the unit's start script sets both (owner 2026-11-29: and who sees what)
-	for unit, wants := range map[string][]string{
-		"file-share/file-share-filebrowser.container": {"Exec=-g -- /bin/sh /laib/filebrowser-start.sh", "Environment=FILEBROWSER_ADMIN_USER=${FILEBROWSER_ADMIN_USER}"},
-		"file-share/filebrowser-start.sh":             {"--auth.method=proxy", `--auth.header="$FB_USER_HEADER"`, `users update "$FILEBROWSER_ADMIN_USER" --perm.admin`},
-	} {
-		b, _ := os.ReadFile("../../templates/" + unit)
-		for _, want := range wants {
-			if !strings.Contains(string(b), want) {
-				t.Errorf("%s: no %s", unit, want)
 			}
 		}
 	}

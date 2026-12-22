@@ -29,7 +29,7 @@ Pod YAML and `variables.json`, with `podlet`/hand for the units, then
 | paperless (3 containers) | `paperless` | built-in with OIDC logins through Authelia |
 | radicale (5232) | `radicale` | built-in: LDAP logins against LLDAP, owner-only rights |
 | vaultwarden | `vaultwarden` | built-in with Authelia OIDC |
-| file-share (Syncthing, Samba, filebrowser; 14 ports) | `file-share` | built-in on the host network; notes, documents, music, photos live here |
+| file-share (Syncthing, Samba) | `file-share` | built-in on the host network; notes, documents, music, photos live here |
 | mosquitto, esphome | `mosquitto`, `esphome` | built-ins |
 | beets | `beets` | built-in |
 | claude-dev, pi-web | `werkstatt` | built-in, v1 |

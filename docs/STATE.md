@@ -798,21 +798,13 @@ refuses without a session (401 or 403). Laib renders nothing from it;
 `laib net` carries it, and `laib-app check` measures the app's own login
 there instead of Authelia's (#774).
 
-### An app that believes a header and checks nothing else
-
-`userHeader: <NAME>` on a route (2026-12-22): the value of that secret is
-the name of the header Caddy fills with Authelia's `Remote-User`. An app
-with proxy login but no way to check a proxy secret (File Browser) is told
-to take the person from that header, so another program of the box that
-reaches its port cannot say who it is. The service declares the secret.
-
 ### Paths of a home-only name for everyone
 
 `publicPaths: [/share/, …]` on an `internal` route (laib#1133, owner
 decision J) serves those path prefixes to anyone, from the internet too,
 without Authelia: Caddy handles them before the site's `@lan` handle, and
 everything else stays at home („Nur zu Hause“ from outside). No built-in
-template uses it since File Browser's share links went (2026-12-22). Caddy
+template uses it. Caddy
 matches the cleaned path, so a `..` out of a prefix does not get through
 (`internal/render/public1133_test.go` runs it in Caddy). A public route
 uses `bypass` instead; adding public paths is a human's in the review, and

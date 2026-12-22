@@ -457,17 +457,14 @@ type Route struct {
 	// page /gast/ (homes ADR 0007).
 	LanBypass []string `yaml:"lanBypass"`
 	// PublicPaths: on an internal route, path prefixes served to anyone,
-	// from the internet too, without a login: File Browser's share links on
-	// a name that is otherwise only at home (laib#1133, decision J)
+	// from the internet too, without a login: an app's share links
+	// on a name that is otherwise only at home (laib#1133, decision J)
 	PublicPaths []string `yaml:"publicPaths"`
 	// ProxySecret names a secret Caddy sends as the header `X-<Name>-Proxy`
 	// on the authenticated handler only, so the service trusts Remote-User
 	// solely behind the proxy (ADR 0012 §3; Laib's own page does the same).
 	ProxySecret string `yaml:"proxySecret"`
 	ProxyHeader string `yaml:"proxyHeader"` // the header's name, default X-<Service>-Proxy
-	// UserHeader names a secret whose value is the name of the header the app
-	// takes the signed-in person from: for one that checks no proxy secret.
-	UserHeader string `yaml:"userHeader"`
 	// RedirectFrom: names Caddy sends to this route's host, no service behind
 	// them (#360: the old entry points dopp.cloud and www. to Homes); "@" is
 	// the domain itself.

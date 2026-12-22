@@ -524,15 +524,12 @@ func Placeholders(content string) []string {
 	return out
 }
 
-// proxySecretsDeclared: a route's proxySecret and userHeader must be among
-// the service's own declared secrets, so apply generates them and the
-// renderer finds them.
+// proxySecretsDeclared: a route's proxySecret must be one of the service's
+// own declared secrets, so apply generates it and the renderer finds it.
 func proxySecretsDeclared(svc *Service) error {
 	for _, r := range svc.Contract.Routes {
-		for _, name := range []string{r.ProxySecret, r.UserHeader} {
-			if name != "" && !slices.ContainsFunc(svc.Contract.Secrets, func(s Secret) bool { return s.Name == name }) {
-				return fmt.Errorf("services/%s: route %s names %s as proxySecret or userHeader, which the service does not declare under secrets", svc.Name, r.Host, name)
-			}
+		if r.ProxySecret != "" && !slices.ContainsFunc(svc.Contract.Secrets, func(s Secret) bool { return s.Name == r.ProxySecret }) {
+			return fmt.Errorf("services/%s: route %s names proxySecret %s, which the service does not declare under secrets", svc.Name, r.Host, r.ProxySecret)
 		}
 	}
 	return nil

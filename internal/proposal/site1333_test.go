@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/mdopp/laib/internal/state"
 )
 
 // #1333, Ablauf L-89: a site is installed like any template and a changed
@@ -60,11 +62,14 @@ func TestASiteIsAddedAndUpdatedLikeATemplate(t *testing.T) {
 }
 
 // dropped: what an update removes when the template no longer ships it, a
-// unit, the post-deploy hook and a site's file; the box's own files stay.
+// unit, the post-deploy hook, a site's file and what it brought; the box's own files stay.
 func TestDroppedFiles(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, state.BaseDir), 0o755)
+	os.WriteFile(filepath.Join(dir, state.BaseDir, "start.sh"), nil, 0o644) // the template brought it
 	for name, want := range map[string]bool{"x.container": true, "x.pod": true, "x.timer": true, "post-deploy": true, "pre-start": false,
-		"index.html": true, "bild.png": true, "values.yml": false, "notes.md": false} {
-		if got := dropped(name); got != want {
+		"index.html": true, "bild.png": true, "values.yml": false, "notes.md": false, "start.sh": true, "own.sh": false} {
+		if got := dropped(dir, name); got != want {
 			t.Errorf("dropped(%q) = %v, want %v", name, got, want)
 		}
 	}

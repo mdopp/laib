@@ -109,7 +109,7 @@ func TestForeignUnitOnAServicesPortOrDataIsAConflict(t *testing.T) {
 		"sync.yml":             "spec:\n  containers:\n    - name: s\n      ports:\n        - containerPort: 8384\n          hostPort: 8384\n",
 		"lldap-backup.kube":    "[Kube]\nYaml=lldap-backup.yml\n",
 		"lldap-backup.yml":     "spec:\n  volumes:\n    - name: db\n      hostPath:\n        path: /mnt/data/stacks/auth/lldap\n        type: Directory\n",
-		"fb.container":         "[Container]\nImage=x\nVolume=/mnt/data/stacks/file-share/filebrowser:/database:Z\n",
+		"fb.container":         "[Container]\nImage=x\nVolume=/mnt/data/stacks/file-share/syncthing-config:/database:Z\n",
 	})
 	for _, want := range [][2]string{{"auth", "ldap-proxy.container"}, {"file-share", "sync.kube"}, {"auth", "lldap-backup.kube"}, {"file-share", "fb.container"}} {
 		if !hasConflict(cs, want[0], want[1]) {

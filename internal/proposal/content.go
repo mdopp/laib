@@ -485,7 +485,7 @@ func updateService(wt string, u *UpdateService) ([]string, error) {
 			continue
 		}
 		// a unit the template dropped goes, a host unit too: the lease moved into a container (ADR 0027)
-		if dropped(e.Name()) {
+		if dropped(dst, e.Name()) {
 			os.Remove(filepath.Join(dst, e.Name()))
 		}
 	}
@@ -614,8 +614,9 @@ func merge3(cur, base, theirs []byte) ([]byte, bool) {
 // update never leaves a new placeholder without a value, and what the
 // operator set stays as it is, byte for byte. A key the example no longer
 // has whose !secret the new contract does not declare goes (#696: the
-// retired Discogs token): kept, the update would not load. Without
-// declared (nil) nothing goes; a plain value never does. A !secret naming a
+// retired Discogs token): kept, the update would not load. So does an *IMAGE,
+// or the updates follow an image nothing runs. Without declared (nil) nothing
+// goes; another plain value never does. A !secret naming a
 // secret's former name (was:) names the new one, or neither loads (laib#1021);
 // under a key the example no longer has, it goes (archiv's old secret).
 func newValues(have, example []byte, declared map[string]string) ([]byte, error) {
@@ -641,7 +642,7 @@ func newValues(have, example []byte, declared map[string]string) ([]byte, error)
 			if to := declared[v.Value]; v.Tag == "!secret" && to != "" && to != v.Value && inEx[k.Value] {
 				at := strings.Index(rows[v.Line-1], "!secret")
 				rows[v.Line-1], renamed = rows[v.Line-1][:at]+strings.Replace(rows[v.Line-1][at:], v.Value, to, 1), true
-			} else if !inEx[k.Value] && declared != nil && v.Tag == "!secret" && to != v.Value {
+			} else if !inEx[k.Value] && declared != nil && (v.Tag == "!secret" && to != v.Value || strings.HasSuffix(k.Value, "IMAGE")) {
 				stale = append(stale, k.Line-1)
 			}
 		}
@@ -705,14 +706,15 @@ func wireBox(wt, name string) error {
 // isHook: the template hooks apply runs (ADR 0004 amendment, #36). Both
 // phases are executable in the state repo — only post-deploy was, and a
 // pre-start copied 0644 was skipped in silence (PR #70's first VM run).
-// dropped: a file an update removes when the template no longer ships it:
-// a unit, the post-deploy hook, a site's file (#1333).
-func dropped(name string) bool {
+// dropped: a file an update removes from dir when the template no longer ships it:
+// a unit, the post-deploy hook, a site's file (#1333), and what has a base, brought by the template.
+func dropped(dir, name string) bool {
 	switch filepath.Ext(name) {
 	case ".container", ".pod", ".volume", ".network", ".kube", ".service", ".timer":
 		return true
 	}
-	return name == "post-deploy" || state.SiteFile(name)
+	_, err := os.Stat(filepath.Join(dir, state.BaseDir, name))
+	return err == nil || name == "post-deploy" || state.SiteFile(name)
 }
 
 func isHook(name string) bool { return name == "pre-start" || name == "post-deploy" }
