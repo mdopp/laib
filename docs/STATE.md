@@ -776,9 +776,7 @@ credential (`*password*`, `*secret*`, `*token*`, `api_key`, `private_key`,
 length, as the string `"[geschwärzt]"`, so a JSON file stays JSON (#1305);
 `true`, `false` and `null` stay. A secret value under 12 characters (a
 word the owner typed) is replaced only where it stands alone, not inside
-an id. `laib read`, `look` and `exec` answer through the same scrub. `laib serve` scrubbed the
-lines written before that once at start, leaving `.scrubbed-1012` in the
-journal directory and one `serve` line with the count.
+an id. `laib read`, `look` and `exec` answer through the same scrub.
 
 ### Routes that trust only the proxy
 

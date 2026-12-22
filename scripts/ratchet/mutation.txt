@@ -404,12 +404,8 @@
 1 internal/proposal/card.go: not-covered CONDITIONALS_NEGATION: if s == "" {
 1 internal/proposal/content.go: lived CONDITIONALS_BOUNDARY: for i := 0; i+1 < len(cur.Content[0].Content); i += 2 {
 1 internal/proposal/content.go: lived CONDITIONALS_BOUNDARY: for i := 0; i+1 < len(m.Content); i += 2 {
-1 internal/proposal/content.go: lived CONDITIONALS_BOUNDARY: if f := strings.Fields(line); len(f) > 0 {
-1 internal/proposal/content.go: lived CONDITIONALS_BOUNDARY: if len(e.Grant) > 0 {
 1 internal/proposal/content.go: lived CONDITIONALS_BOUNDARY: if len(have) > 0 && have[len(have)-1] != '\n' && len(add) > 0 {
 1 internal/proposal/content.go: lived CONDITIONALS_NEGATION: if err != nil {
-1 internal/proposal/content.go: lived CONDITIONALS_NEGATION: if err := setValue(filepath.Join(dst, "values.yml"), k, v); err != nil {
-1 internal/proposal/content.go: lived CONDITIONALS_NEGATION: if len(e.Grant) > 0 {
 2 internal/proposal/content.go: not-covered CONDITIONALS_BOUNDARY: case len(e.Set) > 0 || len(e.At) > 0:
 1 internal/proposal/content.go: not-covered CONDITIONALS_BOUNDARY: case len(v.Added) > 0:
 1 internal/proposal/content.go: not-covered CONDITIONALS_BOUNDARY: case len(v.Human) > 0:
@@ -423,10 +419,6 @@
 1 internal/proposal/content.go: not-covered CONDITIONALS_NEGATION: case len(v.Added) > 0:
 1 internal/proposal/content.go: not-covered CONDITIONALS_NEGATION: case len(v.Human) > 0:
 2 internal/proposal/content.go: not-covered CONDITIONALS_NEGATION: case tpl.PerPerson != (a.Person != ""):
-1 internal/proposal/content.go: not-covered CONDITIONALS_NEGATION: if err != nil {
-1 internal/proposal/content.go: not-covered CONDITIONALS_NEGATION: if err := setAt(filepath.Join(wt, file), at, v); err != nil {
-1 internal/proposal/content.go: not-covered CONDITIONALS_NEGATION: if err := yaml.Unmarshal(text, &pol); err != nil {
-2 internal/proposal/content.go: not-covered CONDITIONALS_NEGATION: if err == nil {
 1 internal/proposal/content.go: not-covered CONDITIONALS_NEGATION: if verdict, err = judge(repo, wt); err != nil {
 1 internal/proposal/plain.go: not-covered ARITHMETIC_BASE: return strings.TrimSuffix(raw, ".") + ". Versuch es noch einmal; klappt es wieder nicht, steht mehr im Journal."
 1 internal/proposal/plain.go: not-covered CONDITIONALS_NEGATION: if raw == "" || Technical(raw) {

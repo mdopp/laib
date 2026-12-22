@@ -1,14 +1,8 @@
 package journal
 
 import (
-	"bytes"
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
-
-	"github.com/mdopp/laib/atomicfile"
 
 	"github.com/mdopp/laib/internal/render"
 )
@@ -98,65 +92,4 @@ func scrubEntry(e *Entry, known map[string]string) bool {
 	changed := r != e.Reason || d != e.Detail
 	e.Reason, e.Detail = r, d
 	return changed
-}
-
-// scrubMarker records that ScrubOnce ran: the journal is rewritten once,
-// Append keeps it clean from then on.
-const scrubMarker = ".scrubbed-1012"
-
-// ScrubOnce scrubs every entry already written (#1012), once: each day file
-// with a changed line is rewritten through a temp file and a rename, the
-// rest untouched. It returns how many entries it changed, never what; a
-// second call finds the marker and returns 0.
-func ScrubOnce(dir string) (int, error) {
-	if _, err := os.Stat(filepath.Join(dir, scrubMarker)); err == nil {
-		return 0, nil
-	}
-	files, err := filepath.Glob(filepath.Join(dir, "*.jsonl"))
-	if err != nil {
-		return 0, err
-	}
-	known, total := KnownNow(), 0
-	for _, file := range files {
-		n, err := scrubFile(file, known)
-		total += n
-		if err != nil {
-			return total, err
-		}
-	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return total, err
-	}
-	return total, os.WriteFile(filepath.Join(dir, scrubMarker), nil, 0o644)
-}
-
-func scrubFile(file string, known map[string]string) (int, error) {
-	b, err := os.ReadFile(file)
-	if err != nil {
-		return 0, err
-	}
-	lines := bytes.SplitAfter(b, []byte("\n"))
-	n := 0
-	for i, line := range lines {
-		body := bytes.TrimSuffix(line, []byte("\n"))
-		var e Entry
-		if err := json.Unmarshal(body, &e); err != nil { // a broken line is scrubbed as text
-			if s := Scrub(string(body), known); s != string(body) {
-				lines[i], n = []byte(s+"\n"), n+1
-			}
-			continue
-		}
-		if !scrubEntry(&e, known) {
-			continue
-		}
-		out, err := json.Marshal(e)
-		if err != nil {
-			return 0, err
-		}
-		lines[i], n = append(out, '\n'), n+1
-	}
-	if n == 0 {
-		return 0, nil
-	}
-	return n, atomicfile.Write(file+".scrub", file, bytes.Join(lines, nil), 0o644)
 }

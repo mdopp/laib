@@ -17,7 +17,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-var nameRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
+// NameRe is a service's or a person's name: one word, never a path.
+var NameRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
 
 // unitExts are the Quadlet file kinds Laib copies verbatim after substitution.
 var unitExts = map[string]bool{".container": true, ".pod": true, ".volume": true, ".network": true, ".kube": true, ".service": true, ".timer": true}
@@ -36,10 +37,10 @@ func Load(dir string) (*State, error) {
 	st := &State{Dir: dir, Services: map[string]*Service{}}
 	var errs []error
 
-	if err := readYAML(filepath.Join(dir, "box.yml"), &st.Box); err != nil {
+	if err := ReadYAML(filepath.Join(dir, "box.yml"), &st.Box); err != nil {
 		errs = append(errs, err)
 	}
-	if err := readYAML(filepath.Join(dir, "policy.yml"), &st.Policy); err != nil {
+	if err := ReadYAML(filepath.Join(dir, "policy.yml"), &st.Policy); err != nil {
 		errs = append(errs, err)
 	}
 	if b, err := os.ReadFile(filepath.Join(dir, "ignore.yml")); err == nil {
@@ -81,7 +82,8 @@ func Load(dir string) (*State, error) {
 	return st, nil
 }
 
-func readYAML(path string, into any) error {
+// ReadYAML reads one YAML file into a value.
+func ReadYAML(path string, into any) error {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -94,7 +96,7 @@ func readYAML(path string, into any) error {
 
 func loadService(dir string) (*Service, error) {
 	svc := &Service{Name: filepath.Base(dir), Dir: dir, Values: map[string]Value{}, Units: map[string]string{}, Assets: map[string]string{}, Hooks: map[string]string{}}
-	if err := readYAML(filepath.Join(dir, "laib.yml"), &svc.Contract); err != nil {
+	if err := ReadYAML(filepath.Join(dir, "laib.yml"), &svc.Contract); err != nil {
 		return nil, fmt.Errorf("services/%s: %w", svc.Name, err)
 	}
 	if b, err := os.ReadFile(filepath.Join(dir, "values.yml")); err == nil {
@@ -331,8 +333,8 @@ func (st *State) validate() []error {
 	for _, name := range st.ServiceNames() {
 		svc := st.Services[name]
 		c := svc.Contract
-		if !nameRe.MatchString(name) {
-			fail("services/%s: name must match %s", name, nameRe)
+		if !NameRe.MatchString(name) {
+			fail("services/%s: name must match %s", name, NameRe)
 		}
 		if c.Name != name {
 			fail("services/%s/laib.yml: name is %q, folder is %q", name, c.Name, name)
@@ -347,7 +349,7 @@ func (st *State) validate() []error {
 			case a == "":
 			case s.External || st.Box.Roles.Identity == "":
 				fail("services/%s/laib.yml: %s: account: wants a generated secret and box.yml roles.identity", name, s.Name)
-			case !nameRe.MatchString(a) || st.Box.People[a] != nil || accounts[a] != "":
+			case !NameRe.MatchString(a) || st.Box.People[a] != nil || accounts[a] != "":
 				fail("services/%s/laib.yml: %s: account %q: not a name LDAP can address, or a person's or another service's (%s)", name, s.Name, a, accounts[a])
 			default:
 				accounts[a] = name

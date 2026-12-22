@@ -78,12 +78,24 @@ func prTemplate(ctx context.Context, env *cli.Env, st *state.State, pr, name str
 		if p, err := os.Readlink(filepath.Join(dir, sub)); err == nil && filepath.IsLocal(p) { // that link only: the box's home is behind one too (#1600)
 			sub = p
 		}
-		if _, err := os.Stat(filepath.Join(wt, sub, name, "laib.yml")); err == nil {
-			return os.DirFS(filepath.Join(wt, sub, name)), head, "https://github.com/" + repo + "/pull/" + num, cleanup, nil
+		if tpl, err := folder(wt, sub+"/"+name); err == nil {
+			return tpl, head, "https://github.com/" + repo + "/pull/" + num, cleanup, nil
 		}
 	}
 	cleanup()
 	return nil, "", "", nil, fmt.Errorf("Pull Request %s bringt keine Vorlage %s (templates/%s/ oder sites/%s/)", pr, name, name, name)
+}
+
+// folder is the template dir of a registry's checkout, read so that no link leads out of the checkout.
+func folder(checkout, dir string) (fs.FS, error) {
+	root, err := os.OpenRoot(checkout)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := root.Stat(dir + "/laib.yml"); err != nil {
+		return nil, err
+	}
+	return fs.Sub(root.FS(), dir)
 }
 
 // cutFlag takes a flag and its value out of propose's arguments: --pr
@@ -99,6 +111,9 @@ func cutFlag(args []string, flag string) ([]string, string) {
 // addTemplate: --add's template from the registries, or later from the
 // pull request's head (fromPR).
 func addTemplate(env *cli.Env, name, pr string) (fs.FS, error) {
+	if !state.NameRe.MatchString(name) {
+		return nil, fmt.Errorf("%q is no template name (%s)", name, state.NameRe)
+	}
 	if pr != "" {
 		return nil, nil
 	}

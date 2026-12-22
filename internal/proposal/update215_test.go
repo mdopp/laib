@@ -140,7 +140,7 @@ func TestNewValuesEdges(t *testing.T) {
 	} {
 		path := filepath.Join(t.TempDir(), "values.yml")
 		os.WriteFile(path, []byte(c.have), 0o644)
-		err := newValues(path, []byte(c.example), nil)
+		err := valuesFile(path, []byte(c.example), nil)
 		got, _ := os.ReadFile(path)
 		switch {
 		case c.err != "" && (err == nil || !strings.Contains(err.Error(), c.err)):
@@ -149,4 +149,9 @@ func TestNewValuesEdges(t *testing.T) {
 			t.Errorf("%q + %q → %q, %v; want %q", c.have, c.example, got, err, c.want)
 		}
 	}
+}
+
+// valuesFile is newValues on a file, as an update runs it.
+func valuesFile(path string, example []byte, declared map[string]string) error {
+	return change(filepath.Dir(path), filepath.Base(path), 0o644, func(have []byte) ([]byte, error) { return newValues(have, example, declared) })
 }

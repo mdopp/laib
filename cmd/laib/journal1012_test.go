@@ -48,15 +48,6 @@ func TestALookJournalsNoKeyNoTokenNoSecret(t *testing.T) {
 	}
 	journalHasNone(t, env, leaks)
 
-	// a line written before #1012, as it stood on the box: scrubbed once, and
-	// context --full shows none of it
-	old := `{"t":"` + "2026-11-01T23:47:00Z" + `","actor":"claude","verb":"look","service":"auth","result":"info","detail":"…` +
-		strings.ReplaceAll(cfg.String()[len(cfg.String())-1400:], "\n", `\n`) + `"}` + "\n"
-	os.WriteFile(filepath.Join(env.Paths.Journal, "2026-11-01.jsonl"), []byte(old), 0o644)
-	if n, err := journal.ScrubOnce(env.Paths.Journal); err != nil || n != 1 {
-		t.Fatalf("scrubbed %d (%v), want the one old line", n, err)
-	}
-	journalHasNone(t, env, leaks)
 	full := runJSON(t, env, cmdContext, "--full", "--since", "100000h")
 	if !strings.Contains(full, "configuration.yml") {
 		t.Fatal("context --full does not show the look at all: the check below cannot fail")
