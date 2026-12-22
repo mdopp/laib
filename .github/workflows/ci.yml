@@ -133,7 +133,9 @@ jobs:
         run: |
           # the nuc case (tls internal: no ACME from CI); the page Render leaves before laib serve's first
           d=testdata/golden/nuc/expected
-          docker run -d --name lan --network host -v "$PWD/$d/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$PWD/$d/status:/srv/status:ro" ghcr.io/mdopp/laib-caddy:2 >/dev/null
+          # 443 is the runner's own since 2026-12-22 (its outbound-proxy); only port 80 is asked here, so HTTPS listens elsewhere
+          sed '0,/^{$/s//{\n\thttps_port 8443/' "$d/caddy/Caddyfile" > "$RUNNER_TEMP/lan.Caddyfile" && grep -q "https_port 8443" "$RUNNER_TEMP/lan.Caddyfile"
+          docker run -d --name lan --network host -v "$RUNNER_TEMP/lan.Caddyfile:/etc/caddy/Caddyfile:ro" -v "$PWD/$d/status:/srv/status:ro" ghcr.io/mdopp/laib-caddy:2 >/dev/null
           for i in $(seq 1 60); do curl -sf -o /dev/null -H 'Host: 192.168.1.10' http://127.0.0.1/ && break; sleep 1; done # the page itself: the admin port answers before it
           # a LAN client: loopback is one of Caddy's private_ranges
           code=$(curl -s -o lan.html -w '%{http_code}' -H 'Host: 192.168.1.10' http://127.0.0.1/ || true)
