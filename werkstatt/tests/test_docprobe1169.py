@@ -34,9 +34,9 @@ A snapshot exists <!-- box: laib backups ~ "LastGreen": "(\\d{4}-\\d\\d-\\d\\d) 
 No pause <!-- box: laib diag ~ ^\\[ !~ OS-Updates pausiert --> *(box 2026-01-01: yes)*.
 The version <!-- box: laib version ~ v\\d -->.
 The disk: <!-- aufgabe: Platte einbauen -->. The scope: <!-- aufgabe: Nachsehen -->.
-- <!-- aufgabe: Nachsehen | In File Browser nachsehen -->
+- <!-- aufgabe: Nachsehen | In File Browser nachsehen | /dateien -->
 - Voice: Box-Aufgabe #4.
-- An example: `<!-- box: laib diag ~ x -->`, `<!-- aufgabe: <Titel> | <warum> -->`.
+- An example: `<!-- box: laib diag ~ x -->`, `<!-- aufgabe: <Titel> | <warum> | <weg> -->`.
 """
 
 
@@ -82,9 +82,10 @@ class DocProbe(unittest.TestCase):
         self.assertIn(f"v\\d --> *(box {today}: not measured)*.", doc)
         self.assertIn("The disk: Box-Aufgabe #3. The scope: Box-Aufgabe #16.", doc)
         self.assertIn("- Box-Aufgabe #16\n", doc)
-        self.assertIn("`<!-- box: laib diag ~ x -->`, `<!-- aufgabe: <Titel> | <warum> -->`.", doc)  # examples stay
+        self.assertIn("`<!-- box: laib diag ~ x -->`, `<!-- aufgabe: <Titel> | <warum> | <weg> -->`.", doc)  # examples stay
         adds = [c for c in self.calls() if c.startswith("aufgabe add")]
-        self.assertEqual(adds, ["aufgabe add Nachsehen --warum In File Browser nachsehen --fuer admins"])  # once, with its warum
+        self.assertEqual(adds, ["aufgabe add Nachsehen --warum In File Browser nachsehen --weg /dateien --erinnern %s --fuer admins"
+                                % (docprobe.datetime.date.today() + docprobe.datetime.timedelta(days=14))])  # once, with its warum
         gh = [json.loads(c) for c in self.calls("gh")]
         self.assertEqual([c[2] for c in gh if c[:2] == ["issue", "comment"]], ["70"])  # the open issue of the no
         created = [c for c in gh if c[:2] == ["issue", "create"]]

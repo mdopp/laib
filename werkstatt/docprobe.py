@@ -18,9 +18,11 @@ says „auf der Box zu prüfen“ or „unverified“ without one of them):
   exits non-zero or says nothing. A `!~` alone could not go red on an empty
   read, hence at least one `~`.
 - only a person answers it: `Box-Aufgabe #N`. A new one is written as
-  `<!-- aufgabe: <Titel> | <warum> -->` (once; elsewhere the title alone);
-  the pass adds it for the admins (`laib aufgabe add`, or the open task
-  with that title) and puts `Box-Aufgabe #N` in its place.
+  `<!-- aufgabe: <Titel> | <warum> | <weg> -->` (once; elsewhere the title
+  alone); weg is where it is done, `laib`, `gespraech` or a Homes page
+  (#1300). The pass adds it for the admins (`laib aufgabe add`, asked again
+  after 14 days, or the open task with that title) and puts
+  `Box-Aufgabe #N` in its place.
 
 A form right after a backtick is an example (docs/TESTING.md) and is left alone.
 
@@ -130,12 +132,13 @@ def new_tasks(texts, known):
     specs = sorted({m.strip() for t in texts for m in NEW_TASK.findall(t)}, key=lambda s: " | " not in s)
     ids = {}
     for spec in specs:
-        titel, _, warum = (x.strip() for x in spec.partition(" | "))
+        titel, warum, weg = ([x.strip() for x in spec.split(" | ")] + ["", ""])[:3]
         if titel in ids:
             continue
         ids[titel] = next((a["id"] for a in known.values() if a.get("titel") == titel and not a.get("erledigt")), None)
         if ids[titel] is None:
-            code, out = run([LAIB, "aufgabe", "add", titel, *(["--warum", warum] if warum else []), "--fuer", "admins"])
+            code, out = run([LAIB, "aufgabe", "add", titel, "--warum", warum, "--weg", weg or "laib", "--erinnern",
+                             (datetime.date.today() + datetime.timedelta(days=14)).isoformat(), "--fuer", "admins"])
             m = re.search(r"#(\d+)", out)
             if code or not m:
                 raise RuntimeError(f"laib aufgabe add {titel!r}: exit {code}")

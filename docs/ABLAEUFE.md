@@ -119,6 +119,7 @@ Und „noch einmal gründlicher nachsehen“ schickt das Problem an den Operator
 Wenn die Ursache eines roten Durchgangs etwas ist, das nur der Owner erledigen kann,
 Dann steht dafür eine Box-Aufgabe bei den Admins, mit der Ursache als Grund.
 Und der Operator gibt dabei nichts frei, umgeht keine Zustimmung und keine Sperre.
+Und nur, was an einem Menschen hängt: etwas kaufen oder anschließen, ein Passwort, ein Konto, eine Entscheidung; Prüfen, Einstellen und Reparieren übernimmt die Werkstatt (L-218).
 
 ### L-11 Verkettete Freigaben laufen in ihrer Reihenfolge
 Wenn eine Karte auf eine andere, einen Schlüssel oder eine Version wartet,
@@ -992,3 +993,13 @@ Dann sagt er, dass er anfängt, und sobald das eine Dokument in Paperless liegt,
 Und die einzelnen Dokumente liegen danach im Papierkorb von Paperless; „wieder trennen“ nimmt es zurück.
 Und es geht nur mit einem Scan, den du selbst gestartet hast; antwortest du auf eine bestimmte Nachricht, ist deren Scan gemeint.
 Und steht so ein Satz nur in einem gescannten Brief, passiert nichts.
+
+### L-217 Eine Aufgabe für dich hat einen Weg und ein Ende
+Wenn ein Helfer der Box dir eine Aufgabe auf die Liste setzen will,
+Dann steht dort ein deutscher Satz, der dich mit du anspricht, wo du sie erledigst und woran sie endet: der Befund, der dann weg ist, oder der Tag, an dem die Box wieder fragt.
+Und fehlt davon etwas, lehnt die Box die Aufgabe ab und sagt dem Helfer, was fehlt; was du oder die Familie selbst aufschreibt, prüft sie nicht.
+
+### L-218 Womit der Operator nicht weiterkommt, landet in der Werkstatt, nicht bei dir
+Wenn der Operator bei einem Dienst nicht weiterkommt,
+Dann liegt dafür eine Karte auf dem Auftragsbrett, und ein Arbeiter sucht die Ursache; für denselben Dienst bleibt es bei der einen Karte, solange sie offen ist, höchstens eine Zeile am Tag kommt dazu.
+Und muss sich dafür an der Box etwas ändern, liegt der Vorschlag wie immer in der Inbox; der Arbeiter ändert nichts selbst.

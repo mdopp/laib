@@ -288,6 +288,13 @@ routinen() {
   su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin TZ=${WERKSTATT_TZ:-UTC} LAIB_SESSION=routinen bash -lc 'umask 002; werkstatt-routinen'" >/dev/null \
     || echo "werkstatt: WARNING: werkstatt-routinen did not finish, the next pass tries the same slot again" >&2
 }
+# What the box's Operator could not solve (laib escalate) is a card for a worker, one per service (owner 2026-12-22,
+# werkstatt-faelle): dev reads Laib's journal with its own session and lays the card itself
+faelle() {
+  [ -d /auftragsbrett ] || return 0
+  su dev -c "env -i HOME=/home/dev USER=dev LOGNAME=dev SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin LAIB_SESSION=faelle bash -lc 'umask 002; werkstatt-faelle'" >/dev/null \
+    || echo "werkstatt: WARNING: werkstatt-faelle did not finish, the next pass tries again" >&2
+}
 # What each lane can do of what guide/faehigkeiten.md promises it (werkstatt-faehig, laib#1489): the matrix's
 # read-only probes, as dev and as arbeiter (the user the lane qwen's workers are, its environment emptied as the
 # gateway's), hourly; the Claude lane measures itself in its own container. The runs go beside the status file,
@@ -311,6 +318,7 @@ if [ "$every" -gt 0 ] 2>/dev/null; then
     sessions
     wissen
     routinen
+    faelle
     if [ -z "$gemessen" ]; then gemessen=1; faehig; fi
     waited=$((waited + every))
     if [ "$waited" -ge 3600 ]; then waited=0; boxcheck; faehig; fi

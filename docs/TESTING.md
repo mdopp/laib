@@ -104,7 +104,7 @@ measured when the command failed or said nothing; a group in a `~` is
 shown. It opens one pull request from `bot/boxfragen`, and a no or a not
 measured opens one issue or comments on the open one, without the
 probe's output. What only a person can answer (a setting inside an app)
-is a Box-Aufgabe: written once as `<!-- aufgabe: <Titel> | <warum> -->`,
+is a Box-Aufgabe: written once as `<!-- aufgabe: <Titel> | <warum> | <weg> -->`,
 the pass adds it for the admins and puts `Box-Aufgabe #N` in its place; a
 Box-Aufgabe the docs still name once it is done opens an issue too.
 `scripts/drift.sh` fails on a paragraph that says „auf der Box zu prüfen“

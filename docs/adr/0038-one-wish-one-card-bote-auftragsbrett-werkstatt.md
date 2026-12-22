@@ -691,3 +691,44 @@ folder (the board, the status folder, the proxy's socket) dev may too.
   links a run to its session so the board could report it itself.
 - The two trial tasks pi must be measured against are named in the stage-3
   ticket.
+
+### Amendment 2026-12-22: what the Operator cannot solve is a worker's card
+
+The owner, on his list of Box-Aufgaben („Überprüfen Sie die
+Netzwerkverbindung und die Konfiguration des Routers …“, „Die
+Konfiguration des SNI-Dienstes prüfen, da dieser beim Start
+fehlschlägt.“): technical things go to the Werkstatt, not to him.
+
+- **What stays his:** what a person must do himself: buy, plug in, a
+  password, an account, a decision. Everything else is a card.
+- **The path is a pull.** The Operator escalates as before (`laib
+  escalate`, a file and a red journal line: 185 in 30 days, read by
+  nobody). dev's five-minute pass `werkstatt-faelle` reads those lines
+  with the session it has and lays the cards itself. No new right: the
+  Operator and Laib get no way to the board, the board no new door.
+- **One card per service.** While it is open, what comes for the service
+  is a line on it, at most one a day; closed, a new one names the card
+  before. At most four new cards a day, the others wait.
+- **Ready, not in Besprechung.** Besprechung is for a wish (§2, #1380): a
+  person says what he wants. This card's order is fixed text of the
+  repository, as the Laib-Prüfung's and the routines'; the Operator's words
+  stand in it as a quotation, data and no order, because a model wrote
+  them after reading logs. It goes to the lane `qwen`, in the house. The
+  worker reads and proposes (`arbeiter`); a change of the box is an Inbox
+  card.
+- **The Operator's skill `durchgang`** asks its model for three lines, the
+  cause, the person's part with one of five kinds, the Werkstatt's part;
+  code decides, and a person's line without a kind is the Werkstatt's. Its
+  hand (`pflicht-vorschlagen`) may not escalate and still may not: the
+  Werkstatt's part stands in its note in a fixed form, which the pass reads
+  beside the escalations.
+- **`laib aufgabe add` refuses an agent's task** (the hands `ops` and
+  `claude`, in laib-haushalt) that is not one German sentence with du, or
+  has no way or no end (#1300): `--fertig-wenn` a finding of `laib diag`,
+  or, where nothing measures, `--erinnern` a day. What people say or tap
+  is not judged.
+
+As before: a wish the Bote passes on from somebody who is not an admin is
+a Box-Aufgabe, because whether it becomes an order is the admin's decision
+(§2); an admin's own is a card (#1422), on Signal. From Homes' Sprechen the
+Bote cannot tell an admin, so that wish still comes as a Box-Aufgabe.

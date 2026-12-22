@@ -115,6 +115,8 @@ COPY wecken.py /usr/local/bin/werkstatt-wecken
 # the Werkstatt's knowledge (laib#1347) and the Laib review cards (laib#1357)
 COPY wissen.py /usr/local/bin/werkstatt-wissen
 COPY pruefung.py /usr/local/bin/werkstatt-laib-pruefung
+# what the box's Operator could not solve, one card per service (owner 2026-12-22)
+COPY faelle.py /usr/local/bin/werkstatt-faelle
 # one knowledge: Claude proposes lines with werkstatt-wissen and keeps no memory of its own (laib#1347)
 RUN echo 'export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1' > /etc/profile.d/werkstatt-wissen.sh
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
@@ -149,7 +151,7 @@ COPY werkstatt-routinen /usr/local/bin/werkstatt-routinen
 # the image's own routines (laib#1433: the Modellausschau, with its run.py and its quellen.json)
 COPY routinen/eingebaut /opt/werkstatt/routinen
 COPY tmux.conf /etc/tmux.conf
-RUN chmod +x /usr/local/bin/werkstatt-brett /usr/local/bin/werkstatt-brett-arbeiter /usr/local/bin/werkstatt-wissen /usr/local/bin/werkstatt-laib-pruefung /usr/local/bin/werkstatt-skills /usr/local/bin/entrypoint.sh /usr/local/bin/laib /usr/local/bin/werkstatt /usr/local/bin/werkstatt-faehig /usr/local/bin/laib-app /usr/local/bin/werkstatt-sessions /usr/local/bin/werkstatt-sitzungen /usr/local/bin/werkstatt-boxcheck /usr/local/bin/werkstatt-docprobe
+RUN chmod +x /usr/local/bin/werkstatt-brett /usr/local/bin/werkstatt-brett-arbeiter /usr/local/bin/werkstatt-wissen /usr/local/bin/werkstatt-laib-pruefung /usr/local/bin/werkstatt-faelle /usr/local/bin/werkstatt-skills /usr/local/bin/entrypoint.sh /usr/local/bin/laib /usr/local/bin/werkstatt /usr/local/bin/werkstatt-faehig /usr/local/bin/laib-app /usr/local/bin/werkstatt-sessions /usr/local/bin/werkstatt-sitzungen /usr/local/bin/werkstatt-boxcheck /usr/local/bin/werkstatt-docprobe
 EXPOSE 22
 VOLUME /workspace
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

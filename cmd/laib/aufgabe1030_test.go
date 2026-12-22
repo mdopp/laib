@@ -33,7 +33,7 @@ func TestAufgabeListRunsBesideReadsAndAddStillRunsAlone(t *testing.T) {
 	}
 	done := make(chan int, 1)
 	go func() {
-		_, code := mcp.Call(context.Background(), env, st, "ops", "laib_aufgabe", map[string]any{"action": "add", "titel": "Den Router neu starten"})
+		_, code := mcp.Call(context.Background(), env, st, "ops", "laib_aufgabe", map[string]any{"action": "add", "titel": "Den Router neu starten", "weg": "laib", "erinnern": "2030-01-01"})
 		done <- code
 	}()
 	select {

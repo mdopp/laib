@@ -348,6 +348,15 @@ holds the two equal), installed from the git tag into `/opt/hermes`.
   is covered by the next and archived. The first pass only
   remembers what exists (`~/.local/state/werkstatt/laib-pruefung.json`).
   The cards wait in `ready` while `CLAUDELANE_ENABLED` is false.
+- **What the Operator cannot solve (ADR 0038, 2026-12-22).** Every pass of
+  the five-minute loop runs `werkstatt-faelle`: it reads the Operator's
+  escalations, and its notes that name work for the Werkstatt, from `laib
+  journal` with dev's session and lays one card per service for the
+  lane `qwen`, at most four new ones a day; while a card is open, what
+  comes for the same service is one line a day on it. The Operator's words
+  are a quotation on the card, never its order. The first pass only
+  remembers where the journal stands
+  (`~/.local/state/werkstatt/faelle.json`).
 - **The routines (ADR 0039 §5).** Every pass of the five-minute loop runs
   `werkstatt-routinen` (Go, `werkstatt/routinen`, built from this repo
   into the image): a routine is a folder with a `SKILL.md` whose
