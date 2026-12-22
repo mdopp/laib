@@ -24,7 +24,7 @@
 # the one wanted. What it found ends in $STATUS ("<who> admin|eigen|offen"),
 # file-share-check.py's: an "offen" is an account whose rule did not hold.
 #
-# Environment: FILEBROWSER_ADMIN_USER, FB_DATABASE, SRV, ACCOUNTS_DIR, STATUS,
+# Environment: FB_USER_HEADER, FILEBROWSER_ADMIN_USER, FB_DATABASE, SRV, ACCOUNTS_DIR, STATUS,
 # INIT (the image's /init.sh), TICK.
 DB=${FB_DATABASE:-/database/filebrowser.db}
 SRV=${SRV:-/srv}
@@ -64,7 +64,8 @@ users() { fb users ls | awk 'NR > 1 && $1 ~ /^[0-9]+$/ { print $2, $8 }'; }
 
 # proxy login behind Authelia (#231): set on every start, so an older database is switched too;
 # when it cannot be set, File Browser does not start
-if [ -f "$DB" ]; then fb config set --auth.method=proxy --auth.header=Remote-User; else fb config init --auth.method=proxy --auth.header=Remote-User; fi >/dev/null ||
+[ -n "$FB_USER_HEADER" ] || { echo "File Browser: FB_USER_HEADER is empty, not started" >&2; exit 1; }
+if [ -f "$DB" ]; then fb config set --auth.method=proxy --auth.header="$FB_USER_HEADER"; else fb config init --auth.method=proxy --auth.header="$FB_USER_HEADER"; fi >/dev/null ||
 	{ echo "File Browser: proxy login not set, not started" >&2; exit 1; }
 
 konten() {

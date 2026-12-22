@@ -121,7 +121,7 @@ Jede Route jeder Vorlage, aus `templates/*/laib.yml`. „Heimnetz“ heißt zu H
 | beets.&lt;domain&gt; | `beets` | 1 | Heimnetz | Authelia, ein Faktor | nur Gruppe `admins` |
 | esphome.&lt;domain&gt; | `esphome` | 1 | Heimnetz | Authelia, ein Faktor | nur Gruppe `admins` |
 | sync.&lt;domain&gt; | `file-share` | 1 | Heimnetz | Authelia, ein Faktor | nur Gruppe `admins` |
-| files.&lt;domain&gt; | `file-share` | 1 | Heimnetz; öffentlich: `/share/`, `/api/public/`, `/static/` | Authelia, ein Faktor | — |
+| files.&lt;domain&gt; | `file-share` | 1 | Heimnetz | Authelia, ein Faktor | — |
 | home.&lt;domain&gt; | `home-assistant` | 1 | Heimnetz | eigene Anmeldung (OIDC über Authelia) | — |
 | zwave.&lt;domain&gt; | `home-assistant` | 1 | Heimnetz | Authelia, zwei Faktoren | nur Gruppe `admins` |
 | www.&lt;domain&gt; | `homes` | 2 | von außen | Authelia, ein Faktor, von außen zwei | ohne Authelia: `/napi/`, `/.well-known/assetlinks.json` |
@@ -198,7 +198,7 @@ Nur die Namen, aus `secrets:` jeder `laib.yml`; die Werte liegen nur in `secrets
 | `beets` | — | `BOTE_NOTIFY_TOKEN` (kann fehlen) |
 | `bote` | `BOTE_AUTOMAT_TOKEN`, `BOTE_NOTIFY_TOKEN`, `BOTE_API_KEY`, `BOTE_BRETT_KEY` | `BOTE_LAIB_TOKEN` (Token der Hand `bote`), `BOTE_MODEL_KEY` (trägt der Besitzer ein, kann fehlen), `BOTE_HA_TOKEN` (kann fehlen), `BOTE_AUTOMAT_HA_TOKEN` (kann fehlen), `WERKSTATT_SITZUNGEN_TOKEN` (kann fehlen), `HOMES_HAUSHALT_TOKEN` (kann fehlen), `BOTE_MATRIX_TOKEN` (trägt der Besitzer ein, kann fehlen), `BOTE_TELEGRAM_TOKEN` (trägt der Besitzer ein, kann fehlen), `BOTE_DISCORD_TOKEN` (trägt der Besitzer ein, kann fehlen), `BOTE_LDAP_PASSWORD` (kann fehlen), `USAGE_METRICS_TOKEN` (kann fehlen) |
 | `caddy` | — | `DNS_API_TOKEN` (trägt der Besitzer ein, kann fehlen) |
-| `file-share` | `SAMBA_PASSWORD` | `FILE_SHARE_LDAP_PASSWORD` |
+| `file-share` | `FILEBROWSER_USER_HEADER`, `SAMBA_PASSWORD` | `FILE_SHARE_LDAP_PASSWORD` |
 | `frage` | `SEARX_SECRET` | `FRAGE_HA_TOKEN` (kann fehlen) |
 | `home-assistant` | `ZWAVE_SESSION_SECRET`, `HA_ADMIN_PASSWORD`, `HA_BOTE_PASSWORD`, `HA_CHECK_PASSWORD`, `HA_HOMES_PASSWORD`, `HA_BOTE_AUTOMAT_PASSWORD`, `HA_MUSIC_ASSISTANT_PASSWORD`, `HA_STIMME_PASSWORD`, `HA_FRAGE_PASSWORD`, `HA_NAMES_PASSWORD` | `BOTE_NOTIFY_TOKEN` (kann fehlen), `HA_TOKEN` (kann fehlen), `HOMES_HA_TOKEN` (kann fehlen), `BOTE_HA_TOKEN` (kann fehlen), `BOTE_AUTOMAT_HA_TOKEN` (kann fehlen), `STIMME_HA_TOKEN` (kann fehlen), `FRAGE_HA_TOKEN` (kann fehlen), `HA_NAMES_TOKEN` (kann fehlen), `MUSIC_ASSISTANT_HA_TOKEN` (kann fehlen), `HA_RETIRED_TOKENS` (kann fehlen), `HA_MUSIC_ASSISTANT_TOKEN` (kann fehlen), `HA_RADICALE_PASSWORD` (kann fehlen) |
 | `homes` | `HOMES_PROXY_SECRET`, `HOMES_HAUSHALT_TOKEN`, `HOMES_MESSEN_TOKEN` | `HOMES_LAIB_TOKEN` (Token der Hand `homes`), `HOMES_RADICALE_PASSWORD` (kann fehlen), `HOMES_PAPERLESS_TOKEN` (kann fehlen), `HOMES_IMMICH_KEY` (trägt der Besitzer ein, kann fehlen), `HOMES_HA_TOKEN` (kann fehlen), `BOTE_API_KEY` (kann fehlen), `BOTE_NOTIFY_TOKEN` (kann fehlen), `BUMPER_WLAN_KEY` (kann fehlen), `RUNDGANG_HOMES_TOKEN` (kann fehlen), `BOTE_BRETT_KEY` (kann fehlen), `WERKSTATT_ANMELDUNG_TOKEN` (kann fehlen), `HOMES_ABS_TOKEN` (kann fehlen), `HOMES_JELLYFIN_TOKEN` (kann fehlen), `HOMES_JELLYFIN_KEY` (kann fehlen), `USAGE_METRICS_TOKEN` (kann fehlen), `HOMES_DISCOGS_KEY` (trägt der Besitzer ein, kann fehlen), `HOMES_DISCOGS_SECRET` (trägt der Besitzer ein, kann fehlen) |
@@ -283,7 +283,6 @@ Jede Zeile `Network=host` und `SecurityLabelDisable=true` der Vorlagen, mit ihre
 | `druck/druck.container` | 1 | Host-Netz | DNS-SD; announcing the queues and finding the printers is multicast in the LAN (box.yml hostNetwork) |
 | `druck/druck.container` | 1 | Label aus | a container_t process may not open the USB node (#417), and the scripts above lie in laib's config folder |
 | `esphome/esphome.container` | 1 | Host-Netz | the dashboard finds the ESP devices by mDNS and pings them, and OTA reaches them in the LAN |
-| `file-share/file-share-filebrowser.container` | 1 | Host-Netz | only so Caddy reaches it on 127.0.0.1:8088; nothing else needs it, a pod with a loopback port is the shape to move to (#1166) |
 | `file-share/file-share-filebrowser.container` | 1 | Label aus | the shared file-share tree: never relabelled (:z walks it on every start and fails on an entry core does not own, #230); labelling off for this container |
 | `file-share/file-share-samba-members.container` | 1 | Host-Netz | LLDAP listens on the host's loopback only |
 | `file-share/file-share-samba.container` | 1 | Host-Netz | SMB on port 445 of the box's own address, for every device in the LAN |
@@ -361,7 +360,7 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 13, `kalender` 1, `scan` 7.
 
 | Fall | Was die Grenzen bewirken |
 |---|---|
-| ein Baustein hat eine Sicherheitslücke | er sieht nur seine eigenen Daten und Ordner; kein Host, keine fremden Schlüssel, kein Tresor |
+| ein Baustein hat eine Sicherheitslücke | er sieht nur seine eigenen Daten und Ordner; kein Host, keine fremden Schlüssel, kein Tresor. Das Netzlaufwerk im Browser (File Browser, von seinen Machern eingestellt, mit offenen Lücken) geht nur noch zu Hause, auch geteilte Links; es läuft im eigenen Netz ohne Sonderrechte, kann in die Eingangsordner nichts legen und glaubt nur Caddy, wer angemeldet ist (der Name der Kopfzeile ist ein Geheimnis) |
 | eine fremde Nachricht lenkt den Boten | seine Hand reicht nur ihre Liste (Status, Befunde, Inbox, Journal, Notiz, Eskalation, Vorschlag, Wunsch, Box-Aufgabe, Signal-Nummer, Scan); kein Blick in Dienste, keine Logs, keine Sicherung, kein Holen der Register; freigeben nie (#1365). Von einem Vorschlag spielt sich nur ein, was die Vorlage ausdrücklich frei lässt (`free:` in laib.yml, etwa eine Sprache) und reiner Text ist; jede andere Einstellung ist eine Karte. Auf einer Box von vorher wird die Hand erst mit der Freigabe des Vorschlags „nur noch (…)“ so eng |
 | Homes wird übernommen | der Angreifer hat Homes' Dienstkonten (meist lesend) und Homes' Hand (vorschlagen, nicht freigeben); keine Tresore, kein Host (nach |
 | ein Archiv-Programm hat einen Fehler | nur seine Bereiche, nur solange die Person den Tresor offen hat; Nachrichten bleiben für den Stammbaum unerreichbar |

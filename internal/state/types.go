@@ -459,6 +459,9 @@ type Route struct {
 	// solely behind the proxy (ADR 0012 §3; Laib's own page does the same).
 	ProxySecret string `yaml:"proxySecret"`
 	ProxyHeader string `yaml:"proxyHeader"` // the header's name, default X-<Service>-Proxy
+	// UserHeader names a secret whose value is the name of the header the app
+	// takes the signed-in person from: for one that checks no proxy secret.
+	UserHeader string `yaml:"userHeader"`
 	// RedirectFrom: names Caddy sends to this route's host, no service behind
 	// them (#360: the old entry points dopp.cloud and www. to Homes); "@" is
 	// the domain itself.

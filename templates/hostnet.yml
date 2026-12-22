@@ -22,7 +22,6 @@ druck/druck.container:
 esphome/esphome.container:
   host network: "the dashboard finds the ESP devices by mDNS and pings them, and OTA reaches them in the LAN"
 file-share/file-share-filebrowser.container:
-  host network: "only so Caddy reaches it on 127.0.0.1:8088; nothing else needs it, a pod with a loopback port is the shape to move to (#1166)"
   labelling off: "the shared file-share tree: never relabelled (:z walks it on every start and fails on an entry core does not own, #230); labelling off for this container"
 file-share/file-share-samba-members.container:
   host network: "LLDAP listens on the host's loopback only"

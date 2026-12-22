@@ -375,9 +375,12 @@ writes `KALENDER_ABOS`.
   scope `.` (the whole tree) for a new one. `file-share-check.py`
   reports an account whose rule did not hold (`filebrowser.ordner`,
   no name).
-- **Shares out:** a File Browser share link works from anywhere
-  (`publicPaths`), with its own password and expiry, made by whoever
-  shares.
+- **Shares out:** none since 2026-12-22. A File Browser share link opens
+  at home only, behind the login like the rest of `files`: its upstream is
+  archived with open advisories.
+- **Who File Browser believes:** the person comes in a header whose name is
+  a generated secret (`userHeader`), which Caddy fills from Authelia's
+  `Remote-User`; no other program on the box can name one.
 - **A person's task (#1168):** `file-share-check.py` asks, per member
   whose row in samba-accounts' status has no time, for that person's
   Box-Aufgabe „Netzlaufwerk-Passwort festlegen“ (`fuer: person:<login>`,

@@ -637,14 +637,24 @@ jobs:
                   set -- $c; g=$2; [ "$g" = - ] && g=; got=$(pol "$1" "$g"); echo "authelia: $1 as ${g:-anonymous} -> $got"
                   [ "$got" = "$3" ] || { echo "Authelia applies ${got:-nothing} to $1 for ${g:-anonymous}, want $3 (#249)"; exit 1; }
                 done
-                # #231: files sits behind Authelia and File Browser takes the user only from Remote-User
+                # #231: files sits behind Authelia and File Browser takes the user only from the header whose name
+                # is a secret of the box, sent by Caddy alone; a Remote-User on loopback is nobody
                 for img in docker.io/filebrowser/filebrowser:latest docker.io/syncthing/syncthing:latest docker.io/servercontainers/samba:latest docker.io/library/python:3.13-alpine; do podman pull -q "$img" >/dev/null; done
                 $L add file-share FILEBROWSER_ADMIN_USER=core
-                code=000; for i in $(seq 1 30); do code=$(curl -s -o /dev/null -X POST -H "Remote-User: vmtest" -w "%{http_code}" http://127.0.0.1:8088/api/login || true); [ "$code" = 200 ] && break; sleep 2; done
-                echo "File Browser login with Remote-User on loopback -> HTTP $code"; [ "$code" = 200 ]
+                H=$(podman secret inspect --showsecret --format "{{.SecretData}}" laib.file-share.file-share-filebrowser.FB_USER_HEADER); [ -n "$H" ] || { echo "no secret names the header of File Browser"; exit 1; }
+                code=000; for i in $(seq 1 30); do code=$(curl -s -o /dev/null -X POST -H "$H: vmtest" -w "%{http_code}" http://127.0.0.1:8088/api/login || true); [ "$code" = 200 ] && break; sleep 2; done
+                echo "File Browser login with the secret header on loopback -> HTTP $code"; [ "$code" = 200 ] || { journalctl --user -u file-share-filebrowser.service --no-pager | tail -20; exit 1; }
+                code=$(curl -s -o /dev/null -X POST -H "Remote-User: core" -w "%{http_code}" http://127.0.0.1:8088/api/login || true)
+                echo "File Browser login with Remote-User on loopback -> HTTP $code"; [ "$code" != 200 ]
+                # its network is its own, it has no capability, and the folders a program reads at once are not its to write
+                podman inspect systemd-file-share-filebrowser --format "{{.HostConfig.NetworkMode}} caps={{.EffectiveCaps}} ro={{.HostConfig.ReadonlyRootfs}}" | tee /tmp/fb.txt; grep -q "host caps\|caps=\[.*CAP" /tmp/fb.txt && { echo "File Browser is not contained"; exit 1; }
+                tok=$(curl -s -X POST -H "$H: core" http://127.0.0.1:8088/api/login)
+                put() { curl -s -o /dev/null -w "%{http_code}" -X POST -H "X-Auth: $tok" --data-binary hallo "http://127.0.0.1:8088/api/resources/$1/laib-vm.txt"; }
+                code=$(put notes); echo "File Browser writes into notes -> HTTP $code"; [ "$code" = 200 ]
+                for d in paperless-consume musik-eingang; do code=$(put $d); echo "File Browser writes into $d -> HTTP $code"; [ "$code" != 200 ] && [ ! -e "/mnt/data/stacks/file-share/data/$d/laib-vm.txt" ]; done
                 code=$(curl -s -o /dev/null -X POST -w "%{http_code}" http://127.0.0.1:8088/api/login || true)
-                echo "File Browser login without Remote-User -> HTTP $code (proxy auth: no header, no user)"; [ "$code" != 200 ]
-                users() { tok=$(curl -s -X POST -H "Remote-User: $1" http://127.0.0.1:8088/api/login); curl -s -o /dev/null -w "%{http_code}" -H "X-Auth: $tok" http://127.0.0.1:8088/api/users; }
+                echo "File Browser login without a header -> HTTP $code (proxy auth: no header, no user)"; [ "$code" != 200 ]
+                users() { tok=$(curl -s -X POST -H "$H: $1" http://127.0.0.1:8088/api/login); curl -s -o /dev/null -w "%{http_code}" -H "X-Auth: $tok" http://127.0.0.1:8088/api/users; }
                 code=$(users core); echo "File Browser user list as core, the admin from FILEBROWSER_ADMIN_USER -> HTTP $code"; [ "$code" = 200 ]
                 code=$(users vmtest); echo "File Browser user list as vmtest, a family member -> HTTP $code"; [ "$code" = 403 ]
                 code=$(curl -s --cacert "$root" --capath "$none" --resolve files.vm.test:443:127.0.0.1 -H "Remote-User: admin" -o /dev/null -w "%{http_code}" https://files.vm.test/ || true)

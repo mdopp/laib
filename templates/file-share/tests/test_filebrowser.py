@@ -93,7 +93,7 @@ class Start(unittest.TestCase):
 
     def env(self, **kw):
         return dict(os.environ, PATH=f"{self.d / 'bin'}:{os.environ['PATH']}", FAKE=str(self.d / "fake"),
-                    FB_DATABASE=str(self.d / "db" / "filebrowser.db"), SRV=str(self.d / "srv"),
+                    FB_USER_HEADER="geheim-X1", FB_DATABASE=str(self.d / "db" / "filebrowser.db"), SRV=str(self.d / "srv"),
                     ACCOUNTS_DIR=str(self.d / "acc"), STATUS=str(self.d / "check" / "filebrowser"),
                     INIT=str(self.d / "init"), TICK="1", FILEBROWSER_ADMIN_USER="admin", **kw)
 
@@ -116,7 +116,7 @@ class Start(unittest.TestCase):
     def test_a_person_sees_the_households_folders_and_their_own_only(self):
         self.start()
         st = self.db()
-        self.assertEqual(st["auth"], ["proxy", "Remote-User"])
+        self.assertEqual(st["auth"], ["proxy", "geheim-X1"])
         for path in ("/music", "/notes/einkauf.md", "/photos", "/photos/shared/x.jpg", "/personen", "/personen/anna", "/personen/anna/a.txt", "/photos/anna/b.jpg"):
             self.assertTrue(visible(st, "anna", path), path)
         for path in ("/personen/ben", "/personen/ben/x", "/personen/mdopp/y", "/photos/mdopp/z.jpg", "/personen/anna.k", "/photos/annabelle", "/personen/anna2"):
