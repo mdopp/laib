@@ -1,6 +1,6 @@
 # scripts/ratchet.py mutation: surviving mutants, the number is how many on that line's text
 # written by `scripts/ratchet.py --update`; lowered in the PR that fixes one, raised only with --accept
-# total 409
+# total 447
 3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: Warum: "Der Bote kam bei " + svc.Name + " nicht weiter; was er wusste und der Stand liegen in " + p}, env.Actor, time.Now())
 2 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: bad = append(bad, c.What+" "+c.Detail)
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: case args[i] == "--container" && i+1 < len(args):
@@ -410,3 +410,41 @@
 1 internal/proposal/recompute.go: not-covered CONDITIONALS_NEGATION: if in.At == nil {
 1 internal/proposal/recompute.go: not-covered CONDITIONALS_NEGATION: if len(doc.Content) > 0 {
 1 internal/proposal/recompute.go: not-covered CONDITIONALS_NEGATION: return slices.DeleteFunc(slices.Clone(cs), func(c Change) bool { return c.Op == "=" })
+1 internal/review/review.go: lived ARITHMETIC_BASE: if len(r.Human)+len(r.unjudged) == before2 {
+1 internal/review/review.go: lived CONDITIONALS_BOUNDARY: if len(rt.PublicPaths) > 0 && !slices.Equal(old.PublicPaths, rt.PublicPaths) {
+1 internal/review/review.go: lived CONDITIONALS_BOUNDARY: if strings.Join(rt.Bypass, ",") != strings.Join(old.Bypass, ",") && len(rt.Bypass) > 0 {
+1 internal/review/review.go: lived CONDITIONALS_NEGATION: if _, err := fs.Stat(skills.FS, name); err == nil && !existed && !routine {
+1 internal/review/review.go: lived CONDITIONALS_NEGATION: if ast.Box.Model.KeySecret != "" {
+1 internal/review/review.go: lived CONDITIONALS_NEGATION: if err == nil {
+1 internal/review/review.go: lived CONDITIONALS_NEGATION: if len(out) == 0 {
+1 internal/review/review.go: lived CONDITIONALS_NEGATION: if old, ok := b.Values[k]; ok && old.Secret == v.Secret {
+1 internal/review/review.go: lived CONDITIONALS_NEGATION: if rt.Auth == "none" {
+1 internal/review/review.go: lived CONDITIONALS_NEGATION: if v.Service != svc || prefix == "" {
+1 internal/review/review.go: not-covered ARITHMETIC_BASE: r.data(svc, fmt.Sprintf(NewImage+"%s (%s → %s), dessen Daten es migrieren kann", svc, old, img))
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case !had || bv != av:
+2 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case !routine && len(parts) == 4 && parts[2] == ".laib": // the shipped version a box skill overrides (ADR 0039 §7)
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case bh.Ceiling != ah.Ceiling:
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case e.Key == "Image":
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case e.Key == "Mount":
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case e.Key == "Network":
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case e.Key == "PublishPort":
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case e.Key == "Volume":
+3 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case e.Section == "Service", e.Section == "Unit", e.Section == "Install":
+2 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case len(parts) != 3 || parts[2] != skill.PflichtFile:
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case len(parts) == 1:
+2 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case len(parts) == 2 && boxlessSays[parts[0]] != "":
+4 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case name == "laib.yml", name == "values.yml", name == "README.md", name == proposal.NewsFile, knownUnit(name):
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case name == "post-deploy":
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case p == "host/image":
+2 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case parts[0] == "services" && len(parts) == 3:
+3 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case parts[0] == "services" && len(parts) == 4 && parts[2] == state.BaseDir && !a.exec:
+2 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case routine && (len(parts) != 3 || parts[2] != skill.PflichtFile):
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case slices.Contains(c.Free, v.Key) && a.Values[v.Key].Secret == "" && state.Plain.MatchString(v.New):
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case was != is:
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: case wt != it: // what it may do (#1442), before its time
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: how := map[bool]string{true: "dazu", false: "anders"}[old == nil]
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: if e.Note != "" && !slices.Contains(r.Facts, e.Note) {
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: if e.Value == "host" {
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: if obj == nil {
+1 internal/review/review.go: not-covered CONDITIONALS_NEGATION: slices.ContainsFunc(before, func(b state.DataPath) bool { return b.Path == d.Path }) {
+1 internal/review/units.go: lived CONDITIONALS_BOUNDARY: if i := strings.IndexByte(ref, '@'); i >= 0 {
