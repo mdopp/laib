@@ -90,7 +90,7 @@ class Drive(Real):
         self.assertNotRegex(out, "Disk|music")
         code, out = self.box.sh("testparm -sv 2>/dev/null")
         for line in ("server smb encrypt = required", "server signing = required", "ntlm auth = ntlmv2-only", "map to guest = Never", "wide links = No", "server min protocol = SMB3_00", "restrict anonymous = 2"):
-            self.assertIn(line.lower(), out.lower())
+            self.assertIn("\t" + line.lower() + "\n", out.lower())
         self.no(ALL, "anna", "ls", password="falsch")
         self.box.wait(lambda: "[anna]" in self.box.logs() and "NT_STATUS_WRONG_PASSWORD" in self.box.logs(), "the failed login's line (#703)", 10)
         self.assertNotIn("status [NT_STATUS_OK]", self.box.logs())

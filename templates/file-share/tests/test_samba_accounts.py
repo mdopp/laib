@@ -267,6 +267,17 @@ class Accounts(unittest.TestCase):
         self.wait(lambda: "smbcontrol smbd close-share werkstatt" in calls()[n:], "the share closed")
         self.assertEqual(self.share("werkstatt"), "")
 
+    def test_each_share_of_a_person_names_that_person_alone(self):
+        # smbd picks the file by the login already; "valid users" holds should it ever pick another's
+        for d in ("photos/ben", "BEN"):
+            (self.root / "tree" / d).mkdir(parents=True)
+        self.start()
+        shares = self.share("person-ben").split("[")[1:]
+        self.assertEqual([s.split("]")[0] for s in shares], ["Meine Dateien", "Meine Fotos", "Mein bisheriger Ordner"])
+        for s in shares:
+            self.assertIn("\tvalid users = ben\n", s)
+        self.assertEqual(self.share("person-anna").count("path ="), 1)
+
     def test_names_that_could_break_the_rules_are_left_out(self):
         for n in ("Familie Meier", "x/y".replace("/", "|"), "%U", "olda"):
             (self.root / "tree/personen" / n).mkdir()
