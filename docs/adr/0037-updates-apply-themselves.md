@@ -150,6 +150,18 @@ now, their job skipped by a `changes` job when the Werkstatt is untouched,
 so a required check always reports. The token stays optional: with it the
 PR's own runs are there and nothing is dispatched.
 
+**Amendment (2026-12-22): the release PR's own runs, started by the workflow.**
+GitHub creates the runs of a bot's pull request and holds them back
+(`action_required`), and the ruleset counts those: with every dispatched
+check green it refused the merge, and somebody re-ran them by hand for every
+release since 2.89.1. Measured on a throwaway pull request: `GITHUB_TOKEN`
+with `actions: write`, which `release-merge.yml` holds already, may re-run
+them. So `scripts/release-pr.py` does, in place of the dispatch, for
+`release-please--branches--main` only and only when the diff holds nothing
+but versions and new changelog lines; any other diff starts nothing and
+waits for a person. The ruleset is unchanged and judges real runs of the
+very head that is merged. No new key: `PR_BOT_TOKEN` stays optional.
+
 ## 9. Measured after it ran, back on a step back, the fix looked for (amendment, 2026-12-03)
 
 **Field bug 2026-12-03.** Proposal #696 „Neue Versionen: adguard,
