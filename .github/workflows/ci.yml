@@ -86,8 +86,9 @@ jobs:
             -v "$PWD:/r:ro" -w /r "$(sed -n 's/^HERMES_IMAGE: *//p' templates/bote/values.example.yml)" -m unittest -v -k HermesAlsBote werkstatt/tests/test_modelltest_haushalt.py
       - name: bote-lesen against Hermes itself (homes ADR 0009) — a model that calls every switch, a house nothing but a read reaches
         run: |
-          # as bote-lesen.container holds it: root without a capability, no new privileges, 256 processes
-          docker run --rm --user 0:0 --cap-drop=all --security-opt no-new-privileges --pids-limit 256 --entrypoint /opt/hermes/.venv/bin/python \
+          # held as bote-lesen.container holds it: no capability, no new privileges, 256 processes. A user of no name, as
+          # the others: container root without a capability may no more, but the hook gives folders away when it is root
+          docker run --rm --user "$(id -u)" --cap-drop=all --security-opt no-new-privileges --pids-limit 256 --entrypoint /opt/hermes/.venv/bin/python \
             -e HOME=/tmp -e HERMES_SRC=/opt/hermes -e BOTE_HERMES_PFLICHT=1 -e PYTHONDONTWRITEBYTECODE=1 \
             -v "$PWD:/r:ro" -w /r "$(sed -n 's/^HERMES_IMAGE: *//p' templates/bote/values.example.yml)" -m unittest -v templates/bote/tests/test_lesen.py
       - name: the Auftragsbrett's door for Homes against Hermes itself (ADR 0038 §4) — nine routes, the board haus, a card's round trip
