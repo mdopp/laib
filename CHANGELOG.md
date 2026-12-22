@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.89.1](https://github.com/mdopp/laib/compare/v2.89.0...v2.89.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **operator:** one case per cause, so nothing is repeated while nothing changed ([#1648](https://github.com/mdopp/laib/issues/1648)) ([af38a6f](https://github.com/mdopp/laib/commit/af38a6f3f256626ffd85965c3b296ac3073c64dc))
+* **proposal:** confine a proposal's writes to its worktree ([#1647](https://github.com/mdopp/laib/issues/1647)) ([68851e1](https://github.com/mdopp/laib/commit/68851e1d0254312b6a9d585993e35f745dc378b8))
+* **review:** a value goes without a person only where the template leaves it free ([#1652](https://github.com/mdopp/laib/issues/1652)) ([aa092d0](https://github.com/mdopp/laib/commit/aa092d0a76131f7dc7994cc8c6961cfe3468cdf1))
+
 ## [2.89.0](https://github.com/mdopp/laib/compare/v2.88.0...v2.89.0) (2026-12-21)
 
 
