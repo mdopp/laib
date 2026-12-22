@@ -3,10 +3,12 @@ package registry
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/mdopp/laib/internal/cli"
+	"github.com/mdopp/laib/internal/render"
 	"github.com/mdopp/laib/internal/sysd"
 )
 
@@ -45,7 +47,7 @@ var digestForm = regexp.MustCompile(`^[a-z0-9][a-z0-9._/-]*(?::[0-9]+/[a-z0-9._/
 // (owner/name), its CI's (#1520) — checked here, whatever laib-updater
 // said. A digest the box already runs, or the old value had, is nothing new.
 func Check(repo, old, image string) string {
-	name, d, pinned := strings.Cut(image, "@")
+	_, d, pinned := strings.Cut(image, "@")
 	if !pinned {
 		return ""
 	}
@@ -59,13 +61,38 @@ func Check(repo, old, image string) string {
 	if repo == "" && !Own(image) || strings.HasSuffix(old, "@"+d) || Runs(image) {
 		return ""
 	}
-	if i := strings.LastIndex(name, ":"); i > strings.LastIndex(name, "/") {
+	return verify(image, signer, who)
+}
+
+// shipped are our own images that come without the signature: the programs
+// this binary pins, and usage-metrics 0.3.0, older than the signing.
+var shipped = []string{render.OperatorImage, render.NotifyImage, render.HaushaltImage, render.UpdaterImage, render.LeaseImage,
+	"ghcr.io/mdopp/usage-metrics:0.3.0@sha256:33df381dedd7c8a35a2cedbe93edf1b21915b31fc190fd2f147801b16d7b3716"}
+
+// ofACard is a new app's image, built from its pull request and named by
+// that commit: its card is the owner's yes, main signs the next one (#1332).
+var ofACard = regexp.MustCompile(`:[0-9a-f]{40}$`)
+
+// Unsigned is why the kernel does not run image, "" when it may: our own,
+// new to the box, whether a proposal brought it, a template or a tag that
+// moved, carries the CI's signature (ADR 0034).
+func Unsigned(image string) string {
+	if !Own(image) || slices.Contains(shipped, image) || ofACard.MatchString(image) || Runs(image) {
+		return ""
+	}
+	return verify(image, SignedBy, "Laibs CI")
+}
+
+// verify is why image has no signature of signer's, by the pinned cosign.
+func verify(image, signer, who string) string {
+	name, d, pinned := strings.Cut(image, "@")
+	if i := strings.LastIndex(name, ":"); pinned && i > strings.LastIndex(name, "/") {
 		name = name[:i]
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	if out, err := sysd.Run(ctx, "podman", "run", "--rm", Cosign, "verify", "--certificate-oidc-issuer", "https://token.actions.githubusercontent.com",
-		"--certificate-identity-regexp", signer, name+"@"+d); err != nil {
+		"--certificate-identity-regexp", signer, strings.TrimSuffix(name+"@"+d, "@")); err != nil {
 		return image + " ist nicht von " + who + " signiert, keine gültige Signatur: " + cli.Tail(strings.TrimSpace(out), 200)
 	}
 	return ""

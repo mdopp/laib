@@ -12,6 +12,7 @@ import (
 
 	"github.com/mdopp/laib/internal/boxfs"
 	"github.com/mdopp/laib/internal/plan"
+	"github.com/mdopp/laib/internal/render"
 	"github.com/mdopp/laib/internal/state"
 	"github.com/mdopp/laib/internal/sysd"
 )
@@ -83,7 +84,7 @@ func TestRunWritesReloadsRestartsAndVerifies(t *testing.T) {
 	if !res.Green || res.Commit == "" {
 		t.Fatalf("%+v", res)
 	}
-	if len(specs) != 2 || specs[1].Image != DefaultHooksImage || !strings.HasSuffix(specs[1].Command[0], "/post-deploy") {
+	if len(specs) != 2 || specs[1].Image != render.HooksImage || !strings.HasSuffix(specs[1].Command[0], "/post-deploy") {
 		t.Fatalf("the hooks did not run in the hooks image: %+v", specs)
 	}
 	if phases[0] != "pre-start after 0 starts" || !strings.HasPrefix(phases[1], "post-deploy after ") || phases[1] == "post-deploy after 0 starts" {

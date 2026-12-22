@@ -22,6 +22,7 @@ import (
 	"github.com/mdopp/laib/atomicfile"
 
 	"github.com/mdopp/laib/internal/boxfs"
+	"github.com/mdopp/laib/internal/cli"
 	"github.com/mdopp/laib/internal/plan"
 	"github.com/mdopp/laib/internal/proposal"
 	"github.com/mdopp/laib/internal/render"
@@ -76,14 +77,12 @@ func Run(ctx context.Context, st *state.State, p *plan.Plan, paths boxfs.Paths, 
 			return res, err
 		}
 	}
-	previousImages := map[string]string{} // change path → Image= on the box before this apply
-	for _, c := range p.Changes {
-		if strings.HasSuffix(c.Path, ".container") {
-			if b, err := os.ReadFile(c.Target); err == nil {
-				previousImages[c.Path] = imageOf(string(b))
-			}
-		}
+	previousImages := imagesNow(p)
+	images, kept, err := signed(ctx, imagesToPull(p, previousImages))
+	if err != nil {
+		return res, err
 	}
+	res.Checks = append(res.Checks, kept...)
 	var drop []plan.Change // a removed podman secret goes after the restarts, below
 	for _, c := range p.Changes {
 		if name, ok := strings.CutPrefix(c.Path, "secret/"); ok {
@@ -103,7 +102,7 @@ func Run(ctx context.Context, st *state.State, p *plan.Plan, paths boxfs.Paths, 
 			// a unit whose file goes must stop first: after daemon-reload systemd forgets it, and a running
 			// container would keep running unmanaged; a host unit is disabled too, or it is back on the
 			// next boot (#41); a failed one is reset, or it stays listed as failed (#551)
-			if unit := unitOfFile(c.Path); unit != "" {
+			if unit := state.UnitName(filepath.Base(c.Path)); unit != "" {
 				sysd.Stop(ctx, unit)
 				sysd.ResetFailed(ctx, unit)
 				if strings.HasPrefix(c.Path, "systemd/") {
@@ -161,7 +160,7 @@ func Run(ctx context.Context, st *state.State, p *plan.Plan, paths boxfs.Paths, 
 		}
 	}
 	// a unit's first start has 90 s and must not include the image pull (#46): new images are pulled now
-	res.Checks = append(res.Checks, pull(ctx, st, secrets, imagesToPull(p, previousImages))...)
+	res.Checks = append(res.Checks, pull(ctx, st, secrets, images)...)
 	if err := sysd.DaemonReload(ctx); err != nil {
 		return res, fmt.Errorf("daemon-reload: %w", err)
 	}
@@ -425,20 +424,6 @@ func snapshot(ctx context.Context, repo, reason string) (string, error) {
 	return git("rev-parse", "--short", "HEAD")
 }
 
-// unitOfFile maps a rendered Quadlet or systemd file to its unit name.
-func unitOfFile(path string) string {
-	base := filepath.Base(path)
-	switch {
-	case strings.HasSuffix(base, ".container"):
-		return strings.TrimSuffix(base, ".container") + ".service"
-	case strings.HasSuffix(base, ".pod"):
-		return strings.TrimSuffix(base, ".pod") + "-pod.service"
-	case strings.HasPrefix(path, "systemd/") && (strings.HasSuffix(base, ".service") || strings.HasSuffix(base, ".timer")):
-		return base
-	}
-	return ""
-}
-
 // ValidateOutput checks a rendered role output before it is written (#50).
 // The Caddyfile runs through `caddy validate` in the proxy's own image —
 // the config it will be fed, with the adapter it will use. Tests swap it.
@@ -474,6 +459,37 @@ func imageOf(unit string) string {
 		}
 	}
 	return ""
+}
+
+// Unsigned is why an image may not run, "" when it may; main sets it (registry.Unsigned).
+var Unsigned = func(image string) string { return "" }
+
+// signed are the images to pull: a moved tag without our signature stays
+// away and the local copy runs on; without a copy the run ends before
+// anything is written.
+func signed(ctx context.Context, images []string) (ok []string, kept []Check, err error) {
+	for _, image := range images {
+		why := Unsigned(image)
+		if why == "" {
+			ok = append(ok, image)
+		} else if _, missing := sysd.Run(ctx, "podman", "image", "exists", image); missing == nil {
+			kept = append(kept, Check{Service: "laib", What: "pull " + image, OK: true, Detail: "die lokale Kopie läuft weiter: " + why})
+		} else {
+			return nil, nil, errors.New(why)
+		}
+	}
+	return ok, kept, nil
+}
+
+// imagesNow is Image= on the box, before this apply, by its change's path.
+func imagesNow(p *plan.Plan) map[string]string {
+	now := map[string]string{}
+	for _, c := range p.Changes {
+		if b, err := os.ReadFile(c.Target); err == nil && strings.HasSuffix(c.Path, ".container") {
+			now[c.Path] = imageOf(string(b))
+		}
+	}
+	return now
 }
 
 // imagesToPull: the images of added containers and of containers whose
@@ -546,9 +562,6 @@ func floats(unit, img string) bool {
 	return !ok || tag == "latest"
 }
 
-// DefaultHooksImage is where hooks run when box.yml names none.
-const DefaultHooksImage = "ghcr.io/mdopp/laib-hooks:latest"
-
 // HookSpec is one hook run: what to mount, the environment file, the command.
 type HookSpec struct {
 	Image   string
@@ -612,12 +625,6 @@ func runHook(ctx context.Context, st *state.State, svc *state.Service, paths box
 	out, err := RunHook(hctx, spec)
 	var kept []string
 	execFailed := false
-	own := map[string]bool{}
-	for _, u := range svc.UnitNames() {
-		if strings.HasSuffix(u, ".service") && !strings.HasSuffix(u, "-pod.service") {
-			own["systemd-"+strings.TrimSuffix(u, ".service")] = true
-		}
-	}
 	for _, line := range strings.Split(out, "\n") {
 		switch {
 		case strings.HasPrefix(line, "laib-secret: "):
@@ -640,14 +647,14 @@ func runHook(ctx context.Context, st *state.State, svc *state.Service, paths box
 				err = errors.Join(err, fmt.Errorf("laib-exec refused: a secret on argv: %s", red))
 				continue
 			}
-			if len(f) < 2 || !own[f[0]] {
+			if len(f) < 2 || !slices.Contains(svc.Containers(), f[0]) {
 				kept = append(kept, "laib-exec refused (not one of "+svc.Name+"'s containers): "+line)
 				execFailed = true
 				err = errors.Join(err, fmt.Errorf("laib-exec refused: %s", line))
 				continue
 			}
 			o, e := sysd.Run(hctx, "podman", append([]string{"exec", f[0]}, f[1:]...)...)
-			kept = append(kept, "laib-exec "+f[0]+" "+f[1]+": "+tailOf(o, 200))
+			kept = append(kept, "laib-exec "+f[0]+" "+f[1]+": "+cli.Tail(strings.TrimSpace(o), 200))
 			if e != nil {
 				execFailed = true
 				err = errors.Join(err, fmt.Errorf("laib-exec %s: %w", f[1], e))
@@ -656,7 +663,7 @@ func runHook(ctx context.Context, st *state.State, svc *state.Service, paths box
 			kept = append(kept, line)
 		}
 	}
-	tail := tailOf(render.Redact(render.Redact(render.Output{"t": strings.Join(kept, "\n")}, secrets), newSecrets)["t"], 2000) // what an app echoes (#665)
+	tail := cli.Tail(strings.TrimSpace(render.Redact(render.Redact(render.Output{"t": strings.Join(kept, "\n")}, secrets), newSecrets)["t"]), 2000) // what an app echoes (#665)
 	if err != nil {
 		return Check{Service: svc.Name, What: phase, OK: false, Detail: err.Error() + "\n" + tail}, true
 	}
@@ -713,7 +720,7 @@ func hookSpec(st *state.State, svc *state.Service, paths boxfs.Paths, phase stri
 		os.MkdirAll(p, 0o755)
 		mounts = append(mounts, p)
 	}
-	return HookSpec{Image: cmp.Or(st.Box.Laib.HooksImage, DefaultHooksImage), Mounts: mounts, EnvFile: envFile.Name(), Dir: svc.Dir},
+	return HookSpec{Image: cmp.Or(st.Box.Laib.HooksImage, render.HooksImage), Mounts: mounts, EnvFile: envFile.Name(), Dir: svc.Dir},
 		func() { os.Remove(envFile.Name()) }, nil
 }
 
@@ -733,14 +740,6 @@ func RunTool(ctx context.Context, st *state.State, svc *state.Service, paths box
 	return RunHook(tctx, spec)
 }
 
-func tailOf(s string, n int) string {
-	s = strings.TrimSpace(s)
-	if len(s) > n {
-		return "…" + s[len(s)-n:]
-	}
-	return s
-}
-
 // PodRestartSet: a service with a Quadlet pod restarts the pod unit only.
 // Its containers are BindsTo= the pod and Wants= by it, so they stop and
 // start with it; restarting them one by one on top is not harmless — the
@@ -748,18 +747,11 @@ func tailOf(s string, n int) string {
 // last one running stops the pod under the others (#70's VM runs: lldap's
 // restart stopped the auth pod, Authelia then failed its start limit).
 func PodRestartSet(units []string) []string {
-	var pods, rest []string
-	for _, u := range units {
-		if strings.HasSuffix(u, "-pod.service") {
-			pods = append(pods, u)
-		} else {
-			rest = append(rest, u)
-		}
-	}
+	pods := slices.DeleteFunc(slices.Clone(units), func(u string) bool { return !strings.HasSuffix(u, "-pod.service") })
 	if len(pods) > 0 {
 		return pods
 	}
-	return rest
+	return units
 }
 
 // hookTargets: the services whose hooks run for this plan — those with a

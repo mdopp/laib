@@ -54,6 +54,7 @@ laib.example.home {
 	handle @lan {
 		import authelia
 		reverse_proxy 127.0.0.1:5900 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
 			header_up X-Laib-Proxy "${secret:LAIB_PROXY_SECRET}"
 		}
 	}
@@ -77,7 +78,9 @@ dns.example.home {
 	@lan remote_ip private_ranges
 	handle @lan {
 		import authelia
-		reverse_proxy 127.0.0.1:8083
+		reverse_proxy 127.0.0.1:8083 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
+		}
 	}
 	import lanonly
 }
@@ -94,7 +97,9 @@ ldap.example.home {
 	@lan remote_ip private_ranges
 	handle @lan {
 		import authelia
-		reverse_proxy 127.0.0.1:17170
+		reverse_proxy 127.0.0.1:17170 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
+		}
 	}
 	import lanonly
 }
@@ -102,13 +107,17 @@ ldap.example.home {
 kontakt.example.home {
 	request_header -Remote-*
 	import down
-	reverse_proxy 127.0.0.1:8652
+	reverse_proxy 127.0.0.1:8652 {
+		header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
+	}
 }
 
 example.home {
 	request_header -Remote-*
 	import down
-	reverse_proxy 127.0.0.1:8652
+	reverse_proxy 127.0.0.1:8652 {
+		header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
+	}
 }
 
 intern.example.home {
@@ -116,7 +125,9 @@ intern.example.home {
 	import down
 	@lan remote_ip private_ranges
 	handle @lan {
-		reverse_proxy 127.0.0.1:8653
+		reverse_proxy 127.0.0.1:8653 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
+		}
 	}
 	import lanonly
 }

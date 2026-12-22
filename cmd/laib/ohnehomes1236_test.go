@@ -51,7 +51,7 @@ func TestLaibStandsWithoutHomes(t *testing.T) {
 	disk := filepath.Join(t.TempDir(), "laib-disk")
 	os.WriteFile(disk, []byte("#!/bin/sh\necho '{\"cpu\":{\"cores\":4,\"load\":[0.5,0.4,0.3],\"pct\":12},\"mem\":{\"total\":16000000000,\"used\":4000000000},\"disks\":[{\"role\":\"data\",\"pct\":91,\"free\":90000000000,\"size\":1000000000000}]}'\n"), 0o755)
 	t.Setenv("LAIB_DISK", disk)
-	mux := pages.Routes(env, func(h http.HandlerFunc) http.HandlerFunc { return h })
+	mux := pages.Routes(env, func(*http.Request) bool { return true })
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
 	page := w.Body.String()

@@ -69,21 +69,9 @@ func rpcReply(w http.ResponseWriter, id json.RawMessage, result any, rerr *rpcEr
 // MaxBody fits envelope.MaxWrite (8 MiB, a test holds it) JSON-escaped, six bytes a byte (#1238).
 const MaxBody = 6*8<<20 + 1<<20
 
-// Handler authenticates the bearer, then dispatches; a body over MaxBody is answered, not reset.
+// Handler authenticates the bearer, reads the call only then, and
+// dispatches it; a body over MaxBody is answered, not reset.
 func Handler(env *cli.Env) http.HandlerFunc {
-	h := handler(env)
-	return func(w http.ResponseWriter, r *http.Request) {
-		if body, _ := io.ReadAll(io.LimitReader(r.Body, MaxBody+1)); len(body) <= MaxBody {
-			r.Body = io.NopCloser(bytes.NewReader(body))
-			h(w, r)
-			return
-		}
-		io.Copy(io.Discard, io.LimitReader(r.Body, 4*MaxBody))
-		rpcReply(w, nil, nil, &rpcError{-32600, fmt.Sprintf("Anfrage zu groß: höchstens %d MiB", MaxBody>>20)})
-	}
-}
-
-func handler(env *cli.Env) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "POST only", http.StatusMethodNotAllowed)
@@ -106,7 +94,12 @@ func handler(env *cli.Env) http.HandlerFunc {
 			http.Error(w, "state: "+err.Error(), http.StatusServiceUnavailable)
 			return
 		}
-		body, _ := io.ReadAll(r.Body) // bounded by Handler's readBody
+		body, _ := io.ReadAll(io.LimitReader(r.Body, MaxBody+1))
+		if len(body) > MaxBody {
+			io.Copy(io.Discard, io.LimitReader(r.Body, 4*MaxBody))
+			rpcReply(w, nil, nil, &rpcError{-32600, fmt.Sprintf("Anfrage zu groß: höchstens %d MiB", MaxBody>>20)})
+			return
+		}
 		var req rpcRequest
 		if err := json.Unmarshal(body, &req); err != nil {
 			rpcReply(w, nil, nil, &rpcError{-32700, "parse error"})
@@ -187,17 +180,6 @@ func Tools(st *state.State, hand string) []map[string]any {
 		})
 	}
 	return tools
-}
-
-func InputSchema(verb string) map[string]any {
-	props := map[string]any{
-		"args": map[string]any{"type": "string", "description": "arguments exactly as on the command line, e.g. \"media --since 2h\" or \"\\\"reason text\\\"\""},
-	}
-	if verb == "propose" {
-		props["args"] = map[string]any{"type": "string", "description": "the reason in quotes, plus --set services/<svc>/values.yml:KEY=VALUE (repeatable), --path box.yml:a.b.c=VALUE, --add <template> [--name <svc>] [KEY=VALUE…], or --patch together with the patch property"}
-		props["patch"] = map[string]any{"type": "string", "description": "a unified diff against the state repo root (paths like services/x/values.yml); applied in a worktree, validated, refused if the state does not load"}
-	}
-	return map[string]any{"type": "object", "properties": props}
 }
 
 // readActions are the actions of a writing verb that only read (#1030): Homes'

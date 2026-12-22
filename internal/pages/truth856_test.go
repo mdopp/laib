@@ -97,7 +97,7 @@ func TestOneFixtureGivesTheSameVerdictOnEverySurface(t *testing.T) {
 	if err := json.Unmarshal(diagOut.Bytes(), &mailed); err != nil {
 		t.Fatal(err)
 	}
-	mux := Routes(env, func(h http.HandlerFunc) http.HandlerFunc { return h })
+	mux := Routes(env, func(*http.Request) bool { return true })
 	get := func(path string) string {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))

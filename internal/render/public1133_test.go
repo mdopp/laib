@@ -31,7 +31,7 @@ func publicSite1133(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return regexp.MustCompile(`(?ms)^leser\.example\.home \{\n.*?^\}$`).FindString(out["caddy/Caddyfile"])
+	return regexp.MustCompile(`(?ms)^leser\.example\.home \{\n.*?^\}$`).FindString(withoutCookie(out["caddy/Caddyfile"]))
 }
 
 // The public paths come before the LAN's handle and without Authelia; the

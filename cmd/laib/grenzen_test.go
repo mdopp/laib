@@ -29,9 +29,8 @@ func TestATapComesOnlyFromLaibsOwnPages(t *testing.T) {
 		t.Fatalf("propose: %d", code)
 	}
 	reached := 0
-	mux := pages.Routes(env, func(h http.HandlerFunc) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) { reached++; h(w, r) }
-	})
+	viaCaddy := true
+	mux := pages.Routes(env, func(*http.Request) bool { reached++; return viaCaddy })
 	ask := func(method, path string, header ...string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, "https://laib.box.test"+path, nil)
 		for i := 0; i+1 < len(header); i += 2 {
@@ -64,6 +63,13 @@ func TestATapComesOnlyFromLaibsOwnPages(t *testing.T) {
 			t.Errorf("%s: behind the guard %v, Content-Security-Policy %q", pattern, reached > before, csp)
 		}
 	}
+	viaCaddy = false
+	for _, path := range []string{"/", "/inbox", "/journal"} {
+		if w := ask("GET", path); w.Code != http.StatusForbidden {
+			t.Errorf("%s past Caddy: %d, want 403", path, w.Code)
+		}
+	}
+	viaCaddy = true
 	if p, _ := proposal.Get(cli.InboxDir(env), 1); p.Status != "open" || pages.DecisionState(1) != "" {
 		t.Errorf("decided from another page: %s %q", p.Status, pages.DecisionState(1))
 	}

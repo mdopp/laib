@@ -43,7 +43,7 @@ func sitesSiteOf(t *testing.T, st *state.State) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return regexp.MustCompile(`(?ms)^` + regexp.QuoteMeta(fqdn(st, st.Box.SitesHost())) + ` \{\n.*?^\}$`).FindString(out["caddy/Caddyfile"])
+	return regexp.MustCompile(`(?ms)^` + regexp.QuoteMeta(fqdn(st, st.Box.SitesHost())) + ` \{\n.*?^\}$`).FindString(withoutCookie(out["caddy/Caddyfile"]))
 }
 
 func appendFile(t *testing.T, f, s string) {

@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/mdopp/laib/internal/apply"
+	"github.com/mdopp/laib/internal/boxfs"
 	"github.com/mdopp/laib/internal/cli"
 	"github.com/mdopp/laib/templates"
 
@@ -71,20 +72,12 @@ func Propose(ctx context.Context, env *cli.Env, args []string) int {
 			}
 			v := strings.TrimSpace(args[i+1])
 			switch args[i] {
-			case "--finding":
-				anchor.Finding = strings.Join(strings.Fields(v), " ")
-			case "--evidence":
-				anchor.Evidence = v
-			case "--undo":
-				anchor.Undo = v
-			case "--note":
-				note(&anchor, v)
 			case "--wartet":
 				waits = append(waits, v)
 			case "--routine": // the Operator's versionen calls these new images normal
 				word = v
 			default:
-				anchor.Sources = append(anchor.Sources, v)
+				answers(&anchor, args[i], v)
 			}
 			i++
 		case "--set":
@@ -248,7 +241,7 @@ func itself(ctx context.Context, env *cli.Env, st *state.State, p *proposal.Prop
 // asked for it; a human may mint anything).
 func JudgeFor(st *state.State, actor string) proposal.Judge {
 	return func(base, changed string) (proposal.Verdict, error) {
-		cst, err := state.Load(changed)
+		cst, err := cli.LoadState(&cli.Env{Paths: boxfs.Paths{State: changed}})
 		if err != nil {
 			return proposal.Verdict{}, err
 		}
@@ -349,6 +342,22 @@ func checkBatch(st *state.State, batch []*proposal.Proposal) string {
 		}
 	}
 	return ""
+}
+
+// answers puts what a flag says the proposal answers into its place.
+func answers(a *proposal.Anchor, flag, v string) {
+	switch flag {
+	case "--finding":
+		a.Finding = strings.Join(strings.Fields(v), " ")
+	case "--evidence":
+		a.Evidence = v
+	case "--undo":
+		a.Undo = v
+	case "--note":
+		note(a, v)
+	case "--source":
+		a.Sources = append(a.Sources, v)
+	}
 }
 
 // note is --note <service>/<KEY>=<text> (ADR 0034): one line, capped, as the card shows it.
@@ -765,9 +774,9 @@ func recomputed(p *proposal.Proposal) string {
 }
 
 // stateLoads is the check every approve runs on the merged result (#41):
-// the state loads and renders, or main does not move.
+// the state and its policy load, and render, or main does not move.
 func stateLoads(dir string) error {
-	st, err := state.Load(dir)
+	st, err := cli.LoadState(&cli.Env{Paths: boxfs.Paths{State: dir}})
 	if err != nil {
 		return err
 	}

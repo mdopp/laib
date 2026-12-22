@@ -241,7 +241,7 @@ func (svc *Service) applyWhen() error {
 		for _, m := range needsRe.FindAllStringSubmatch(svc.Units[file], -1) {
 			for _, need := range strings.Fields(m[2]) {
 				for gone := range off {
-					if need == gone || need == unitName(gone) {
+					if need == gone || need == UnitName(gone) {
 						errs = append(errs, fmt.Errorf("services/%s/%s: %s=%s, which when turns off", svc.Name, file, m[1], need))
 					}
 				}
@@ -285,15 +285,6 @@ func (st *State) validate() []error {
 		fail("box.yml: dataDir is required")
 	}
 	errs = append(errs, keepErrors(st.Box.Backup.Keep)...)
-	tier := map[string]bool{}
-	for _, t := range st.Policy.Tiers {
-		tier[t] = true
-	}
-	for name, h := range st.Policy.Hands {
-		if !tier[h.Ceiling] {
-			fail("policy.yml: hand %q has unknown ceiling %q", name, h.Ceiling)
-		}
-	}
 	if _, ok := st.Policy.Hands["laib"]; !ok && st.Policy.Hands != nil {
 		// the box's own timers (backup, its check, the snapshot before an image
 		// update) run as laib (#444): a policy.yml from before it lacks the hand
@@ -469,10 +460,10 @@ func (st *State) validate() []error {
 	unit, kept := map[string]string{}, map[string]string{}
 	for _, name := range st.ServiceNames() {
 		for _, file := range slices.Sorted(maps.Keys(st.Services[name].Units)) {
-			if prev, ok := unit[cmp.Or(unitName(file), file)]; ok {
+			if prev, ok := unit[cmp.Or(UnitName(file), file)]; ok {
 				fail("services/%s and services/%s both make the unit %s: a per-person template's files start with its name (#986)", prev, name, file)
 			}
-			unit[cmp.Or(unitName(file), file)] = name
+			unit[cmp.Or(UnitName(file), file)] = name
 		}
 		for _, d := range st.Services[name].Contract.Data {
 			if prev, ok := kept[d.Path]; ok && st.Services[name].Contract.Person != "" {
@@ -603,11 +594,22 @@ func (st *State) ServiceNames() []string {
 func (svc *Service) UnitNames() []string {
 	var out []string
 	for file, content := range svc.Units {
-		if u := unitName(file); u != "" && !oneshot(file, content) {
+		if u := UnitName(file); u != "" && !oneshot(file, content) {
 			out = append(out, u)
 		}
 	}
 	sort.Strings(out)
+	return out
+}
+
+// Containers are the containers the service's units run, by Quadlet's default name.
+func (svc *Service) Containers() []string {
+	var out []string
+	for _, u := range svc.UnitNames() {
+		if name, ok := strings.CutSuffix(u, ".service"); ok && !strings.HasSuffix(name, "-pod") {
+			out = append(out, "systemd-"+name)
+		}
+	}
 	return out
 }
 
@@ -640,7 +642,8 @@ func oneshot(file, content string) bool {
 	return filepath.Ext(file) == ".service" && !strings.Contains(content, "[Install]")
 }
 
-func unitName(file string) string {
+// UnitName is the systemd unit a Quadlet or unit file makes, "" for none.
+func UnitName(file string) string {
 	base := strings.TrimSuffix(file, filepath.Ext(file))
 	switch filepath.Ext(file) {
 	case ".container", ".kube":

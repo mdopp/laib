@@ -17,7 +17,7 @@ func TestTheFamilysAppsAreLANOnlyAndFotosIsTheSharesAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	caddy := out["caddy/Caddyfile"]
+	caddy := withoutCookie(out["caddy/Caddyfile"])
 	site := func(host string) string {
 		t.Helper()
 		i := strings.Index(caddy, "\n"+host+".x.home {\n")

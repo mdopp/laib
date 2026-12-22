@@ -55,6 +55,7 @@ laib.nuc.home {
 	handle @lan {
 		import authelia
 		reverse_proxy 127.0.0.1:5900 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
 			header_up X-Laib-Proxy "${secret:LAIB_PROXY_SECRET}"
 		}
 	}
@@ -78,7 +79,9 @@ dns.nuc.home {
 	@lan remote_ip private_ranges
 	handle @lan {
 		import authelia
-		reverse_proxy 127.0.0.1:8083
+		reverse_proxy 127.0.0.1:8083 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
+		}
 	}
 	import lanonly
 }
@@ -95,7 +98,9 @@ ldap.nuc.home {
 	@lan remote_ip private_ranges
 	handle @lan {
 		import authelia
-		reverse_proxy 127.0.0.1:17170
+		reverse_proxy 127.0.0.1:17170 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
+		}
 	}
 	import lanonly
 }
@@ -105,13 +110,16 @@ whoami.nuc.home {
 	import down
 	@bypass path /napi/*
 	handle @bypass {
-		reverse_proxy 127.0.0.1:8080
+		reverse_proxy 127.0.0.1:8080 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
+		}
 	}
 	import authelia
 	request_body {
 	  max_size 10MB
 	}
 	reverse_proxy 127.0.0.1:8080 {
+		header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
 		header_up X-Whoami-Proxy "${secret:WHOAMI_TOKEN}"
 	}
 }
