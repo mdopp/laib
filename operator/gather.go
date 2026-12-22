@@ -52,8 +52,11 @@ func Ereignisse(verb, reason string) []string {
 
 // Opens: a red the kernel posts opens an incident unless it is ours, an
 // escalation, a hand's exec or write — its command, not the service (#908:
-// a quoting error restarted scan mid-stack) — or an action the budget refused.
+// a quoting error restarted scan mid-stack) —, a card that could not be
+// applied, which its person sees where she tapped, the count of reds at a
+// boot, which the next look reads one by one once the box settled, or an
+// action the budget refused.
 func Opens(verb, actor, result, detail string) bool {
-	acted := strings.Contains(" exec write restart start stop ", " "+verb+" ")
-	return result == "red" && actor != "ops" && verb != "escalate" && verb != "notify" && verb != "exec" && verb != "write" && !(acted && strings.HasPrefix(detail, "Budget erschöpft ("))
+	refused := strings.Contains(" exec write restart start stop ", " "+verb+" ") && strings.HasPrefix(detail, "Budget erschöpft (") || strings.Contains(detail, "Budget für ")
+	return result == "red" && actor != "ops" && !refused && !strings.Contains(" escalate notify exec write approve ready ", " "+verb+" ")
 }

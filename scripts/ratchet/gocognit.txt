@@ -46,7 +46,7 @@
 56 internal/state/load.go: state.loadService
 48 notify/notify.go: notify.Sweep
 38 notify/notify.go: notify.veraltet
-48 operator/cmd/laib-operator/main.go: main.main
-210 operator/loop.go: operator.(*Operator).Run
+42 operator/cmd/laib-operator/main.go: main.main
+200 operator/loop.go: operator.(*Operator).Run
 42 stick/cmd/laib-stick/main.go: main.main
 32 stick/crypt.go: stick.sha512CryptSalt

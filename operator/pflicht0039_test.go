@@ -98,7 +98,7 @@ func TestAPflichtsRulesNarrowTheHandsGrant(t *testing.T) {
 		}
 	}
 	mcp, calls := fakeMCP(t, map[string]string{"laib_restart": "neu gestartet"})
-	g := &gate{sk: sk, mcp: &MCP{URL: mcp.URL, Token: "tok", Skill: sk.Name}, s: &Session{}, used: map[string]int{}}
+	g := &gate{sk: sk, mcp: &MCP{URL: mcp.URL, Token: "tok", Skill: sk.Name}, s: &Session{}, used: map[string]int{}, mem: &memory{}}
 	for _, tool := range []string{"laib_restart", "laib_apply", "laib_exec", "laib_write"} {
 		if _, _, why := g.call(context.Background(), tool, nil); !strings.Contains(why, "nicht gewährt") {
 			t.Errorf("its script called %s: %q", tool, why)
@@ -125,7 +125,7 @@ func TestABoxPflichtProposesAtMostThreeTimes(t *testing.T) {
 		t.Fatal(err)
 	}
 	mcp, calls := fakeMCP(t, map[string]string{"laib_propose": "Vorschlag #1", "laib_repair": "Vorschlag #2", "laib_wish": "Vorschlag #3"})
-	g := &gate{sk: sk, mcp: &MCP{URL: mcp.URL, Token: "tok", Skill: sk.Name}, s: &Session{}, used: map[string]int{}}
+	g := &gate{sk: sk, mcp: &MCP{URL: mcp.URL, Token: "tok", Skill: sk.Name}, s: &Session{}, used: map[string]int{}, mem: &memory{}}
 	for _, tool := range []string{"laib_propose", "laib_repair", "laib_wish"} {
 		for i := 1; i <= 4; i++ {
 			_, _, why := g.call(context.Background(), tool, nil)

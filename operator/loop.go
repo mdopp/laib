@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -36,7 +35,10 @@ type Trigger struct {
 	Escalated bool     `json:"escalated,omitempty"`
 	Saw       string   `json:"saw,omitempty"`
 	Done      string   `json:"done,omitempty"`
-	Finding   []string `json:"finding,omitempty"` // its findings, probe and service: their recurrence (#861)
+	Finding   []string `json:"finding,omitempty"`  // its findings, probe and service: their recurrence (#861)
+	Ursachen  []string `json:"ursachen,omitempty"` // its causes, the keys of their cases (fall.go)
+	Sagt      string   `json:"sagt,omitempty"`     // what is broken, in diag's words for a person (#855)
+	Vorher    string   `json:"vorher,omitempty"`   // what its cases already hold: since when, what was tried
 	// the events besides rot this red raised (ADR 0039): durchgang-rot
 	Ereignisse []string `json:"ereignisse,omitempty"`
 }
@@ -138,15 +140,19 @@ type Operator struct {
 	work    work // what it works on now and why it waits, for /ready (#792)
 }
 
+func (o *Operator) clock() time.Time {
+	if o.Now != nil {
+		return o.Now()
+	}
+	return time.Now()
+}
+
 // Run executes one session of a skill for a trigger and records it. Every
 // call of the session is made in the skill's name (X-Laib-Skill), so the
 // kernel lists and allows only the skill's granted tools (ADR 0023); the
 // menu here is narrowed to them as well.
 func (o *Operator) Run(ctx context.Context, sk Skill, tr Trigger) (s Session, err error) {
-	now := time.Now
-	if o.Now != nil {
-		now = o.Now
-	}
+	now := o.clock
 	s = Session{Started: now().UTC(), Skill: sk.Name, Trigger: tr, Outcome: "error"}
 	human := ""
 	if tr.Kind == "event" {
@@ -164,6 +170,9 @@ func (o *Operator) Run(ctx context.Context, sk Skill, tr Trigger) (s Session, er
 		}
 		if saw != nil && !o.failing && s.Outcome != "unchanged" && s.Outcome != "skipped" {
 			mem.Seen[sk.Name] = saw
+			if sk.Trigger.tick() {
+				mem.each(saw, func(c *fall) { c.Gesagt = cmp.Or(c.Gesagt, now().Unix()) })
+			}
 			o.remember(mem)
 		}
 		o.record(s) // every run once, also one with nothing to do (#839)
@@ -174,7 +183,7 @@ func (o *Operator) Run(ctx context.Context, sk Skill, tr Trigger) (s Session, er
 
 	mcp := *o.MCP
 	mcp.Skill = sk.Name
-	g := &gate{sk: sk, mcp: &mcp, s: &s, used: map[string]int{}}
+	g := &gate{sk: sk, mcp: &mcp, s: &s, used: map[string]int{}, op: o, mem: mem, now: now}
 	fallback := "" // the note its script prepared for a model that fails (#858)
 	defer func() { err = o.duties(ctx, &mcp, g, tr, fallback, err) }()
 	// a look skill (#543) — an interval skill that reads diag — asks no
@@ -184,22 +193,19 @@ func (o *Operator) Run(ctx context.Context, sk Skill, tr Trigger) (s Session, er
 	if look {
 		text, isErr, err := mcp.Call(ctx, "laib_diag", map[string]any{})
 		if fs, raw, ok := parseDiag(text); ok && err == nil && !isErr {
-			fs, raw = forLook(fs, raw)
+			fs, raw = mem.blick(fs, raw, now(), true)
+			neu := func(id string) bool { return mem.neu(id, now()) }
 			human = strings.TrimSpace(human + " " + o.aufgaben(ctx, &mcp, sk, fs, mem, now()))
-			// nothing new (#550): every finding the last look saw too; one
-			// that went away is remembered, so its return is news again
+			// nothing new (#550): every finding's case is open and said; one
+			// that comes back within its case is no news (fall.go)
 			last, had := mem.Seen[sk.Name]
-			if cur := ids(fs); tr.Kind == "tick" && had && !o.failing && !slices.ContainsFunc(cur, func(id string) bool { return !slices.Contains(last, id) }) {
-				if !slices.Equal(cur, last) {
-					mem.Seen[sk.Name] = cur
-					maps.DeleteFunc(mem.Repaired, func(id, _ string) bool { return !slices.Contains(cur, id) })
-					o.remember(mem)
-				}
+			if cur := ids(fs); tr.Kind == "tick" && had && !o.failing && human == "" && !slices.ContainsFunc(cur, neu) {
+				mem.Seen[sk.Name] = cur
+				o.remember(mem)
 				s.Outcome, s.Why = "unchanged", "nichts Neues seit dem letzten Blick"
 				o.work.wait("") // nothing new is nothing waiting (#792)
 				return s, nil
 			}
-			found, saw = news(fs, raw, mem.Seen[sk.Name]), ids(fs)
 			for _, f := range fs {
 				if f.Severity == "rot" {
 					s.Red = append(s.Red, strings.TrimSpace(f.Probe+" "+f.Service+" "+f.Detail))
@@ -207,16 +213,12 @@ func (o *Operator) Run(ctx context.Context, sk Skill, tr Trigger) (s Session, er
 			}
 			// a look that opens an incident leaves the model to it (#859): its
 			// reds count as seen, any other news waits for the next look
-			if s.opened = o.open(fs, mem); len(s.opened) > 0 {
-				saw = slices.Clone(last)
-				for _, f := range fs {
-					if mem.Repaired[f.id()] == "vorfall" {
-						saw = append(saw, f.id())
-					}
-				}
-				saw, s.Outcome, s.Why = ids(nil, saw...), "red", "an den Vorfall übergeben"
+			if s.opened = o.open(fs, mem, now()); len(s.opened) > 0 {
+				saw = ids(nil, append(slices.Clone(last), s.opened[0].Ursachen...)...)
+				s.Outcome, s.Why = "red", "an den Vorfall übergeben"
 				return s, nil
 			}
+			found, saw = news(fs, raw, last, func(id string) bool { return !neu(id) }), ids(fs)
 			if slices.Contains(sk.Granted, "repair") {
 				human = strings.TrimSpace(human + " " + o.repairs(ctx, &mcp, fs, mem))
 			}
@@ -285,6 +287,10 @@ func (o *Operator) Run(ctx context.Context, sk Skill, tr Trigger) (s Session, er
 		}
 		if res.Outcome != "" {
 			s.Outcome, s.Why, s.Note = res.Outcome, res.Why, cmp.Or(s.Note, res.Note)
+			if tr.Opened && s.Outcome == "green" { // its restart helped: should it not last, that is news, once
+				mem.each(tr.Ursachen, func(c *fall) { c.Gesagt = 0 })
+				o.remember(mem)
+			}
 			return s, nil
 		}
 		ctxText, human, fallback = res.Context, strings.TrimSpace(human+" "+res.Human), res.Fallback
@@ -472,10 +478,8 @@ func (o *Operator) Run(ctx context.Context, sk Skill, tr Trigger) (s Session, er
 				s.Proposed = append(s.Proposed, n)
 			}
 			if fs, raw, ok := parseDiag(out); mcpName == "laib_diag" && !isErr && ok {
-				if look {
-					fs, raw = forLook(fs, raw)
-				}
-				out = news(fs, raw, mem.Seen[sk.Name])
+				fs, raw = mem.blick(fs, raw, now(), look)
+				out = news(fs, raw, mem.Seen[sk.Name], func(id string) bool { return look && !mem.neu(id, now()) })
 				saw = ids(fs, saw...)
 			}
 			_, limit := o.budgets()
@@ -485,6 +489,7 @@ func (o *Operator) Run(ctx context.Context, sk Skill, tr Trigger) (s Session, er
 			if len(out) > limit {
 				out = out[:limit/2] + "\n…\n" + out[len(out)-limit/2:]
 			}
+			g.getan(mcpName, args, out, isErr)
 			switch mcpName {
 			case "laib_escalate":
 				s.Outcome = "escalated"
@@ -532,11 +537,12 @@ func (o *Operator) duties(ctx context.Context, mcp *MCP, g *gate, tr Trigger, fa
 	if tr.Kind != "event" || s.Outcome != "red" || !slices.Contains(g.sk.Granted, "escalate") {
 		return err
 	}
-	if countPrefix(s.Calls, "laib_escalate") == 0 {
-		summary := strings.TrimSpace(fmt.Sprintf("Vorfall %s endete rot: %s. %s", clip(tr.Detail), why, clip(s.Note)))
+	if countPrefix(s.Calls, "laib_escalate") == 0 && g.schon("laib_escalate", nil) == "" {
+		summary := s.Trigger.meldung(why, clip(s.Note))
 		for _, svc := range tr.services() {
 			s.Script = append(s.Script, "laib_escalate "+svc)
-			mcp.Call(ctx, "laib_escalate", map[string]any{"service": svc, "summary": summary})
+			out, isErr, e := mcp.Call(ctx, "laib_escalate", map[string]any{"service": svc, "summary": summary})
+			g.getan("laib_escalate", nil, out, isErr || e != nil)
 		}
 	}
 	return err
@@ -644,6 +650,9 @@ func (o *Operator) prompt(sk Skill, tr Trigger, ctx string) string {
 	var b strings.Builder
 	if tr.Kind == "event" {
 		fmt.Fprintf(&b, "Auslöser: ein Ereignis. Dienst: %s. Detail: %s\n", tr.Service, tr.Detail)
+		if tr.Vorher != "" {
+			b.WriteString("Dieser Fall ist nicht neu: " + tr.Vorher + "\n")
+		}
 		if tr.Done != "" {
 			b.WriteString("Schon getan (Laib, vor dir): " + tr.Done + "\n")
 		}

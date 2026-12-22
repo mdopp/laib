@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // recLLM plays a script like fakeLLM and keeps every request's messages, so
@@ -100,7 +101,8 @@ func TestAnUnchangedLookAsksNoModelAndARepairIsProposedOnce(t *testing.T) {
 // What changed reaches the model; what it already noted only as a count,
 // so the owner's own item (the watchdog) is in one note, not in every one.
 // The open repair is not filed again; a finding that went away is no news
-// alone (#550), and when it comes back it is a new one.
+// alone (#550); back within its case's six hours it is the same one, later
+// it is a new one (fall.go).
 func TestOnlyWhatChangedReachesTheModel(t *testing.T) {
 	disk := `{"severity":"gelb","probe":"disk","detail":"/var hat 12.5% frei"}`
 	replies := map[string]string{"laib_diag": "[" + restoreTest + "," + watchdog + "]"}
@@ -110,7 +112,8 @@ func TestOnlyWhatChangedReachesTheModel(t *testing.T) {
 		{Role: "assistant", ToolCalls: []ToolCall{tcall("2", "laib_note", `{"kind":"watch","text":"gesehen"}`)}},
 		{Role: "assistant", Content: "fertig"},
 	})
-	op := &Operator{Skills: "../skills", MCP: &MCP{URL: mcp.URL, Token: "tok"}, LLM: &LLM{URL: llm.URL, Model: "test"}, Home: t.TempDir(), Typed: true}
+	clock := time.Date(2026, 10, 24, 9, 0, 0, 0, time.Local)
+	op := &Operator{Skills: "../skills", MCP: &MCP{URL: mcp.URL, Token: "tok"}, LLM: &LLM{URL: llm.URL, Model: "test"}, Home: t.TempDir(), Typed: true, Now: func() time.Time { return clock }}
 	sk := skillFor(t, Trigger{Kind: "tick"}, "routineblick")
 	run := func() {
 		t.Helper()
@@ -142,8 +145,16 @@ func TestOnlyWhatChangedReachesTheModel(t *testing.T) {
 	}
 	replies["laib_diag"] = "[" + restoreTest + "," + watchdog + "," + disk + "]"
 	run()
+	if n := countPrefix(*calls, "laib_repair"); n != 1 || len(*asked) != before {
+		t.Fatalf("a finding that comes and goes was filed again: %d", n)
+	}
+	replies["laib_diag"] = "[" + watchdog + "," + disk + "]"
+	clock = clock.Add(7 * time.Hour)
+	run()
+	replies["laib_diag"] = "[" + restoreTest + "," + watchdog + "," + disk + "]"
+	run()
 	if n := countPrefix(*calls, "laib_repair"); n != 2 {
-		t.Fatalf("a finding back after it went away is filed again: %d", n)
+		t.Fatalf("a finding back after six quiet hours is filed again: %d", n)
 	}
 }
 

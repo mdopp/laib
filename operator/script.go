@@ -61,6 +61,9 @@ type gate struct {
 	s     *Session
 	used  map[string]int // calls per tool, the model's and, apart, the script's (#376)
 	noted bool           // the model's note, or the runner's for it
+	op    *Operator
+	mem   *memory // the cases (fall.go)
+	now   func() time.Time
 	// vet asks the script about a model's call of one of its checks: why
 	// it may not run, or ""; end closes the script after the session
 	vet func(tool string, args map[string]any) string
@@ -68,8 +71,8 @@ type gate struct {
 }
 
 func (g *gate) check(tool string, args map[string]any) string {
-	if g.vet == nil {
-		return ""
+	if why := g.schon(tool, args); why != "" || g.vet == nil {
+		return why
 	}
 	return g.vet(tool, args)
 }
@@ -84,6 +87,8 @@ func (g *gate) call(ctx context.Context, tool string, args map[string]any) (stri
 		why = fmt.Sprintf("höchstens %d Mal %s in dieser Sitzung", n, verb)
 	case tool == "laib_note" && g.used["skript laib_note"] > 0:
 		why = "die Notiz dieser Sitzung steht schon"
+	default:
+		why = g.schon(tool, args)
 	}
 	if why != "" {
 		g.s.Refused = append(g.s.Refused, tool+": "+why)
@@ -98,6 +103,7 @@ func (g *gate) call(ctx context.Context, tool string, args map[string]any) (stri
 	if err != nil {
 		out, isErr = err.Error(), true
 	}
+	g.getan(tool, args, out, isErr)
 	if m := proposalID.FindStringSubmatch(out); m != nil && !isErr && slices.Contains([]string{"laib_propose", "laib_repair", "laib_wahl"}, tool) {
 		n, _ := strconv.Atoi(m[1])
 		g.s.Proposed = append(g.s.Proposed, n)

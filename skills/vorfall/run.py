@@ -62,16 +62,6 @@ def still_red(s, svcs):
     return sorted({field(f, "service") for f in fs if field(f, "severity") == "rot" and field(f, "service") in svcs}), fs
 
 
-def said(tr):
-    """What the first aid saw in the log and did, as sentences."""
-    out = ""
-    if tr.get("saw"):
-        out += " Im Log: " + tr["saw"] + "."
-    if tr.get("done"):
-        out += " Schon getan: " + tr["done"] + "."
-    return out
-
-
 def lessons_for(tr, lessons):
     """The owner's lessons for the incident's findings (#861): per finding
     its fix in one line — the condensed lesson's Lösung, or what helped."""
@@ -87,14 +77,14 @@ def lessons_for(tr, lessons):
 
 def offered(s, tr, findings=None):
     """The services the model may restart: the incident's own restarts and every service a current finding
-    offers one for (repair ["restart", svc]); diag read once, when restart is granted at all."""
+    offers one for (repair ["restart", svc]), but for a failed timer job, which a restart does not run; diag read once, when restart is granted at all."""
     granted = s.skill.get("granted") or []
     out = set(field(tr, "restart", []) or [])
     if "restart" in granted and "diag" in granted:
         if findings is None:
             r = s.call("laib_diag")
             findings = r.json() if isinstance(r.json(), list) else []
-        out |= {f["repair"][1] for f in findings if isinstance(f, dict) and isinstance(f.get("repair"), list)
+        out |= {f["repair"][1] for f in findings if isinstance(f, dict) and not f.get("helfer") and isinstance(f.get("repair"), list)
                 and len(f["repair"]) == 2 and f["repair"][0] == "restart"}
     return sorted(out)
 
@@ -137,14 +127,22 @@ def run(s):
     red, findings = still_red(s, svcs) if done and "diag" in granted else (None, None)
     fixed = red == []
     now = laibskill.when(s.now) or datetime.now(timezone.utc)
-    text = f"Vorfall {now:%H:%M}: {field(tr, 'detail')}.{said(tr)}"
+    # for a person first (what is broken, what was tried, what comes next), the evidence last
+    text = f"Vorfall {now:%H:%M}: {field(tr, 'sagt') or field(tr, 'detail') + '.'}"
+    if tr.get("vorher"):
+        text += f" Das ist nicht neu: {tr['vorher']}."
+    if done:
+        text += f" Schon versucht: {tr['done']}."
     taught = lessons_for(tr, s.data.get("lessons"))
     for finding, fix in taught.items():
         text += f" Lehre zu {finding}: {fix or 'liegt vor'}."
     if fixed:
-        text += " Danach ist nichts davon mehr rot."
+        text += " Danach ist nichts davon mehr rot, du musst nichts tun."
     else:
-        text += f" Weiter: das Modell sieht nach; ist es um {now + WAIT:%H:%M} noch rot, eskaliere ich."
+        text += f" Als Nächstes sucht der Operator die Ursache, du musst gerade nichts tun; findet er bis {now + WAIT:%H:%M} keine Hilfe, gibt er den Fall einmal weiter."
+    if field(tr, "sagt"):
+        text += f" Befund: {field(tr, 'detail')}."
+    text += f" Im Log: {tr['saw']}." if saw else ""
     s.call("laib_note", kind="incident", text=text)
     if fixed:
         return laibskill.done(outcome="green", note=text, trigger=tr, lessons=list(taught))

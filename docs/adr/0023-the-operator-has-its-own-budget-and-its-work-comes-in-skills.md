@@ -924,3 +924,33 @@ Weighed against before (#246): the owner reads one card a week instead of
 up to three a day; a real error waits up to a week for its wish, but the
 daily `watch` note and the morning report still carry it the next morning.
 
+## Amendment 2026-12-22 — one case per cause, with a memory (#1641)
+
+Measured on the box's journal of 30 days: 173 of 184 escalations and 114 of
+128 restarts came within a day of the last one for the same service. Two
+shapes made most of them: a red that comes and goes (forgotten when it went,
+so each return was a new incident with its restart), and a red the kernel
+posts every ten minutes (converge's spent budget; that path had no memory).
+#1585 ended the restarts no finding offers; it did not touch either shape.
+
+- **A cause has a case** (`operator/fall.go`, kept in `findings.json`): the
+  key is severity, probe, service and what is broken, without counts, log
+  quotes or a health error's wording. It holds since when, when it was last
+  said, what was restarted, when it was handed over, what came of its card.
+- **Nothing is repeated while nothing changed.** A red is worked again when a
+  part of it is new, an apply went in, it was gone for six hours, or a day
+  passed. A restart that did not last is not made again for that cause, by
+  the first aid, the model or a card; a hand-over is made once.
+- **What clears itself is given its time**: a failed timer job 75 minutes
+  (its next run), a drift 30 (the apply or converge at work). `laib restart`
+  never runs a oneshot, so a failed one gets no restart card at all.
+- **What opens no incident any more**: a card that could not be applied, an
+  action the budget refused in any wording, the count of reds at a boot (the
+  look reads them one by one).
+- The rules sit in the runner, not in the prompt; the model is told what its
+  case already holds. No new right, verb or ceiling.
+
+Weighed against before (#246): the webhook's ten-minute debounce and the
+look's per-finding map go, one memory takes their place. What gets worse: a
+red that heals and returns the same within six hours is silent after its
+first two reports, until the next day; status and the morning report show it.

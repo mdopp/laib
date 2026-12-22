@@ -240,7 +240,11 @@ budget kernel 26324 cmd internal
 # script for either word, so neither the image nor the kernel waits for the other (3,409)
 # operator 3,431: ADR 0039, durchgang on durchgang-rot (same yes): the journal event's reason carries the event a
 # red Durchgang raises, the trigger lists it, a Pflicht runs only on the events it names; 3,430 with it
-budget operator 3431 operator
+# operator 3,678: one case per cause (operator/fall.go; owner 2026-12-22, „denk daran, den Operator klüger und
+# effektiver zu machen“, decisions delegated): what was said and tried per cause, so a red that stays or comes and
+# goes is worked once, the same restart never twice, a failed timer job gets its next run; it replaces the look's
+# Repaired map and the webhook's ten-minute debounce; 3,430 before, 3,677 with it, the cap one above
+budget operator 3678 operator
 # the skills' scripts (#839): the deterministic steps that left the Operator's Go, Python run by
 # its runner, their own line so they are counted and not hidden in the Operator's; laibskill.py,
 # their one door, with them. The owner, 2026-10-27, #839: no more than 50 skills, each of a

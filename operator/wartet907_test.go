@@ -74,8 +74,11 @@ func TestAHandsExecOrARefusalOpensNoIncident(t *testing.T) {
 		{"restart", "claude", "red", "Budget erschöpft (8/h). Ein Mensch muss ran: restart", false},
 		{"write", "pi", "red", "open /x: permission denied", false},
 		{"exec", "claude", "info", "", false},
-		{"restart", "ops", "red", "health rot", false}, // our own
-		{"escalate", "claude", "red", "scan …", false}, // the next hand's, not ours
+		{"restart", "ops", "red", "health rot", false},                                                                                                        // our own
+		{"escalate", "claude", "red", "scan …", false},                                                                                                        // the next hand's, not ours
+		{"repair", "human:mdopp", "red", "#1015: laib restart homes fehlgeschlagen: Budget für homes erschöpft (20 Eingriffe in der letzten Stunde).", false}, // #1641
+		{"approve", "human:mdopp", "red", "Vorschlag #878 ist veraltet", false},
+		{"ready", "laib", "red", "boot: 0 rot, 5 Dateien Drift", false},
 		{"restart", "human:mdopp", "red", "health 502 Bad Gateway", true},
 		{"apply", "human:mdopp", "red", "paperless: health 502", true},
 		{"backup", "laib", "red", "restic: repository locked", true},

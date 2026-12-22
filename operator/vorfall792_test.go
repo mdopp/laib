@@ -46,7 +46,7 @@ func TestARedFindingInALookBecomesAnIncidentTheOperatorWorks(t *testing.T) {
 			t.Fatalf("the incident did not %s: %s", want, all)
 		}
 	}
-	if !strings.Contains(all, "laib_note") || !strings.Contains(all, "neu gestartet") || !strings.Contains(all, "exit status 125") || !strings.Contains(all, "eskaliere ich") {
+	if !strings.Contains(all, "laib_note") || !strings.Contains(all, "neu gestartet") || !strings.Contains(all, "exit status 125") || !strings.Contains(all, "gibt er den Fall einmal weiter") {
 		t.Fatalf("no German note says what it saw and did: %s", all)
 	}
 	if *asked == 0 || len(ss) < 2 || ss[len(ss)-1].Skill != "vorfall" || ss[len(ss)-1].Outcome == "skipped" {
@@ -97,7 +97,7 @@ func TestAnIncidentThatCannotReachTheModelIsEscalatedInBoundedTime(t *testing.T)
 	}
 	// the incident's note once; the look left the model to the incident and
 	// did not wait for the card itself (#859)
-	if n := countPrefix(*calls, "laib_note"); n != 1 || strings.Count(all, "eskaliere ich") != 1 || strings.Contains(strings.Join(*calls, "\n"), "routineblick wartet") {
+	if n := countPrefix(*calls, "laib_note"); n != 1 || strings.Count(all, "gibt er den Fall einmal weiter") != 1 || strings.Contains(strings.Join(*calls, "\n"), "routineblick wartet") {
 		t.Fatalf("the waiting incident's note is not there once: %d", n)
 	}
 }
