@@ -110,6 +110,19 @@ rest_command:
     timeout: 60
 """)
 
+# 2b. what people say and write stays out of the log (ADR 0032, 2026-12-22): these lines of Home Assistant's quote
+# a message to a person, a spoken answer or command, a timer's name. A filter drops its line whole, by the exact
+# logger (tried with 2026.12.3; rest_command under its module's name too, should it log there one day)
+write("packages/laib_protokoll.yaml", """# rendered by laib pre-start (templates/home-assistant); do not edit by hand
+logger:
+  filters:
+    homeassistant.components.rest_command: ["Payload: "]
+    homeassistant.components.rest_command.services: ["Payload: "]
+    homeassistant.components.tts: ["^Error getting audio for "]
+    homeassistant.components.conversation.util: ["^Last content in chat log "]
+    homeassistant.components.intent.timers: ["^Delayed command failed", "^Timer not found"]
+""")
+
 # 3. configuration.yaml
 Y = os.path.join(C, "configuration.yaml")
 if not os.path.exists(Y):
