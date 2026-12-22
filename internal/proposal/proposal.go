@@ -227,6 +227,24 @@ func git(ctx context.Context, repo string, args ...string) (string, error) {
 	return out, nil
 }
 
+// Checkout is repo at ref in a folder of its own (a worktree, --detach or
+// -b <branch>); drop removes it, also when ctx has ended.
+func Checkout(ctx context.Context, repo, ref string, how ...string) (dir string, drop func(), err error) {
+	if dir, err = os.MkdirTemp("", "laib-checkout-*"); err != nil {
+		return "", func() {}, err
+	}
+	drop = func() {
+		ctx := context.WithoutCancel(ctx)
+		git(ctx, repo, "worktree", "remove", "--force", dir)
+		os.RemoveAll(dir)
+		git(ctx, repo, "worktree", "prune")
+	}
+	if _, err = git(ctx, repo, slices.Concat([]string{"worktree", "add", "-q"}, how, []string{dir, ref})...); err != nil {
+		drop()
+	}
+	return dir, drop, err
+}
+
 // EnsureRepo makes sure the state dir is a Git repo with a main branch and
 // at least one commit, so branches have something to start from.
 func EnsureRepo(ctx context.Context, repo string) error {
@@ -351,17 +369,12 @@ func Create(ctx context.Context, repo, inbox, actor, reason string, judge Judge)
 	}
 	var verdict Verdict
 	if judge != nil {
-		head, err := os.MkdirTemp("", "laib-head")
+		head, drop, err := Checkout(ctx, repo, "HEAD", "--detach")
 		if err != nil {
 			return nil, err
 		}
-		defer os.RemoveAll(head)
-		if _, err := git(ctx, repo, "worktree", "add", "-q", "--detach", head, "HEAD"); err != nil {
-			return nil, err
-		}
 		verdict, err = judge(head, repo)
-		git(ctx, repo, "worktree", "remove", "--force", head)
-		git(ctx, repo, "worktree", "prune")
+		drop()
 		if err != nil {
 			return nil, err
 		}
@@ -440,19 +453,11 @@ func ApproveChecked(ctx context.Context, repo, inbox string, p *Proposal, by str
 	if err := CommitDirty(ctx, repo, by); err != nil {
 		return err
 	}
-	wt, err := os.MkdirTemp("", "laib-approve-*")
+	wt, drop, err := Checkout(ctx, repo, "main", "--detach")
 	if err != nil {
 		return err
 	}
-	os.Remove(wt)
-	defer func() {
-		git(ctx, repo, "worktree", "remove", "--force", wt)
-		os.RemoveAll(wt)
-		git(ctx, repo, "worktree", "prune")
-	}()
-	if _, err := git(ctx, repo, "worktree", "add", "-q", "--detach", wt, "main"); err != nil {
-		return err
-	}
+	defer drop()
 	stale := func(reason string) error {
 		p.Status, p.StaleReason, p.Decided, p.DecidedBy = "stale", reason, time.Now().UTC(), by
 		Save(inbox, p)

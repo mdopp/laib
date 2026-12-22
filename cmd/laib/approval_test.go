@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,11 +22,26 @@ import (
 
 	"github.com/mdopp/laib/internal/boxfs"
 	"github.com/mdopp/laib/internal/journal"
+	"github.com/mdopp/laib/internal/pages"
 	"github.com/mdopp/laib/internal/proposal"
 	"github.com/mdopp/laib/internal/state"
 	"github.com/mdopp/laib/internal/sysd"
 	"github.com/mdopp/laib/internal/token"
 )
+
+// tapsDone waits for the taps on the box's pages that still work, detached
+// from their request (pages.decide): one that outlived its test ran into the
+// next one's fakes, or into a folder already gone.
+func tapsDone() {
+	buf := make([]byte, 1<<20)
+	for range 1000 {
+		if !strings.Contains(string(buf[:runtime.Stack(buf, true)]), "internal/pages.decide(") {
+			pages.DecisionState(0) // through the lock a tap ends with: what it did came before what follows
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
 
 // testBox is a box made by `laib init` — with the policy every real box gets,
 // not a fixture's — and one small service a human committed. The host is
@@ -42,6 +58,7 @@ func testBox(t *testing.T) (env *cliEnv, dataDir string) {
 	}}
 	real, realVersion := sysd.Run, inbox.ImageVersion
 	t.Cleanup(func() { sysd.Run, inbox.ImageVersion = real, realVersion })
+	t.Cleanup(tapsDone)                                    // before the line above and the box's folder go
 	inbox.ImageVersion = func(string) string { return "" } // no registry in a test (#959)
 	sysd.Run = func(ctx context.Context, name string, args ...string) (string, error) {
 		switch {

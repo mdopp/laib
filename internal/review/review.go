@@ -30,28 +30,9 @@ import (
 	"github.com/mdopp/laib/skills"
 )
 
-// Result is what a change does that the autonomy dial alone may not decide.
+// Result is the verdict on a change, and what the reading of it needs.
 type Result struct {
-	Human   []string // why only a human may allow the change, in plain German; empty = the dial decides
-	Mints   []string // hands a newly declared secret mints a Laib token for
-	Added   []string // services the change adds
-	Removed []string // services the change takes off the box
-	Facts   []string // plain facts for the decision card (#58): where a new service is reachable …
-	// Ask and Snapshot (#528): a change to a service with data a new image
-	// or setting may migrate — a person decides, not the dial (a warning),
-	// and laib snapshots these services before the approved change applies.
-	Ask      []string
-	Snapshot []string
-	// Changes: what the change does to the hands, the rules and the
-	// services' values, before → after — the card's words (#616)
-	Changes []proposal.Change
-	// Lines: the single lines Human tells grouped by file (#661), for the
-	// card's technical details
-	Lines []string
-	// Settings: values changed that the template does not leave free; a
-	// person's call unless they came with a template update
-	Settings []string
-
+	proposal.Verdict
 	domain   string      // the box's domain, for the facts
 	unjudged [][2]string // file, line: a line of a unit or script Laib cannot judge
 }

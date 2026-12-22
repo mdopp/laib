@@ -50,17 +50,20 @@ type Grant struct {
 
 // Verdict is what the judge says about a change (internal/review).
 type Verdict struct {
-	Human   []string // reasons only a human may allow it; empty = the dial decides
-	Mints   []string // hands the change mints Laib tokens for
+	Human   []string // why only a human may allow it, in plain German; empty = the dial decides
+	Mints   []string // hands a newly declared secret mints a Laib token for
 	Added   []string // services the change adds
 	Removed []string // services the change takes off the box
-	Facts   []string // plain facts for the decision card (#58)
-	Ask     []string // a person decides, not the dial (#528): a warning
-	Snap    []string // services snapshotted before the approved change applies (#528)
-	// Changes: what the change does, before → after, for the card (#616)
-	Changes []Change
-	Lines   []string // the single lines Human tells grouped by file (#661)
-	// Settings: values changed that a person decides, but for a template update's own
+	Facts   []string // plain facts for the decision card (#58): where a new service is reachable …
+	// Ask and Snapshot (#528): a change to a service with data a new image
+	// or setting may migrate — a person decides, not the dial (a warning),
+	// and laib snapshots these services before the approved change applies.
+	Ask      []string
+	Snapshot []string
+	Changes  []Change // what the change does to hands, rules and values, before → after, for the card (#616)
+	Lines    []string // the single lines Human tells grouped by file (#661)
+	// Settings: values changed that the template does not leave free; a
+	// person's call unless they came with a template update
 	Settings []string
 }
 
@@ -122,17 +125,12 @@ func CreateFromEdit(ctx context.Context, repo, inbox, actor, reason string, e Ed
 		return nil, err
 	}
 	branch := fmt.Sprintf("proposal/%d", id)
-	wt, err := os.MkdirTemp("", "laib-proposal")
+	wt, drop, err := Checkout(ctx, repo, "main", "-b", branch)
 	if err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(wt)
-	defer git(ctx, repo, "worktree", "prune")
-	if _, err := git(ctx, repo, "worktree", "add", "-q", "-b", branch, wt, "main"); err != nil {
-		return nil, err
-	}
 	fail := func(err error) (*Proposal, error) {
-		git(ctx, repo, "worktree", "remove", "--force", wt)
+		drop()
 		git(ctx, repo, "branch", "-q", "-D", branch)
 		return nil, err
 	}
@@ -171,7 +169,7 @@ func CreateFromEdit(ctx context.Context, repo, inbox, actor, reason string, e Ed
 	if err := Save(inbox, p); err != nil {
 		return fail(err) // no inbox entry, no branch (#1308)
 	}
-	git(ctx, repo, "worktree", "remove", "--force", wt) // after the entry: a branch still checked out is no orphan
+	drop() // after the entry: a branch still checked out is no orphan
 	return p, nil
 }
 
@@ -238,7 +236,7 @@ func prepare(ctx context.Context, repo, wt string, e Edit, judge Judge) (*Propos
 		return nil, errors.New("nothing to propose: the edit changes nothing")
 	}
 	p := judged(e.Class(), verdict, status)
-	p.News, p.Snapshot = news, verdict.Snap
+	p.News, p.Snapshot = news, verdict.Snapshot
 	p.Warnings = slices.Concat(ownWarnings(repo, proposed.Warnings, append(servicesOf(p), p.Adds...)), updateWarnings, verdict.Ask)
 	return p, nil
 }
@@ -574,9 +572,7 @@ const NewsFile = "news"
 func newsSince(was, now []byte) []string {
 	have := strings.Split(string(was), "\n")
 	for i := range have {
-		// a line from before ADR 0030 named the persona: the same line now, never news again.
-		// Legacy name (ADR 0021 §8), ends once every builtin template was updated on the box after 0030.
-		have[i] = strings.ReplaceAll(strings.TrimSpace(have[i]), "${PERSONA_DISPLAY}", "${ASSISTANT}")
+		have[i] = strings.TrimSpace(have[i])
 	}
 	var out []string
 	for _, l := range strings.Split(string(now), "\n") {

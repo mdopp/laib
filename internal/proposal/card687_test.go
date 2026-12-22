@@ -91,7 +91,7 @@ func TestATemplateUpdateReadsOnlyTheNewNews(t *testing.T) {
 	os.WriteFile(filepath.Join(dst, "laib.yml"), []byte(contract), 0o644)
 	os.WriteFile(filepath.Join(dst, "echo.container"), []byte("[Container]\nImage=docker.io/echo:1\n"), 0o644)
 	os.WriteFile(filepath.Join(dst, "values.yml"), []byte("{}\n"), 0o644)
-	os.WriteFile(filepath.Join(dst, "news"), []byte("# what each change brings\nEcho antwortet schneller\n${PERSONA_DISPLAY} kennt Echo\n"), 0o644)
+	os.WriteFile(filepath.Join(dst, "news"), []byte("# what each change brings\nEcho antwortet schneller\n${ASSISTANT} kennt Echo\n"), 0o644)
 	git(ctx, repo, "add", "-A")
 	git(ctx, repo, "commit", "-q", "-m", "echo, installed")
 	tpl := fstest.MapFS{
@@ -104,7 +104,7 @@ func TestATemplateUpdateReadsOnlyTheNewNews(t *testing.T) {
 		t.Fatal(err)
 	}
 	if want := []string{"Homes hört Echo zu", "Echo spricht leiser"}; !slices.Equal(p.News, want) {
-		t.Errorf("news %q, want only what the box does not have (a line from before ADR 0030 under its new name too), %q", p.News, want)
+		t.Errorf("news %q, want only what the box does not have, %q", p.News, want)
 	}
 	if !slices.Contains(p.Files, "services/echo/news") {
 		t.Errorf("the box keeps the template's news, so the next update reads only its own: %v", p.Files)

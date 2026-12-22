@@ -270,7 +270,7 @@ func JudgeFor(st *state.State, actor string) proposal.Judge {
 				return proposal.Verdict{}, err
 			}
 		}
-		return proposal.Verdict{Human: r.Human, Mints: r.Mints, Added: r.Added, Removed: r.Removed, Facts: r.Facts, Ask: r.Ask, Snap: r.Snapshot, Changes: r.Changes, Lines: r.Lines, Settings: r.Settings}, nil
+		return r.Verdict, nil
 	}
 }
 

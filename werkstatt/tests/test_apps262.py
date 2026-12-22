@@ -119,7 +119,10 @@ class Scaffold(unittest.TestCase):
         self.assertIn("cosign sign", sign["run"])
         self.assertIn("steps.build.outputs.digest", sign["run"])
         self.assertEqual(sign["if"], "github.event_name == 'push'")
-        self.assertEqual(wf["permissions"]["id-token"], "write")
+        # the image job alone may publish and sign: nothing a test installs can
+        self.assertEqual(wf["permissions"], {"contents": "read"})
+        self.assertEqual(image["permissions"], {"contents": "read", "packages": "write", "id-token": "write"})
+        self.assertEqual([n for n, j in wf["jobs"].items() if "permissions" in j], ["image"])
         self.assertIn("templates", wf["jobs"])
 
     def test_a_new_repo_pins_its_actions_and_base_images(self):
