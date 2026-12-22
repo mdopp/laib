@@ -537,7 +537,7 @@ def git_out(repo: Path, *args: str) -> str:
 SPIELTEST = "spieltest.json"   # a page's own play test, beside its index.html (laib#1577)
 
 
-def spieltest_lesen(path: Path) -> dict | None:
+def spieltest_unterwegs(path: Path) -> dict | None:
     """a play test's steps, or None when there is none; ValueError when it is not one"""
     if not path.is_file():
         return None
@@ -683,7 +683,7 @@ def cmd_spieltest(a) -> int:
     if not (folder / html).is_file():
         return die(f"{folder / html}: no page to play", UNMEASURED)
     try:
-        spiel = spieltest_lesen(folder / SPIELTEST)
+        spiel = spieltest_unterwegs(folder / SPIELTEST)
     except ValueError as e:
         return die(str(e), FAILED)
     if spiel is None:
@@ -759,7 +759,7 @@ def cmd_ship(a) -> int:
         said = "Ein Programm mit Server: die Vorschau gibt es erst nach der Installation, zu Hause"
         if site:
             try:
-                spiel = spieltest_lesen(folder / SPIELTEST)   # „the page loads“ is not „the game plays“ (laib#1577)
+                spiel = spieltest_unterwegs(folder / SPIELTEST)   # „the page loads“ is not „the game plays“ (laib#1577)
             except ValueError as e:
                 return die(f"{e}: no pull request, no card", FAILED)
             code, lines, said = preview(folder, a.out or f"vorschau-{name}.png", spiel=spiel)
@@ -977,7 +977,7 @@ def cmd_look(a) -> int:
                        "(laib propose --set services/auth/values.yml:PRUEFER=an); not looked at", UNMEASURED)
         env = {"LAIB_APP_LOGIN_PASSWORT": pw}
     try:
-        spiel = spieltest_lesen(Path(a.spieltest)) if a.spieltest else None
+        spiel = spieltest_unterwegs(Path(a.spieltest)) if a.spieltest else None
     except ValueError as e:
         return die(str(e), FAILED)
     if a.spieltest and spiel is None:

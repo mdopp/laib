@@ -682,8 +682,9 @@ no person's data.
   WLAN oder 2nd Factor geschaltet werden dürfen.“): Homes takes the address
   Caddy writes into `X-Forwarded-For`, in the ranges of Caddy's LAN rule;
   a signed-in person's page switches from outside, where Authelia asked for
-  the second factor. The app's Sprechen is refused there too, as the Bote
-  switches when asked. Every person-scoped
+  the second factor. The app's Sprechen asks `bote-unterwegs` there
+  (`HOMES_BOTE_UNTERWEGS_KEY`), a Hermes without a tool that acts on Home
+  Assistant, under the same login; without it Sprechen is refused from outside. Every person-scoped
   `/napi/` route takes the person from the token, never from the request
   (internal/napi/kontakte.go, sicherung.go, standort.go,
   korrekturen.go). A phone correction can also come from the person's own
@@ -869,6 +870,12 @@ No `private:` (templates/bote/laib.yml).
   read-only (pre-start makes it; never the folder, its conversations or
   keys) and keeps `gesehen: {login: day}` in its status file, `""` for a
   person welcomed before 2026-12-11. No number, no message, no channel.
+- **bote-unterwegs (homes ADR 0009):** a second Hermes for the app's Sprechen
+  away from home. It holds `BOTE_HA_TOKEN` and `HOMES_HAUSHALT_TOKEN` as the
+  Bote does: it reads the same with them, for the login Homes names, and
+  adds list entries, reminders, notes and appointments, as the Bote does;
+  of Home Assistant it only reads the state. Its conversations are in `bote/unterwegs` (not backed up),
+  its key `BOTE_UNTERWEGS_KEY` is generated on add and lent to Homes only.
 - **Keys it holds:** `BOTE_BRETT_KEY`, the bearer of its door to the
   Auftragsbrett (bote-brett, port 8647 beyond loopback, not on the LAN;
   ADR 0038 §4), generated on add and lent to Homes only: nine of Hermes'

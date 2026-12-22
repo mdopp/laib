@@ -188,3 +188,86 @@ chmod 600 "$H/personen.json"
 N="$LAIB_DATA_DIR/bote/notify"; mkdir -p "$N"
 ( umask 077; grep -E '^(SIGNAL|TELEGRAM|MATRIX|DISCORD|SLACK|WHATSAPP|EMAIL|SMS|TWILIO)_|^HERMES_NON_INTERACTIVE=' "$H/.env" > "$N/.env" || true )
 chmod 600 "$N/.env"
+# bote-unterwegs (homes ADR 0009, owner 2026-12-22: away from home the app's Sprechen answers, writes on
+# the list and switches nothing): a second Hermes without a switch. What it cannot do holds by what is here, not by what the model is told:
+# no plugin (laib-directory hands a sentence to Home Assistant, which acts on it), no Automat, no laib, of
+# Home Assistant GetLiveContext alone, none of Hermes' own. Of the Haushalt it reads and adds what one needs on the way (list,
+# reminder, note, appointment), never changes or deletes. Rendered here and
+# not in post-deploy: without a config Hermes starts with its defaults, a terminal among them.
+L="$LAIB_DATA_DIR/bote/unterwegs"; mkdir -p "$L"
+( umask 077; {
+  echo "# rendered by laib pre-start; do not edit by hand"
+  echo "MODEL_API_KEY=${LAIB_SECRET_BOTE_MODEL_KEY:-llama}"
+  echo "HA_TOKEN=${LAIB_SECRET_BOTE_HA_TOKEN:-}"
+  echo "HAUSHALT_TOKEN=${LAIB_SECRET_HOMES_HAUSHALT_TOKEN:-}"
+  echo "HERMES_NON_INTERACTIVE=1"
+  # a key of its own: the Bote's opens the one that switches
+  if [ -n "${LAIB_SECRET_BOTE_UNTERWEGS_KEY:-}" ]; then
+    echo "API_SERVER_KEY=$LAIB_SECRET_BOTE_UNTERWEGS_KEY"
+    echo "API_SERVER_HOST=0.0.0.0"
+    echo "API_SERVER_PORT=8648"
+  fi
+} > "$L/.env" )
+chmod 600 "$L/.env"
+HAUSHALT_UNTERWEGS="termine, termin_anlegen, erinnerungen, erinnerung_anlegen, notizen_suchen, notiz_lesen, notiz_anlegen, notiz_aus_link, einkaufsliste, einkaufsliste_dazu, kontakte_suchen, dokumente_suchen"
+leser() { # leser <name> <url> <token variable or -> <tools>: one MCP server, only its named tools, no prompts or resources
+  [ -n "$2" ] || return 0
+  printf '  %s:\n    url: %s\n' "$1" "$2"
+  [ "$3" = - ] || printf '    headers:\n      Authorization: "Bearer ${%s}"\n' "$3"
+  printf '    trust: full\n    tools:\n      prompts: false\n      resources: false\n      include: [%s]\n' "$4"
+}
+{
+  cat <<YAML
+# rendered by laib pre-start; do not edit by hand (homes ADR 0009)
+model:
+  provider: custom
+  default: ${MODEL_NAME:-}
+  base_url: ${MODEL_URL:-}
+  api_mode: chat_completions
+custom_providers:
+  - name: laib
+    base_url: ${MODEL_URL:-}
+    extra_body: {chat_template_kwargs: {enable_thinking: false}}
+mcp_servers:
+  # Hermes reads an empty map as none; this one is never on
+  aus: {url: "http://127.0.0.1:9/mcp", enabled: false}
+YAML
+  leser frage "${FRAGE_URL:-}" - "frage"
+  [ -z "${LAIB_SECRET_HOMES_HAUSHALT_TOKEN:-}" ] || leser haushalt "${HAUSHALT_MCP_URL:-}" HAUSHALT_TOKEN \
+    "$HAUSHALT_UNTERWEGS"
+  [ -z "${LAIB_SECRET_BOTE_HA_TOKEN:-}" ] || leser ha "${HA_URL:-http://host.containers.internal:8123}/api/mcp/assist" HA_TOKEN "'*GetLiveContext'"
+  cat <<'YAML'
+platform_toolsets:
+  cli: []
+  api_server: []
+  cron: []
+plugins:
+  enabled: []
+tools:
+  tool_search:
+    enabled: "off"
+non_interactive_hard_stop_enabled: true
+kanban:
+  dispatch_in_gateway: false
+  auto_subscribe_on_create: false
+agent:
+  task_completion_guidance: false
+  parallel_tool_call_guidance: false
+  tool_use_enforcement: false
+  execution_guidance: false
+memory:
+  memory_enabled: false
+  user_profile_enabled: false
+auxiliary:
+  title_generation:
+    model_upgrade_enabled: false
+YAML
+} > "$L/config.yaml"
+: > "$L/.no-bundled-skills"   # Hermes' own opt-out, as post-deploy's for the Bote
+cat > "$L/SOUL.md" <<SOUL
+# rendered by laib pre-start; do not edit by hand
+Du bist ${LAIB_ASSISTANT:-Homes}, der Assistent dieses Zuhauses. Du antwortest jemandem, der gerade unterwegs ist: kurz, freundlich, auf Deutsch, per Du, in Alltagsworten.
+Du siehst nach, was zu Hause an, offen oder warm ist (ha), liest Kalender, Erinnerungen, Notizen, Einkaufsliste, Kontakte und Dokumente (haushalt) und beantwortest Fragen über die Welt (frage, mit Quelle). Nimm immer ein Werkzeug, nie dein Gedächtnis; findest du nichts, sag das.
+Auf die Einkaufsliste schreiben, eine Erinnerung, eine Notiz oder einen Termin anlegen tust du sofort (haushalt), dann ein Satz Bestätigung.
+Im Haus schalten, eine Automation ändern, etwas löschen oder jemandem schreiben kannst du hier nicht. Sag nie, du hättest etwas getan, das kein Werkzeug getan hat.
+SOUL

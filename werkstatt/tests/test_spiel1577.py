@@ -116,12 +116,12 @@ class Spieltest(unittest.TestCase):
         d = self.folder()
         red = {**CLEAN, "punkte": [{"satz": "x", "ok": False, "grund": "nicht erfüllt"}]}
         with mock.patch.object(la, "browser", return_value=red) as b:
-            code, lines, said = la.preview(d, str(d / "v.png"), spiel=la.spieltest_lesen(d / "spieltest.json"))
+            code, lines, said = la.preview(d, str(d / "v.png"), spiel=la.spieltest_unterwegs(d / "spieltest.json"))
         self.assertEqual(code, la.FAILED)
         self.assertEqual(b.call_args.args[1]["spieltest"], SPIEL)
         src = APP.read_text()
         i = src.index("def cmd_ship")
-        self.assertIn("spieltest_lesen(folder / SPIELTEST)", src[i:], "ship's preview reads the page's play test")
+        self.assertIn("spieltest_unterwegs(folder / SPIELTEST)", src[i:], "ship's preview reads the page's play test")
         self.assertLess(src.index("preview(folder", i), src.index("gh", src.index("preview(folder", i)),
                         "the preview comes before any pull request")
 

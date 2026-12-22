@@ -378,6 +378,27 @@ list as every platform) plus the MCP servers. Hermes logs a warning at
 start that the API server is network-accessible. That is expected here:
 the port is off the LAN and needs the key.
 
+### Away from home: `bote-unterwegs`, a Hermes without a switch (homes ADR 0009)
+
+Away from home a phone's token switches nothing in the house, and the Bote
+switches when asked to. So the app's Sprechen asks a second Hermes there,
+`bote-unterwegs` in the same pod: the stock image with a home of its own
+(`bote/unterwegs`, rendered whole by `pre-start`), its API server on 8648 with a key
+of its own (`BOTE_UNTERWEGS_KEY`, lent to Homes as `HOMES_BOTE_UNTERWEGS_KEY`; the Bote's
+key opens nothing there). It holds because of what it does not have, whatever
+the model says: no channel, no plugin (laib-directory hands a sentence to
+Home Assistant, which acts on it), no Automat, no laib, none of Hermes' own
+tools; of Home Assistant `GetLiveContext` alone, and Frage. Of the Haushalt it
+has what the Bote has: it reads, and adds to the list, a reminder, a note or an
+appointment (the owner's rule is about devices). `tests/test_unterwegs.py` runs
+both Hermes against a model that calls every switch: the Bote switches,
+through `bote-unterwegs` the milk arrives on the list and the lamp hears nothing. The config is `pre-start`'s, not `post-deploy`'s: without one
+Hermes would start with its defaults, a terminal among them.
+
+It costs a second Hermes process, 0.2 GB idle and little more after ten turns
+(measured in the pinned image; the test fails above 400 MB idle); it shares the household's model, so a
+question from away waits its turn like any other.
+
 ## A Box-Aufgabe with the Bote (#878)
 
 A Box-Aufgabe whose `weg` is `gespraech` (docs/INTERFACE.md, "Box-Aufgaben
