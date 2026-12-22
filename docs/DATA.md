@@ -375,6 +375,11 @@ writes `KALENDER_ABOS`.
   scope `.` (the whole tree) for a new one. `file-share-check.py`
   reports an account whose rule did not hold (`filebrowser.ordner`,
   no name).
+- **Who still comes the old way:** `samba-seen.sh` notes at each connection
+  the LAN address of a device that uses the shared account, or speaks SMB2
+  only and cannot encrypt: one empty file per address under
+  `samba-accounts/seen`, its date the last connection. No person, no file
+  name. The admins read address and day in the status.
 - **Shares out:** none since 2026-12-22. A File Browser share link opens
   at home only, behind the login like the rest of `files`: its upstream is
   archived with open advisories.
