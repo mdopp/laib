@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.96.0](https://github.com/mdopp/laib/compare/v2.95.0...v2.96.0) (2026-12-22)
+
+
+### Features
+
+* **template:** file-share without File Browser; „files“ is gone ([#1686](https://github.com/mdopp/laib/issues/1686)) ([f263d12](https://github.com/mdopp/laib/commit/f263d12bcd54115ad9ce619df99aaa89dff5a5af))
+
 ## [2.95.0](https://github.com/mdopp/laib/compare/v2.94.0...v2.95.0) (2026-12-22)
 
 
