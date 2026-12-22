@@ -94,7 +94,7 @@ func TestHomesGuestPathInCaddyItself(t *testing.T) {
 		t.Skip("LAIB_CADDY names no caddy binary")
 	}
 	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintf(w, "app %s proxy=%q user=%q xff=%q", r.URL.Path, r.Header.Get("X-Homes-Proxy"), r.Header.Get("Remote-User"), r.Header.Get("X-Forwarded-For"))
+		fmt.Fprintf(w, "app %s proxy=%q user=%q xff=%q", r.URL.Path, r.Header.Get("X-Homes-Proxy"), r.Header.Get("Remote-User"), r.Header.Values("X-Forwarded-For"))
 	}))
 	defer app.Close()
 	site, _ := homesWWW(t)
@@ -124,13 +124,11 @@ func TestHomesGuestPathInCaddyItself(t *testing.T) {
 		}
 		return addr
 	}
-	get := func(addr, path string, hdr ...string) string {
+	getMit := func(addr, path string, hdr http.Header) string {
 		req, _ := http.NewRequest("GET", "http://"+addr+"/", nil)
 		req.URL.Opaque = path
 		req.Host = "www.x.home"
-		for i := 0; i+1 < len(hdr); i += 2 {
-			req.Header.Set(hdr[i], hdr[i+1])
-		}
+		req.Header = hdr
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
@@ -139,11 +137,18 @@ func TestHomesGuestPathInCaddyItself(t *testing.T) {
 		body, _ := io.ReadAll(resp.Body)
 		return fmt.Sprintf("%d %s", resp.StatusCode, body)
 	}
+	get := func(addr, path string, hdr ...string) string {
+		h := http.Header{}
+		for i := 0; i+1 < len(hdr); i += 2 {
+			h.Set(hdr[i], hdr[i+1])
+		}
+		return getMit(addr, path, h)
+	}
 	home := run("127.0.0.0/8") // the test's 127.0.0.1 at home
 	// Caddy sends no secret of its own here and drops the client's Remote-User and X-Forwarded-For; a
 	// client's own X-Homes-Proxy passes as on /napi/ (Homes reads neither header on these paths)
 	got := get(home, "/gast/abc", "Remote-User", "anna", "X-Forwarded-For", "203.0.113.9")
-	if got != `200 app /gast/abc proxy="" user="" xff="127.0.0.1"` {
+	if got != `200 app /gast/abc proxy="" user="" xff=["127.0.0.1"]` {
 		t.Errorf("at home: %s", got)
 	}
 	for _, p := range []string{"/box", "/gast", "/gast/../box", "/gast/%2e%2e/box"} {
@@ -157,7 +162,11 @@ func TestHomesGuestPathInCaddyItself(t *testing.T) {
 			t.Errorf("outside %s: %s", p, got)
 		}
 	}
-	if got := get(away, "/napi/kann"); !strings.HasPrefix(got, "200 app /napi/kann") {
-		t.Errorf("outside /napi/: %s", got)
+	// the app's requests: Homes switches the house for a device only from home, by the one X-Forwarded-For Caddy
+	// writes (homes ADR 0009); whatever a client writes there itself is gone
+	for _, forged := range [][]string{{"192.168.178.20"}, {"192.168.178.20, 10.0.0.1"}, {"10.0.0.1", "192.168.178.20"}} {
+		if got := getMit(away, "/napi/kann", http.Header{"X-Forwarded-For": forged, "Forwarded": {"for=192.168.178.20"}, "X-Real-Ip": {"192.168.178.20"}}); got != `200 app /napi/kann proxy="" user="" xff=["127.0.0.1"]` {
+			t.Errorf("outside /napi/ claiming %v: %s", forged, got)
+		}
 	}
 }

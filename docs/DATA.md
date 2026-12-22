@@ -672,7 +672,13 @@ no person's data.
   and `admins`, five minutes old at most, mounted for the network drive's
   passwords); without file-share nobody counts as gone, and a page visit as
   an admin counts for 14 days. A person removes their own phones on
-  `/pair-device`. Every person-scoped
+  `/pair-device`. A phone's token switches nothing in the house from outside
+  (homes ADR 0009, owner 2026-12-22: „Alle Geräte sollten nur aus dem VPN,
+  WLAN oder 2nd Factor geschaltet werden dürfen.“): Homes takes the address
+  Caddy writes into `X-Forwarded-For`, in the ranges of Caddy's LAN rule;
+  a signed-in person's page switches from outside, where Authelia asked for
+  the second factor. The app's Sprechen is refused there too, as the Bote
+  switches when asked. Every person-scoped
   `/napi/` route takes the person from the token, never from the request
   (internal/napi/kontakte.go, sicherung.go, standort.go,
   korrekturen.go). A phone correction can also come from the person's own
@@ -1424,7 +1430,7 @@ design and not listed again.
 | 13 | The file share is one tree for every member in Samba; in File Browser each person sees the household's folders and their own, not another's `personen/<login>` or `photos/<login>` (owner 2026-11-29); a File Browser share link reaches anyone with it | the person → the family; → outside by a link | templates/file-share |
 | 14 | A shared Immich album or link, through immich-public-proxy | the person → outside, by their choice | templates/immich-public-proxy |
 | 15 | „Kontakt prüfen lassen“: the outside contact sees the card a person keeps of them, on a single-use link (14 days). „Kontaktdaten eintragen lassen“ (homes#397, owner 2026-11-28): the same page empty, for someone with no card yet (single use, 7 days); the answer of either kind reaches the household book only through the link owner's review (homes#399: candidates by phone, e-mail or a similar name, „Damit zusammenführen“ or „Ins Adressbuch übernehmen“), and the owner is told through bote-notify, which Homes calls itself (laib#1360) | the person's card → that contact; an outside person → the link owner → the household book | homes internal/kontaktantwort/ |
-| 16 | Cameras and house controls reach every paired phone; who switched is noted | the house → every phone | homes internal/napi/home.go |
+| 16 | Cameras and house controls reach every paired phone, the controls only from home (homes ADR 0009); who switched is noted | the house → every phone | homes internal/napi/home.go |
 | 17 | An access request from the teaser reaches `HOMES_TEASER_PERSON` and the admins; taken only from the home network (the address Caddy saw is private or link-local; owner 2026-11-12, after spam), from outside refused with 403 and nothing kept | visitor at home → one person, the admins | homes internal/pages/teaser.go `zuhause` |
 | 18 | Admin keys read every person's Jellyfin and ABS history; Homes shows each person only their own | each person → Homes (service) | homes internal/jellyfin/gesehen.go, internal/abs/gehoert.go, internal/pages/gesehen.go |
 | 19 | Planned, refused today: the archive's Umfeld reads the household address book | household → the person's archive | archiv apps/archiv/umfeld.go; `[archiv-sonst-nichts]` |
