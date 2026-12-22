@@ -3,6 +3,11 @@ Description=usage-metrics — aggregate, anonymous usage counters for household 
 
 [Container]
 Image=${IMAGE}
+# held to what it needs
+DropCapability=all
+NoNewPrivileges=true
+ReadOnly=true
+PidsLimit=200
 # every address, so pods reach it at host.containers.internal; lan: false drops it on the physical interfaces
 PublishPort=8094:8080
 Environment=USAGE_METRICS_DB_PATH=/data/usage-metrics.db

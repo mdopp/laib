@@ -3,6 +3,12 @@ Description=Homes: pages and the companion API (laib role: homes)
 
 [Container]
 Image=${HOMES_IMAGE}
+# held to what it needs: a note another program wrote is another user's file, and Homes changes it
+DropCapability=all
+AddCapability=DAC_OVERRIDE
+NoNewPrivileges=true
+ReadOnly=true
+PidsLimit=1000
 # the pod publishes 8650 (homes.pod)
 Pod=homes.pod
 Environment=HOMES_LISTEN=0.0.0.0:8650

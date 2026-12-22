@@ -318,7 +318,7 @@ Jede Zeile `Network=host` und `SecurityLabelDisable=true` der Vorlagen, mit ihre
 
 Was eine Vorlage der Schicht 2 heute noch an den Host bindet, gefunden in ihren Units: Host-Netz, Label aus, Capabilities, Geräte, fremde Ordner und Host-Pfade, Host-Units, die `podman exec` oder `podman run` aufrufen. ADR 0035 erlaubt nichts davon; die Liste steht hier, bis sie leer ist.
 
-Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 13, `kalender` 1, `scan` 7.
+Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 14, `kalender` 1, `scan` 7.
 
 | Dienst | Unit | Bindung |
 |---|---|---|
@@ -340,6 +340,7 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 13, `kalender` 1, `scan` 7.
 | `homes` | `homes-qmd.container` | Label aus |
 | `homes` | `homes-qmd.container` | fremder Ordner `${DATA_DIR}/file-share/data/notes` |
 | `homes` | `homes-qmd.container` | fremder Ordner `${DATA_DIR}/homes-dokumente` |
+| `homes` | `homes.container` | Capability DAC_OVERRIDE |
 | `homes` | `homes.container` | Label aus |
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/file-share/data/notes` |
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/file-share/data/paperless-consume` |
@@ -422,3 +423,4 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 13, `kalender` 1, `scan` 7.
 | `secret werkstatt BOTE_NOTIFY_TOKEN` | derselbe Schlüssel, den Homes, Home Assistant und laib-notify schon leihen (laib#1560): die Werkstatt sagt dem Besitzer (notify.person) drei Tage und einen Tag vorher, dass ihre Claude-Anmeldung abläuft, mit Datum und dem Weg in Homes; nie ein Schlüssel, nie der Anmelde-Link (DATA.md Zeile 42) |
 | `secret archiv PAPERLESS_MAIL_PASSWORD` | derselbe Schlüssel wie zuvor, nicht breiter (laib#1549, Owner 2026-12-11): das Archiv einer Person las das Dokumenten-Postfach schon mit dessen Passwort, als Kopie DOKUMENTE_MAIL_PASSWORD_<PERSON>; jetzt liest es das von Paperless selbst (shared: true), nur wo der Besitzer DOKUMENTE_MAIL_HOST in der Instanz dieser Person setzt. Das Archiv liest nur Post an <person>+doc@, nur lesend (DATA.md Fluss 24 und 41) |
 | `secret homes RUNDGANG_HOMES_TOKEN` | der Schlüssel des Rundgangs (laib-apps rundgang, Owner 2026-12-19: „… nichts Echtes, was geschaltet werden kann“), dort erzeugt, nur Homes leiht ihn, um ihn zu prüfen: er öffnet nur Homes' /intern/rundgang auf Homes' eigenem Port (nicht im WLAN, über Caddy abgewiesen): das Haus, wie die Familie es auf der Hauskarte sieht (Geräte, Zustand, Plätze, Möbel der Probe, Raumfotos) und ein Tippen nach der Regel der Familienseiten für die im Rundgang angemeldete Person (nie ein Schloss, Tor oder eine Tür, nie was HA versteckt), im Journal unter ihr; nichts an Laib (DATA.md Fluss 46) |
+| `bindung homes homes.container Capability DAC_OVERRIDE` | enger, nicht breiter: bisher lief Homes mit allen elf Rechten, die podman einem Container von selbst gibt (dieses war eines davon), jetzt bleibt nur dieses. Homes braucht es, um eine Notiz zu ändern, die ein anderes Programm geschrieben hat und die deshalb einem anderen Nutzer gehört; es gilt nur im Container und nur für die Ordner, die er eingehängt hat |

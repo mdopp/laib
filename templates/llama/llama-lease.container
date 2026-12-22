@@ -17,6 +17,7 @@ Image=ghcr.io/mdopp/laib-lease:latest
 Network=host
 ReadOnly=true
 NoNewPrivileges=true
+PidsLimit=200
 DropCapability=all
 Volume=${DATA_DIR}/llama/lease:/lease:z
 Volume=${DATA_DIR}/llama/presets:/presets:ro,z

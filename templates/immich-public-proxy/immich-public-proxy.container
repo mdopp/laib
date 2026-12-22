@@ -12,6 +12,7 @@ Environment=PUBLIC_BASE_URL=https://fotos.${DOMAIN}
 ReadOnly=true
 DropCapability=ALL
 NoNewPrivileges=true
+PidsLimit=500
 # stateless, no database: the pinned tag follows its rebuilds; a new release comes by proposal (#287)
 AutoUpdate=registry
 

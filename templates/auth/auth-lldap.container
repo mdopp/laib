@@ -3,6 +3,11 @@ Description=LLDAP — users and groups (laib role: identity)
 
 [Container]
 Image=${LLDAP_IMAGE}
+# held to what its entrypoint needs: it gives /data to its own user and becomes it
+DropCapability=all
+AddCapability=CHOWN DAC_OVERRIDE SETGID SETUID
+NoNewPrivileges=true
+PidsLimit=500
 Pod=auth.pod
 Environment=TZ=${TZ}
 Environment=LLDAP_JWT_SECRET=${LLDAP_JWT}
