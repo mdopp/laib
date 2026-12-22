@@ -1,6 +1,7 @@
 # What each change of this template brings the household, newest first: one
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
+Geht im Haus eine Nachricht, eine Ansage oder ein Timer schief, steht ihr Text nicht mehr im Protokoll der Box. Home Assistant startet dafür einmal neu.
 Solange das Sprachgerät zuhört, ist jetzt auch die Soundbar stumm, wenn der Fernseher über sie läuft
 Der Saugroboter erscheint in Home Assistant, wenn er über die Box statt über die Ecovacs-Cloud läuft.
 „Mach Bambi weiß“, „Bambi auf weißes Licht“ und „Mach Bambi warmweiß“ stellen jetzt die Farbe des Lichts ein

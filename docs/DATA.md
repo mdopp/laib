@@ -1052,6 +1052,10 @@ No `private:` (templates/home-assistant/laib.yml).
   `secrets:`): `homes` (administrator), `bote` (no administrator),
   `bote-automat` (administrator), `laib-pruefung`, `stimme`, `frage`,
   `laib-namen` (administrator), `music-assistant` (administrator).
+- **Its log** names no sentence: Home Assistant quotes what was said or
+  written only in five lines about a failure (a message to a person, a
+  spoken answer, a delayed command, a timer's name, a broken reply of the
+  model), and packages/laib_protokoll.yaml drops them (2026-12-22).
 - **A wake nobody meant** (owner 2026-11-14): Frage judges a sentence
   from a satellite (one call to the box's own model, never a cloud
   one; frage/gate.go) and, when nobody meant it, plays a tone on that

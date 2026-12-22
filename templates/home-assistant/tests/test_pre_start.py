@@ -97,6 +97,25 @@ class PreStart(unittest.TestCase):
         self.assertEqual((p.returncode, SERVED["hits"]), (0, hits), "the pinned archive was fetched again")
         self.assertEqual(before, {p: p.read_bytes() for p in self.c.rglob("*") if p.is_file()}, "a second run changed files")
 
+    # Ablauf L-203
+    def test_what_people_say_stays_out_of_the_log(self):
+        """2026-12-22: five of Home Assistant's lines quote what somebody wrote or said when something fails. The rendered
+        filters drop those five as 2026.12.3 writes them, by the logger that writes them, and leave its other lines."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        text = (self.c / "packages/laib_protokoll.yaml").read_text()
+        self.assertRegex(text, r"(?m)^logger:\n  filters:$")
+        drops = {m[0]: [re.compile(p) for p in json.loads(m[1])] for m in re.findall(r"(?m)^    (\S+): (\[.*\])$", text)}
+        M, H = "Geheimwort", "homeassistant.components."
+        for logger, line, gone in (
+                ("rest_command", f"Error. Url: http://x/mitteilung. Status code 500. Payload: b'{{\"text\": \"{M}\"}}'", True),
+                ("tts", f"Error getting audio for {M}: no", True),
+                ("conversation.util", f"Last content in chat log is not an AssistantContent: UserContent(content='{M}').", True),
+                ("intent.timers", f"Delayed command failed: command={M}, code=x, response={M}", True),
+                ("intent.timers", f"Timer not found: name={M}, area=None, start_seconds=None, device_id=None", True),
+                ("rest_command", "Error fetching data: Cannot connect to host 127.0.0.1:8645", False),
+                ("tts", "Error on init tts: no engine", False)):
+            self.assertEqual(any(p.search(line) for p in drops[H + logger]), gone, line)
+
     # Ablauf L-47
     # Ablauf L-81
     def test_the_short_light_sentences(self):
