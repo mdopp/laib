@@ -88,7 +88,7 @@ func TestLanBypassOnlyOnAPublicRouteWithALogin(t *testing.T) {
 // from the LAN /gast/ reaches Homes without a login and without the proxy
 // header, from outside it and every way out of it through `..` does not,
 // and from the LAN everything else still goes to the login.
-func TestHomesGuestPathInCaddyItself(t *testing.T) {
+func TestCaddyHomesAddressAndGuestPathOnTheRealBinary(t *testing.T) {
 	bin := os.Getenv("LAIB_CADDY")
 	if bin == "" {
 		t.Skip("LAIB_CADDY names no caddy binary")
