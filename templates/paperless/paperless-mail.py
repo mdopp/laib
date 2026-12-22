@@ -363,6 +363,10 @@ def haushalt(api, have):
 # EINGANG_SORTIERT "false" (no Dokumente on this box): neither, and what comes in has no owner, as before.
 EINGANG, HAUSHALT_TAG = "Eingang", "Haushalt"
 EINGANG_ABLAUF, HAUSHALT_ABLAUF = "Eingang", "Für den Haushalt"
+# - „In den Papierkorb": a document with that tag goes to Paperless' trash and keeps its owner, who can fetch it
+#   back there for 30 days. When a person joins the documents of their own scan (or takes the split back), Dokumente
+#   sets it on the ones the new document replaces: it may change a person's document, but not delete it.
+WEG_TAG = WEG_ABLAUF = "In den Papierkorb"
 
 
 def tag(api, name):
@@ -375,7 +379,7 @@ def tag(api, name):
 
 
 def eingang(api):
-    """the two workflows and their tags; (Dokumente's user id, the tag Eingang) for the mail rules, or None
+    """the workflows and their tags; (Dokumente's user id, the tag Eingang) for the mail rules, or None
     when switched off or Dokumente has no user here (then the workflow „Eingang" goes)"""
     dok = next((u["id"] for u in api.all("/api/users/") if u.get("username") == DOKUMENTE_USER), None)
     if E.get("EINGANG_SORTIERT", "true").strip().lower() == "false" or dok is None:
@@ -394,6 +398,9 @@ def eingang(api):
                  "triggers": [{"type": 3, "filter_has_tags": [haus]},                         # Document Updated
                               {"type": 2, "sources": [1, 2, 3, 4], "filter_has_tags": [haus]}],  # Document Added (a folder Haushalt/)
                  "actions": [{"type": 2, "remove_all_owners": True, "remove_all_permissions": True, "remove_tags": [ein]}]})
+    ablauf(api, {"name": WEG_ABLAUF, "order": 3, "enabled": True,
+                 "triggers": [{"type": 3, "filter_has_tags": [tag(api, WEG_TAG)]}],   # Document Updated
+                 "actions": [{"type": 6}]})                                           # Move to trash (Paperless 3)
     return dok, ein
 
 

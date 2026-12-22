@@ -24,6 +24,7 @@ RADICALE_PUBLIC_URL: https://caldav.${DOMAIN}           # Radicale as phones rea
 PAPERLESS_URL: http://host.containers.internal:8000    # document search for the Haushalt (haus#11)
 PAPERLESS_TOKEN: !secret HOMES_PAPERLESS_TOKEN         # minted by paperless' post-deploy for its read-only user homes
 PAPERLESS_PUBLIC_URL: https://paperless.${DOMAIN}      # where a found document opens
+DOKUMENTE_URL: http://host.containers.internal:8720    # the scan service (Dokumente): „Alles ein Dokument“ on Scannen, and the last scan joined, split or renamed from a chat
 PAPERLESS_LAN_ONLY: "true"                             # paperless' route is internal (haus#68): "In Paperless öffnen" says "nur zu Hause im WLAN"
 IMMICH_URL: http://host.containers.internal:2283       # Immich (homes 2026-11-05): its named people and their faces for the contacts
 IMMICH_KEY: !secret HOMES_IMMICH_KEY                    # the owner's Immich API key (person.read, person.create, person.update, person.merge, user.read, asset.upload, face.read, asset.delete; person.statistics for photo counts), set by the owner; empty: „Fotos“ searches by name, no faces

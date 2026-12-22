@@ -43,6 +43,9 @@ Environment=HOMES_RADICALE_PUBLIC_URL=${RADICALE_PUBLIC_URL}
 Environment=HOMES_PAPERLESS_URL=${PAPERLESS_URL}
 Environment=HOMES_PAPERLESS_TOKEN=${PAPERLESS_TOKEN}
 Environment=HOMES_PAPERLESS_PUBLIC_URL=${PAPERLESS_PUBLIC_URL}
+# Dokumente itself (the scan service's listener, as this pod reaches it), the Haushalt's bearer: a scan that is one
+# document from the start, and the last scan put right from a chat (homes internal/stapel); never Laib
+Environment=HOMES_DOKUMENTE_URL=${DOKUMENTE_URL}
 # the Dokumente page (haus#68, #521): the address mail is filed from (Paperless fetches it), and
 # whether Paperless opens only at home (its route is internal: from outside, a word instead of the link)
 Environment=HOMES_DOCUMENTS_MAIL=${DOCUMENTS_MAIL}
