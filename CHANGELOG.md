@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.97.1](https://github.com/mdopp/laib/compare/v2.97.0...v2.97.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **werkstatt:** the Claude lane waits for dev's proxy before it measures itself ([#1691](https://github.com/mdopp/laib/issues/1691)) ([70f6629](https://github.com/mdopp/laib/commit/70f6629e5cb3b1470c534f5d9d7ec7738e046f32))
+
 ## [2.97.0](https://github.com/mdopp/laib/compare/v2.96.0...v2.97.0) (2026-12-22)
 
 
