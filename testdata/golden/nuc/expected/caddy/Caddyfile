@@ -125,6 +125,7 @@ whoami.nuc.home {
 }
 
 nuc.home, www.nuc.home {
+	request_header -Remote-*
 	redir https://whoami.nuc.home{uri}
 }
 

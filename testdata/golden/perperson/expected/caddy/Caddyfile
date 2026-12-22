@@ -49,6 +49,7 @@
 
 laib.example.home {
 	request_header -Remote-*
+	header ?Strict-Transport-Security "max-age=2592000"
 	import down
 	@lan remote_ip private_ranges
 	handle @lan {
@@ -74,12 +75,14 @@ http://192.168.1.10 {
 
 auth.example.home {
 	request_header -Remote-*
+	header ?Strict-Transport-Security "max-age=2592000"
 	import down
 	reverse_proxy 127.0.0.1:9091
 }
 
 ldap.example.home {
 	request_header -Remote-*
+	header ?Strict-Transport-Security "max-age=2592000"
 	import down
 	@lan remote_ip private_ranges
 	handle @lan {
@@ -93,6 +96,7 @@ ldap.example.home {
 
 karte.example.home {
 	request_header -Remote-*
+	header ?Strict-Transport-Security "max-age=2592000"
 	import down
 	@lan remote_ip private_ranges
 	handle @lan {
@@ -106,6 +110,7 @@ karte.example.home {
 
 leser.example.home {
 	request_header -Remote-*
+	header ?Strict-Transport-Security "max-age=2592000"
 	import down
 	@public path /share/* /api/public/*
 	handle @public {
@@ -125,6 +130,7 @@ leser.example.home {
 
 notizen.example.home {
 	request_header -Remote-*
+	header ?Strict-Transport-Security "max-age=2592000"
 	import down
 	@lan remote_ip private_ranges
 	handle @lan {
