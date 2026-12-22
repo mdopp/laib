@@ -9,7 +9,8 @@
 #
 #   scripts/pr-checks.sh dispatch <branch>   dispatch the workflows whose checks
 #                                            the head of <branch> lacks; prints the sha
-#   scripts/pr-checks.sh wait <sha>          wait until every required check of <sha>
+#   scripts/pr-checks.sh wait <sha>          wait until no run of those workflows is left
+#                                            on <sha>, and every required check of it
 #                                            passed (exit 0) or one failed (exit 1)
 #
 # The required checks are the ruleset "main nur bei grün" on mdopp/laib; a
@@ -24,6 +25,15 @@ REQUIRED="ci.yml:test,ratchet boot.yml:quadlet werkstatt-boot.yml:home werkstatt
 latest() {
   gh api "repos/$GH_REPO/commits/$1/check-runs?check_name=$2&filter=latest" \
     --jq '.check_runs | max_by(.id) // empty | "\(.status) \(.conclusion)"'
+}
+
+# running: the runs of the required workflows still at work on commit $1, "<file> <status>" each. A
+# second attempt keeps the first one's green check until its last job (`test`) starts, and main's
+# ruleset refuses the merge meanwhile (v2.89.1, 2026-12-22)
+running() {
+  gh api "repos/$GH_REPO/actions/runs?head_sha=$1&per_page=100" \
+    --jq '.workflow_runs[] | select(.status != "completed") | "\(.path | split("/") | last) \(.status)"' |
+    while read -r file status; do case " $REQUIRED " in *" $file:"*) echo "$file $status" ;; esac; done
 }
 
 case "${1:-}" in
@@ -44,6 +54,8 @@ dispatch)
 wait)
   sha=${2:?sha}
   for _ in $(seq 1 120); do   # 60 minutes: app, the slowest, has 45
+    left=$(running "$sha")
+    [ -z "$left" ] || { echo "pr-checks: still at work on $sha: ${left//$'\n'/, }" >&2; sleep 30; continue; }
     pending=0
     for w in $REQUIRED; do
       for n in $(tr , ' ' <<<"${w#*:}"); do

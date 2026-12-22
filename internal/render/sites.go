@@ -110,7 +110,7 @@ func sitesSite(st *state.State, secrets map[string]string) string {
 		if p.svc.Contract.Kind == "site" {
 			fmt.Fprintf(&b, "%s\troot * %s/%s\n%s\tfile_server\n", indent, SitesRoot, p.svc.Name, indent)
 		} else {
-			proxyTo(&b, indent+"\t", p.svc, r, secrets)
+			b.WriteString(proxyTo(st, indent+"\t", p.svc, r, secrets))
 		}
 		b.WriteString(indent + "}\n")
 		if r.Exposure == "internal" {
@@ -128,12 +128,25 @@ func sitesSite(st *state.State, secrets map[string]string) string {
 	return b.String()
 }
 
-// proxyTo is a route's reverse_proxy, with the proxy secret's header when
-// the route names one (ADR 0012 §3).
-func proxyTo(b *strings.Builder, indent string, svc *state.Service, r state.Route, secrets map[string]string) {
+// upstream is a reverse_proxy to a service of the box. It gets no login of
+// Authelia's: the session cookie is the whole domain's, and whoever holds
+// it is that person everywhere. header is a name and its value.
+func upstream(indent string, port int, header ...string) string {
+	set := ""
+	if len(header) == 2 {
+		set = fmt.Sprintf("%s\theader_up %s %q\n", indent, header[0], header[1])
+	}
+	return fmt.Sprintf("%[1]sreverse_proxy 127.0.0.1:%[2]d {\n%[1]s\theader_up Cookie `authelia_session=[^;]*(;\\s*|$)` \"\"\n%[3]s%[1]s}\n", indent, port, set)
+}
+
+// proxyTo is a route's upstream, with the proxy secret's header when the
+// route names one (ADR 0012 §3); Authelia's own portal keeps its cookie.
+func proxyTo(st *state.State, indent string, svc *state.Service, r state.Route, secrets map[string]string) string {
+	if svc.Name == st.Box.Roles.SSO && r.Port == ssoPort(st) {
+		return fmt.Sprintf("%sreverse_proxy 127.0.0.1:%d\n", indent, r.Port)
+	}
 	if r.ProxySecret == "" {
-		fmt.Fprintf(b, "%sreverse_proxy 127.0.0.1:%d\n", indent, r.Port)
-		return
+		return upstream(indent, r.Port)
 	}
 	name, base := r.ProxyHeader, svc.Name
 	if svc.Contract.Person != "" {
@@ -142,7 +155,7 @@ func proxyTo(b *strings.Builder, indent string, svc *state.Service, r state.Rout
 	if name == "" {
 		name = "X-" + strings.ToUpper(base[:1]) + base[1:] + "-Proxy"
 	}
-	fmt.Fprintf(b, "%sreverse_proxy 127.0.0.1:%d {\n%s\theader_up %s %q\n%s}\n", indent, r.Port, indent, name, secretValue(secrets, r.ProxySecret), indent)
+	return upstream(indent, r.Port, name, secretValue(secrets, r.ProxySecret))
 }
 
 // pathNames: the paths on the network map (#1330), the name with its path.

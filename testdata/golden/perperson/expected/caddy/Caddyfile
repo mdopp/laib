@@ -54,6 +54,7 @@ laib.example.home {
 	handle @lan {
 		import authelia
 		reverse_proxy 127.0.0.1:5900 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
 			header_up X-Laib-Proxy "${secret:LAIB_PROXY_SECRET}"
 		}
 	}
@@ -83,7 +84,9 @@ ldap.example.home {
 	@lan remote_ip private_ranges
 	handle @lan {
 		import authelia
-		reverse_proxy 127.0.0.1:17170
+		reverse_proxy 127.0.0.1:17170 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
+		}
 	}
 	import lanonly
 }
@@ -94,7 +97,9 @@ karte.example.home {
 	@lan remote_ip private_ranges
 	handle @lan {
 		import authelia
-		reverse_proxy 127.0.0.1:8495
+		reverse_proxy 127.0.0.1:8495 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
+		}
 	}
 	import lanonly
 }
@@ -104,12 +109,16 @@ leser.example.home {
 	import down
 	@public path /share/* /api/public/*
 	handle @public {
-		reverse_proxy 127.0.0.1:8490
+		reverse_proxy 127.0.0.1:8490 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
+		}
 	}
 	@lan remote_ip private_ranges
 	handle @lan {
 		import authelia
-		reverse_proxy 127.0.0.1:8490
+		reverse_proxy 127.0.0.1:8490 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
+		}
 	}
 	import lanonly
 }
@@ -121,18 +130,22 @@ notizen.example.home {
 	handle @lan {
 		handle /p/martin/* {
 			uri strip_prefix /p/martin
-			reverse_proxy 127.0.0.1:8480
+			reverse_proxy 127.0.0.1:8480 {
+				header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
+			}
 		}
 		import authelia
 		@person_anna header Remote-User anna
 		handle @person_anna {
 			reverse_proxy 127.0.0.1:8481 {
+				header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
 				header_up X-API-Key "${secret:NOTIZBUCH_KEY_ANNA}"
 			}
 		}
 		@person_martin header Remote-User martin
 		handle @person_martin {
 			reverse_proxy 127.0.0.1:8480 {
+				header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
 				header_up X-API-Key "${secret:NOTIZBUCH_KEY_MARTIN}"
 			}
 		}

@@ -85,7 +85,7 @@ func TestAFailedHelperIsYellowAndSaysItsLastLine(t *testing.T) {
 		t.Fatalf("the row is gelb with the helper's sentence and only whoami is red: %+v", status)
 	}
 
-	mux := Routes(env, func(h http.HandlerFunc) http.HandlerFunc { return h })
+	mux := Routes(env, func(*http.Request) bool { return true })
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
 	page := html.UnescapeString(rec.Body.String())

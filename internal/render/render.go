@@ -731,7 +731,7 @@ func caddyfile(st *state.State, secrets map[string]string) string {
 		if st.Box.Roles.SSO != "" {
 			b.WriteString("\t\timport authelia\n")
 		}
-		fmt.Fprintf(&b, "\t\treverse_proxy 127.0.0.1:%d {\n\t\t\theader_up X-Laib-Proxy %q\n\t\t}\n\t}\n\timport lanonly\n}\n\n", st.Box.Laib.Port, secretValue(secrets, ProxySecret))
+		b.WriteString(upstream("\t\t", st.Box.Laib.Port, "X-Laib-Proxy", secretValue(secrets, ProxySecret)) + "\t}\n\timport lanonly\n}\n\n")
 	}
 	b.WriteString(lanSite(st)) // the status page at the bare LAN address (#1043)
 	if dns01 {
@@ -740,7 +740,6 @@ func caddyfile(st *state.State, secrets map[string]string) string {
 		// a name without a route proxies nowhere and says so (#480)
 		fmt.Fprintf(&b, "*.%s {\n%s\timport unknown\n}\n\n", st.Box.Domain, stripRemote)
 	}
-	proxy := func(indent string, svc *state.Service, r state.Route) { proxyTo(&b, indent, svc, r, secrets) }
 	done := map[string]bool{st.Box.SitesHost(): true} // the paths' name is one site of its own (#1330)
 	for _, name := range st.ServiceNames() {
 		svc := st.Services[name]
@@ -764,7 +763,7 @@ func caddyfile(st *state.State, secrets map[string]string) string {
 			instances := st.Instances(r.Host)
 			for _, i := range state.AgentPaths(instances) {
 				p := i.Service.Contract.Person
-				fmt.Fprintf(&b, "%shandle /p/%s/* {\n%s\turi strip_prefix /p/%s\n%s\treverse_proxy 127.0.0.1:%d\n%s}\n", indent, p, indent, p, indent, i.Route.Port, indent)
+				fmt.Fprintf(&b, "%shandle /p/%s/* {\n%s\turi strip_prefix /p/%s\n%s%s}\n", indent, p, indent, p, upstream(indent+"\t", i.Route.Port), indent)
 			}
 			if forwardAuth(st, name, r) {
 				b.WriteString(indent + "import authelia\n")
@@ -780,13 +779,13 @@ func caddyfile(st *state.State, secrets map[string]string) string {
 			for _, i := range instances {
 				p := i.Service.Contract.Person
 				fmt.Fprintf(&b, "%s@person_%s header Remote-User %s\n%shandle @person_%s {\n", indent, p, p, indent, p)
-				proxy(indent+"\t", i.Service, i.Route)
+				b.WriteString(proxyTo(st, indent+"\t", i.Service, i.Route, secrets))
 				b.WriteString(indent + "}\n")
 			}
 			if instances != nil {
 				fmt.Fprintf(&b, "%shandle {\n%s\timport denied\n%s}\n", indent, indent, indent)
 			} else {
-				proxy(indent, svc, r)
+				b.WriteString(proxyTo(st, indent, svc, r, secrets))
 			}
 			if r.Exposure == "internal" {
 				b.WriteString("\t}\n\timport lanonly\n")
@@ -871,7 +870,7 @@ func publicPaths(r state.Route) string {
 	for _, p := range r.PublicPaths {
 		ms = append(ms, strings.TrimSuffix(p, "/")+"/*")
 	}
-	return fmt.Sprintf("\t@public path %s\n\thandle @public {\n\t\treverse_proxy 127.0.0.1:%d\n\t}\n", strings.Join(ms, " "), r.Port)
+	return fmt.Sprintf("\t@public path %s\n\thandle @public {\n%s\t}\n", strings.Join(ms, " "), upstream("\t\t", r.Port))
 }
 
 // bypassPaths: the bypass prefixes straight to the service; one file (no trailing /, homes ADR
@@ -886,7 +885,7 @@ func bypassPaths(r state.Route, indent string) string {
 	if len(ms) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%s@bypass %s\n%shandle @bypass {\n%s\treverse_proxy 127.0.0.1:%d\n%s}\n", indent, strings.Join(ms, " "), indent, indent, r.Port, indent)
+	return fmt.Sprintf("%s@bypass %s\n%shandle @bypass {\n%s%s}\n", indent, strings.Join(ms, " "), indent, upstream(indent+"\t", r.Port), indent)
 }
 
 // lanBypassPaths: a public route's paths without a login from the LAN only
@@ -902,8 +901,8 @@ func lanBypassPaths(r state.Route, indent string) string {
 		ms = append(ms, p+"*")
 	}
 	paths := strings.Join(ms, " ")
-	return fmt.Sprintf("%[1]s@lanbypass {\n%[1]s\tpath %[2]s\n%[1]s\tremote_ip private_ranges\n%[1]s}\n%[1]shandle @lanbypass {\n%[1]s\treverse_proxy 127.0.0.1:%[3]d\n%[1]s}\n"+
-		"%[1]s@lanbypass_aussen path %[2]s\n%[1]shandle @lanbypass_aussen {\n%[1]s\timport lanonly\n%[1]s}\n", indent, paths, r.Port)
+	return fmt.Sprintf("%[1]s@lanbypass {\n%[1]s\tpath %[2]s\n%[1]s\tremote_ip private_ranges\n%[1]s}\n%[1]shandle @lanbypass {\n%[3]s%[1]s}\n"+
+		"%[1]s@lanbypass_aussen path %[2]s\n%[1]shandle @lanbypass_aussen {\n%[1]s\timport lanonly\n%[1]s}\n", indent, paths, upstream(indent+"\t", r.Port))
 }
 
 // agentBypass is the route's bypass and, for a host the persons' instances
@@ -1129,6 +1128,7 @@ var (
 	HaushaltImage = "ghcr.io/mdopp/laib-haushalt:latest"
 	UpdaterImage  = "ghcr.io/mdopp/laib-updater:latest"
 	LeaseImage    = LeaseLatest
+	HooksImage    = "ghcr.io/mdopp/laib-hooks:latest" // where a template's hooks run, unless box.yml names another
 )
 
 const LeaseLatest = "ghcr.io/mdopp/laib-lease:latest"

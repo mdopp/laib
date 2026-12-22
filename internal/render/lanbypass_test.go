@@ -29,7 +29,7 @@ func homesWWW(t *testing.T) (site, access string) {
 	if i < 0 {
 		t.Fatalf("no site www.x.home:\n%s", caddy)
 	}
-	return caddy[i+1 : i+strings.Index(caddy[i:], "\n}\n")+3], out["authelia/laib-access.yml"]
+	return withoutCookie(caddy[i+1 : i+strings.Index(caddy[i:], "\n}\n")+3]), out["authelia/laib-access.yml"]
 }
 
 // Homes' guest page (owner 2026-12-18, homes ADR 0007): /gast/ on

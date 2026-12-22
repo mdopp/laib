@@ -46,9 +46,6 @@ import (
 // stops the hand and asks a human is policy.Budget (policy.yml
 // envelope.budget, eight by default, #35).
 
-// containerName is Quadlet's default name for a .container unit.
-func containerName(unit string) string { return "systemd-" + strings.TrimSuffix(unit, ".service") }
-
 // LoadSvc loads the state and the named service in it.
 func LoadSvc(env *cli.Env, name string) (*state.State, *state.Service, error) {
 	st, err := cli.LoadState(env)
@@ -94,17 +91,6 @@ func jail(st *state.State, svc *state.Service, p string) (*os.Root, string, erro
 		return root, rel, nil
 	}
 	return nil, "", fmt.Errorf("%s is outside %s's data paths (%s)", p, svc.Name, strings.Join(allowed, ", "))
-}
-
-// ownContainers are the containers the service's units run.
-func ownContainers(svc *state.Service) []string {
-	var out []string
-	for _, u := range svc.UnitNames() {
-		if strings.HasSuffix(u, ".service") && !strings.HasSuffix(u, "-pod.service") {
-			out = append(out, containerName(u))
-		}
-	}
-	return out
 }
 
 // envelope is what wraps every class-2 action: the budget, a pre-repair
@@ -163,10 +149,10 @@ func Inspect(ctx context.Context, env *cli.Env, args []string) int {
 	for _, u := range svc.UnitNames() {
 		show, _ := sysd.Run(ctx, "systemctl", "--user", "show", "-p", "ActiveState,SubState,ExecMainStatus,NRestarts,ActiveEnterTimestamp", u)
 		units[u] = show
-		if strings.HasSuffix(u, ".service") && !strings.HasSuffix(u, "-pod.service") {
-			ins, _ := sysd.Run(ctx, "podman", "inspect", "--format", "{{.State.Status}} exit={{.State.ExitCode}} image={{.ImageName}} started={{.State.StartedAt}} mounts={{range .Mounts}}{{.Source}}→{{.Destination}} {{end}}", containerName(u))
-			containers[containerName(u)] = ins
-		}
+	}
+	for _, c := range svc.Containers() {
+		ins, _ := sysd.Run(ctx, "podman", "inspect", "--format", "{{.State.Status}} exit={{.State.ExitCode}} image={{.ImageName}} started={{.State.StartedAt}} mounts={{range .Mounts}}{{.Source}}→{{.Destination}} {{end}}", c)
+		containers[c] = ins
 	}
 	out["units"] = units
 	out["containers"] = containers
@@ -552,7 +538,7 @@ func firstLine(s string, n int) string {
 // or the first one; anything else is refused (#35: exec reached any
 // container on the box while budget and snapshot were booked elsewhere).
 func pickContainer(svc *state.Service, want string) (string, error) {
-	own := ownContainers(svc)
+	own := svc.Containers()
 	if len(own) == 0 {
 		return "", fmt.Errorf("%s runs no container", svc.Name)
 	}

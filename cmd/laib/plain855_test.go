@@ -152,7 +152,7 @@ func TestTheReadinessLockSpeaksPlainly(t *testing.T) {
 		}
 		return prev(ctx, name, args...)
 	}
-	mux := pages.Routes(env, func(h http.HandlerFunc) http.HandlerFunc { return h }) // since #856 it is red on Status, not a lock
+	mux := pages.Routes(env, func(*http.Request) bool { return true }) // since #856 it is red on Status, not a lock
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
 	if !strings.Contains(visibleText(w.Body.String()), "Firewall") {
@@ -203,7 +203,7 @@ func TestTheStatusPageSpeaksPlainlyWhileTheBoxWorks(t *testing.T) {
 	st, _ := cli.LoadState(env)
 	unlock, _ := apply.TakeLock(env, st, "apply")
 	defer unlock()
-	mux := pages.Routes(env, func(h http.HandlerFunc) http.HandlerFunc { return h })
+	mux := pages.Routes(env, func(*http.Request) bool { return true })
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
 	plainEnough(t, "the Status page", w.Body.String())

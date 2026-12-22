@@ -147,7 +147,8 @@ var (
 func mcpSchema(st *state.State, verb string) map[string]any {
 	params, ok := mcpParams[verb]
 	if !ok {
-		return InputSchema(verb)
+		args := map[string]any{"type": "string", "description": "arguments exactly as on the command line, e.g. \"media --since 2h\" or \"\\\"reason text\\\"\""}
+		return map[string]any{"type": "object", "properties": map[string]any{"args": args}}
 	}
 	props := map[string]any{}
 	required := []string{}

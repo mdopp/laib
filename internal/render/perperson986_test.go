@@ -74,7 +74,7 @@ func cases986(st *state.State) map[ask986]string {
 
 // site986 is the rendered notizen site and its Authelia bypass rules.
 func site986(out Output) (string, []*regexp.Regexp) {
-	site := regexp.MustCompile(`(?ms)^notizen\.example\.home \{\n.*?^\}$`).FindString(out["caddy/Caddyfile"])
+	site := regexp.MustCompile(`(?ms)^notizen\.example\.home \{\n.*?^\}$`).FindString(withoutCookie(out["caddy/Caddyfile"]))
 	var bypass []*regexp.Regexp
 	for _, m := range regexp.MustCompile(`(?m)^    - domain: notizen\.example\.home\n      policy: bypass\n      resources: \["(.*)"\]$`).FindAllStringSubmatch(out["authelia/laib-access.yml"], -1) {
 		bypass = append(bypass, regexp.MustCompile(m[1]))

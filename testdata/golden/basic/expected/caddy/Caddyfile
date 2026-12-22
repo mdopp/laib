@@ -61,6 +61,7 @@ laib.example.home {
 	handle @lan {
 		import authelia
 		reverse_proxy 127.0.0.1:5900 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
 			header_up X-Laib-Proxy "${secret:LAIB_PROXY_SECRET}"
 		}
 	}
@@ -95,7 +96,9 @@ ldap.example.home {
 	@lan remote_ip private_ranges
 	handle @lan {
 		import authelia
-		reverse_proxy 127.0.0.1:17170
+		reverse_proxy 127.0.0.1:17170 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
+		}
 	}
 	import lanonly
 }
@@ -109,7 +112,9 @@ whoami.example.home {
 		request_body {
 		  max_size 10MB
 		}
-		reverse_proxy 127.0.0.1:8080
+		reverse_proxy 127.0.0.1:8080 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
+		}
 	}
 	import lanonly
 }

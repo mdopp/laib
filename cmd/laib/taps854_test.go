@@ -216,7 +216,7 @@ func TestEveryTapEndsVisiblyWhereItBegan(t *testing.T) {
 	for _, c := range tapCases {
 		t.Run(c.name, func(t *testing.T) {
 			env, _ := testBox(t)
-			b := &tapBox{t: t, env: env, mux: pages.Routes(env, func(h http.HandlerFunc) http.HandlerFunc { return h })}
+			b := &tapBox{t: t, env: env, mux: pages.Routes(env, func(*http.Request) bool { return true })}
 			path, form, release := c.setup(b)
 			code, loc, body := b.do("POST", path, form)
 			if release != nil {

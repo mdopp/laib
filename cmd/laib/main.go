@@ -122,6 +122,7 @@ func init() {
 	inbox.Seen = diag.Seen                  // a routine image is the newest laib updates found, and since when (ADR 0037)
 	inbox.ImageVersion = imageVersion       // a digest proposal's card says the version, as laib-updater reads it (#959, ADR 0035)
 	inbox.CheckImage = registry.Check       // the digest's form and our own image's signature, the kernel's own check (ADR 0034, 0035)
+	apply.Unsigned = registry.Unsigned      // and before a run, every image of ours new to the box
 	inbox.Runs = registry.Runs              // a pin of what runs is no update (ADR 0034)
 	registry.Ask = updaterAsk               // the registries, changelogs and signatures, laib-updater's (ADR 0035)
 	inbox.PullRequest = pullRequest         // a new page's pull request, through laib-haushalt (#1332)

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mdopp/laib/internal/render"
 	"github.com/mdopp/laib/internal/sysd"
 )
 
@@ -43,5 +44,41 @@ func TestVerifyChecksOurCIsSignature(t *testing.T) {
 	}
 	if !Own("ghcr.io/mdopp/homes") || Own("ghcr.io/mdopp-evil/homes") || Own("docker.io/mdopp/homes") {
 		t.Fatal("Own names the owner's ghcr namespace only")
+	}
+}
+
+// Whatever brings an image of ours to the box, it is checked: by its
+// digest, or as its tag stands; not a third party's, not what this release
+// ships or a card named by its commit, not what the box has.
+func TestAnImageOfOursNewToTheBoxIsSigned(t *testing.T) {
+	real := sysd.Run
+	t.Cleanup(func() { sysd.Run = real })
+	var asked []string
+	have := "[]"
+	sysd.Run = func(_ context.Context, name string, args ...string) (string, error) {
+		if args[0] == "image" {
+			return have, nil
+		}
+		asked = append(asked, args[len(args)-1])
+		return "no signatures found", errors.New("exit status 1")
+	}
+	d := "@sha256:" + strings.Repeat("3", 64)
+	for image, ref := range map[string]string{
+		"ghcr.io/mdopp/homes:latest":                       "ghcr.io/mdopp/homes:latest",
+		"ghcr.io/mdopp/homes:latest" + d:                   "ghcr.io/mdopp/homes" + d,
+		"ghcr.io/mdopp/neu:" + strings.Repeat("a", 40) + d: "ghcr.io/mdopp/neu" + d,
+		"docker.io/library/redis:7":                        "",
+		render.OperatorImage:                               "",
+		"ghcr.io/mdopp/neu:" + strings.Repeat("a", 40):     "",
+	} {
+		asked = nil
+		why := Unsigned(image)
+		if (why != "") != (ref != "") || ref != "" && !slices.Equal(asked, []string{ref}) {
+			t.Errorf("%s: %q, asked for %v, want %q", image, why, asked, ref)
+		}
+	}
+	have = `["ghcr.io/mdopp/homes` + d + `"]`
+	if why := Unsigned("ghcr.io/mdopp/homes:latest" + d); why != "" {
+		t.Errorf("what the box has: %s", why)
 	}
 }

@@ -59,15 +59,6 @@ func Serve(ctx context.Context, env *cli.Env, args []string) int {
 		}
 		return subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Laib-Proxy")), []byte(want)) == 1
 	}
-	guard := func(h http.HandlerFunc) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			if !viaProxy(r) {
-				http.Error(w, "nur über die Box-Seite (Caddy und Authelia)", http.StatusForbidden)
-				return
-			}
-			h(w, r)
-		}
-	}
 	// boot-time convergence of the non-file state (#37): the ruleset
 	if loaded, err := apply.EnsureFirewall(ctx, env.Paths); err != nil {
 		fmt.Fprintln(env.Errw(), "laib serve: firewall:", err)
@@ -77,7 +68,7 @@ func Serve(ctx context.Context, env *cli.Env, args []string) int {
 		}
 	}
 	go inbox.Carry(context.Background(), &cli.Env{Paths: env.Paths, Actor: "laib"}) // a run a restart cut off before it applied what waits (#609)
-	mux := Routes(env, guard)
+	mux := Routes(env, viaProxy)
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return env.Fail(err)
@@ -109,19 +100,23 @@ func Serve(ctx context.Context, env *cli.Env, args []string) int {
 }
 
 // Routes are the daemon's routes: /mcp, /ready and the pages, each page
-// behind via (Caddy's secret header in Serve): in no other page's frame, and
+// only via Caddy and its login (its secret header in Serve): in no other page's frame, and
 // it takes a tap only from Laib's own pages, not from another name of the box.
-func Routes(env *cli.Env, via func(http.HandlerFunc) http.HandlerFunc) *http.ServeMux {
+func Routes(env *cli.Env, via func(*http.Request) bool) *http.ServeMux {
 	cop := http.NewCrossOriginProtection()
 	guard := func(h http.HandlerFunc) http.HandlerFunc {
-		return via(func(w http.ResponseWriter, r *http.Request) {
+		return func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+			if !via(r) {
+				http.Error(w, "nur über die Box-Seite (Caddy und Authelia)", http.StatusForbidden)
+				return
+			}
 			if err := cop.Check(r); err != nil {
 				http.Error(w, "nur von der Box-Seite selbst", http.StatusForbidden)
 				return
 			}
 			h(w, r)
-		})
+		}
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/mcp", mcp.Handler(env))

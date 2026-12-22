@@ -241,3 +241,15 @@ work.
   laib#1522.
 - The kernel's line count is unchanged: `registry.Verify` went into
   `Check`, its one caller, and the repo is looked up where the check is.
+
+## Amendment 2026-12-22: checked before a run, however it came
+
+The signature check of decision 3 asked only about a value a proposal
+changed. `laib apply` now asks about every image of ours that is new to the
+box, before it writes anything (`registry.Unsigned`): a new service's, a
+template's, and a tag that moved, which cosign checks as the tag stands. A
+moved tag without the signature stays away and the local copy runs on; an
+image the box does not have ends the run. Without the signature come the
+programs a release pins by digest itself, now the hooks image too, a new
+app's image named by the commit its card shows (#1332), and usage-metrics
+0.3.0, older than the signing.

@@ -6,6 +6,7 @@ import (
 
 	"github.com/mdopp/laib/internal/cli"
 	"github.com/mdopp/laib/internal/journal"
+	"github.com/mdopp/laib/internal/render"
 	"github.com/mdopp/laib/internal/state"
 	"github.com/mdopp/laib/internal/sysd"
 )
@@ -29,6 +30,6 @@ func ImageRun(ctx context.Context, env *cli.Env, st *state.State, keep ...string
 		return code
 	}
 	defer unlock()
-	PruneImages(ctx, env, st, append(keep, cmp.Or(st.Box.Laib.HooksImage, DefaultHooksImage))...)
+	PruneImages(ctx, env, st, append(keep, cmp.Or(st.Box.Laib.HooksImage, render.HooksImage))...)
 	return cli.ExitOK
 }

@@ -40,6 +40,11 @@ jobs:
           id=$(docker create "$img") && docker cp "$id:/app/authelia" "$RUNNER_TEMP/authelia" && docker rm "$id" >/dev/null
           "$RUNNER_TEMP/authelia" --version
           LAIB_AUTHELIA="$RUNNER_TEMP/authelia" go test -count=1 -run 'TestAuthelia.*OnTheRealBinary' -v ./internal/render/
+      - name: Caddy's own work on the rendered Caddyfile, no service gets the login
+        run: |
+          img=$(sed -n 's/^IMAGE: //p' templates/caddy/values.example.yml)
+          id=$(docker create "$img") && docker cp "$id:/usr/bin/caddy" "$RUNNER_TEMP/caddy" && docker rm "$id" >/dev/null
+          LAIB_CADDY="$RUNNER_TEMP/caddy" go test -count=1 -run 'TestCaddy.*OnTheRealBinary' -v ./internal/render/
   python:
     runs-on: ubuntu-latest
     permissions:

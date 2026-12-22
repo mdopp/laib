@@ -55,6 +55,7 @@ laib.example.home {
 	handle @lan {
 		import authelia
 		reverse_proxy 127.0.0.1:5900 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
 			header_up X-Laib-Proxy "${secret:LAIB_PROXY_SECRET}"
 		}
 	}
@@ -84,7 +85,9 @@ ldap.example.home {
 	@lan remote_ip private_ranges
 	handle @lan {
 		import authelia
-		reverse_proxy 127.0.0.1:17170
+		reverse_proxy 127.0.0.1:17170 {
+			header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
+		}
 	}
 	import lanonly
 }
@@ -120,6 +123,7 @@ apps.example.home {
 				import authelia
 				uri strip_prefix /spiel
 				reverse_proxy 127.0.0.1:18123 {
+					header_up Cookie `authelia_session=[^;]*(;\s*|$)` ""
 					header_up X-Spiel-Proxy "${secret:SPIEL_PROXY_SECRET}"
 				}
 			}

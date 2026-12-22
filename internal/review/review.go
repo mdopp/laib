@@ -568,38 +568,26 @@ func (r *Result) foreignData(svc string, before, after []state.DataPath, st *sta
 	}
 }
 
-// publicChange: paths of a home-only name the internet reaches without a
-// login (laib#1133), new ones a human's like a public route.
-func publicChange(old, rt state.Route) []string {
-	if len(rt.PublicPaths) == 0 || slices.Equal(old.PublicPaths, rt.PublicPaths) {
-		return nil
+// reachChange: what a route lets past its login or changes of it outside the
+// home, new or changed: paths for the internet (laib#1133), the login from
+// outside (laib#1131), paths for the LAN (homes ADR 0007). A person's each.
+func reachChange(old, rt state.Route) (why []string) {
+	if len(rt.PublicPaths) > 0 && !slices.Equal(old.PublicPaths, rt.PublicPaths) {
+		why = append(why, fmt.Sprintf("macht auf %s Pfade aus dem Internet erreichbar, ohne Anmeldung: %s", rt.Host, strings.Join(rt.PublicPaths, ", ")))
 	}
-	return []string{fmt.Sprintf("macht auf %s Pfade aus dem Internet erreichbar, ohne Anmeldung: %s", rt.Host, strings.Join(rt.PublicPaths, ", "))}
-}
-
-// outsideChange: a route's outside: (laib#1131) changed, either way the
-// family's login from outside the LAN: a human's.
-func outsideChange(old, rt state.Route) []string {
-	if rt.Outside == old.Outside {
-		return nil
+	if len(rt.LanBypass) > 0 && !slices.Equal(old.LanBypass, rt.LanBypass) {
+		why = append(why, fmt.Sprintf("%s bekommt Pfade ohne Anmeldung, nur im WLAN zu Hause: %s", label(rt), strings.Join(rt.LanBypass, ", ")))
 	}
-	return []string{fmt.Sprintf("ändert die Anmeldung von außerhalb des Heimnetzes für %s (%s → %s)", rt.Host, cmp.Or(old.Outside, old.Auth), cmp.Or(rt.Outside, rt.Auth))}
-}
-
-// lanBypassChange: paths that go past the login from the LAN (homes ADR 0007), new or changed.
-func lanBypassChange(old, rt state.Route) []string {
-	if len(rt.LanBypass) == 0 || strings.Join(rt.LanBypass, ",") == strings.Join(old.LanBypass, ",") {
-		return nil
+	if old.Host != "" && rt.Outside != old.Outside {
+		why = append(why, fmt.Sprintf("ändert die Anmeldung von außerhalb des Heimnetzes für %s (%s → %s)", rt.Host, cmp.Or(old.Outside, old.Auth), cmp.Or(rt.Outside, rt.Auth)))
 	}
-	return []string{fmt.Sprintf("%s bekommt Pfade ohne Anmeldung, nur im WLAN zu Hause: %s", label(rt), strings.Join(rt.LanBypass, ", "))}
+	return why
 }
 
 func authRank(a string) int {
 	switch a {
 	case "none":
 		return 0
-	case "one_factor":
-		return 1
 	case "two_factor":
 		return 2
 	}
@@ -653,8 +641,7 @@ func (r *Result) contract(svc string, b, a state.Contract, existed bool, mints m
 	for _, rt := range a.Routes {
 		seen[label(rt)] = true
 		old, had := broutes[label(rt)]
-		r.Human = append(r.Human, publicChange(old, rt)...)
-		r.Human = append(r.Human, lanBypassChange(old, rt)...)
+		r.Human = append(r.Human, reachChange(old, rt)...)
 		if !had {
 			if existed {
 				say("veröffentlicht eine neue Adresse für %s: %s", svc, label(rt))
@@ -688,7 +675,6 @@ func (r *Result) contract(svc string, b, a state.Contract, existed bool, mints m
 		if authRank(rt.Auth) < authRank(old.Auth) {
 			say("schwächt die Anmeldung für %s (%s → %s)", label(rt), old.Auth, rt.Auth)
 		}
-		r.Human = append(r.Human, outsideChange(old, rt)...)
 		if old.Group != rt.Group {
 			say("ändert, wer sich bei %s anmelden darf (%q → %q)", label(rt), old.Group, rt.Group)
 		}

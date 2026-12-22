@@ -22,7 +22,7 @@ import (
 func TestTheAdminPageKeepsOnlyApproveKeysAndRepair(t *testing.T) {
 	c := newCbox(t)
 	journal.Append(c.env.Paths.Journal, journal.Entry{T: time.Date(2026, 10, 27, 6, 30, 0, 0, time.Local), Actor: "ops", Verb: "note", Reason: "report", Result: "info", Detail: "Alles ruhig."})
-	mux := pages.Routes(c.env, func(h http.HandlerFunc) http.HandlerFunc { return h })
+	mux := pages.Routes(c.env, func(*http.Request) bool { return true })
 	get := func(path string) (int, string) {
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
