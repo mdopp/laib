@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.90.0](https://github.com/mdopp/laib/compare/v2.89.1...v2.90.0) (2026-12-22)
+
+
+### Features
+
+* **render:** HTTPS names ask the browser for HTTPS alone ([#1661](https://github.com/mdopp/laib/issues/1661)) ([96acae5](https://github.com/mdopp/laib/commit/96acae58cf9dfef15b9592684359fc494df30ec4))
+
+
+### Bug Fixes
+
+* no service gets the login, and every image of ours is checked before it runs ([#1655](https://github.com/mdopp/laib/issues/1655)) ([7b2eb86](https://github.com/mdopp/laib/commit/7b2eb865d13cac15de2dc2a4ecf6886be9874a37))
+* **pages:** one guard for every page, and a rollback judged like a proposal ([#1653](https://github.com/mdopp/laib/issues/1653)) ([be65fa5](https://github.com/mdopp/laib/commit/be65fa596e8374e5ffe1ffa94f203eb4f3a15672))
+* **template:** File Browser at home only, in a network of its own, without rights ([#1659](https://github.com/mdopp/laib/issues/1659)) ([771c899](https://github.com/mdopp/laib/commit/771c899cabf4a78f49d61394abee9706549fbdfa))
+* **template:** what faces the internet runs without rights it does not need ([#1660](https://github.com/mdopp/laib/issues/1660)) ([9128b5d](https://github.com/mdopp/laib/commit/9128b5d4b75837c0558b3c8e0adcf2e57856f847))
+
 ## [2.89.1](https://github.com/mdopp/laib/compare/v2.89.0...v2.89.1) (2026-12-22)
 
 
