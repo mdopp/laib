@@ -395,8 +395,9 @@ both Hermes against a model that calls every switch: the Bote switches,
 through `bote-unterwegs` the milk arrives on the list and the lamp hears nothing. The config is `pre-start`'s, not `post-deploy`'s: without one
 Hermes would start with its defaults, a terminal among them.
 
-It costs a second Hermes process, 0.2 GB idle and little more after ten turns
-(measured in the pinned image; the test fails above 400 MB idle); it shares the household's model, so a
+It costs a second Hermes process: 290 MB idle, 351 MB after 17 turns in the
+pinned image (2026-12-22; the test prints it and fails above 400 MB idle). Most
+of the growth comes with the first ten turns; over 300 it levelled off. It shares the household's model, so a
 question from away waits its turn like any other.
 
 ## A Box-Aufgabe with the Bote (#878)
