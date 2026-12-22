@@ -69,6 +69,16 @@ class Box:
         self.sh(f"echo set {who} {base64.b64encode(f'pw-{who}-1'.encode()).decode()} > /samba-accounts/passwords")
         self.wait(lambda: re.search(rf"^{re.escape(who)} [1-9]", self.status(), re.M), f"{who}'s password")
 
+    def line(self, text):
+        """one line into the FIFO, as Homes writes it"""
+        self.sh("echo " + shlex.quote(text) + " > /samba-accounts/passwords")
+
+    def phone(self, who, i):
+        """a phone's own account; its password is pw-geraet-<id>-1"""
+        self.line(f"device {who} {i} " + base64.b64encode(f"pw-geraet-{i}-1".encode()).decode())
+        self.wait(lambda: f"valid users = geraet-{i}" in self.sh(f"cat /etc/samba/box/person-geraet-{i}")[1], f"{who}'s phone")
+        return "geraet-" + i
+
     def status(self):
         f = self.accounts / "status"
         return f.read_text() if f.exists() else ""

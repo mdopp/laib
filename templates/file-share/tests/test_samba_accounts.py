@@ -98,6 +98,7 @@ class Members(unittest.TestCase):
         self.assertNotIn("wrong", r.stdout + r.stderr)
 
 
+A, B = "0a1b2c3d4e5f", "ffeeddccbbaa"   # two phones' ids in Homes
 FAKES = {
     # passdb lines: name:uid:LM:NT:[U          ]:LCT-HEX:. As the real one, pdbedit -L stops
     # at the first entry whose POSIX account is missing ("smbpasswd database is corrupt!")
@@ -121,6 +122,7 @@ printf '%s:1000:XX:NT:[U          ]:LCT-%X:\n' "$u" "$(date +%s)" >> "$FAKE/pass
     "adduser": '#!/bin/bash\necho "adduser $*" >> "$FAKE/argv"; echo "${@: -1}" >> "$FAKE/posix"',
     "deluser": '#!/bin/bash\necho "deluser $*" >> "$FAKE/argv"; grep -vx "$1" "$FAKE/posix" > "$FAKE/x.tmp"; mv "$FAKE/x.tmp" "$FAKE/posix"',
     "id": '#!/bin/bash\ngrep -qx "${@: -1}" "$FAKE/posix"',
+    "smbstatus": '#!/bin/bash\necho "PID     Username"; cat "$FAKE/open" 2>/dev/null',
     "smbcontrol": '#!/bin/bash\necho "smbcontrol $*" >> "$FAKE/argv"',
 }
 
@@ -266,6 +268,64 @@ class Accounts(unittest.TestCase):
         (self.dir / "admins").write_text("")
         self.wait(lambda: "smbcontrol smbd close-share werkstatt" in calls()[n:], "the share closed")
         self.assertEqual(self.share("werkstatt"), "")
+
+    def devices(self):
+        p = self.dir / "devices"
+        return p.read_text() if p.exists() else ""
+
+    def phone(self, who, i, pw="telefon"):
+        self.send(f"device {who} {i} " + base64.b64encode(pw.encode()).decode())
+
+    # Ablauf L-216
+    def test_a_phone_opens_what_its_person_opens_and_nothing_else(self):
+        (self.root / "tree/photos/anna").mkdir(parents=True)
+        self.start(admins="anna\n")
+        n = (self.fake / "argv").read_text().count("close-share")
+        self.phone("anna", A)
+        self.wait(lambda: A in self.share("gemeinsam"), "the phone in the common share")
+        self.assertEqual(self.share("person-geraet-" + A), self.share("person-anna").replace("valid users = anna", "valid users = geraet-" + A))
+        self.assertIn("path = " + str(self.root / "tree/personen/anna"), self.share("person-geraet-" + A))
+        self.assertEqual(self.share("werkstatt"), f"available = yes\nvalid users = anna geraet-{A}\n")
+        self.assertEqual(self.devices(), f"{A} anna\n")
+        self.assertEqual((self.fake / "argv").read_text().count("close-share"), n + 1, "of all shares only the werkstatt's list closes one")
+        self.assertNotIn("telefon", self.output() + (self.fake / "argv").read_text())
+        self.assertNotIn("geraet", (self.dir / "status").read_text(), "Homes' list of passwords is of people")
+
+    def test_a_phone_removed_loses_its_account_and_what_it_had_open(self):
+        phone = subprocess.Popen(["sleep", "60"])
+        other = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(other.kill)
+        self.start()
+        self.phone("anna", A)
+        self.phone("ben", B)
+        self.wait(lambda: B in self.devices(), "both phones")
+        (self.fake / "open").write_text(f"{phone.pid} geraet-{A} x\n{other.pid} geraet-{B} x\n")
+        self.send("forget " + A)
+        self.wait(lambda: phone.poll() is not None, "the end of the open connection")
+        self.assertIsNone(other.poll())
+        self.wait(lambda: self.devices() == f"{B} ben\n", "the list")
+        self.wait(lambda: A not in self.share("gemeinsam"), "the phone out of the common share")
+        self.assertNotIn(A, (self.fake / "passdb").read_text())
+
+    def test_a_phone_goes_with_its_person_and_without_an_owner(self):
+        (self.fake / "passdb").write_text(f"samba:1000:XX:NT:[U ]:LCT-6A000000:\ngeraet-{A}:1003:XX:NT:[U ]:LCT-6A000001:\n")
+        self.start()
+        self.assertNotIn(A, (self.fake / "passdb").read_text(), "whose it is, nobody knows")
+        self.phone("ben", B)
+        self.wait(lambda: B in self.devices(), "ben's phone")
+        (self.dir / "members").write_text("anna\n")
+        self.wait(lambda: self.devices() == "", "ben's phone gone with him")
+        self.assertNotIn(B, (self.fake / "passdb").read_text())
+
+    def test_no_phone_for_a_stranger_or_by_a_strange_name(self):
+        self.start(members=f"anna\ngeraet-{A}\n")
+        pw = base64.b64encode(b"x").decode()
+        for line in (f"device olda {A} {pw}", f"device anna ../../x {pw}", f"device anna {A}0 {pw}", f"device samba {A} {pw}", f"set geraet-{A} {pw}", "forget anna"):
+            self.send(line)
+        self.send("set anna " + pw)
+        self.wait(lambda: "password set: anna" in self.output(), "the last line")
+        self.assertEqual((self.fake / "stdin").read_text(), "anna x\n")
+        self.assertEqual(self.devices(), "")
 
     def test_each_share_of_a_person_names_that_person_alone(self):
         # smbd picks the file by the login already; "valid users" holds should it ever pick another's
