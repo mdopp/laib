@@ -662,7 +662,14 @@ no person's data.
   (internal/pages/proxy.go). Admin is `Remote-Groups` containing `admins`
   (internal/pages/start.go). A phone is a device token minted when a
   signed-in person pairs it; Homes keeps only its sha256 with that
-  person's login (internal/devices/devices.go), and every person-scoped
+  person's login (internal/devices/devices.go). It lapses after 90 days
+  without a request, and is refused once its person is in neither `family`
+  nor `admins`; for the app an admin is who is in `admins` now. Homes reads
+  both from the lists file-share writes from LLDAP (`samba-accounts/members`
+  and `admins`, five minutes old at most, mounted for the network drive's
+  passwords); without file-share nobody counts as gone, and a page visit as
+  an admin counts for 14 days. A person removes their own phones on
+  `/pair-device`. Every person-scoped
   `/napi/` route takes the person from the token, never from the request
   (internal/napi/kontakte.go, sicherung.go, standort.go,
   korrekturen.go). A phone correction can also come from the person's own
