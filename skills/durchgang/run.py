@@ -6,13 +6,17 @@ the green ones stay, the red ones go back, and a hook's precondition makes
 its card wait for a Box-Aufgabe. The cards still said only why laib took
 them back. This script waits until laib is through, reads the run's journal
 line and the failing service's error lines around that minute, and asks the
-model one question: the cause in one plain sentence, and what only the owner
-can do. Then, all of it code: the cause goes onto the red cards and their
-follow-ups (laib note --karten); a red card that touches no failing service
-(a run that went back as a whole) is proposed again on its own, as it was;
-and what only the owner can do becomes one Box-Aufgabe, unless laib filed
-one for the card already. It proposes; it never approves, rolls back or
-skips a consent: a proposal waits for whatever its class asks.
+model one question: the cause in one plain sentence, what a person must do
+himself (buy, plug in, a password, an account, a decision) and what is work
+for the Werkstatt. Then, all of it code: the cause goes onto the red cards
+and their follow-ups (laib note --karten); a red card that touches no failing
+service (a run that went back as a whole) is proposed again on its own, as it
+was; what a person must do becomes one Box-Aufgabe, unless laib filed one for
+the card already, and only of one of those five kinds; everything else stands in
+the note as WERK says it, from which the Werkstatt (werkstatt/faelle.py, its
+NOTIZ) makes a worker's card (owner 2026-12-22: technical things are not the
+owner's tasks). It proposes; it never approves,
+rolls back or skips a consent: a proposal waits for whatever its class asks.
 
 A Pflicht since ADR 0039: SKILL.md holds its name, its time (the event durchgang-rot) and the
 model's text; its fixed rules are RULES below.
@@ -36,6 +40,8 @@ BEFORE = timedelta(minutes=5)  # the error lines read: from this long before the
 RUN = re.compile(r"^Freigaben (#\d+(?:, #\d+)*) \(")
 ID = re.compile(r'(?:"id":\s*|#)([0-9]+)')  # a proposal's or a Box-Aufgabe's number in laib's answer
 SET = re.compile(r"^services/([a-z0-9-]+)/values\.yml:([A-Z][A-Z0-9_]*)$", re.ASCII)
+ARTEN = ("kaufen", "anschließen", "passwort", "konto", "entscheiden")  # what only a person can do; anything else is the Werkstatt's
+WERK = "Arbeit für die Werkstatt an {}: {}"  # read by werkstatt/faelle.py: the service, one sentence
 sleep = time.sleep  # a test replaces it
 
 
@@ -99,23 +105,29 @@ def errors_around(s, svc, at, now):
 
 
 def judge(s, run, cards, red, lines):
-    """The model's two lines: the cause, and what only the owner can do ("" for nothing)."""
+    """The model's three lines: the cause, what only a person can do, what the Werkstatt does ("" for nothing).
+    A person's line that names none of ARTEN is the Werkstatt's."""
     asked = [f"Ein Durchgang der Box endete rot: {run}. Laib hat ihn zurückgenommen und jede Freigabe allein noch einmal angewendet.", "Die Freigaben darin:"]
     asked += [f"- #{i}: {first_line(field(p, 'reason'))[:160]} (Dienste: {', '.join(sorted(services(p))) or '–'}; "
               f"{'zurückgenommen' if field(p, 'outcome') == 'rolled-back' else 'allein angewendet'})" for i, p in cards]
     asked += ["Was Laib beim Einrichten meldete:"] + str(field(red, "detail")).splitlines()[:15]
     asked += ["Fehlerzeilen der Dienste um diese Minute:"] + (lines or ["(keine)"])
-    asked += ["Antworte in genau zwei Zeilen, deutsch, für den Besitzer, ohne Befehle, Unit- oder Dateinamen und ohne englischen Fehlertext:",
+    asked += ["Antworte in genau drei Zeilen, deutsch, mit du, nie mit Sie, ohne Befehle, Unit- oder Dateinamen und ohne englischen Fehlertext:",
               "Ursache: <ein Satz: welcher Dienst was abgelehnt hat und warum>",
-              "Besitzer: <ein Satz, was nur der Besitzer tun kann, damit es beim nächsten Mal geht> oder nein"]
+              f"Mensch: <{' | '.join(ARTEN)}>: <ein Satz, was du dafür selbst tun musst, z. B. „kaufen: Kauf eine zweite Festplatte mit 2 TB.“> oder nein",
+              "Werkstatt: <ein Satz, was dort zu prüfen oder zu ändern ist, damit es beim nächsten Mal geht> oder nein",
+              "Prüfen, einstellen, neu starten und reparieren ist immer Sache der Werkstatt, nie eines Menschen."]
     r = s.ask("\n".join(asked))
     got = {}
     for line in ("" if r.error else r.text).splitlines():
         k, _, v = line.partition(":")
-        if k.strip().strip("*") in ("Ursache", "Besitzer") and v.strip():
+        if k.strip().strip("*") in ("Ursache", "Mensch", "Werkstatt") and v.strip():
             got[k.strip().strip("*")] = laibskill.one_line(v)[:300]
-    owner = got.get("Besitzer", "")
-    return got.get("Ursache", ""), "" if owner.lower().strip(" .") in ("", "nein", "nichts", "-") else owner
+    owner, werk = ("" if v.lower().strip(" .") in ("", "nein", "nichts", "-") else v for v in (got.get("Mensch", ""), got.get("Werkstatt", "")))
+    art, _, was = owner.partition(":")
+    if art.strip().lower() not in ARTEN or not was.strip():
+        owner, werk = "", werk or owner
+    return got.get("Ursache", ""), was.strip() if owner else "", werk
 
 
 def again(s, p, guilty, done):
@@ -146,13 +158,14 @@ def proposed_since(cards, first):
     return out
 
 
-def task(s, owner, cause):
-    """One Box-Aufgabe for the owner, unless one with that title is open. Its number, or what came of it."""
+def task(s, owner, cause, now):
+    """One Box-Aufgabe for the owner, unless one with that title is open. Its number, or what came of it.
+    Nothing measures its end, so it asks again after a week."""
     open_ = s.call("laib_aufgabe", action="list").json()
     titles = [field(a, "titel") for a in field(open_, "aufgaben", []) or [] if isinstance(a, dict)]
     if owner in titles:
         return "die Box-Aufgabe dazu ist schon offen"
-    r = s.call("laib_aufgabe", action="add", titel=owner, warum=cause)
+    r = s.call("laib_aufgabe", action="add", titel=owner, warum=cause, weg="laib", erinnern=(now + timedelta(days=7)).date().isoformat())
     m = ID.search(r.text or "")
     return f"die Box-Aufgabe #{m[1]} ist für dich" if m and not r.error else f"die Box-Aufgabe ließ sich nicht anlegen: {first_line(r.text)}"
 
@@ -176,7 +189,7 @@ def run(s):
     waits = [i for i, p in red_ if field(p, "refiled") or str(field(p, "because")).startswith("wartet auf Box-Aufgabe")]
     guilty = [i for i, p in red_ if services(p) & set(bad)]
     lines = [f"{svc}: {line}" for svc in bad[:2] for line in errors_around(s, svc, at, now)]
-    cause, owner = judge(s, "#" + ", #".join(map(str, ids)), mine, red, lines)
+    cause, owner, werk = judge(s, "#" + ", #".join(map(str, ids)), mine, red, lines)
     said = [f"Laib hat jede Freigabe allein angewendet; angewendet ist {', '.join(f'#{i}' for i in kept)}"] if kept else []
     if not cause:
         cause = f"{', '.join(bad) or 'ein Dienst'} lief nach dem Einrichten nicht richtig; die Ursache konnte der Operator ohne Modell nicht lesen"
@@ -191,7 +204,10 @@ def run(s):
     if owner and waits:
         said.append(f"Nur du kannst das: {owner} (Laib hat die Box-Aufgabe dazu schon angelegt, die Karte wartet darauf)")
     elif owner:
-        said.append(f"Nur du kannst das: {owner} ({task(s, owner, cause)})")
+        said.append(f"Nur du kannst das: {owner} ({task(s, owner, cause, now)})")
+    if werk:
+        svc = next(iter(bad + sorted(set().union(*(services(p) for _, p in red_)))), "")
+        said.append(WERK.format(svc, werk.rstrip(".")) if svc else f"Offen, ohne dass ein Dienst feststeht: {werk.rstrip('.')}")
     follow = sorted({w["vorschlag"] for _, p in red_ for w in field(p, "wahl", []) or [] if w.get("vorschlag")})  # the ways on its cards (ADR 0036)
     text = f"Durchgang #{', #'.join(map(str, ids))} um {hm(at, now)} rot: {cause.rstrip('.')}." + "".join(f" {x}." for x in said)
     r = s.call("laib_note", kind="incident", text=text, karten=",".join(str(i) for i in [i for i, _ in red_] + follow))

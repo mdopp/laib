@@ -48,7 +48,6 @@ func (a Aufgabe) open() bool            { return a.Erledigt == nil }
 func (a Aufgabe) due(today string) bool { return a.open() && a.Erinnern != "" && a.Erinnern <= today }
 
 var (
-	fuerRe   = regexp.MustCompile(`^person:[a-z0-9][a-z0-9._-]{0,63}$`)
 	seiteRe  = regexp.MustCompile(`^/[a-z0-9][a-z0-9/_-]{0,63}$`)
 	keyRe    = regexp.MustCompile(`^schluessel:([A-Z][A-Z0-9_]{0,63})$`)
 	befundRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}( [A-Za-z0-9][A-Za-z0-9._-]{0,63})?$`) // a key's topic is its NAME
@@ -67,13 +66,6 @@ func parseWeg(s string) (*Weg, error) {
 	return nil, fmt.Errorf("%q ist kein Weg: eine Seite von Homes (/stimme), laib (auf Laibs Status-Seite unter Aufgaben), gespraech (gemeinsam mit dem Boten) oder schluessel:<NAME> (ein Schlüssel auf der Box-Seite)", s)
 }
 
-func checkFuer(s string) error {
-	if s != "admins" && s != "alle" && !fuerRe.MatchString(s) {
-		return fmt.Errorf("%q: für wen die Aufgabe ist, ist admins, alle oder person:<login>, z. B. person:anna", s)
-	}
-	return nil
-}
-
 func checkDay(s string) error {
 	if _, err := time.Parse(time.DateOnly, s); err != nil {
 		return fmt.Errorf("%q ist kein Datum der Form JJJJ-MM-TT", s)
@@ -90,11 +82,7 @@ func checkBefund(s string) error {
 
 const aufgabeUsage = `usage: laib aufgabe list [--alle] [--faellig] | zeigen <id> | add "<titel>" [--warum W] [--erinnern JJJJ-MM-TT] [--fertig-wenn "<probe> [<dienst|thema>]"] [--fuer admins|alle|person:<login>] [--weg /seite|laib|gespraech] | erledigt <id> | zurueckstellen <id> <JJJJ-MM-TT> | befund <id> "<probe> [<dienst|thema>]"`
 
-// cmdAufgabe: `laib aufgabe list [--alle] [--faellig] | zeigen <id> | add "<titel>"
-// [--warum W] [--erinnern JJJJ-MM-TT] [--fertig-wenn "<probe> [<dienst|thema>]"]
-// [--fuer admins|alle|person:<login>] [--weg /seite|laib|gespraech] | erledigt <id>
-// | zurueckstellen <id> <JJJJ-MM-TT> | befund <id> "<probe> [<dienst|thema>]"`
-// (#667, #759, #878): the box's to-do list. Here the input is checked and the
+// cmdAufgabe is laib aufgabe (aufgabeUsage; #667, #759, #878): the box's to-do list. Here the input is checked and the
 // answer worded (#1234); the list is aufgaben.yml in the state repo, and who
 // sees and changes which task the kernel's part decides (aufgabe_kern), as
 // the caller.
@@ -126,6 +114,9 @@ func cmdAufgabe(ctx context.Context, env *Env, args []string) int {
 	if err != nil {
 		return env.fail(err)
 	}
+	if why := tor(env.Actor, act, pos, val); why != "" {
+		return env.refused("Box-Aufgabe nicht angelegt: " + why)
+	}
 	var reply struct {
 		Aufgabe Aufgabe `json:"aufgabe"`
 		Selbst  bool    `json:"selbst"`
@@ -150,11 +141,36 @@ func cmdAufgabe(ctx context.Context, env *Env, args []string) int {
 	case a.FertigWenn != "":
 		msg += fmt.Sprintf(". Laib hakt sie nicht selbst ab: %s misst nicht bei jedem diag, abhaken tut ein Mensch.", a.FertigWenn)
 	}
-	if env.JSON {
-		return env.emit(map[string]any{"message": msg, "aufgabe": a})
+	return env.answer(map[string]any{"message": msg, "aufgabe": a})
+}
+
+var (
+	siezt  = regexp.MustCompile(`(en|[Bb]itte|dass|wenn|ob) Sie\b|\bIhnen\b|\bIhre[mnrs]?\b|\b(Der|der|den|dem) (Besitzer|Nutzer|Administrator)\b`)
+	fremd  = regexp.MustCompile(`(?i)\b(the|and|please|your|with|must|should|check)\b`)
+	saetze = regexp.MustCompile(`[.!?] +\S`)
+)
+
+// tor says why a task an agent (ops, claude) wants to give a person is refused, "" when it may go (#1300, owner
+// 2026-12-22: „Überprüfen Sie die Netzwerkverbindung …“): one German sentence with du, a way and an end. What a
+// person says or taps (Homes, the Bote's wish, a human at the shell) is not judged.
+func tor(actor, act string, pos []string, val map[string]string) string {
+	hand, _, _ := strings.Cut(actor, ":")
+	key := strings.HasPrefix(val["--weg"], "schluessel:") // closes itself once the key is there
+	switch words := strings.Join(pos[1:], " ") + " " + val["--warum"]; {
+	case act != "add" || hand != "ops" && hand != "claude":
+		return ""
+	case siezt.MatchString(words):
+		return "sprich den Menschen mit du an, nicht mit Sie oder als „der Besitzer“"
+	case len(fremd.FindAllString(words, 2)) > 1:
+		return "Titel und Grund sind deutsch, in Alltagsworten"
+	case saetze.MatchString(pos[1]):
+		return "der Titel ist ein einziger Satz: was zu tun ist; das Warum steht in --warum"
+	case val["--weg"] == "":
+		return "sie braucht einen Weg (--weg): wo man sie erledigt, /seite in Homes, laib, gespraech oder schluessel:NAME. Hängt sie nicht an einem Menschen (kaufen, anschließen, ein Passwort, ein Konto, eine Entscheidung), ist sie Arbeit für die Werkstatt: laib escalate"
+	case !key && val["--fertig-wenn"] == "" && val["--erinnern"] == "":
+		return "sie braucht ein Ende: --fertig-wenn mit dem Befund aus laib diag, der dann weg ist, oder, wo nichts misst, --erinnern mit dem Tag, an dem du nachfragst"
 	}
-	fmt.Fprintln(env.Out, msg)
-	return exitOK
+	return ""
 }
 
 // aufgabeKernArgs checks a change's input and turns it into the kernel part's argv and stdin.
@@ -168,7 +184,7 @@ func aufgabeKernArgs(act string, pos []string, val map[string]string) ([]string,
 		for _, c := range []struct {
 			v     string
 			check func(string) error
-		}{{val["--erinnern"], checkDay}, {val["--fertig-wenn"], checkBefund}, {cmp.Or(val["--fuer"], "admins"), checkFuer}} {
+		}{{val["--erinnern"], checkDay}, {val["--fertig-wenn"], checkBefund}} {
 			if c.v != "" && c.check(c.v) != nil {
 				return nil, "", c.check(c.v)
 			}

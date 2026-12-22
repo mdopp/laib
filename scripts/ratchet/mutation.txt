@@ -1,7 +1,6 @@
 # scripts/ratchet.py mutation: surviving mutants, the number is how many on that line's text
 # written by `scripts/ratchet.py --update`; lowered in the PR that fixes one, raised only with --accept
-# total 437
-3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: Warum: "Der Bote kam bei " + svc.Name + " nicht weiter; was er wusste und der Stand liegen in " + p}, env.Actor, time.Now())
+# total 425
 2 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: bad = append(bad, c.What+" "+c.Detail)
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: case args[i] == "--container" && i+1 < len(args):
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "stop", Service: svc.Name, Reason: why, Result: "info", Detail: "gestoppt und pausiert bis " + until.Local().Format("02.01. 15:04")})
@@ -10,22 +9,17 @@
 3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: detail = p + " (Intake rot: " + err.Error() + ")"
 3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: detail, out["aufgabe"] = p+" (Box-Aufgabe rot: "+err.Error()+")", nil
 3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: detail, out["issue"] = url+" ("+p+")", url
-2 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: es, _ := journal.Read(env.Paths.Journal, time.Now().Add(-24*time.Hour))
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: for i := 0; i+1 < len(args); i++ {
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: green, done := false, apply.Mark(st, env.Paths, verb, env.Actor, "", []string{svc.Name}, 5*time.Minute) // #978
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: id = strings.TrimPrefix(args[i+1], "#")
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: if err != nil || d > 24*time.Hour {
-1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: list, a = aufgaben.Add(list, aufgaben.Aufgabe{Titel: "Frage aus dem Boten: " + firstLine(strings.Join(args[1:], " "), 150),
-3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: name := time.Now().UTC().Format("2006-01-02T15-04-05") + "-" + svc.Name + ".md"
 3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: return cli.Refused(env, p+" trägt "+journal.Redacted+" aus laib read: so überschriebe es ein Geheimnis mit der Schwärzung. Ändere die Datei im Container (laib exec, z. B. sed -i), oder schreib sie mit dem echten Wert")
-1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: return string(r[:n]) + "…"
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: until, why := time.Now().Add(2*time.Hour), strings.Join(args[1:], " ")
 3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: } else if url, ok, err := inbox.Issue(ctx, env, st, "Eskalation "+svc.Name+": "+cli.Tail(strings.Join(args[1:], " "), 80), b.String(), "needs-claude"); err != nil {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_BOUNDARY: case args[i] == "--container" && i+1 < len(args):
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_BOUNDARY: for i := 0; i+1 < len(args); i++ {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_BOUNDARY: if err != nil || d > 24*time.Hour {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_BOUNDARY: if len(args) > 2 && args[1] == "--until" {
-1 internal/envelope/envelope.go: not-covered CONDITIONALS_BOUNDARY: if len(r) <= n {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_BOUNDARY: if parts := strings.Split(f, "/"); len(parts) > 2 && parts[0] == "services" && !slices.Contains(svcs, parts[1]) {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: case args[i] == "--":
 2 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: case args[i] == "--container" && i+1 < len(args):
@@ -36,24 +30,18 @@
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if code != cli.ExitOK {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if code := envelope(ctx, env, st, svc, "apply", fmt.Sprintf("#%d %s", n, p.Reason)); code != cli.ExitOK {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if code := envelope(ctx, env, st, svc, verb, verb); code != cli.ExitOK {
-1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if detail, out["aufgabe"] = fmt.Sprintf("Box-Aufgabe #%d (%s)", a.ID, p), a.ID; err != nil {
-2 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if e.Service == svc.Name || e.Service == "" {
 2 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if err != nil {
 2 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if err != nil || d > 24*time.Hour {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if err := apply.WritePause(env.Paths, apply.Pause{Service: svc.Name, By: env.Actor, Until: until.UTC(), Reason: why}); err != nil {
-1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if err := os.WriteFile(p, []byte(b.String()), 0o644); err != nil {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if err := run(ctx, u); err != nil {
 3 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if h := proposal.Hand(env.Actor); verb != "start" && h != "human" && h != "homes" {
 2 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if len(args) > 2 && args[1] == "--until" {
-1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if len(r) <= n {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if len(svcs) == 0 {
 2 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if parts := strings.Split(f, "/"); len(parts) > 2 && parts[0] == "services" && !slices.Contains(svcs, parts[1]) {
-1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if proposal.Hand(env.Actor) == "bote" {
 2 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if verb == "start" {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if verb == "stop" {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: } else if url, ok, err := inbox.Issue(ctx, env, st, "Eskalation "+svc.Name+": "+cli.Tail(strings.Join(args[1:], " "), 80), b.String(), "needs-claude"); err != nil {
 1 internal/envelope/envelope.go: not-covered INCREMENT_DECREMENT: for i := 0; i+1 < len(args); i++ {
-1 internal/envelope/envelope.go: not-covered INVERT_NEGATIVES: es, _ := journal.Read(env.Paths.Journal, time.Now().Add(-24*time.Hour))
 1 internal/envelope/private.go: not-covered ARITHMETIC_BASE: return cli.Refused(env, proposal.Named(svc.Name)+" ist versiegelt: dort sieht niemand hinein, kein Agent und kein Mensch über Laib (ADR 0032). Den Zustand zeigen laib status und laib logs")
 3 internal/envelope/private.go: not-covered CONDITIONALS_NEGATION: case private != "approval" || hand == "human" || verb == "write":
 1 internal/envelope/private.go: not-covered CONDITIONALS_NEGATION: case private == "sealed":

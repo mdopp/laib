@@ -37,11 +37,12 @@ LOGS = {"home-assistant.service": "2026-11-14T09:54:49+00:00 box systemd-home-as
                                   "2026-11-14T09:55:19+00:00 box systemd-home-assistant[7]: 2026-11-14 10:55:19+01:00 ERROR (MainThread) [homeassistant.components.api] Error during service call to update.install: Open the Marketplace and read the warning first, installing and updating work once it is accepted\n"
                                   "2026-11-14T09:30:00+00:00 box systemd-home-assistant[7]: 2026-11-14 10:30:00+01:00 ERROR (MainThread) [x] long before\n"}
 CAUSE = "Home Assistant hat die Erweiterungen abgelehnt: der Marktplatz-Hinweis ist für Laibs Benutzer nicht bestätigt."
-OWNER = "Den Marktplatz-Hinweis in Home Assistant für Laibs Benutzer bestätigen."
+OWNER = "Bestätige in Home Assistant einmal den Hinweis des Marktplatzes."
+WERK = "Die Vorlage soll den Hinweis selbst erkennen."
 
 
 class Fake:
-    def __init__(self, trigger=None, journal=(RED, BACK), cards=CARDS, answer=f"Ursache: {CAUSE}\nBesitzer: {OWNER}", steps=0, state=None):
+    def __init__(self, trigger=None, journal=(RED, BACK), cards=CARDS, answer=f"Ursache: {CAUSE}\nMensch: entscheiden: {OWNER}\nWerkstatt: nein", steps=0, state=None):
         self.trigger = trigger or {"kind": "event", "service": "", "detail": ": apply: home-assistant: post-deploy exit status 1"}
         self.now, self.state, self.skill, self.data = "2026-11-14T09:56:21Z", state, {"granted": ["journal", "inbox", "logs", "propose", "aufgabe", "note"]}, {}
         self.journal, self.cards, self.answer, self.steps = list(journal), [dict(c) for c in cards], answer, steps
@@ -93,7 +94,7 @@ class Durchgang(unittest.TestCase):
         self.assertTrue(props[1]["reason"].startswith("Homes: Unter Geräte steht") and "mit dem roten Durchgang von #543 zurückgenommen" in props[1]["reason"])
         self.assertFalse(any("approve" in t or "rollback" in t for t, _ in s.calls))
         # what only the owner can do is one Box-Aufgabe
-        self.assertEqual(s.tools("laib_aufgabe")[1], {"action": "add", "titel": OWNER, "warum": CAUSE})
+        self.assertEqual(s.tools("laib_aufgabe")[1], {"action": "add", "titel": OWNER, "warum": CAUSE, "weg": "laib", "erinnern": "2026-11-21"})
         # the cause onto the run's cards and their follow-ups, in one note
         note = s.tools("laib_note")[0]
         self.assertEqual(note["karten"], "542,543,546,547,548")
@@ -126,6 +127,26 @@ class Durchgang(unittest.TestCase):
         self.assertIn("Laib hat jede Freigabe allein angewendet; angewendet ist #542, #546.", note["text"])
         self.assertIn("Laib hat die Box-Aufgabe dazu schon angelegt, die Karte wartet darauf", note["text"])
 
+    # Ablauf L-51, L-218
+    def test_technical_work_goes_to_the_werkstatt_never_to_the_owner(self):
+        # what the model answered on 2026-12-15 and 16, and the forms it may slip into
+        for line in ("Mensch: Überprüfen Sie die Netzwerkverbindung und die Konfiguration des Routers.\nWerkstatt: nein",
+                     "Mensch: prüfen: Die Konfiguration des SNI-Dienstes prüfen.\nWerkstatt: nein", "Mensch: nein\nWerkstatt: Die Konfiguration des SNI-Dienstes prüfen.",
+                     "**Werkstatt**: Die Konfiguration des SNI-Dienstes prüfen."):
+            s = Fake(answer=f"Ursache: {CAUSE}\n{line}")
+            run.run(s)
+            self.assertEqual(s.tools("laib_aufgabe"), [], line)
+            note = s.tools("laib_note")[0]["text"]
+            self.assertRegex(note, r"rot: .*\. Arbeit für die Werkstatt an home-assistant: [^.]*Konfiguration des ")
+            self.assertNotIn("Nur du kannst das", note)
+        # both: each to its own
+        s = Fake(answer=f"Ursache: {CAUSE}\nMensch: Konto: {OWNER}\nWerkstatt: {WERK}")
+        run.run(s)
+        self.assertEqual(s.tools("laib_aufgabe")[1]["titel"], OWNER)
+        self.assertTrue(s.tools("laib_note")[0]["text"].endswith(f"Arbeit für die Werkstatt an home-assistant: {WERK}"))
+        self.assertIn("nie mit Sie", s.asked[0])
+        self.assertEqual({t for t, _ in s.calls} - {"laib_journal", "laib_inbox", "laib_logs", "laib_propose", "laib_aufgabe", "laib_note"}, set(), "no tool its hand lacks")
+
     def test_once_per_run_and_never_for_another_red(self):
         s = Fake(state={"done": [RUN]})
         self.assertEqual((run.run(s)["outcome"], s.tools("laib_note")), ("idle", []))
@@ -151,7 +172,7 @@ class Durchgang(unittest.TestCase):
 
     def test_an_edit_it_cannot_redo_is_named_not_guessed(self):
         tree = dict(CARDS[2], intent={"at": {"box.yml:hostNetwork": "[druck]"}}, files=["box.yml"])
-        s = Fake(cards=[CARDS[0], CARDS[1], tree] + CARDS[3:], answer=f"Ursache: {CAUSE}\nBesitzer: nein")
+        s = Fake(cards=[CARDS[0], CARDS[1], tree] + CARDS[3:], answer=f"Ursache: {CAUSE}\nMensch: nein\nWerkstatt: nein")
         run.run(s)
         text = s.tools("laib_note")[0]["text"]
         self.assertIn("#546 lässt sich nicht von selbst neu vorschlagen", text)

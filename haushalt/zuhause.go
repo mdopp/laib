@@ -113,9 +113,5 @@ func (e *Env) propose(ctx context.Context, service, reason, msg string, edit ...
 	}
 	e.journal(service, reason, fmt.Sprintf("#%d (%s) wartet auf Freigabe", id, class))
 	msg = fmt.Sprintf(msg, id)
-	if e.JSON {
-		return e.emit(map[string]any{"proposal": id, "class": class, "message": msg})
-	}
-	fmt.Fprintln(e.Out, msg)
-	return exitOK
+	return e.answer(map[string]any{"proposal": id, "class": class, "message": msg})
 }

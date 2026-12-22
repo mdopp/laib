@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mdopp/laib/internal/aufgaben"
 	"github.com/mdopp/laib/internal/cli"
 	"github.com/mdopp/laib/internal/journal"
 	"github.com/mdopp/laib/internal/sysd"
@@ -185,5 +186,39 @@ func TestInspectWaitsForHealthFiveSeconds(t *testing.T) {
 	os.WriteFile(p, append(b, []byte("health: {http: \""+srv.URL+"\"}\n")...), 0o644)
 	if code, out := call(Inspect, ""); code != cli.ExitOK || !strings.Contains(out, "Client.Timeout") {
 		t.Errorf("exit %d: %s", code, out)
+	}
+}
+
+// #863, #1300: the Bote's question becomes one Box-Aufgabe for the admins:
+// what it was about, where the bundle lies, a way and the day it asks again.
+func TestTheBotesQuestionHasAWayAndAnEnd(t *testing.T) {
+	env, _, _, _ := privateEnv(t)
+	for ago, was := range map[time.Duration]string{23 * time.Hour: "gestern noch", 25 * time.Hour: "zu lange her"} {
+		journal.Append(env.Paths.Journal, journal.Entry{T: time.Now().Add(-ago), Actor: "laib", Verb: "note", Service: "whoami", Detail: was})
+	}
+	journal.Append(env.Paths.Journal, journal.Entry{T: time.Now(), Actor: "laib", Verb: "note", Service: "auth", Detail: "ein anderer Dienst"})
+	if code := Escalate(context.Background(), as(env, "bote:anna"), []string{"whoami", "Wie", "stelle ich das um?"}); code != cli.ExitOK {
+		t.Fatalf("exit %d", code)
+	}
+	list, err := aufgaben.Load(env.Paths.State)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("want one task: %+v %v", list, err)
+	}
+	a, week := list[0], time.Now().AddDate(0, 0, 7).Format(time.DateOnly)
+	files, _ := filepath.Glob(filepath.Join(env.Paths.Home, "escalations", "*-whoami.md"))
+	if len(files) != 1 || a.Titel != "Frage aus dem Boten: Wie stelle ich das um?" ||
+		a.Warum != "Der Bote kam bei whoami nicht weiter; was er wusste und der Stand liegen in "+files[0] {
+		t.Errorf("the task: %q, %q; the bundle: %v", a.Titel, a.Warum, files)
+	}
+	if b, _ := os.ReadFile(files[0]); !strings.Contains(string(b), "gestern noch") || strings.Contains(string(b), "zu lange her") || strings.Contains(string(b), "ein anderer Dienst") {
+		t.Errorf("the bundle holds the service's last 24 hours:\n%s", b)
+	}
+	for n, cut := range map[int]bool{150: false, 151: true} {
+		if got := firstLine(strings.Repeat("ä", n), 150); strings.HasSuffix(got, "…") != cut {
+			t.Errorf("a title of %d runes: %q", n, got)
+		}
+	}
+	if a.Weg == nil || !a.Weg.Laib || a.Erinnern != week {
+		t.Errorf("a way and an end: %+v, %s", a.Weg, a.Erinnern)
 	}
 }

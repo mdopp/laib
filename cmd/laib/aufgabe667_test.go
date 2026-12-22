@@ -67,7 +67,7 @@ func TestBoxAufgabenOverMCP(t *testing.T) {
 		t.Errorf("required %v", schema["required"])
 	}
 
-	got, out, code := callAufgabe(t, env, "ops", map[string]any{"action": "add", "titel": "Wächter von außen", "warum": "fällt die Box aus, erfährt es niemand", "erinnern": time.Now().AddDate(0, 0, 7).Format("2006-01-02"), "fertig_wenn": "watchdog"})
+	got, out, code := callAufgabe(t, env, "ops", map[string]any{"action": "add", "titel": "Wächter von außen", "warum": "fällt die Box aus, erfährt es niemand", "erinnern": time.Now().AddDate(0, 0, 7).Format("2006-01-02"), "fertig_wenn": "watchdog", "weg": "laib"})
 	if code != cli.ExitOK || got.Aufgabe.ID != 1 || got.Aufgabe.Von != "ops" || got.Aufgabe.FertigWenn != "watchdog" || !strings.Contains(got.Message, "#1") {
 		t.Fatalf("ops add: exit %d: %s", code, out)
 	}
@@ -75,14 +75,14 @@ func TestBoxAufgabenOverMCP(t *testing.T) {
 		t.Fatalf("the bote added a task: %s", out)
 	}
 	for _, bad := range []map[string]any{{"action": "add"}, {"action": "add", "titel": "x", "erinnern": "1.12."}, {"action": "add", "titel": "x", "fertig_wenn": "Watch Dog!"}} {
-		if _, out, code := callAufgabe(t, env, "claude", bad); code == cli.ExitOK {
+		if _, out, code := callAufgabe(t, env, "homes", bad); code == cli.ExitOK {
 			t.Errorf("%v was accepted: %s", bad, out)
 		}
 	}
 	if _, out, code := callAufgabe(t, env, "ops", map[string]any{"action": "erledigt", "id": "1"}); code == cli.ExitOK {
 		t.Fatalf("ops checked a task off: %s", out)
 	}
-	got, out, code = callAufgabe(t, env, "claude", map[string]any{"action": "add", "titel": "TOTP für mdopp prüfen"})
+	got, out, code = callAufgabe(t, env, "claude", map[string]any{"action": "add", "titel": "Richte für mdopp den zweiten Faktor ein", "weg": "laib", "erinnern": "2030-01-01"})
 	if code != cli.ExitOK || got.Aufgabe.ID != 2 {
 		t.Fatalf("claude add: %s", out)
 	}
@@ -135,7 +135,7 @@ func TestBoxAufgabenOverMCP(t *testing.T) {
 		t.Fatalf("the watchdog finding is not deferred: %v", f)
 	}
 	// the raid probe cannot be measured here (no laib-disk): its task stays open
-	callAufgabe(t, env, "claude", map[string]any{"action": "add", "titel": "Zweite Datenplatte", "fertig_wenn": "raid"})
+	callAufgabe(t, env, "claude", map[string]any{"action": "add", "titel": "Zweite Datenplatte", "fertig_wenn": "raid", "weg": "laib"})
 	// the owner sets the watchdog: diag no longer sees it and closes the task
 	box := filepath.Join(env.Paths.State, "box.yml")
 	b, _ := os.ReadFile(box)

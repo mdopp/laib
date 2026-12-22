@@ -84,10 +84,10 @@ func TestATaskIsForSomeoneAndHausSeesOnlyItsPersonsOwn(t *testing.T) {
 		}
 		return l[0]
 	}
-	if a := add("claude", map[string]any{"titel": "Sicherung außer Haus", "fertig_wenn": "backup offsite"}); a.Fuer != "admins" || a.FertigWenn != "backup offsite" || a.Weg != nil {
+	if a := add("claude", map[string]any{"titel": "Sicherung außer Haus", "fertig_wenn": "backup offsite", "weg": "laib"}); a.Fuer != "admins" || a.FertigWenn != "backup offsite" || a.Weg == nil {
 		t.Fatalf("without fuer it is the admins': %+v", a)
 	}
-	if a := add("claude", map[string]any{"titel": "Stimme aufnehmen", "fuer": "person:anna", "weg": "/stimme"}); a.Fuer != "person:anna" || a.Weg == nil || a.Weg.Seite != "/stimme" {
+	if a := add("claude", map[string]any{"titel": "Stimme aufnehmen", "fuer": "person:anna", "weg": "/stimme", "erinnern": "2030-01-01"}); a.Fuer != "person:anna" || a.Weg == nil || a.Weg.Seite != "/stimme" {
 		t.Fatalf("anna's: %+v", a)
 	}
 	// #1168: the journal says that a person's task exists, not whose
@@ -97,7 +97,7 @@ func TestATaskIsForSomeoneAndHausSeesOnlyItsPersonsOwn(t *testing.T) {
 	if a := add("homes", map[string]any{"titel": "Joshua auf Signal", "fuer": "person:bert", "weg": "gespraech", "von": "mama"}); a.Fuer != "person:bert" || a.Weg == nil || !a.Weg.Gespraech {
 		t.Fatalf("bert's: %+v", a)
 	}
-	if a := add("ops", map[string]any{"titel": "Homes-App koppeln", "fuer": "alle", "fertig_wenn": "watchdog"}); a.Fuer != "alle" || a.FertigWenn != "watchdog" {
+	if a := add("ops", map[string]any{"titel": "Homes-App koppeln", "fuer": "alle", "fertig_wenn": "watchdog", "weg": "/geraete"}); a.Fuer != "alle" || a.FertigWenn != "watchdog" {
 		t.Fatalf("everyone's: %+v", a)
 	}
 	for _, bad := range []map[string]any{
@@ -105,7 +105,7 @@ func TestATaskIsForSomeoneAndHausSeesOnlyItsPersonsOwn(t *testing.T) {
 		{"titel": "x", "fertig_wenn": "Watch Dog!"}, {"titel": "x", "befund": "raid", "fertig_wenn": "watchdog"},
 	} {
 		bad["action"] = "add"
-		if _, _, out, code := callTasks(t, env, "claude", bad); code == cli.ExitOK {
+		if _, _, out, code := callTasks(t, env, "homes", bad); code == cli.ExitOK {
 			t.Errorf("%v was accepted: %s", bad, out)
 		}
 	}
@@ -181,11 +181,11 @@ func TestAFertigWennLaibCannotMeasureSaysSo(t *testing.T) {
 	env, _ := testBox(t)
 	withHaushalt(t, env) // behind the door since #1234
 	t.Setenv("LAIB_DISK", "/nonexistent")
-	out, code := mcp.Call(context.Background(), env, mustState(t, env), "claude", "laib_aufgabe", map[string]any{"action": "add", "titel": "/boot aufräumen", "fertig_wenn": "boot"})
+	out, code := mcp.Call(context.Background(), env, mustState(t, env), "claude", "laib_aufgabe", map[string]any{"action": "add", "titel": "/boot aufräumen", "fertig_wenn": "boot", "weg": "laib"})
 	if code != cli.ExitOK || !strings.Contains(out, "hakt sie nicht selbst ab") {
 		t.Fatalf("exit %d: %s", code, out)
 	}
-	out, code = mcp.Call(context.Background(), env, mustState(t, env), "claude", "laib_aufgabe", map[string]any{"action": "add", "titel": "Wächter", "fertig_wenn": "watchdog"})
+	out, code = mcp.Call(context.Background(), env, mustState(t, env), "claude", "laib_aufgabe", map[string]any{"action": "add", "titel": "Wächter", "fertig_wenn": "watchdog", "weg": "laib"})
 	if code != cli.ExitOK || !strings.Contains(out, "hakt sie selbst ab") || strings.Contains(out, "nicht selbst") {
 		t.Fatalf("exit %d: %s", code, out)
 	}

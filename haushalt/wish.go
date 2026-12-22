@@ -66,11 +66,7 @@ func Wish(ctx context.Context, env *Env, args []string) int {
 	body := text + "\n\n— aufgenommen über `laib wish` von " + env.Actor + " auf " + in.Domain + ", " + time.Now().Format("02.01.2006 15:04") + ".\n\nNächster Schritt: ein Mensch schneidet daraus ein Ticket mit Akzeptanzkriterien und gibt es als Karte ans Auftragsbrett oder baut es selbst (#56, ADR 0038)."
 	if in.Repo == "" {
 		env.journal("", first, "kein Intake in box.yml: der Wunsch steht hier, bis jemand ihn liest: "+text)
-		if env.JSON {
-			return env.emit(map[string]string{"issue": ""})
-		}
-		fmt.Fprintln(env.Out, "aufgeschrieben im Journal (kein Intake konfiguriert — box.yml intake.repo)")
-		return exitOK
+		return env.answer(map[string]any{"issue": "", "message": "aufgeschrieben im Journal (kein Intake konfiguriert — box.yml intake.repo)"})
 	}
 	url, err := env.GitHub.issue(ctx, in.Repo, title, body, cmp.Or(in.Label, "wunsch"))
 	if err != nil {
@@ -100,19 +96,15 @@ func boteWish(ctx context.Context, env *Env, args []string) int {
 		return env.fail(errors.New(`usage: laib wish [--von <login>] "<was das Haus braucht>"`))
 	}
 	first := headline(text)
-	warum := text + " — " + who + " hat sich das über den Boten gewünscht, " + time.Now().Format("02.01.2006 15:04") + "; ob daraus Arbeit für die Werkstatt wird, entscheidet der Admin."
-	id, err := env.Laib.Aufgabe(ctx, env.Ceiling, "add", "Wunsch aus dem Boten: "+first, "--warum", warum, "--fuer", "admins", "--von", by)
+	warum := text + " — " + who + " hat sich das über den Boten gewünscht, " + time.Now().Format("02.01.2006 15:04") + ". Du entscheidest, ob daraus ein Auftrag für die Werkstatt wird."
+	id, err := env.Laib.Aufgabe(ctx, env.Ceiling, "add", "Wunsch aus dem Boten: "+first, "--warum", warum, "--fuer", "admins", "--weg", "laib", "--erinnern", time.Now().AddDate(0, 0, 7).Format(time.DateOnly), "--von", by)
 	if err != nil {
 		env.journalAs("red", "", first, err.Error())
 		return env.fail(err)
 	}
 	msg := fmt.Sprintf("Der Wunsch liegt beim Admin als Box-Aufgabe #%d; er entscheidet, was daraus wird.", id)
 	env.journal("", first, fmt.Sprintf("Box-Aufgabe #%d für die Admins", id))
-	if env.JSON {
-		return env.emit(map[string]any{"aufgabe": id, "message": msg})
-	}
-	fmt.Fprintln(env.Out, msg)
-	return exitOK
+	return env.answer(map[string]any{"aufgabe": id, "message": msg})
 }
 
 // headline is a wish's title: its first sentence, cut after 70 runes.
