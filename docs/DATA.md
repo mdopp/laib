@@ -398,8 +398,8 @@ writes `KALENDER_ABOS`.
   no name).
 - **A phone's own account:** Homes can give a paired phone the account
   `geraet-<its id>` with a random password (FIFO line `device`); the phone
-  alone keeps the password, the box its hash. It opens exactly what its
-  person opens, and is an account of this Samba only: not in LLDAP, no
+  alone keeps the password, the box its hash. It opens its
+  person's files and the common ones, never the Werkstatt's, and is an account of this Samba only: not in LLDAP, no
   login anywhere else. `samba-accounts/devices` says whose it is. It ends
   when Homes removes the phone (`forget`), when the person leaves the
   household, or when that file does not name it, and its open connections

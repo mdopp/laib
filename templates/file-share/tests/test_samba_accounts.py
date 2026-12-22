@@ -277,7 +277,7 @@ class Accounts(unittest.TestCase):
         self.send(f"device {who} {i} " + base64.b64encode(pw.encode()).decode())
 
     # Ablauf L-216
-    def test_a_phone_opens_what_its_person_opens_and_nothing_else(self):
+    def test_a_phone_opens_its_persons_files_and_the_common_ones_only(self):
         (self.root / "tree/photos/anna").mkdir(parents=True)
         self.start(admins="anna\n")
         n = (self.fake / "argv").read_text().count("close-share")
@@ -285,13 +285,11 @@ class Accounts(unittest.TestCase):
         self.wait(lambda: A in self.share("gemeinsam"), "the phone in the common share")
         self.assertEqual(self.share("person-geraet-" + A), self.share("person-anna").replace("valid users = anna", "valid users = geraet-" + A))
         self.assertIn("path = " + str(self.root / "tree/personen/anna"), self.share("person-geraet-" + A))
-        self.assertEqual(self.share("werkstatt"), f"available = yes\nvalid users = anna geraet-{A}\n")
+        self.assertEqual(self.share("werkstatt"), "available = yes\nvalid users = anna\n", "an admin's phone does not carry the Werkstatt")
         self.wait(lambda: self.devices() == f"{A} anna\n", "whose it is")
-        # the files change first, then the share is closed (this failed once on a slow runner, 2026-12-22)
-        self.wait(lambda: (self.fake / "argv").read_text().count("close-share") > n, "the werkstatt's share closed")
         self.phone("ben", B)
         self.wait(lambda: B in self.share("gemeinsam") and B in self.devices(), "ben's phone, no admin's")
-        self.assertEqual((self.fake / "argv").read_text().count("close-share"), n + 1, "of all shares only the werkstatt's list closes one")
+        self.assertEqual((self.fake / "argv").read_text().count("close-share"), n, "a new phone interrupts nobody")
         self.assertNotIn("telefon", self.output() + (self.fake / "argv").read_text())
         self.assertNotIn("geraet", (self.dir / "status").read_text(), "Homes' list of passwords is of people")
 

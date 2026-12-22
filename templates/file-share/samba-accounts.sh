@@ -14,10 +14,10 @@
 # A paired phone has an account of its own, geraet-<its id in Homes>, with a
 # password Homes made and nobody types: "device <login> <id> <base64>" makes or
 # renews it, "forget <id>" ends it. $DIR/devices is whose it is ("<id>
-# <login>"). It opens what its person opens, nothing else, and is an account of
-# this Samba alone. It goes with its person, and when $DIR/devices does not
-# name it; Homes ends one whose phone is removed or lapsed. Whoever loses an
-# account loses the open connections with it.
+# <login>"). It opens its person's files and the common ones, never the
+# Werkstatt's, and is an account of this Samba alone. It goes with its person,
+# and when $DIR/devices does not name it; Homes ends one whose phone is removed
+# or lapsed. Whoever loses an account loses the open connections with it.
 #
 # Who sees what (smb.conf's part that depends on the people) is written here
 # too, into $BOX, once before smbd starts ("samba-accounts.sh shares") and
@@ -29,7 +29,7 @@
 #                 and „Mein bisheriger Ordner“ (a top-level folder named like
 #                 the login), for <u> only; all their deleted files wait in
 #                 „Meine Dateien“, Papierkorb
-#   werkstatt     the LLDAP admins (#666), never the shared account
+#   werkstatt     the LLDAP admins (#666), never the shared account or a phone
 # Whoever ever had a folder in personen/ stays hidden after leaving.
 #
 # The passdb (smbpasswd, ServiceBay's on a migrated box) lives in
@@ -110,7 +110,7 @@ shares() {
 	hidden=$({ people members; ls "$TREE/personen"; } | tr A-Z a-z | sort -u | while read -r u; do name "$u" && printf '%s/' "$u"; done)
 	[ -z "$all" ] || printf 'available = yes\nvalid users = %s\nveto files = /personen/.stversions/%s\n' "$(with $all) $SHARE_USER" "$hidden" >"$BOX.new/gemeinsam"
 	adm=$(people admins | while read -r u; do member "$u" && echo "$u"; done | xargs)
-	[ -z "$adm" ] || printf 'available = yes\nvalid users = %s\n' "$(with $adm)" >"$BOX.new/werkstatt"
+	[ -z "$adm" ] || printf 'available = yes\nvalid users = %s\n' "$adm" >"$BOX.new/werkstatt"
 	diff -r "$BOX" "$BOX.new" >/dev/null && return
 	close=
 	[ "$(grep veto "$BOX/gemeinsam" 2>/dev/null)" = "$(grep veto "$BOX.new/gemeinsam" 2>/dev/null)" ] || close="Gemeinsam data"
