@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.92.0](https://github.com/mdopp/laib/compare/v2.91.0...v2.92.0) (2026-12-22)
+
+
+### Features
+
+* **template:** a paired phone has an account of its own on the network drive ([#1672](https://github.com/mdopp/laib/issues/1672)) ([a72f90c](https://github.com/mdopp/laib/commit/a72f90cfa7f1468d4522f4a953c926fc3c63346c))
+* **template:** the network drive separates people, encrypts, and keeps what was deleted ([#1668](https://github.com/mdopp/laib/issues/1668)) ([c2007eb](https://github.com/mdopp/laib/commit/c2007eb2c79654768d70c00357cc03cd2c2c7e23))
+
+
+### Bug Fixes
+
+* **logs:** what people write and say stays out of the logs, and a private service's log takes an Einblick ([#1674](https://github.com/mdopp/laib/issues/1674)) ([cf1149d](https://github.com/mdopp/laib/commit/cf1149d556cc06eef919427027c9da5518f25eb3))
+
 ## [2.91.0](https://github.com/mdopp/laib/compare/v2.90.0...v2.91.0) (2026-12-22)
 
 
