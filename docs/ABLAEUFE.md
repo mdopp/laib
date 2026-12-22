@@ -502,9 +502,9 @@ Wenn jemand im Netzlaufwerk eine Datei löscht,
 Dann liegt sie im Ordner „Papierkorb“: aus „Gemeinsam“ in dem für alle, aus den eigenen Ordnern in dem unter „Meine Dateien“, den nur diese Person sieht.
 Und nach 30 Tagen ist sie weg, früher nur, wenn auf der Platte weniger als 5 % frei sind, die ältesten zuerst.
 
-### L-216 Ein gekoppeltes Handy öffnet im Netzlaufwerk genau, was seine Person öffnet
+### L-216 Ein gekoppeltes Handy öffnet im Netzlaufwerk die Dateien seiner Person und die gemeinsamen
 Wenn Homes einem gekoppelten Handy einen eigenen Zugang zum Netzlaufwerk gibt,
-Dann sieht es dieselben Ordner wie seine Person, und niemand tippt oder speichert dafür ihr Passwort.
+Dann sieht es die Ordner seiner Person und die gemeinsamen, das Handy eines Admins aber nie die Werkstatt, und niemand tippt oder speichert dafür ihr Passwort.
 Und wird das Handy in Homes entfernt oder verlässt die Person den Haushalt, ist der Zugang weg und eine offene Verbindung beendet; die anderen Geräte merken davon nichts.
 
 ### L-44 Jeder Tipp antwortet sofort

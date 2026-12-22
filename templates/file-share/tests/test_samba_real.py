@@ -163,7 +163,9 @@ class People(Real):
     def test_a_phone_is_its_person_until_it_is_removed(self):
         self.start(admins=("anna",))
         anna, ben = self.box.phone("anna", "0a1b2c3d4e5f"), self.box.phone("ben", "ffeeddccbbaa")
-        self.assertEqual(self.box.shares(anna), self.box.shares("anna"))
+        self.assertIn("werkstatt", self.box.shares("anna"))   # an admin, on the PC
+        self.assertEqual(self.box.shares(anna), [s for s in self.box.shares("anna") if s != "werkstatt"])
+        self.no("werkstatt", anna, "ls")
         self.assertEqual(self.box.shares(ben), self.box.shares("ben"))
         self.assertNotIn("werkstatt", self.box.shares(ben))
         self.ok(MINE, anna, "put /etc/hostname vom-handy.txt")
