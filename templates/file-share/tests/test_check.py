@@ -4,7 +4,7 @@ are connected (its REST API with the key from its own config.xml, never
 printed), and who has a network-drive password (samba-accounts.sh's status
 file). A fake Syncthing stands in; a part that cannot be measured says so,
 never a number."""
-import json, os, subprocess, sys, tempfile, threading, unittest
+import json, os, subprocess, sys, tempfile, threading, time, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -52,12 +52,17 @@ class Fake:
         self.url = f"http://127.0.0.1:{self.srv.server_address[1]}"
 
 
-def run(url, config=CONFIG, accounts="admin 0\ncdopp 1761400000\nmdopp 1761500000\n", share=None):
+def run(url, config=CONFIG, accounts="admin 0\ncdopp 1761400000\nmdopp 1761500000\n", share=None, seen=None):
     d, st, acc = tempfile.mkdtemp(), tempfile.mkdtemp(), tempfile.mkdtemp()
     if config is not None:
         Path(st, "config.xml").write_text(config)
     if accounts is not None:
         Path(acc, "status").write_text(accounts)
+    for name, days in (seen or {}).items():   # samba-seen.sh's record: file, last connection days ago
+        f = Path(acc, "seen", name)
+        for sub in ("shared", "smb2"):
+            Path(acc, "seen", sub).mkdir(parents=True, exist_ok=True)
+        f.touch(); os.utime(f, (time.time() - days * 86400,) * 2)
     env = {"PATH": os.environ["PATH"], "SYNCTHING_URL": url, "SYNCTHING_CONFIG": str(Path(st, "config.xml")),
            "ACCOUNTS_DIR": acc, "SHARE_DIR": share or tempfile.gettempdir(), "STATUS_DIR": d}
     r = subprocess.run([sys.executable, "-"], input=SCRIPT.read_text(), text=True, capture_output=True, env=env, timeout=60)
@@ -89,6 +94,20 @@ class Check(unittest.TestCase):
         self.assertFalse(a.get("unmeasured"))
         _, st = run(Fake().url, accounts="anna 1761400000\n")
         self.assertEqual(st["findings"], [], "everyone has one: nothing asked, an open task closes")
+
+    def test_who_still_comes_the_old_way(self):
+        def said(**kw):
+            _, st = run(Fake().url, accounts="anna 1761400000\n", **kw)
+            return {f["topic"]: f["detail"] for f in st["findings"]}
+        self.assertEqual(said(), {})
+        got = said(seen={"since": 5, "shared/192.168.1.20": 1, "shared/192.168.1.21": 40, "smb2/192.168.1.30": 2})
+        self.assertIn("192.168.1.20 am ", got["netzlaufwerk-gemeinsames-konto"])
+        self.assertNotIn("192.168.1.21", got["netzlaufwerk-gemeinsames-konto"])   # not for a month: gone
+        self.assertIn("192.168.1.30 am ", got["netzlaufwerk-unverschluesselt"])
+        self.assertEqual(said(seen={"since": 5}), {}, "five days say nothing yet")
+        got = said(seen={"since": 31, "shared/192.168.1.21": 40})
+        self.assertEqual(list(got), ["netzlaufwerk-gemeinsames-konto"])
+        self.assertIn("kann weg", got["netzlaufwerk-gemeinsames-konto"])
 
     def test_size_words(self):
         sys.path.insert(0, str(SCRIPT.parent))

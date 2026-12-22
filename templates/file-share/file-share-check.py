@@ -18,12 +18,16 @@ writes, at each start of File Browser, "<who> admin|eigen|offen" per account
 into the status folder; an "offen" (its rule did not hold, it may see another
 person's folder) is a finding, its words name nobody either. Not in the line.
 
+And who still comes the old way (samba-seen.sh's record, device addresses and
+the day, no person): a device on the shared account, a device that speaks SMB2
+only and cannot encrypt; or that nobody used the shared account for 30 days.
+
 A part that cannot be measured says "nicht gemessen" and why; the others stay.
 Only reads.
 
 Environment: SHARE_DIR, SYNCTHING_URL, SYNCTHING_CONFIG, ACCOUNTS_DIR, STATUS_DIR.
 """
-import datetime, json, os, re, urllib.error, urllib.request
+import datetime, json, os, re, time, urllib.error, urllib.request
 
 SHARE = os.environ.get("SHARE_DIR", "/share")
 URL = os.environ.get("SYNCTHING_URL", "http://127.0.0.1:8384").rstrip("/")
@@ -98,6 +102,28 @@ def filebrowser():
              "fix": "laib logs file-share; ein Neustart (laib restart file-share) setzt die Regeln erneut"}]
 
 
+def seen():
+    """findings from samba-seen.sh's record: one file per device address, its mtime the last connection"""
+    d = os.path.join(ACCOUNTS, "seen")
+    now, month = time.time(), 30 * 86400
+
+    def devices(kind):
+        last = {e.name: e.stat().st_mtime for e in os.scandir(os.path.join(d, kind))}
+        return [f"{ip} am {time.strftime('%d.%m.', time.localtime(t))}" for ip, t in sorted(last.items()) if now - t < month]
+
+    def finding(topic, detail):
+        return {"severity": "info", "topic": "netzlaufwerk-" + topic, "detail": "Netzlaufwerk: " + detail}
+
+    since, out = os.stat(os.path.join(d, "since")).st_mtime, []
+    if shared := devices("shared"):
+        out.append(finding("gemeinsames-konto", f"das gemeinsame Konto benutzen noch Geräte ({', '.join(shared)}); besser ist das eigene Konto jeder Person"))
+    elif now - since > month:
+        out.append(finding("gemeinsames-konto", "das gemeinsame Konto hat seit 30 Tagen niemand benutzt, es kann weg"))
+    if old := devices("smb2"):
+        out.append(finding("unverschluesselt", f"diese Geräte können nicht verschlüsselt verbinden ({', '.join(old)})"))
+    return out
+
+
 def main():
     parts, findings = [], []
 
@@ -130,6 +156,12 @@ def main():
         pass   # File Browser has not started with filebrowser-start.sh yet
     except OSError as e:
         miss("Browser-Konten", e, "laib logs file-share")
+    try:
+        findings += seen()
+    except FileNotFoundError:
+        pass   # nobody has connected since samba-seen.sh is there
+    except OSError as e:
+        miss("Anmeldungen am Netzlaufwerk", e, "laib logs file-share")
     status(" · ".join(parts), findings)
 
 

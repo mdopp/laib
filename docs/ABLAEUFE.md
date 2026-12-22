@@ -487,6 +487,11 @@ Dann sieht sie die gemeinsamen Ordner des Hauses, ihren eigenen Ordner unter per
 Und die Admins sehen alles; wird eine Person neu in die Familie aufgenommen, ist ihr Ordner nach wenigen Minuten da.
 Und hält diese Regel für ein Konto nicht, meldet laib diag es, ohne den Namen.
 
+### L-212 Die Box sagt, wer das Netzlaufwerk noch auf dem alten Weg öffnet
+Wenn ein Gerät das Netzlaufwerk über das gemeinsame Konto öffnet oder nur unverschlüsselt verbinden kann,
+Dann steht auf der Box-Seite seine Adresse im Heimnetz und der Tag, nie eine Datei oder ein Name.
+Und hat 30 Tage lang niemand das gemeinsame Konto benutzt, sagt sie, dass es weg kann.
+
 ### L-44 Jeder Tipp antwortet sofort
 Wenn jemand auf der Box-Seite einen Knopf tippt,
 Dann endet es sichtbar, wo es begann: fertig, rot mit Grund und nächstem Schritt, oder wartend mit Grenze.
