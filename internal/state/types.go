@@ -161,6 +161,8 @@ type Laib struct {
 	// HooksImage is the container template hooks run in (#36): Python, bcrypt,
 	// curl, openssl. Default: the one this release pins (render.HooksImage).
 	HooksImage string `yaml:"hooksImage"`
+	// Enforce: the services whose reach is refused, not only reported (ADR 0042).
+	Enforce []string `yaml:"enforce"`
 }
 
 // Roles names the service that plays each platform role.
@@ -355,6 +357,10 @@ type Contract struct {
 	// Free: the values an agent may change without a person's yes, while the
 	// new one is plain text (Plain). Every other value is a person's call.
 	Free []string `yaml:"free"`
+	// Reaches: the box's ports the service's containers use and no unit or
+	// value shows; there, even empty, it puts the service behind the gate
+	// between the programs (ADR 0042).
+	Reaches []int `yaml:"reaches"`
 }
 
 // Entries: Fields an entry may have and their kind (text, name, pfad,

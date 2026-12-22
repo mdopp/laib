@@ -28,6 +28,9 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
+# 26,484: ADR 0042, the gate between the box's programs: an address per service, the nftables chains and their
+# set, the finding, the route's check (owner 2026-12-22, „Ja“ to exactly this: Laib's kernel may grow by 160
+# lines, 26,324 → 26,484, for separating the programs). The kernel at 26,323 on main, 26,483 with it.
 # 25,476: ADR 0039 §7, the box's own skills (owner 2026-12-06, Addendum 2; „Ja darfst du für die ganze Aktion“):
 # laib propose --skill, one card with the folder and its binding, a hand above propose only with its ceiling named,
 # whole files written only under skills/, the shipped version an override replaces kept beside it, and the
@@ -232,7 +235,7 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # kernel 26,324: laib read learns pictures and folders (owner 2026-12-19, „Laib muss Bilder lesen lernen“, Werkstatt
 # session, for calibrating the furniture recognition on the Hauskarte's room photos): a file not UTF-8 answered base64,
 # a folder as its entries; kernel at 26,267 before, 26,323 with it, the cap one above.
-budget kernel 26324 cmd internal
+budget kernel 26484 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above

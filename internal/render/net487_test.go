@@ -119,7 +119,7 @@ func TestTheNetworkMapIsWhatAutheliaAndNftablesGet(t *testing.T) {
 
 		// nftables: a port in the drop set is "nur Box und Pods", every other one LAN
 		dropped := map[int]bool{}
-		if m := regexp.MustCompile(`tcp dport \{ ([^}]*) \}`).FindStringSubmatch(nftables(st)); m != nil {
+		if m := regexp.MustCompile(`tcp dport \{ ([^}]*) \}`).FindStringSubmatch(nftables(st, "")); m != nil {
 			for _, p := range strings.Split(m[1], ", ") {
 				port, _ := strconv.Atoi(p)
 				dropped[port] = true

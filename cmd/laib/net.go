@@ -49,7 +49,7 @@ func cmdNet(ctx context.Context, env *cliEnv, args []string) int {
 	}
 	fmt.Fprintf(env.W(), "\nIm Netz der Box (alle ihre Ports): %s\n", strings.Join(n.HostNetwork, ", "))
 	for _, l := range n.Links {
-		fmt.Fprintf(env.W(), "%s → %s über host.containers.internal:%d\n", l.From, l.To, l.Port)
+		fmt.Fprintf(env.W(), "%s → %s:%d (%s)\n", l.From, l.To, l.Port, l.Gate)
 	}
 	return cli.ExitOK
 }

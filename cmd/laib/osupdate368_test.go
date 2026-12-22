@@ -52,6 +52,9 @@ func osBox(t *testing.T) *cbox {
 		if name == "rpm-ostree" && slices.Contains(args, "--json") {
 			return stagedOS, nil
 		}
+		if name == "ip" { // the gate's route is there (ADR 0042)
+			return "local 198.18.0.0/16 dev lo", nil
+		}
 		return prev(ctx, name, args...)
 	}
 	return c

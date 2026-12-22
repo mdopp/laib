@@ -81,3 +81,4 @@ ports:
   - {port: 9091, lan: false}
   - {port: 17170, lan: false}
   - {port: 3890, lan: false}        # LDAP for other pods via host.containers.internal; never the WLAN
+reaches: []   # the gate between the programs (ADR 0042): it asks no other program of the box

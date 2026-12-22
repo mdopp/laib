@@ -171,6 +171,21 @@ TimeoutStartSec=120
 [Install]
 WantedBy=multi-user.target
 UNIT
+  # The route of the gate between the programs (ADR 0042, render.ReachNet), there before any
+  # container starts: without it pasta falls back to the box's own address, past the gate
+  $s tee "$d/laib-reach.service" >/dev/null <<'UNIT'
+[Unit]
+Description=Laib: the addresses of the box's programs (ADR 0042)
+Before=user@1000.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/ip route replace local 198.18.0.0/16 dev lo
+
+[Install]
+WantedBy=multi-user.target
+UNIT
   # Type=exec: the check waits up to 15 minutes and must not hold up the boot
   $s tee "$d/laib-boot-check.service" >/dev/null <<'UNIT'
 [Unit]
@@ -187,7 +202,7 @@ WantedBy=multi-user.target
 UNIT
   # the boot check itself: the release's laib-boot-check.sh, verified with the binaries
   $s install -m 0755 "$3" "$etc/laib/boot-check.sh"
-  [ -z "$s" ] || { sudo systemctl daemon-reload; sudo systemctl enable laib-cdi.service laib-boot-check.service >/dev/null; }
+  [ -z "$s" ] || { sudo systemctl daemon-reload; sudo systemctl enable laib-cdi.service laib-boot-check.service >/dev/null; sudo systemctl enable --now laib-reach.service >/dev/null; }
   [ -n "${4:-}" ] || return 0
   # the host OS follows state/host/image (#368): staged by rpm-ostree, the
   # reboot through laib's lock; scripts/host-image.sh, verified the same way

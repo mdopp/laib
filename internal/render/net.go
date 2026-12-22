@@ -3,10 +3,7 @@ package render
 import (
 	"cmp"
 	"fmt"
-	"maps"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/mdopp/laib/internal/state"
@@ -42,13 +39,14 @@ type NetLink struct {
 	From string `json:"from"`
 	To   string `json:"to"`
 	Port int    `json:"port"`
+	Gate string `json:"gate"` // what holds From to its links: offen, meldet, zu (ADR 0042)
 }
 
 type NetMap struct {
 	Names       []NetName `json:"names"`
 	Ports       []NetPort `json:"ports"`
 	HostNetwork []string  `json:"hostNetwork"`
-	Links       []NetLink `json:"links"` // a pod to another service over host.containers.internal
+	Links       []NetLink `json:"links"` // the box's ports a service names (Asks)
 }
 
 // forwardAuth: Caddy imports Authelia for the route. The SSO service's other
@@ -83,12 +81,10 @@ func subjects(r state.Route) []string {
 	return []string{cmp.Or(r.Group, "family"), "admins"}
 }
 
-var hciPort = regexp.MustCompile(`host\.containers\.internal:(\d+)`)
-
 func Net(st *state.State) NetMap {
 	var n NetMap
 	reach := map[string]string{"internal": "nur LAN"}
-	owner := map[int]string{st.Box.Laib.Port: "laib"}
+	owner := map[int]string{st.Box.Laib.Port: "laib", 443: st.Box.Roles.Proxy}
 	rules, dropped := accessRules(st), droppedPorts(st)
 	if st.Box.Roles.Proxy != "" {
 		r := rule(rules, fqdn(st, st.Box.Laib.Host))
@@ -131,14 +127,10 @@ func Net(st *state.State) NetMap {
 	}
 	n.Names = append(n.Names, pathNames(st, rules)...)
 	for _, name := range st.ServiceNames() {
-		seen := map[int]bool{}
-		for _, file := range slices.Sorted(maps.Keys(st.Services[name].Units)) {
-			for _, m := range hciPort.FindAllStringSubmatch(st.Services[name].Units[file], -1) {
-				port, _ := strconv.Atoi(m[1])
-				if to := owner[port]; to != "" && to != name && !seen[port] {
-					seen[port] = true
-					n.Links = append(n.Links, NetLink{From: name, To: to, Port: port})
-				}
+		svc := st.Services[name]
+		for _, port := range Asks(st, svc) {
+			if to := owner[port]; to != name {
+				n.Links = append(n.Links, NetLink{From: name, To: cmp.Or(to, "?"), Port: port, Gate: Gate(st, svc)})
 			}
 		}
 	}

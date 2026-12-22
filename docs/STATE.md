@@ -53,6 +53,7 @@ laib:                             # the box page and /mcp (ADR 0012); all option
   host: laib                      # laib.<domain>, Authelia group below
   port: 5900
   listen: 127.0.0.1               # 0.0.0.0 so pods reach /mcp; the LAN is dropped by nftables
+  enforce: [homes]                # optional (ADR 0042): services with reaches: whose other ports on the box are refused, not only reported
   group: admins
 gpu:
   present: true
@@ -448,6 +449,7 @@ updates:                               # optional (ADR 0037 §9): how a new imag
   extensions: INSTALL                   # the value that installs the service's extensions, "<update>=<version>,…"
 soak: 3                                # days a third party's new digest waits before it may apply itself (ADR 0037)
 free: [LANGUAGE, MODULE_OFF]            # optional: the values the dial may apply without a person, while the new one is plain text (state.Plain); any other value is a person's card
+reaches: [3890]                        # optional (ADR 0042): the box's ports its containers use that no unit or value shows as host.containers.internal:<port>; there, even empty, it puts the service behind the gate between the programs
 entries:                               # optional (ADR 0041): values.yml keys with this prefix hold one JSON object each, an entry the box adds to a list the template ships
   PRESET_:                              # llama's presets: PRESET_QWEN5_27B: '{"alias": "qwen5-27b", …}'
     name: alias                         # the key's rest is this field upper-cased, every other sign _: a name is there once

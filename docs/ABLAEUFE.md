@@ -960,3 +960,8 @@ Und lehnt Laib dreimal hintereinander denselben Aufruf ab (etwa einen Neustart a
 Wenn ein Agent eine Einstellung eines Dienstes ändern will,
 Dann gilt sie ohne dich nur, wenn die Vorlage sie frei lässt (etwa die Sprache der Spracherkennung) und der neue Wert einfacher Text ist; geht danach etwas schief, nimmt die Box sie zurück.
 Und jede andere, etwa eine Adresse, ein Schlüssel oder wer sich melden darf, kommt als Karte zu dir und bleibt bis zu deinem Ja, wie sie ist.
+
+### L-202 Ein Programm der Box spricht nur mit denen, die es braucht
+Wenn ein Programm auf der Box ein anderes ansprechen will, das seine Vorlage nicht nennt,
+Dann meldet Laib das mit dem Namen des Programms und der Nummer des Ports, statt dass etwas rätselhaft ausfällt.
+Und steht das Programm in der Liste der gesperrten, wird es dort sofort abgewiesen; was die Vorlage nennt, geht weiter, und das Programm startet dafür nicht neu.

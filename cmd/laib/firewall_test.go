@@ -11,7 +11,9 @@ import (
 	"github.com/mdopp/laib/internal/apply"
 	"github.com/mdopp/laib/internal/boxfs"
 	"github.com/mdopp/laib/internal/cli"
+	"github.com/mdopp/laib/internal/diag"
 	"github.com/mdopp/laib/internal/pages"
+	"github.com/mdopp/laib/internal/render"
 	"github.com/mdopp/laib/internal/state"
 	"github.com/mdopp/laib/internal/sysd"
 )
@@ -42,6 +44,8 @@ func fwBox(t *testing.T, rendered bool, loaded bool) (*cliEnv, *state.State, *[]
 				return "table inet laib {\n}", nil
 			}
 			return "Error: No such file or directory", errors.New("exit status 1")
+		case strings.HasPrefix(line, "ip -4 route show table local"):
+			return "local 198.18.0.0/16 dev lo scope host", nil
 		case strings.Contains(line, "is-active"):
 			return "active", nil
 		}
@@ -126,5 +130,57 @@ func TestSelfRollbackSwapsThePreviousBinariesAndRestarts(t *testing.T) {
 	os.Remove(filepath.Join(dir, "laib.prev"))
 	if rc := cmdSelf(context.Background(), env, []string{"rollback"}); rc == cli.ExitOK {
 		t.Fatal("rollback without a previous binary must refuse")
+	}
+}
+
+// Without the route a held program goes out under the box's own address,
+// past the gate (ADR 0042): the firewall counts as missing, and loading it
+// brings the route too.
+func TestWithoutTheRouteTheFirewallIsMissing(t *testing.T) {
+	env, _, calls := fwBox(t, true, true)
+	noRoute(t)
+	if got := apply.FirewallState(context.Background(), env.Paths); got != "geladen" {
+		t.Fatalf("nobody is behind the gate, so no route is missing: %q", got)
+	}
+	os.WriteFile(apply.FirewallFile(env.Paths), []byte("table inet laib { "+render.ReachNet+" }\n"), 0o644)
+	if got := apply.FirewallState(context.Background(), env.Paths); got != "fehlt" {
+		t.Fatalf("no route: %q", got)
+	}
+	if loaded, err := apply.EnsureFirewall(context.Background(), env.Paths); err != nil || !loaded {
+		t.Fatalf("not loaded: %v %v", loaded, err)
+	}
+	all := strings.Join(*calls, "\n")
+	if !strings.Contains(all, "sudo ip route replace local 198.18.0.0/16 dev lo") || !strings.Contains(all, "sudo nft -f ") {
+		t.Errorf("the ruleset and the route:\n%s", all)
+	}
+}
+
+// What nft keeps in the set becomes one finding per service, with its ports.
+func TestAPortAServiceDoesNotNameIsAFinding(t *testing.T) {
+	_, st, _ := fwBox(t, true, true)
+	who := st.Services["whoami"]
+	addr := render.ReachAddrs(st)["whoami"]
+	sysd.Run = func(_ context.Context, name string, args ...string) (string, error) {
+		return `{"nftables": [{"metainfo": {}}, {"set": {"name": "asked", "elem": [{"concat": ["` + addr + `", 8123]}, {"concat": ["` + addr + `", 3890]}, {"concat": ["198.18.255.1", 1]}]}}]}`, nil
+	}
+	who.Contract.Reaches = []int{}
+	for how, sev := range map[string]string{"noch erlaubt": "gelb", "abgewiesen": "rot"} {
+		st.Box.Laib.Enforce = map[string][]string{"rot": {"whoami"}}[sev]
+		f := diag.ReachFindings(st, apply.Asked(context.Background(), st))
+		if len(f) != 1 || f[0].Service != "whoami" || f[0].Severity != sev || !strings.Contains(f[0].Detail, how+"): 3890, 8123") {
+			t.Errorf("%s: %+v", how, f)
+		}
+	}
+}
+
+// noRoute: `ip route show` finds nothing.
+func noRoute(t *testing.T) {
+	t.Helper()
+	shim := sysd.Run
+	sysd.Run = func(ctx context.Context, name string, args ...string) (string, error) {
+		if name == "ip" {
+			return "", nil
+		}
+		return shim(ctx, name, args...)
 	}
 }

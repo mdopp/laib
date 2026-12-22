@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mdopp/laib/internal/cli"
+	"github.com/mdopp/laib/internal/render"
 	"github.com/mdopp/laib/internal/state"
 )
 
@@ -84,6 +86,21 @@ func NFTables(firewall string) *Finding {
 		return nil
 	}
 	return &Finding{Severity: "rot", Probe: "nftables", Detail: "die Firewall (table inet laib) fehlt im Kernel: die Box filtert nicht", Fix: "laib converge --force lädt sie"}
+}
+
+// ReachFindings: a port of the box a service asked for and does not name
+// (ADR 0042), so a missing entry reads as one, not as an outage.
+func ReachFindings(st *state.State, asked map[string][]string) []Finding {
+	var out []Finding
+	for _, name := range slices.Sorted(maps.Keys(asked)) {
+		slices.Sort(asked[name])
+		f := Finding{Severity: "gelb", Probe: "reach", Service: name, Detail: name + " wollte auf der Box Ports erreichen, die seine Vorlage nicht nennt (noch erlaubt): " + strings.Join(asked[name], ", "), Fix: "gehört es dazu: in services/" + name + "/laib.yml unter reaches: eintragen; sonst nachsehen, was der Dienst dort will"}
+		if render.Gate(st, st.Services[name]) == "zu" {
+			f.Severity, f.Detail = "rot", strings.Replace(f.Detail, "noch erlaubt", "abgewiesen", 1)
+		}
+		out = append(out, f)
+	}
+	return out
 }
 
 // OnlyOnDataDisk: the backup repo lies on the data disk it protects.

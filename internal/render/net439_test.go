@@ -46,7 +46,7 @@ func TestTheNetworkMapFollowsTheRenderedRules(t *testing.T) {
 	if strings.Join(n.HostNetwork, ",") != "caddy" {
 		t.Fatalf("host network: %v", n.HostNetwork)
 	}
-	if len(n.Links) != 1 || n.Links[0] != (NetLink{From: "whoami", To: "auth", Port: 3890}) {
+	if len(n.Links) != 1 || n.Links[0] != (NetLink{From: "whoami", To: "auth", Port: 3890, Gate: "offen"}) {
 		t.Fatalf("links: %+v", n.Links)
 	}
 	m := n.Mermaid(st)
