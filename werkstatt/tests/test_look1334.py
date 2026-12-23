@@ -104,6 +104,9 @@ class Look(unittest.TestCase):
         code, lines = la.verdict({**CLEAN, "sicht": 884, "breite": 1116})
         self.assertEqual(code, la.DONE)
         self.assertIn("needs 1116 px of 884", "\n".join(lines))
+        ohne = "\n".join(la.verdict({**CLEAN, "sicht": 412, "breite": 980, "viewport": False})[1])
+        self.assertIn('no <meta name="viewport"', ohne)
+        self.assertNotIn("sticks out", ohne)
         for passt in ({"sicht": 884, "breite": 884}, {"sicht": 884, "breite": 885}, {}):
             self.assertNotIn("wider", "\n".join(la.verdict({**CLEAN, **passt})[1]))
 

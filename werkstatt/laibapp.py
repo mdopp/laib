@@ -876,7 +876,9 @@ def verdict(got: dict) -> tuple[int, list[str]]:
         lines.append("     the page sent to the login (auth.<domain>): what is seen is Authelia, not the app")
     breit, sicht = got.get("breite") or 0, got.get("sicht") or 0
     if sicht and breit > sicht + 1:   # said, not failed: a map or a table may scroll on purpose
-        lines.append(f"!!   wider than the screen: the page needs {breit} px of {sicht}, so something sticks out on the right")
+        lines.append(f"!!   wider than the screen: the page needs {breit} px of {sicht}, "
+                     + ("so something sticks out on the right" if got.get("viewport", True) else
+                        'it has no <meta name="viewport" content="width=device-width">, so a phone shows it tiny'))
     lines.append(f"     screenshot {got.get('screenshot')}")
     if got.get("angemeldet"):
         lines.append("     signed in as the Werkstatt's test account (pruefer)")
