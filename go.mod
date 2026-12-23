@@ -5,16 +5,17 @@ go 1.27
 toolchain go1.27.5
 
 require (
-	filippo.io/age v1.2.1
+	filippo.io/age v1.4.0
 	github.com/coreos/butane v0.29.0
 	github.com/vincent-petithory/dataurl v1.0.0
-	golang.org/x/crypto v0.47.0
-	golang.org/x/sys v0.49.0
-	golang.org/x/term v0.47.0
+	golang.org/x/crypto v0.55.0
+	golang.org/x/sys v0.51.0
+	golang.org/x/term v0.49.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
 require (
+	filippo.io/hpke v0.4.0 // indirect
 	github.com/aws/aws-sdk-go-v2 v1.41.1 // indirect
 	github.com/clarketm/json v1.17.1 // indirect
 	github.com/coreos/go-json v0.0.0-20230131223807-18775e0fb4fb // indirect
