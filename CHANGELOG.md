@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.100.0](https://github.com/mdopp/laib/compare/v2.99.0...v2.100.0) (2026-12-23)
+
+
+### Features
+
+* **auftragsbrett:** a worker that repeats itself is stopped after ten equal steps ([#1700](https://github.com/mdopp/laib/issues/1700)) ([8df5eb2](https://github.com/mdopp/laib/commit/8df5eb2b035ea16ec220d04ceadcbc80b4425f57))
+
 ## [2.99.0](https://github.com/mdopp/laib/compare/v2.98.0...v2.99.0) (2026-12-23)
 
 
