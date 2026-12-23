@@ -40,6 +40,9 @@ class Teilen(unittest.TestCase):
             os.chmod(db, 0o644)   # SQLite's own mode for a new database, whatever the umask
             os.chmod(root / "kanban", 0o755)
             os.symlink("/etc/passwd", root / "link")
+            zu = root / "modelltest" / "lauf"
+            zu.mkdir(parents=True)
+            zu.chmod(0o700)
             left = brett.teilen(root, os.getgid())
             self.assertEqual(left, [])
             for p in [root, root / "kanban", db]:
@@ -48,6 +51,7 @@ class Teilen(unittest.TestCase):
                 self.assertTrue(st.st_mode & stat.S_IWGRP, "%s is not writable by the group: the Bote could not write it" % p)
             for p in [root, root / "kanban", root / "kanban" / "boards" / "haus"]:
                 self.assertTrue(os.stat(p).st_mode & stat.S_ISGID, "%s does not give its group to new files" % p)
+            self.assertEqual(stat.S_IMODE(os.stat(zu).st_mode), 0o700, "the start opened the model test's closed folders again")
             self.assertEqual(os.lstat(root / "link").st_mode & 0o777, 0o777, "a link's target was changed")
 
     def test_the_image_and_both_units_agree_on_the_group_and_the_folder(self):

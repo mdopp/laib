@@ -58,9 +58,8 @@ path, a code name. The Homes-App is his; that name stays.
 10. **Lively, not chummy.** Plain, direct sentences; no „Super!“, no emojis
     unless he uses them, no raw prefix („BLOCKED:“, „Fehler:“).
 
-`/opt/werkstatt/modelltest/lesbar.py` checks 4–7, 9, 10 and a list of our
-terms by machine (`python3 …/lesbar.py [--frage] < text`). The cold reader
-it cannot replace: that one is yours.
+`werkstatt-lesbar [--frage] < text` checks 4–7, 9, 10 and a list of our
+terms by machine. The cold reader it cannot replace: that one is yours.
 
 ## Before and after
 

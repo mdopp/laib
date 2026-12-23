@@ -34,9 +34,11 @@ runs commands instead of re-deriving them from prose.
       (werkstatt-fertig's logbook). Not yet: which step it waits for — the
       build, or the update run (`laib updates --now`) and a card in the Inbox.
       Exit 0 live, 8 not yet, 9 could not measure
-  laib-app look <url> [--phone | --fold | --size WxH] [--full] [--out FILE] [--login] [--spieltest F] [--rahmen SEL]
+  laib-app look <url | seite.html> [--phone | --fold | --size WxH] [--full] [--out FILE] [--login] [--spieltest F] [--rahmen SEL]
       the page in the Werkstatt's headless Chromium (#1334): a PNG screenshot,
-      the HTTP status, the title, console errors, failed requests. Exit 0
+      the HTTP status, the title, console errors, failed requests, and whether
+      the page is wider than the screen. A page that is still a file here is
+      looked at by its path. Exit 0
       looked and clean, 8 a console error, a script error or a non-2xx
       answer, 9 could not look. The box's own names go through its Caddy.
       --login (laib#1577, Q1): signed in as the Werkstatt's test account
@@ -872,6 +874,11 @@ def verdict(got: dict) -> tuple[int, list[str]]:
     lines += [f"       {f[:300]}" for f in failed[:10]]
     if (got.get("finalUrl") or "").startswith(("https://auth.", "http://auth.")):
         lines.append("     the page sent to the login (auth.<domain>): what is seen is Authelia, not the app")
+    breit, sicht = got.get("breite") or 0, got.get("sicht") or 0
+    if sicht and breit > sicht + 1:   # said, not failed: a map or a table may scroll on purpose
+        lines.append(f"!!   wider than the screen: the page needs {breit} px of {sicht}, "
+                     + ("so something sticks out on the right" if got.get("viewport", True) else
+                        'it has no <meta name="viewport" content="width=device-width">, so a phone shows it tiny'))
     lines.append(f"     screenshot {got.get('screenshot')}")
     if got.get("angemeldet"):
         lines.append("     signed in as the Werkstatt's test account (pruefer)")
@@ -957,8 +964,13 @@ def cmd_look(a) -> int:
     size = a.size or "x".join(map(str, VIEWPORTS["phone" if a.phone else "fold" if a.fold else "wide"]))
     if not (m := re.fullmatch(r"(\d{2,5})x(\d{2,5})", size)):
         return die(f"--size {size}: expected WIDTHxHEIGHT, e.g. 412x915")
-    url = a.url if "://" in a.url else "https://" + a.url
-    host = urllib.parse.urlparse(url).hostname or ""
+    # a page that is still only a file here (2026-12-23: workers had one, no address, and built their own browser script)
+    datei = Path(a.url)
+    lokal = "://" not in a.url and datei.suffix.lower() in (".html", ".htm") and (datei.is_file() or "/" not in a.url)
+    if lokal and not datei.is_file():
+        return die(f"{a.url}: no such file here; nothing looked at", UNMEASURED)
+    url = datei.resolve().as_uri() if lokal else a.url if "://" in a.url else "https://" + a.url
+    host = urllib.parse.urlparse(url).hostname or (datei.stem if lokal else "")
     out = a.out or f"look-{re.sub(r'[^a-z0-9]+', '-', host.lower()).strip('-') or 'page'}-{size}.png"
     env = None
     if a.login:
