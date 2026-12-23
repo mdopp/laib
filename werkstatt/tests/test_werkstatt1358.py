@@ -141,7 +141,8 @@ class Werkstatt(unittest.TestCase):
                 (("verbergen", "--ids=cover.a"), "verbergen", {"ids": "cover.a"}),
                 (("umbenennen", "--id", "cover.a", "--name", "Jalousie Küche"), "umbenennen", {"id": "cover.a", "name": "Jalousie Küche"}),
                 (("alias", "--id", "cover.a", "--aliase", "Rollo,Rollladen"), "alias", {"id": "cover.a", "aliase": "Rollo,Rollladen"}),
-                (("bereich", "--id", "cover.a", "--bereich", "Küche"), "bereich", {"id": "cover.a", "bereich": "Küche"})]:
+                (("bereich", "--id", "cover.a", "--bereich", "Küche"), "bereich", {"id": "cover.a", "bereich": "Küche"}),
+                (("assistent-loeschen", "--name", "Alt"), "assistent_loeschen", {"name": "Alt"})]:
             self.run_cli(f, "automat", *args)
             self.assertEqual(f.calls[-1][2]["params"], {"name": tool, "arguments": arguments})
         n = len(f.calls)
@@ -238,7 +239,7 @@ class EntwurfAutomat:
                     self.send_response(401); self.send_header("Content-Length", "2"); self.end_headers(); self.wfile.write(b)
                     return
                 if name in ("automation_schreiben", "automation_loeschen", "automation_wiederherstellen", "automation_schalten",
-                            "freigeben", "verbergen", "umbenennen", "alias", "bereich"):
+                            "freigeben", "verbergen", "umbenennen", "alias", "bereich", "assistent_loeschen"):
                     fake.pending.append((name, a))
                     text = "Vorgemerkt, noch nicht geschrieben. Ich habe dem Besitzer den Code auf Signal geschickt."
                 elif name == "automation_bestaetigen":

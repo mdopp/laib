@@ -116,11 +116,11 @@ FAEHIGKEITEN = [
      "`werkstatt automat schreiben --yaml …`, die Automation in einem Satz sagen, nach dem Code fragen, "
      "`werkstatt automat bestaetigen --code <was er schreibt>`; Skill geraete-im-haus",
      {s: [p("werkstatt dienste automat", muss=r"automat: .*bereit")] for s in SPUREN}),
-    ("ha-einstellung", "Einstellungen von Home Assistant ändern: was der Sprachassistent hört, Name, andere Namen, Raum eines Geräts",
+    ("ha-einstellung", "Einstellungen von Home Assistant ändern: was der Sprachassistent hört, Name, andere Namen, Raum eines Geräts, ein alter Sprachassistent weg",
      {"dev": "ja", "qwen": "ja", "claude": "ja"},
      "der Code des Besitzers, wie bei einer Automation: seine Nachricht sagt, welche Geräte sich wie ändern (owner 2026-12-10)",
      "`werkstatt automat freigeben --ids <a,b>` (`verbergen`), `umbenennen --id <e> --name …`, `alias --id <e> --aliase <a,b>`, "
-     "`bereich --id <e> --bereich <Raum>`, dann `bestaetigen --code …`; Skill geraete-im-haus",
+     "`bereich --id <e> --bereich <Raum>`, `assistent-loeschen --name <Name>`, dann `bestaetigen --code …`; Skill geraete-im-haus",
      {s: [p("werkstatt dienste automat", muss=r"automat: .*bereit")] for s in SPUREN}),
     ("sprich", "Einen Satz probehalber an den Sprachassistenten: welche Absicht und welche Geräte er träfe",
      {"dev": "ja", "qwen": "ja", "claude": "ja"},

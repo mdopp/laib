@@ -61,14 +61,16 @@ type client struct {
 // Bote's path write and delete wait; on the Werkstatt's (Config.Werkstatt) every
 // change does, restore and switch too (homes ADR 0004 §3).
 type pendingChange struct {
-	Kind    string // write | delete | restore | switch | expose | registry | device
+	Kind    string // write | delete | restore | switch | expose | registry | assistant | device
 	ID      string
 	Alias   string
 	Config  map[string]any
 	On      bool           // switch: on or off; expose: freigeben or verbergen
 	IDs     []string       // expose: the entities (einstellungen.go)
 	Update  map[string]any // registry: the fields of config/entity_registry/update; device: the service's data
-	Service string         // device: domain/service (schalten.go)
+	Device  string         // registry: the device that moves to Area, before Update
+	Area    string
+	Service string // device: domain/service (schalten.go)
 	Created time.Time
 }
 

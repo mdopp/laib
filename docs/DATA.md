@@ -925,7 +925,9 @@ needs an Einblick to look in or to read what its programs log.
   automations it may change HA's settings through the Automat's HA
   administrator (owner 2026-12-10): which entities Assist hears
   (`freigeben`, `verbergen`) and an entity's name, aliases and area
-  (`umbenennen`, `alias`, `bereich`), each a draft for the same code; the
+  (`umbenennen`, `alias`, `bereich`; the room of its device when the entity
+  stands for it) and deleting an unused voice assistant
+  (`assistent_loeschen`), each a draft for the same code; the
   Bote's own path does not carry these tools. No new flow: the same key,
   the same gate, the owner's message names the devices; the Automat's
   log (journald of `bote-automat`) names each code sent and each confirmed

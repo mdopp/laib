@@ -18,7 +18,7 @@ local models (owner 2026-12-05), which changes nothing on the box.
                    | verlauf --id <entity>[,<entity>…] [--von JJJJ-MM-TT] [--bis …] [--raster stunde|tag|monat] [--json]
                    | freigeben|verbergen --ids <entity>[,<entity>…]
                    | umbenennen --id <entity> --name <Name> | alias --id <entity> --aliase <a>[,<b>…]
-                   | bereich --id <entity> --bereich <Raum>
+                   | bereich --id <entity> --bereich <Raum> | assistent-loeschen --name <Name>
                    | sprich "<Satz>" [--sprache de]
                    | schalten --id <entity> --aktion an|aus|umschalten|oeffnen|schliessen|stopp|position
                      [--helligkeit 0-100] [--farbe r,g,b|name] [--kelvin 1500-9000] [--position 0-100]
@@ -28,7 +28,9 @@ local models (owner 2026-12-05), which changes nothing on the box.
       tracker, zone or place), a table or its JSON. freigeben/verbergen: which
       entities Assist (the voice assistant) hears; umbenennen, alias, bereich:
       an entity's name, other names and area in HA's entity registry (owner
-      2026-12-10). sprich: the voice's dry run, which intent and devices
+      2026-12-10; the room moves the whole device when the entity has no name
+      of its own, as HA wants it). assistent-loeschen: a voice assistant that
+      is neither preferred nor chosen on a device. sprich: the voice's dry run, which intent and devices
       HA's built-in Assist agent would hit for a sentence (its debug,
       conversation/agent/homeassistant/debug); nothing is switched, and an
       agent the voice pipeline may hand sentences to (a language model) is
@@ -107,7 +109,7 @@ DANACH = int(os.environ.get("WERKSTATT_MESSEN_DANACH") or 70)    # the phone's m
 AUTOMAT = {"entitaeten": "entitaeten", "tags": "tags", "automationen": "automationen", "lesen": "automation_lesen",
            "schreiben": "automation_schreiben", "loeschen": "automation_loeschen", "wiederherstellen": "automation_wiederherstellen",
            "einschalten": "automation_schalten", "ausschalten": "automation_schalten", "bestaetigen": "automation_bestaetigen", "verlauf": "verlauf",
-           "freigeben": "freigeben", "verbergen": "verbergen", "umbenennen": "umbenennen", "alias": "alias", "bereich": "bereich", "sprich": "sprich",
+           "freigeben": "freigeben", "verbergen": "verbergen", "umbenennen": "umbenennen", "alias": "alias", "bereich": "bereich", "assistent-loeschen": "assistent_loeschen", "sprich": "sprich",
            "schalten": "geraet_schalten"}
 # the Automat's tools a worker reaches through dev's proxy, and the arguments each takes (name: type,
 # longest text). Reading answers at once; every change is only drafted and waits for the owner's code
@@ -123,7 +125,7 @@ PROXY = {"entitaeten": {"domain": (str, 200), "suche": (str, 200)}, "tags": {}, 
          # HA's settings (owner 2026-12-10): each a draft for the owner's code, as a change of an automation
          "freigeben": {"ids": (str, 4000)}, "verbergen": {"ids": (str, 4000)},
          "umbenennen": {"id": (str, 200), "name": (str, 200)}, "alias": {"id": (str, 200), "aliase": (str, 2000)},
-         "bereich": {"id": (str, 200), "bereich": (str, 200)},
+         "bereich": {"id": (str, 200), "bereich": (str, 200)}, "assistent_loeschen": {"name": (str, 200)},
          # the voice's dry run (owner 2026-12-14): HA only recognizes, nothing is switched; no code needed
          "sprich": {"satz": (str, 500), "sprache": (str, 10)},
          # a device switched directly (owner on laib#1565, „2 ja“): a draft for the owner's code, as every change
@@ -142,7 +144,7 @@ PROXY = {"entitaeten": {"domain": (str, 200), "suche": (str, 200)}, "tags": {}, 
                            "html": (str, 2 << 20)},
          # the Claude sessions (laib#1565): a view and a guarded restart, run by werkstatt-sitzungen as dev
          "sitzungen_liste": {}, "sitzungen_zeigen": {"name": (str, 64)}, "sitzungen_neu": {"name": (str, 64)}}
-EINSTELLUNG = {"sprich": ("--sprache",), "freigeben": ("--ids",), "verbergen": ("--ids",), "umbenennen": ("--name",), "alias": ("--aliase",), "bereich": ("--bereich",),
+EINSTELLUNG = {"sprich": ("--sprache",), "freigeben": ("--ids",), "verbergen": ("--ids",), "umbenennen": ("--name",), "alias": ("--aliase",), "bereich": ("--bereich",), "assistent-loeschen": ("--name",),
                "schalten": ("--aktion", "--helligkeit", "--farbe", "--kelvin", "--position")}
 ZAHLEN = ("helligkeit", "kelvin", "position")   # schalten's numbers, sent as numbers
 PROXY_SOCKET = os.environ.get("WERKSTATT_PROXY") or "/run/werkstatt-proxy/dienste.sock"
