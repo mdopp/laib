@@ -49,7 +49,8 @@ def _person(platform, sender):
     try:
         with open(os.path.join(os.environ.get("HERMES_HOME", "/opt/data"), "personen.json")) as f:
             return json.load(f).get("%s:%s" % (platform, sender)) or ""
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError) as e:
+        print("[laib-scan] personen.json nicht gelesen: %s" % type(e).__name__, flush=True)
         return ""
 
 

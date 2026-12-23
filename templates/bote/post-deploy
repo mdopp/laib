@@ -238,6 +238,7 @@ print(json.dumps({"admins": sorted(ch for name in sorted(admins) for ch in peopl
 PY
   )
   chmod 600 "$H/auftrag-admins.json"
+  if [ "$(id -u)" = 0 ]; then chown 10000:10000 "$H/auftrag-admins.json"; fi   # Hermes' user, as personen.json in pre-start
   AUFTRAG="
 Soll die Werkstatt etwas bauen, beginnt ein Admin die Nachricht mit „Auftrag:“; über einen Auftrag sprichst du hier nicht."
 else rm -rf "$AUF" "$H/auftrag-admins.json"; fi

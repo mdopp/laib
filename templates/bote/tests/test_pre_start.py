@@ -178,6 +178,19 @@ class Personen(unittest.TestCase):
             self.assertEqual(json.loads((Path(d) / "bote" / "hermes" / "personen.json").read_text()), {})
         self.assertEqual((got["LAIB_MCP_URL"], got["HA_URL"]), ("http://laib:1/mcp", "http://ha:2"))
 
+    def test_what_names_a_sender_belongs_to_hermes_user(self):
+        """the box, 2026-12-23: laib writes as root, Hermes reads as 10000; nobody was known, no scan changed, no „Auftrag:“ filed"""
+        with tempfile.TemporaryDirectory() as d:
+            bin_ = Path(d) / "bin"
+            bin_.mkdir()
+            for name, body in {"id": "echo 0", "chgrp": ":", "chown": 'echo "$@" >> "%s/chown"' % d}.items():
+                (bin_ / name).write_text("#!/bin/sh\n%s\n" % body)
+                (bin_ / name).chmod(0o755)
+            env_file(d, AllowedUsers.PEOPLE, PATH="%s:%s" % (bin_, os.environ["PATH"]))
+            self.assertIn("10000:10000 %s/bote/hermes/personen.json" % d, (Path(d) / "chown").read_text().splitlines())
+        post = (HOOK.parent / "post-deploy").read_text()
+        self.assertIn('chown 10000:10000 "$H/auftrag-admins.json"', post)
+
 
 if __name__ == "__main__":
     unittest.main()

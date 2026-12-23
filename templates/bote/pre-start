@@ -182,6 +182,8 @@ print(json.dumps({ch: name for name in sorted(people) for ch in people[name]
 PY
 )
 chmod 600 "$H/personen.json"
+# Hermes runs as 10000 and could not read root's file: every sender was a stranger (owner 2026-12-23)
+if [ "$(id -u)" = 0 ]; then chown 10000:10000 "$H/personen.json"; fi
 # Who has written (owner 2026-12-11): bote-check mounts laib-directory's welcome note read-only, one
 # file, so it is there before the first welcome; laib-directory replaces it whole, adding the day
 [ -f "$H/laib-willkommen-gesendet.json" ] || echo '{"begruesst": []}' > "$H/laib-willkommen-gesendet.json"
