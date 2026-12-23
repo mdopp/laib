@@ -190,10 +190,10 @@ for f in modelltest.py pruefen.py seite.mjs spiel.mjs suiten/skills.py suiten/ba
 done
 if podman exec -u arbeiter $W ls /opt/werkstatt/modelltest >/dev/null 2>&1; then fail "the worker's uid lists the model test's folder"; fi
 for f in sitzung.py sandkasten.py passt.py; do podman exec -u arbeiter $W test -r /opt/werkstatt/modelltest/$f || fail "the worker's uid cannot read $f"; done
-podman exec -i -u arbeiter $W werkstatt-lesbar <<<'Der Drucker druckt wieder.' | grep -q '^ok ' || fail "werkstatt-lesbar as the worker"
+grep -q '^ok ' <<<"$(podman exec -i -u arbeiter $W werkstatt-lesbar <<<'Der Drucker druckt wieder.')" || fail "werkstatt-lesbar as the worker"
 podman exec -u arbeiter $W env -i HOME=/tmp PATH=/usr/local/bin:/usr/bin:/bin bash -c 'cd "$(mktemp -d)"; echo "<title>ok</title><p>Hallo</p>" > s.html; laib-app look s.html --fold --out f.png && test -s f.png' \
   || fail "a worker cannot look at a page that is a file"
-if podman ps --format '{{.Names}}' | grep -qx systemd-werkstatt-claudelane \
+if grep -qx systemd-werkstatt-claudelane <<<"$(podman ps --format '{{.Names}}')" \
   && podman exec -u dev systemd-werkstatt-claudelane cat /opt/werkstatt/modelltest/pruefen.py >/dev/null 2>&1; then fail "the Claude lane reads the model test's checks"; fi
 echo "the workers cannot read the model test's tasks and checks; dev, the sandbox and the session's summary can"
 # a model test card's session is summed up by the worker's wrapper as arbeiter, with the image's sitzung.py (#1407:
