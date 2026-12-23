@@ -10,11 +10,12 @@ description: "Before you say done, fixed, live or correct. Load this before kanb
 
 - Fertig ist es, wenn jeder Satz der Anforderung eine Prüfung hat, die hätte rot sein können und grün war; die Ränder zuerst (erster, letzter, „bis einschließlich“, zwei Ausnahmen hintereinander, leer).
 - Jede Aussage hat eine Herkunft: gegeben, hergeleitet oder angenommen. Annahmen nachschlagen oder als „Annahme: …“ hinschreiben. Jede Angabe des Auftrags ist benutzt oder begründet weggelassen.
-- Das Ergebnis einmal auf einem anderen Weg prüfen als dem, der es erzeugt hat. Widersprechen sich zwei Wege, such den Grund.
-- Eine Seite: `laib-app look <url> --phone --out a.png` und `--fold --out b.png`, die Bilder ansehen, kein Fehler in der Konsole. Eine 200 ist kein Blick; eine Weiterleitung zur Anmeldung zeigt nur die Anmeldung.
+- Das Ergebnis einmal auf einem anderen Weg prüfen als dem, der es erzeugt hat. Widersprechen sie sich, such den Grund.
+- Eine Seite zweimal ansehen: `laib-app look <Datei oder Adresse> --phone --out a.png`, dann mit `--fold --out b.png`. Beide Bilder öffnen, „wider than the screen“ und Konsolenfehler beheben. 200 oder Anmeldung zählt nicht.
 - Ein Dienst: `laib-app check <name>.<domain>` mit Exit 0, und er startet nicht immer wieder neu.
 - Eine Messung nennt Größe, Zeitraum und Anzahl und was sie nicht zeigt. Null Treffer in null Zeilen ist kein Ergebnis.
 - Was du nicht prüfen kannst, heißt „nicht geprüft, weil …“, nie „fertig“.
+- Vor `kanban_complete` zeigt `ls -l` die verlangte Datei.
 
 **Answer first:** you are done when every sentence of the requirement has a
 check that could have failed and passed. A result that looks complete and
@@ -60,8 +61,8 @@ Look at it in the Werkstatt's browser, on a phone and on the phone
 unfolded, and open both pictures yourself:
 
 ```sh
-laib-app look <url> --phone --out phone.png    # 412x915, the family's phones
-laib-app look <url> --fold  --out fold.png     # 884x1104, the same phone unfolded
+laib-app look <url or page.html> --phone --out phone.png    # 412x915, the family's phones
+laib-app look <url or page.html> --fold  --out fold.png     # 884x1104, the same phone unfolded
 ```
 
 `--full` takes the whole page. Exit 0 looked and clean; 8 a console error, a
@@ -70,6 +71,9 @@ script error or a non-2xx answer; 9 could not look: no result, say so.
 - **Open the pictures.** An empty white page, a cut-off button, English where
   German belongs: not done, and the exit code knows nothing about it. What
   fits at 412 can break at 884 and the other way round.
+- **„wider than the screen“** is something sticking out on the right. A page
+  is told right at one width and wrong at the other: *miss, 2026-12-23,* 4 of
+  5 workers mended a page on the phone and left it 1100 px wide unfolded.
 - **Every console error is a finding**, also a 404 for an icon: fix it or say
   why it stays. A `SyntaxError` is a broken page that every HTTP check calls
   green; it happened here.

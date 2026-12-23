@@ -89,6 +89,24 @@ class Look(unittest.TestCase):
         code, out, got = run("look", "x", "--size", "big", answer=CLEAN)
         self.assertEqual((code, got), (1, {}), out)
 
+    def test_a_page_that_is_still_a_file_is_looked_at_by_its_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "seite.html"
+            f.write_text("<p>Hallo</p>")
+            code, out, got = run("look", str(f), "--fold", answer=CLEAN)
+            self.assertEqual((code, got["url"]), (0, f.resolve().as_uri()), out)
+            self.assertTrue(got["out"].endswith("look-seite-884x1104.png"), got["out"])
+        code, out, got = run("look", "fehlt.html", answer=CLEAN)
+        self.assertEqual((code, got), (la.UNMEASURED, {}), "a missing file is not an address: " + out)
+        self.assertEqual(run("look", "a.example.home/seite.html", answer=CLEAN)[2]["url"], "https://a.example.home/seite.html")
+
+    def test_a_page_wider_than_the_screen_is_said_and_does_not_fail(self):
+        code, lines = la.verdict({**CLEAN, "sicht": 884, "breite": 1116})
+        self.assertEqual(code, la.DONE)
+        self.assertIn("needs 1116 px of 884", "\n".join(lines))
+        for passt in ({"sicht": 884, "breite": 884}, {"sicht": 884, "breite": 885}, {}):
+            self.assertNotIn("wider", "\n".join(la.verdict({**CLEAN, **passt})[1]))
+
     def test_the_exit_follows_the_verdict(self):
         self.assertEqual(run("look", "https://a.example.home/", answer={**CLEAN, "console": ["boom"]})[0], la.FAILED)
         self.assertEqual(run("look", "https://a.example.home/", answer={"ok": False, "error": "timeout"})[0], la.UNMEASURED)

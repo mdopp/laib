@@ -115,6 +115,8 @@ if [ "${WERKSTATT_ROLE:-ssh}" = "claudelane" ]; then
   # the board is shared with Hermes' uid 10000 through the group brett (ADR 0038, werkstatt-brett):
   # what this lane writes there (comments, workspaces, the -wal) stays the group's
   werkstatt-brett teilen >/dev/null || echo "werkstatt: the Auftragsbrett's folder is not all the group's" >&2
+  # this lane works as dev and needs nothing of the model test: its tasks and checks stay root's here
+  chmod 700 /opt/werkstatt/modelltest || echo "werkstatt: the model test's files stay readable in this lane" >&2
   exec su dev -c "umask 002; exec python3 /opt/werkstatt/claudelane.py"
 fi
 # The Auftragsbrett (ADR 0038, werkstatt-brett): the board folder shared with the Bote's Hermes

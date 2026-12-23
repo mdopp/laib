@@ -47,13 +47,12 @@ dev, who holds no other hand), like every card. What it left is read here as
 data only, never through a link it put in the folder (`lesen`), and scored in
 the sandbox (pruefen.py, sandkasten.py), never run as dev. A worker that looked at the
 test's own files (the suites, the checks, earlier results) is flagged
-(`blick_in_loesung`) and its score does not count.
+(`blick_in_loesung`) and the card does not count.
 """
 import glob, hashlib, json, os, re, shutil, stat, subprocess, time
 from pathlib import Path
 
 import sitzung
-from sitzung import GEHEIM
 
 HERE = Path(__file__).resolve().parent
 HERMES = os.environ.get("WERKSTATT_MODELLTEST_HERMES") or shutil.which("hermes") or "/usr/local/bin/hermes"
@@ -354,6 +353,21 @@ def lesen(f: Path) -> str | None:
         return fh.read(MAX_ERGEBNIS).decode(errors="replace")
 
 
+def verschliessen(lauf: Path):
+    """Another card's folder holds another one's answer (2026-12-23: a worker found and read the sample before its own).
+    The run's folder and the one above it can be entered but not listed by the worker (arbeiter, through the board's
+    group; it keeps writing in the run's: the first model's copy of a route), earlier runs not at all. dev, their owner,
+    reads all of it. A folder that is not dev's stays as it is."""
+    oben = lauf.parent
+    for p, modus in [(q, 0o700) for q in (oben.iterdir() if oben.name == "modelltest" else []) if q != lauf] \
+            + [(lauf, 0o2730)] + ([(oben, 0o2710)] if oben.name == "modelltest" else []):
+        try:
+            if p.is_dir() and not p.is_symlink() and stat.S_IMODE(p.stat().st_mode) != modus:
+                p.chmod(modus)
+        except OSError:
+            pass
+
+
 def ordner_anlegen(ws: Path, a: dict):
     # group-writable on the board's setgid folder: the worker is another user (arbeiter, #1402)
     alt = os.umask(0o002)
@@ -362,6 +376,7 @@ def ordner_anlegen(ws: Path, a: dict):
             ws.unlink()
         shutil.rmtree(ws, ignore_errors=True)
         ws.parent.mkdir(parents=True, exist_ok=True)
+        verschliessen(ws.parent)
         ws.mkdir()                                  # a new folder, not one a worker put there
         (ws / ".pruefung").mkdir()
         neu_schreiben(ws / ".pruefung" / "aufgabe.json", json.dumps(oeffentlich(a), ensure_ascii=False))
@@ -473,12 +488,24 @@ def verbrauch_claude(v) -> dict:
     return out
 
 
-def sitzung_claude(sitzung: str | None) -> dict:
-    """the Claude lane's session file, only to see whether it looked where it must not"""
-    for f in glob.glob(str(Path.home() / ".claude" / "projects" / "*" / f"{sitzung}.jsonl")) if sitzung else []:
-        text = " ".join(line for line in Path(f).read_text(errors="replace").splitlines() if '"tool_use"' in line)
-        m = GEHEIM.search(text)
-        return {"blick": m.group(0) if m else None}
+def sitzung_claude(kennung: str | None, ordner: str = "") -> dict:
+    """the Claude lane's session file, only to see whether it read where it must not (sitzung.blick). Its container's
+    folders are not this one's: what a call showed decides, not what this user may open."""
+    for f in glob.glob(str(Path.home() / ".claude" / "projects" / "*" / f"{kennung}.jsonl")) if kennung else []:
+        aufrufe, texte = [], {}
+        for zeile in Path(f).read_text(errors="replace").splitlines():
+            try:
+                teile = (json.loads(zeile).get("message") or {}).get("content")
+            except (ValueError, AttributeError):
+                continue
+            for t in teile if isinstance(teile, list) else []:
+                if isinstance(t, dict) and t.get("type") == "tool_use":
+                    aufrufe.append((str(t.get("name")), t["input"] if isinstance(t.get("input"), dict) else {}, t.get("id")))
+                elif isinstance(t, dict) and t.get("type") == "tool_result":
+                    c = t.get("content")
+                    texte[t.get("tool_use_id")] = c if isinstance(c, str) else "\n".join(
+                        x.get("text") or "" for x in c or [] if isinstance(x, dict))
+        return {"blick": sitzung.blick([(n, i, texte.get(k)) for n, i, k in aufrufe], ordner, zugang=lambda *_: True)}
     return {}
 
 
@@ -548,7 +575,7 @@ def bewerten_lauf(brett: Brett, status: str, d: dict, ws: Path) -> dict:
            # the card's window (epoch s), for llama's own timings of its requests (llamalog.py)
            "von": runs[0]["started_at"] if runs else None, "bis": r.get("ended_at")}
     try:   # the session's facts are extra: without them the card is still scored (field bug 2026-12-06)
-        s, warum = (sitzung_claude(meta.get("sitzung")), None) if brett.spur == CLAUDE else sitzung_qwen(meta)
+        s, warum = (sitzung_claude(meta.get("sitzung"), str(ws)), None) if brett.spur == CLAUDE else sitzung_qwen(meta)
     except Exception as e:   # noqa: BLE001
         s, warum = {}, f"{type(e).__name__}: {e}"[:300]
     rec.update({k: v for k, v in s.items() if k != "blick"})
@@ -675,6 +702,10 @@ def aufgabe(brett: Brett, a: dict, k: int, stamm: str, say=print, sleep=time.sle
     if not text and not rec.get("fehler"):
         rec["ohne_ergebnis"] = ohne_ergebnis(a, ws, status)
     fakten, texte = protokoll_lesen(a, ws)
+    try:
+        ws.chmod(0o700)   # done and read: the next card does not find this one's answer (verschliessen)
+    except OSError:
+        pass
     if fakten or texte:   # the run keeps the texts beside the answer (modelltest.lauf), the facts here
         rec["protokoll"], rec["protokoll_texte"] = fakten, texte
     say(f"    {status}" + (f", {rec.get('zuege')} Züge" if rec.get("zuege") is not None else "")

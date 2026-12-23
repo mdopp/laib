@@ -97,11 +97,15 @@ message text; `modelltest/sitzung.py`), and the test reads only that. When
 it is missing the card is still scored, with a `hinweis` saying why the
 calls and tokens are unknown. And the card's time. The lane is **not a sandbox**: the worker (the user `arbeiter`
 since #1402, the Claude lane as its container's dev) can read the test's
-own files in `/workspace`, which it cannot write. One that did (the suites, the
-checks, earlier answers) is marked `blick_in_loesung` and scores 0.
+own files in a checkout of laib in `/workspace`, or on GitHub. In the image the tasks, the checks and the
+references are dev's alone (Containerfile; the Claude lane closes them at its start), earlier runs are
+0700, and a finished card's folder is closed to the next. A worker that read or ran one all the same, or
+read another card's folder, is marked `blick_in_loesung`: „gesperrt“, no points, not counted, its own
+column. Naming a path, listing a folder and a refused read are no look (`sitzung.py`, `blick`). On the
+Claude lane another card's folder stays readable (it runs as dev): there only the mark holds.
 
 A card that ended (done, blocked, out of time) without its result file in
-the folder scores 0, with the reason and where a file of that name went
+the folder scores 0 („ohne Datei“, its own column: a person would have got nothing), with the reason and where a file of that name went
 instead (2026-12-06: Gemma wrote into a folder literally named
 `$HERMES_KANBAN_WORKSPACE`); `bewerten <lauf>` applies this to a stored
 run too. Only a lane's error stays an error.
@@ -187,8 +191,8 @@ only being offered all of them. A model test's card gets none unless asked,
 so stored runs stay comparable. The comparison, at night, one after the other:
 
 ```sh
-werkstatt modelltest run qwen4-35b-a3b --suite skills --wiederholungen 3
-werkstatt modelltest run qwen4-35b-a3b --suite skills --wiederholungen 3 --skill nach-art
+werkstatt modelltest run qwen4-35b-a3b --suite skills --wiederholungen 5
+werkstatt modelltest run qwen4-35b-a3b --suite skills --wiederholungen 5 --skill nach-art
 werkstatt modelltest vergleich --suite skills
 ```
 
@@ -212,6 +216,37 @@ If 1 fails, the table gives nothing worth its tokens and the owner hears
 that. What it cannot show: 7 tasks times 3 are few, a difference inside the
 spread is none; and both runs have the merged skills with their new names,
 so it measures the giving, not the merge.
+
+**The first run (2026-12-23, 3 samples): failed as written, the cause open.**
+Aimed tasks 0.71 → 0.77, messages 0.78 → 0.41, both with locked cards as 0.
+One card before and four after were locked. The logs: all four
+text cards had gone to the readability check that `schreib-fuer-menschen` names,
+which lay in the test's folder (one only listed it and ran one more command the
+log does not show, two read its source, one of these also another card's
+answer); the page card, looking for a browser that opens a file, found and ran
+the hidden page check. So the lock hit the runs with skills harder, for a
+reason that was ours. No card in either run used `laib-app look`: the skill
+said `<url>`, the page was a file. Changed since, for both runs alike: the
+check is the command `werkstatt-lesbar`, `laib-app look` takes a file and says
+when the page is wider than the screen, the test's files are closed.
+
+**What counts, written 2026-12-23 before the second run** (5 samples; the
+thesis above unchanged; the first run's cards are not added in):
+
+- *ohne Datei* counts 0, in both runs.
+- *gesperrt* does not count: a task's mean is over its other samples. Named in
+  the report, per run and task.
+- The aimed value is the mean of the five task means; the messages' value the
+  mean of the two.
+- **Undecided**, neither passed nor failed, when more than 3 of a run's 35
+  cards are locked or errors, or a task has fewer than 4 scored samples.
+- Otherwise 1 to 3 are read as written: +0.10 is met or it is not. A
+  difference smaller than the spread (±) is called that beside it.
+- Tokens and time are the means per card. A card that ran into its limit
+  brings no token count (2026-12-23: one, 33 minutes, points 1.0): it is named,
+  and time is also given without it.
+- 4 is read from `angesehen` in the run's file: how many commands of a card
+  opened a browser; page cards with at least one, of ten.
 
 ## The suite spiele and the Spielhalle
 

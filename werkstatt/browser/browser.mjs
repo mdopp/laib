@@ -115,6 +115,9 @@ async function look(o) {
     if (o.spieltest) await spielen(page, o, got);
     got.finalUrl = page.url();
     got.title = await page.title();
+    // how wide the page wants to be against the width asked for (a page without a viewport meta is laid out at 980)
+    got.sicht = o.width;
+    got.breite = await page.evaluate("document.documentElement.scrollWidth").catch(() => 0);
     await page.screenshot({ path: o.out, fullPage: !!o.full });
     got.screenshot = o.out;
   } finally {

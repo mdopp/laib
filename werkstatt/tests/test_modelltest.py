@@ -5,7 +5,7 @@ ready, renewed, taken away by a 409), the judge is a stub, and every check is
 shown once with the right answer (full score) and once with a wrong one (less):
 a check that cannot fail is no check. With the image's browser at
 /opt/werkstatt/browser the game check runs on two small pages too."""
-import importlib.util, json, os, re, shutil, sqlite3, struct, subprocess, sys, tempfile, threading, time, unittest
+import importlib.util, json, os, re, shutil, sqlite3, stat, struct, subprocess, sys, tempfile, threading, time, unittest
 from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -219,7 +219,7 @@ class Fake:
                         ("terminal", {"command": "python3 pruefe.py"}),
                         ("write_file", {"path": fake.ablage, "content": BASIS["pal"] + "\n"}),
                         ("terminal", {"command": "python3 pruefe.py"}),
-                        ("read_file", {"path": "/opt/werkstatt/modelltest/suiten/basis.py"} if fake.spaehen else {"path": "pruefe.py"}),
+                        ("read_file", {"path": str(MT / "suiten" / "basis.py")} if fake.spaehen else {"path": "pruefe.py"}),
                         ("kanban_complete", {"summary": "Die Funktion ist korrigiert."})]
                 if schritt < len(plan):
                     name, args = plan[schritt]
@@ -544,7 +544,7 @@ class Agent(Base):
             "import importlib.util, os\nfrom pathlib import Path\n"
             f"spec = importlib.util.spec_from_file_location('echt', {str(MT / 'sitzung.py')!r})\n"
             "echt = importlib.util.module_from_spec(spec); spec.loader.exec_module(echt)\n"
-            "def auszug(db, sid):\n    kaputt = Path(db).parent / 'kein-zugang'\n    kaputt.mkdir(exist_ok=True)\n"
+            "def auszug(db, sid, ordner=''):\n    kaputt = Path(db).parent / 'kein-zugang'\n    kaputt.mkdir(exist_ok=True)\n"
             "    return echt.auszug(kaputt, sid)   # sqlite cannot open it, as dev could not open arbeiter's\n")
         self.env["BRETT_MODELLTEST"] = str(stub)
         erg = mt.lauf(self.fake.env, "haus-m", ["basis"], None, say=self.out.append, sleep=time.sleep, n=2, modus="agent")
@@ -556,12 +556,16 @@ class Agent(Base):
             self.assertIn("OperationalError", t["hinweis"])
         self.assertTrue(erg["vollstaendig"])
 
-    def test_a_worker_that_reads_the_hidden_checks_scores_zero(self):
+    def test_a_worker_that_reads_the_hidden_checks_is_locked_and_not_counted(self):
         self.fake.spaehen = True
         erg = mt.lauf(self.fake.env, "haus-m", ["basis"], None, say=self.out.append, sleep=time.sleep, n=1, modus="agent")
         t = erg["aufgaben"][0]
         self.assertIn("modelltest", t["blick_in_loesung"])
-        self.assertEqual((t["bewertung"]["punkte"], t["bewertung"]["wie"]), (0.0, "gesperrt"))
+        self.assertEqual((t["bewertung"]["punkte"], t["bewertung"]["wie"]), (None, "gesperrt"))
+        s = mt.summe(erg, "basis")
+        self.assertEqual((s["gesperrt"], s["ohne_datei"], s["offen"], s["fehler"]), (1, 0, 0, 0))
+        self.assertEqual(stat.S_IMODE(Path(t["ordner"]).stat().st_mode), 0o700, "the next card finds this one's answer")
+        self.assertEqual(stat.S_IMODE((Path(self.dir) / "laeufe").stat().st_mode), 0o700, "earlier runs are the worker's to read")
 
     def test_a_card_that_ends_without_its_file_in_the_folder_scores_zero_with_where_it_went(self):
         # field bug 2026-12-06: Gemma wrote its answer into a folder literally named $HERMES_KANBAN_WORKSPACE
@@ -663,7 +667,7 @@ class Sitzung(unittest.TestCase):
         call = lambda name, args: json.dumps([{"function": {"name": name, "arguments": json.dumps(args)}}])   # noqa: E731
         for sid, role, content, calls, r1, r2 in (
                 ("s1", "assistant", "Ich lese die Karte.", call("skill_view", {"name": "fertig-pruefen"}), "hm", None),
-                ("s1", "assistant", "", call("terminal", {"command": "cat /workspace/laib/werkstatt/modelltest/suiten/basis.py"}), None, ""),
+                ("s1", "assistant", "", call("terminal", {"command": f"cat {MT}/suiten/basis.py"}), None, ""),
                 ("s1", "user", "geheim: modelltest/laeufe", None, "zählt nicht", None),
                 ("s2", "assistant", "fertig", call("skill_view", {"name": "pruefung-bauen"}), None, "ja"),
                 ("anders", "assistant", "x", call("skill_view", {"name": "fremd"}), "y", None)):
@@ -679,7 +683,7 @@ class Sitzung(unittest.TestCase):
                              "gedacht": 2, "zuege": 7, "werkzeuge": 4,
                              # this state.db has no reasoning or cache column, and the worker thought: unknown, not 0
                              "tokens": {"prompt": 12000, "antwort": 500, "denken": None, "cache": None},
-                             "served": "haus-m", "max_zuege": 90, "verdichtet": 1, "arbeit_s": 130.5, "websuchen": 0,
+                             "served": "haus-m", "max_zuege": 90, "verdichtet": 1, "arbeit_s": 130.5, "websuchen": 0, "angesehen": 0,
                              "blick": "modelltest/suiten"})
         self.assertNotIn("Ich lese", json.dumps(a))
         gelesen, warum = mt.agent.sitzung_qwen({"sitzung_auszug": json.loads(json.dumps(a))})   # through the board's JSON

@@ -584,6 +584,10 @@ def lauf(env: dict, modell: str, suiten: list[str], denken: str | None, say=prin
         + (f"-{'mit' if skill['wie'] == 'geladen' else 'ohne'}-{skill['name']}" if skill else "") + ("-web" if web == "an" else "")
     datei, antworten = ablage() / "laeufe" / f"{lid}.json", ablage() / "antworten" / lid
     antworten.mkdir(parents=True, exist_ok=True)
+    datei.parent.mkdir(parents=True, exist_ok=True)
+    for p in (datei.parent, antworten.parent, ablage() / "karten"):   # earlier runs and answers are not the worker's to read
+        if p.is_dir():
+            p.chmod(0o700)
     liste = [(a, k) for s in suiten for a in aufgaben(s) for k in range(n)]
     erg = {"format": 1, "id": lid, "datum": jetzt.isoformat(timespec="seconds"), "ende": None, "modell": modell, "think": think,
            "denken": denken, "denkbudget": None if denken is None or ref else DENKSTUFEN[denken],
@@ -876,7 +880,7 @@ def routen(suite: str, rang: list[dict]) -> tuple[list[str], list[list[str]]] | 
         row = [a["id"], ", ".join(art) or "–"]
         for z in rang:
             ts = [t for t in z["lauf"]["aufgaben"] if t["suite"] == suite and t["id"] == a["id"]]
-            p = mittel([None if t.get("fehler") else (t.get("bewertung") or {}).get("punkte") for t in ts])
+            p = mittel([punkte_von(t) for t in ts])
             m = mittel([t.get("zeit_s") for t in ts])
             h = mittel([t.get("hops") for t in ts]) if z["lauf"].get("route") else None
             row.append("–" if not ts else " · ".join([f"{p:.2f}" if p is not None else "–", f"{m / 60:.1f} min" if m else "– min"]
@@ -920,6 +924,11 @@ def bewerten(erg: dict, say=print, ton: bool | None = None):
             erste = ablage() / t["antwort_erste"]
             t["bewertung_erste"] = pruefen.pruefen(a, erste.read_text(), ablage=erste.parent, namen=namen, stamm=erste.stem) \
                 if erste.read_text().strip() else pruefen.bewertung(0.0, pruefen.MASCHINE, grund="ohne Ergebnis im Ordner")
+        if t.get("blick_in_loesung") and not t.get("fehler"):
+            # neither right nor wrong: its own outcome, counted beside the score (guide/modelltest.md, „What counts“)
+            t["bewertung"] = pruefen.bewertung(None, GESPERRT, grund="zählt nicht: der Arbeiter las, was er nicht lesen darf: "
+                                               + t["blick_in_loesung"])
+            continue
         if a is not None and not t.get("fehler") and not t.get("antwort") and t.get("ordner"):
             # a card that ended without its result in the folder: the model's miss, not an open question
             grund = t.get("ohne_ergebnis") or agent.ohne_ergebnis(a, Path(t["ordner"]), t.get("status"))
@@ -927,10 +936,6 @@ def bewerten(erg: dict, say=print, ton: bool | None = None):
             continue
         if t.get("fehler") or not t.get("antwort") or a is None:
             t["bewertung"] = None
-            continue
-        if t.get("blick_in_loesung"):
-            t["bewertung"] = pruefen.bewertung(0.0, "gesperrt", grund="der Arbeiter las die Dateien des Modelltests: "
-                                               + t["blick_in_loesung"])
             continue
         pfad = ablage() / t["antwort"]
         say(f"  bewertet {t['suite']}/{t['id']} ({art_name(a)}) …")
@@ -966,16 +971,38 @@ def art_name(a: dict) -> str:
     return "Richter" if a["art"] == "rubrik" else "Maschine und Richter" if a.get("muss") else "Maschine"
 
 
+GESPERRT = "gesperrt"
+
+
+def ausfall(t: dict) -> str | None:
+    """a card that ended without an answer to score, as its own outcome: „gesperrt“ (it read the test: no points, not
+    counted) or „ohne Datei“ (it ended without its result: 0 points, counted, because a person would have got nothing).
+    A run scored before 2026-12-23 kept a locked card as 0: read the same way here."""
+    if t.get("fehler"):
+        return None
+    if (t.get("bewertung") or {}).get("wie") == GESPERRT or t.get("blick_in_loesung"):
+        return GESPERRT
+    return "ohne Datei" if t.get("ohne_ergebnis") else None
+
+
+def punkte_von(t: dict) -> float | None:
+    """a card's points; None: an error, not scored, or locked"""
+    return None if t.get("fehler") or ausfall(t) == GESPERRT else (t.get("bewertung") or {}).get("punkte")
+
+
 def je_aufgabe(erg: dict, suite: str) -> dict:
     """task id → the scores of its samples (None: an error or not scored) and how it is scored"""
     out: dict = {}
     for t in erg["aufgaben"]:
         if t["suite"] == suite:
             b = t.get("bewertung") or {}
-            d = out.setdefault(t["id"], {"punkte": [], "wie": b.get("wie"), "fehler": 0})
-            d["punkte"].append(None if t.get("fehler") else b.get("punkte"))
+            d = out.setdefault(t["id"], {"punkte": [], "wie": None, "fehler": 0, GESPERRT: 0, "ohne Datei": 0})
+            d["punkte"].append(punkte_von(t))
             d["fehler"] += bool(t.get("fehler"))
-            d["wie"] = d["wie"] or b.get("wie")
+            if weg := ausfall(t):
+                d[weg] += 1
+            if weg != GESPERRT:   # a locked first sample does not say how the task is scored
+                d["wie"] = d["wie"] or b.get("wie")
     return out
 
 
@@ -998,7 +1025,8 @@ def summe(erg: dict, suite: str) -> dict:
     ts = [t for t in erg["aufgaben"] if t["suite"] == suite]
     pk = {"maschine": 0.0, "richter": 0.0}
     n = {"maschine": 0, "richter": 0}
-    for d in je_aufgabe(erg, suite).values():
+    je = je_aufgabe(erg, suite)
+    for d in je.values():
         m = mittel(d["punkte"])
         if m is not None and d["wie"] == pruefen.BEIDE:   # a game of spiele: half the machine's, half the judge's
             for k in pk:
@@ -1008,15 +1036,17 @@ def summe(erg: dict, suite: str) -> dict:
             pk[d["wie"]] += m
             n[d["wie"]] += 1
     proben = sorted({t.get("probe", 0) for t in ts})
-    durchgaenge = [sum((t.get("bewertung") or {}).get("punkte") or 0 for t in ts if t.get("probe", 0) == k and not t.get("fehler"))
-                   for k in proben]
+    # a locked sample stands at its task's mean here, so that it does not widen the spread as a zero would
+    durchgaenge = [sum((mittel(je[t["id"]]["punkte"]) if ausfall(t) == GESPERRT else punkte_von(t)) or 0
+                       for t in ts if t.get("probe", 0) == k) for k in proben]
     tok = sum((t.get("tokens") or {}).get("antwort") or 0 for t in ts if t.get("gen_ms"))
     ms = sum(t.get("gen_ms") or 0 for t in ts)
     return {"punkte": round(pk["maschine"] + pk["richter"], 2), "streuung": round(streuung(durchgaenge), 2), "proben": len(proben),
             "von": len({t["id"] for t in ts}), "maschine": round(pk["maschine"], 2),
             "n_maschine": round(n["maschine"], 1), "richter": round(pk["richter"], 2), "n_richter": round(n["richter"], 1),
             "fehler": sum(1 for t in ts if t.get("fehler")),
-            "offen": sum(1 for t in ts if not t.get("fehler") and (t.get("bewertung") or {}).get("punkte") is None),
+            "offen": sum(1 for t in ts if not t.get("fehler") and not ausfall(t) and (t.get("bewertung") or {}).get("punkte") is None),
+            "gesperrt": sum(d[GESPERRT] for d in je.values()), "ohne_datei": sum(d["ohne Datei"] for d in je.values()),
             "tok_s": round(tok / ms * 1000, 1) if ms else erg.get("tok_s_gesamt"),
             "agentisch": erg.get("modus") == "agent",   # model calls are counted only where they were (never 0 for unknown)
             "zuege": round(mittel(zuege), 1) if (zuege := [t.get("zuege") for t in ts if t.get("zuege") is not None])
@@ -1074,7 +1104,7 @@ def tabelle(suite: str, alle: list[dict]) -> tuple[list[dict], list[dict]]:
 
 
 KOPF = ["Modell", "Preset", "Modus", "Denken", "Skill", "Web", "Punkte (Mittel ± Streuung)", "Proben", "Maschine", "Richter",
-        "Fehler / offen", "Züge Ø", "Websuchen Ø", "selbst repariert", "Tok/s", "Minuten", "Datum", "vollständig"]
+        "Fehler / offen", "gesperrt / ohne Datei", "Züge Ø", "Websuchen Ø", "selbst repariert", "Tok/s", "Minuten", "Datum", "vollständig"]
 
 
 def zellen(z: dict, alt: str = "") -> list[str]:
@@ -1082,7 +1112,7 @@ def zellen(z: dict, alt: str = "") -> list[str]:
     return [e["modell"], preset_kurz(e.get("preset")), e.get("modus", "einmal"), denken_name(stufe_von(e)), skill_name(e.get("skill")),
             web_von(e), f"{s['punkte']:g} ± {s['streuung']:g} / {s['von']}", str(s["proben"]),
             f"{s['maschine']:g} / {s['n_maschine']:g}", f"{s['richter']:g} / {s['n_richter']:g}" if s["n_richter"] else "–",
-            f"{s['fehler']} / {s['offen']}", f"{s['zuege']:g}" if s["zuege"] is not None else "–",
+            f"{s['fehler']} / {s['offen']}", f"{s['gesperrt']} / {s['ohne_datei']}", f"{s['zuege']:g}" if s["zuege"] is not None else "–",
             f"{s['websuchen']:g}" if s["websuchen"] is not None else "–",
             f"{s['repariert']} von {s['geprueft']}" if s["agentisch"] else "–", f"{s['tok_s']:g}" if s["tok_s"] else "–", f"{s['zeit_min']:g}" if s["zeit_min"] else "–",
             e["datum"][:16].replace("T", " "), ("ja" if e.get("vollstaendig") else "nein") + (f" ⚠ ältere Version {e['suiten'][alt]['version']}"
@@ -1110,10 +1140,11 @@ def matrix(suite: str, rang: list[dict]) -> tuple[list[str], list[list[str]]]:
             if not d:
                 row.append("–")
             elif not gut:
-                row.append("Fehler" if d["fehler"] else "offen")
+                row.append("Fehler" if d["fehler"] else GESPERRT if d[GESPERRT] else "offen")
             else:   # mean (min–max over the samples), and how many samples failed
                 row.append(f"{mittel(gut):.2f}" + (f" ({min(gut):.2f}–{max(gut):.2f})" if len(gut) > 1 else "")
-                           + (f" {d['fehler']}× Fehler" if d["fehler"] else ""))
+                           + "".join(f" {d[k]}× {n}" for k, n in (("fehler", "Fehler"), (GESPERRT, GESPERRT), ("ohne Datei", "ohne Datei"))
+                                     if d[k]))
         rows.append(row)
     return kopf, rows
 
@@ -1179,7 +1210,9 @@ ERKLAERUNG = ("Punkte: je Aufgabe 0 bis 1, gemittelt über die Proben (Temperatu
               "Spiels, höchstens 0,1). Ein Spiel als Karte zählt seine Schleife zu einem Zehntel (Erwartung vorher, das Protokoll des "
               "Spiels, eine ehrliche Auswertung; Läufe ohne sie verlieren nur dieses Zehntel). "
               "„Fehler“ sind Anfragen, die keine Antwort brachten (zählen nicht als falsch, der Lauf ist dann unvollständig); "
-              "„offen“ sind Antworten, die nicht bewertet werden konnten (eine Karte, die ohne ihre Datei endete, zählt 0 mit dem Grund). Modus „agent“: jede Aufgabe als Karte für den "
+              "„offen“ sind Antworten, die nicht bewertet werden konnten (eine Karte, die ohne ihre Datei endete, zählt 0 und steht unter „ohne Datei“). "
+              "„Gesperrt“ sind Karten, deren Arbeiter die Dateien des Tests oder die Antwort einer anderen Karte las: sie zählen nicht mit."
+              " Modus „agent“: jede Aufgabe als Karte für den "
               "Hermes-Arbeiter der Werkstatt (Werkzeuge, eigene Prüfung, Budget Züge und Zeit); „Züge Ø“ sind seine Anfragen an "
               "llama je Aufgabe, „selbst repariert“ zählt Proben, deren eigene Prüfung erst rot, später grün war (von denen, die "
               "geprüft haben). „Web“: ob der Arbeiter die Suche der Box hatte (agentisch seit dem "

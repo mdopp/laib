@@ -87,6 +87,9 @@ podman exec -u dev systemd-werkstatt bash -lc 'set -e; d=$(mktemp -d); cd "$d"
   (python3 -m http.server 18334 --bind 127.0.0.1 >/dev/null 2>&1 &); sleep 1
   laib-app look http://127.0.0.1:18334/ok.html --phone --out ok.png; test -s ok.png
   laib-app look http://127.0.0.1:18334/ok.html --fold --out fold.png; test -s fold.png
+  echo "<title>breit</title><meta name=viewport content=\"width=device-width\"><main style=width:1100px>x</main>" > breit.html
+  laib-app look breit.html --fold --out breit.png | grep "wider than the screen: the page needs 1108 px of 884"
+  if laib-app look ok.html --out ok2.png | grep "wider than"; then echo "a page that fits is called too wide"; exit 1; fi
   set +e; laib-app look http://127.0.0.1:18334/bad.html --out bad.png; rc=$?; set -e
   [ "$rc" = 8 ] || { echo "a page with a console error: exit $rc, want 8"; exit 1; }
   printf "flowchart LR\n  A[Werkstatt] --> B[Box]\n" > d.mmd; laib-app mermaid d.mmd d.svg; grep -q "<svg" d.svg && grep -q Werkstatt d.svg' \
@@ -180,6 +183,19 @@ print(json.dumps(pruefen.code({"art": "code", "tests": ["assert T", "assert U[1]
 grep -q '"bestanden": "1/2"' <<<"$bewertet" && grep -q '"faelle": \["AssertionError' <<<"$bewertet" \
   || fail "the model test's scorer read the werkstatt token or did not run as arbeiter (#1402): $bewertet"
 echo "the model test scores a worker's answer as arbeiter, in a cell without the werkstatt hand (#1402)"
+# the model test's tasks, checks and references are closed to the workers, in both lanes; what they need is open
+for f in modelltest.py pruefen.py seite.mjs spiel.mjs suiten/skills.py suiten/basis.py; do
+  podman exec -u dev $W test -r /opt/werkstatt/modelltest/$f || fail "dev cannot read the model test's $f"
+  if podman exec -u arbeiter $W cat /opt/werkstatt/modelltest/$f >/dev/null 2>&1; then fail "the worker's uid reads the model test's $f"; fi
+done
+if podman exec -u arbeiter $W ls /opt/werkstatt/modelltest >/dev/null 2>&1; then fail "the worker's uid lists the model test's folder"; fi
+for f in sitzung.py sandkasten.py passt.py; do podman exec -u arbeiter $W test -r /opt/werkstatt/modelltest/$f || fail "the worker's uid cannot read $f"; done
+podman exec -i -u arbeiter $W werkstatt-lesbar <<<'Der Drucker druckt wieder.' | grep -q '^ok ' || fail "werkstatt-lesbar as the worker"
+podman exec -u arbeiter $W env -i HOME=/tmp PATH=/usr/local/bin:/usr/bin:/bin bash -c 'cd "$(mktemp -d)"; echo "<title>ok</title><p>Hallo</p>" > s.html; laib-app look s.html --fold --out f.png && test -s f.png' \
+  || fail "a worker cannot look at a page that is a file"
+if podman ps --format '{{.Names}}' | grep -qx systemd-werkstatt-claudelane \
+  && podman exec -u dev systemd-werkstatt-claudelane cat /opt/werkstatt/modelltest/pruefen.py >/dev/null 2>&1; then fail "the Claude lane reads the model test's checks"; fi
+echo "the workers cannot read the model test's tasks and checks; dev, the sandbox and the session's summary can"
 # a model test card's session is summed up by the worker's wrapper as arbeiter, with the image's sitzung.py (#1407:
 # dev cannot open arbeiter's state.db, and a run crashed on it): a session in a fixture state.db, read the image's way
 auszug=$(podman exec -u arbeiter $W env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp /opt/hermes/src/.venv/bin/python -I -c '

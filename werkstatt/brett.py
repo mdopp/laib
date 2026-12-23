@@ -66,10 +66,13 @@ def load_env(path=ENV_FILE, env=os.environ):
 def teilen(root=BRETT, gid=GID):
     """The folder and everything in it: group gid, group-writable, setgid directories. As root at
     the Werkstatt's start; as dev after it made the board (a file's owner may give it to a group it
-    is in). The paths it could not change (dev, another's file); none as root."""
+    is in). The paths it could not change (dev, another's file); none as root. Not the model test's
+    folders: dev closes them to the workers on purpose (modelltest/agent.py verschliessen)."""
     root.mkdir(parents=True, exist_ok=True)
     left = []
     for d, dirs, files in os.walk(root):
+        if d == str(root) and "modelltest" in dirs:
+            dirs.remove("modelltest")
         for p in [d] + [os.path.join(d, n) for n in dirs + files]:
             try:
                 st = os.lstat(p)

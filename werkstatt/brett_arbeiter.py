@@ -811,10 +811,10 @@ def sitzung_modul(env):
     raise FileNotFoundError("sitzung.py des Modelltests fehlt im Image")
 
 
-def auszug_lesen(env, sid):
+def auszug_lesen(env, sid, ordner=""):
     """the session's summary for the model test; {"unbekannt": why} on any failure, never an exception"""
     try:
-        return sitzung_modul(env).auszug(state_db(env), sid)
+        return sitzung_modul(env).auszug(state_db(env), sid, ordner)
     except Exception as e:   # noqa: BLE001 — the card's end must not fail on it
         return {"unbekannt": ("%s: %s" % (type(e).__name__, e))[:300]}
 
@@ -1139,7 +1139,7 @@ def main(argv, env=os.environ):
         skills = S.lesen(skills_datei) if S else None
         if skills_datei:
             os.unlink(skills_datei)
-        finish(kb, connect, task_id, run_id, code, kontext, lambda sid: dict(auszug_lesen(env, sid), web=web),
+        finish(kb, connect, task_id, run_id, code, kontext, lambda sid: dict(auszug_lesen(env, sid, ws), web=web),
                ende, model or "", modellwahl=routing.wahl, messung=messung, skills=skills)
     return code
 
