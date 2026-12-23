@@ -14,7 +14,7 @@ import (
 // The Werkstatt's settings of Home Assistant (owner 2026-12-10: „Wenn die
 // Werkstatt nicht mit Home Assistant arbeiten kann, notfalls mit Code, dann
 // ist das System kaputt“): which entities Assist hears, an entity's name,
-// aliases and area. Only on the Werkstatt's path, behind the same gate as an
+// aliases and area, and a voice assistant nobody uses any more. Only on the Werkstatt's path, behind the same gate as an
 // automation: each change is a draft whose code goes to the owner, never to
 // the agent (homes ADR 0004 §3). The Bote's path does not carry these tools.
 
@@ -38,6 +38,7 @@ type regEntry struct {
 	OriginalName *string `json:"original_name"`
 	Aliases      []*string
 	AreaID       *string `json:"area_id"`
+	DeviceID     string  `json:"device_id"`
 }
 
 func (e regEntry) label() string {
@@ -126,34 +127,15 @@ func (c *client) settingsTools() []mcpserver.Tool {
 				}
 				return c.draft(ctx, pendingChange{Kind: "registry", ID: e.EntityID, Update: map[string]any{"aliases": aliases}}, text)
 			}},
-		{Name: "bereich", Description: "Den Bereich (Raum) einer Entität setzen (id, bereich: Name oder area_id; leer: keiner). Wird erst mit dem Code des Besitzers ausgeführt.",
+		{Name: "bereich", Description: "Den Bereich (Raum) setzen (id, bereich: Name oder area_id; leer: kein eigener). Steht die Entität für ihr Gerät (kein eigener Name), zieht das ganze Gerät um, sonst nur die Entität. Wird erst mit dem Code des Besitzers ausgeführt.",
 			Schema: obj(map[string]any{"id": s, "bereich": s}, "id"),
 			Call: func(ctx context.Context, a map[string]any) (string, error) {
-				e, err := c.entry(ctx, str(a, "id"))
-				if err != nil {
-					return "", err
-				}
-				want := strings.TrimSpace(str(a, "bereich"))
-				if want == "" {
-					return c.draft(ctx, pendingChange{Kind: "registry", ID: e.EntityID, Update: map[string]any{"area_id": nil}},
-						fmt.Sprintf("„%s“ (%s) gehört dann zu keinem Bereich mehr.", e.label(), e.EntityID))
-				}
-				var areas []struct {
-					AreaID string `json:"area_id"`
-					Name   string
-				}
-				if err := c.command(ctx, map[string]any{"type": "config/area_registry/list"}, &areas); err != nil {
-					return "", err
-				}
-				var known []string
-				for _, ar := range areas {
-					if ar.AreaID == want || strings.EqualFold(ar.Name, want) {
-						return c.draft(ctx, pendingChange{Kind: "registry", ID: e.EntityID, Update: map[string]any{"area_id": ar.AreaID}},
-							fmt.Sprintf("„%s“ (%s) gehört dann zum Bereich %s.", e.label(), e.EntityID, ar.Name))
-					}
-					known = append(known, ar.Name)
-				}
-				return "", fmt.Errorf("Einen Bereich %q gibt es in Home Assistant nicht; es gibt: %s", want, strings.Join(known, ", "))
+				return c.areaDraft(ctx, str(a, "id"), strings.TrimSpace(str(a, "bereich")))
+			}},
+		{Name: "assistent_loeschen", Description: "Einen Sprachassistenten (Assist-Pipeline) löschen (name). Nie den bevorzugten oder einen, den ein Sprachgerät benutzt; lässt sich nicht zurückholen. Wird erst mit dem Code des Besitzers ausgeführt.",
+			Schema: obj(map[string]any{"name": s}, "name"),
+			Call: func(ctx context.Context, a map[string]any) (string, error) {
+				return c.assistantDraft(ctx, strings.TrimSpace(str(a, "name")))
 			}},
 	}
 }
@@ -164,6 +146,105 @@ func quote(n []string) []string {
 		out[i] = "„" + x + "“"
 	}
 	return out
+}
+
+// areaDraft drafts the room of id. An entity without a name of its own stands
+// for its device: HA wants the room on the device and files a repair for one
+// on the entity, so the device moves and the entity's own room goes.
+func (c *client) areaDraft(ctx context.Context, id, want string) (string, error) {
+	e, err := c.entry(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	p := pendingChange{Kind: "registry", ID: e.EntityID, Update: map[string]any{"area_id": nil}}
+	if want == "" {
+		text := "gehört dann zu keinem Bereich mehr."
+		if e.DeviceID != "" {
+			text = "hat dann keinen eigenen Raum mehr, es gilt der Raum seines Geräts."
+		}
+		return c.draft(ctx, p, fmt.Sprintf("„%s“ (%s) %s", e.label(), e.EntityID, text))
+	}
+	var areas []struct {
+		AreaID string `json:"area_id"`
+		Name   string
+	}
+	if err := c.command(ctx, map[string]any{"type": "config/area_registry/list"}, &areas); err != nil {
+		return "", err
+	}
+	var known []string
+	for _, ar := range areas {
+		if ar.AreaID != want && !strings.EqualFold(ar.Name, want) {
+			known = append(known, ar.Name)
+			continue
+		}
+		device, err := c.standsFor(ctx, e)
+		if err != nil {
+			return "", err
+		}
+		if device == "" {
+			p.Update["area_id"] = ar.AreaID
+			return c.draft(ctx, p, fmt.Sprintf("„%s“ (%s) gehört dann zum Bereich %s.", e.label(), e.EntityID, ar.Name))
+		}
+		p.Device, p.Area = e.DeviceID, ar.AreaID
+		if e.AreaID == nil {
+			p.Update = nil
+		}
+		return c.draft(ctx, p, fmt.Sprintf("Das Gerät „%s“ (%s) gehört dann zum Bereich %s.", device, e.EntityID, ar.Name))
+	}
+	return "", fmt.Errorf("Einen Bereich %q gibt es in Home Assistant nicht; es gibt: %s", want, strings.Join(known, ", "))
+}
+
+// standsFor is the name of the device e stands for, "" if e has a name of its own or no device.
+func (c *client) standsFor(ctx context.Context, e regEntry) (string, error) {
+	if e.DeviceID == "" || e.Name != nil && *e.Name != "" {
+		return "", nil
+	}
+	var devices []struct {
+		ID, Name string
+		ByUser   string `json:"name_by_user"`
+	}
+	if err := c.command(ctx, map[string]any{"type": "config/device_registry/list"}, &devices); err != nil {
+		return "", err
+	}
+	for _, d := range devices {
+		if d.ID == e.DeviceID && (e.OriginalName == nil || *e.OriginalName == "" || *e.OriginalName == d.Name) {
+			return cmp.Or(d.ByUser, d.Name, e.EntityID), nil
+		}
+	}
+	return "", nil
+}
+
+// assistantDraft drafts deleting the voice assistant called name.
+func (c *client) assistantDraft(ctx context.Context, name string) (string, error) {
+	var l struct {
+		Pipelines []struct{ ID, Name string }
+		Preferred string `json:"preferred_pipeline"`
+	}
+	if err := c.command(ctx, map[string]any{"type": "assist_pipeline/pipeline/list"}, &l); err != nil {
+		return "", err
+	}
+	sts, err := c.states(ctx)
+	if err != nil {
+		return "", err
+	}
+	var known []string
+	for _, a := range l.Pipelines {
+		if a.Name != name {
+			known = append(known, a.Name)
+			continue
+		}
+		if a.ID == l.Preferred {
+			return "", fmt.Errorf("Nichts vorgemerkt: „%s“ ist der bevorzugte Sprachassistent.", name)
+		}
+		for _, s := range sts {
+			if strings.HasPrefix(s.EntityID, "select.") && s.State == name {
+				return "", fmt.Errorf("Nichts vorgemerkt: „%s“ ist bei %s ausgewählt.", name, s.EntityID)
+			}
+		}
+		return c.draft(ctx, pendingChange{Kind: "assistant", ID: a.ID, Alias: name},
+			fmt.Sprintf("Der Sprachassistent „%s“ wird gelöscht und lässt sich nicht zurückholen.", name))
+	}
+	return "", fmt.Errorf("Einen Sprachassistenten %q gibt es in Home Assistant nicht; es gibt: %s", name, strings.Join(known, ", "))
 }
 
 // exposeDraft drafts exposing (on) or hiding ids for Assist. Each must be
@@ -222,7 +303,20 @@ func (c *client) runSetting(ctx context.Context, p pendingChange) (string, error
 			return "", err
 		}
 		return fmt.Sprintf("%s: %s", map[bool]string{true: "für den Sprachassistenten freigegeben", false: "vor dem Sprachassistenten verborgen"}[p.On], strings.Join(p.IDs, ", ")), nil
+	case "assistant":
+		if err := c.command(ctx, map[string]any{"type": "assist_pipeline/pipeline/delete", "pipeline_id": p.ID}, nil); err != nil {
+			return "", err
+		}
+		return "gelöscht: Sprachassistent " + p.Alias, nil
 	case "registry":
+		if p.Device != "" {
+			if err := c.command(ctx, map[string]any{"type": "config/device_registry/update", "device_id": p.Device, "area_id": p.Area}, nil); err != nil {
+				return "", err
+			}
+			if p.Update == nil {
+				return "geändert: das Gerät von " + p.ID, nil
+			}
+		}
 		cmd := map[string]any{"type": "config/entity_registry/update", "entity_id": p.ID}
 		for k, v := range p.Update {
 			cmd[k] = v

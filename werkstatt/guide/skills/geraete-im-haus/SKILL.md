@@ -136,7 +136,8 @@ name is not what people say. Look it up, then draft the fix the same way and
 ask for the code: `werkstatt automat freigeben --ids cover.a,cover.b`
 (`verbergen` the other way), `umbenennen --id <e> --name „…“`, `alias --id
 <e> --aliase „Rollo,Rollladen“` (replaces its other names), `bereich --id <e>
---bereich Wohnzimmer`. His Signal message says which devices change; never
+--bereich Wohnzimmer` (moves the whole device when the entity stands for it),
+`assistent-loeschen --name „…“` (an unused voice assistant). His Signal message says which devices change; never
 send him into HA's settings for it, and never take the Laib-template route
 for a single setting.
 
