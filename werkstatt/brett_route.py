@@ -38,7 +38,8 @@ TABELLE = "code=claude,termine=stark,recherche=schnell,dokumente=schnell,haushal
 SCHRITTE = 12                      # tool calls without progress, then the card goes up
 SIGNALE = ("stillstand", "pruefung", "block_ohne_frage", "fehler", "weitergeben")
 ESKALIERBAR = {"kontext": "das Gedächtnis war voll", "absturz": "er stürzte ab",
-               "ohne": "er hörte ohne Ergebnis auf", "unbekannt": "er brach unerwartet ab"}
+               "ohne": "er hörte ohne Ergebnis auf", "unbekannt": "er brach unerwartet ab",
+               "kreis": "er drehte sich im Kreis"}
 DATEI = "BRETT_WEITERGEBEN_DATEI"  # where the worker's signals go for the arbeiter (the command, the plugin's gate)
 
 # The rules: each kind's words; the kind with the most matches wins, a tie goes to the earlier kind (the
