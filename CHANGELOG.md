@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.99.0](https://github.com/mdopp/laib/compare/v2.98.0...v2.99.0) (2026-12-23)
+
+
+### Features
+
+* **automat:** a room goes to the device an entity stands for; an unused voice assistant can be deleted ([#1698](https://github.com/mdopp/laib/issues/1698)) ([7a3dd25](https://github.com/mdopp/laib/commit/7a3dd25c4f0245ac3c54e5959ddb4e86327d5eba))
+
+
+### Bug Fixes
+
+* **bote:** Hermes can read who writes ([#1699](https://github.com/mdopp/laib/issues/1699)) ([da790c6](https://github.com/mdopp/laib/commit/da790c61ea268ee3ad382910c1e9974cf9a9a8bc))
+* **werkstatt:** the model test's files are closed to its workers, and a locked card is no zero ([#1696](https://github.com/mdopp/laib/issues/1696)) ([399ba60](https://github.com/mdopp/laib/commit/399ba60e11f8095b65b7dfa0935c0d098a1d4805))
+
 ## [2.98.0](https://github.com/mdopp/laib/compare/v2.97.1...v2.98.0) (2026-12-22)
 
 
