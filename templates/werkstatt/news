@@ -31,3 +31,4 @@ Die Zugänge der Werkstatt zu GitHub und Claude Code hinterlegst du auf der Box-
 Aufträge, die du Claude zuteilst, arbeitet die Werkstatt jetzt selbst ab, sobald du es einschaltest; antwortest du auf einer Karte, macht Claude in derselben Unterhaltung weiter
 Die Werkstatt arbeitet Aufträge vom Auftragsbrett ab, mit Qwen 4 auf der Grafikkarte, und sagt auf der Karte, wenn sie fertig ist, etwas fragt oder nicht weiterkommt
 Die Werkstatt bekommt neue Versionen von Claude Code von selbst über das nächtliche Update; verliert eine davon die Verbindung zur Claude-App, stellt die Box sie zurück und sagt es dir auf Signal
+Dreht sich das Modell der Box bei einem Auftrag im Kreis, hält die Werkstatt ihn nach zehn gleichen Schritten an und sagt es auf der Karte, statt die Grafikkarte weiter zu belegen

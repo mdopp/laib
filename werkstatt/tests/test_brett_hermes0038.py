@@ -575,6 +575,26 @@ class Brett(unittest.TestCase):
         for model, want in (("qwen3.6-35b-a3b", 131072), ("qwen4-35b-a3b", 32768), ("gemma-4-12b", 32768)):
             self.assertEqual(get_model_context_length(model, url, provider="custom", custom_providers=routes), want, model)
 
+    def test_a_worker_that_repeats_itself_is_stopped(self):
+        # Ablauf L-158. owner 2026-12-23: Hermes' own brake with the profile werkstatt-brett writes, on the worker's platform cli
+        import hermes_yaml as yaml
+        from agent.tool_guardrails import ToolCallGuardrailConfig, ToolCallGuardrailController
+        cfg = yaml.safe_load(self.brett.profile_config("http://p/v1", {}))["tool_loop_guardrails"]
+
+        def bis(cfg, aufrufe):
+            c = ToolCallGuardrailController(ToolCallGuardrailConfig.from_mapping(cfg, platform="cli"))
+            for n, (befehl, aus) in enumerate(aufrufe, 1):
+                c.after_call("terminal", {"command": befehl}, aus, failed=False)
+                c.observe_call("terminal", {"command": befehl}, aus)
+                if c.halt_decision:
+                    return n
+            return None
+        gleich = [("suche lampe", "2 Lampen")] * 50
+        self.assertEqual(bis(cfg, gleich), 10)
+        self.assertEqual(bis(cfg, [("a", "1"), ("b", "2")] * 50), 20, "two steps in turn are a circle too")
+        self.assertIsNone(bis(cfg, [("pruefe", "Lauf %d" % i) for i in range(50)]), "a changing answer is work")
+        self.assertIsNone(bis({}, gleich), "Hermes stops it by itself now: the setting measures nothing")
+
     def test_a_worker_searches_only_the_boxs_searxng_and_never_a_third_partys_api(self):
         # Ablauf L-114. owner 2026-12-06: the lane qwen searches the web through Frage's SearXNG. Hermes' own web_search
         # with the profile werkstatt-brett writes, against a fake SearXNG (Frage's /searxng shape); then

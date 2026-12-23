@@ -572,6 +572,15 @@ class Deuten(unittest.TestCase):
         self.assertTrue(satz.startswith("mobile.de lässt die Box nicht hinein"), satz)
         self.assertIn("Screenshot oder Text", satz)
 
+    def test_a_worker_in_a_circle(self):
+        # owner 2026-12-23; Hermes' own words at its hard stop, wrapped as its box wraps them, after a tool's timeout
+        tail = ("  ┊ 💻 $  curl x  timed out\n⚠️ Tool guardrail halted terminal: identical_call_streak_halt\n"
+                "I stopped retrying because I kept\nrunning terminal 10 times without making progress.\n")
+        for code in (0, 1):
+            art, satz = self.deute(code, tail)
+            self.assertEqual(art, "kreis")
+            self.assertTrue(satz.startswith("Qwen 4 hat sich im Kreis gedreht"), satz)
+
     def test_a_crash(self):
         tail = 'Traceback (most recent call last):\n  File "/opt/hermes/x.py", line 3\nKeyError: \'choices\'\n'
         art, satz = self.deute(1, tail)

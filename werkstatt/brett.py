@@ -244,6 +244,12 @@ tools:
 agent:
   execution_guidance: false
   parallel_tool_call_guidance: false
+# A worker that repeats itself stops (owner 2026-12-23: one search 359 times in a row, 16 minutes of the GPU). Hermes
+# only warns on its platform cli, where it expects a person in front; nobody sits in front of a card. Ten, not
+# its five: over the 1485 recorded cards ten equal steps in a row were a circle, five were often work.
+tool_loop_guardrails:
+  hard_stop_enabled: true
+  hard_stop_after: {{exact_failure: 10, same_tool_failure: 20, idempotent_no_progress: 10}}
 """
 
 

@@ -414,6 +414,7 @@ def worker_env(env, datei, probe, web=True):
 # What a run that ended without complete or block says on its card (laib Ablauf L-158): the first pattern of
 # the worker's output that matches is its kind; each is one sentence, what happened, why, the next step.
 MUSTER = (
+    ("kreis", r"I stopped retrying because I kept running|Tool guardrail halted"),   # brett.py's tool_loop_guardrails
     ("fenster", r"context window of [\d,.]+ tokens, which is below the minimum"),
     ("kontext", r"context[ _]length[ _]exceeded|maximum context length|exceeds? the (?:model'?s? )?context|"
                 r"context (?:window )?(?:is )?full|too many tokens|prompt is too long"),
@@ -471,6 +472,10 @@ def deuten(code, tail, name, gestoppt=False, gpu=None, log=""):
                           "Karte, oder wähl oben ein anderes Modell." % (name, gpu["holder"], " bis " + bis if bis else ""))
     if code == 75 and not art:
         art = "verbindung"
+    if art == "kreis":
+        return art, ("%s hat sich im Kreis gedreht und immer wieder denselben Schritt gemacht, darum hat die Werkstatt "
+                     "den Auftrag angehalten. Schreib auf die Karte, was er anders machen soll, oder wähl oben ein "
+                     "anderes Modell." % name)
     if art == "fenster":
         return art, klein(name, 0) + " Wähl oben auf der Karte ein Modell mit mindestens 64k oder gib den Auftrag an Claude."
     if art == "kontext":
