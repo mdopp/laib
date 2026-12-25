@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.101.0](https://github.com/mdopp/laib/compare/v2.100.0...v2.101.0) (2026-12-25)
+
+
+### Features
+
+* **homes, music-assistant, home-assistant:** the family changes the radio stations in Homes ([#1705](https://github.com/mdopp/laib/issues/1705)) ([8cb7fea](https://github.com/mdopp/laib/commit/8cb7feabed6cd04f16f8ac364d836fd8b23a5518))
+
 ## [2.100.0](https://github.com/mdopp/laib/compare/v2.99.0...v2.100.0) (2026-12-23)
 
 
