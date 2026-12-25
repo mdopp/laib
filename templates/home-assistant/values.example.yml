@@ -21,3 +21,4 @@ AUTH_OIDC_SHA256: 92650f0698401e8bc7533065cfd3f2ca5c2074b5ffdb50554898954f32a504
 VOICE_VAD: default                             # #634, #106: the satellites' Sprechpausen-Erkennung, how soon a pause ends the sentence: default 0.7 s, relaxed 1.25 s, aggressive 0.25 s of silence; empty leaves it as set in HA
 VOICE_WAKE_FALLBACK: ""                        # the satellites' wake word on a device that does not offer the box's (box.yml wakeword; e.g. Hey Jarvis); empty leaves it as set in HA
 VOICE_OLD_PIPELINES: Sol,Solaris               # #634: Assist pipelines from before (the Solaris era; Joshua's always, ADR 0030): deleted once nothing uses them, else renamed „… (alt)“
+CHECK_IMAGE: docker.io/library/python:3.13-alpine   # home-assistant-sender.py, the standard library only

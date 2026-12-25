@@ -153,6 +153,9 @@ class FakeMA(Base):
             MA["radios"] = [r for r in MA["radios"] if r["url"] != a["url"]]
             MA["radios"].append({"url": a["url"], "name": a["name"], "image": a.get("image_url"), "favorite": False, "id": str(len(MA["radios"]) + 1)})
             return ok({"item_id": a["url"], "provider": "builtin", "name": a["name"], "media_type": "radio", "uri": "builtin://radio/" + a["url"]})
+        if c == "music/library/remove_item":
+            MA["radios"] = [r for r in MA["radios"] if (a["media_type"], a["library_item_id"]) != ("radio", r["id"])]
+            return ok(None)
         if c == "music/radios/library_items":
             return ok([{"item_id": r["id"], "provider": "library", "name": r["name"], "favorite": r["favorite"], "uri": "library://radio/" + r["id"],
                         "provider_mappings": [{"item_id": r["url"], "provider_domain": "builtin", "provider_instance": "builtin"}]} for r in MA["radios"]])
@@ -370,6 +373,14 @@ class PostDeploy(unittest.TestCase):
         p, _, log = self.run_hook()
         self.assertEqual(p.returncode, 0, log)
         self.assertEqual({r["name"] for r in MA["radios"]}, {"Welle Eins", "Radio Möwe, Nord"}, "a removed station came back")
+        # taken out of the house's list (in Homes, owner 2026-12-25): it leaves Music Assistant too; what the family
+        # made there itself stays
+        MA["radios"].append({"url": "https://eigen.example.org/", "name": "Eigener", "image": None, "favorite": True, "id": "99"})
+        (self.radio / "Welle Eins.strm").unlink()
+        (self.radio / "sender.m3u").write_text(M3U.replace("https://stream.example.org/welle-eins/mp3/128/stream.mp3", "https://neu.example.org/w5"))
+        p, _, log = self.run_hook()
+        self.assertEqual(p.returncode, 0, log)
+        self.assertEqual({r["url"] for r in MA["radios"]}, {"https://neu.example.org/w5", "https://radio-moewe.example.net/live", "https://eigen.example.org/"}, log)
 
     def test_audiobookshelf_becomes_a_source_with_the_key_it_handed_over(self):
         fresh()

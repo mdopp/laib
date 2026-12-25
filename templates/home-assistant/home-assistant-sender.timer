@@ -1,0 +1,8 @@
+[Unit]
+Description=Home Assistant: neue und gelöschte Radiosender alle fünf Minuten
+
+[Timer]
+OnCalendar=*:2/5
+
+[Install]
+WantedBy=timers.target

@@ -285,7 +285,7 @@ class PreStart(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         text = (self.c / "custom_sentences/de/laib_medien.yaml").read_text()
         self.assertTrue(text.startswith("# "), "a comment says who owns the file")
-        doc = json.loads(text.split("\n", 1)[1])   # JSON is YAML: Home Assistant reads it, the test needs no yaml module
+        doc = self.saetze()   # JSON is YAML: Home Assistant reads it, the test needs no yaml module
         self.assertEqual((doc["language"], sorted(doc["intents"])), ("de", ["LaibLautstaerke", "LaibMusik", "LaibPodcast", "LaibRadio"]))
         said = {}
         for v in doc["lists"]["laib_sender"]["values"]:
@@ -323,7 +323,7 @@ class PreStart(unittest.TestCase):
         for f in radio.iterdir():
             f.unlink()
         self.assertEqual(self.run_hook().returncode, 0)
-        doc = json.loads((self.c / "custom_sentences/de/laib_medien.yaml").read_text().split("\n", 1)[1])
+        doc = self.saetze()
         self.assertEqual((sorted(doc["intents"]), "laib_sender" in doc["lists"]), (["LaibLautstaerke", "LaibMusik", "LaibPodcast"], False))
         self.assertTrue((self.c / ".laib-sentences-changed").exists())
         # the hook sees only the declared data paths: the share's stations, read, not backed up twice
@@ -331,6 +331,55 @@ class PreStart(unittest.TestCase):
 
     # the evidence of 2026-11-19 (#1272) as a fixture: a Voice PE in the Wohnzimmer, one more satellite, one disabled
     VOICE = "assist_satellite.home_assistant_voice_0907c9_assist_satellit"
+
+    def saetze(self):
+        """Laib's sentence files as Home Assistant reads them: merged"""
+        doc = {"language": "de", "intents": {}, "lists": {}}
+        for f in ("laib_medien.yaml", "laib_sender.yaml"):
+            if (p := self.c / "custom_sentences/de" / f).exists():
+                d = json.loads(p.read_text().split("\n", 1)[1])
+                doc["intents"].update(d["intents"])
+                doc["lists"].update(d["lists"])
+        return doc
+
+    def test_a_station_added_in_homes_is_spoken_within_minutes(self):
+        # owner 2026-12-25: stations come and go in Homes; the timer runs the same script, and Home Assistant reads
+        # its sentences again, once per change and again after it could not
+        self.medien(stations=("1LIVE",))
+        asked = []
+
+        class HA(BaseHTTPRequestHandler):
+            code = 503
+
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                asked.append((self.path, self.headers["Authorization"]))
+                self.send_response(HA.code)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+        srv = HTTPServer(("127.0.0.1", 0), HA)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        radio = Path(self.tmp.name) / "file-share/data/radio"
+
+        def run():
+            return subprocess.run([sys.executable, str(T / "home-assistant-sender.py")], capture_output=True, text=True, timeout=60, env={
+                "RADIO": str(radio), "SAETZE": str(self.c / "custom_sentences/de"), "HA_URL": f"http://127.0.0.1:{srv.server_port}", "HA_TOKEN": "t"})
+        p = run()
+        self.assertEqual((p.returncode, p.stdout, asked), (0, "", []), "nothing changed, nothing done")
+        (radio / "sender.m3u").write_text('#EXTM3U\n#EXTINF:-1 tvg-logo="https://x.invalid/a,b.png",WDR 5\nhttps://example.invalid/wdr5\n')
+        self.assertEqual(run().returncode, 1, "Home Assistant did not read them: said")
+        HA.code = 200
+        self.assertEqual(run().returncode, 0)
+        self.assertEqual(asked, [("/api/services/conversation/reload", "Bearer t")] * 2)
+        self.assertEqual([v["out"] for v in self.saetze()["lists"]["laib_sender"]["values"]], ["1LIVE", "WDR 5"])
+        for f in radio.iterdir():
+            f.unlink()
+        self.assertEqual((run().returncode, "LaibRadio" in self.saetze()["intents"], len(asked)), (0, False, 3))
+        self.assertEqual((run().returncode, len(asked)), (0, 3))
 
     def medien(self, satellites=(VOICE, "assist_satellite.kueche"), stations=("1LIVE", "NDR 2")):
         """(the rendered sentences, the rendered package, the hook's run) for a house with these satellites and stations"""
@@ -345,7 +394,7 @@ class PreStart(unittest.TestCase):
                 {"entity_id": "media_player.jbl_bar_300_ecdf_2", "disabled_by": None}] + [{"entity_id": s, "disabled_by": None} for s in satellites]}}))
         p = self.run_hook()
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        return (json.loads((self.c / "custom_sentences/de/laib_medien.yaml").read_text().split("\n", 1)[1]),
+        return (self.saetze(),
                 (self.c / "packages/laib_medien.yaml").read_text(), p)
 
     def heard(self, doc, text):

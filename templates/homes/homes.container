@@ -159,6 +159,10 @@ Volume=${DATA_DIR}/file-share/data/paperless-consume:/upload
 # music uploads into beets' Musik-Eingang (#639): written as ._<name>.part, renamed when whole;
 # laib status beets says what went in. Nothing else of the share
 Volume=${DATA_DIR}/file-share/data/musik-eingang:/musik-eingang
+# the house's radio stations (#646): the family adds and takes them out in the app's player (owner 2026-12-25);
+# Music Assistant and the voice follow within five minutes
+Environment=HOMES_RADIO_DIR=/radio
+Volume=${DATA_DIR}/file-share/data/radio:/radio
 # the phones' message backups (ADR 0029, haus#207): Homes writes <person>/<quelle>/… as the device's
 # person, resumable, partials in <person>/.teil/; each person's Archiv mounts only its own folder
 Environment=HOMES_ARCHIV_DIR=/archiv-eingang

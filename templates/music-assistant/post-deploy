@@ -22,10 +22,8 @@ typed into a form. Against Music Assistant 2.10's own API (POST /setup, POST
    on http://127.0.0.1:8096 as that account.
 3. Radio Browser as the second source, and the house's own stations
    (#646): every station of the share's radio/*.m3u and radio/*.strm
-   (ServiceBay's Jellyfin "Radio" library) added once through the builtin
-   provider (builtin/add_radio) and made a favourite. Which ones were added
-   is kept in laib-state.json in MA's data: a station the family removes in
-   MA stays removed; a stream MA cannot open is named, not red.
+   added through the builtin provider and made a favourite:
+   music-assistant-sender.py, which its timer runs too.
 3b. Audiobookshelf as a source (#646), once audiobookshelf's post-deploy
    handed over ABS_MA_TOKEN (the API key of its user musicassistant):
    books and podcasts on the speakers. A new key sets the source up again.
@@ -38,7 +36,7 @@ Idempotent: an account that logs in, a provider that is loaded, a token that
 works are kept. Passwords and tokens appear only on the laib-secret line,
 never on argv or in another line of output (#214). Python's standard
 library only (the hooks image)."""
-import glob, hashlib, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import hashlib, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 E = os.environ
 MA = E.get("MA_URL", "http://127.0.0.1:8095").rstrip("/")
@@ -215,27 +213,6 @@ def ha_token(token):
           + "): Home Assistant's integration; Laib re-applies Home Assistant, which connects both ways")
 
 
-def stations():
-    """{url: (name, logo)} from radio/*.m3u (#EXTINF names and tvg-logo) and radio/*.strm (the file's name)"""
-    out = {}
-    for f in sorted(glob.glob(os.path.join(RADIO, "*.m3u")) + glob.glob(os.path.join(RADIO, "*.m3u8"))):
-        name = logo = None
-        for line in open(f, encoding="utf-8-sig", errors="replace"):
-            line = line.strip()
-            if line.startswith("#EXTINF:"):
-                attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', line))
-                rest = re.sub(r'[\w-]+="[^"]*"', "", line[len("#EXTINF:"):])
-                name, logo = (rest.split(",", 1)[1].strip() if "," in rest else None), attrs.get("tvg-logo")
-            elif line.startswith(("http://", "https://")):
-                out.setdefault(line, (name or line, logo))
-                name = logo = None
-    for f in sorted(glob.glob(os.path.join(RADIO, "*.strm"))):
-        url = next((l.strip() for l in open(f, encoding="utf-8-sig", errors="replace") if l.strip()), "")
-        if url.startswith(("http://", "https://")):
-            out.setdefault(url, (os.path.splitext(os.path.basename(f))[0], None))
-    return out
-
-
 def load_state():
     try:
         return json.load(open(STATE))
@@ -251,35 +228,19 @@ def save_state(s):
 
 
 def radios(token, state):
-    """the share's stations as favourites, each once (#646)"""
-    want = stations()
-    done = state.setdefault("radio", [])
-    if not want:
-        return
-    have = cmd(token, "music/radios/library_items", limit=1000) or []
-    by_url = {m.get("item_id"): r for r in have for m in r.get("provider_mappings") or []}
-    by_name = {(r.get("name") or "").casefold(): r for r in have}
-    added, refused = [], []
-    for url, (name, logo) in want.items():
-        r = by_url.get(url) or by_name.get(name.casefold())
-        if url in done and not r:
-            continue  # added once, removed by the family since: stays removed
-        try:
-            if not r:
-                r = cmd(token, "builtin/add_radio", url=url, name=name, **({"image_url": logo} if logo else {}))
-                added.append(name)
-            if not r.get("favorite"):
-                cmd(token, "music/favorites/add_item", item=r["uri"])
-        except RuntimeError as e:
-            refused.append(f"{name} ({str(e)[:80]})")
-            continue
-        if url not in done:
-            done.append(url)
-    if added:
-        print(f"music-assistant: radio stations added from the share as favourites: {', '.join(added)}")
-    if refused:
-        print(f"music-assistant: Music Assistant could not open these streams (left out, the next apply tries again): {'; '.join(refused)}")
-    print(f"music-assistant: {sum(1 for u in want if u in done)} of {len(want)} stations of radio/ are in Music Assistant")
+    """the share's stations as favourites (#646): music-assistant-sender.py, which its timer runs too"""
+    keep = os.path.join(DATA, "music-assistant", "check", "laib-sender.json")
+    if "radio" in state and not os.path.exists(keep):   # what it had added before it had a file of its own
+        os.makedirs(os.path.dirname(keep), exist_ok=True)
+        with open(keep, "w") as f:
+            json.dump(state["radio"], f)
+    state.pop("radio", None)
+    p = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "music-assistant-sender.py")], capture_output=True, text=True,
+                       env={"PATH": E.get("PATH", "/usr/bin"), "MA_URL": MA, "MA_TOKEN": token, "RADIO": RADIO, "STATUS_DIR": os.path.dirname(keep)})
+    for line in p.stdout.splitlines():
+        print("music-assistant: " + line)
+    if p.returncode:
+        raise RuntimeError(p.stderr.strip()[-300:])
 
 
 for _ in range(150):  # the server, its config and auth loaded: /info answers once the webserver serves

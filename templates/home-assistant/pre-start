@@ -27,7 +27,7 @@ configuration.yaml is only ever added to.
 6. The tone for a wake nobody meant (owner 2026-11-14): www/laib/falsch.wav,
    served at /local/laib/falsch.wav; Frage plays it on the satellite instead
    of an answer (frage/gate.go). Computed, so every apply writes the same bytes."""
-import hashlib, io, json, math, os, re, shutil, struct, sys, tarfile, urllib.request, wave
+import hashlib, io, json, math, os, re, shutil, struct, subprocess, sys, tarfile, urllib.request, wave
 
 E = os.environ
 C = os.path.join(E["LAIB_DATA_DIR"], "home-assistant", "homeassistant")
@@ -171,39 +171,10 @@ if os.path.isdir(Z):
             os.chmod(p, 0o600)
             print(f"zwave-js/{f}: 0600 (the Z-Wave keys or login, #664; was {st.st_mode & 0o777:04o})")
 # 5. the media sentences (#933, ADR 0015 check 1)
-WORDS = dict(zip("0123456789", ("null", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun")))
-
-
-def spoken(name):
-    """how a station's name is said and written by Whisper: as it is, digits as words joined and apart
-    („1LIVE“: „Einslive“, „eins live“), without hassil's template characters"""
-    plain = re.sub(r"\s+", " ", re.sub(r"[^\w\s&'.-]", " ", re.sub(r"\([^)]*\)", " ", name))).strip()
-    out = [plain]
-    if re.search(r"\d", plain):
-        apart = re.sub(r"\s+", " ", re.sub(r"\d", lambda m: " " + WORDS[m.group()] + " ", plain)).strip()
-        out += [apart] + ([apart.replace(" ", "").capitalize()] if " " not in plain else [])
-        # the digit kept but apart from the word: Whisper wrote „Spieler 1 live.“ (2026-10-31)
-        out.append(re.sub(r"\s+", " ", re.sub(r"(?<=\d)(?=[^\W\d])|(?<=[^\W\d])(?=\d)", " ", plain)).strip())
-    return [x for i, x in enumerate(out) if x and x.lower() not in (y.lower() for y in out[:i])]
-
-
-def stations():
-    """the house's stations, as Music Assistant takes them from the share's radio/ (#646): a .strm by its
-    file's name, an .m3u by its #EXTINF names"""
-    d, names = os.path.join(E["LAIB_DATA_DIR"], "file-share", "data", "radio"), []
-    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-        if f.endswith(".strm"):
-            names.append(f[:-5])
-        elif f.endswith(".m3u"):
-            with open(os.path.join(d, f), errors="replace") as m3u:
-                names += [l.rsplit(",", 1)[1].strip() for l in m3u if l.startswith("#EXTINF") and "," in l]
-    return [n for i, n in enumerate(names) if n and n not in names[:i]]
-
-
-SAY = "(spielen|abspielen|anmachen|einschalten)"
 # „Spiele“ as Whisper writes it: „Spieler 1 live.“ (2026-10-31), „Spiel …“, „Spielt …“
 PLAY = "(spiel|spiele|spieler|spielt)"
 PROZENT = "{laib_prozent}[ ][Prozent|%]"
+SAY = "(spielen|abspielen|anmachen|einschalten)"
 intents = {"LaibMusik": {"data": [{"sentences": [PLAY + " (Musik|Lieder|Songs|[et]was) (von|vom) {laib_kuenstler}",
                                                  "(Musik|Lieder|Songs|[et]was) (von|vom) {laib_kuenstler} " + SAY]}]},
            # #1272: a podcast by its name; „die aktuelle“ needs no „Podcast“ („Spiele die aktuelle Lage der Nation“)
@@ -220,17 +191,16 @@ intents = {"LaibMusik": {"data": [{"sentences": [PLAY + " (Musik|Lieder|Songs|[e
                {"sentences": ["[(mach|mache) ][(es|die Musik) ]leiser", "[die ]Lautstärke um " + PROZENT + " (reduzieren|verringern)"],
                 "slots": {"laib_richtung": "leiser"}}]}}
 lists = {"laib_kuenstler": {"wildcard": True}, "laib_podcast": {"wildcard": True}, "laib_prozent": {"range": {"from": 0, "to": 100}}}
-if names := stations():
-    intents["LaibRadio"] = {"data": [{"sentences": [PLAY + " [(den Sender|das Radio|Radio) ]{laib_sender}",
-                                                    "[(den Sender|das Radio|Radio) ]{laib_sender} " + SAY]}]}
-    said, values = set(), []
-    for n in names:   # a name said once: the first station that has it takes it
-        if forms := [x for x in spoken(n) if x.lower() not in said]:
-            said |= {x.lower() for x in forms}
-            values.append({"in": "(" + "|".join(forms) + ")", "out": n})
-    lists["laib_sender"] = {"values": values}
 changed = write("custom_sentences/de/laib_medien.yaml", "# rendered by laib pre-start (templates/home-assistant, #933); do not edit by hand\n"
                 + json.dumps({"language": "de", "intents": intents, "lists": lists}, ensure_ascii=False, indent=2) + "\n")
+# the stations, in a file of their own: home-assistant-sender.py, which its timer runs too when the family adds or
+# takes out one in Homes (owner 2026-12-25)
+said = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "home-assistant-sender.py")], capture_output=True, text=True,
+                      env={"PATH": E.get("PATH", "/usr/bin"), "RADIO": os.path.join(E["LAIB_DATA_DIR"], "file-share", "data", "radio"), "SAETZE": os.path.join(C, "custom_sentences", "de")})
+if said.returncode:
+    red("home-assistant-sender.py: " + said.stderr.strip()[-400:])
+print(said.stdout.strip() or "Sender: unverändert")
+changed = changed or bool(said.stdout.strip())
 # the player: the area's standard speaker, Music Assistant's player in the satellite's area with HA's label
 # „Standard-Lautsprecher“ (set in Homes' Geräte or in HA, owner 2026-11-12), else Music Assistant's in the area, else
 # one named like the area (MA's players have no area of their own: media_player.wohnzimmer_2 is the Wohnzimmer's),
@@ -363,8 +333,7 @@ changed = write("packages/laib_medien.yaml", "# rendered by laib pre-start (temp
                 + "  LaibLautstaerke:\n" + VOLUME + (mute(sats) if sats else "")) or changed
 if changed:
     write(".laib-sentences-changed", "")   # post-deploy reloads them once (#933)
-    print("custom_sentences/de/laib_medien.yaml: " + (f"{len(names)} Sender" if names else "keine Sender auf der Freigabe")
-          + f", Musik von …, Podcast …, Lautstärke; stumm beim Zuhören für {len(sats)} Sprachgerät(e)")
+    print("custom_sentences/de/laib_medien.yaml: " + f"Musik von …, Podcast …, Lautstärke; stumm beim Zuhören für {len(sats)} Sprachgerät(e)")
 
 
 # 7. the short light sentences (owner 2026-11-29): a room by its name, „alles aus“, a bare „aus“ or „an“, and „Stopp“.
