@@ -34,8 +34,9 @@ is replaced: a new random password, a new login on Homes' own device.
 Homes' Gesehen & Gehört (haus#152) shows each person what they watched,
 and reading another user's played state needs an administrator: that is
 the one thing Homes gets an API key for, HOMES_JELLYFIN_KEY, named "Homes
-(Gesehen)" in the dashboard. Homes only reads with it (/Users, /Items with
-userId, a search of films and series). A key that still works is kept;
+(Gesehen)" in the dashboard. Homes reads with it (/Users, /Items with
+userId, a search of films and series) and writes only the two playlists
+"Homes: …" of a person who asks for them (/Playlists). A key that still works is kept;
 one Jellyfin refuses is deleted and minted again. This widens #695's line
 on purpose: revoking the key in Jellyfin's dashboard ends it, the next
 apply mints a new one unless the template step is taken out."""

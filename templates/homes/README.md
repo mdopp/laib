@@ -127,9 +127,15 @@ they played in Jellyfin and the audiobooks they listened to in Audiobookshelf,
 and puts a wished title on the Radicale list `liste-filme-buecher`. Reading
 another user's played state needs a Jellyfin administrator, so here — and
 only here — Homes holds an API key, `HOMES_JELLYFIN_KEY` ("Homes (Gesehen)" in
-the dashboard), minted by media's post-deploy; Homes only reads with it. The
+the dashboard), minted by media's post-deploy; Homes only reads with it,
+but for „Musik für dich“ (below). The
 books come with `HOMES_ABS_TOKEN` (ABS's user `homes` is an administrator).
 Without the key the page shows the books only; without either, no page.
+
+Musik für dich (owner 2026-12-25): for a person who asks for it on the page,
+Homes reads with the same key what they heard and keeps two private playlists
+in their own Jellyfin account, „Homes: Dein Mix“ (new every Monday) and
+„Homes: Lange nicht gehört“. It writes nothing else there and deletes no item.
 
 The memory library (haus#13, #195): qmd (github.com/tobi/qmd, MIT) as
 released, in the homes pod beside Homes (`homes-qmd`), searching the notes
