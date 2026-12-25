@@ -127,6 +127,10 @@ pre-start therefore writes Laib's own sentences, a file Laib owns whole,
   share's `radio/` (#646, the `.strm` names and the `.m3u` `#EXTINF`
   names), each also as it is said: digits as words, apart and joined
   („1LIVE“: „eins live“, „Einslive“), no brackets („Deutschlandfunk“).
+  In a file of its own, `laib_sender.yaml`, by `home-assistant-sender.py`:
+  its timer looks every five minutes, because the family adds stations in
+  Homes and takes them out there (owner 2026-12-25), and has Home
+  Assistant read its sentences again when something changed.
 - **LaibMusik**: „Spiel(e) Musik | Lieder | Songs | etwas von <Künstler>“,
   the artist a wildcard.
 

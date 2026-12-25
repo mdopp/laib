@@ -188,6 +188,8 @@ data:
     backup: false
   - path: ${DATA_DIR}/file-share/data/musik-eingang   # the app's music uploads for beets' Musik-Eingang (#639): ._<name>.part, then renamed; transient
     backup: false
+  - path: ${DATA_DIR}/file-share/data/radio   # the house's radio stations (*.m3u, *.strm), which Homes changes; the share backs them up
+    backup: false
   - path: ${DATA_DIR}/archiv-eingang   # the phones' WhatsApp/Signal backups, one folder per person (ADR 0029, haus#207): still encrypted
     backup: false                     # by the messenger, transient until the person's Archiv imports them
   - path: ${DATA_DIR}/homes-check  # homes-check's status file (#785), beside ${DATA_DIR}/homes as homes-qmd: made again every 15 minutes

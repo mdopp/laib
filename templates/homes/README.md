@@ -76,6 +76,10 @@ Music uploads go into the share's `musik-eingang` folder, mounted at
 minute, and `laib status beets` (its status file's `letzte`) says per
 upload what went in and what was kept back; the contract is in
 `templates/beets/README.md`, „Musik-Eingang“.
+The house's radio stations, the share's `radio` folder, are mounted at
+`/radio` (`HOMES_RADIO_DIR`): the family adds and takes them out in the
+app's player (owner 2026-12-25), for everybody; Music Assistant and the
+voice's „Spiele …“ follow within five minutes.
 Calendar and reminders use the household's Radicale account `homes` (#418). The auth
 template seeds it in LLDAP with the generated `HOMES_RADICALE_PASSWORD`, and
 `RADICALE_USER: homes` is the default. Homes makes the household's calendar
