@@ -1,6 +1,7 @@
 # What each change of this template brings the household, newest first: one
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
+Homes darf jedem, der es möchte, zwei Playlists in sein Jellyfin-Konto legen: „Homes: Dein Mix“ und „Homes: Lange nicht gehört“
 Jellyfin hat auf der Box jetzt eine eigene Adresse. Laib sieht damit, ob es außer der Anmeldung noch etwas anspricht, und meldet es dir. Gesperrt wird dadurch noch nichts.
 Jellyfin läuft jetzt enger abgeschlossen: selbst wenn jemand hineinkäme, hätte er dort kaum noch Rechte. Für euch ändert sich nichts.
 Passwörter, Schlüssel und Anmeldungen dieses Dienstes sieht ein Agent jetzt nur noch, nachdem du es im Eingang erlaubt hast.
@@ -14,4 +15,3 @@ Startet Jellyfin während eines Updates gerade neu, wartet die Einrichtung kurz,
 Das Admin-Passwort von Jellyfin lässt sich jetzt erneuern, ohne dass Filme und Musik ausfallen
 Haus darf in eure Musik schauen und sagt beim Teilen eines Lieds, ob ihr es schon habt
 Haus darf lesen, was jede Person in Jellyfin geschaut hat, damit es ihr das unter „Gesehen & Gehört“ zeigen kann
-Homes darf jedem, der es möchte, zwei Playlists in sein Jellyfin-Konto legen: „Homes: Dein Mix“ und „Homes: Lange nicht gehört“
