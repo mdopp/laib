@@ -769,7 +769,9 @@ no person's data.
   - `HOMES_HA_TOKEN` — HA user `homes`, an administrator: states,
     history, cameras, service calls, Assist debug runs (internal/ha/).
   - `HOMES_JELLYFIN_KEY` (an administrator's: every person's watched
-    state, read only, internal/jellyfin/gesehen.go),
+    and heard state, read only, internal/jellyfin/gesehen.go; and it writes
+    the two private playlists „Homes: …“ of a person who asks for them,
+    hoeren.go; which songs is in `HOMES_DATA/musik-mix.json`),
     `HOMES_JELLYFIN_TOKEN` (hidden user `homes`, music only),
     `HOMES_ABS_TOKEN` (ABS user `homes`, an administrator: every member's
     progress, podcast subscriptions, internal/abs/).
@@ -1115,8 +1117,9 @@ devices; no anonymous login.
 No `private:`. Jellyfin: each person logs in with LLDAP (the
 LDAP-Authentication plugin, templates/media/laib.yml); their watched
 state is theirs. `HOMES_JELLYFIN_KEY` is an administrator's key: Homes
-reads every person's watched films and series with it (templates/media/
-post-deploy, haus#152); `HOMES_JELLYFIN_TOKEN` is the hidden user
+reads every person's watched films, series and heard songs with it
+(templates/media/post-deploy, haus#152) and keeps two playlists in the
+account of who asks for them („Musik für dich“); `HOMES_JELLYFIN_TOKEN` is the hidden user
 `homes`, music only. Home Assistant has its own account `homeassistant`.
 
 ### audiobookshelf

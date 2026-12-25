@@ -41,7 +41,7 @@ secrets:
   - name: HOMES_JELLYFIN_TOKEN         # minted here (#695): the token of Jellyfin's user homes (hidden, music only, no administrator), handed back; Homes reads the music with it
     external: true
     optional: true
-  - name: HOMES_JELLYFIN_KEY           # minted here (haus#152): the API key "Homes (Gesehen)", an administrator's as every Jellyfin key, handed back; Homes reads each person's watched films and series with it, nothing else
+  - name: HOMES_JELLYFIN_KEY           # minted here (haus#152): the API key "Homes (Gesehen)", an administrator's as every Jellyfin key, handed back; Homes reads each person's watched films, series and heard songs with it, and writes only the two playlists "Homes: …" of who asks for them
     external: true
     optional: true
   - name: JELLYFIN_HA_PASSWORD        # Home Assistant's own Jellyfin account `homeassistant` (#375), not an LLDAP login; laib secret set, the same in HA's entry; without it no account
