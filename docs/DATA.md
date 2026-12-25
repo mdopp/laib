@@ -728,6 +728,7 @@ no person's data.
 | `favoriten.json`, `ansicht.json`, `einrichtung.json` | favourites, calendar view, setup ticks, keyed by login | per person |
 | `reitti-konten.json` (0600) | each person's own Reitti token | per person, a secret |
 | `musik-mix.json` (0600) | „Musik für dich“: per person the bands they tapped or do not want, the songs of their two mixes, and when | the person |
+| `musik-verlauf.json` (0600) | „Musik für dich“: per person the songs they heard in YouTube Music, how often and when last, from their own Google export; read on their device, which sends only these; deletable on the page | the person |
 | `musik-aehnlich.json` (0600) | which bands are heard along with which, as ListenBrainz said; no person in it | nobody's |
 | `discogs-konten.json` (0600) | each person's Discogs OAuth token | per person, a secret |
 | `sicherung/<person>/…`, `standort-import/<person>/…` | the ledger of a person's phone backups; a Takeout location file while it imports | per person |
