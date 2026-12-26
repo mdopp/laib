@@ -1,0 +1,29 @@
+# What plays, on the TV it plays on (owner 2026-12-27): music-assistant-tv.py in the stock Python image
+# of music-assistant-check, with its token. It asks Music Assistant's published port and holds no right
+# of its own; TV_BILD off: it takes its own picture away and rests.
+[Unit]
+Description=Music Assistant: das laufende Lied auf dem Fernseher
+After=music-assistant.service
+
+[Container]
+Image=${CHECK_IMAGE}
+Exec=python3 /app/music-assistant-tv.py
+Volume=./music-assistant-tv.py:/app/music-assistant-tv.py:ro,z
+Volume=${DATA_DIR}/music-assistant/check:/data:z
+Environment=TZ=${TZ}
+Environment=TV_BILD=${TV_BILD}
+Environment=MA_URL=http://host.containers.internal:8095
+Environment=MA_TOKEN=${MA_TOKEN}
+Environment=STATUS_DIR=/data
+DropCapability=all
+NoNewPrivileges=true
+PidsLimit=64
+ReadOnly=true
+AutoUpdate=registry
+
+[Service]
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target

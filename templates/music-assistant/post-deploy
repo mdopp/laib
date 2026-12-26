@@ -53,7 +53,7 @@ JF_USER, JF_PW = "musicassistant", E.get("LAIB_SECRET_JELLYFIN_MA_PASSWORD", "")
 HA_TOKEN = E.get("LAIB_SECRET_HA_MUSIC_ASSISTANT_TOKEN", "")
 TOKEN_NAME = "Home Assistant (laib)"
 ABS, ABS_KEY = E.get("ABS_URL", "http://127.0.0.1:13378").rstrip("/"), E.get("LAIB_SECRET_ABS_MA_TOKEN", "")
-PARTY = (E.get("PARTY") or "off").strip()
+PARTY, TV_BILD = ((E.get(k) or "off").strip() for k in ("PARTY", "TV_BILD"))
 DATA = E.get("LAIB_DATA_DIR", "/mnt/data/stacks")
 RADIO, STATE = os.path.join(DATA, "file-share", "data", "radio"), os.path.join(DATA, "music-assistant", "data", "laib-state.json")
 SPOKEN = ("/media/audiobooks", "/media/podcasts", "/media/radio")  # Jellyfin libraries that are no music (#646)
@@ -211,7 +211,7 @@ PARTY_ON = {"enable_guest_access": True, "mode": "venue", "party_duration": 8, "
 
 def party(token):
     """MA's party plugin as PARTY says; MA itself revokes every guest when guest access goes off"""
-    if PARTY == "on":
+    if "on" in (PARTY, TV_BILD):
         provider(token, "party", {}, "party view")   # MA brings it by itself; again when someone removed it
     values = PARTY_ON if PARTY == "on" else {"enable_guest_access": False}
     have = cmd(token, "config/providers", provider_domain="party")
@@ -268,8 +268,9 @@ def radios(token, state):
         raise RuntimeError(p.stderr.strip()[-300:])
 
 
-if PARTY not in ("on", "off"):
-    red(f"services/music-assistant/values.yml: PARTY={PARTY!r} is neither on nor off")
+for key, value in (("PARTY", PARTY), ("TV_BILD", TV_BILD)):   # TV_BILD is music-assistant-tv.py's
+    if value not in ("on", "off"):
+        red(f"services/music-assistant/values.yml: {key}={value!r} is neither on nor off")
 for _ in range(150):  # the server, its config and auth loaded: /info answers once the webserver serves
     try:
         st, info = http("GET", MA + "/info")

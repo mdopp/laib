@@ -45,3 +45,29 @@ Assistant (#526).
     app then opens the house's own address. A TV that asks a DNS server of
     its own instead of the house's gets the public address and may be
     refused.
+- **What plays, on the TV by itself** (owner 2026-12-27): `TV_BILD: "on"`
+  (off by default). `music-assistant-tv.py` runs beside MA and, when music
+  starts on a TV, opens MA's party view there: the cover as background, the
+  title, the next songs. A station shows its name and logo or what MA reads
+  of its running song, a podcast its episode.
+  - **The QR code is `PARTY`'s.** With both on, the code stands on the TV
+    whenever music plays there. With `PARTY` off MA gives out no code, nobody
+    joins, and the page leaves its place out.
+  - **The code changes by itself.** One lives 8 hours from when it was made
+    (`PARTY_ON`'s `party_duration`), a guest's session 24 hours from joining;
+    neither is ever extended, and a restart changes neither: both ends are
+    fixed dates in MA's database, checked at every use (read in MA 2.11.2,
+    `controllers/webserver/auth.py`: `_exchange_join_code`, `create_token`).
+    MA's page asks for the code only when it loads, so the helper opens the
+    picture again within seconds of a change.
+  - Once per playback: a picture someone closed while it played stays closed
+    until the music was off for five minutes. After those five minutes (a
+    pause counts) the picture goes, unless somebody else opened another one.
+  - The party view chooses its room itself. While it would show another room
+    than the TV's, the TV gets MA's „now playing“ of its own player instead:
+    cover, title and time, no next songs and **no QR code**.
+  - Only a Cast device with a screen that plays by itself, with MA's own
+    receiver app. Not groups, pairs or speakers, and not a TV that plays by
+    AirPlay or DLNA: opening the picture there would cut the music.
+  - Not yet seen on a real TV (2026-12-27): that it starts by itself, and
+    that opening it again swaps the code without a break in the music.
