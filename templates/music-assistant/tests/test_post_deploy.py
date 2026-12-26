@@ -107,7 +107,7 @@ class FakeMA(Base):
             return ok([dict(p, setup_data=None) for p in MA["providers"].values() if p["domain"] == a.get("provider_domain", p["domain"])])
         if c == "config/providers/setup":
             d = a["provider_domain"]
-            if d == "radiobrowser":
+            if d in ("radiobrowser", "party"):
                 if any(p["domain"] == d for p in MA["providers"].values()):
                     return ok(self.step("f0", "abort", reason="already_configured"))
                 self.add(d, {})
@@ -133,6 +133,12 @@ class FakeMA(Base):
             else:
                 MA["providers"][iid].update(status="loaded", data=v)
             return ok(self.step(a["flow_id"], "finish", result={"instance_id": iid}))
+        if c == "config/providers/save":        # an existing instance only; guest access off: MA revokes the guests
+            p = MA["providers"][a["instance_id"]]
+            p["values"] = {**p.get("values", {}), **a["values"]}
+            if not p["values"].get("enable_guest_access"):
+                MA["guests"] = []
+            return ok({})
         if c == "config/onboard_complete":
             if MA["onboard"]:
                 return self.reply(400, b"Onboarding already completed")
@@ -255,13 +261,15 @@ class PostDeploy(unittest.TestCase):
         self.radio.mkdir(parents=True)
         Path(self.tmp.name, "music-assistant/data").mkdir(parents=True)
 
-    def run_hook(self, ha_token="", jf_admin_pw=JF_ADMIN_PW, ma_pw=MA_PW, jellyfin=None, abs_key=""):
+    def run_hook(self, ha_token="", jf_admin_pw=JF_ADMIN_PW, ma_pw=MA_PW, jellyfin=None, abs_key="", party=None):
         env = {"PATH": os.environ["PATH"], "LAIB_DOMAIN": "box.test", "MA_WAIT_SECONDS": "0.05", "LAIB_DATA_DIR": self.tmp.name,
                "LAIB_SECRET_ABS_MA_TOKEN": abs_key, "ABS_URL": "http://127.0.0.1:13378",
                "MA_URL": f"http://127.0.0.1:{self.ma.server_port}", "JELLYFIN_URL": jellyfin or f"http://127.0.0.1:{self.jf.server_port}",
                "MA_ADMIN_USER": "laib", "JELLYFIN_ADMIN_USER": "admin", "LAIB_SECRET_MA_ADMIN_PASSWORD": ma_pw,
                "LAIB_SECRET_JELLYFIN_ADMIN_PASSWORD": jf_admin_pw, "LAIB_SECRET_JELLYFIN_MA_PASSWORD": JF_MA_PW,
                "LAIB_SECRET_HA_MUSIC_ASSISTANT_TOKEN": ha_token}
+        if party is not None:
+            env["PARTY"] = party
         p = subprocess.run([str(HOOK)], env=env, capture_output=True, text=True, timeout=60)
         handed = dict(l[len("laib-secret: "):].split("=", 1) for l in p.stdout.splitlines() if l.startswith("laib-secret: "))
         rest = "\n".join(l for l in (p.stdout + "\n" + p.stderr).splitlines() if not l.startswith("laib-secret: "))
@@ -398,6 +406,47 @@ class PostDeploy(unittest.TestCase):
         self.assertEqual(p.returncode, 0, log)
         (a,) = self.providers("audiobookshelf")
         self.assertEqual(a["data"]["api_token"], "abs-api-key-2")
+
+    # owner 2026-12-26: the party view, off until he says so; off throws every guest out
+    def test_the_party_is_closed_until_the_owner_opens_it(self):
+        fresh()
+        MA["providers"]["party"] = {"instance_id": "party", "domain": "party", "status": "loaded", "data": {}, "values": {}}
+        MA["guests"] = ["g1"]
+        for party in (None, "", "off"):
+            p, _, log = self.run_hook(party=party)
+            self.assertEqual(p.returncode, 0, log)
+            self.assertEqual(MA["providers"]["party"]["values"], {"enable_guest_access": False}, log)
+        self.assertEqual(MA["guests"], [])
+
+    def test_an_open_party_plays_in_the_house_and_nobody_skips(self):
+        fresh()
+        MA["providers"]["party"] = {"instance_id": "party", "domain": "party", "status": "loaded", "data": {}, "values": {}}
+        p, _, log = self.run_hook(party="on")
+        self.assertEqual(p.returncode, 0, log)
+        v = MA["providers"]["party"]["values"]
+        self.assertEqual((v["enable_guest_access"], v["mode"], v["enable_rate_limiting"], v["enable_skip_song"]), (True, "venue", True, False))
+        self.assertEqual(set(MA["core"]), {"webserver"}, "a core setting beside the address: remote access?")
+        MA["guests"] = ["g1"]
+        p, _, log = self.run_hook(party="on")
+        self.assertEqual((p.returncode, MA["guests"], len(self.providers("party"))), (0, ["g1"], 1), "a second apply ended the party")
+        p, _, log = self.run_hook(party="off")
+        self.assertEqual((p.returncode, MA["guests"], MA["providers"]["party"]["values"]["enable_guest_access"]), (0, [], False), log)
+
+    def test_a_party_someone_removed_in_music_assistant_comes_back(self):
+        fresh()
+        p, _, log = self.run_hook(party="off")
+        self.assertEqual((p.returncode, self.providers("party")), (0, []), log)
+        p, _, log = self.run_hook(party="on")
+        self.assertEqual(p.returncode, 0, log)
+        (party,) = self.providers("party")
+        self.assertTrue(party["values"]["enable_guest_access"])
+
+    def test_a_party_that_is_neither_on_nor_off_is_red(self):
+        fresh()
+        p, _, log = self.run_hook(party="ja")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("PARTY='ja'", log)
+        self.assertEqual(MA["users"], {}, "it went on")
 
 
 if __name__ == "__main__":
