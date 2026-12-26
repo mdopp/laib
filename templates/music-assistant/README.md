@@ -38,7 +38,9 @@ Assistant (#526).
   - **No approval per guest**: everyone with the code shares one account
     `party_guest`, beside Homes' own guests (homes ADR 0007).
   - The route has `auth: none` for this: a guest and the TV cannot pass
-    Authelia. MA refuses whoever has neither a login nor a code.
+    Authelia. Without a login or a code MA answers only its login page and
+    API manual, `/info` (version, name, addresses) and a cover whose 64-digit
+    id one knows; no music, no names, no control.
   - The TV runs MA's cast app, which Google starts from the internet; that
     app then opens the house's own address. A TV that asks a DNS server of
     its own instead of the house's gets the public address and may be

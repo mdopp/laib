@@ -25,10 +25,15 @@ func TestTheFamilysAppsAreLANOnlyAndFotosIsTheSharesAlone(t *testing.T) {
 		}
 		return caddy[i : i+strings.Index(caddy[i:], "\n}\n")]
 	}
-	for _, h := range []string{"llama", "home", "caldav", "media", "hoerbuecher", "photos", "vault", "sync"} {
+	for _, h := range []string{"llama", "home", "caldav", "media", "hoerbuecher", "photos", "vault", "sync", "musik"} {
 		if s := site(h); !strings.Contains(s, "@lan remote_ip private_ranges") || !strings.Contains(s, "import lanonly") {
 			t.Errorf("%s is not LAN-only:\n%s", h, s)
 		}
+	}
+	// musik checks its logins itself (the party's TV and guests, owner 2026-12-26): what goes to it goes from home only
+	m := site("musik")
+	if !strings.Contains(m, "\thandle @lan {\n\t\treverse_proxy 127.0.0.1:8095") || strings.Count(m, "8095") != 1 || strings.Contains(m, "import authelia") {
+		t.Errorf("musik answers outside @lan, or asks Authelia:\n%s", m)
 	}
 	for _, h := range []string{"auth", "fotos"} {
 		if s := site(h); strings.Contains(s, "@lan") {
