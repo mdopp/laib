@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.103.0](https://github.com/mdopp/laib/compare/v2.102.0...v2.103.0) (2026-12-26)
+
+
+### Features
+
+* **music-assistant:** what plays comes up on the TV by itself, off until the owner turns it on ([#1715](https://github.com/mdopp/laib/issues/1715)) ([c50696e](https://github.com/mdopp/laib/commit/c50696e6e14531cb0a3c2da15111b83daca13819))
+
 ## [2.102.0](https://github.com/mdopp/laib/compare/v2.101.0...v2.102.0) (2026-12-26)
 
 
