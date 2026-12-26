@@ -588,7 +588,7 @@ writes `KALENDER_ABOS`.
   person; each instance mounts only its own folder. **Every file arrives
   age-encrypted on the phone to the person's archive key** (archiv#64,
   homes-android#194): WhatsApp's database and `Media/`, Signal's backup,
-  the SMS and calls, a shared export, each as `<name>.age`. Homes proxys
+  the call log (no SMS since 2026-12-26), a shared export, each as `<name>.age`. Homes proxys
   only these bytes and refuses anything else (a name without `.age`, or
   first bytes that are not age; homes internal/napi/sicherung.go); it
   holds no key that opens them. The archive unwraps a WhatsApp database or

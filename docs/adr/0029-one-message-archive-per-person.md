@@ -126,6 +126,9 @@ seeing only their own.
      packet, and the archive imports them with msgvault's own SMS import
      when the vault opens. Nothing of them is readable on the box while
      it is closed.
+     **Since 2026-12-26 the calls only** (the owner: „Dann ohne sms“):
+     Google Play Protect blocks an app from a browser that may read SMS.
+     What arrived before stays in the archive.
 
 ## Consequences
 
