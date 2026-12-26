@@ -261,7 +261,7 @@ class PostDeploy(unittest.TestCase):
         self.radio.mkdir(parents=True)
         Path(self.tmp.name, "music-assistant/data").mkdir(parents=True)
 
-    def run_hook(self, ha_token="", jf_admin_pw=JF_ADMIN_PW, ma_pw=MA_PW, jellyfin=None, abs_key="", party=None):
+    def run_hook(self, ha_token="", jf_admin_pw=JF_ADMIN_PW, ma_pw=MA_PW, jellyfin=None, abs_key="", party=None, tv=None):
         env = {"PATH": os.environ["PATH"], "LAIB_DOMAIN": "box.test", "MA_WAIT_SECONDS": "0.05", "LAIB_DATA_DIR": self.tmp.name,
                "LAIB_SECRET_ABS_MA_TOKEN": abs_key, "ABS_URL": "http://127.0.0.1:13378",
                "MA_URL": f"http://127.0.0.1:{self.ma.server_port}", "JELLYFIN_URL": jellyfin or f"http://127.0.0.1:{self.jf.server_port}",
@@ -270,6 +270,8 @@ class PostDeploy(unittest.TestCase):
                "LAIB_SECRET_HA_MUSIC_ASSISTANT_TOKEN": ha_token}
         if party is not None:
             env["PARTY"] = party
+        if tv is not None:
+            env["TV_BILD"] = tv
         p = subprocess.run([str(HOOK)], env=env, capture_output=True, text=True, timeout=60)
         handed = dict(l[len("laib-secret: "):].split("=", 1) for l in p.stdout.splitlines() if l.startswith("laib-secret: "))
         rest = "\n".join(l for l in (p.stdout + "\n" + p.stderr).splitlines() if not l.startswith("laib-secret: "))
@@ -440,6 +442,17 @@ class PostDeploy(unittest.TestCase):
         self.assertEqual(p.returncode, 0, log)
         (party,) = self.providers("party")
         self.assertTrue(party["values"]["enable_guest_access"])
+
+    # owner 2026-12-27: the picture on the TV is the party's page; guests stay PARTY's alone
+    def test_the_picture_on_the_tv_brings_the_page_and_no_guest(self):
+        fresh()
+        p, _, log = self.run_hook(party="off", tv="on")
+        self.assertEqual(p.returncode, 0, log)
+        (party,) = self.providers("party")
+        self.assertEqual(party["values"], {"enable_guest_access": False})
+        p, _, log = self.run_hook(tv="ja")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("TV_BILD='ja'", log)
 
     def test_a_party_that_is_neither_on_nor_off_is_red(self):
         fresh()
