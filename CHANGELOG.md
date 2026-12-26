@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.102.0](https://github.com/mdopp/laib/compare/v2.101.0...v2.102.0) (2026-12-26)
+
+
+### Features
+
+* **music-assistant:** the party view on the TV, off until the owner opens it ([#1713](https://github.com/mdopp/laib/issues/1713)) ([5825a19](https://github.com/mdopp/laib/commit/5825a198c29d62986badfaa63eead674127895d4))
+
 ## [2.101.0](https://github.com/mdopp/laib/compare/v2.100.0...v2.101.0) (2026-12-25)
 
 
