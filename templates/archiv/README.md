@@ -56,4 +56,4 @@ on Fedora CoreOS with `/dev/fuse` and `SYS_ADMIN`; the first Signal backup
 
 The inbox folder carries one file the archive writes itself:
 `.briefkasten.pub`, the public key Homes hands to the phone, so the Homes app
-encrypts SMS and calls before they leave it (ADR 0029 §9).
+encrypts the call log before it leaves it (ADR 0029 §9).
