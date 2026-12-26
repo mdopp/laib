@@ -21,7 +21,8 @@ routes:
   - host: musik
     port: 8095
     exposure: internal
-    auth: one_factor
+    auth: none                     # MA logs in itself (the family through Home Assistant, so Authelia; a guest or the TV with a code of the party): neither could pass forward-auth, and port 8095 below never had it
+    loginProbe: /auth/me
 secrets:
   - name: MA_ADMIN_PASSWORD          # MA_ADMIN_USER's, the break-glass login: post-deploy onboards a fresh Music Assistant with it
     login: {user: "${MA_ADMIN_USER}", host: musik, note: "Music-Assistant-Admin (Notzugang; die Familie meldet sich über Home Assistant an)"}
