@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -89,7 +90,7 @@ func TestAnEinblickIsOneHandsForAnHour(t *testing.T) {
 	if !strings.Contains(all[0].Does, "eine Stunde lang") {
 		t.Errorf("the card has no headline: %q", all[0].Does)
 	}
-	if _, open := einblick(env, svc); open != all[0].ID {
+	if _, open := grants(env, svc, "einblicke"); open != all[0].ID {
 		t.Fatalf("the card that waits: %d, want %d", open, all[0].ID)
 	}
 	p := all[0]
@@ -109,15 +110,74 @@ func TestAnEinblickIsOneHandsForAnHour(t *testing.T) {
 		if err := proposal.Save(cli.InboxDir(env), p); err != nil {
 			t.Fatal(err)
 		}
-		if got, _ := einblick(env, svc); got != c.want {
+		if got, _ := grants(env, svc, "einblicke"); got > 0 != c.want {
 			t.Errorf("%s: %v, want %v", name, got, c.want)
 		}
-		if got, _ := einblick(as(env, "claude"), svc); got {
+		if got, _ := grants(as(env, "claude"), svc, "einblicke"); got > 0 {
 			t.Errorf("%s: ops' card opens the service for claude", name)
 		}
-		if got, _ := einblick(env, &state.Service{Name: "auth"}); got {
+		if got, _ := grants(env, &state.Service{Name: "auth"}, "einblicke"); got > 0 {
 			t.Errorf("%s: whoami's card opens auth", name)
 		}
+	}
+}
+
+// A hand over its budget gets one card; a human's yes gives it the same
+// number again for an hour, another card twice that; the Operator gets none.
+func TestOverTheBudgetACardAsksForMore(t *testing.T) {
+	env, st, svc, _ := privateEnv(t)
+	st.Policy.Envelope = state.Envelope{Budget: 2, Snapshot: "optional"}
+	e := as(env, "claude")
+	var said bytes.Buffer
+	e.ErrOut = &said
+	try := func(on *cli.Env) int { return envelope(context.Background(), on, st, svc, "restart", "restart") }
+	did := func(n int) {
+		for range n {
+			cli.Record(e, st, journal.Entry{Actor: "claude", Verb: "restart", Service: svc.Name, Result: "green"})
+		}
+	}
+	cards := func() (more []*proposal.Proposal) {
+		all, _ := proposal.List(cli.InboxDir(env), false)
+		for _, p := range all {
+			if strings.HasPrefix(p.Files[0], "versuche/") {
+				more = append(more, p)
+			}
+		}
+		return more
+	}
+	did(2)
+	if try(as(env, "ops")) != cli.ExitRefused || len(cards()) != 0 {
+		t.Fatal("the Operator asks for more tries")
+	}
+	for range 2 {
+		if try(e) != cli.ExitRefused {
+			t.Fatal("over the budget without a yes")
+		}
+	}
+	c := cards()
+	if len(c) != 1 || !strings.Contains(c[0].Does, "2 Eingriffe mehr") || !strings.Contains(said.String(), fmt.Sprintf("Freigabe #%d", c[0].ID)) {
+		t.Fatalf("want one card, named: %+v %s", c, said.String())
+	}
+	if one, text := proposal.Undoing(c[0]); one || !strings.Contains(text, "von selbst") {
+		t.Errorf("the card says of its end: %q", text)
+	}
+	yes := func(p *proposal.Proposal, ago time.Duration) {
+		p.Status, p.DecidedBy, p.Decided = "approved", "human:test", time.Now().Add(-ago)
+		if err := proposal.Save(cli.InboxDir(env), p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	yes(c[0], time.Minute)
+	if try(e) != cli.ExitOK {
+		t.Fatalf("a human's yes gives no more: %s", said.String())
+	}
+	did(2)
+	if try(e) != cli.ExitRefused || len(cards()) != 2 {
+		t.Fatal("the yes counts once; the next needs a card of its own")
+	}
+	yes(cards()[1], GrantFor+time.Minute)
+	if try(e) != cli.ExitRefused {
+		t.Fatal("a yes of more than an hour ago still counts")
 	}
 }
 

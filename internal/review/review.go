@@ -143,6 +143,7 @@ func Dirs(base, changed string) Result {
 var boxlessSays = map[string]string{
 	"repairs":   "eine Reparatur (%s): nach der Freigabe führt Laib den darin genannten Befehl aus",
 	"einblicke": "ein Einblick in private Daten (%s): nach der Freigabe darf der genannte Agent eine Stunde lang hineinsehen (ADR 0032)",
+	"versuche":  "mehr Eingriffe (%s): nach der Freigabe darf der genannte Agent an diesem Dienst eine Stunde lang noch einmal so viele machen",
 	"wishes":    "ein Wunsch an die Werkstatt (%s): nach der Freigabe steht er in der Liste der Wünsche",
 	"lessons":   "eine Lehre für den Operator (%s): steht danach im Kontext jeder seiner Sitzungen (#544)",
 }
