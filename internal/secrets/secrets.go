@@ -27,6 +27,7 @@ func EnsureKey(keyPath string) (string, error) {
 		}
 		return id.Recipient().String(), nil
 	}
+	//lint:ignore SA1019 the box's key is on paper and stays X25519; a change of the key's kind is a decision, not a version bump
 	id, err := age.GenerateX25519Identity()
 	if err != nil {
 		return "", err
