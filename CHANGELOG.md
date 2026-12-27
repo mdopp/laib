@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.106.0](https://github.com/mdopp/laib/compare/v2.105.0...v2.106.0) (2026-12-27)
+
+
+### Features
+
+* **music-assistant:** Google's cast app normally, Music Assistant's picture only during a party ([#1735](https://github.com/mdopp/laib/issues/1735)) ([3ad76e6](https://github.com/mdopp/laib/commit/3ad76e6c9aa7d2255c2e206a081e80562822f7be))
+
 ## [2.105.0](https://github.com/mdopp/laib/compare/v2.104.1...v2.105.0) (2026-12-27)
 
 
