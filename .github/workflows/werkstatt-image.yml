@@ -32,7 +32,7 @@ jobs:
           [ -n "$tag" ] || { echo "no release among the last ten has laib-linux-amd64 and SHA256SUMS"; exit 1; }
           echo "the Werkstatt gets laib $tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       # the Werkstatt's routines' runner (ADR 0039 §5): Go from this repo with the leaf trigger, the
@@ -49,7 +49,7 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/mdopp/laib
             org.opencontainers.image.revision=${{ github.sha }}
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         if: github.event_name != 'pull_request'
       - name: sign the image; Laib proposes a digest of ours only with this signature (ADR 0034)
         if: github.event_name != 'pull_request'
