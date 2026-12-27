@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.104.1](https://github.com/mdopp/laib/compare/v2.104.0...v2.104.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **stimme, frage:** the wake word in the sentence no longer sends it to a web search ([#1731](https://github.com/mdopp/laib/issues/1731)) ([aa40167](https://github.com/mdopp/laib/commit/aa4016712b4ad3c7997d36c0683b4a8743b01e2e))
+
 ## [2.104.0](https://github.com/mdopp/laib/compare/v2.103.1...v2.104.0) (2026-12-27)
 
 
