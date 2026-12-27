@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.108.0](https://github.com/mdopp/laib/compare/v2.107.0...v2.108.0) (2026-12-27)
+
+
+### Features
+
+* **envelope:** over the hourly budget an agent asks for more by a card ([#1739](https://github.com/mdopp/laib/issues/1739)) ([0484a5b](https://github.com/mdopp/laib/commit/0484a5b48fdf42d66e3f5f56ff6f5664e2f30e60))
+
 ## [2.107.0](https://github.com/mdopp/laib/compare/v2.106.0...v2.107.0) (2026-12-27)
 
 
