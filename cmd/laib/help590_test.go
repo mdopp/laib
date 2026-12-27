@@ -154,7 +154,7 @@ var strict590 = [][]string{
 	{"pause", "whoami", "--for", "2h"},
 	{"resume", "whoami", "--all"},
 	{"secret", "set", "X", "--value"},
-	{"token", "mint", "pi", "--tll", "1h"},
+	{"token", "mint", "arbeiter", "--tll", "1h"},
 	{"propose", "--sett", "services/whoami/values.yml:A=b", "grund"},
 }
 

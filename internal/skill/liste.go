@@ -42,13 +42,6 @@ func Guide(fsys fs.FS) []Skill {
 	return out
 }
 
-// Wissen is the Werkstatt's knowledge as one read-only entry.
-func Wissen(text string) Skill {
-	return Skill{Name: "wissen", Kind: "wissen", Source: "box", Status: "read",
-		Description: "Was die Werkstatt über den Besitzer und diese Box gelernt hat; geändert nur mit seinem Ja auf der Karte „Wissen“.",
-		Body:        strings.TrimSpace(text)}
-}
-
 // Times sets a Pflicht's time in words and its next run: tick is the
 // Operator's (box.yml operator.tick), reportAt the report hour, runs the
 // Operator's last runs by name (nil when it did not answer).

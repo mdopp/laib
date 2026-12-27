@@ -219,7 +219,6 @@ hands:
   notify:   { ceiling: propose, verbs: [diag, updates, inbox, note] }  # laib-notify (#443, #441): the watchdog ping and the owner's messages; reads, journals a failed send; supplied when missing
   haushalt: { ceiling: propose, verbs: [propose] }  # laib-haushalt's call back from behind the verb door (ADR 0026, 0027): its proposals are never the dial's; supplied when missing
   lease:    { ceiling: apply, verbs: [status, pause, resume, note] }  # laib-lease in its container (ADR 0027): pauses and resumes what a GPU window stops, notes a long one; supplied when missing
-  pi:       { ceiling: propose, verbs: [status, diag, inspect, logs, …, propose, note, escalate, wish, automat] }  # pi in the Werkstatt until ADR 0038 retires it (#1365)
   bote:     { ceiling: propose, verbs: [status, diag, inbox, journal, note, escalate, propose, wish, aufgabe, person_signal, scan] }  # what the Bote's SOUL and plugins call (#1365)
   homes:    { ceiling: apply, verbs: [status, inbox, zuhause, person_signal, …], paths: [zuhause, people.*.signal] }  # the family's pages
   claude:   { ceiling: apply, ttl: 8h }
@@ -254,7 +253,7 @@ built-in `haushalt` hand, which holds both paths in code). A pattern is a
 dotted path, `*` stands for exactly one segment, and it names one path, not
 the subtree under it; `services/*/values.yml:KEY` names a values.yml key.
 Only a hand with a verb list is held to its paths; a hand without one and
-a ceiling of at least `propose` (claude, pi, the Bote) may propose a value
+a ceiling of at least `propose` (claude, the Bote) may propose a value
 at any path. A path grant is a policy.yml change, so the owner decides it,
 like a verb grant; `--set` is held to the same paths for a hand that has
 any. What the proposal changes is still reviewed and
@@ -745,7 +744,7 @@ regenerated.
 {"t":"2026-10-08T09:15:02Z","actor":"claude","verb":"apply","service":"media","reason":"Jellyfin 10.11","commit":"c81f2a","result":"green","ms":41200}
 ```
 
-Actors: `human:<user>`, `resident`, `ops`, `pi`, `claude`, `laib` (timers,
+Actors: `human:<user>`, `resident`, `ops`, `claude`, `laib` (timers,
 boot). A failed verify is `"result":"red"` with a `detail` field.
 `"verb":"outcome"` (actor `laib`, #544) is what came of an approved
 proposal that named a finding: `#N von ops wirksam: der Befund ist weg

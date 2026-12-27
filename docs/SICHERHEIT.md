@@ -60,7 +60,7 @@ Durchgezogene Pfeile sind die einzigen erlaubten Wege. Kein Programm der Schicht
 | Familienmitglied | Konto in LLDAP, Anmeldung über Authelia, zweiter Faktor von außen | Homes, die eigenen Bausteine-Konten, eigene Daten | läuft |
 | Admin (Besitzer) | wie oben, Gruppe admins, Box-Seite nur im Heimnetz, zweiter Faktor | freigeben, Schlüssel eintragen, Einblicke erteilen; nicht: fremde Archive lesen | läuft |
 | Gast | Einladungslink mit geheimem Wort oder geteiltes Album | genau die eine App oder das eine Album | läuft |
-| Hand (Agent oder Programm) | eigenes Token mit Ablauf, Stufe in policy.yml (Tabelle „Hände und Stufen“) | bis zu ihrer Stufe, und wo policy.yml eine Verbliste nennt (Bote, pi, Homes, …), nur deren Verben: lesen, vorschlagen, im Rahmen anwenden; nie sich selbst freigeben | läuft |
+| Hand (Agent oder Programm) | eigenes Token mit Ablauf, Stufe in policy.yml (Tabelle „Hände und Stufen“) | bis zu ihrer Stufe, und wo policy.yml eine Verbliste nennt (Bote, Homes, …), nur deren Verben: lesen, vorschlagen, im Rahmen anwenden; nie sich selbst freigeben | läuft |
 | Dienst (Baustein) | eigenes Dienstkonto beim anderen Dienst, Schlüssel nur in secrets.age (Tabelle „Geheimnisse“) | nur was er fachlich braucht (z. B. Homes liest Paperless nur lesend) | läuft |
 | Programm in einer Tresor-Sitzung | kurzlebiger Schlüssel, den die Person beim Öffnen pro Programm erteilt | nur seine Bereiche (z. B. Stammbaum: Beziehungen lesen und schreiben), endet beim Sperren | läuft |
 
@@ -79,7 +79,6 @@ Aus `internal/state` (die `policy.yml`, die `laib init` schreibt, und die Hände
 | `ops` | apply | alle bis zur Stufe | — | — | policy.yml |
 | `pflicht-lesen` | propose | `status`, `diag`, `journal`, `inbox`, `note` | — | — | policy.yml |
 | `pflicht-vorschlagen` | propose | `status`, `diag`, `logs`, `journal`, `inbox`, `state`, `planned`, `updates`, `note`, `propose`, `repair`, `wish`, `aufgabe`, `backup` | — | — | policy.yml |
-| `pi` | propose | `status`, `diag`, `auslastung`, `befunde`, `plan`, `inspect`, `read`, `look`, `logs`, `journal`, `context`, `state`, `planned`, `backups`, `net`, `inbox`, `template`, `version`, `updates`, `propose`, `note`, `escalate`, `wish` | — | — | policy.yml |
 | `resident` | read | `status` | — | — | policy.yml |
 | `werkstatt` | read | `session` | — | — | policy.yml |
 | `arbeiter` | propose | `status`, `diag`, `auslastung`, `befunde`, `plan`, `inspect`, `read`, `look`, `logs`, `journal`, `context`, `state`, `planned`, `backups`, `net`, `inbox`, `template`, `version`, `updates`, `skill`, `propose`, `repair` | — | — | fest im Code |

@@ -354,14 +354,14 @@ Werkstatt's knowledge. Each entry, beside the fields above:
  "granted": ["updates", "propose", "note", "inbox", "diag"]}
 ```
 
-- `kind`: `pflicht` (the Operator runs it), `grundsatz` (a guide skill of the
-  Werkstatt), `wissen` (the Werkstatt's knowledge, `/werkstatt-wissen/WISSEN.md`,
-  read from its data path; absent while the box has none). The last two
-  have `status: read`, no hand, no trigger, no grant.
+- `kind`: `pflicht` (the Operator runs it) or `grundsatz` (a guide skill of
+  the Werkstatt: `status: read`, no hand, no trigger, no grant). The
+  Werkstatt's knowledge is not in the list: Homes reads it from the standing
+  card „Wissen“ on the Auftragsbrett (#1462).
 - `source`: `laib` (shipped with Laib; was `builtin`) or `box` (the state
   repo's; was `state`).
 - `hand`: the hand it runs under (above); `body`: the SKILL.md's body,
-  Markdown (a `skill.yml`'s prompt; the knowledge's whole file).
+  Markdown (a `skill.yml`'s prompt).
 - `trigger_text`: its time in German words — „samstags 10:00“, „täglich
   05:30“, „alle 10 Minuten“, „jeden Morgen zur Berichtszeit (07:00)“,
   „wenn etwas rot wird“, „wenn ein Durchgang rot endet“; an unusual cron

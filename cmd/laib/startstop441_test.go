@@ -53,7 +53,7 @@ func TestStartAndStopAServiceAsVerbs(t *testing.T) {
 	if strings.Join(verbs, ",") != "stop info ops,start green ops" {
 		t.Fatalf("journal: %v", verbs)
 	}
-	pi := &cliEnv{Actor: "pi", Paths: env.Paths}
+	pi := &cliEnv{Actor: "arbeiter", Paths: env.Paths}
 	if envelope.Stop(ctx, pi, []string{"whoami"}) != cli.ExitRefused || envelope.Start(ctx, pi, []string{"whoami"}) != cli.ExitRefused {
 		t.Fatal("a propose hand may start or stop")
 	}
@@ -65,7 +65,7 @@ func TestStartAndStopAServiceAsVerbs(t *testing.T) {
 		}
 		return n
 	}
-	if p := names("pi"); slices.Contains(p, "laib_stop") || slices.Contains(p, "laib_start") || !slices.Contains(p, "laib_backups") {
+	if p := names("arbeiter"); slices.Contains(p, "laib_stop") || slices.Contains(p, "laib_start") || !slices.Contains(p, "laib_backups") {
 		t.Errorf("pi's tools: %v", p)
 	}
 	if o := names("ops"); !slices.Contains(o, "laib_stop") || !slices.Contains(o, "laib_start") {
@@ -88,7 +88,7 @@ func TestTheBackupsAsAReadTool(t *testing.T) {
 		journal.Append(env.Paths.Journal, e)
 	}
 	var out strings.Builder
-	e := &cliEnv{Actor: "pi", Paths: env.Paths, JSON: true, Out: &out}
+	e := &cliEnv{Actor: "arbeiter", Paths: env.Paths, JSON: true, Out: &out}
 	if code := diag.Backups(context.Background(), e, nil); code != cli.ExitOK {
 		t.Fatalf("exit %d", code)
 	}

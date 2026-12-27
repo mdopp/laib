@@ -330,7 +330,7 @@ Wenn ein fremdes Image unter einem wandernden Tag (stable, latest) neu ist,
 Dann wartet es drei Tage ab dem späteren von Erscheinen und erstem Sehen, auch wenn die Notizen eine Sicherheitslücke nennen.
 
 ### L-96 Eine eingebaute Hand wird nur mit Freigabe enger
-Wenn ein neues Laib einer eingebauten Hand (dem Boten, pi) nur noch bestimmte Verben gibt,
+Wenn ein neues Laib einer eingebauten Hand (dem Boten) nur noch bestimmte Verben gibt,
 Dann liegt das nach dem nächtlichen Update als ein Vorschlag in der Inbox: „… bote nur noch (status, diag, …)“,
 Und bis der Owner ihn freigibt, darf die Hand auf der Box, was sie vorher durfte; danach nur noch die Verben der Liste.
 

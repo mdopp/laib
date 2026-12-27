@@ -22,7 +22,7 @@ func TestASetWhoseKeyChangedMeanwhileGoesStale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := CreateFromEdit(ctx, repo, inbox, "pi", "v1.12", Edit{Set: map[string]string{key: "docker.io/traefik/whoami:v1.12"}}, nil)
+	b, err := CreateFromEdit(ctx, repo, inbox, "arbeiter", "v1.12", Edit{Set: map[string]string{key: "docker.io/traefik/whoami:v1.12"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

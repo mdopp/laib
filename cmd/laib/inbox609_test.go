@@ -33,7 +33,7 @@ func proposeService(t *testing.T, env *cliEnv, name string) *proposal.Proposal {
 		path := "services/" + name + "/" + file
 		fmt.Fprintf(&patch, "diff --git a/%s b/%s\nnew file mode 100644\n--- /dev/null\n+++ b/%s\n@@ -0,0 +1,%d @@\n+%s\n", path, path, path, len(lines), strings.Join(lines, "\n+"))
 	}
-	p, err := proposal.CreateFromEdit(context.Background(), env.Paths.State, cli.InboxDir(env), "pi", "neuer Dienst "+name, proposal.Edit{Patch: patch.String()}, nil)
+	p, err := proposal.CreateFromEdit(context.Background(), env.Paths.State, cli.InboxDir(env), "arbeiter", "neuer Dienst "+name, proposal.Edit{Patch: patch.String()}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

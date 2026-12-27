@@ -23,7 +23,7 @@ func proposeImage(t *testing.T, env *cliEnv, name, old, img string) *proposal.Pr
 	t.Helper()
 	path := "services/" + name + "/values.yml"
 	patch := fmt.Sprintf("diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-IMAGE: %s\n+IMAGE: %s\n", path, path, path, path, old, img)
-	p, err := proposal.CreateFromEdit(context.Background(), env.Paths.State, cli.InboxDir(env), "pi", "neues Image für "+name, proposal.Edit{Patch: patch}, nil)
+	p, err := proposal.CreateFromEdit(context.Background(), env.Paths.State, cli.InboxDir(env), "arbeiter", "neues Image für "+name, proposal.Edit{Patch: patch}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

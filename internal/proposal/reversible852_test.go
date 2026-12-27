@@ -22,7 +22,7 @@ func TestTheWayBackIsComputedFromWhatTheProposalDoes(t *testing.T) {
 		{"a restart repair", Proposal{Actor: "ops", Reason: "Reparieren: whoami läuft nicht — laib restart whoami", Tier: "apply", Class: "tree", Kind: "tree",
 			Files: []string{"repairs/2026-10-28T10-00-00.000000.md"}, Anchor: Anchor{Finding: "unit whoami", Undo: "nichts zurückzunehmen: laib führt nur laib restart whoami aus", Does: "Whoami wird neu gestartet"}},
 			false, []string{"Ein Neustart ändert nichts Bleibendes; es gibt nichts zurückzunehmen."}, false},
-		{"a value change", Proposal{Actor: "pi", Reason: "neues Modell", Tier: "apply", Kind: "values", Class: "values", Files: []string{"services/bote/values.yml"},
+		{"a value change", Proposal{Actor: "arbeiter", Reason: "neues Modell", Tier: "apply", Kind: "values", Class: "values", Files: []string{"services/bote/values.yml"},
 			Changes: []Change{{Op: "~", Service: "bote", Key: "MODEL", Old: "a", New: "b"}}},
 			true, []string{"mit einem Tipp", "Daten bleiben"}, false},
 		{"an image update of a service with data", Proposal{Actor: "laib", Reason: "laib updates", Tier: "apply", Kind: "values", Class: "values", Files: []string{"services/immich/values.yml"},

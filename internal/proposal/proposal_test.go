@@ -65,7 +65,7 @@ func TestProposeApproveReject(t *testing.T) {
 	}
 
 	os.WriteFile(filepath.Join(repo, "box.yml"), []byte("domain: z\n"), 0o644)
-	p2, _ := Create(ctx, repo, inbox, "pi", "another", nil)
+	p2, _ := Create(ctx, repo, inbox, "arbeiter", "another", nil)
 	if p2.ID != 2 {
 		t.Fatal(p2.ID)
 	}
@@ -93,7 +93,7 @@ func TestApproveRefusesAConflictAndLeavesMainClean(t *testing.T) {
 		t.Fatal(err)
 	}
 	os.WriteFile(filepath.Join(repo, "box.yml"), []byte("domain: z\n"), 0o644)
-	p2, err := Create(ctx, repo, inbox, "pi", "z", nil)
+	p2, err := Create(ctx, repo, inbox, "arbeiter", "z", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -68,7 +68,7 @@ func TestReviewGroupsWhatItCannotJudgeByFile(t *testing.T) {
 // files Laib cannot judge.
 func TestReviewPutsTheWeightyReasonsFirst(t *testing.T) {
 	base, changed := shape102(t)
-	edit(t, changed, "policy.yml", "pi: {ceiling: propose}", "pi: {ceiling: apply}")
+	edit(t, changed, "policy.yml", "bote: {ceiling: propose}", "bote: {ceiling: apply}")
 	edit(t, changed, "services/whoami/whoami.container", "AutoUpdate=registry\n", "AutoUpdate=registry\nVolume=/srv:/srv\nPodmanArgs=--log-level=debug\n")
 	edit(t, changed, "services/whoami/laib.yml", "exposure: internal", "exposure: public")
 	r := Dirs(base, changed)

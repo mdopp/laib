@@ -99,14 +99,14 @@ func TestALineCountsAsOftenAsItStands(t *testing.T) {
 // and a skill under a hand that may do more than propose says so.
 func TestAChangeOfTheRulesIsShownBeforeAndAfter(t *testing.T) {
 	hand := func(ceiling string) state.Hand { return state.Hand{Ceiling: ceiling} }
-	b := state.Policy{Hands: map[string]state.Hand{"pi": hand("propose"), "ops": hand("apply")}, Autonomy: map[string]string{"values": "auto"}, SkillHands: map[string]string{"alt": "pi"}}
-	a := state.Policy{Hands: map[string]state.Hand{"pi": hand("apply"), "ops": hand("apply")}, Autonomy: map[string]string{"values": "proposal"}, SkillHands: map[string]string{"alt": "pi", "blick": "ops", "lese": "leser"}}
+	b := state.Policy{Hands: map[string]state.Hand{"arbeiter": hand("propose"), "ops": hand("apply")}, Autonomy: map[string]string{"values": "auto"}, SkillHands: map[string]string{"alt": "arbeiter"}}
+	a := state.Policy{Hands: map[string]state.Hand{"arbeiter": hand("apply"), "ops": hand("apply")}, Autonomy: map[string]string{"values": "proposal"}, SkillHands: map[string]string{"alt": "arbeiter", "blick": "ops", "lese": "leser"}}
 	a.Hands["leser"] = hand("propose")
 	var got []string
 	for _, c := range policyChanges(b, a) {
 		got = append(got, c.Op+" "+c.Hand+" "+c.Key+" "+c.Old+">"+c.New)
 	}
-	if want := []string{"+ leser ceiling >propose", "~ pi ceiling propose>apply", "~  autonomy.values auto>proposal"}; !slices.Equal(got, want) {
+	if want := []string{"~ arbeiter ceiling propose>apply", "+ leser ceiling >propose", "~  autonomy.values auto>proposal"}; !slices.Equal(got, want) {
 		t.Errorf("changes %q, want %q", got, want)
 	}
 	lines := bindings(b, a)

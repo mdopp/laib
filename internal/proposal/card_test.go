@@ -21,7 +21,7 @@ func TestCardsArePlainGermanAndDefaultToSpaeterWhenRisky(t *testing.T) {
 		{"an add", Proposal{ID: 7, Actor: "ops", Reason: "Dokumente scannen", Kind: "new-service", Class: "new-service", Adds: []string{"paperless"},
 			Facts: []string{"paperless ist unter paperless.dopp.home nur im Heimnetz erreichbar"}},
 			"Paperless wird installiert", "nur im Heimnetz", "Daten bleiben", "Später"},
-		{"a values change", Proposal{ID: 8, Actor: "pi", Reason: "neues Modell", Kind: "values", Class: "values", Files: []string{"services/bote/values.yml"}},
+		{"a values change", Proposal{ID: 8, Actor: "arbeiter", Reason: "neues Modell", Kind: "values", Class: "values", Files: []string{"services/bote/values.yml"}},
 			"Einstellungen von Bote ändern sich", "nichts Sichtbares", "mit einem Tipp", "Freigeben"},
 		{"a public route", Proposal{ID: 9, Actor: "claude", Reason: "von unterwegs", Kind: "tree", Class: "human", Files: []string{"services/media/laib.yml"},
 			Reasons: []string{"macht media aus dem Internet erreichbar (media)"}},

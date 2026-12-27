@@ -97,7 +97,7 @@ func TestStateShowsTheRepoAsOnMainWithSecretsRedacted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, hand := range []string{"claude", "pi", "ops"} {
+	for _, hand := range []string{"claude", "arbeiter", "ops"} {
 		var names []string
 		for _, tl := range mcp.Tools(st, hand) {
 			names = append(names, tl["name"].(string))

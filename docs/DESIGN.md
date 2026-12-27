@@ -36,7 +36,7 @@ building a kernel under 15k lines beside it. One user, one migration
    in `policy.yml` says which classes laib may approve itself, with rollback
    on a red verify. See "Repair" below.
 4. **Hands, not users** (ADR 0006, ADR 0013). Every agent and program
-   acts as a hand: `resident`, `ops`, `pi`, `claude`, `bote`, `homes` and the
+   acts as a hand: `resident`, `ops`, `claude`, `bote`, `homes` and the
    program hands in `policy.yml`. Each has a token and a tier ceiling there.
    The `ops` hand is the operator: it observes without limit and corrects
    inside an automatic envelope. Only the irreversible is a request to a

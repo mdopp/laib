@@ -2,7 +2,6 @@ tiers: [read, propose, apply, destroy]
 hands:
   resident: {ceiling: read}
   ops: {ceiling: apply}
-  pi: {ceiling: propose}
   bote: {ceiling: propose}
   claude: {ceiling: apply, ttl: 8h}
   human: {ceiling: destroy}

@@ -207,7 +207,7 @@ func TestATokenStrongerThanItsProposerIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	patch := "diff --git a/services/whoami/laib.yml b/services/whoami/laib.yml\n--- a/services/whoami/laib.yml\n+++ b/services/whoami/laib.yml\n@@ -3 +3,2 @@\n   - name: WHOAMI_TOKEN\n+  - {name: WHOAMI_LAIB, external: true, mint: ops}\n"
-	out, code := mcp.Call(ctx, env, st, "pi", "laib_propose", map[string]any{"args": `"whoami soll Laib bedienen"`, "patch": patch})
+	out, code := mcp.Call(ctx, env, st, "arbeiter", "laib_propose", map[string]any{"args": `"whoami soll Laib bedienen"`, "patch": patch})
 	store, _ := token.Load(cli.TokenPath(env))
 	for _, r := range store.List() {
 		if r.Hand == "ops" {

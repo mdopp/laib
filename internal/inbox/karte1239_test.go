@@ -67,7 +67,7 @@ func TestOneDecisionIsTheWholeCard(t *testing.T) {
 	ctx := context.Background()
 	env, _, out := chainBox(t)
 	a, b := save(t, env, update(1, "laib", "Laib 2.31.0")), save(t, env, update(2, "laib", "Laib 2.31.0"))
-	other, alone := save(t, env, update(3, "laib", "Laib 2.30.0")), save(t, env, update(4, "pi", ""))
+	other, alone := save(t, env, update(3, "laib", "Laib 2.30.0")), save(t, env, update(4, "arbeiter", ""))
 	if code := Decide(ctx, env, []string{"#2", "nicht", "jetzt"}, false); code != cli.ExitOK {
 		t.Fatalf("reject the card: %d", code)
 	}
@@ -108,7 +108,7 @@ func TestTheInboxListsTheCardAndAMemberByItsNumber(t *testing.T) {
 	env, _, _ := chainBox(t)
 	save(t, env, update(1, "laib", "Laib 2.31.0"))
 	save(t, env, update(2, "laib", "Laib 2.31.0"))
-	gone := update(3, "pi", "")
+	gone := update(3, "arbeiter", "")
 	gone.Status = "rejected"
 	save(t, env, gone)
 	all, _ := listed(env, true, 0)

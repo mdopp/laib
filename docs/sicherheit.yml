@@ -103,7 +103,7 @@ identitaeten:
     stand: {status: läuft}
   - wer: Hand (Agent oder Programm)
     wie: eigenes Token mit Ablauf, Stufe in policy.yml (Tabelle „Hände und Stufen“)
-    darf: "bis zu ihrer Stufe, und wo policy.yml eine Verbliste nennt (Bote, pi, Homes, …), nur deren Verben: lesen, vorschlagen, im Rahmen anwenden; nie sich selbst freigeben"
+    darf: "bis zu ihrer Stufe, und wo policy.yml eine Verbliste nennt (Bote, Homes, …), nur deren Verben: lesen, vorschlagen, im Rahmen anwenden; nie sich selbst freigeben"
     stand: {status: läuft}
   - wer: Dienst (Baustein)
     wie: eigenes Dienstkonto beim anderen Dienst, Schlüssel nur in secrets.age (Tabelle „Geheimnisse“)
