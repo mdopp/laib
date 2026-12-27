@@ -482,15 +482,22 @@ class Voice(unittest.TestCase):
         """#1272: on the box HA's own volume intent took „Lautstärke auf 10 %“ and set the room's unreachable players.
         The check asks both new sentences as text; one that Laib's intent does not take is a finding, and ADR 0015's
         five keep their count."""
-        r = self.check()
+        config = tempfile.mkdtemp()
+        os.makedirs(os.path.join(config, "custom_sentences/de"))
+        Path(config, "custom_sentences/de/laib_sender.yaml").write_text("# rendered\n" + json.dumps(
+            {"lists": {"laib_podcast": {"values": [{"in": "(Lage der Nation|Lage)", "out": "Lage der Nation https://example.invalid/1"}]}}}))
+        fake.HA["intents"].pop(("de", "Spiele den Podcast Lage der Nation"))
+        self.assertEqual(self.voice(self.check()), [], "a house without podcasts is not asked for one")
+        fake.HA["intents"][("de", "Spiele den Podcast Lage der Nation")] = {"intent": {"name": "LaibPodcast"}, "match": True}
+        r = self.check(HA_CONFIG=config)
         self.assertEqual(self.voice(r), [])
         self.assertIn("Absichten: 5 von 5 erkannt", r["detail"], "both taken by Laib's intents, and counted among ADR 0015's five")
         fake.HA["intents"][("de", "Stelle die Lautstärke auf 20 Prozent")] = {"intent": {"name": "HassSetVolume"}, "match": True}
         fake.HA["intents"].pop(("de", "Spiele den Podcast Lage der Nation"))
-        r = self.check()
+        r = self.check(HA_CONFIG=config)
         self.assertIn("Absichten: 5 von 5 erkannt", r["detail"], r)
         self.assertEqual(self.voice(r), ["Sprache: „Stelle die Lautstärke auf 20 Prozent“ nimmt HassSetVolume, nicht LaibLautstaerke",
-                                         "Sprache: „Spiele den Podcast Lage der Nation“ wird nicht erkannt"], r)
+                                         "Sprache: „Spiele den Podcast …“ wird nicht erkannt"], r)
         self.assertEqual(fake.HA["calls"], [], "the check switched something")
 
     # Ablauf L-81

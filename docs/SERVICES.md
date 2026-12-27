@@ -58,6 +58,9 @@ Pod YAML and `variables.json`, with `podlet`/hand for the units, then
 
 ## The Jellyfin finding (2026-10-10)
 
+Since 2026-12-27 podcasts are Homes' own (it reads the feeds itself) and no
+longer in Audiobookshelf; what follows is how it was solved in October.
+
 Audiobooks played in the middle of music on the phone, and podcasts never
 appeared. Read-only look at the box: the music folder is clean (1,960
 artist folders, no audiobooks), audiobooks sit in `audiobooks/`, and

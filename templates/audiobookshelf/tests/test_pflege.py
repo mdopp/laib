@@ -7,8 +7,7 @@ The folders are decent (<Autor>/<Titel>, a Hörspiel series as <Serie>/<NNN> -
 ABS's quick match against audible.de (it fills only what is empty, never an
 owner's edit), the series from the folder where the match gave none, the
 chapters where Audible's runtime fits, and the items without a hit listed in
-the status. And the feeds of the hand-made sync_podcasts.py subscribed in
-ABS, read as data, never run. Made-up books, series and feeds only."""
+the status. Made-up books and series only."""
 import json, os, re, subprocess, sys, tempfile, threading, unittest, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -16,15 +15,6 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parent.parent / "abs-pflege.py"
 ROOT = "-root-pw-Zt"
 ABS = {}
-
-SYNC = '''#!/usr/bin/env python3
-import os
-PODCASTS = {
-    "Gartenfunk": "https://feeds.example.org/gartenfunk.xml",
-    "Nachtschicht Radio": "https://podcast.example.net/nachtschicht/feed/m4a"
-}
-open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "RAN"), "w").write("the script ran")
-'''
 
 
 def book(i, rel, title=None, author=None, asin=None, series="", chapters=1, duration=3600.0, files=None):
@@ -42,10 +32,10 @@ def book(i, rel, title=None, author=None, asin=None, series="", chapters=1, dura
     return b
 
 
-def fresh(books=(), podcasts=()):
+def fresh(books=()):
     ABS.clear()
-    ABS.update(books={b["id"]: b for b in books}, podcasts={p["id"]: p for p in podcasts}, matches=[], media=[], chapters={},
-               created=[], feeds=[], downloads={}, episode_matches=[], nohit=set(), series_from_match=set(), runtimes={}, scans=[],
+    ABS.update(books={b["id"]: b for b in books}, matches=[], media=[], chapters={},
+               nohit=set(), series_from_match=set(), runtimes={}, scans=[],
                hit_only={}, tracks={})
 
 
@@ -77,10 +67,10 @@ class FakeABS(BaseHTTPRequestHandler):
         if u.path == "/api/libraries":
             return self.reply(200, {"libraries": [
                 {"id": "lib-b", "name": "Hörbücher & Hörspiele", "mediaType": "book", "folders": [{"id": "fo-b", "fullPath": "/audiobooks"}]},
-                {"id": "lib-p", "name": "Podcasts", "mediaType": "podcast", "folders": [{"id": "fo-p", "fullPath": "/podcasts"}]}]})
-        if m := re.fullmatch(r"/api/libraries/(lib-[bp])/items", u.path):
+                {"id": "lib-p", "name": "Eigene Podcasts", "mediaType": "podcast", "folders": []}]})   # the owner's own: not the care's
+        if m := re.fullmatch(r"/api/libraries/lib-b/items", u.path):
             items = [{**it, "media": {k: v for k, v in it["media"].items() if k not in ("audioFiles", "chapters")}}   # minified
-                     for it in (ABS["books"] if m.group(1) == "lib-b" else ABS["podcasts"]).values()]
+                     for it in ABS["books"].values()]
             limit, page = int(q.get("limit", 0)), int(q.get("page", 0))
             return self.reply(200, {"results": items[page * limit:(page + 1) * limit] if limit else items, "total": len(items),
                                     "limit": limit, "page": page})
@@ -125,27 +115,6 @@ class FakeABS(BaseHTTPRequestHandler):
             ABS["chapters"][m.group(1)] = b["chapters"]
             ABS["books"][m.group(1)]["media"]["chapters"] = b["chapters"]
             return self.reply(200, {"success": True, "updated": True})
-        if self.path == "/api/podcasts/feed":
-            ABS["feeds"].append(b["rssFeed"])
-            return self.reply(200, {"podcast": {"metadata": {"title": "Nachtschicht &amp; Co", "author": "Erfundene Leute", "feedUrl": b["rssFeed"],
-                                                             "imageUrl": "https://img.example.net/n.jpg", "description": "made up"},
-                                                "episodes": [{"title": f"Folge {n}", "enclosure": {"url": f"https://podcast.example.net/{n}.m4a"}}
-                                                             for n in range(9, 0, -1)]}})
-        if self.path == "/api/podcasts":
-            ABS["created"].append(b)
-            i = f"pod-{len(ABS['podcasts'])}"
-            ABS["podcasts"][i] = {"id": i, "relPath": b["path"].split("/")[-1], "mediaType": "podcast",
-                                  "media": {"metadata": b["media"]["metadata"], "autoDownloadEpisodes": b["media"].get("autoDownloadEpisodes"),
-                                            # PodcastModel.createFromRequest: what the request leaves out is ABS's default
-                                            "maxEpisodesToKeep": b["media"].get("maxEpisodesToKeep", 0),
-                                            "maxNewEpisodesToDownload": b["media"].get("maxNewEpisodesToDownload", 3)}}
-            return self.reply(200, {"id": i, "media": b["media"]})
-        if m := re.fullmatch(r"/api/podcasts/([^/]+)/download-episodes", self.path):
-            ABS["downloads"][m.group(1)] = b
-            return self.reply(200)
-        if m := re.fullmatch(r"/api/podcasts/([^/]+)/match-episodes\?override=1", self.path):
-            ABS["episode_matches"].append(m.group(1))
-            return self.reply(200, {"numEpisodesUpdated": 5})
         self.reply(404)
 
     def do_PATCH(self):
@@ -162,7 +131,7 @@ class FakeABS(BaseHTTPRequestHandler):
         if not self.authed() or not m:
             return self.reply(404)
         ABS["media"].append((m.group(1), b))
-        it = ABS["books"].get(m.group(1)) or ABS["podcasts"][m.group(1)]
+        it = ABS["books"][m.group(1)]
         md = it["media"]["metadata"]
         for k, v in (b.get("metadata") or {}).items():
             if k == "series":
@@ -171,9 +140,6 @@ class FakeABS(BaseHTTPRequestHandler):
                 md["authorName"] = ", ".join(a["name"] for a in v)
             else:
                 md[k] = v
-        for k in ("autoDownloadEpisodes", "maxEpisodesToKeep", "maxNewEpisodesToDownload"):
-            if k in b:
-                it["media"][k] = b[k]
         self.reply(200, {"updated": True})
 
 
@@ -186,13 +152,12 @@ class Pflege(unittest.TestCase):
         self.addCleanup(self.srv.shutdown)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.data, self.pods = Path(self.tmp.name, "data"), Path(self.tmp.name, "podcasts")
+        self.data = Path(self.tmp.name, "data")
         self.data.mkdir()
-        self.pods.mkdir()
 
     def run_pflege(self, per_run="50"):
         env = {"PATH": os.environ["PATH"], "ABS_URL": f"http://127.0.0.1:{self.srv.server_port}", "ABS_PASSWORD": ROOT,
-               "STATE_DIR": str(self.data), "PODCASTS_DIR": str(self.pods), "MATCH_PER_RUN": per_run, "MATCH_PAUSE_S": "0"}
+               "STATE_DIR": str(self.data), "MATCH_PER_RUN": per_run, "MATCH_PAUSE_S": "0"}
         p = subprocess.run([sys.executable, str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
         self.assertNotIn(ROOT, p.stdout + p.stderr)
         return p, json.loads((self.data / "laib-status.json").read_text())
@@ -401,53 +366,9 @@ class Pflege(unittest.TestCase):
         self.assertEqual(sorted(ABS["chapters"]), ["c-1"])
         self.assertEqual([(c["start"], c["end"], c["title"]) for c in ABS["chapters"]["c-1"]], [(0, 1805, "Kapitel 1"), (1805, 3610, "Kapitel 2")])
 
-    def test_the_feeds_of_sync_podcasts_are_subscribed_and_the_script_never_runs(self):
-        (self.pods / "sync_podcasts.py").write_text(SYNC)
-        fresh(podcasts=[{"id": "pod-old", "relPath": "Gartenfunk", "mediaType": "podcast",
-                         "media": {"metadata": {"title": "Gartenfunk", "feedUrl": None}, "autoDownloadEpisodes": False}}])
-        p, st = self.run_pflege()
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        self.assertFalse((self.pods / "RAN").exists(), "sync_podcasts.py was executed")
-        old = ABS["podcasts"]["pod-old"]["media"]
-        self.assertEqual((old["metadata"]["feedUrl"], old["autoDownloadEpisodes"]), ("https://feeds.example.org/gartenfunk.xml", True))
-        self.assertEqual(ABS["episode_matches"], ["pod-old"], "the episodes sync_podcasts.py wrote keep their mangled names")
-        (new,) = ABS["created"]
-        self.assertEqual((new["path"], new["folderId"], new["libraryId"]), ("/podcasts/Nachtschicht Radio", "fo-p", "lib-p"))
-        self.assertTrue(new["media"]["autoDownloadEpisodes"])
-        self.assertEqual((new["media"]["maxEpisodesToKeep"], new["media"]["maxNewEpisodesToDownload"]), (3, 3), "#676: the last three, from the start")
-        self.assertEqual(new["media"]["metadata"]["feedUrl"], "https://podcast.example.net/nachtschicht/feed/m4a")
-        self.assertEqual(new["media"]["metadata"]["author"], "Erfundene Leute", "the feed's metadata is not used")
-        (dl,) = ABS["downloads"].values()
-        self.assertEqual([e["title"] for e in dl], ["Folge 9", "Folge 8", "Folge 7"], "a new subscription starts empty")
-        self.assertIn("Podcasts: 2 abonniert", st["detail"])
-        self.run_pflege()
-        self.assertEqual((len(ABS["created"]), ABS["episode_matches"], len(ABS["feeds"])), (1, ["pod-old"], 1), "subscribed twice")
-
-    def test_every_podcast_keeps_its_last_three_episodes_unless_the_owner_set_it_otherwise(self):
-        # #676 (haus#123, the owner 2026-10-25): "immer die letzten 3 Folgen", for the podcasts there are and
-        # those Homes or the app subscribe later; no sync_podcasts.py needed. ABS's defaults (keep 0 = all, 3 new
-        # per check) become 3 and 3; a value the owner chose in ABS stays, also one he set after the care
-        pod = lambda i, keep, new: {"id": i, "relPath": i, "mediaType": "podcast", "media": {
-            "metadata": {"title": i, "feedUrl": f"https://feeds.example.org/{i}.xml"}, "autoDownloadEpisodes": True,
-            "maxEpisodesToKeep": keep, "maxNewEpisodesToDownload": new}}
-        fresh(podcasts=[pod("abs-default", 0, 3), pod("eigene", 10, 3), pod("schon", 3, 3)])
-        p, st = self.run_pflege()
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        got = lambda i: (ABS["podcasts"][i]["media"]["maxEpisodesToKeep"], ABS["podcasts"][i]["media"]["maxNewEpisodesToDownload"])
-        self.assertEqual((got("abs-default"), got("eigene"), got("schon")), ((3, 3), (10, 3), (3, 3)))
-        self.assertEqual([i for i, _ in ABS["media"]], ["abs-default"], "a podcast already at 3 was written again")
-        self.assertIn("Podcasts: 3 abonniert, je die letzten 3 Folgen", st["detail"])
-        self.assertIn("1 mit eigener Einstellung", st["detail"])
-        ABS["podcasts"]["abs-default"]["media"]["maxEpisodesToKeep"] = 0   # the owner: this one keeps everything
-        ABS["podcasts"]["neu"] = pod("neu", 0, 3)                          # subscribed in Homes or the app since
-        self.run_pflege()
-        self.assertEqual((got("abs-default"), got("neu")), ((0, 3), (3, 3)), "the owner's choice was overwritten, or a new one missed")
-        self.run_pflege()
-        self.assertEqual(len(ABS["media"]), 2, "the care writes the same thing on every run")
-
     def test_abs_down_is_red_in_the_status(self):
         env = {"PATH": os.environ["PATH"], "ABS_URL": "http://127.0.0.1:1", "ABS_PASSWORD": ROOT, "STATE_DIR": str(self.data),
-               "PODCASTS_DIR": str(self.pods), "ABS_WAIT_S": "0"}
+               "ABS_WAIT_S": "0"}
         p = subprocess.run([sys.executable, str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
         self.assertNotEqual(p.returncode, 0)
         st = json.loads((self.data / "laib-status.json").read_text())

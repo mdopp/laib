@@ -55,6 +55,9 @@ class FakeABS(BaseHTTPRequestHandler):
         return next((k for k in ABS["keys"] if self.headers.get("Authorization") == "Bearer " + k["apiKey"]), None)
 
     def do_DELETE(self):
+        if self.authed() and self.path.startswith("/api/libraries/"):
+            ABS["libraries"] = [l for l in ABS["libraries"] if l["id"] != self.path.rsplit("/", 1)[1]]
+            return self.reply(200, {})
         if not self.authed() or not self.path.startswith("/api/api-keys/"):
             return self.reply(404)
         ABS["keys"] = [k for k in ABS["keys"] if k["id"] != self.path.rsplit("/", 1)[1]]
@@ -201,10 +204,9 @@ class PostDeploy(unittest.TestCase):
         self.assertEqual(s["authOpenIDGroupClaim"], "", "a group claim makes ABS refuse every user not in admin/user/guest")
         self.assertEqual(ABS["client"], OIDC)
         libs = {l["name"]: l for l in ABS["libraries"]}
-        self.assertEqual(sorted(libs), ["Hörbücher & Hörspiele", "Podcasts"])
+        self.assertEqual(sorted(libs), ["Hörbücher & Hörspiele"])
         self.assertEqual((libs["Hörbücher & Hörspiele"]["mediaType"], libs["Hörbücher & Hörspiele"]["folders"][0]["fullPath"],
                           libs["Hörbücher & Hörspiele"]["provider"]), ("book", "/audiobooks", "audible.de"))
-        self.assertEqual((libs["Podcasts"]["mediaType"], libs["Podcasts"]["folders"][0]["fullPath"]), ("podcast", "/podcasts"))
         # #646: metadata.json and the cover go next to the files, the audio files stay as they are
         self.assertTrue(ABS["server"]["storeMetadataWithItem"])
 
@@ -221,7 +223,7 @@ class PostDeploy(unittest.TestCase):
 
 
     def test_music_assistant_gets_an_account_and_a_key_of_its_own(self):
-        # #646: Music Assistant plays the books and podcasts on the speakers. Its own ABS user, no admin,
+        # #646: Music Assistant plays the books on the speakers. Its own ABS user, no admin,
         # and an API key handed back to Laib (music-assistant declares it: the same apply connects MA)
         fresh()
         self.run_hook()
@@ -241,9 +243,9 @@ class PostDeploy(unittest.TestCase):
         self.assertEqual(len([u for u in ABS["users"] if u["username"] == "musicassistant"]), 1)
 
     def test_homes_gets_an_administrator_and_a_key_of_its_own(self):
-        # #676 (haus#123): Homes subscribes podcasts by link, checks the feed and asks for new episodes, which ABS
-        # allows administrators only (isAdminOrUp). Its own account `homes` and an API key, handed back as
-        # HOMES_ABS_TOKEN; the homes template declares it, so the same apply gives Homes its podcast page
+        # #676 (haus#123): Homes keeps each person's place in a book with a key of that person's, which ABS
+        # allows administrators only to make (isAdminOrUp). Its own account `homes` and an API key, handed back as
+        # HOMES_ABS_TOKEN; the homes template declares it, so the same apply gives Homes the audiobooks
         fresh()
         self.run_hook()
         (u,) = [u for u in ABS["users"] if u["username"] == "homes"]
@@ -333,7 +335,16 @@ class PostDeploy(unittest.TestCase):
         ABS["init"] = True
         ABS["libraries"] = [{"id": "own", "name": "Meine Bücher", "mediaType": "book", "provider": "google", "folders": [{"fullPath": "/audiobooks"}]}]
         self.run_hook()
-        self.assertEqual(sorted(l["name"] for l in ABS["libraries"]), ["Meine Bücher", "Podcasts"])
+        self.assertEqual(sorted(l["name"] for l in ABS["libraries"]), ["Meine Bücher"])
+
+    def test_the_podcast_library_goes_because_podcasts_are_homes(self):
+        # owner 2026-12-27: „Podcasts ganz von Audiobookshelf lösen, Hörbücher bleiben dort“
+        fresh()
+        ABS["init"] = True
+        lib = lambda i, kind, *folders: {"id": i, "name": i, "mediaType": kind, "folders": [{"fullPath": f} for f in folders]}
+        ABS["libraries"] = [lib("books", "book", "/audiobooks"), lib("ours", "podcast", "/podcasts"), lib("own", "podcast", "/audiobooks/lesungen")]
+        self.run_hook()
+        self.assertEqual([l["id"] for l in ABS["libraries"]], ["books", "own"])
 
 
 if __name__ == "__main__":

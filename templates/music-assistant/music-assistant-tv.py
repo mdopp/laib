@@ -153,7 +153,8 @@ class Watch:
             return
         run["ask"] = time.monotonic() + CODE_S
         v = view(queue)
-        if v != run["view"] or v == "party" and code() != run["code"]:
+        # no code: the party just ended, and mode() takes the picture away next
+        if v != run["view"] or v == "party" and code() not in (None, run["code"]):
             self.show(queue, run, run["screen"], v)
 
     def end(self, queue, run):

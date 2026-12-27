@@ -543,7 +543,7 @@ Und das Sprachgerät selbst wird dabei nicht leiser oder lauter.
 
 ### L-61 Ein Podcast spielt per Sprache mit seinem Namen
 Wenn jemand „Spiele den Podcast Lage der Nation“ oder „Spiele die aktuelle Lage der Nation“ sagt,
-Dann spielt der Podcast auf dem Lautsprecher des Raums, auf dem auch Radio und Musik laufen, und das Sprachgerät antwortet „Ich spiele den Podcast Lage der Nation.“
+Dann spielt die neueste Folge dieses Podcasts, wenn ihn jemand in Homes abonniert hat, auf dem Lautsprecher des Raums, auf dem auch Radio und Musik laufen, und das Sprachgerät antwortet „Ich spiele den Podcast Lage der Nation.“
 Und „Spiele Einslive“ und „Spiele Musik von Queen“ spielen weiter das Radio und die Musik.
 
 ### L-62 Solange das Sprachgerät zuhört, sind die Lautsprecher im Raum stumm

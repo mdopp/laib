@@ -286,7 +286,7 @@ class PreStart(unittest.TestCase):
         text = (self.c / "custom_sentences/de/laib_medien.yaml").read_text()
         self.assertTrue(text.startswith("# "), "a comment says who owns the file")
         doc = self.saetze()   # JSON is YAML: Home Assistant reads it, the test needs no yaml module
-        self.assertEqual((doc["language"], sorted(doc["intents"])), ("de", ["LaibLautstaerke", "LaibMusik", "LaibPodcast", "LaibRadio"]))
+        self.assertEqual((doc["language"], sorted(doc["intents"])), ("de", ["LaibLautstaerke", "LaibMusik", "LaibRadio"]))
         said = {}
         for v in doc["lists"]["laib_sender"]["values"]:
             said.setdefault(v["out"], set()).update(x.strip().lower() for x in v["in"].strip("()").split("|"))   # hassil ignores case
@@ -324,7 +324,7 @@ class PreStart(unittest.TestCase):
             f.unlink()
         self.assertEqual(self.run_hook().returncode, 0)
         doc = self.saetze()
-        self.assertEqual((sorted(doc["intents"]), "laib_sender" in doc["lists"]), (["LaibLautstaerke", "LaibMusik", "LaibPodcast"], False))
+        self.assertEqual((sorted(doc["intents"]), "laib_sender" in doc["lists"]), (["LaibLautstaerke", "LaibMusik"], False))
         self.assertTrue((self.c / ".laib-sentences-changed").exists())
         # the hook sees only the declared data paths: the share's stations, read, not backed up twice
         self.assertRegex((T / "laib.yml").read_text(), r"- path: \$\{DATA_DIR\}/file-share/data/radio[^\n]*\n\s+backup: false")
@@ -461,22 +461,34 @@ class PreStart(unittest.TestCase):
     # Ablauf L-61
     def test_the_podcast_sentences_leave_the_radio_and_the_music_theirs(self):
         """#1272: „Spiele die aktuelle Lage der Nation.“ reached nothing. A podcast by its name, with or without the
-        word; the station and the artist stay LaibRadio's and LaibMusik's (the wildcard takes neither)"""
+        word; the station and the artist stay LaibRadio's and LaibMusik's"""
+        # owner 2026-12-27 („Homes ist unsere neue Podcasts App.“): the podcasts and their newest episodes are Homes' list
+        radio = Path(self.tmp.name) / "file-share/data/radio"
+        radio.mkdir(parents=True)
+        gibt = {"Lage der Nation - der Politik-Podcast aus Berlin": "https://example.invalid/ldn.mp3?a=b", "Fest & Flauschig": "https://example.invalid/ff.mp3",
+                "ZEIT Verbrechen": "https://example.invalid/zeit", "Der Tatort Podcast": "https://example.invalid/t"}
+        (radio / ".podcasts.json").write_text(json.dumps([{"name": n, "url": u} for n, u in gibt.items()]
+                                                         + [{"name": "Böse", "url": "https://x.invalid/{{ states }}"}, {"name": "Datei", "url": "file:///etc/passwd"}]))
+        kurz = {"Lage der Nation": "https://example.invalid/ldn.mp3?a=b", "Fest und Flauschig": "https://example.invalid/ff.mp3", "Zeit Verbrechen": "https://example.invalid/zeit",
+                "Tatort": "https://example.invalid/t"}
         doc, pkg, _ = self.medien()
-        for text, name in {"Spiele die aktuelle Lage der Nation.": "Lage der Nation", "Spiele den Podcast Lage der Nation": "Lage der Nation",
+        self.assertEqual(len(doc["lists"]["laib_podcast"]["values"]), 4, "an address no speaker may get, or none at all")
+        for text, name in {"Spiele den Podcast Lage der Nation, der Politik": None, "Spiele die aktuelle Lage der Nation.": "Lage der Nation", "Spiele den Podcast Lage der Nation": "Lage der Nation",
                            "Spiel Podcast Fest und Flauschig": "Fest und Flauschig", "Spieler den Podcast Zeit Verbrechen.": "Zeit Verbrechen",
                            "Spiele die neueste Folge von Lage der Nation": "Lage der Nation", "Spiele die aktuelle Folge Lage der Nation": "Lage der Nation",
                            "Spiele die letzte Folge vom Podcast Zeit Verbrechen": "Zeit Verbrechen", "Spiele den neuesten Tatort": "Tatort",
                            "Spiele in der neueste Folge Lage der Nation": "Lage der Nation", "Spiele die Folge von Lage der Nation": "Lage der Nation"}.items():
-            self.assertEqual(self.heard(doc, text), ("LaibPodcast", {"laib_podcast": name}), text)
+            intent, slots = self.heard(doc, text)
+            self.assertEqual((intent, slots.get("laib_podcast", " ").rsplit(" ", 1)[1]), ("LaibPodcast", kurz[name]) if name else (None, ""), text)
+        self.assertEqual(self.heard(doc, "Spiele den Podcast Lage der Nation")[1]["laib_podcast"], "Lage der Nation https://example.invalid/ldn.mp3?a=b", "said short")
         for text, want in {"Spiele Einslive": ("LaibRadio", {"laib_sender": "1LIVE"}), "Spieler 1 live.": ("LaibRadio", {"laib_sender": "1LIVE"}),
                            "Spiele das Radio NDR zwei": ("LaibRadio", {"laib_sender": "NDR 2"}), "Radio Einslive anmachen": ("LaibRadio", {"laib_sender": "1LIVE"}),
                            "Spiele Musik von Queen": ("LaibMusik", {"laib_kuenstler": "Queen"}), "Spiele etwas von Frank Turner": ("LaibMusik", {"laib_kuenstler": "Frank Turner"}),
                            "Songs von Queen abspielen": ("LaibMusik", {"laib_kuenstler": "Queen"}), "Spiele Lage der Nation": (None, {})}.items():
             self.assertEqual(self.heard(doc, text), want, text)
         script = pkg.split("  LaibPodcast:\n", 1)[1].split("  LaibLautstaerke:\n", 1)[0]
-        for want in ("music_assistant.play_media", 'media_id: "{{ laib_podcast }}"', "media_type: podcast", "enqueue: replace",
-                     "'Ich spiele den Podcast ' ~ laib_podcast", "Ich finde hier keinen Lautsprecher."):
+        for want in ("music_assistant.play_media", """media_id: "{{ laib_podcast.split(' ') | last }}"\n              enqueue: replace""",
+                     "'Ich spiele den Podcast ' ~ laib_podcast.rsplit(' ', 1)[0]", "Ich finde hier keinen Lautsprecher."):
             self.assertIn(want, script)
         self.assertEqual(script.split('player: "', 1)[1].split('"\n', 1)[0], pkg.split('player: "', 1)[1].split('"\n', 1)[0], "not the player LaibRadio plays on")
 

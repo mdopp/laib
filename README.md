@@ -100,7 +100,7 @@ flowchart TB
     t_whoami["Testseite<br/>Zeigt, dass die Box antwortet"]:::s0
   end
   subgraph l1["Schicht 1 · Bausteine"]
-    t_audiobookshelf["Audiobookshelf<br/>Hörbücher, Hörspiele, Podcasts"]:::s1
+    t_audiobookshelf["Audiobookshelf<br/>Hörbücher, Hörspiele"]:::s1
     t_beets["Musik ordnen<br/>Erkennt und sortiert neue Musik"]:::s1
     t_druck["Drucken<br/>Jeder Drucker für jedes Gerät, ohne App"]:::s1
     t_esphome["ESPHome<br/>Firmware für Sprachgeräte und Sensoren"]:::s1

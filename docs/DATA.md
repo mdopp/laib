@@ -734,7 +734,7 @@ no person's data.
 | `sicherung/<person>/…`, `standort-import/<person>/…` | the ledger of a person's phone backups; a Takeout location file while it imports | per person |
 | `immich-gesichter.json`, `immich-netz.json`, `immich-netz-antworten.json` | the owner's Immich persons, face JPEGs, the key's Immich e-mail and login, contact↔person links; the relations the phone books (household and the owner's `handy-kontakte`) write, and the owner's answers about them | the owner's Immich and phone, about household contacts |
 | `kontakt-antworten.json` (0600) | „Kontakt prüfen lassen“ and „Kontaktdaten eintragen lassen“ (a new person, homes#397): link hashes, outside contacts' answers, pending phone corrections | the asking person; outside contacts |
-| `musikwuensche.json`, `podcasts.json` | wishes and subscriptions, each naming who | household, tagged by person |
+| `musikwuensche.json`, `podcasts.json` | wishes and subscriptions, each naming who. Homes asks each podcast's publisher itself, once an hour, from the box's address and naming nobody; the names and newest episodes' addresses, without who, lie for Assist in the share's `radio/.podcasts.json` (a paid feed's address may carry its key there) | household, tagged by person |
 | `hoeren.json` | where each person stopped in a podcast's episode (the feed's address and the episode's id there) and in an audiobook. A book's position is the person's own in Audiobookshelf too: Homes, an administrator there, makes a key of that person's account (`homes-hoeren`, an hour, in memory only) and writes with it | per person |
 | `einkauf-getan.json` | the random names of changes to the lists already done, so one a phone sends again changes nothing; 90 days; no line, no person | nobody's |
 | `papierkorb/` | household items deleted, 30 days | household |
@@ -783,7 +783,7 @@ no person's data.
     music's folders only, a playlist only when Jellyfin says it is theirs),
     `HOMES_JELLYFIN_TOKEN` (hidden user `homes`, music only),
     `HOMES_ABS_TOKEN` (ABS user `homes`, an administrator: every member's
-    progress, podcast subscriptions, internal/abs/).
+    progress, internal/abs/).
   - `BOTE_API_KEY` (as `HOMES_BOTE_KEY`) — speaks to the Bote as the
     signed-in person (internal/bote/bote.go).
   - `BOTE_NOTIFY_TOKEN` (as `HOMES_NOTIFY_KEY`) — bote-notify (port 8645,
@@ -1143,7 +1143,7 @@ it writes that person's own hearts, plays and playlists; `HOMES_JELLYFIN_TOKEN` 
 No `private:`, `oidc:` with auto-register (templates/audiobookshelf/
 post-deploy `authOpenIDAutoRegister`). Each person's progress is theirs;
 the box's admins are ABS admins. `HOMES_ABS_TOKEN` is ABS user `homes`,
-an administrator (podcast subscriptions); `ABS_MA_TOKEN` is
+an administrator (each person's place in a book); `ABS_MA_TOKEN` is
 `musicassistant`'s.
 
 ### music-assistant

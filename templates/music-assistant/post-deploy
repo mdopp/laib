@@ -26,7 +26,7 @@ typed into a form. Against Music Assistant 2.10's own API (POST /setup, POST
    music-assistant-sender.py, which its timer runs too.
 3b. Audiobookshelf as a source (#646), once audiobookshelf's post-deploy
    handed over ABS_MA_TOKEN (the API key of its user musicassistant):
-   books and podcasts on the speakers. A new key sets the source up again.
+   books on the speakers. A new key sets the source up again.
 3c. The party view (PARTY, off by default): "on" opens MA's own `party`
    plugin to guests who scan its QR code, on a speaker of the house (venue),
    with MA's limits per guest and no skipping; "off" closes it, and MA then

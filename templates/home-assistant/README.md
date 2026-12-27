@@ -191,13 +191,15 @@ more things into the same two files.
   the value, „Lautstärke 25 Prozent.“ (the first player's after a step);
   values are held to 0–100.
 - **LaibPodcast**: „Spiel(e) [den] Podcast <Name>“ and „Spiel(e) die | den
-  aktuelle(n) | neueste(n) | letzte [Folge [von | vom Podcast]] <Name>“, the
-  name a wildcard, played like LaibMusik: `music_assistant.play_media` with
-  `media_type: podcast` on the same player, and Music Assistant finds the
-  podcast by its name among its sources (Audiobookshelf's podcasts, #646).
-  A sentence like „Spiele die neuesten Songs von Queen“ is taken as a
-  podcast named „Songs von Queen“: the second sentence has no word that
-  says podcast.
+  aktuelle(n) | neueste(n) | letzte [Folge [von | vom Podcast]] <Name>“. The
+  names are the podcasts the household follows in Homes (owner 2026-12-27:
+  „Homes ist unsere neue Podcasts App.“): Homes keeps them, each with the
+  address of its newest episode, in `.podcasts.json` in the share's `radio/`,
+  and `home-assistant-sender.py` puts them beside the stations in
+  `laib_sender.yaml`, by their whole name and by what they are called („Lage
+  der Nation - der Politik-Podcast …“ is „Lage der Nation“). Music Assistant
+  gets the address, so it is always the newest episode, from its publisher,
+  from the start. A podcast nobody follows is no sentence of Laib's.
 - **Quiet while listening**: the automation `laib_stumm_beim_zuhoeren` in
   `packages/laib_medien.yaml`. When a satellite goes to `listening`, every
   media player in its area that sounds (`playing`, `on` or `buffering`: a
@@ -221,7 +223,7 @@ the room's players keep that name.
 post-deploy's one reload after a change now also calls `automation.reload`,
 with the same restart when Home Assistant does not know the service.
 `home-assistant-check` asks „Stelle die Lautstärke auf 20 Prozent“ and
-„Spiele den Podcast Lage der Nation“ as text as it does the five: another
+„Spiele den Podcast …“ with one the household follows as text as it does the five: another
 intent taking one, or none, is a yellow finding; they are not in the count
 of five. Stimme's prompt for Whisper ends its verbs with „Spiele den
 Podcast, Lautstärke auf 20 Prozent“.
@@ -240,9 +242,8 @@ Not measured, all of it only the box and a person at the speaker can say:
   CI);
 - that the volume of the playing speaker changes, and that a Music
   Assistant player follows `media_player.volume_set`;
-- that Music Assistant finds a podcast by the name Whisper wrote, and that
-  playing a podcast starts its **newest** episode: `play_media` hands Music
-  Assistant the podcast, which episode it starts is its choice;
+- that Whisper writes a podcast's name as one of its forms, and that Music
+  Assistant plays the publisher's address on every speaker;
 - that every muted player comes back, and that 20 s is enough: a player
   that became unavailable while muted stays muted until someone unmutes it;
 - that Whisper writes the new sentences better with the two verbs in its

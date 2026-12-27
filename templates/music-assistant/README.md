@@ -16,8 +16,8 @@ Assistant (#526).
   and tried again. Die Sender
   aus dem alten Jellyfin-„Radio" spielen so auf den Lautsprechern.
 - **Audiobookshelf as a source** (#646): once audiobookshelf hands over
-  `ABS_MA_TOKEN` (its user `musicassistant`'s API key), Hörbücher and
-  Podcasts play on the speakers. A new key sets the source up again.
+  `ABS_MA_TOKEN` (its user `musicassistant`'s API key), Hörbücher
+  play on the speakers. A podcast comes from Homes, as its episode's address. A new key sets the source up again.
 - Jellyfin libraries on `/media/podcasts`, `/media/radio` or
   `/media/audiobooks` are not given to MA's Jellyfin account: they are
   not music.
