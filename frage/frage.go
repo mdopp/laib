@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -90,12 +91,15 @@ func (c Config) Search(ctx context.Context, q string) ([]Hit, error) {
 }
 
 // Summarise turns the hits into a short spoken answer.
-func (c Config) Summarise(ctx context.Context, q string, hits []Hit) (string, error) {
+func (c Config) Summarise(ctx context.Context, q, now string, hits []Hit) (string, error) {
 	var b strings.Builder
 	for i, h := range hits {
 		fmt.Fprintf(&b, "[%d] %s — %s\n%s\n\n", i+1, h.Title, h.URL, strings.TrimSpace(h.Content))
 	}
 	system := "Du beantwortest eine Frage aus dem Haushalt in einem oder zwei kurzen Sätzen, auf Deutsch, zum Vorlesen geeignet: keine Listen, keine Links, keine Fußnoten, keine Rückfrage. Nutze nur die Treffer unten. Wenn sie die Frage nicht beantworten, sag das in einem Satz."
+	if now != "" {
+		system += " Jetzt ist " + now + "."
+	}
 	// thinking included: a loop never holds a llama slot past 4096 (#489)
 	return c.chat(ctx, system, "Frage: "+q+"\n\nTreffer:\n"+b.String(), 0.2, 4096)
 }
@@ -138,8 +142,8 @@ func (c Config) chat(ctx context.Context, system, user string, temperature float
 	return strings.TrimSpace(out.Choices[0].Message.Content), nil
 }
 
-// Ask is search then summary.
-func (c Config) Ask(ctx context.Context, q string) (Answer, error) {
+// Ask is search then summary; now is the house's time as the prompt says it, "" unknown.
+func (c Config) Ask(ctx context.Context, q, now string) (Answer, error) {
 	start := time.Now()
 	q = strings.TrimSpace(q)
 	if q == "" {
@@ -152,7 +156,7 @@ func (c Config) Ask(ctx context.Context, q string) (Answer, error) {
 	if len(hits) == 0 {
 		return Answer{Question: q, Answer: "Dazu habe ich nichts gefunden.", MS: time.Since(start).Milliseconds()}, nil
 	}
-	text, err := c.Summarise(ctx, q, hits)
+	text, err := c.Summarise(ctx, q, now, hits)
 	if err != nil {
 		return Answer{}, err
 	}
@@ -209,7 +213,7 @@ func Handler(c Config) http.Handler {
 				q = in.Q
 			}
 		}
-		a, err := c.Ask(r.Context(), q)
+		a, err := c.Ask(r.Context(), q, "")
 		w.Header().Set("Content-Type", "application/json")
 		if err != nil {
 			w.WriteHeader(http.StatusBadGateway)
@@ -226,7 +230,7 @@ func Handler(c Config) http.Handler {
 			Description: "Beantwortet eine Sachfrage mit einer Websuche (SearXNG) und fasst die Treffer mit Quellen zusammen.",
 			Schema:      map[string]any{"type": "object", "properties": map[string]any{"query": map[string]any{"type": "string", "description": "die Frage, z. B. „was ist ein Kolibri?“"}}, "required": []string{"query"}},
 			Call: func(ctx context.Context, args map[string]any) (string, error) {
-				a, err := c.Ask(ctx, mcpserver.Str(args, "query"))
+				a, err := c.Ask(ctx, mcpserver.Str(args, "query"), "")
 				if err != nil {
 					return "", err
 				}
@@ -305,18 +309,24 @@ func (c Config) spoken(ctx context.Context, q, system string) string {
 	if ok {
 		return text
 	}
+	now, _ := promptLine(system, "Jetzt")
+	if i := strings.LastIndex(now, ", "); i > 0 && asksTime.MatchString(q) { // HA's own sentence missed it: no search
+		return "Es ist " + now[i+2:] + "."
+	}
 	if sat != "" && !c.addressed(ctx, q) {
 		fmt.Println("frage: nicht angesprochen: keine Antwort, ein Ton") // never the text: it was the household's talk
 		go c.tone(sat, true)
 		return ""
 	}
-	a, err := c.Ask(ctx, q)
+	a, err := c.Ask(ctx, q, now)
 	if err != nil {
 		fmt.Println("frage:", err) // the raw error for the container's log, a sentence for the speaker (#855; which one, #864)
 		return map[bool]string{true: "Ich komme gerade nicht ans Internet. Versuch es gleich noch einmal.", false: "Das konnte ich gerade nicht nachschlagen. Versuch es in ein paar Minuten noch einmal."}[strings.HasPrefix(err.Error(), "suche")]
 	}
 	return a.Answer
 }
+
+var asksTime = regexp.MustCompile(`(?i)(wie spät (ist es|haben wir)|wie ?viel uhr (ist es|haben wir)|uhrzeit)( jetzt| gerade| denn)*\W*$`)
 
 // lastQuestion reads a chat request (OpenAI's or Ollama's): the last user
 // message is the question, system HA's prompt; stream is Ollama's flag, true unless sent false.

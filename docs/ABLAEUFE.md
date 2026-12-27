@@ -573,6 +573,11 @@ Und „Mache Bambi weiß“, „Bambi auf weißes Licht“ oder „Mach Bambi wa
 Und versteht er einen Befehl nicht, spielt er nur den kurzen Ton; getippt steht dort „Nicht verstanden.“ Keine Antwort hat mehr als acht Wörter, und er wiederholt nie, was er gehört hat.
 Und die Prüfung von Home Assistant misst das jede Stunde, ohne etwas zu schalten.
 
+### L-221 Weckwort und Satz in einem Zug
+Wenn jemand „Okay Nabu, wie spät ist es?“ sagt, ohne nach dem Weckwort zu warten,
+Dann kommt der Satz ohne das Weckwort bei Home Assistant an, und die eingebauten Befehle treffen: Uhrzeit, Licht, Timer.
+Und landet die Frage nach der Uhrzeit doch einmal bei Frage, sagt Frage die Uhrzeit des Hauses, ohne zu suchen.
+
 ### L-63 Der Owner richtet Automationen in der Werkstatt mit Sprache ein
 Wenn der Owner in der Werkstatt sagt „Wenn ich mein Telefon nach 23 Uhr auf den Stand lege, soll das Bürolicht ausgehen“,
 Dann zeigt ihm der Agent die Automation in Worten, und der Owner bekommt einen vierstelligen Code auf Signal; geändert wird Home Assistant erst, wenn er den Code in der Werkstatt nennt. Der Agent sieht den Code nie.

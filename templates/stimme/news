@@ -1,6 +1,7 @@
 # What each change of this template brings the household, newest first: one
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
+Ihr könnt Aktivierungswort und Satz in einem Zug sagen („Okay Nabu, wie spät ist es?“): Der Befehl kommt jetzt an, statt im Internet gesucht zu werden
 Das Programm, das für das Haus spricht, kommt an keinen anderen Dienst der Box mehr heran und ist nur noch für Home Assistant zu erreichen; die Stimme bleibt dieselbe.
 Das Programm, das auf das Aktivierungswort hört, kommt an keinen anderen Dienst der Box mehr heran; für euch klingt alles wie bisher
 Was ihr mit dem Haus sprecht, landet nicht mehr als Text im Protokoll der Box, und ein Helfer der Box sieht hier nur noch mit deinem Ja hinein.

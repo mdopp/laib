@@ -3,7 +3,7 @@ Description=Stimme: the wakes (Wyoming, 10301) — between Home Assistant and Wh
 After=stimme-whisper.service
 
 [Container]
-# a stock Python, the standard library only: stimme-wakes.py forwards every byte to Whisper and back
+# a stock Python, the standard library only: stimme-wakes.py forwards every byte to Whisper and back, a transcript without the wake word in front
 Image=${WAKES_IMAGE}
 Network=host
 Entrypoint=/usr/local/bin/python3

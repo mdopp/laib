@@ -959,7 +959,9 @@ class FrageAgent(Hook):
         p, handed, log = self.run_hook(frage=self.url, data_dir=self.tmp.name)
         self.assertEqual(p.returncode, 0, log)
         prompt = HA["subentries"]["e-f"][0]["data"]["prompt"]
-        line = prompt.rsplit("\n", 1)[1]
+        line, clock = prompt.rsplit("\n", 2)[1:]
+        # Ablauf L-221: the house's clock is the last line, weekday, date, time
+        self.assertTrue(clock.startswith("Jetzt: {{ ['Montag'") and clock.endswith("{{ now().strftime('%d.%m.%Y, %H:%M') }} Uhr"), clock)
         self.assertTrue(line.startswith("Satellit: {% set d = llm_context.device_id %}"), prompt)
         # a phone's voice request carries a device too, but no satellite: no gate there, it could hear no tone
         self.assertIn("device_entities(d) | select('match', 'assist_satellite[.]')", line)
