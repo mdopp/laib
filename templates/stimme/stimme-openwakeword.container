@@ -4,10 +4,13 @@ After=network-online.target
 
 [Container]
 Image=${OPENWAKEWORD_IMAGE}
-Network=host
+# a network of its own (#1166): it reaches none of the box's loopback listeners; Home Assistant finds it on 127.0.0.1
+PublishPort=127.0.0.1:10400:10400
+NoNewPrivileges=true
+DropCapability=all
 # serves streaming satellites with its built-in models, okay_nabu among them (ADR 0030; ok_nabu before wyoming-openwakeword 2.0); the
 # Voice PE wakes on the device. No preload: a satellite asks for its model by name.
-Exec=--uri tcp://127.0.0.1:10400
+Exec=--uri tcp://0.0.0.0:10400
 AutoUpdate=registry
 
 [Service]

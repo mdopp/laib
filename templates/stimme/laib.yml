@@ -8,7 +8,7 @@ provides: [voice]
 upstream: [https://github.com/rhasspy/wyoming-piper, https://github.com/rhasspy/wyoming-faster-whisper, https://github.com/rhasspy/wyoming-openwakeword]   # where the Operator's web search looks first (#544)
 # The Wyoming set Home Assistant Assist speaks (ADR 0015): Whisper (STT),
 # Piper (TTS, German voice), openWakeWord (the wake word box.yml wakeword names, built in; ADR 0030),
-# and stimme-wakes in front of Whisper (#825). Host network so HA finds them at 127.0.0.1. On the
+# and stimme-wakes in front of Whisper (#825). HA finds them at 127.0.0.1: on the host network, openWakeWord by a published port (#1166). On the
 # GPU box Whisper takes the card and follows the lease's
 # voice-device.env (cpu while a mode holds the card); on a box without a
 # GPU set the CPU image and device in values.yml.
