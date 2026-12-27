@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.104.0](https://github.com/mdopp/laib/compare/v2.103.1...v2.104.0) (2026-12-27)
+
+
+### Features
+
+* **aufgabe:** a task can be rejected, and its subject never comes back ([#1727](https://github.com/mdopp/laib/issues/1727)) ([46afec4](https://github.com/mdopp/laib/commit/46afec4dc29096a6e6aad884395658eda47e62b7))
+* **stimme:** Piper in a network of its own, reachable only on loopback ([#1166](https://github.com/mdopp/laib/issues/1166)) ([#1728](https://github.com/mdopp/laib/issues/1728)) ([dc26fa0](https://github.com/mdopp/laib/commit/dc26fa015dd8900929bf1ec3cf148aa8f0eb03a7))
+* **stimme:** the wake word service leaves the host network ([#1166](https://github.com/mdopp/laib/issues/1166)) ([#1724](https://github.com/mdopp/laib/issues/1724)) ([7181fbb](https://github.com/mdopp/laib/commit/7181fbb78dc03183f2ce9e6fc1852dff27de786b))
+
+
+### Bug Fixes
+
+* **ci:** the daily Claude Code bump starts its own pull request's checks ([#1723](https://github.com/mdopp/laib/issues/1723)) ([239af24](https://github.com/mdopp/laib/commit/239af24283a54a48de71daea44ee9e818f273f9b))
+* rounds 1 and 2 of the triage: more reliable updates, less in the kernel ([#1720](https://github.com/mdopp/laib/issues/1720)) ([c4a6960](https://github.com/mdopp/laib/commit/c4a69605daacf2b4915dd1193927274517017564))
+
 ## [2.103.1](https://github.com/mdopp/laib/compare/v2.103.0...v2.103.1) (2026-12-27)
 
 
