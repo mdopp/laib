@@ -19,6 +19,7 @@ func TestOldFormatStillLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	//lint:ignore SA1019 the box's own kind of key
 	r, err := age.ParseX25519Recipient(rcpt)
 	if err != nil {
 		t.Fatal(err)
