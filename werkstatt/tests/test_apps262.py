@@ -75,7 +75,7 @@ class Scaffold(unittest.TestCase):
             self.assertNotRegex(page, r"<(script|link)[^>]+(src|href)=\"?(https?:)?//", "nothing from elsewhere: no CDN")
             self.assertNotRegex(page, r":\s*#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(", "the look is gestaltung's tokens, no colour of its own")
             self.assertIn("var(--bg)", page)
-            self.assertIn("laib#1340", page)
+            self.assertIn("gestaltung.css", page, "where the look comes from (#1340 dropped: it is copied)")
             self.assertIn('name="viewport"', page)
             self.assertIn("läuft …", page, "a touch answers at once")
             self.assertIn("sites/*/", (repo / ".github/workflows/apps.yml").read_text(), "CI lints the sites too")
