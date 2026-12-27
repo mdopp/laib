@@ -308,7 +308,6 @@ Jede Zeile `Network=host` und `SecurityLabelDisable=true` der Vorlagen, mit ihre
 | `paperless/paperless.container` | 1 | Label aus | the shared file-share tree: never relabelled (:z walks it on every start and fails on an entry core does not own, #230); labelling off for this container |
 | `scan/scan.container` | 2 | Host-Netz | finding a network scanner (eSCL/AirScan by mDNS, SANE's net backends) is multicast and broadcast in the LAN |
 | `scan/scan.container` | 2 | Label aus | the shared file-share tree: never relabelled (:z walks it on every start and fails on an entry core does not own, #230); labelling off for this container, as bote-notify's. It is also what lets a container_t process open the USB scanner (#417) |
-| `stimme/stimme-openwakeword.container` | 1 | Host-Netz | only so Home Assistant reaches it on 127.0.0.1:10400; a pod with a loopback port would do (#1166) |
 | `stimme/stimme-piper.container` | 1 | Host-Netz | Home Assistant reaches it on the host's loopback, the pods at host.containers.internal |
 | `stimme/stimme-wakes.container` | 1 | Host-Netz | between Home Assistant and Whisper on the host's loopback (10301 to 10300), and Frage's pod reaches its signal at host.containers.internal:10302 |
 | `stimme/stimme-whisper.container` | 1 | Host-Netz | Home Assistant and stimme-wakes reach it on 127.0.0.1:10300 |

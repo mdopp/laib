@@ -62,8 +62,6 @@ paperless/paperless.container:
 scan/scan.container:
   host network: "finding a network scanner (eSCL/AirScan by mDNS, SANE's net backends) is multicast and broadcast in the LAN"
   labelling off: "the shared file-share tree: never relabelled (:z walks it on every start and fails on an entry core does not own, #230); labelling off for this container, as bote-notify's. It is also what lets a container_t process open the USB scanner (#417)"
-stimme/stimme-openwakeword.container:
-  host network: "only so Home Assistant reaches it on 127.0.0.1:10400; a pod with a loopback port would do (#1166)"
 stimme/stimme-piper.container:
   host network: "Home Assistant reaches it on the host's loopback, the pods at host.containers.internal"
 stimme/stimme-wakes.container:
