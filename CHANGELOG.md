@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.105.0](https://github.com/mdopp/laib/compare/v2.104.1...v2.105.0) (2026-12-27)
+
+
+### Features
+
+* **music-assistant:** Homes' button opens the party and closes it, without a card ([#1733](https://github.com/mdopp/laib/issues/1733)) ([c4d21b1](https://github.com/mdopp/laib/commit/c4d21b1dd887fec2a1ab88beabbdc12390317025))
+
 ## [2.104.1](https://github.com/mdopp/laib/compare/v2.104.0...v2.104.1) (2026-12-27)
 
 
