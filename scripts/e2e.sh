@@ -727,11 +727,11 @@ pre=$(grep -n "podman run hook .*bote/pre-start" "$SYSTEMCTL_LOG" | tail -1 | cu
 [ -n "$pre" ] && [ -n "$start" ] && [ "$pre" -lt "$start" ] || fail "the Bote's pre-start ($pre) did not run before the pod started ($start)"
 kill "$(cat "$WORK/notify.pid")"; rm "$WORK/notify.pid"
 
-# the Operator's wish waits for the admin (#270): a proposal of class human; approving it files the ticket (no intake here: it stays in wishes/)
+# the Operator's wish waits for the admin (#270): a proposal of class human; approved it is on laib wish list (#1361: no ticket any more)
 grep -q "nach der Freigabe" <<<"$(LAIB_ACTOR=ops "$BIN" wish "Den Abfuhrkalender anbinden. Gesehen: 9 offene Fragen.")" || fail "an ops wish is not a proposal"
 WID=$("$BIN" inbox --json | python3 -c 'import sys,json; ps=[p for p in json.load(sys.stdin) if p["actor"]=="ops" and p["reason"].startswith("Wunsch:")]; assert ps and ps[0]["class"]=="human", ps; print(ps[0]["id"])') || fail "the wish is not in the inbox as class human"
 LAIB_ACTOR=human:e2e "$BIN" approve "$WID" >/dev/null || fail "approving the wish"
-j 'assert any(e["verb"]=="wish" and "bleibt in wishes/" in e.get("detail","") for e in es), "the approved wish is not journaled"'
+grep -q "Abfuhrkalender" <<<"$("$BIN" wish list 2>&1)" || fail "the approved wish is not on laib wish list"
 
 # the Operator applies only its own proposal, inside the envelope (#286): a bare apply by ops is refused
 rc=0; LAIB_ACTOR=ops "$BIN" apply whoami >/dev/null 2>&1 || rc=$?; [ "$rc" = 3 ] || fail "ops applied without a proposal (rc $rc)"

@@ -12,7 +12,7 @@ ARG CLAUDE_VERSION=2.1.353
 RUN apt-get update && apt-get install -y --no-install-recommends \
       git openssh-server tmux curl ca-certificates python3 jq less procps \
       build-essential python3-venv python3-pip vim-tiny nano ripgrep dnsutils openssl xz-utils \
-    && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg \
+    && curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg \
     && echo "deb [arch=amd64 signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list \
     && apt-get update && apt-get install -y --no-install-recommends gh \
     && rm -rf /var/lib/apt/lists/* \
@@ -37,12 +37,12 @@ RUN printf 'export NPM_CONFIG_CACHE="$HOME/.cache/npm" GOMODCACHE="$HOME/.cache/
     && mkdir -p /opt/werkstatt /etc/ssh/keys && cp -a /home/dev /opt/werkstatt/home-seed
 # podlet turns an upstream compose file into Quadlet units (docs/DESIGN.md "When there is no template")
 ARG PODLET_VERSION=v0.3.0
-RUN curl -fsSL "https://github.com/containers/podlet/releases/download/${PODLET_VERSION}/podlet-x86_64-unknown-linux-gnu.tar.xz" \
+RUN curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 "https://github.com/containers/podlet/releases/download/${PODLET_VERSION}/podlet-x86_64-unknown-linux-gnu.tar.xz" \
       | tar -xJ --strip-components=1 -C /usr/local/bin --wildcards '*/podlet' && podlet --version
 # Go for the apps (guide/apps.md); linked into /usr/local/bin, which a login shell keeps on PATH
 ARG GO_VERSION=1.27.2
 ARG GO_SHA256=ecbadb99091a3f46e31f5f934b068b1864eafa7995211b39eaddf76996045fe5
-RUN curl -fsSL -o /tmp/go.tgz "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" \
+RUN curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 -o /tmp/go.tgz "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" \
     && echo "${GO_SHA256}  /tmp/go.tgz" | sha256sum -c - && tar -xzf /tmp/go.tgz -C /usr/local && rm /tmp/go.tgz \
     && ln -s /usr/local/go/bin/go /usr/local/go/bin/gofmt /usr/local/bin/ && go version
 # a headless browser that starts (#1334): Playwright's Chromium headless shell
@@ -58,7 +58,7 @@ ARG MERMAID_SHA256=451500a73f3f24f6c973ba489dd12cdefa393511d14c3425037b5ba022a34
 RUN cd /opt/werkstatt/browser && export NPM_CONFIG_CACHE=/tmp/npm-cache \
     && npm ci --no-audit --no-fund \
     && PLAYWRIGHT_BROWSERS_PATH=/opt/werkstatt/browser/ms-playwright node_modules/.bin/playwright install --with-deps --only-shell chromium \
-    && curl -fsSL -o /tmp/mermaid.tgz "https://registry.npmjs.org/mermaid/-/mermaid-${MERMAID_VERSION}.tgz" \
+    && curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 -o /tmp/mermaid.tgz "https://registry.npmjs.org/mermaid/-/mermaid-${MERMAID_VERSION}.tgz" \
     && echo "${MERMAID_SHA256}  /tmp/mermaid.tgz" | sha256sum -c - \
     && tar -xzf /tmp/mermaid.tgz -C /tmp package/dist/mermaid.min.js && mv /tmp/package/dist/mermaid.min.js . \
     && rm -rf /tmp/mermaid.tgz /tmp/package /tmp/npm-cache /var/lib/apt/lists/* \
@@ -89,7 +89,7 @@ ARG UV_SHA256=f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9
 ARG HERMES_VERSION=v0.22.2
 ARG HERMES_COMMIT=d923a5eb487a17c0a68801bba9ef0f56c81040a8
 ARG HERMES_PYTHON=3.14.10
-RUN curl -fsSL -o /tmp/uv.tgz "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz" \
+RUN curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 -o /tmp/uv.tgz "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz" \
     && echo "${UV_SHA256}  /tmp/uv.tgz" | sha256sum -c - && tar -xzf /tmp/uv.tgz -C /usr/local/bin --strip-components=1 && rm /tmp/uv.tgz \
     && git clone -q --depth 1 --branch "${HERMES_VERSION}" https://github.com/NousResearch/hermes-agent /opt/hermes/src \
     && test "$(git -C /opt/hermes/src rev-parse HEAD)" = "${HERMES_COMMIT}" \
