@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mdopp/gestaltung"
 	"github.com/mdopp/laib/internal/journal"
 )
 
@@ -29,7 +30,7 @@ func TestTheBoxPagesWorkOnThePhone(t *testing.T) {
 		}
 	}
 	for _, w := range []string{"position:fixed", "bottom:0", "@media (min-width:900px)", "flex-direction:column", "@media (max-width:600px){.card .note{flex-basis:100%}}", "[hidden]{display:none!important}"} {
-		if !strings.Contains(css, w) {
+		if !strings.Contains(gestaltung.CSS+css, w) {
 			t.Errorf("laib.css lacks %q", w)
 		}
 	}

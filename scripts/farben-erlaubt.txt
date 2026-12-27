@@ -1,0 +1,2 @@
+# Colours that are content, not a page's look (scripts/farben.py).
+scripts/c4/c4doc.go #1c1f1d #1f4d38 #2f6f4f #3d6b57 #5d6a63 #8a918c #cfe3d6 #e2efe7 #fff # the layers in the Mermaid drawings of docs/C4.md, drawn by GitHub, which knows no token

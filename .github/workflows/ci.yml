@@ -17,6 +17,7 @@ jobs:
         with:
           go-version-file: go.mod
       - run: scripts/ratchet.py
+      - run: scripts/farben.py # no colour outside the shared look (#1261)
       - name: the gates' files are the scaffold's, the copies every repo carries (laib#1170)
         run: bash scripts/copies.sh
   # The parts of `test`, side by side: one after the other they took 28 minutes, each alone a third or less.
