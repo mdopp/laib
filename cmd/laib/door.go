@@ -22,7 +22,6 @@ import (
 	"github.com/mdopp/laib/internal/proposal"
 	"github.com/mdopp/laib/internal/render"
 	"github.com/mdopp/laib/internal/secrets"
-	"github.com/mdopp/laib/internal/state"
 )
 
 // served is a verb that a program beside laib serves (ADR 0026, #598). By
@@ -39,18 +38,17 @@ func served(prog, verb, tier string) func(context.Context, *cliEnv, []string) in
 // doorCall is what the door hands laib-haushalt (haushalt.Call; the two
 // meet over HTTP, never by import): the program reads no state of laib's.
 type doorCall struct {
-	Argv    []string    `json:"argv"`
-	JSON    bool        `json:"json"`
-	Actor   string      `json:"actor"`
-	Ceiling string      `json:"ceiling"`
-	LanIP   string      `json:"lanIp"`
-	TZ      string      `json:"tz,omitempty"`      // box.yml timezone, for a person's invite (#1234)
-	Auftrag string      `json:"auftrag,omitempty"` // the kernel part's way back, as the caller (mcp.Auftrag, #1234)
-	Stdin   string      `json:"stdin,omitempty"`   // laib calendar subscribe's address, its one line (#495)
-	Scan    *doorScan   `json:"scan,omitempty"`
-	Zuhause any         `json:"zuhause,omitempty"` // box.yml zuhause, for laib zuhause only (#677)
-	Intake  *doorIntake `json:"intake,omitempty"`  // box.yml intake, for laib wish only (#797)
-	PR      *doorPR     `json:"pr,omitempty"`      // the kernel's own, after the owner's decision on a new page's card (#1332)
+	Argv    []string  `json:"argv"`
+	JSON    bool      `json:"json"`
+	Actor   string    `json:"actor"`
+	Ceiling string    `json:"ceiling"`
+	LanIP   string    `json:"lanIp"`
+	TZ      string    `json:"tz,omitempty"`      // box.yml timezone, for a person's invite (#1234)
+	Auftrag string    `json:"auftrag,omitempty"` // the kernel part's way back, as the caller (mcp.Auftrag, #1234)
+	Stdin   string    `json:"stdin,omitempty"`   // laib calendar subscribe's address, its one line (#495)
+	Scan    *doorScan `json:"scan,omitempty"`
+	Zuhause any       `json:"zuhause,omitempty"` // box.yml zuhause, for laib zuhause only (#677)
+	PR      *doorPR   `json:"pr,omitempty"`      // the kernel's own, after the owner's decision on a new page's card (#1332)
 }
 
 // doorPR is a new page's pull request (haushalt.PR): merged at the card's
@@ -72,16 +70,6 @@ func pullRequest(ctx context.Context, env *cliEnv, repo, num, head, title string
 		err = errors.New(strings.TrimSpace(strings.TrimPrefix(reply.Err, "laib:")))
 	}
 	return err
-}
-
-// doorIntake is box.yml intake for laib wish (haushalt.Intake). Title, Body
-// and Label set are the kernel's own ticket (fileIssue), never the caller's.
-type doorIntake struct {
-	Repo   string `json:"repo"`
-	Label  string `json:"label"`
-	Domain string `json:"domain"`
-	Title  string `json:"title,omitempty"`
-	Body   string `json:"body,omitempty"`
 }
 
 // doorScan is the service that provides scan: its status file as it wrote
@@ -118,8 +106,6 @@ func door(ctx context.Context, env *cliEnv, prog, tier string, argv []string) in
 		if len(argv) > 1 && argv[1] == "subscribe" {
 			call.Stdin, _ = bufio.NewReader(env.Stdin()).ReadString('\n')
 		}
-	case "wish":
-		call.Intake = &doorIntake{Repo: st.Box.Intake.Repo, Label: inbox.WishLabel(st), Domain: st.Box.Domain}
 	}
 	if name, status, orders := render.ScanFolder(st); name != "" {
 		call.Scan = &doorScan{Name: name, Orders: orders}
@@ -179,25 +165,9 @@ func doorPost(ctx context.Context, env *cliEnv, prog string, call any) (doorRepl
 	return reply, nil
 }
 
-// fileIssue is inbox.Issue (#797): the kernel's own ticket — an escalation,
-// a wish the admin approved — filed by laib-haushalt with its token, as the
-// caller. The caller journals it.
-func fileIssue(ctx context.Context, env *cliEnv, st *state.State, title, body, label string) (string, bool, error) {
-	if st.Box.Intake.Repo == "" {
-		return "", false, nil
-	}
-	in := &doorIntake{Repo: st.Box.Intake.Repo, Label: label, Domain: st.Box.Domain, Title: title, Body: body}
-	reply, err := doorPost(ctx, env, "haushalt", doorCall{Argv: []string{"wish"}, JSON: true, Actor: env.Actor, Ceiling: "propose", Intake: in})
-	var out struct{ Issue string }
-	if err == nil && (reply.Code != cli.ExitOK || json.Unmarshal([]byte(reply.Out), &out) != nil) {
-		err = fmt.Errorf("laib-haushalt: %s", strings.TrimSpace(strings.TrimPrefix(reply.Err, "laib:")))
-	}
-	return out.Issue, true, err
-}
-
-// cmdWish is laib wish (#56): laib-haushalt files it behind the door
-// (#797). The Operator's wish waits for the admin as a proposal (ADR 0023
-// §6), whose approval files it through the same door (fileIssue).
+// cmdWish is laib wish (#56): laib-haushalt lays it behind the door
+// (#797) with the admins as a Box-Aufgabe. The Operator's wish waits for the
+// admin as a proposal (ADR 0023 §6) and stays in the state repo.
 func cmdWish(ctx context.Context, env *cliEnv, args []string) int {
 	words, von := args, ""
 	if len(words) > 1 && words[0] == "--von" { // the asker, never the title's first words (#896)

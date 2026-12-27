@@ -102,7 +102,7 @@ func TestAnOldBoxGetsTheNewDefaultVerbsAsOneProposal(t *testing.T) {
 	}
 }
 
-// #1365: a box from before has bote, pi and resident without a verb list —
+// #1365: a box from before has bote and resident without a verb list —
 // every read and propose verb. The default sync gives each the defaults'
 // list as one proposal a human decides, said as „nur noch“; approved, the
 // hand reaches only that.
@@ -112,7 +112,7 @@ func TestAnOldBoxsUnlistedHandsAreNarrowedByOneProposal(t *testing.T) {
 	ctx := context.Background()
 	pol := filepath.Join(env.Paths.State, "policy.yml")
 	old := state.DefaultPolicy
-	for _, hand := range []string{"resident", "pi", "bote"} {
+	for _, hand := range []string{"resident", "bote"} {
 		i := strings.Index(old, "\n  "+hand+": {")
 		j := i + 1 + strings.Index(old[i+1:], "\n")
 		ceiling := "propose"
@@ -137,20 +137,20 @@ func TestAnOldBoxsUnlistedHandsAreNarrowedByOneProposal(t *testing.T) {
 	if err != nil || p == nil || p.Class != "human" {
 		t.Fatalf("%v %+v", err, p)
 	}
-	for _, want := range []string{"bote nur noch (status, diag, inbox, journal, note, escalate, propose, wish, aufgabe, person_signal, scan)", "pi nur noch (status,", "resident nur noch (status)"} {
+	for _, want := range []string{"bote nur noch (status, diag, inbox, journal, note, escalate, propose, wish, aufgabe, person_signal, scan)", "resident nur noch (status)"} {
 		if !strings.Contains(p.Reason, want) {
 			t.Errorf("the reason %q does not say %q", p.Reason, want)
 		}
 	}
-	if diff := proposal.Diff(ctx, env.Paths.State, p); strings.Count(diff, "\n+  ") != 3 || strings.Count(diff, "\n-  ") != 3 {
-		t.Fatalf("not exactly the three hands' lines:\n%s", diff)
+	if diff := proposal.Diff(ctx, env.Paths.State, p); strings.Count(diff, "\n+  ") != 2 || strings.Count(diff, "\n-  ") != 2 {
+		t.Fatalf("not exactly the two hands' lines:\n%s", diff)
 	}
 	human := &cliEnv{Actor: "human:test", Paths: env.Paths, Out: io.Discard, ErrOut: io.Discard}
 	if code := inbox.Approve(ctx, human, []string{strconv.Itoa(p.ID)}); code != cli.ExitOK {
 		t.Fatalf("approve: exit %d", code)
 	}
 	st, _ = cli.LoadState(env)
-	for hand, pin := range map[string][]string{"bote": pinnedHands["bote"].Verbs, "pi": pinnedHands["pi"].Verbs, "resident": {"status"}} {
+	for hand, pin := range map[string][]string{"bote": pinnedHands["bote"].Verbs, "resident": {"status"}} {
 		if got := st.Policy.Hands[hand].Verbs; !slices.Equal(got, pin) {
 			t.Errorf("%s after the approval: %v, want %v", hand, got, pin)
 		}

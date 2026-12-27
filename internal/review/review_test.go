@@ -99,7 +99,7 @@ func TestReviewNamesWhatOnlyAHumanMayAllow(t *testing.T) {
 			write(t, d, "skills/gartenblick/skill.yml", "description: x\n", 0o644)
 		}, "gibt dem Operator eine Fähigkeit"},
 		{"policy.yml", func(t *testing.T, d string) {
-			edit(t, d, "policy.yml", "pi: {ceiling: propose}", "pi: {ceiling: apply}")
+			edit(t, d, "policy.yml", "bote: {ceiling: propose}", "bote: {ceiling: apply}")
 		}, "Freigaberegeln"},
 		{"a public route", func(t *testing.T, d string) {
 			edit(t, d, "services/whoami/laib.yml", "exposure: internal", "exposure: public")
@@ -306,8 +306,8 @@ func TestReviewStatesWhereANewServiceIsReachable(t *testing.T) {
 // it keeps, and a service's values.
 func TestReviewRecordsWhatChangesBeforeAndAfter(t *testing.T) {
 	base, changed := copyTree(t, golden), copyTree(t, golden)
-	edit(t, base, "policy.yml", "  pi: {ceiling: propose}\n", "  pi: {ceiling: propose}\n  homes: {ceiling: apply, verbs: [status, restart]}\n")
-	edit(t, changed, "policy.yml", "  pi: {ceiling: propose}\n", "  pi: {ceiling: propose}\n  homes: {ceiling: apply, verbs: [status, zuhause], paths: [people.*.signal]}\n")
+	edit(t, base, "policy.yml", "  bote: {ceiling: propose}\n", "  bote: {ceiling: propose}\n  homes: {ceiling: apply, verbs: [status, restart]}\n")
+	edit(t, changed, "policy.yml", "  bote: {ceiling: propose}\n", "  bote: {ceiling: propose}\n  homes: {ceiling: apply, verbs: [status, zuhause], paths: [people.*.signal]}\n")
 	edit(t, changed, "services/whoami/values.yml", "IMAGE: docker.io/traefik/whoami:v1.10", "IMAGE: docker.io/traefik/whoami:v1.11")
 	r := Dirs(base, changed)
 	var got []string

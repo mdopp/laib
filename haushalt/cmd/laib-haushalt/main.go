@@ -2,9 +2,8 @@
 // door (ADR 0026, #598) in its own container (ADR 0027): HTTP on
 // HAUSHALT_LISTEN (127.0.0.1:5902), each call with the door's key
 // (HAUSHALT_KEY); a proposal goes back to laib at LAIB_MCP_URL with
-// LAIB_TOKEN, the haushalt hand's; laib wish files its issue with
-// GITHUB_INTAKE_TOKEN, rendered only with box.yml intake (#797), at
-// GITHUB_API_URL (default api.github.com). Messages, HA's automations and a
+// LAIB_TOKEN, the haushalt hand's; a new page's pull request with PR_BOT_TOKEN (#1332)
+// at GITHUB_API_URL (default api.github.com). Messages, HA's automations and a
 // phone's measurement are not Laib's (laib#1360, #1358, #1359): Homes, the
 // Werkstatt and the Bote reach those services themselves.
 package main
@@ -32,7 +31,7 @@ func main() {
 	laib := haushalt.MCP{URL: os.Getenv("LAIB_MCP_URL"), Token: os.Getenv("LAIB_TOKEN")}
 	log.Printf("laib-haushalt: %s, laib at %s", addr, laib.URL)
 	srv := &http.Server{Addr: addr, Handler: haushalt.Handler(key, laib,
-		haushalt.GitHub{API: os.Getenv("GITHUB_API_URL"), Token: os.Getenv("GITHUB_INTAKE_TOKEN"), Bot: os.Getenv("PR_BOT_TOKEN")}), ReadHeaderTimeout: 5 * time.Second}
+		haushalt.GitHub{API: os.Getenv("GITHUB_API_URL"), Bot: os.Getenv("PR_BOT_TOKEN")}), ReadHeaderTimeout: 5 * time.Second}
 	// a planned stop is no failure (#956): stop accepting, give what runs 5 s, exit 0
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

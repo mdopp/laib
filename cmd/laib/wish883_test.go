@@ -12,19 +12,15 @@ import (
 
 // #883 (owner, 2026-10-28): the Bote's laib wish, served by laib-haushalt
 // behind the door, becomes a Box-Aufgabe for the admins with the person
-// who asked — never an issue in box.yml intake.repo. laib-haushalt adds it
+// who asked. laib-haushalt adds it
 // over MCP with its own hand; the kernel writes aufgaben.yml and journals.
 // Ablauf L-21
 func TestABotesWishLandsOnTheAdminsBoxAufgaben(t *testing.T) {
 	c := newCbox(t)
-	g := newFakeGitHub(t)
-	c.intake(t, "mdopp/x", g)
+	withHaushalt(t, c.env)
 	c.env.Actor = "bote"
 	if rc := c.wish(t, "--von", "lena", "Ich hätte gern einen Dienst, der Rezepte sammelt"); rc != cli.ExitOK {
 		t.Fatalf("rc %d", rc)
-	}
-	if len(g.calls) != 0 {
-		t.Fatalf("the Bote's wish became an issue: %v", g.calls)
 	}
 	list, err := aufgaben.Load(c.env.Paths.State)
 	if err != nil || len(list) != 1 {

@@ -207,7 +207,7 @@ hour the tick runs as well instead of being replaced, and the trigger line
 at most three improvements a week, each with what it saw (numbers), the
 suggestion and which of maintenance or the family's comfort gets better.
 A wish from the ops hand is a proposal, not an issue: it waits in the
-inbox as class `human`, and approving it files the intake issue (#56). The
+inbox as class `human`, and approving it puts it on `laib wish list` (until #1361 it became a GitHub issue). The
 cap of three and the rule that a suggestion names a topic and a count but
 never quotes an unanswered sentence (they are kept 30 days, without names,
 for admins only, and an intake repo may be public) are code, not prompt.

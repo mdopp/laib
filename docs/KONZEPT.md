@@ -48,7 +48,6 @@ on in Homes), the speaker-identity gatekeeper, pi and its web page (ADR 0038 §3
 | resident | family through Homes | read | see status cards | change the box |
 | bote | the Bote | read + propose | read box state and journal; propose; everything in the house via HA; Frage; escalate, which lands with the owner as a Box-Aufgabe (#863) | approve; file a ticket in a repo |
 | ops | the Operator | apply | all of class 1 and 2 (ADR 0013) inside the envelope | remove, reboot, public routes, secrets, tokens |
-| pi | nobody: the Werkstatt's local coder is retired (ADR 0038 §3), the kernel's hand follows | propose | propose template updates and values | apply |
 | claude | Claude in the Werkstatt | apply, TTL | everything ops may, plus writing templates and migrations | class 3 |
 | human | you, in the Inbox or on the host shell | destroy | everything | — |
 

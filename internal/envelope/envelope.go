@@ -108,8 +108,8 @@ func envelope(ctx context.Context, env *cli.Env, st *state.State, svc *state.Ser
 	if skipped > 0 {
 		fmt.Fprintf(env.Errw(), "laib: %d unlesbare Journalzeilen übersprungen\n", skipped)
 	}
-	used, snapped := spent(recent, svc.Name, env.Actor)
-	budget := policy.Budget(st.Policy)
+	used, snapped := spent(recent, svc.Name, env.Actor, verb == "write")
+	budget := policy.Budget(st.Policy) * map[bool]int{true: 10, false: 1}[verb == "write"]
 	if used >= budget {
 		cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: verb, Service: svc.Name, Result: "red", Detail: fmt.Sprintf("%s%d/h). Ein Mensch muss ran: %s", refused, budget, detail)})
 		fmt.Fprintf(env.Errw(), "laib: Budget für %s erschöpft (%d Eingriffe in der letzten Stunde). laib escalate %s \"…\" ist der Weg weiter.\n", svc.Name, budget, svc.Name)
@@ -457,9 +457,8 @@ func Escalate(ctx context.Context, env *cli.Env, args []string) int {
 	if err := os.WriteFile(p, []byte(b.String()), 0o644); err != nil {
 		return env.Fail(err)
 	}
-	// with an intake the bundle becomes a ticket something reads (#56); the
-	// Bote's goes to the owner as a Box-Aufgabe, never to a repo (#863)
-	detail, out := p, map[string]any{"file": p, "issue": ""}
+	// the Bote's goes to the owner as a Box-Aufgabe (#863)
+	detail, out := p, map[string]any{"file": p}
 	if proposal.Hand(env.Actor) == "bote" {
 		var a aufgaben.Aufgabe
 		err := aufgaben.Update(ctx, env.Paths.State, env.Actor, func(list []aufgaben.Aufgabe) ([]aufgaben.Aufgabe, string, error) {
@@ -470,10 +469,6 @@ func Escalate(ctx context.Context, env *cli.Env, args []string) int {
 		if detail, out["aufgabe"] = fmt.Sprintf("Box-Aufgabe #%d (%s)", a.ID, p), a.ID; err != nil {
 			detail, out["aufgabe"] = p+" (Box-Aufgabe rot: "+err.Error()+")", nil
 		}
-	} else if url, ok, err := inbox.Issue(ctx, env, st, "Eskalation "+svc.Name+": "+cli.Tail(strings.Join(args[1:], " "), 80), b.String(), "needs-claude"); err != nil {
-		detail = p + " (Intake rot: " + err.Error() + ")"
-	} else if ok {
-		detail, out["issue"] = url+" ("+p+")", url
 	}
 	cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "escalate", Service: svc.Name, Result: "red", Reason: strings.Join(args[1:], " "), Detail: detail})
 	if env.JSON {
@@ -657,18 +652,20 @@ const refused, waits = "Budget erschöpft (", "wartet: "
 // a pre-repair snapshot was taken in it. An action the budget refused did
 // nothing and does not count (2026-10-29: refusals extended a lockout by
 // an hour each); a human's apply never counts, the Operator's own do (#286).
-func spent(recent []journal.Entry, service, actor string) (used int, snapped bool) {
+// Data writes have their own budget, ten times as large: twenty pictures
+// written into Homes kept it from its restart for an hour (#1641).
+func spent(recent []journal.Entry, service, actor string, write bool) (used int, snapped bool) {
 	for _, e := range recent {
 		if e.Service != service {
 			continue
 		}
 		switch e.Verb {
 		case "exec", "write", "restart", "start", "stop":
-			if !(e.Result == "red" && strings.HasPrefix(e.Detail, refused)) && !strings.HasPrefix(e.Detail, waits) {
+			if (e.Verb == "write") == write && !(e.Result == "red" && strings.HasPrefix(e.Detail, refused)) && !strings.HasPrefix(e.Detail, waits) {
 				used++
 			}
 		case "apply":
-			if e.Actor == actor {
+			if e.Actor == actor && !write {
 				used++
 			}
 		case "snapshot":

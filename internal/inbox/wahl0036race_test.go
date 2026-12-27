@@ -22,7 +22,7 @@ func TestACardThatLostItsNumberToAnotherProposalIsNotLeftOpen(t *testing.T) {
 	sysd.Run = func(ctx context.Context, name string, args ...string) (string, error) {
 		if armed && name == "git" && slices.Contains(args, "status") {
 			armed = false
-			proposal.Save(cli.InboxDir(env), &proposal.Proposal{ID: 3, Actor: "pi", Reason: "dazwischen", Status: "rejected"})
+			proposal.Save(cli.InboxDir(env), &proposal.Proposal{ID: 3, Actor: "arbeiter", Reason: "dazwischen", Status: "rejected"})
 		}
 		return real(ctx, name, args...)
 	}

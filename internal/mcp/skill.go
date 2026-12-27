@@ -5,8 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -15,7 +13,6 @@ import (
 	"github.com/mdopp/laib/internal/journal"
 	"github.com/mdopp/laib/internal/policy"
 	"github.com/mdopp/laib/internal/proposal"
-	"github.com/mdopp/laib/internal/secrets"
 	"github.com/mdopp/laib/internal/skill"
 	"github.com/mdopp/laib/internal/state"
 	"github.com/mdopp/laib/skills"
@@ -149,7 +146,8 @@ var Runs = func() map[string]skill.Run { return nil }
 
 // listed is laib skill list for Homes' Skills area (ADR 0039 §6): the
 // Pflichten with their time in words and their last and next run, then the
-// Werkstatt's guide skills Laib ships and its knowledge, read only. The
+// Werkstatt's guide skills Laib ships, read only (its knowledge Homes reads
+// from the card „Wissen“ itself, #1462). The
 // Operator (ops) reads the list every minute and needs none of that: it
 // gets the Pflichten alone and /ready is not asked for its own runs.
 func listed(env *cli.Env, st *state.State, sks []skill.Skill) []skill.Skill {
@@ -158,39 +156,5 @@ func listed(env *cli.Env, st *state.State, sks []skill.Skill) []skill.Skill {
 	}
 	tick, _ := time.ParseDuration(st.Box.Operator.Tick)
 	skill.Times(sks, time.Now(), cmp.Or(tick, 10*time.Minute), cmp.Or(st.Box.Operator.ReportAt, "07:00"), Runs())
-	sks = append(sks, skill.Guide(guide.Skills)...)
-	if text := wissen(env, st); text != "" {
-		sks = append(sks, skill.Wissen(text))
-	}
-	return sks
-}
-
-// wissen is the Werkstatt's knowledge (laib#1347), WISSEN.md in its
-// declared data path …/werkstatt/wissen, read inside that folder as laib
-// read reads (os.Root), at most 1 MiB, the box's secrets scrubbed; "" when
-// the box has no Werkstatt or no knowledge yet.
-func wissen(env *cli.Env, st *state.State) string {
-	svc := st.Services["werkstatt"]
-	if svc == nil {
-		return ""
-	}
-	for _, p := range state.DataPaths(st, svc) {
-		if filepath.Base(p) != "wissen" {
-			continue
-		}
-		root, err := os.OpenRoot(p)
-		if err != nil {
-			return ""
-		}
-		defer root.Close()
-		f, err := root.Open("WISSEN.md")
-		if err != nil {
-			return ""
-		}
-		defer f.Close()
-		b, _ := io.ReadAll(io.LimitReader(f, 1<<20))
-		sec, _ := secrets.Load(env.Paths.Secrets, env.Paths.Key)
-		return journal.Scrub(string(b), sec)
-	}
-	return ""
+	return append(sks, skill.Guide(guide.Skills)...)
 }

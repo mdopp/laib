@@ -60,7 +60,7 @@ func TestTwoGrantsOnOneHandBothApplyInEitherOrder(t *testing.T) {
 	// a verb that is there by now: the intent is done, by someone else
 	env, _ := testBox(t)
 	ctx := context.Background()
-	for i, who := range []string{"claude", "pi", "bote"} {
+	for i, who := range []string{"claude", "arbeiter", "bote"} {
 		verb := []string{"logs", "diag", "logs"}[i]
 		if code := inbox.Propose(ctx, &cliEnv{Paths: env.Paths, Actor: who}, []string{"--grant", "homes", verb, "Homes braucht " + verb}); code != cli.ExitOK {
 			t.Fatalf("%s: exit %d", who, code)
@@ -76,7 +76,7 @@ func TestTwoGrantsOnOneHandBothApplyInEitherOrder(t *testing.T) {
 	}
 
 	// the same line twice merges cleanly and changes nothing: no approval of nothing
-	for _, who := range []string{"claude", "pi"} {
+	for _, who := range []string{"claude", "arbeiter"} {
 		inbox.Propose(ctx, &cliEnv{Paths: env.Paths, Actor: who}, []string{"--grant", "homes", "updates", "Homes sieht Updates"})
 	}
 	inbox.Decide(ctx, env, []string{"4"}, true)

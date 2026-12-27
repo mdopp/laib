@@ -36,7 +36,7 @@ building a kernel under 15k lines beside it. One user, one migration
    in `policy.yml` says which classes laib may approve itself, with rollback
    on a red verify. See "Repair" below.
 4. **Hands, not users** (ADR 0006, ADR 0013). Every agent and program
-   acts as a hand: `resident`, `ops`, `pi`, `claude`, `bote`, `homes` and the
+   acts as a hand: `resident`, `ops`, `claude`, `bote`, `homes` and the
    program hands in `policy.yml`. Each has a token and a tier ceiling there.
    The `ops` hand is the operator: it observes without limit and corrects
    inside an automatic envelope. Only the irreversible is a request to a
@@ -346,10 +346,10 @@ journal and, if it convinces, a template PR. It never installs anything.
 
 The user's path does not change; the first hop does. The Bote finds no
 template in `laib template list` (built-ins plus every registry) and says
-so: "Dafür gibt es noch kein Template, ich lege ein Ticket für die
-Werkstatt an." That is `laib wish` (#56): a ticket in `box.yml intake.repo`
-with the `wunsch` label. The ticket carries the upstream link and the wish in the
-user's words. In the Werkstatt:
+so, and that the wish goes to the admin. That is `laib wish` (#56): a
+Box-Aufgabe for the admins with the wish in the user's words (#1361). The
+owner decides whether it becomes an order on the Auftragsbrett. In the
+Werkstatt:
 
 1. The router picks the lane: the Auftragsbrett's `qwen` for an upstream compose file that maps
    one-to-one onto Quadlet (`podlet` turns compose into `.container`

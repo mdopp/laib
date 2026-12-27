@@ -77,7 +77,7 @@ var VerbTier map[string]string
 // handWords: the hands by the names the family knows, and what they are.
 var handWords = map[string][2]string{
 	"homes": {"Homes", "die Familienseiten"}, "bote": {"der Bote", "Signal"}, "ops": {"der Operator", ""},
-	"claude": {"Claude in der Werkstatt", ""}, "pi": {"pi", ""}, "laib": {"Laib", ""},
+	"claude": {"Claude in der Werkstatt", ""}, "laib": {"Laib", ""},
 	"notify": {"die Benachrichtigung", "über den Boten oder per Mail"}, "approver": {"die alte Freigabe über Signal", "bis #778"},
 	"werkstatt": {"die Werkstatt", ""}, "resident": {"die Bewohner", ""}, "human": {"ein Mensch", ""},
 	"haushalt": {"die Haushaltsbefehle", "Scan und Geräte im Heimnetz"}, "lease": {"die Grafikkarten-Lease", "hält Dienste an, solange ein großes Modell die Karte braucht"},
@@ -462,7 +462,7 @@ func Card(p *Proposal, domain string, box ...string) Decision {
 
 	if p.wish() { // the text in full on the card, and what the approval does (#896)
 		technical = append(technical, d.Impact...)
-		d.Impact = []string{"Nach der Freigabe wird daraus ein Ticket; an der Box ändert sich nichts."}
+		d.Impact = []string{"Nach der Freigabe steht er in der Liste der Wünsche; an der Box ändert sich nichts."}
 		d.Why = upper(actorName(p.Actor)) + " wünscht sich: „" + cmp.Or(p.Wish, strings.TrimPrefix(p.Reason, "Wunsch: ")) + "“"
 	}
 

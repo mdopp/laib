@@ -269,6 +269,8 @@ this repo, no call to the Werkstatt); the Werkstatt's knowledge is read as
 service's file for a client, which the owner weighs against Homes asking
 the Werkstatt itself (`does-this-belong-in-laib`). The hand `homes` gets
 `skill` in the default policy (the box's has it already).
+**Amendment 2026-12-27 (#1462, the owner's yes):** Laib no longer passes the
+knowledge on; Homes reads it from the standing card „Wissen“, whose text it is.
 
 ### 7. The box's own skills, independent of any Laib release
 

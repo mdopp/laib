@@ -39,7 +39,7 @@ func TestHomesSwitchIsAProposalThatWaits(t *testing.T) {
 	if st := mustState(t, c.env); st.Policy.Autonomy["values"] != "auto" {
 		t.Fatalf("the test box's dial: %v", st.Policy.Autonomy)
 	}
-	c.intake(t, "", newFakeGitHub(t))
+	withHaushalt(t, c.env)
 	c.env.Actor = "homes"
 	var out bytes.Buffer
 	c.env.Out = &out

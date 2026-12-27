@@ -12,20 +12,13 @@ import (
 
 // #863 (owner, 2026-10-28): a family member's escalation goes to the owner
 // as a Box-Aufgabe, never into a public repo. The Bote's hand is the one the
-// family writes through, so an escalation by the hand bote files no ticket
-// in box.yml intake.repo, whatever it is, and lands on the box's to-do list
-// with the bundle beside it; the Operator's escalation still files its
-// ticket (TestEscalateFilesAnIssueWhenIntakeIsConfigured).
+// family writes through, so its escalation lands on the box's to-do list
+// with the bundle beside it; no hand's goes to GitHub (#1361).
 func TestTheBotesEscalationIsABoxAufgabeNeverATicket(t *testing.T) {
 	c := newCbox(t)
-	g := newFakeGitHub(t)
-	c.intake(t, "mdopp/laib", g)
 	c.env.Actor = "bote"
 	if rc := envelope.Escalate(context.Background(), c.env, []string{"caddy", "Mama fragt, warum die Fotos nicht laden"}); rc != cli.ExitOK {
 		t.Fatalf("rc %d", rc)
-	}
-	if len(g.calls) != 0 {
-		t.Fatalf("a family member's question went to the intake repo: %v", g.calls)
 	}
 	list, err := aufgaben.Load(c.env.Paths.State)
 	if err != nil || len(list) != 1 {

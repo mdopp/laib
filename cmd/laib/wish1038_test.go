@@ -23,7 +23,7 @@ import (
 // itself ticks it off, umgesetzt.
 func TestHomesWishForAModuleAndItsStandThroughTheDoor(t *testing.T) {
 	c := newCbox(t)
-	c.intake(t, "", newFakeGitHub(t))
+	withHaushalt(t, c.env)
 	c.env.Actor = "homes"
 	if rc := c.wish(t, "--modul", "standort", "--von", "lena", "Standortverlauf"); rc != cli.ExitOK {
 		t.Fatalf("rc %d", rc)

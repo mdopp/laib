@@ -22,7 +22,7 @@ import (
 func TestDecisionsAnswerAtOnceAndOutliveTheRequest(t *testing.T) {
 	ctx := context.Background()
 	env, _ := testBox(t)
-	p, err := proposal.CreateFromEdit(ctx, env.Paths.State, cli.InboxDir(env), "pi", "neueres whoami",
+	p, err := proposal.CreateFromEdit(ctx, env.Paths.State, cli.InboxDir(env), "arbeiter", "neueres whoami",
 		proposal.Edit{Set: map[string]string{"services/whoami/values.yml:IMAGE": "docker.io/traefik/whoami:v1.11"}}, nil)
 	if err != nil {
 		t.Fatal(err)

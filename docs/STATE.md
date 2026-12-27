@@ -19,7 +19,7 @@ services/
 skills/<name>/skill.yml  an Operator skill added or replaced on this box (ADR 0023, #839)
 skills/<name>/SKILL.md   or a Pflicht in the Agent Skills form, its time in metadata.trigger (ADR 0039)
 routinen/<name>/SKILL.md a Werkstatt routine: at its time one card on the Auftragsbrett (ADR 0039 §5)
-wishes/<time>.md      an Operator's wish, added by its proposal; approving it files the intake issue (#270)
+wishes/<time>.md      an Operator's wish, added by its proposal once approved (#270),
                       and its status under a `---` trailer (status: offen|erledigt|verworfen, grund, am, von),
                       kept by `laib wish status`, one commit each; no trailer is offen (#978)
 lessons/<name>.md     a lesson from a solved incident, proposed by the Operator, let in by a human; laib context carries it (#544)
@@ -95,10 +95,6 @@ model:                            # a box without a model role (ADR 0018)
   url: http://192.168.1.20:11435/v1
   keySecret: MODEL_API_KEY        # only for a cloud API
   lease: http://192.168.1.20:11435/api/model-lease
-intake:                           # wishes and escalations become tickets (#56); laib-haushalt files them with GITHUB_INTAKE_TOKEN from secrets.age (#797);
-                                  # the Bote's escalations never: they are Box-Aufgaben for the owner (#863)
-  repo: mdopp/laib
-  label: wunsch                   # a person triages it first
 operator:                         # laib-operator's container (ADR 0013, 0027); laib operator enable sets this
   enabled: true
   model: qwen3.6-35b-a3b
@@ -219,7 +215,6 @@ hands:
   notify:   { ceiling: propose, verbs: [diag, updates, inbox, note] }  # laib-notify (#443, #441): the watchdog ping and the owner's messages; reads, journals a failed send; supplied when missing
   haushalt: { ceiling: propose, verbs: [propose] }  # laib-haushalt's call back from behind the verb door (ADR 0026, 0027): its proposals are never the dial's; supplied when missing
   lease:    { ceiling: apply, verbs: [status, pause, resume, note] }  # laib-lease in its container (ADR 0027): pauses and resumes what a GPU window stops, notes a long one; supplied when missing
-  pi:       { ceiling: propose, verbs: [status, diag, inspect, logs, …, propose, note, escalate, wish, automat] }  # pi in the Werkstatt until ADR 0038 retires it (#1365)
   bote:     { ceiling: propose, verbs: [status, diag, inbox, journal, note, escalate, propose, wish, aufgabe, person_signal, scan] }  # what the Bote's SOUL and plugins call (#1365)
   homes:    { ceiling: apply, verbs: [status, inbox, zuhause, person_signal, …], paths: [zuhause, people.*.signal] }  # the family's pages
   claude:   { ceiling: apply, ttl: 8h }
@@ -234,7 +229,7 @@ approvals:
   destroy: { by: human, snapshot: required }
 envelope:                       # the class-2 envelope (docs/DESIGN.md "The envelope fails closed")
   snapshot: required            # required | optional: a pre-repair snapshot before the hour's first action
-  budget: 8                     # mutating actions per service per hour, all hands together; a refused one does not count
+  budget: 8                     # mutating actions per service per hour, all hands together; a refused one does not count; data writes (`laib write`) have their own, ten times as large (#1641)
 autonomy:                       # the repair dial (docs/DESIGN.md "Repair")
   converge: on                  # ten-minute loop: re-apply drift, restart inactive units, budget 3/h
   values: auto                  # auto | proposal; auto = laib applies a value the template leaves free: and rolls back on red
@@ -254,7 +249,7 @@ built-in `haushalt` hand, which holds both paths in code). A pattern is a
 dotted path, `*` stands for exactly one segment, and it names one path, not
 the subtree under it; `services/*/values.yml:KEY` names a values.yml key.
 Only a hand with a verb list is held to its paths; a hand without one and
-a ceiling of at least `propose` (claude, pi, the Bote) may propose a value
+a ceiling of at least `propose` (claude, the Bote) may propose a value
 at any path. A path grant is a policy.yml change, so the owner decides it,
 like a verb grant; `--set` is held to the same paths for a hand that has
 any. What the proposal changes is still reviewed and
@@ -745,7 +740,7 @@ regenerated.
 {"t":"2026-10-08T09:15:02Z","actor":"claude","verb":"apply","service":"media","reason":"Jellyfin 10.11","commit":"c81f2a","result":"green","ms":41200}
 ```
 
-Actors: `human:<user>`, `resident`, `ops`, `pi`, `claude`, `laib` (timers,
+Actors: `human:<user>`, `resident`, `ops`, `claude`, `laib` (timers,
 boot). A failed verify is `"result":"red"` with a `detail` field.
 `"verb":"outcome"` (actor `laib`, #544) is what came of an approved
 proposal that named a finding: `#N von ops wirksam: der Befund ist weg
@@ -1003,8 +998,7 @@ Laib's own containers (ADR 0027) get theirs the same way, named
 `laib.laib-operator.laib-operator.LAIB_TOKEN` and so on; an empty one is
 left out of the unit. `laib-haushalt`'s are `LAIB_HAUSHALT_TOKEN` (minted
 on apply for the haushalt hand) and `LAIB_HAUSHALT_KEY` (generated: the
-verb door's bearer) in `secrets.age`, and with box.yml intake its
-GitHub token (laib wish); no key of the Bote's or Homes' (laib#1360,
+verb door's bearer) in `secrets.age`; no key of the Bote's or Homes' (laib#1360,
 #1358, #1359); `laib-updater`'s one secret is
 `LAIB_UPDATER_KEY` (generated, the door's bearer; ADR 0035); the lease's laib token is the llama
 template's `LLAMA_LAIB_TOKEN`, minted for the lease hand.

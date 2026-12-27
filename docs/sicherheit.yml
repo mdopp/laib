@@ -11,7 +11,8 @@
 # name and why, so the pass leaves a trace.
 #
 # stand: status läuft, geplant, Lücke or offen; anything but läuft names its
-# issues ("1245" in mdopp/laib, "archiv#68" elsewhere). The daily
+# issues ("1245" in mdopp/laib, "archiv#68" elsewhere), or in notiz who does
+# it when it is a task on the box and not a change in the code (owner 2026-12-27). The daily
 # scripts/c4.sh --issues opens an issue when a named issue is closed and the
 # point still is not läuft.
 #
@@ -103,7 +104,7 @@ identitaeten:
     stand: {status: läuft}
   - wer: Hand (Agent oder Programm)
     wie: eigenes Token mit Ablauf, Stufe in policy.yml (Tabelle „Hände und Stufen“)
-    darf: "bis zu ihrer Stufe, und wo policy.yml eine Verbliste nennt (Bote, pi, Homes, …), nur deren Verben: lesen, vorschlagen, im Rahmen anwenden; nie sich selbst freigeben"
+    darf: "bis zu ihrer Stufe, und wo policy.yml eine Verbliste nennt (Bote, Homes, …), nur deren Verben: lesen, vorschlagen, im Rahmen anwenden; nie sich selbst freigeben"
     stand: {status: läuft}
   - wer: Dienst (Baustein)
     wie: eigenes Dienstkonto beim anderen Dienst, Schlüssel nur in secrets.age (Tabelle „Geheimnisse“)
@@ -234,7 +235,7 @@ wasPassiert:
   - fall: ein Agent irrt sich
     folge: er kann nur vorschlagen oder im Budget anwenden; jede Änderung hat einen Snapshot und läuft zurück, wenn sie rot wird; zurücknehmen kann er nur, was er auch ändern dürfte
   - fall: jemand stiehlt die Box
-    folge: Tresore bleiben verschlüsselt; die übrigen Daten liegen unverschlüsselt auf der Platte (Lücke, #1249); ohne Kopie außer Haus sind sie dann weg (Lücke, #1128)
+    folge: Tresore bleiben verschlüsselt; die übrigen Daten liegen unverschlüsselt auf der Platte (Lücke); ohne Kopie außer Haus sind sie dann weg (Lücke, #1128)
 
 offen:
   - titel: Sicherung außer Haus
@@ -243,10 +244,10 @@ offen:
       - bisher nur auf der Datenplatte
       - "geplant: anhängende Kopie (S3 mit Object Lock), Wiederherstellung einmal üben"
   - titel: Datenplatte unverschlüsselt
-    stand: {status: Lücke, issues: ["1249"]}
+    stand: {status: Lücke, notiz: "Aufgabe auf der Box, zusammen mit der zweiten Datenplatte"}
     punkte:
       - Fotos, Dokumente, Kalender liegen im Klartext
-      - "Option: Plattenverschlüsselung mit Schlüssel beim Start (TPM oder Eingabe); noch nicht besprochen"
+      - "Option: Plattenverschlüsselung mit Schlüssel beim Start (TPM oder Eingabe); beim Einbau der zweiten Platte, nichts an der Software (Besitzer, 2026-12-27)"
   - titel: Tresor-Rechte je Bereich
     stand: {status: läuft}
     punkte:
@@ -257,9 +258,10 @@ offen:
     punkte:
       - Host-Units, fremde Ordner und Label-Ausnahmen entfernen; was heute noch da ist, zeigt die Liste „Schicht 2 am Betriebssystem“
   - titel: WhatsApp-Medien bei Wiederherstellung
-    stand: {status: Lücke, issues: ["1250"]}
+    stand: {status: läuft, notiz: so akzeptiert (Besitzer, 2026-12-27)}
     punkte:
       - laufen aus dem offenen Tresor im Klartext durch Homes aufs neue Handy
+      - "akzeptiert, weil es nur bei der Wiederherstellung geschieht, die die Person selbst startet, und die Medien die Box nur zu ihrem Handy verlassen"
   - titel: Agenten mit Daueraufträgen
     stand: {status: läuft}
     punkte:

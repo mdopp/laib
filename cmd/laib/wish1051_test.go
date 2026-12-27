@@ -17,7 +17,6 @@ import (
 // MCP call with it.
 func TestAWishBehindTheDoorHoldsNoLockForItsCallBack(t *testing.T) {
 	env, _ := testBox(t) // the policy every box gets: homes may wish
-	t.Setenv("GITHUB_API_URL", newFakeGitHub(t).srv.URL)
 	withHaushalt(t, env)
 	st := mustState(t, env)
 	for _, args := range []map[string]any{

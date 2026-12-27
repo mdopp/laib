@@ -72,7 +72,7 @@ func TestUpdatesNowStartsTheNightlyRun(t *testing.T) {
 
 	// a propose hand may not start it
 	*calls = nil
-	pi := &cliEnv{Actor: "pi", Paths: env.Paths, Out: &out, ErrOut: &out}
+	pi := &cliEnv{Actor: "bote", Paths: env.Paths, Out: &out, ErrOut: &out}
 	if cmdUpdates(ctx, pi, []string{"--now"}) != cli.ExitRefused || started(*calls) {
 		t.Error("a propose hand started the run")
 	}

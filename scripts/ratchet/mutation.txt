@@ -6,16 +6,13 @@
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "stop", Service: svc.Name, Reason: why, Result: "info", Detail: "gestoppt und pausiert bis " + until.Local().Format("02.01. 15:04")})
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: verb, Service: svc.Name, Result: "info", Detail: waits + b})
 2 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: verb, Service: svc.Name, Result: "red", Detail: u + ": " + err.Error()})
-3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: detail = p + " (Intake rot: " + err.Error() + ")"
 3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: detail, out["aufgabe"] = p+" (Box-Aufgabe rot: "+err.Error()+")", nil
-3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: detail, out["issue"] = url+" ("+p+")", url
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: for i := 0; i+1 < len(args); i++ {
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: green, done := false, apply.Mark(st, env.Paths, verb, env.Actor, "", []string{svc.Name}, 5*time.Minute) // #978
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: id = strings.TrimPrefix(args[i+1], "#")
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: if err != nil || d > 24*time.Hour {
 3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: return cli.Refused(env, p+" trägt "+journal.Redacted+" aus laib read: so überschriebe es ein Geheimnis mit der Schwärzung. Ändere die Datei im Container (laib exec, z. B. sed -i), oder schreib sie mit dem echten Wert")
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: until, why := time.Now().Add(2*time.Hour), strings.Join(args[1:], " ")
-3 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: } else if url, ok, err := inbox.Issue(ctx, env, st, "Eskalation "+svc.Name+": "+cli.Tail(strings.Join(args[1:], " "), 80), b.String(), "needs-claude"); err != nil {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_BOUNDARY: case args[i] == "--container" && i+1 < len(args):
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_BOUNDARY: for i := 0; i+1 < len(args); i++ {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_BOUNDARY: if err != nil || d > 24*time.Hour {
@@ -40,7 +37,6 @@
 2 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if parts := strings.Split(f, "/"); len(parts) > 2 && parts[0] == "services" && !slices.Contains(svcs, parts[1]) {
 2 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if verb == "start" {
 1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: if verb == "stop" {
-1 internal/envelope/envelope.go: not-covered CONDITIONALS_NEGATION: } else if url, ok, err := inbox.Issue(ctx, env, st, "Eskalation "+svc.Name+": "+cli.Tail(strings.Join(args[1:], " "), 80), b.String(), "needs-claude"); err != nil {
 1 internal/envelope/envelope.go: not-covered INCREMENT_DECREMENT: for i := 0; i+1 < len(args); i++ {
 1 internal/envelope/private.go: not-covered ARITHMETIC_BASE: return cli.Refused(env, proposal.Named(svc.Name)+" ist versiegelt: dort sieht niemand hinein, kein Agent und kein Mensch über Laib (ADR 0032). Den Zustand zeigen laib status und laib logs")
 3 internal/envelope/private.go: not-covered CONDITIONALS_NEGATION: case private != "approval" || hand == "human" || verb == "write":
@@ -106,12 +102,8 @@
 1 internal/inbox/inbox.go: not-covered INCREMENT_DECREMENT: for i := 0; i < len(args); i++ {
 1 internal/inbox/inbox.go: not-covered INCREMENT_DECREMENT: for i := 1; i < len(args); i++ {
 6 internal/inbox/inbox.go: not-covered INCREMENT_DECREMENT: i++
-1 internal/inbox/intake.go: lived CONDITIONALS_NEGATION: if !strings.HasPrefix(f, "wishes/") || err != nil {
-1 internal/inbox/intake.go: not-covered ARITHMETIC_BASE: body = strings.TrimSpace(body) + fmt.Sprintf("\n\nFreigegeben von %s (#%d).", env.Actor, p.ID)
-1 internal/inbox/intake.go: not-covered ARITHMETIC_BASE: entry.Detail = "kein Intake in box.yml: der Wunsch bleibt in " + f
 3 internal/inbox/intake.go: not-covered ARITHMETIC_BASE: lines := strings.Split("# "+title+"\n\n"+body, "\n")
 2 internal/inbox/intake.go: not-covered ARITHMETIC_BASE: name := "wishes/" + time.Now().UTC().Format("2006-01-02T15-04-05.000000") + ".md"
-1 internal/inbox/intake.go: not-covered CONDITIONALS_NEGATION: case err != nil:
 1 internal/inbox/intake.go: not-covered CONDITIONALS_NEGATION: if err != nil {
 1 internal/inbox/intake.go: not-covered CONDITIONALS_NEGATION: if err == nil {
 1 internal/inbox/rollback.go: lived CONDITIONALS_BOUNDARY: if parents, _ := sysd.Run(ctx, "git", "-C", env.Paths.State, "rev-list", "--parents", "-n", "1", sha); len(strings.Fields(parents)) > 2 {

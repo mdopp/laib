@@ -32,7 +32,7 @@ var pinnedDoorVerbs = []string{"aufgabe", "calendar", "module", "net", "person_i
 // address, its way back to laib, and the URL and token of each service it
 // reaches — every pair a connection that leaves the box's kernel.
 var pinnedEnv = []string{
-	"GITHUB_API_URL", "GITHUB_INTAKE_TOKEN", // wish, relay
+	"GITHUB_API_URL",                  // pr
 	"HAUSHALT_KEY", "HAUSHALT_LISTEN", // the door
 	"LAIB_MCP_URL", "LAIB_TOKEN", // the way back: proposals and kernel parts
 	"PR_BOT_TOKEN", // pr: the owner's approve merges a new page's pull request, a no closes it (#1332)
@@ -44,7 +44,6 @@ var pinnedNet = []string{
 	"laib.go http.DefaultClient", "laib.go http.NewRequestWithContext", // laib's MCP
 	"netdevices.go net.Dial",                                       // net geraete --wecken: one UDP knock per LAN address
 	"pr.go http.DefaultClient", "pr.go http.NewRequestWithContext", // GitHub's API: the owner's decision on a new page's pull request (#1332)
-	"wish.go http.DefaultClient", "wish.go http.NewRequestWithContext", // GitHub's API
 }
 
 func TestTheDoorVerbsAndWhatTheyReachArePinned(t *testing.T) {

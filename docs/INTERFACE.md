@@ -46,8 +46,8 @@ laib stop <service> [--until 2h] ["<grund>"]   stop its units and pause the serv
 laib backups                         read: the last nightly backup (green/red, when, why), the last green one, the off-box copy, the restore test, with diag's backup findings and their fix (#441)
 laib auslastung                      read: the box's values now, JSON: disks by role (system /var, data, boot), CPU load, cores and % over a second, RAM, swap, the GPU from the host's nvidia-smi with who holds it by the lease, hwmon temperatures (CPU package, NVMe, drivetemp disks), uptime, missing; measured by laib-disk (`laib-disk load`, #1047), kept 4 s, an error when laib-disk does not answer; the RAID stays diag's (Homes' Box → Auslastung, 2026-11-06)
 laib befunde                         read: the last whole laib diag run's findings as diag.json keeps them, JSON {at, findings}; at is null before the first run; measures nothing, settles nothing, closes no Box-Aufgabe, so a page may ask on every look (Homes' Box page, 2026-11-06)
-laib escalate <service> "<was ich weiß>"       context bundle + red journal line for the next hand; an issue when box.yml intake is set; from the bote hand never an issue but a Box-Aufgabe for the owner (#863)
-laib wish [--von <login>] "<was das Haus braucht>"  the intake (#56): a GitHub issue with the wunsch label, never pi:ready; kept in the journal without an intake; laib-haushalt files it behind the door with its own GITHUB_INTAKE_TOKEN, as it files escalations (#797); from the bote hand a Box-Aufgabe for the admins, „Wunsch aus dem Boten: …“ with von bote:<login>, never a ticket (#883); from the ops hand a proposal (wishes/<time>.md, class human) whose approval files the issue (#270)
+laib escalate <service> "<was ich weiß>"       context bundle + red journal line for the next hand; from the bote hand also a Box-Aufgabe for the owner (#863)
+laib wish [--von <login>] "<was das Haus braucht>"  a Box-Aufgabe for the admins, „Wunsch: …“ (from the bote hand „Wunsch aus dem Boten: …“ with von bote:<login>, #883), laid by laib-haushalt behind the door (#797), never a ticket on GitHub (#1361); from the ops hand a proposal (wishes/<time>.md, class human) that is on `laib wish list` once approved (#270)
 laib wish --modul <name> [--von <login>] "<Titel>"   Homes' wish for one of its modules (#1038, homes ADR 0001 §10): from the homes hand
                                      only, a Box-Aufgabe for the admins „Anfrage aus Homes: <Titel>“, von homes:<login>, weg /module/<name>;
                                      its warum says that ticking it off means „wird nicht eingerichtet“ and that Homes ticks it off once the
@@ -303,7 +303,7 @@ Operator's unit carries URL and token when the box runs usage-metrics).
 A wish from the ops hand is a proposal the admin approves; Operator code
 refuses a fourth wish in a session, one whose `saw` has no number, and one
 that quotes an unanswered sentence word for word (they are kept 30 days
-without names, for admins only; the intake repo may be public). Without
+without names, for admins only). Without
 usage-metrics the skill writes one note and asks no model.
 
 **The web, read, never acted on** (#544, ADR 0025). A session whose output
@@ -354,14 +354,14 @@ Werkstatt's knowledge. Each entry, beside the fields above:
  "granted": ["updates", "propose", "note", "inbox", "diag"]}
 ```
 
-- `kind`: `pflicht` (the Operator runs it), `grundsatz` (a guide skill of the
-  Werkstatt), `wissen` (the Werkstatt's knowledge, `/werkstatt-wissen/WISSEN.md`,
-  read from its data path; absent while the box has none). The last two
-  have `status: read`, no hand, no trigger, no grant.
+- `kind`: `pflicht` (the Operator runs it) or `grundsatz` (a guide skill of
+  the Werkstatt: `status: read`, no hand, no trigger, no grant). The
+  Werkstatt's knowledge is not in the list: Homes reads it from the standing
+  card „Wissen“ on the Auftragsbrett (#1462).
 - `source`: `laib` (shipped with Laib; was `builtin`) or `box` (the state
   repo's; was `state`).
 - `hand`: the hand it runs under (above); `body`: the SKILL.md's body,
-  Markdown (a `skill.yml`'s prompt; the knowledge's whole file).
+  Markdown (a `skill.yml`'s prompt).
 - `trigger_text`: its time in German words — „samstags 10:00“, „täglich
   05:30“, „alle 10 Minuten“, „jeden Morgen zur Berichtszeit (07:00)“,
   „wenn etwas rot wird“, „wenn ein Durchgang rot endet“; an unusual cron
@@ -591,9 +591,8 @@ link>“. The decision happens in the Inbox, behind Authelia's second factor
 (ADR 0012, #778); no chat approves.
 
 An escalation is the context bundle under `/mnt/data/laib/escalations` and
-a red journal line. The Operator's also becomes a `needs-claude` ticket in
-`box.yml intake.repo`; the Bote's becomes a Box-Aufgabe for the owner and
-never a ticket (#863). Homes reads the readiness state from `/ready`.
+a red journal line. The Bote's also becomes a Box-Aufgabe for the owner
+(#863); none becomes a ticket on GitHub (#1361). Homes reads the readiness state from `/ready`.
 
 ## MCP
 

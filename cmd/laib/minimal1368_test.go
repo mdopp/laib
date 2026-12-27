@@ -67,7 +67,7 @@ var pinnedVerbs = map[string]verbRow{
 	"note":                {"propose", true, false, "", "box: a hand's conclusion into the journal"},
 	"repair":              {"propose", true, false, "", "box: a finding's fix as a proposal"},
 	"wahl":                {"propose", true, false, "", "box: a choice of proposals on one card"},
-	"wish":                {"propose", true, true, "", "relay #1361: a GitHub issue for the intake"},
+	"wish":                {"propose", true, true, "", "box: a wish as a Box-Aufgabe; the Operator's as a proposal"},
 	"net":                 {"read", true, false, "", "observe: names, routes and ports from the rendered config; the LAN's devices"},
 	"updates":             {"read", true, false, "", "observe: newer images; --now starts the update run at apply"},
 	"skill":               {"read", true, false, "", "box: the Operator's skills on or off (humans)"},
@@ -131,7 +131,7 @@ var pinnedVerbHands = map[string]string{
 // Moved out: automat (#1358, the Werkstatt calls the Bote's Automat), messen
 // (#1359, the Werkstatt calls Homes' /intern/messen), tell (#1360, Homes
 // calls bote-notify) — movedOut keeps them out.
-var pinnedRelays = []string{"scan", "wish"}
+var pinnedRelays = []string{"scan"}
 
 // movedOut are the relays that left Laib; none comes back as a verb, under
 // its name or as a program behind the door (laib-haushalt's pin holds that).
@@ -187,7 +187,6 @@ var pinnedHands = map[string]state.Hand{
 	"ops":       {Ceiling: "apply"},
 	"laib":      {Ceiling: "propose", Verbs: []string{"backup", "diag"}},
 	"notify":    {Ceiling: "propose", Verbs: []string{"diag", "updates", "inbox", "note"}},
-	"pi":        {Ceiling: "propose", Verbs: []string{"status", "diag", "auslastung", "befunde", "plan", "inspect", "read", "look", "logs", "journal", "context", "state", "planned", "backups", "net", "inbox", "template", "version", "updates", "propose", "note", "escalate", "wish"}},
 	"bote":      {Ceiling: "propose", Verbs: []string{"status", "diag", "inbox", "journal", "note", "escalate", "propose", "wish", "aufgabe", "person_signal", "scan"}},
 	"homes":     {Ceiling: "apply", Verbs: []string{"status", "inbox", "restart", "person_invite", "person_pending", "person_signal", "calendar", "zuhause", "scan", "note", "aufgabe", "wish", "module", "befunde", "skill"}, Paths: []string{"zuhause", "people.*.signal"}},
 	"claude":    {Ceiling: "apply", TTL: "8h"},

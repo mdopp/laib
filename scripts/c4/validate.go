@@ -93,8 +93,8 @@ func validateStand(r standRow) []string {
 	if !slices.Contains(statuses, r.s.Status) {
 		errs = append(errs, fmt.Sprintf("docs/sicherheit.yml: %s hat den Stand %q, erlaubt sind %v", r.name, r.s.Status, statuses))
 	}
-	if r.s.Status != "läuft" && len(r.s.Issues) == 0 {
-		errs = append(errs, fmt.Sprintf("docs/sicherheit.yml: %s steht auf %s und nennt kein Issue (issues:)", r.name, r.s.Status))
+	if r.s.Status != "läuft" && len(r.s.Issues) == 0 && r.s.Notiz == "" {
+		errs = append(errs, fmt.Sprintf("docs/sicherheit.yml: %s steht auf %s und nennt kein Issue (issues:) und keine Notiz (notiz:)", r.name, r.s.Status))
 	}
 	for _, ref := range r.s.Issues {
 		if !issueRef.MatchString(ref) {
