@@ -26,7 +26,7 @@ func TestAnswerPictureTextAndFolder(t *testing.T) {
 	put("a.jpg", jpeg)
 	put("a.txt", []byte("Küche\n"))
 	put("cut.txt", []byte("a"+strings.Repeat("ü", MaxRead))) // the cut falls inside an ü
-	put("db.bin", []byte("SQLite format 3\x00\xff\xfe")) // binary, no picture: text, so it is scrubbed (#1637)
+	put("db.bin", []byte("SQLite format 3\x00\xff\xfe"))     // binary, no picture: text, so it is scrubbed (#1637)
 	big := bytes.Repeat(jpeg, MaxRead/len(jpeg)+2)
 	put("big.jpg", big)
 
