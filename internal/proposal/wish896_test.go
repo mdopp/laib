@@ -13,7 +13,7 @@ func TestAWishCardReadsAsAWish(t *testing.T) {
 	p := &Proposal{ID: 251, Actor: "ops", Tier: "propose", Class: "human",
 		Reason:  "Wunsch: Prüfe die Netzwerkverbindung und DNS-Forwarding (192.178.168.192) von AdGuard.",
 		Files:   []string{"wishes/2026-10-29T05-30-00.000000.md"},
-		Reasons: []string{"ein Wunsch an die Werkstatt (wishes/2026-10-29T05-30-00.000000.md): nach der Freigabe wird daraus ein Ticket"},
+		Reasons: []string{"ein Wunsch an die Werkstatt (wishes/2026-10-29T05-30-00.000000.md): nach der Freigabe steht er in der Liste der Wünsche"},
 		Anchor:  Anchor{Wish: text}}
 	c := Card(p, "example.org")
 	if c.Summary != "Wunsch an die Werkstatt: Prüfe die Netzwerkverbindung und DNS-Forwarding (192.178.168.192) von AdGuard." {
@@ -25,7 +25,7 @@ func TestAWishCardReadsAsAWish(t *testing.T) {
 	if strings.Contains(c.Why, "Technische Details") {
 		t.Fatalf("the text is on the card, not behind Details: %q", c.Why)
 	}
-	if strings.Join(c.Impact, " ") != "Nach der Freigabe wird daraus ein Ticket; an der Box ändert sich nichts." {
+	if strings.Join(c.Impact, " ") != "Nach der Freigabe steht er in der Liste der Wünsche; an der Box ändert sich nichts." {
 		t.Fatalf("impact %q", c.Impact)
 	}
 	// a wish filed before #896 has no text on record: still a wish, never a repair

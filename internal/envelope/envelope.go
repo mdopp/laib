@@ -457,9 +457,8 @@ func Escalate(ctx context.Context, env *cli.Env, args []string) int {
 	if err := os.WriteFile(p, []byte(b.String()), 0o644); err != nil {
 		return env.Fail(err)
 	}
-	// with an intake the bundle becomes a ticket something reads (#56); the
-	// Bote's goes to the owner as a Box-Aufgabe, never to a repo (#863)
-	detail, out := p, map[string]any{"file": p, "issue": ""}
+	// the Bote's goes to the owner as a Box-Aufgabe (#863)
+	detail, out := p, map[string]any{"file": p}
 	if proposal.Hand(env.Actor) == "bote" {
 		var a aufgaben.Aufgabe
 		err := aufgaben.Update(ctx, env.Paths.State, env.Actor, func(list []aufgaben.Aufgabe) ([]aufgaben.Aufgabe, string, error) {
@@ -470,10 +469,6 @@ func Escalate(ctx context.Context, env *cli.Env, args []string) int {
 		if detail, out["aufgabe"] = fmt.Sprintf("Box-Aufgabe #%d (%s)", a.ID, p), a.ID; err != nil {
 			detail, out["aufgabe"] = p+" (Box-Aufgabe rot: "+err.Error()+")", nil
 		}
-	} else if url, ok, err := inbox.Issue(ctx, env, st, "Eskalation "+svc.Name+": "+cli.Tail(strings.Join(args[1:], " "), 80), b.String(), "needs-claude"); err != nil {
-		detail = p + " (Intake rot: " + err.Error() + ")"
-	} else if ok {
-		detail, out["issue"] = url+" ("+p+")", url
 	}
 	cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "escalate", Service: svc.Name, Result: "red", Reason: strings.Join(args[1:], " "), Detail: detail})
 	if env.JSON {

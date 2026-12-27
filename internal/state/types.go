@@ -44,11 +44,6 @@ type Box struct {
 	// Operator is the box's admin agent (ADR 0013): a user unit running
 	// laib-operator with the ops token from secrets.age.
 	Operator OperatorCfg `yaml:"operator"`
-	// Intake is where wishes and escalations become tickets (#56): a GitHub
-	// repo and the label a wish gets; the token is GITHUB_INTAKE_TOKEN in
-	// secrets.age, laib-haushalt's, which files them (#797). Empty = a wish is
-	// kept in the journal.
-	Intake Intake `yaml:"intake"`
 	// Assistant is the name the family talks to, on Signal, in Homes, in
 	// the app and through the speakers (ADR 0030): one name, set here only.
 	// "Homes" when unset.
@@ -73,12 +68,6 @@ type Sites struct {
 
 // SitesHost is box.yml sites.host, default apps (owner, 2026-12-04).
 func (b Box) SitesHost() string { return cmp.Or(b.Sites.Host, "apps") }
-
-// Intake: the ticket queue for wishes and escalations (#56).
-type Intake struct {
-	Repo  string `yaml:"repo"`  // owner/name
-	Label string `yaml:"label"` // the label a wish gets; default wunsch
-}
 
 // OperatorCfg configures laib-operator.
 type OperatorCfg struct {

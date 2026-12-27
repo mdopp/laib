@@ -19,7 +19,7 @@ services/
 skills/<name>/skill.yml  an Operator skill added or replaced on this box (ADR 0023, #839)
 skills/<name>/SKILL.md   or a Pflicht in the Agent Skills form, its time in metadata.trigger (ADR 0039)
 routinen/<name>/SKILL.md a Werkstatt routine: at its time one card on the Auftragsbrett (ADR 0039 §5)
-wishes/<time>.md      an Operator's wish, added by its proposal; approving it files the intake issue (#270)
+wishes/<time>.md      an Operator's wish, added by its proposal once approved (#270),
                       and its status under a `---` trailer (status: offen|erledigt|verworfen, grund, am, von),
                       kept by `laib wish status`, one commit each; no trailer is offen (#978)
 lessons/<name>.md     a lesson from a solved incident, proposed by the Operator, let in by a human; laib context carries it (#544)
@@ -95,10 +95,6 @@ model:                            # a box without a model role (ADR 0018)
   url: http://192.168.1.20:11435/v1
   keySecret: MODEL_API_KEY        # only for a cloud API
   lease: http://192.168.1.20:11435/api/model-lease
-intake:                           # wishes and escalations become tickets (#56); laib-haushalt files them with GITHUB_INTAKE_TOKEN from secrets.age (#797);
-                                  # the Bote's escalations never: they are Box-Aufgaben for the owner (#863)
-  repo: mdopp/laib
-  label: wunsch                   # a person triages it first
 operator:                         # laib-operator's container (ADR 0013, 0027); laib operator enable sets this
   enabled: true
   model: qwen3.6-35b-a3b
@@ -1002,8 +998,7 @@ Laib's own containers (ADR 0027) get theirs the same way, named
 `laib.laib-operator.laib-operator.LAIB_TOKEN` and so on; an empty one is
 left out of the unit. `laib-haushalt`'s are `LAIB_HAUSHALT_TOKEN` (minted
 on apply for the haushalt hand) and `LAIB_HAUSHALT_KEY` (generated: the
-verb door's bearer) in `secrets.age`, and with box.yml intake its
-GitHub token (laib wish); no key of the Bote's or Homes' (laib#1360,
+verb door's bearer) in `secrets.age`; no key of the Bote's or Homes' (laib#1360,
 #1358, #1359); `laib-updater`'s one secret is
 `LAIB_UPDATER_KEY` (generated, the door's bearer; ADR 0035); the lease's laib token is the llama
 template's `LLAMA_LAIB_TOKEN`, minted for the lease hand.

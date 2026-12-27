@@ -31,8 +31,7 @@ gets `ADMIN_NUMBER` too: only that number (or a Signal profile name that
 resolves to it) is offered the box (#863, "The directory" below).
 
 **An escalation stays in the house (#863, owner 2026-10-28).** The Bote's
-`laib escalate` never becomes a ticket in `box.yml intake.repo`, whoever
-wrote: laib puts it on the owner's Box-Aufgaben („Frage aus dem Boten: …“),
+`laib escalate` never becomes a ticket on GitHub, whoever wrote: laib puts it on the owner's Box-Aufgaben („Frage aus dem Boten: …“),
 with the context bundle under `/mnt/data/laib/escalations` named in it. The
 hand `bote` cannot tell the admin from the family, so the rule holds for
 both; the admin asks Claude in the Werkstatt. The SOUL offers exactly that:
@@ -40,11 +39,11 @@ handing the question to the admin.
 
 **A wish stays in the house too (#883, owner 2026-10-28).** The Bote's
 `laib wish` (`laib_wish` with `von`, the login of the person who asked)
-never becomes a ticket in `box.yml intake.repo`: laib-haushalt, which serves
+never becomes a ticket on GitHub: laib-haushalt, which serves
 the verb behind the door, adds a Box-Aufgabe for the admins („Wunsch aus dem
 Boten: …“, `von: bote:<login>`) with the person's words in its `warum`. The
-owner decides what goes on to the Werkstatt. Wishes from other hands (ops,
-claude, Homes) are unchanged.
+owner decides what goes on to the Werkstatt. Claude's and Homes'
+wishes go the same way (#1361); the Operator's wait as a proposal.
 
 **A wish lands once (#1422, ADR 0038 „one wish, one card“).** On 2026-12-06
 the owner asked the Bote to have „the admin“ restart the Werkstatt: the

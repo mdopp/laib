@@ -462,7 +462,7 @@ func Card(p *Proposal, domain string, box ...string) Decision {
 
 	if p.wish() { // the text in full on the card, and what the approval does (#896)
 		technical = append(technical, d.Impact...)
-		d.Impact = []string{"Nach der Freigabe wird daraus ein Ticket; an der Box ändert sich nichts."}
+		d.Impact = []string{"Nach der Freigabe steht er in der Liste der Wünsche; an der Box ändert sich nichts."}
 		d.Why = upper(actorName(p.Actor)) + " wünscht sich: „" + cmp.Or(p.Wish, strings.TrimPrefix(p.Reason, "Wunsch: ")) + "“"
 	}
 

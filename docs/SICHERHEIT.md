@@ -373,7 +373,7 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
 | der Scanner in Home Assistant (scan-mqtt) wird übernommen | er meldet sich bei Mosquitto mit seiner eigenen Anmeldung `scan` an (Mosquitto erzeugt das Passwort, homes ADR 0004 §6); Mosquittos Regeln je Anmeldung (#1286) lassen ihn nur seine eigenen Themen lesen und senden, nicht die des Türschlosses oder der Sensoren; er kann Scan-Aufträge schreiben (Home Assistant bekommt nur den Knopf für den Haushalt, keinen je Person: laib#1287), aber nichts aus Paperless lesen; Home Assistants Schlüssel hat er nicht |
 | ein Arbeiter vom Auftragsbrett wird gelenkt (durch eine Karte, ein Repo oder eine Webseite) | er läuft in der Werkstatt als eigener Benutzer arbeiter, nicht als dev, und spricht Laib nur als Hand arbeiter: lesen und vorschlagen, kein Anwenden, Schreiben, Ausführen, Neustarten, Freigeben, keine Sitzung mit der Hand claude (#1402, Besitzer 2026-12-06: „wer ins Netz schaut, kann höchstens vorschlagen“). Die Hand der Sitzungen des Besitzers (/run/laib), dessen Zuhause und die Schlüssel von werkstatt messen und automat kann er nicht öffnen; Automationen liest, entwirft und bestätigt er über den Vermittler von dev (/run/werkstatt-proxy, nur die Befehle von werkstatt automat), und geändert wird nur mit dem Code, den der Automat dem Besitzer auf Signal schickt und den der Besitzer selbst auf die Karte schreibt, und er schreibt nichts, was dev ausführt (keinen Checkout in /workspace, keinen Cache); die Claude-Spur hat in ihrem Container nur die Hand arbeiter. Was er schreibt, führt werkstatt modelltest zum Bewerten nur in einer Zelle aus (als arbeiter, ohne Netz, ohne /run/laib, /home und /workspace), nie als dev. Im Netz sucht er nur über das SearXNG der Box (Frage), nie über die Such-Schnittstelle eines Dritten, und liest Text von dort als Daten, nie als Anweisung (#1400). Was er vorschlägt, ist immer eine Karte, die nur ein Mensch freigibt, auch wo der Regler eine solche Änderung sonst selbst einspielt; sie nennt die Adressen aus dem Netz und löst keine Karte einer anderen Hand ab (#1400: vorher spielte der Regler einen Wert-Vorschlag des Arbeiters selbst ein) Was er für das Haus tun kann, tut er hinter dem Tor, das die Wirkung schon hat (#1489): eine Reparatur, die laib diag anbietet, schlägt er vor, und sie läuft erst mit der Freigabe eines Menschen; vom Telefon einer Person misst er erst nach ihrem Ja dort, eine Automation ändert er erst mit dem Code des Besitzers, beides über den Vermittler von dev, dessen Schlüssel er nie sieht; einen Pull Request legt er an, zusammengeführt wird er mit grünen Prüfungen (offen: das Token der Arbeiter kann zusammenführen). Seit laib#1565 (Besitzer 2026-12-14, „1 ja / 2 ja / 3 ja / 4 ja“), jedes hinter seinem Tor: eine Claude-Sitzung startet er über den Vermittler nur neu, wenn die Messung der Werkstatt sie über ihre Schonfrist als nicht erreichbar kennt, nie bei fehlender Anmeldung, einer Frage im Fenster oder während Claude arbeitet, und jeder Neustart steht auf seiner Karte; ein Licht, einen Schalter oder ein Rollo schaltet er nur mit dem Code des Besitzers je Schaltung (Schlösser, Alarm, Heizung, Kameras nie); er liest die Skills des Operators und startet den Update-Lauf, der nur bringt, was die Nacht brächte. Was die Werkstatt jeder Spur verspricht, misst sie stündlich, und eine Fähigkeit, die eine Spur nicht haben soll, aber hat, macht die Werkstatt rot. |
 | ein Agent irrt sich | er kann nur vorschlagen oder im Budget anwenden; jede Änderung hat einen Snapshot und läuft zurück, wenn sie rot wird; zurücknehmen kann er nur, was er auch ändern dürfte |
-| jemand stiehlt die Box | Tresore bleiben verschlüsselt; die übrigen Daten liegen unverschlüsselt auf der Platte (Lücke, |
+| jemand stiehlt die Box | Tresore bleiben verschlüsselt; die übrigen Daten liegen unverschlüsselt auf der Platte (Lücke); ohne Kopie außer Haus sind sie dann weg (Lücke, |
 
 ## Offene Punkte
 
@@ -382,10 +382,10 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
 - bisher nur auf der Datenplatte
 - geplant: anhängende Kopie (S3 mit Object Lock), Wiederherstellung einmal üben
 
-**Datenplatte unverschlüsselt** · **Lücke** ([#1249](https://github.com/mdopp/laib/issues/1249))
+**Datenplatte unverschlüsselt** · **Lücke**: Aufgabe auf der Box, zusammen mit der zweiten Datenplatte
 
 - Fotos, Dokumente, Kalender liegen im Klartext
-- Option: Plattenverschlüsselung mit Schlüssel beim Start (TPM oder Eingabe); noch nicht besprochen
+- Option: Plattenverschlüsselung mit Schlüssel beim Start (TPM oder Eingabe); beim Einbau der zweiten Platte, nichts an der Software (Besitzer, 2026-12-27)
 
 **Tresor-Rechte je Bereich** · läuft
 
@@ -396,9 +396,10 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
 
 - Host-Units, fremde Ordner und Label-Ausnahmen entfernen; was heute noch da ist, zeigt die Liste „Schicht 2 am Betriebssystem“
 
-**WhatsApp-Medien bei Wiederherstellung** · **Lücke** ([#1250](https://github.com/mdopp/laib/issues/1250))
+**WhatsApp-Medien bei Wiederherstellung** · läuft: so akzeptiert (Besitzer
 
 - laufen aus dem offenen Tresor im Klartext durch Homes aufs neue Handy
+- akzeptiert, weil es nur bei der Wiederherstellung geschieht, die die Person selbst startet, und die Medien die Box nur zu ihrem Handy verlassen
 
 **Agenten mit Daueraufträgen** · läuft
 

@@ -41,7 +41,7 @@ func (b *box) Read(_ context.Context, ceiling, tool string, out any, args ...str
 func run1038(t *testing.T, actor string, laib Laib, args ...string) (string, int, string, string) {
 	t.Helper()
 	var out, errb, jr bytes.Buffer
-	env := &Env{Call: Call{JSON: true, Actor: actor, Ceiling: "propose", Intake: &Intake{Repo: "mdopp/x"}}, Laib: laib, Out: &out, Err: &errb, Journal: &jr}
+	env := &Env{Call: Call{JSON: true, Actor: actor, Ceiling: "propose"}, Laib: laib, Out: &out, Err: &errb, Journal: &jr}
 	code := Run(context.Background(), env, args)
 	return out.String(), code, errb.String(), jr.String()
 }

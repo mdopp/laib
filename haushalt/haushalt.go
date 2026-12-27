@@ -41,7 +41,6 @@ type Call struct {
 	Stdin   string       `json:"stdin,omitempty"`   // laib calendar subscribe's address, one line (#1234)
 	Scan    *ScanService `json:"scan,omitempty"`
 	Zuhause *Zuhause     `json:"zuhause,omitempty"` // box.yml zuhause, for laib zuhause (#677)
-	Intake  *Intake      `json:"intake,omitempty"`  // box.yml intake, for laib wish (#797)
 	PR      *PR          `json:"pr,omitempty"`      // the kernel's own: a new page's pull request after the owner's decision (#1332)
 }
 
@@ -71,7 +70,7 @@ type Laib interface {
 type Env struct {
 	Call
 	Laib   Laib
-	GitHub GitHub // wish's way to the intake (#797)
+	GitHub GitHub // a new page's pull request (#1332)
 	Out    io.Writer
 	Err    io.Writer
 	// Journal gets one line per entry; the kernel writes each as the caller

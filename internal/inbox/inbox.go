@@ -557,7 +557,6 @@ func decide(ctx context.Context, env *cli.Env, st *state.State, p *proposal.Prop
 	if st, err = cli.LoadState(env); err != nil {
 		return env.Fail(err)
 	}
-	FileWishes(ctx, env, st, p)
 	if p.Boxless() {
 		return RunRepairs(ctx, env, st, p) // a wish changes nothing on the box; a repair's verb takes the lock itself
 	}

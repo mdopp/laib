@@ -82,6 +82,11 @@ door gets no secret of the box (ADR 0027).
 
 ## Note (#797): wish
 
+**Amended 2026-12-27 (#1361, owner):** no wish and no escalation goes to
+GitHub any more, and `GITHUB_INTAKE_TOKEN`, box.yml `intake` and
+`inbox.Issue` are gone. The box never had an intake set up. laib-haushalt
+lays every wish as a Box-Aufgabe for the admins. What follows is history.
+
 `wish` moved behind the door on the owner's decision of 2026-10-27. Its
 secret is not the box's but an outside service's, like the Bote's bearer
 for `tell`: `GITHUB_INTAKE_TOKEN` is declared with box.yml intake and

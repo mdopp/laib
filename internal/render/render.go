@@ -248,9 +248,6 @@ func SecretNames(st *state.State) []state.Secret {
 	}
 	out = append(out, state.Secret{Name: HaushaltToken, External: true, Mint: "haushalt"}, state.Secret{Name: HaushaltKey}) // laib-haushalt's call back (minted on apply), the door's key (generated), ADR 0027
 	out = append(out, state.Secret{Name: UpdaterKey})                                                                       // laib-updater's one credential, the door's key (generated), ADR 0035
-	if st.Box.Intake.Repo != "" {
-		out = append(out, state.Secret{Name: IntakeToken, External: true, Optional: true}) // laib wish's, laib-haushalt's (#797): laib secret set
-	}
 	for _, name := range st.ServiceNames() {
 		svc := st.Services[name]
 		out = append(out, svc.Contract.Secrets...) // a name seeded here and read elsewhere as external sorts first (#1168)
@@ -1191,11 +1188,7 @@ func ownUnit(st *state.State, name, head string, mounts []string, env, sec []str
 // HaushaltToken is laib-haushalt's bearer for its call back, as the
 // haushalt hand; HaushaltKey is how it knows a call came through laib's
 // verb door (ADR 0026, 0027). HaushaltListen is where the door finds it.
-// IntakeToken is the GitHub token laib-haushalt files the intake's tickets
-// with (#56, #797): a fine-grained PAT with Issues write on box.yml
-// intake.repo; the kernel only keeps it.
 const (
-	IntakeToken    = "GITHUB_INTAKE_TOKEN"
 	HaushaltToken  = "LAIB_HAUSHALT_TOKEN"
 	HaushaltKey    = "LAIB_HAUSHALT_KEY"
 	HaushaltListen = "127.0.0.1:5902"
@@ -1240,8 +1233,8 @@ func ScanFolder(st *state.State) (svc, status, orders string) {
 // verbs behind the verb door (ADR 0026), on 127.0.0.1 in the host's network
 // (net geraete reads its neighbour table), its token and the door's key as
 // podman secrets. Its one mount is the scan service's orders folder, at the
-// same path (the door names it), shared with the scan container. With box.yml
-// intake, the GitHub token for laib wish (#797). No Bote's or Homes' key:
+// same path (the door names it), shared with the scan container. No Bote's or
+// Homes' key:
 // messages, HA's automations and a phone's measurement are reached by
 // Homes and the Werkstatt themselves (laib#1360, #1358, #1359).
 func haushaltUnit(st *state.State, secrets map[string]string) (string, map[string]string) {
@@ -1251,9 +1244,6 @@ func haushaltUnit(st *state.State, secrets map[string]string) (string, map[strin
 	}
 	env := []string{"HAUSHALT_LISTEN", HaushaltListen, "LAIB_MCP_URL", fmt.Sprintf("http://127.0.0.1:%d/mcp", st.Box.Laib.Port)}
 	sec := []string{"LAIB_TOKEN", secretValue(secrets, HaushaltToken), "HAUSHALT_KEY", secretValue(secrets, HaushaltKey)}
-	if st.Box.Intake.Repo != "" { // laib wish (#797)
-		sec = append(sec, IntakeToken, secretValue(secrets, IntakeToken))
-	}
 	if len(st.Box.Registries) > 0 && secrets[PRKey] != "" { // a new page's pull request, merged on the owner's approve (#1332)
 		sec = append(sec, PRKey, secretValue(secrets, PRKey))
 	}
