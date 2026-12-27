@@ -39,7 +39,7 @@ reset), red when Radicale refuses the service account. Each mirrored
 collection carries {urn:laib:kalender}abgleich (the last good run) and
 {urn:laib:kalender}problem, which Homes shows. Stdlib only.
 """
-import base64, datetime, hashlib, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+import base64, datetime, hashlib, http.client, ipaddress, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request, uuid
 import xml.etree.ElementTree as ET
 
 NS_CAL = uuid.UUID("6f1a1c2e-9b1e-4b7a-9c2d-000000000001")   # import-google.py's (#414): the same paths
@@ -163,12 +163,45 @@ def source_url(url, now):
     return urllib.parse.urlunsplit(u._replace(query=urllib.parse.urlencode(q)))
 
 
+def outside(ip):
+    """an address of the internet: a subscription never reaches the home network or the box itself (#1363)"""
+    ip = ipaddress.ip_address(ip.split("%")[0])
+    return (getattr(ip, "ipv4_mapped", None) or ip).is_global
+
+
+def guarded(cls):
+    """cls, whose connection is looked at before the request is sent: the address it really reached, on a redirect too"""
+    class Guarded(cls):
+        def connect(self):
+            http.client.HTTPConnection.connect(self)
+            if not outside(self.sock.getpeername()[0]):
+                self.close()
+                raise Fail(f"{self.host} liegt im Heimnetz, nicht im Internet: nicht abgerufen")
+            if cls is http.client.HTTPSConnection:
+                self.sock = self._context.wrap_socket(self.sock, server_hostname=self.host)
+    return Guarded
+
+
+class Plain(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(guarded(http.client.HTTPConnection), req)
+
+
+class Secure(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(guarded(http.client.HTTPSConnection), req)
+
+
+# no proxy of the environment: the peer looked at is the calendar's own server
+OUT = urllib.request.build_opener(urllib.request.ProxyHandler({}), Plain, Secure)
+
+
 def fetch(url, now):
     """the ICS behind a subscription; an error names the host, never the address"""
     host = urllib.parse.urlsplit(url).hostname or "?"
     r = urllib.request.Request(source_url(url, now), headers={"Accept": "text/calendar", "User-Agent": "laib-kalender"})
     try:
-        with urllib.request.urlopen(r, timeout=60) as f:
+        with OUT.open(r, timeout=60) as f:
             body = f.read(MAX_ICS + 1)
     except urllib.error.HTTPError as e:
         raise Fail(f"{host} antwortet HTTP {e.code}", e.code)

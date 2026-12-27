@@ -13,6 +13,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 SCRIPT = HERE / "kalender.py"
 IMPORT = HERE.parent.parent / "scripts" / "import-google.py"
+# the fake sources stand on loopback, which the script refuses (Outside holds that): this copy lets it in
+NEAR = SCRIPT.read_text().replace("return (getattr(ip,", "return ip.is_loopback or (getattr(ip,")
 SECRET = "private-0123456789abcdef"
 
 
@@ -161,7 +163,7 @@ class Mirror(unittest.TestCase):
     def run_it(self, *subs, ha="homeassistant", pw="pw-kal", **env):
         e = dict(os.environ, DATA=self.data, RADICALE_URL=self.r.url, RADICALE_USER="kalender", RADICALE_PASSWORD=pw,
                  HA_USER=ha, KALENDER_ABOS=abos(*subs) if subs else "", **env)
-        p = subprocess.run([sys.executable, "-"], input=SCRIPT.read_text(), env=e, capture_output=True, text=True, timeout=60)
+        p = subprocess.run([sys.executable, "-"], input=NEAR, env=e, capture_output=True, text=True, timeout=60)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         status = Path(self.data, "laib-status.json").read_text()
         for where in (p.stdout + p.stderr, status, Path(self.data, "state.json").read_text() if Path(self.data, "state.json").exists() else "",
@@ -339,6 +341,34 @@ class Mirror(unittest.TestCase):
         subprocess.run([sys.executable, str(SCRIPT)], env=e, capture_output=True, timeout=30)
         s = json.loads(Path(self.data, "laib-status.json").read_text())
         self.assertEqual([f["severity"] for f in s["findings"]], ["rot"])
+
+
+class Outside(unittest.TestCase):
+    """#1363: a subscription's address reaches the internet only, never the home network or the box"""
+    def test_only_addresses_of_the_internet_are_outside(self):
+        k = load(SCRIPT, "kalender_outside")
+        for ip in ("127.0.0.1", "192.168.178.1", "10.0.0.5", "169.254.1.1", "::1", "fe80::1%eth0", "fd00::1", "::ffff:192.168.178.1", "100.64.0.1"):
+            self.assertFalse(k.outside(ip), ip)
+        for ip in ("142.250.185.78", "2a00:1450:4001:80b::200e", "::ffff:142.250.185.78"):
+            self.assertTrue(k.outside(ip), ip)
+
+    def test_a_server_at_home_gets_no_request_also_not_over_a_redirect(self):
+        k, asked = load(SCRIPT, "kalender_guard"), []
+
+        class H(Base):
+            def do_GET(self):
+                asked.append(self.path)
+                self.send_response(302); self.send_header("Location", f"http://localhost:{self.server.server_address[1]}/innen"); self.send_header("Content-Length", "0"); self.end_headers()
+        srv, url = serve(H)
+        self.addCleanup(srv.server_close); self.addCleanup(srv.shutdown)
+        with self.assertRaisesRegex(k.Fail, "liegt im Heimnetz"):
+            k.fetch(url + "/a.ics", 0)
+        self.assertEqual(asked, [], "the request reached the server at home")
+        answers = iter([True, False])   # the first server counts as outside, where it redirects to does not
+        k.outside = lambda ip: next(answers)
+        with self.assertRaisesRegex(k.Fail, "liegt im Heimnetz"):
+            k.fetch(url + "/a.ics", 0)
+        self.assertEqual(asked, ["/a.ics"], "the redirect was followed into the home network")
 
 
 class Contract(unittest.TestCase):

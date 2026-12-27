@@ -302,6 +302,7 @@ func dirs(base, changed string) Result {
 			bc = b.Contract
 		}
 		r.contract(name, bc, a.Contract, existed, mints)
+		r.ports(name, bc.Ports, b, a)
 		r.values(name, ast, b, a, existed)
 		touched := existed && !maps.Equal(b.Values, a.Values)
 		if existed {
@@ -612,18 +613,18 @@ func address(rt state.Route, domain string) string {
 
 // ports: a port opened to the LAN, or to named devices with their port
 // redirected to it (laib#1593), is a human's decision.
-func (r *Result) ports(svc string, b, a state.Contract) {
+func (r *Result) ports(svc string, was []state.Port, b, a *state.Service) {
 	bports := map[int]state.Port{}
-	for _, p := range b.Ports {
+	for _, p := range was {
 		bports[p.Port] = p
 	}
-	for _, p := range a.Ports {
-		old := bports[p.Port]
+	for _, p := range a.Contract.Ports {
+		old, addrs := bports[p.Port], strings.Join(a.DeviceAddrs(p), ", ") // the addresses: values.yml alone opens it too (#1605)
 		if p.LAN && !old.LAN {
 			r.Human = append(r.Human, fmt.Sprintf("öffnet Port %d von %s ins Heimnetz", p.Port, svc))
 		}
-		if p.Devices != "" && (old.Devices != p.Devices || old.From != p.From) {
-			r.Human = append(r.Human, fmt.Sprintf("öffnet Port %d von %s für die Geräte aus %s%s", p.Port, svc, p.Devices,
+		if addrs != "" && (strings.Join(b.DeviceAddrs(old), ", ") != addrs || old.From != p.From) {
+			r.Human = append(r.Human, fmt.Sprintf("öffnet Port %d von %s für die Geräte %s%s", p.Port, svc, addrs,
 				strings.TrimSuffix(fmt.Sprintf(" und leitet deren Port %d dorthin", p.From), " und leitet deren Port 0 dorthin")))
 		}
 	}
@@ -736,7 +737,6 @@ func (r *Result) contract(svc string, b, a state.Contract, existed bool, mints m
 	for p := range bdata {
 		say("entfernt den Datenpfad %s von %s (nicht mehr gesichert)", p, svc)
 	}
-	r.ports(svc, b, a)
 	if !b.HostNetwork && a.HostNetwork {
 		say("%s läuft im Netz der Box (hostNetwork)", svc)
 	}

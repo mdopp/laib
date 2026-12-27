@@ -231,14 +231,13 @@ work.
   (`ghcr.io/mdopp/`) against `SignedBy`, the rest by digest only.
 - **The boundary.** A new digest is accepted only with a signature from
   the CI on main of the repo the service's template came from; a
-  registry's CI cannot vouch for another registry's app. Its limit:
-  `SignedBy` is still every repo of the owner's, so a registry repo of
-  the owner's could sign an image of a built-in's name. ghcr lets a repo's
-  CI push only to packages linked to that repo, and a change of an
-  image's name is never routine (ADR 0037: only the digest `laib updates`
-  found), so it reaches the box only by a card that names the new image.
-  Narrowing `SignedBy` to the repos that build the built-ins' images is
-  laib#1522.
+  registry's CI cannot vouch for another registry's app. The images
+  of the built-ins have one repo each (`registry.buildsIn`, #1522,
+  2026-12-27): `homes`, `dokumente`, `archiv`, `usage-metrics` their own,
+  every `laib-*` laib's; a signature of another repo of the owner's does
+  not pass for them. What is left: another *name* under `ghcr.io/mdopp/`
+  falls to `SignedBy`, every repo of the owner's, and a change of an
+  image's name reaches the box only by a card that names it (ADR 0037).
 - The kernel's line count is unchanged: `registry.Verify` went into
   `Check`, its one caller, and the repo is looked up where the check is.
 

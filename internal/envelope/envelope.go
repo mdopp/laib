@@ -21,7 +21,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/mdopp/laib/atomicfile"
 
@@ -212,7 +211,7 @@ func Read(ctx context.Context, env *cli.Env, args []string) int {
 	if err != nil {
 		return env.Fail(err)
 	}
-	if !text { // a folder, or a picture the household stored: nothing to redact in its bytes
+	if !text { // a folder, or a picture: nothing to redact in its bytes
 		return cli.Emit(env, ans)
 	}
 	sec, _ := secrets.Load(env.Paths.Secrets, env.Paths.Key)
@@ -227,9 +226,10 @@ func Read(ctx context.Context, env *cli.Env, args []string) int {
 	return cli.ExitOK
 }
 
-// answer is laib read's answer for rel: a folder's entries, a file not
-// UTF-8 as base64 of its bytes, else its text (whether it is: text), up to
-// MaxRead bytes.
+// answer is laib read's answer for rel: a folder's entries, a picture as
+// base64 of its bytes, else its text (whether it is: text), up to MaxRead
+// bytes. Any other binary (a database, a key) is text, so it is scrubbed
+// (#1637).
 func answer(root *os.Root, rel, p string) (map[string]any, bool, error) {
 	if fi, err := root.Stat(rel); err == nil && fi.IsDir() {
 		ls, err := listDir(root, rel, p)
@@ -241,18 +241,10 @@ func answer(root *os.Root, rel, p string) (map[string]any, bool, error) {
 	}
 	b, size, truncated := clip(b, MaxRead)
 	ans := map[string]any{"path": p, "content": string(b), "size": size, "truncated": truncated}
-	if !isText(b, truncated) {
+	if slices.Contains([]string{"image/jpeg", "image/png", "image/webp", "image/gif"}, http.DetectContentType(b)) {
 		ans["encoding"], ans["content"] = "base64", base64.StdEncoding.EncodeToString(b)
 	}
 	return ans, ans["encoding"] == nil, nil
-}
-
-// isText: b is UTF-8; of a cut file the last three bytes may be a rune split by the cut.
-func isText(b []byte, cut bool) bool {
-	if cut {
-		b = b[:len(b)-utf8.UTFMax+1]
-	}
-	return utf8.Valid(b)
 }
 
 // MaxEntries bounds a folder's list in laib read.

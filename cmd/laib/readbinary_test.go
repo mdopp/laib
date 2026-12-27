@@ -76,6 +76,13 @@ func TestReadKeepsTextRedactedAndCutTextIsText(t *testing.T) {
 	if _, ok := got["encoding"]; ok || got["truncated"] != true {
 		t.Fatalf("cut text became binary: encoding %v, truncated %v", got["encoding"], got["truncated"])
 	}
+	// #1637: a database is no picture: it leaves scrubbed, never whole as base64
+	db := filepath.Join(dir, "db.sqlite3")
+	os.WriteFile(db, []byte("SQLite format 3\x00\xff\xfe\x00"+bcrypt1054+"\x00\xff"), 0o644)
+	got, code := readJSON(t, env, db)
+	if _, ok := got["encoding"]; code != cli.ExitOK || ok || strings.Contains(got["content"].(string), bcrypt1054[7:30]) {
+		t.Fatalf("exit %d, a database with a password hash left unredacted: %v", code, got)
+	}
 }
 
 // A folder in the data paths lists its entries (name, size, dir, mtime), one

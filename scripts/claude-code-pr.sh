@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The Werkstatt follows Claude Code (laib#1568, owner 2026-12-14 „Weg C“), run
-# daily by .github/workflows/claude-code.yml. When npm's latest
-# @anthropic-ai/claude-code is newer than the version werkstatt/Containerfile
+# daily by .github/workflows/claude-code.yml. When npm's newest
+# @anthropic-ai/claude-code of at least three days is newer than the version werkstatt/Containerfile
 # pins (ARG CLAUDE_VERSION), it opens one pull request from the fixed branch
 # bot/claude-code (main plus that one line), lets the checks main requires run
 # on it (scripts/pr-checks.sh, ADR 0037 §8), squash-merges exactly that head
@@ -13,6 +13,7 @@
 #
 #   scripts/claude-code-pr.sh            the run
 #   scripts/claude-code-pr.sh neuer <pinned> <latest>   exit 0 when latest is a newer x.y.z
+#   scripts/claude-code-pr.sh reif <time>   npm's times on stdin: the newest version from before <time>
 #
 # Needs git, gh, npm and GH_TOKEN with contents, pull-requests and actions: write.
 set -euo pipefail
@@ -25,9 +26,16 @@ neuer() { # neuer <pinned> <latest>: latest is an x.y.z and newer than pinned
   [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$2" ]
 }
 if [ "${1:-}" = neuer ]; then neuer "$2" "$3"; exit; fi
+if [ "${1:-}" = reif ]; then
+  jq -r --arg before "$2" 'def v: split(".") | map(tonumber); .["dist-tags.latest"] as $l | .time | to_entries
+    | map(select((.key | test("^[0-9]+\\.[0-9]+\\.[0-9]+$")) and .value < $before) | .key | select(v <= ($l | v))) | max_by(v) // empty'
+  exit
+fi
 
 pinned=$(sed -n 's/^ARG CLAUDE_VERSION=//p' "$FILE")
-latest=$(npm view @anthropic-ai/claude-code version 2>/dev/null || true)
+# the newest x.y.z that has stood on npm for three days, up to the one npm
+# calls latest: a taken-over release is found and pulled in that time (#1591)
+latest=$(npm view @anthropic-ai/claude-code time dist-tags.latest --json 2>/dev/null | "$0" reif "$(date -u -d '3 days ago' +%FT%TZ)" || true)
 [ -n "$pinned" ] || { echo "claude-code-pr: no ARG CLAUDE_VERSION in $FILE" >&2; exit 1; }
 [ -n "${GH_REPO:-}" ] || export GH_REPO="${GITHUB_REPOSITORY:?}"
 open=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')

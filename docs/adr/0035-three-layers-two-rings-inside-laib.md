@@ -162,3 +162,12 @@ lists, one card per new source (#1244).
   snapshotted or written, the card says why (Ablauf L-57).
 - Kernel 22,646 → 22,543 lines (103 out), cap 22,650 → 22,547; haushalt cap 1,219; the
   updater's 760.
+
+## Amendment 2026-12-27: what is not moved
+
+The owner went through the open issues and dropped the moves whose gain
+does not carry their cost: the Beobachter container for diag's reading
+findings (#1235), the split of this repo by layer (#1244), the scan
+orders (#1362) and the standing goal of a smaller kernel (#1047; the cap
+in `scripts/loc.sh` holds it). Homes without ties to the host (#1245)
+waits for a Homes outside this box (homes#583).
