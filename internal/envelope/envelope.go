@@ -8,6 +8,7 @@ package envelope
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -110,9 +111,13 @@ func envelope(ctx context.Context, env *cli.Env, st *state.State, svc *state.Ser
 	}
 	used, snapped := spent(recent, svc.Name, env.Actor, verb == "write")
 	budget := policy.Budget(st.Policy) * map[bool]int{true: 10, false: 1}[verb == "write"]
-	if used >= budget {
+	extra, open := 0, 0
+	if proposal.Hand(env.Actor) != "human" && used >= budget {
+		extra, open = grants(env, svc, "versuche")
+	}
+	if used >= budget*(1+extra) {
 		cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: verb, Service: svc.Name, Result: "red", Detail: fmt.Sprintf("%s%d/h). Ein Mensch muss ran: %s", refused, budget, detail)})
-		fmt.Fprintf(env.Errw(), "laib: Budget für %s erschöpft (%d Eingriffe in der letzten Stunde). laib escalate %s \"…\" ist der Weg weiter.\n", svc.Name, budget, svc.Name)
+		fmt.Fprintf(env.Errw(), "laib: Budget für %s erschöpft (%d Eingriffe in der letzten Stunde). %s\n", svc.Name, used, cmp.Or(more(ctx, env, st, svc, budget, open, "laib versuche "+verb+" "+svc.Name), "laib escalate "+svc.Name+" \"…\" ist der Weg weiter."))
 		return cli.ExitRefused
 	}
 	if snapped {

@@ -38,46 +38,74 @@ func gate(ctx context.Context, env *cli.Env, st *state.State, svc *state.Service
 	case private != "approval" || hand == "human" || verb == "write":
 		return cli.ExitOK
 	}
-	granted, open := einblick(env, svc)
-	if granted {
+	granted, open := grants(env, svc, "einblicke")
+	if granted > 0 {
 		return cli.ExitOK
 	}
 	if open == 0 && !policy.Allowed(st.Policy, hand, "propose") {
 		return cli.Refused(env, svc.Name+" ist privat: hineinsehen nur mit einer Freigabe, und "+env.Actor+" darf keine erbitten")
 	}
 	if open == 0 {
-		does := proposal.HandName(hand, false) + " darf eine Stunde lang in " + proposal.Named(svc.Name) + " hineinsehen"
-		name := "einblicke/" + time.Now().UTC().Format("2006-01-02T15-04-05.000000") + "-" + hand + "-" + svc.Name + ".md"
-		cmdline := "laib einblick " + verb + " " + svc.Name + " " + what
-		patch := fmt.Sprintf("--- /dev/null\n+++ b/%s\n@@ -0,0 +1,3 @@\n+# %s\n+\n+%s\n", name, does, cmdline)
-		p, err := proposal.CreateFromEdit(ctx, env.Paths.State, cli.InboxDir(env), env.Actor, "Einblick: "+does+" — "+cmdline, proposal.Edit{Patch: patch}, inbox.JudgeFor(st, env.Actor))
-		if err == nil {
-			p.Does, open = does, p.ID // the card's headline (#746)
-			err = proposal.Save(cli.InboxDir(env), p)
-		}
-		if err != nil {
+		var err error
+		if open, err = ask(ctx, env, st, svc, "einblicke", "Einblick: ", " darf eine Stunde lang in "+proposal.Named(svc.Name)+" hineinsehen", "laib einblick "+verb+" "+svc.Name+" "+what); err != nil {
 			return env.Fail(err)
 		}
 	}
 	return cli.Refused(env, fmt.Sprintf("%s ist privat: das wartet auf Freigabe #%d im Eingang; danach eine Stunde lang", svc.Name, open))
 }
 
-// einblick: whether env's hand may look into svc — a human, or an agent whose
-// Einblick a human approved within GrantFor — and else the card that waits.
-func einblick(env *cli.Env, svc *state.Service) (granted bool, open int) {
+// ask files the card that opens something of svc to env's hand for GrantFor,
+// a file in folder that changes nothing on the box, and gives its number.
+func ask(ctx context.Context, env *cli.Env, st *state.State, svc *state.Service, folder, kind, may, cmdline string) (int, error) {
 	hand := proposal.Hand(env.Actor)
-	granted = hand == "human"
+	does := proposal.HandName(hand, false) + may
+	name := folder + "/" + time.Now().UTC().Format("2006-01-02T15-04-05.000000") + "-" + hand + "-" + svc.Name + ".md"
+	patch := fmt.Sprintf("--- /dev/null\n+++ b/%s\n@@ -0,0 +1,3 @@\n+# %s\n+\n+%s\n", name, does, cmdline)
+	p, err := proposal.CreateFromEdit(ctx, env.Paths.State, cli.InboxDir(env), env.Actor, kind+does+" — "+cmdline, proposal.Edit{Patch: patch}, inbox.JudgeFor(st, env.Actor))
+	if err != nil {
+		return 0, err
+	}
+	p.Does = does // the card's headline (#746)
+	return p.ID, proposal.Save(cli.InboxDir(env), p)
+}
+
+// grants: how many cards of folder for env's hand and svc a human approved
+// within GrantFor (a human needs none), and the one that still waits.
+func grants(env *cli.Env, svc *state.Service, folder string) (granted, open int) {
+	hand := proposal.Hand(env.Actor)
+	if hand == "human" {
+		granted = 1
+	}
 	all, _ := proposal.List(cli.InboxDir(env), false)
 	for _, p := range all {
-		if !p.Boxless() || !strings.HasPrefix(p.Reason, "Einblick:") || !strings.HasSuffix(strings.Join(p.Files, " "), "-"+hand+"-"+svc.Name+".md") {
+		if f := strings.Join(p.Files, " "); !p.Boxless() || !strings.HasPrefix(f, folder+"/") || !strings.HasSuffix(f, "-"+hand+"-"+svc.Name+".md") {
 			continue
 		}
-		granted = granted || p.Status == "approved" && proposal.Hand(p.DecidedBy) == "human" && p.Decided.Add(GrantFor).After(time.Now())
+		if p.Status == "approved" && proposal.Hand(p.DecidedBy) == "human" && p.Decided.Add(GrantFor).After(time.Now()) {
+			granted++
+		}
 		if p.Status == "open" {
 			open = p.ID
 		}
 	}
 	return granted, open
+}
+
+// more is what a hand over its budget gets: the card that gives it the same
+// number again for an hour (owner 2026-12-27). Not the Operator: what it
+// repeats an hour long needs a human, not more tries. "" when it may not ask.
+func more(ctx context.Context, env *cli.Env, st *state.State, svc *state.Service, budget, open int, cmdline string) string {
+	hand := proposal.Hand(env.Actor)
+	if hand == "human" || hand == "ops" || !policy.Allowed(st.Policy, hand, "propose") {
+		return ""
+	}
+	if open == 0 {
+		var err error
+		if open, err = ask(ctx, env, st, svc, "versuche", "Mehr Versuche: ", fmt.Sprintf(" darf eine Stunde lang %d Eingriffe mehr an %s machen", budget, proposal.Named(svc.Name)), cmdline); err != nil {
+			return ""
+		}
+	}
+	return fmt.Sprintf("Mehr davon wartet auf Freigabe #%d im Eingang.", open)
 }
 
 // Withheld starts the line that says lines are missing; laib logs --grep keeps it.
@@ -90,7 +118,7 @@ const Withheld = "— "
 func Journal(ctx context.Context, env *cli.Env, svc *state.Service, unit string, args ...string) string {
 	args, note := append([]string{"--user", "-u", unit, "--no-pager", "-o", "short-iso"}, args...), ""
 	if svc != nil && svc.Contract.Private != "" && !slices.Contains(svc.Oneshots(), unit) {
-		if granted, _ := einblick(env, svc); !granted {
+		if granted, _ := grants(env, svc, "einblicke"); granted == 0 {
 			args, note = append(args, "-t", "systemd", "-t", "podman"), Withheld+svc.Name+" ist privat: hier stehen nur Start, Ende und Fehler; was das Programm selbst schreibt, erst nach einem Einblick (laib look)\n"
 		}
 	}
