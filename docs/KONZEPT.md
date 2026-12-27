@@ -147,7 +147,6 @@ holds the card (ADR 0011):
 | household (qwen3.6-35b-a3b, MTP, 131k; owner 2026-10-17, #285) | Operator, Frage, Bote, Homes by default | always resident, the card never switches between them |
 | qwen3.6-35b-a3b (MTP, 131k), window `full` | Bote for hard questions, long documents | text waits happily two seconds |
 | qwen4-35b-a3b (or a card's own preset), under the lease | Werkstatt (the Auftragsbrett's lane `qwen`, ADR 0038) | the window is a timer; the Bote can propose to move it ("heute Filmabend") |
-| gemma-4-12b, window `shared` | foundry-chronicle | fits beside the voice stack |
 
 Consumers ask the lease for a preset; the windows are named for what they
 do to the card (ADR 0011, amendment 2026-10-14).
