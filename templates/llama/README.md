@@ -27,8 +27,7 @@ units reading `voice-device.env`, and the 1.3 s turn.
 | `register_http_check` against ServiceBay's API | `health:` in laib.yml |
 | `set_voice_device` (voice stack to CPU in heavy modes) | the lease itself: a window with `voice: cpu` writes `voice-device.env` in its folder, and laib's `pause --restart` restarts the voice units |
 
-Consumers: the Werkstatt's Auftragsbrett workers and
-foundry-chronicle. All address `127.0.0.1:<PORT>` from host services and
+Consumers: the Werkstatt's Auftragsbrett workers. All address `127.0.0.1:<PORT>` from host services and
 `host.containers.internal:<PORT>` from isolated pods (ServiceBay ADR 0007).
 
 ## The lease (#42)

@@ -23,7 +23,7 @@ Pod YAML and `variables.json`, with `podlet`/hand for the units, then
 |---|---|---|
 | home-assistant (8123, zwave 8091, 3 containers) | `home-assistant` | built-in: HA, Z-Wave JS UI, Matter on the host network; onboarding and the Wyoming/CalDAV/MQTT integrations are configuration in HA |
 | solaris (4 containers: chat, gatekeeper, …) | retired (ADR 0015); Homes + Bote + Frage | `bote`, `frage` and `homes` built-ins exist; Homes is its own repo, `mdopp/homes` |
-| solaris-whisper, solaris-tts, solaris-wakeword-trainer, solaris-whisper-batch (GPU) | `stimme` | built-in: Whisper, Piper and openWakeWord as Wyoming units; the wake word is the pretrained „Okay Nabu“ (ADR 0030, amended 2026-12-04; Laib's own trainer, `laib-wakeword-trainer`, #128, is gone); Martin (Kokoro, OpenAI API) is not in the Assist path; whisper-batch was foundry-chronicle's and moved with it: `chronik-whisper` in foundry-chronicle's template (Stimme's Wyoming Whisper returns no timestamps) |
+| solaris-whisper, solaris-tts, solaris-wakeword-trainer, solaris-whisper-batch (GPU) | `stimme` | built-in: Whisper, Piper and openWakeWord as Wyoming units; the wake word is the pretrained „Okay Nabu“ (ADR 0030, amended 2026-12-04; Laib's own trainer, `laib-wakeword-trainer`, #128, is gone); Martin (Kokoro, OpenAI API) is not in the Assist path; whisper-batch went with its only user |
 | media (Jellyfin, GPU) | `media` + `audiobookshelf` + `music-assistant` | built-ins: Jellyfin keeps music and video; the family logs in with their LLDAP accounts through the LDAP-Authentication plugin, Quick Connect on (#256); ServiceBay's twin libraries ("Music2" on Music's folders) are removed by media's post-deploy (#646). Audiobookshelf takes Hörbücher, Hörspiele and Podcasts: metadata next to the files, a paced one-time match against audible.de, Hörspiel series from `<NNN> - <Titel>`, the feeds of `podcasts/sync_podcasts.py` subscribed with auto-download (#646); its family login is set from Laib's OIDC secret on every apply, the cached client rebuilt, so the drift that retired it on ServiceBay cannot stay (#255). Music Assistant drives the speakers for Assist, with the share's radio stations as favourites and Audiobookshelf as a source (#646) |
 | immich (4 containers, ML) | `immich` | built-in |
 | paperless (3 containers) | `paperless` | built-in with OIDC logins through Authelia |
@@ -35,8 +35,7 @@ Pod YAML and `variables.json`, with `podlet`/hand for the units, then
 | claude-dev, pi-web | `werkstatt` | built-in, v1 |
 | solaris-import-google (8097) | one-shot importers into Radicale/Paperless (ADR 0017) | becomes scripts, no service: `scripts/import-google.py` brings a Takeout's calendars and contacts into a person's Radicale over DAV (#372) |
 | usage-metrics (8095) | `usage-metrics` | built-in (kept, #238): no route, in-box callers on 8094 (8095 is Music Assistant's), the SQLite file at ServiceBay's path; Homes and the Bote count into it, unanswered sentences 30 days (#266) |
-| daggerheart-chronik (8701), daggerheart-asteroids (dead), flutstunde (8092) | external registries (flutstunde, foundry-chronicle) | **their repos add a `laib.yml`**; `laib template sync` pulls them. foundry-chronicle's is `chronik` (`templates/chronik`, foundry-chronicle#362): bot and timestamped Whisper in their own namespaces, Piper from `stimme` for the announcement |
-| foundry-chronicle (lease holder, not a unit here) | client of `laib-lease` | speaks Laib's lease contract from `${MODEL_LEASE}`/`${MODEL_KEY}`, preset `gemma-4-12b` (ADR 0011 amendment 2026-10-14, foundry-chronicle#362) |
+| daggerheart-asteroids (dead), flutstunde (8092) | external registry (flutstunde) | **its repo adds a `laib.yml`**; `laib template sync` pulls it |
 
 ## New, not there today
 
@@ -98,7 +97,7 @@ again. The fix, in the order the family is never without their books:
 Afterwards Symfonium sees music (and video) only; Hörbücher and Podcasts
 are in the Audiobookshelf app (hoerbuecher.<domain>), radio on the
 speakers through Music Assistant and Home Assistant.
-- Repos that need a `laib.yml`: flutstunde. foundry-chronicle has one (`chronik`).
+- Repos that need a `laib.yml`: flutstunde.
 - Decisions: `mdopp/laib-templates` to create (usage-metrics: kept, #238).
 
 Each port is mechanical: the contract comes from `variables.json` and the
