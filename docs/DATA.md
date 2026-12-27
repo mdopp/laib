@@ -1166,9 +1166,9 @@ played or is in the middle of (`music/recently_played_items`,
 home only; closing the party revokes `party_guest`, the TV's session ends
 after a day (flow 51).
 
-With `TV_BILD: "on"` too (off by default) that code is no longer there for a
-party only: it stands on the TV whenever music plays on it, for everybody
-in the room, or who sees the screen, and is on the house's Wi-Fi. A code
+With `TV_BILD: "on"` too (off by default) that code stands on the TV during
+a party whenever music plays on it, for everybody who sees the screen and is
+on the house's Wi-Fi. A code
 ends 8 hours after it was made and a guest's session 24 hours after
 joining, neither is extended, so a photo of the screen is worthless the
 next day. `TV_BILD` alone gives nobody access: with `PARTY` off MA makes no

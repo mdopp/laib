@@ -53,14 +53,19 @@ Assistant (#526).
   off, the join link, nothing else of MA's. The end is kept in
   `check/laib-party.json`, so an apply in the middle leaves the party alone.
   With `PARTY: "on"` it is always open and the button only shows the code.
-- **What plays, on the TV by itself** (owner 2026-12-27): `TV_BILD: "on"`
-  (off by default). `music-assistant-tv.py` runs beside MA and, when music
-  starts on a TV, opens MA's party view there: the cover as background, the
-  title, the next songs. A station shows its name and logo or what MA reads
-  of its running song, a podcast its episode.
-  - **The QR code is `PARTY`'s.** With both on, the code stands on the TV
-    whenever music plays there. With `PARTY` off MA gives out no code, nobody
-    joins, and the page leaves its place out.
+- **The party's picture, and Google's app otherwise** (owner 2026-12-27: „Und
+  die direkte Anzeige sonst von Google war doch OK“): `TV_BILD: "on"` (off by
+  default). `music-assistant-tv.py` runs beside MA and owns its setting „Use
+  Music Assistant Cast App“ of every Cast device.
+  - **No party**: every Cast device plays with Google's own receiver app. A
+    phone's cast controls name that one, not Music Assistant, and the screen
+    shows what Google's app shows. No picture of MA's.
+  - **A party** (Homes' button, or `PARTY: "on"`): devices with a screen play
+    with MA's receiver app, and its party view comes up where music plays:
+    the cover as background, the title, the next songs, the QR code. Music
+    that runs already is resumed there once, a short gap. When the party ends
+    the picture goes within seconds and the music plays on; the next start is
+    in Google's app again.
   - **The code changes by itself.** One lives 8 hours from when it was made
     (`party_duration` in `music-assistant-party.py`), a guest's session 24 hours from joining;
     neither is ever extended, and a restart changes neither: both ends are
@@ -74,8 +79,8 @@ Assistant (#526).
   - The party view chooses its room itself. While it would show another room
     than the TV's, the TV gets MA's „now playing“ of its own player instead:
     cover, title and time, no next songs and **no QR code**.
-  - Only a Cast device with a screen that plays by itself, with MA's own
-    receiver app. Not groups, pairs or speakers, and not a TV that plays by
-    AirPlay or DLNA: opening the picture there would cut the music.
-  - Not yet seen on a real TV (2026-12-27): that it starts by itself, and
-    that opening it again swaps the code without a break in the music.
+  - Only a Cast device with a screen that plays by itself. Not groups, pairs
+    or speakers, and not a TV that plays by AirPlay or DLNA: opening the
+    picture there would cut the music.
+  - Seen on a real screen (2026-12-27): the picture comes by itself. Not yet:
+    the change of the app when a party opens while music plays.

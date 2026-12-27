@@ -1,15 +1,20 @@
-"""What plays, on the TV it plays on (owner 2026-12-27): when music starts on a player with a
-screen, Music Assistant's party view (cover, title, the next songs) comes up there by itself, as
-its button „Dashboard anzeigen“ would do it. The QR code on it is PARTY's alone: while that is
-off, Music Assistant hands out no code and the page has none to draw.
+"""What the house's Cast devices show while music plays (owner 2026-12-27: „Wenn wir Party haben ist es halt so, dass hier
+auf Musik Assistent verwiesen wird. Und die direkte Anzeige sonst von Google war doch OK“).
+
+- No party, the normal case: every Cast device plays with Google's own receiver app, so a phone's cast controls and
+  the screen look as with any other app. No picture of Music Assistant's.
+- A party (guest access on: Homes' button or PARTY=on): the devices with a screen play with Music Assistant's receiver
+  app, and its party view (cover, title, the next songs, the QR code) comes up by itself where music plays. Music that
+  runs already is resumed once in the new app: a short gap. After the party the picture goes; the music plays on, and
+  the next start is Google's app again.
+This helper owns Music Assistant's setting „Use Music Assistant Cast App“ of every Cast device.
 
 - Once per playback: a picture someone closed while it played stays closed until the music was off for END_S.
   A screen that shows a dashboard already is left alone.
-- Only a single Cast device that plays with Music Assistant's own receiver app: opening the
-  picture on any other way of playing would start that app and cut the music.
+- Only a single Cast device that plays by Cast: opening the picture on any other way of playing would cut the music.
 - The party view chooses its room itself. While it chooses another one, this screen gets
   „now playing“ of its own player instead (cover, title, time; no next songs, no QR code).
-- A code lives party_duration hours (post-deploy: 8), and the page asks for it only when it
+- A code lives party_duration hours (music-assistant-party.py: 8), and the page asks for it only when it
   loads. Every CODE_S this looks whether the code is still the one the page got, and opens the
   picture again when it is not. The code itself is never printed or kept in a file.
 - END_S after the music stopped it takes its picture away, never one somebody else opened.
@@ -58,6 +63,25 @@ def endpoint(player):
     return found
 
 
+def google_or_ours(party):
+    """Google's receiver app on every Cast device; during a party Music Assistant's own on those with a screen, for its picture.
+    Returns the players that changed to ours."""
+    screens, ours = {d["dashboard_id"] for d in cmd("dashboard/dashboards") or []}, set()
+    for player in cmd("players/all") or []:
+        pid = player["player_id"]
+        try:
+            values = (cmd("config/players/get", player_id=pid) or {}).get("values") or {}
+            for key, v in values.items():
+                want = party and "chromecast_" + (key.split("||")[0] if "||" in key else pid) in screens
+                if key.split("||")[-1] == "use_mass_app" and v.get("value") is not want:
+                    cmd("config/players/save", player_id=pid, values={key: want})
+                    if want:
+                        ours.add(pid)
+        except urllib.error.HTTPError as e:   # one player's refusal never holds up the others
+            say(f"Cast-App: Music Assistant lehnt ab: HTTP {e.code}")
+    return ours
+
+
 def session(screen):
     return next((s for s in cmd("dashboard/sessions") or [] if s.get("dashboard_id") == screen), None)
 
@@ -84,7 +108,8 @@ def run_of(screen=None, seen=None, tries=0):
 
 class Watch:
     def __init__(self):
-        self.first = True
+        self.first, self.party, self.known, self.look = True, None, None, 0.0   # party: open or not, None until asked
+        self.google = set()   # began in Google's app before the party: started again in ours before a picture comes
         try:
             with open(KEEP) as f:
                 self.runs = {q: run_of(s, v, TRIES) for q, (s, v) in json.load(f).items()}
@@ -109,6 +134,9 @@ class Watch:
         player = next((p for p in cmd("players/all") or [] if p.get("player_id") == queue), None)
         screen = endpoint(player) if player else None
         if screen and not session(screen):
+            if queue in self.google:
+                self.google.discard(queue)
+                cmd("player_queues/resume", queue_id=queue)
             self.show(queue, run, screen, view(queue))
         run["tries"] = TRIES
 
@@ -129,6 +157,32 @@ class Watch:
             self.show(queue, run, run["screen"], v)
 
     def end(self, queue, run):
+        self.off(run)
+        del self.runs[queue]
+        self.keep()
+
+    def mode(self, queues):
+        """party or not, and with it the receiver app; asked every CODE_S, set when it changed or a player came"""
+        if time.monotonic() < self.look:
+            return
+        party = code() is not None
+        known = (party, sorted(p["player_id"] for p in cmd("players/all") or [] if p.get("available", True)))
+        if known != self.known:
+            if not party:
+                self.google.clear()
+                for run in self.runs.values():
+                    if run["screen"]:
+                        self.off(run)
+            ours = google_or_ours(party)
+            self.google |= {q for q in ours if queues.get(q) in ("playing", "paused")}
+            if self.party is False and party:   # it opened just now: also where music plays already
+                for run in self.runs.values():
+                    run["tries"] = 0
+            self.known, self.party = known, party
+        self.look = time.monotonic() + CODE_S
+
+    def off(self, run):
+        """our picture away; one somebody else opened stays"""
         try:
             s = session(run["screen"]) if run["screen"] else None
             if run["screen"] and (s is None or s.get("dashboard") == run["view"]):
@@ -136,14 +190,16 @@ class Watch:
                 say("Bild aus")
         except urllib.error.HTTPError as e:
             say(f"Bild aus: Music Assistant lehnt ab: HTTP {e.code}")
-        del self.runs[queue]
+        run["screen"] = None
         self.keep()
 
     def tick(self):
-        playing = {q["queue_id"] for q in cmd("player_queues/all") or [] if q.get("active") and q.get("state") == "playing"}
+        queues = {q["queue_id"]: q.get("state") for q in cmd("player_queues/all") or [] if q.get("active")}
+        playing = {q for q, state in queues.items() if state == "playing"}
         for queue in playing:
             run = self.runs.setdefault(queue, run_of(tries=TRIES if self.first else 0))
             run["quiet"] = None
+        self.mode(queues)
         self.first = False
         for queue, run in list(self.runs.items()):
             try:
@@ -153,7 +209,7 @@ class Watch:
                         self.end(queue, run)
                 elif run["screen"]:
                     self.follow(queue, run)
-                elif run["tries"] < TRIES:
+                elif self.party and run["tries"] < TRIES:
                     self.start(queue, run)
             except urllib.error.HTTPError as e:   # this screen's refusal; Music Assistant itself answers
                 say(f"Music Assistant lehnt ab: HTTP {e.code}")
