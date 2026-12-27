@@ -102,10 +102,12 @@ func TestWhatAProposalWaitsFor(t *testing.T) {
 	save(t, env, &proposal.Proposal{ID: 8, Status: "stale", Refiled: 9})
 	save(t, env, &proposal.Proposal{ID: 9, Status: "stale", Refiled: 1})
 	aufgaben.Update(context.Background(), env.Paths.State, "test", func(l []aufgaben.Aufgabe) ([]aufgaben.Aufgabe, string, error) {
-		l, _ = aufgaben.Add(l, aufgaben.Aufgabe{Titel: "Offen", Weg: &aufgaben.Weg{Schluessel: "WHO_MAIL"}}, "t", time.Now())
-		l, _ = aufgaben.Add(l, aufgaben.Aufgabe{Titel: "Erledigt"}, "t", time.Now())
-		l, _ = aufgaben.Add(l, aufgaben.Aufgabe{Titel: "Ohne Weg"}, "t", time.Now())
+		l, _, _ = aufgaben.Add(l, aufgaben.Aufgabe{Titel: "Offen", Weg: &aufgaben.Weg{Schluessel: "WHO_MAIL"}}, "t", time.Now())
+		l, _, _ = aufgaben.Add(l, aufgaben.Aufgabe{Titel: "Erledigt"}, "t", time.Now())
+		l, _, _ = aufgaben.Add(l, aufgaben.Aufgabe{Titel: "Ohne Weg"}, "t", time.Now())
+		l, _, _ = aufgaben.Add(l, aufgaben.Aufgabe{Titel: "Abgelehnt"}, "t", time.Now())
 		aufgaben.Done(l, 2, "t", "", time.Now())
+		aufgaben.Reject(l, 4, "t", "", time.Now())
 		return l, "add", nil
 	})
 	for _, c := range []struct {
@@ -130,8 +132,9 @@ func TestWhatAProposalWaitsFor(t *testing.T) {
 		{"schluessel:GONE_KEY", []Wait{{Text: "wartet auf den Schlüssel „GONE_KEY“", Link: "https://laib.example.home/schluessel?name=GONE_KEY"}}},
 		{"aufgabe:1", []Wait{{Text: "wartet auf Box-Aufgabe #1 „Offen“", Link: "https://laib.example.home/schluessel?name=WHO_MAIL"}}},
 		{"aufgabe:2", nil},
-		{"aufgabe:3", []Wait{{Text: "wartet auf Box-Aufgabe #3 „Ohne Weg“", Link: "https://laib.example.home/#aufgabe-3"}}}, // on Laib's Status page (#1236)
-		{"aufgabe:4", []Wait{{Text: "wartet auf Box-Aufgabe #4, die es nicht gibt: diesen ablehnen oder neu vorschlagen", Nie: true}}},
+		{"aufgabe:3", []Wait{{Text: "wartet auf Box-Aufgabe #3 „Ohne Weg“", Link: "https://laib.example.home/#aufgabe-3"}}},                        // on Laib's Status page (#1236)
+		{"aufgabe:4", []Wait{{Text: "wartet auf Box-Aufgabe #4 „Abgelehnt“, die abgelehnt ist: diesen ablehnen oder neu vorschlagen", Nie: true}}}, // never done (L-169)
+		{"aufgabe:5", []Wait{{Text: "wartet auf Box-Aufgabe #5, die es nicht gibt: diesen ablehnen oder neu vorschlagen", Nie: true}}},
 	} {
 		if got := Waits(env, st, &proposal.Proposal{WartetAuf: []string{c.wait}}); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %+v, want %+v", c.wait, got, c.want)

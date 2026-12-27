@@ -167,6 +167,8 @@ def task(s, owner, cause, now):
         return "die Box-Aufgabe dazu ist schon offen"
     r = s.call("laib_aufgabe", action="add", titel=owner, warum=cause, weg="laib", erinnern=(now + timedelta(days=7)).date().isoformat())
     m = ID.search(r.text or "")
+    if r.error and "abgelehnt" in (r.text or ""):  # owner 2026-12-11: a subject he rejected is not raised again
+        return "die Box-Aufgabe dazu hast du abgelehnt; Laib legt sie nicht neu an"
     return f"die Box-Aufgabe #{m[1]} ist für dich" if m and not r.error else f"die Box-Aufgabe ließ sich nicht anlegen: {first_line(r.text)}"
 
 
