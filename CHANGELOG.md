@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.103.1](https://github.com/mdopp/laib/compare/v2.103.0...v2.103.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* hardening from the triage of 2026-12-27, and stale docs ([#1717](https://github.com/mdopp/laib/issues/1717)) ([242a542](https://github.com/mdopp/laib/commit/242a542fd67a89ca9b3088644597615e16e2da0e))
+
 ## [2.103.0](https://github.com/mdopp/laib/compare/v2.102.0...v2.103.0) (2026-12-26)
 
 
