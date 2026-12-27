@@ -8,8 +8,11 @@ The device wakes on itself (microWakeWord, „Okay Nabu“ from its firmware) an
 what follows to Home Assistant, which hands it to Whisper over Wyoming. This sits in that
 path: Home Assistant's Whisper entry points at it (WAKES_LISTEN, 127.0.0.1:10301,
 home-assistant's post-deploy prefers it when it answers), and every byte goes on to Whisper
-(WHISPER, 127.0.0.1:10300) and back unchanged. A copy of the events is read on the side; an
-event it cannot read stops the reading, never the forwarding.
+(WHISPER, 127.0.0.1:10300) and back unchanged, but for one thing: a transcript that starts with
+the wake word („Okay Nabu, wie spät ist es?“, said in one breath) goes on without it. Home
+Assistant's own sentences do not know the word, so „Okay Nabu, …“ missed the clock and every
+lamp and ended in a web search (2026-12-27). An event it cannot read stops the reading, never
+the forwarding.
 
 For each transcript:
 
@@ -68,6 +71,14 @@ def addressed(text: str, called: set) -> bool:
     return bool(w) and (w[0] in called or w[0] in COMMANDS)
 
 
+def without_call(text: str, phrase: str) -> str:
+    """the sentence without the wake word in front; the text as it is when nothing would be left"""
+    greets = "|".join(sorted({"okay", "ok"} if {"okay", "ok"} & set(words(phrase)) else {"hey", "hei"}))
+    called = "|".join(sorted(map(re.escape, names(phrase))))
+    rest = re.sub(rf"^\W*(?:(?:{greets})\b\W*(?:(?:{called})\b\W*)?|(?:{called})\b\W*)", "", text, count=1, flags=re.I)
+    return rest[:1].upper() + rest[1:] if words(rest) and rest != text else text
+
+
 def fehlalarm(text: str) -> bool:
     w = words(text)
     return "fehlalarm" in w and len(w) <= 5
@@ -78,6 +89,7 @@ class Wakes:
 
     def __init__(self, micro: pathlib.Path, phrase: str, followup: float = 30, window: float = 600, clock=time.time):
         self.counts = micro / "laib-wakes.json"
+        self.phrase = phrase
         self.called, self.followup, self.window, self.clock = names(phrase), followup, window, clock
         self.last_end, self.last = None, None   # the last transcription's time; the last wake (time, day, without)
 
@@ -131,27 +143,32 @@ class Events:
     """Wyoming's framing: a JSON line, then data_length bytes of more data, then payload_length bytes"""
 
     def __init__(self):
-        self.buf, self.head = b"", None
+        self.buf, self.head, self.line = b"", None, b""
 
-    def feed(self, data: bytes) -> list:
+    def rest(self) -> bytes:
+        """what came in and is no whole event yet"""
+        return self.line + self.buf
+
+    def feed(self, data: bytes):
+        """(type, data, payload, the event's own bytes), one by one"""
         self.buf += data
-        out = []
         while True:
             if self.head is None:
                 i = self.buf.find(b"\n")
                 if i < 0:
                     if len(self.buf) > 1 << 20:
                         raise ValueError("no event line in 1 MiB")
-                    return out
-                self.head, self.buf = json.loads(self.buf[:i]), self.buf[i + 1:]
+                    return
+                self.head, self.line, self.buf = json.loads(self.buf[:i]), self.buf[:i + 1], self.buf[i + 1:]
             dl, pl = int(self.head.get("data_length") or 0), int(self.head.get("payload_length") or 0)
             if len(self.buf) < dl + pl:
-                return out
+                return
             d = dict(self.head.get("data") or {})
             if dl:
                 d.update(json.loads(self.buf[:dl]))
-            out.append((self.head.get("type"), d, self.buf[dl:dl + pl]))
-            self.buf, self.head = self.buf[dl + pl:], None
+            event = self.head.get("type"), d, self.buf[dl:dl + pl], self.line + self.buf[:dl + pl]
+            self.buf, self.head, self.line = self.buf[dl + pl:], None, b""
+            yield event
 
 
 class Run:
@@ -160,24 +177,42 @@ class Run:
     def __init__(self, wakes: Wakes):
         self.wakes = wakes
 
-    def see(self, kind, data, payload) -> None:
-        if kind == "transcript":
-            print(f"stimme-wakes: {self.wakes.heard(str(data.get('text') or ''))}", flush=True)
+    def see(self, kind, data, payload, raw: bytes) -> bytes:
+        """the event's bytes as they go on"""
+        if kind != "transcript":
+            return raw
+        text = str(data.get("text") or "")
+        short = without_call(text, self.wakes.phrase)
+        try:
+            print(f"stimme-wakes: {self.wakes.heard(text)}{' (mit Weckwort im Satz)' if short != text else ''}", flush=True)
+        except OSError as err:   # the count is not worth the sentence
+            print(f"stimme-wakes: not counted ({type(err).__name__})", flush=True)
+        if short == text:
+            return raw
+        body = json.dumps({**data, "text": short}, ensure_ascii=False).encode()
+        head = {**json.loads(raw.split(b"\n", 1)[0]), "data_length": len(body)}
+        head.pop("data", None)
+        return json.dumps(head).encode() + b"\n" + body + payload
 
 
 async def pump(src, dst, events: Events, run: Run) -> None:
     reading = True
     try:
         while data := await src.read(65536):
-            dst.write(data)
-            await dst.drain()
             if reading:
                 try:
                     for ev in events.feed(data):
-                        run.see(*ev)
-                except (ValueError, TypeError, KeyError, OSError) as err:
+                        dst.write(run.see(*ev))
+                except (ValueError, TypeError, KeyError) as err:
                     reading = False   # forwarding goes on; this connection is not judged
+                    dst.write(events.rest())
                     print(f"stimme-wakes: an event it cannot read ({type(err).__name__}), this connection is only forwarded", flush=True)
+            else:
+                dst.write(data)
+            await dst.drain()
+        if reading:
+            dst.write(events.rest())
+            await dst.drain()
     finally:
         dst.close()
 

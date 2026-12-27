@@ -528,9 +528,12 @@ SPOKEN = "['light', 'switch', 'fan', 'cover', 'climate', 'media_player', 'lock',
 # typed, or by voice from the phone app (no satellite, no tone possible), it is empty and Frage answers as before.
 FRAGE_PROMPT_760 = ("Antworte kurz, auf Deutsch, zum Vorlesen.\n"
                     "Geräte: {{ states | selectattr('domain', 'in', " + SPOKEN + ") | map(attribute='name') | join('; ') }}")
-FRAGE_PROMPT = FRAGE_PROMPT_760 + ("\nSatellit: {% set d = llm_context.device_id %}"
+FRAGE_PROMPT_SAT = FRAGE_PROMPT_760 + ("\nSatellit: {% set d = llm_context.device_id %}"
                                    "{{ d if d and (device_entities(d) | select('match', 'assist_satellite[.]') | list) else '' }}")
-FRAGE_OLD_PROMPTS = ("Antworte kurz, auf Deutsch, zum Vorlesen.", FRAGE_PROMPT_760)   # Laib's own before: replaced; any other is the owner's
+# Its fourth line is the house's clock: Frage searched the web for the time and said it did not know (2026-12-27).
+FRAGE_PROMPT = FRAGE_PROMPT_SAT + ("\nJetzt: {{ ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'][now().weekday()] }}, "
+                                   "{{ now().strftime('%d.%m.%Y, %H:%M') }} Uhr")
+FRAGE_OLD_PROMPTS = ("Antworte kurz, auf Deutsch, zum Vorlesen.", FRAGE_PROMPT_760, FRAGE_PROMPT_SAT)   # Laib's own before: replaced; any other is the owner's
 
 
 def frage_prompt(tok, entry_id, sub):
@@ -554,7 +557,7 @@ def frage_prompt(tok, entry_id, sub):
     st, done = call("POST", "/api/config/config_entries/subentries/flow/" + flow["flow_id"], dict(data, prompt=FRAGE_PROMPT), token=tok)
     if (done or {}).get("reason") != "reconfigure_successful":
         raise RuntimeError(f"Frage's prompt was refused: {(done or {}).get('reason') or (done or {}).get('errors') or st}")
-    print("home-assistant: Frage's prompt names the devices and the asking satellite now (#760)")
+    print("home-assistant: Frage's prompt names the devices, the asking satellite and the time now (#760)")
 
 
 def frage_agent():

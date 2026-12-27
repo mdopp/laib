@@ -36,6 +36,10 @@ whose agent is Frage gets `prefer_local_intents: true` (ADR 0015, #557):
 „Mach Bambi aus“ is HA's intent in about a second, not a web search. Without Frage the hook says so and stays green; `laib
 diag` lists „Frage als Gesprächsagent: fehlt“.
 
+**The time.** The prompt's fourth line, `Jetzt: …`, is the house's weekday, date and
+time: Frage answers „wie spät ist es“ from it without a search when HA's own sentence
+missed it, and knows today's date in every summary.
+
 **A wake nobody meant** (owner 2026-11-14). Frage's prompt has a third line,
 `Satellit: …`: HA renders the asking device into it when that device has an
 `assist_satellite` entity (`device_entities`), else nothing (typed, or the

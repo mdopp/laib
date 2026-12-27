@@ -65,11 +65,11 @@ func TestAskSearchesThenSummarises(t *testing.T) {
 func TestNoHitsIsAnHonestSentence(t *testing.T) {
 	s, m := fakes(t, nil)
 	c := Config{SearxURL: s, ModelURL: m + "/v1"}
-	a, err := c.Ask(t.Context(), "xyzzy")
+	a, err := c.Ask(t.Context(), "xyzzy", "")
 	if err != nil || !strings.Contains(a.Answer, "nichts gefunden") {
 		t.Fatalf("%+v %v", a, err)
 	}
-	if _, err := c.Ask(t.Context(), "  "); err == nil {
+	if _, err := c.Ask(t.Context(), "  ", ""); err == nil {
 		t.Fatal("empty question accepted")
 	}
 }

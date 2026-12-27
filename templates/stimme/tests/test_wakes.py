@@ -56,6 +56,14 @@ class Judge(unittest.TestCase):
         self.assertEqual(self.heard(""), "ohne")
         self.assertEqual(self.heard("Untertitel der Amara.org-Community"), "ohne")
 
+    # Ablauf L-221
+    def test_the_wake_word_in_the_sentence_goes(self):
+        for said, on in (("Okay Nabu, wie spät ist es?", "Wie spät ist es?"), ("OK, Nabu. Schalte das Sofalicht aus.", "Schalte das Sofalicht aus."),
+                         ("Nabu, stell einen Timer", "Stell einen Timer"), ("Okay, wie spät ist es?", "Wie spät ist es?"),
+                         ("Wie spät ist es?", "Wie spät ist es?"), ("Okay Nabu.", "Okay Nabu."), ("Okay", "Okay"), ("", ""),
+                         ("Okayama liegt wo?", "Okayama liegt wo?"), ("Spiele Nabucco", "Spiele Nabucco")):
+            self.assertEqual(wakes.without_call(said, "Okay Nabu"), on, said)
+
     def test_a_follow_up_is_no_wake(self):
         self.heard("Mach das Licht an")
         self.assertEqual(self.heard("Ja", later=8), "folge", "the device listened on after the assistant asked back")
@@ -148,6 +156,17 @@ class Forward(unittest.TestCase):
         self.assertEqual(json.loads((d / "micro" / "laib-wakes.json").read_text())["tage"].popitem()[1], {"geweckt": 1, "ohne": 1})
         self.assertNotIn("Wiedersehen", out.getvalue(), "what the household said is never printed")
 
+    # Ablauf L-221
+    def test_the_transcript_goes_on_without_the_wake_word(self):
+        with tempfile.TemporaryDirectory() as d, redirect_stdout(io.StringIO()) as out:
+            run, e = wakes.Run(wakes.Wakes(Path(d), "Okay Nabu")), wakes.Events()
+            raw = json.dumps({"text": "Okay Nabu, wie spät ist es?", "language": "de"}).encode()
+            sent = json.dumps({"type": "transcript", "data_length": len(raw), "version": "1.5.4"}).encode() + b"\n" + raw
+            on = b"".join(run.see(*ev) for part in (sent[:20], sent[20:]) for ev in e.feed(part))
+            kind, data, payload, _ = next(wakes.Events().feed(on))
+        self.assertEqual((kind, data, payload), ("transcript", {"text": "Wie spät ist es?", "language": "de"}, b""))
+        self.assertEqual(out.getvalue(), "stimme-wakes: befehl (mit Weckwort im Satz)\n")
+
     # Ablauf L-47
     def test_frages_signal_is_one_line_and_nothing_else(self):
         d = Path(tempfile.mkdtemp())
@@ -174,7 +193,8 @@ class Forward(unittest.TestCase):
     def test_an_event_it_cannot_read_is_still_forwarded(self):
         e = wakes.Events()
         with self.assertRaises(ValueError):
-            e.feed(b"not json\n")
+            list(e.feed(b"not json\n"))
+        self.assertEqual(e.rest(), b"not json\n")
 
     def test_the_unit_and_the_contract(self):
         u = (T / "stimme-wakes.container").read_text()

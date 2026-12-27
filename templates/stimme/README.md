@@ -76,7 +76,9 @@ No satellite, or one Home Assistant does not reach, is no measurement.
 
 **The wakes** (#825). On its first day the Voice PE woke twice in ten minutes on
 room talk. `stimme-wakes` (127.0.0.1:10301, Home Assistant's Whisper entry)
-forwards every byte to Whisper on 10300 and back and reads the transcripts on
+forwards every byte to Whisper on 10300 and back (a transcript without
+the wake word in front: „Okay Nabu, wie spät ist es?“ reaches Home Assistant as
+„Wie spät ist es?“, else none of its sentences match) and reads the transcripts on
 the side. A transcript that starts with neither the wake word's name nor a
 command (`COMMANDS` in `stimme-wakes.py`) is a wake without a command;
 „Fehlalarm“ right after a wake (within ten minutes) marks that wake too; a
