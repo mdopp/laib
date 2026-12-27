@@ -199,8 +199,8 @@ grep -q "key=new" "$WORK/data/whoami/cfg/app.conf" || fail "write content"
 grep -q "exec in systemd-whoami: cat /etc/hostname" <<<"$(LAIB_ACTOR=ops "$BIN" exec whoami -- cat /etc/hostname)" || fail "exec"
 grep -q "grün" <<<"$(LAIB_ACTOR=ops "$BIN" restart whoami)" || fail "restart"
 if LAIB_ACTOR=resident "$BIN" exec whoami -- id >/dev/null 2>&1; then fail "resident may exec"; fi
-# budget: write + exec + restart are three; five more reach RepairBudget (8); the ninth is refused
-for i in 1 2 3 4 5; do LAIB_ACTOR=ops "$BIN" exec whoami -- true >/dev/null 2>&1 || true; done
+# budget: exec + restart are two (a write has its own, #1641); six more reach RepairBudget (8); the ninth is refused
+for i in 1 2 3 4 5 6; do LAIB_ACTOR=ops "$BIN" exec whoami -- true >/dev/null 2>&1 || true; done
 if LAIB_ACTOR=ops "$BIN" exec whoami -- true >/dev/null 2>&1; then fail "budget not enforced"; fi
 grep -q "eskaliert" <<<"$(LAIB_ACTOR=ops "$BIN" escalate whoami "budget spent, needs a look")" || fail "escalate"
 [ "$(grep -c 'restic backup --tag pre-repair' "$SYSTEMCTL_LOG")" = 1 ] || fail "pre-repair snapshot expected exactly once per hour"
