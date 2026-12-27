@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.107.0](https://github.com/mdopp/laib/compare/v2.106.0...v2.107.0) (2026-12-27)
+
+
+### Features
+
+* **podcasts:** Homes has the podcasts, Audiobookshelf keeps the books ([#1737](https://github.com/mdopp/laib/issues/1737)) ([b1f29e8](https://github.com/mdopp/laib/commit/b1f29e8602e3fa563935126c68f90c29ecc835ce))
+
 ## [2.106.0](https://github.com/mdopp/laib/compare/v2.105.0...v2.106.0) (2026-12-27)
 
 
