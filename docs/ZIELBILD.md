@@ -97,11 +97,11 @@ stays 30 days after migration day.
   A green nightly snapshot exists
   <!-- box: laib backups ~ "LastGreen": "(20\d\d-\d\d-\d\d) --> *(box 2026-11-12: yes, 2026-11-12)*.
 - **Off the box:** a second restic repo on the Fritz!Box NAS, filled by
-  `restic copy` after each backup (`backup.offsite`, #391). It needs the
-  owner's step: a NAS user, FTP on, the password as a Laib secret, the
-  block in `box.yml`. Until it is done, Box-Aufgabe #1 („Sicherung außer
-  Haus einrichten“) stays open; Laib ticks it off when `laib diag` sees the
-  copy.
+  `restic copy` after each backup (`backup.offsite`, #391), or a bucket
+  nobody on the box can delete from (Object Lock, decision K, #1128,
+  docs/BACKUP.md). Not set up yet: it needs the owner's storage account,
+  Box-Aufgabe #29 („Sicherung außer Haus: Speicher mit Objektsperre
+  anlegen“).
 - **The recovery sheet** (`laib recovery-sheet`) holds the age key and the
   restic password. Without it, an off-box repo is unreadable.
 

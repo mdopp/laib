@@ -83,8 +83,14 @@ func Unsigned(image string) string {
 	return verify(image, SignedBy, "Laibs CI")
 }
 
+// buildsIn: the repo that builds an image of ours by this name; only its CI vouches for it (#1522).
+var buildsIn = regexp.MustCompile(`^ghcr\.io/mdopp/(?:(homes|dokumente|archiv|usage-metrics)|(laib)-[a-z]+)(?:[:@]|$)`)
+
 // verify is why image has no signature of signer's, by the pinned cosign.
 func verify(image, signer, who string) string {
+	if m := buildsIn.FindStringSubmatch(image); m != nil && signer == SignedBy {
+		signer = strings.Replace(signer, "[A-Za-z0-9_.-]+", regexp.QuoteMeta(m[1]+m[2]), 1)
+	}
 	name, d, pinned := strings.Cut(image, "@")
 	if i := strings.LastIndex(name, ":"); pinned && i > strings.LastIndex(name, "/") {
 		name = name[:i]

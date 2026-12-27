@@ -112,7 +112,7 @@ identitaeten:
   - wer: Programm in einer Tresor-Sitzung
     wie: kurzlebiger Schlüssel, den die Person beim Öffnen pro Programm erteilt
     darf: "nur seine Bereiche (z. B. Stammbaum: Beziehungen lesen und schreiben), endet beim Sperren"
-    stand: {status: geplant, issues: ["archiv#68"]}
+    stand: {status: läuft}
 
 netz:
   - weg: Von außen
@@ -153,7 +153,7 @@ daten:
   - daten: Persönliches (Nachrichten, Beziehungen, Notizen)
     liegen: im Tresor der Person, verschlüsselt mit ihrem Passwort oder Passkey
     wer: nur die Person; Programme nur in ihrer Sitzung und nur für ihre Bereiche; kein Admin, kein Agent
-    stand: {status: geplant, notiz: "Tresor läuft, Rechte je Bereich geplant", issues: ["archiv#68"]}
+    stand: {status: läuft}
   - daten: Handy-Sicherungen (WhatsApp, Signal, Facebook)
     liegen: schon auf dem Handy für den Tresor verschlüsselt, Homes reicht nur weiter
     wer: erst der geöffnete Tresor entschlüsselt
@@ -249,10 +249,10 @@ offen:
       - Fotos, Dokumente, Kalender liegen im Klartext
       - "Option: Plattenverschlüsselung mit Schlüssel beim Start (TPM oder Eingabe); noch nicht besprochen"
   - titel: Tresor-Rechte je Bereich
-    stand: {status: geplant, issues: ["archiv#68"]}
+    stand: {status: läuft}
     punkte:
       - Sitzungs-Schlüssel je Programm, Protokoll je Zugriff
-      - dann Stammbaum, Importe, Datenpfleger als eigene Programme
+      - Stammbaum, Importe und Datenpfleger ziehen später als eigene Programme um
   - titel: Homes ohne Host
     stand: {status: geplant, issues: ["1245"]}
     punkte:

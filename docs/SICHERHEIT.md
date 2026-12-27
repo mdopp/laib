@@ -62,7 +62,7 @@ Durchgezogene Pfeile sind die einzigen erlaubten Wege. Kein Programm der Schicht
 | Gast | Einladungslink mit geheimem Wort oder geteiltes Album | genau die eine App oder das eine Album | läuft |
 | Hand (Agent oder Programm) | eigenes Token mit Ablauf, Stufe in policy.yml (Tabelle „Hände und Stufen“) | bis zu ihrer Stufe, und wo policy.yml eine Verbliste nennt (Bote, pi, Homes, …), nur deren Verben: lesen, vorschlagen, im Rahmen anwenden; nie sich selbst freigeben | läuft |
 | Dienst (Baustein) | eigenes Dienstkonto beim anderen Dienst, Schlüssel nur in secrets.age (Tabelle „Geheimnisse“) | nur was er fachlich braucht (z. B. Homes liest Paperless nur lesend) | läuft |
-| Programm in einer Tresor-Sitzung | kurzlebiger Schlüssel, den die Person beim Öffnen pro Programm erteilt | nur seine Bereiche (z. B. Stammbaum: Beziehungen lesen und schreiben), endet beim Sperren | geplant ([archiv#68](https://github.com/mdopp/archiv/issues/68)) |
+| Programm in einer Tresor-Sitzung | kurzlebiger Schlüssel, den die Person beim Öffnen pro Programm erteilt | nur seine Bereiche (z. B. Stammbaum: Beziehungen lesen und schreiben), endet beim Sperren | läuft |
 
 ### Hände und Stufen
 
@@ -162,7 +162,7 @@ Ports, die ein Gerät zu Hause ohne Caddy erreicht (`ports:` mit `lan: true`); j
 | Schlüssel und Passwörter der Box | secrets.age, nur beim Apply entschlüsselt | nur der Kern; nie in ein Repo, nie in eine Antwort | läuft |
 | Zustand der Box | Git-Repo auf der Box | Kern schreibt, Hände lesen über Verben | läuft |
 | Familiendaten (Fotos, Dokumente, Kalender, Passwörter) | in den Bausteinen, jeder mit eigenen Konten und Rechten | die Person und wen sie im Baustein freigibt; Agenten nur mit Einblick-Karte (eine Stunde) | läuft |
-| Persönliches (Nachrichten, Beziehungen, Notizen) | im Tresor der Person, verschlüsselt mit ihrem Passwort oder Passkey | nur die Person; Programme nur in ihrer Sitzung und nur für ihre Bereiche; kein Admin, kein Agent | geplant: Tresor läuft, Rechte je Bereich geplant ([archiv#68](https://github.com/mdopp/archiv/issues/68)) |
+| Persönliches (Nachrichten, Beziehungen, Notizen) | im Tresor der Person, verschlüsselt mit ihrem Passwort oder Passkey | nur die Person; Programme nur in ihrer Sitzung und nur für ihre Bereiche; kein Admin, kein Agent | läuft |
 | Handy-Sicherungen (WhatsApp, Signal, Facebook) | schon auf dem Handy für den Tresor verschlüsselt, Homes reicht nur weiter | erst der geöffnete Tresor entschlüsselt | läuft |
 | Sicherung | restic jede Nacht auf der Datenplatte, mit Probe | Kern; Kopie außer Haus nur anhängend (ADR 0033) | **Lücke**: Kopie außer Haus fehlt ([#1128](https://github.com/mdopp/laib/issues/1128), [#438](https://github.com/mdopp/laib/issues/438)) |
 | Aufträge an die Werkstatt (Auftragsbrett, ADR 0038) | ein Ordner, den Bote und Werkstatt teilen (${DATA_DIR}/auftragsbrett, eine Gruppe für beide), gesichert | die Admins (nur sie legen Karten an, der Bote prüft es im Code, nicht im Prompt; in der Homes-App prüft Homes, dass die Person Admin ist); die Arbeiter der Werkstatt, ohne Familiendaten und ohne Einblick; bei Claude verlässt die Karte das Haus. Der Bote schickt nur Kennung, Titel und Link zurück. Homes erreicht das Brett über die Tür des Boten (bote-brett, Port 8647, nicht im WLAN, eigener Schlüssel), nicht über Laib: dort gibt es nur neun Wege, immer das Brett haus, immer als „du“ (in der Besprechung auch als „hausmodell“: nur auf einer Karte in triage), kein Löschen, kein Starten von Arbeitern; „Los“ und „Anhalten“ sind Hermes' eigener Statuswechsel triage ↔ ready/running/blocked | läuft |
@@ -389,10 +389,10 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
 - Fotos, Dokumente, Kalender liegen im Klartext
 - Option: Plattenverschlüsselung mit Schlüssel beim Start (TPM oder Eingabe); noch nicht besprochen
 
-**Tresor-Rechte je Bereich** · geplant ([archiv#68](https://github.com/mdopp/archiv/issues/68))
+**Tresor-Rechte je Bereich** · läuft
 
 - Sitzungs-Schlüssel je Programm, Protokoll je Zugriff
-- dann Stammbaum, Importe, Datenpfleger als eigene Programme
+- Stammbaum, Importe und Datenpfleger ziehen später als eigene Programme um
 
 **Homes ohne Host** · geplant ([#1245](https://github.com/mdopp/laib/issues/1245))
 

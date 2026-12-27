@@ -362,6 +362,13 @@ class Wiring(unittest.TestCase):
         self.assertFalse(neuer("2.1.346", "2.1.345"), "never down")
         self.assertFalse(neuer("2.1.346", "2.1.347/; rm"), "npm's answer only as x.y.z reaches sed")
         self.assertFalse(neuer("2.1.346", ""))
+        # laib#1591: only a version that stood on npm for three days, never above npm's own latest
+        times = {"dist-tags.latest": "2.1.10", "time": {"created": "2026-01-01T00:00:00Z", "2.1.9": "2026-12-01T00:00:00Z", "2.1.10": "2026-12-05T00:00:00Z",
+                 "2.1.11": "2026-12-02T00:00:00Z", "2.2.0-beta.1": "2026-12-01T00:00:00Z"}}
+        reif = lambda vor: subprocess.run([str(repo / "scripts" / "claude-code-pr.sh"), "reif", vor], input=json.dumps(times), capture_output=True, text=True).stdout.strip()
+        self.assertEqual(reif("2026-12-04T00:00:00Z"), "2.1.9", "yesterday's release waits")
+        self.assertEqual(reif("2026-12-06T00:00:00Z"), "2.1.10", "by version, not by text")
+        self.assertEqual(reif("2025-01-01T00:00:00Z"), "")
 
     def test_laib_measures_remote_control_around_an_apply_and_hands_the_message_to_notify(self):
         tpl = HERE.parent / "templates" / "werkstatt"

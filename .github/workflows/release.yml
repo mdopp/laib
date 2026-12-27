@@ -205,6 +205,14 @@ jobs:
       - run: gh release upload "${{ needs.release-please.outputs.tag }}" laib-linux-amd64 laib-disk-linux-amd64 laib-boot-check.sh laib-host-image.sh laib-install-box.sh laib-self-update.sh laib-stick-* SHA256SUMS SHA256SUMS.bundle
         env:
           GH_TOKEN: ${{ github.token }}
+      # what the box will do tonight, up to the install (#1268): a self-update.sh that
+      # cannot read or check a release reaches no box, for no later release could repair it.
+      # Red: the release is marked a prerelease, which every box passes over.
+      - name: this release's self-update.sh accepts this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag }}
+        run: scripts/self-update-proof.sh "$TAG" || { gh release edit "$TAG" --prerelease; exit 1; }
       # the Werkstatt carries the latest release's kernel (#262): when this
       # release commit built a Werkstatt image, that build took the release
       # before (its assets were not up yet, #1061); build it again now

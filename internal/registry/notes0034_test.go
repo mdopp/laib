@@ -3,6 +3,7 @@ package registry
 import (
 	"context"
 	"errors"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -33,7 +34,7 @@ func TestVerifyChecksOurCIsSignature(t *testing.T) {
 	if why := Check("", "ghcr.io/mdopp/homes:latest", h2); !strings.Contains(why, "keine gültige Signatur") || !strings.Contains(why, "no matching signatures") {
 		t.Fatalf("an unsigned image passed: %q", why)
 	}
-	for _, want := range []string{"podman", Cosign, "verify", SignedBy, "https://token.actions.githubusercontent.com", "ghcr.io/mdopp/homes@sha256:" + strings.Repeat("2", 64)} {
+	for _, want := range []string{"podman", Cosign, "verify", strings.Replace(SignedBy, "[A-Za-z0-9_.-]+", "homes", 1), "https://token.actions.githubusercontent.com", "ghcr.io/mdopp/homes@sha256:" + strings.Repeat("2", 64)} {
 		if !slices.Contains(argv, want) {
 			t.Errorf("cosign is not run as pinned: %q lacks %q", argv, want)
 		}
@@ -44,6 +45,39 @@ func TestVerifyChecksOurCIsSignature(t *testing.T) {
 	}
 	if !Own("ghcr.io/mdopp/homes") || Own("ghcr.io/mdopp-evil/homes") || Own("docker.io/mdopp/homes") {
 		t.Fatal("Own names the owner's ghcr namespace only")
+	}
+}
+
+// #1522: a built-in's image is vouched for by the repo that builds it: the
+// signature of laib-apps' CI, or of any other repo of the owner's, is not
+// asked for and does not pass; an app of a registry keeps the owner's repos.
+func TestABuiltInsImageIsSignedByItsOwnRepo(t *testing.T) {
+	real := sysd.Run
+	t.Cleanup(func() { sysd.Run = real })
+	var signer string
+	sysd.Run = func(_ context.Context, name string, args ...string) (string, error) {
+		if i := slices.Index(args, "--certificate-identity-regexp"); i > 0 {
+			signer = args[i+1]
+		}
+		return "[]", nil
+	}
+	by := func(repo string) string {
+		return "https://github.com/mdopp/" + repo + "/.github/workflows/x.yml@refs/heads/main"
+	}
+	d := "@sha256:" + strings.Repeat("4", 64)
+	for _, c := range []struct{ image, repo, other string }{
+		{"ghcr.io/mdopp/homes:latest" + d, "homes", "laib-apps"},
+		{"ghcr.io/mdopp/homes:latest", "homes", "laib-apps"},
+		{"ghcr.io/mdopp/laib-caddy" + d, "laib", "laib-apps"},
+		{"ghcr.io/mdopp/archiv:latest" + d, "archiv", "homes"},
+		{"ghcr.io/mdopp/rundgang:x" + d, "laib-apps", ""},
+	} {
+		signer = ""
+		Unsigned(c.image)
+		re := regexp.MustCompile(signer)
+		if signer == "" || !re.MatchString(by(c.repo)) || c.other != "" && re.MatchString(by(c.other)) {
+			t.Errorf("%s is asked of %q, want %s and not %q", c.image, signer, c.repo, c.other)
+		}
 	}
 }
 

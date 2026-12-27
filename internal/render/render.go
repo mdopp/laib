@@ -1045,15 +1045,18 @@ func nftables(st *state.State, gate string) string {
 	// a port's devices pass the drop; their connections to its from port are
 	// redirected to it before the drop sees them (laib#1593)
 	const phys = `iifname { "en*", "eth*", "wl*" } `
-	var accept, redirect string
+	var accept, redirect, toBox string
+	if st.Box.LanIP != "" { // only what the devices send to the box itself (#1605)
+		toBox = "ip daddr " + st.Box.LanIP + " "
+	}
 	for _, name := range st.ServiceNames() {
 		svc := st.Services[name]
 		for _, p := range svc.Contract.Ports {
 			if addrs := svc.DeviceAddrs(p); len(addrs) > 0 {
-				from := phys + "ip saddr { " + strings.Join(addrs, ", ") + " } tcp dport "
-				accept += fmt.Sprintf("\t\t%s%d accept\n", from, p.Port)
+				from := phys + "ip saddr { " + strings.Join(addrs, ", ") + " } "
+				accept += fmt.Sprintf("\t\t%stcp dport %d accept\n", from, p.Port)
 				if p.From != 0 {
-					redirect += fmt.Sprintf("\t\t%s%d redirect to :%d\n", from, p.From, p.Port)
+					redirect += fmt.Sprintf("\t\t%s%stcp dport %d redirect to :%d\n", from, toBox, p.From, p.Port)
 				}
 			}
 		}

@@ -78,6 +78,7 @@ if ! sig="$(timeout 300 podman run --rm -v "$tmp:/w:ro,Z" "$COSIGN" verify-blob 
   --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity "$SIGNER" /w/SHA256SUMS 2>&1)"; then
   failed="$target"; record failed "$target: die Signatur von SHA256SUMS stammt nicht aus Laibs Release auf main, nicht installiert ($(tail -1 <<<"$sig" | cut -c1-200))"; exit 0
 fi
+[ "${LAIB_SELF_UPDATE_STOP:-}" != signature ] || { record verified "$target: Signatur geprüft, nicht installiert"; exit 0; }   # the release's own proof (#1268)
 want="$(grep ' laib-install-box.sh$' "$tmp/SHA256SUMS" | cut -d' ' -f1)"
 [ -n "$want" ] || { failed="$target"; record failed "$target trägt kein install-box.sh in SHA256SUMS: von Hand aktualisieren"; exit 0; }
 [ "$want" = "$(sha256sum "$tmp/laib-install-box.sh" | cut -d' ' -f1)" ] || { failed="$target"; record failed "$target: install-box.sh passt nicht zu SHA256SUMS"; exit 0; }

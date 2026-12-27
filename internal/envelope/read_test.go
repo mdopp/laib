@@ -26,9 +26,7 @@ func TestAnswerPictureTextAndFolder(t *testing.T) {
 	put("a.jpg", jpeg)
 	put("a.txt", []byte("Küche\n"))
 	put("cut.txt", []byte("a"+strings.Repeat("ü", MaxRead))) // the cut falls inside an ü
-	edge := bytes.Repeat([]byte("a"), MaxRead+1)
-	edge[MaxRead-4] = 0xff // the one bad byte just before the three a split rune may leave
-	put("edge.bin", edge)
+	put("db.bin", []byte("SQLite format 3\x00\xff\xfe")) // binary, no picture: text, so it is scrubbed (#1637)
 	big := bytes.Repeat(jpeg, MaxRead/len(jpeg)+2)
 	put("big.jpg", big)
 
@@ -48,8 +46,8 @@ func TestAnswerPictureTextAndFolder(t *testing.T) {
 	if ans, text, _ = answer(root, "cut.txt", "c"); !text || ans["truncated"] != true {
 		t.Fatalf("cut text became binary: %v", ans["encoding"])
 	}
-	if _, text, _ = answer(root, "edge.bin", "e"); text {
-		t.Fatal("a bad byte four before the cut was taken for a split rune")
+	if ans, text, _ = answer(root, "db.bin", "d"); !text || ans["encoding"] != nil {
+		t.Fatal("a database left as base64, past the redaction")
 	}
 	if _, _, err := answer(root, "fehlt.jpg", "f"); err == nil {
 		t.Fatal("a missing file answered")

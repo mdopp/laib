@@ -9,6 +9,6 @@ table inet laib {
 	}
 	chain prerouting {
 		type nat hook prerouting priority dstnat; policy accept;
-		iifname { "en*", "eth*", "wl*" } ip saddr { 192.168.178.201, 192.168.178.202 } tcp dport 443 redirect to :8080
+		iifname { "en*", "eth*", "wl*" } ip saddr { 192.168.178.201, 192.168.178.202 } ip daddr 192.168.1.10 tcp dport 443 redirect to :8080
 	}
 }

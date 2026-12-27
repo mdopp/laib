@@ -37,7 +37,7 @@ func TestDevicesPassTheDropAndTheirPortIsRedirected(t *testing.T) {
 	accept := "\t\tiifname { \"en*\", \"eth*\", \"wl*\" } ip saddr { 192.168.178.201, 192.168.178.202 } tcp dport 8080 accept\n"
 	drop := "\t\tiifname { \"en*\", \"eth*\", \"wl*\" } tcp dport { 8083, 9091, 17170, 3890, 8710, 8094, 8080 } drop\n"
 	redirect := "\tchain prerouting {\n\t\ttype nat hook prerouting priority dstnat; policy accept;\n" +
-		"\t\tiifname { \"en*\", \"eth*\", \"wl*\" } ip saddr { 192.168.178.201, 192.168.178.202 } tcp dport 443 redirect to :8080\n\t}\n"
+		"\t\tiifname { \"en*\", \"eth*\", \"wl*\" } ip saddr { 192.168.178.201, 192.168.178.202 } ip daddr 192.168.1.10 tcp dport 443 redirect to :8080\n\t}\n"
 	if !strings.Contains(nft, accept+drop+"\t}\n"+redirect+"}\n") {
 		t.Fatalf("the devices' accept goes before the drop, the redirect into its own nat chain:\n%s", nft)
 	}
