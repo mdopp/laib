@@ -37,6 +37,7 @@ secrets:
   - name: HA_MUSIC_ASSISTANT_TOKEN   # minted here (an administrator's long-lived MA token), for Home Assistant's integration and its check
     external: true
     optional: true
+  - name: MA_PARTY_KEY               # generated; the bearer of music-assistant-party (port 8793): opens and closes the party for guests, nothing else; lent to Homes only, for its button
 credentials:                       # logins, keys, sessions, tokens (#1313): an agent reads them only after an Einblick (ADR 0032)
   - ${DATA_DIR}/music-assistant/data/settings.json*   # the providers' tokens
 data:
@@ -53,3 +54,4 @@ status:                            # the Box page's line (#785): "8 Lautsprecher
   stale: 20m
 ports:
   - {port: 8095, lan: true}        # HA and the speakers at home
+  - {port: 8793, lan: false}       # music-assistant-party, the party's door for Homes, with MA_PARTY_KEY; beyond loopback for the homes pod

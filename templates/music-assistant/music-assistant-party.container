@@ -1,0 +1,31 @@
+# The party's door for Homes (owner 2026-12-27): music-assistant-party.py in the stock Python image of
+# music-assistant-check, with its token. It opens and closes the party and does nothing else; Homes alone has its key.
+[Unit]
+Description=Music Assistant: die Party, von Homes aus
+After=music-assistant.service
+
+[Container]
+Image=${CHECK_IMAGE}
+Exec=python3 /app/music-assistant-party.py
+Volume=./music-assistant-party.py:/app/music-assistant-party.py:ro,z
+Volume=${DATA_DIR}/music-assistant/check:/data:z
+# beyond loopback, so the homes pod reaches it through host.containers.internal; the firewall keeps the LAN out (lan: false)
+PublishPort=8793:8793
+Environment=TZ=${TZ}
+Environment=PARTY=${PARTY}
+Environment=PARTY_KEY=${PARTY_KEY}
+Environment=MA_URL=http://host.containers.internal:8095
+Environment=MA_TOKEN=${MA_TOKEN}
+Environment=STATUS_DIR=/data
+DropCapability=all
+NoNewPrivileges=true
+PidsLimit=64
+ReadOnly=true
+AutoUpdate=registry
+
+[Service]
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target

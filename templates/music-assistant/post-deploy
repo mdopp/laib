@@ -30,7 +30,9 @@ typed into a form. Against Music Assistant 2.10's own API (POST /setup, POST
 3c. The party view (PARTY, off by default): "on" opens MA's own `party`
    plugin to guests who scan its QR code, on a speaker of the house (venue),
    with MA's limits per guest and no skipping; "off" closes it, and MA then
-   revokes every guest's code and session. Both hold at every apply. MA's
+   revokes every guest's code and session. Both hold at every apply, but a
+   party opened with Homes' button (music-assistant-party.py) runs to its
+   own end. MA's
    remote access is never switched on.
 4. A long-lived MA token for Home Assistant's "Music Assistant" integration,
    handed back as HA_MUSIC_ASSISTANT_TOKEN; Home Assistant declares it, so the
@@ -41,7 +43,7 @@ Idempotent: an account that logs in, a provider that is loaded, a token that
 works are kept. Passwords and tokens appear only on the laib-secret line,
 never on argv or in another line of output (#214). Python's standard
 library only (the hooks image)."""
-import hashlib, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import hashlib, json, os, runpy, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 E = os.environ
 MA = E.get("MA_URL", "http://127.0.0.1:8095").rstrip("/")
@@ -202,21 +204,18 @@ def provider(token, domain, values, label, again=False):
         print(f"music-assistant: {label} added")
 
 
-# what the party lets a guest do (MA's providers/party): add a song, at most 5 at once and then one every 3 minutes,
-# move one up every 20 minutes, never skip; the QR code holds 8 hours
-PARTY_ON = {"enable_guest_access": True, "mode": "venue", "party_duration": 8, "enable_rate_limiting": True,
-            "enable_add_queue": True, "prevent_duplicate_tracks": True, "add_queue_limit": 5, "add_queue_refill_minutes": 3,
-            "enable_boost": True, "boost_limit": 1, "boost_refill_minutes": 20, "enable_skip_song": False}
+DOOR = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "music-assistant-party.py"))
 
 
 def party(token):
-    """MA's party plugin as PARTY says; MA itself revokes every guest when guest access goes off"""
-    if "on" in (PARTY, TV_BILD):
-        provider(token, "party", {}, "party view")   # MA brings it by itself; again when someone removed it
-    values = PARTY_ON if PARTY == "on" else {"enable_guest_access": False}
+    """MA's party plugin as PARTY says, or as Homes' button does while a party runs; MA itself revokes every guest when guest access goes off"""
+    provider(token, "party", {}, "party view")   # MA brings it by itself; again when someone removed it
+    if PARTY != "on" and DOOR["open_until"](os.path.join(DATA, "music-assistant", "check")) > time.time():
+        print("music-assistant: a party from Homes is on and stays")
+        return
     have = cmd(token, "config/providers", provider_domain="party")
     for p in have:
-        cmd(token, "config/providers/save", provider_domain="party", instance_id=p["instance_id"], values=values)
+        cmd(token, "config/providers/save", provider_domain="party", instance_id=p["instance_id"], values=DOOR["OPEN" if PARTY == "on" else "CLOSED"])
     if have:
         print("music-assistant: the party is " + ("open: guests at home join with its QR code" if PARTY == "on" else "closed to guests"))
 

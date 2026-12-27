@@ -794,6 +794,12 @@ no person's data.
     through Laib; bote-notify answers only to a person with a channel and
     limits the messages per minute; Homes cuts a message at 1000
     characters and strips control characters.
+  - `MA_PARTY_KEY` (as `HOMES_PARTY_KEY`) — music-assistant-party (port
+    8793, beyond loopback for the homes pod, `lan: false`; internal/party):
+    opens and closes Music Assistant's party for guests and reads its join
+    link, nothing else; MA's administrator token stays behind the door.
+    Homes asks only for an administrator at home (owner 2026-12-27); what a
+    guest of the party then reads is flow 51.
   - `BUMPER_WLAN_KEY` (as `HOMES_BUMPER_KEY`) — bumper-wlan in the bumper
     pod (port 18743, beyond loopback for the homes pod, `lan: false`;
     internal/bumper): the robot vacuum's last Wi-Fi map, three levels as
@@ -1148,7 +1154,8 @@ what Jellyfin and ABS hold; keeps no per-person data the template
 declares beyond its own `data/`. MA keeps a play history per user
 (`playlog.userid`, unique per item and user; checked 2026-11-29).
 
-With `PARTY: "on"` (off by default) everybody who scans the party's code
+With `PARTY: "on"` (off by default), or while an administrator's party from
+Homes runs (until 6 in the morning at the latest, see homes, `MA_PARTY_KEY`), everybody who scans the party's code
 shares MA's account `party_guest`, role guest; the TV gets
 `dashboard_viewer`, the same role. The role reads, it controls nothing: the
 library, the speakers' names and what plays. MA's guest page offers songs
@@ -1545,7 +1552,7 @@ design and not listed again.
 | 48 | **Owner-decided 2026-12-25** („Beides ja!“, asked whether the box may ask ListenBrainz about bands). „Musik für dich“: for a band a person taps or looks for, Homes asks MusicBrainz for its id (by the band's name) and ListenBrainz which bands are heard along with it (by that id). Opening a suggested band's page asks ListenBrainz for the songs people hear most of it and MusicBrainz for their titles. Neither is told who asks, what else they hear or own; both see the box's address. Answers are kept two months, so a band is not asked again | a band's name or id → MusicBrainz, ListenBrainz | homes internal/listenbrainz, internal/musicbrainz, internal/mix/geschmack.go |
 | 49 | **Owner-decided 2026-12-25** („Das mit dem Radio klingt gut. Aber ich möchte auch sender löschen / hinzugefügen können“). A station looked for in the app's player: Homes asks radio-browser.info by the word typed, never who asks; it sees the box's address. For the words and the logo under each station of the house Homes asks it once a week by that station's address or name. Homes writes the share's `radio` folder, one list for the whole household; Music Assistant and Home Assistant's sentences follow it within five minutes. A phone that plays a station, or shows its logo, reaches the station itself, which sees the phone's address | the word typed, the house's stations → radio-browser.info; a phone's address → the station | homes internal/radio; templates/homes, music-assistant-sender.py, home-assistant-sender.py |
 | 50 | **Owner-decided 2026-12-26** („lrclib passt“, asked whether missing lyrics may come from outside). When a person opens a song in the app's player and its file has no words, Homes asks lrclib.net for them by band, title and length; never who listens. It sees the box's address. The answer is kept in `HOMES_DATA/texte/` for the whole household, „none“ for 60 days, so a song is not asked for at every play | a song's band, title and length → lrclib.net | homes internal/lrclib, internal/sammlung/welle.go |
-| 51 | **Owner-ordered trial 2026-12-26** („das möchte ich unbedingt probieren“; off until `PARTY: "on"`). A guest at home who scans the party's QR code reads Music Assistant's library and queue and adds songs to what plays; through its API also the household's playlists and what it played Since 2026-12-27, on his wish that the TV shows this by itself, with the code always on it and a new one within 24 hours: with `TV_BILD: "on"` the code stands on the TV whenever music plays there | the household → whoever holds the code or sees the TV, in the house's Wi-Fi | templates/music-assistant/post-deploy `party`, music-assistant-tv.py; MA's providers/party and role guest |
+| 51 | **Owner-ordered trial 2026-12-26** („das möchte ich unbedingt probieren“; off until `PARTY: "on"`). A guest at home who scans the party's QR code reads Music Assistant's library and queue and adds songs to what plays; through its API also the household's playlists and what it played Since 2026-12-27, on his wish that the TV shows this by itself, with the code always on it and a new one within 24 hours: with `TV_BILD: "on"` the code stands on the TV whenever music plays there. Since later that day the party is the exception again („Party über Musik Assistent brauchen wir selten“): `PARTY` off, and an administrator opens it in Homes, at home, until 6 in the morning at the latest, without a card | the household → whoever holds the code or sees the TV, in the house's Wi-Fi | templates/music-assistant/post-deploy `party`, music-assistant-party.py, music-assistant-tv.py; homes internal/party; MA's providers/party and role guest |
 | 52 | **Owner's wish 2026-12-27** (the app says when there is a newer one). Homes asks GitHub for the app's newest fixed release, at most every six hours and only while somebody uses the app; a phone that takes the update downloads it from GitHub itself. GitHub sees the box's address, and the phone's when it downloads; nothing about anybody goes out | — → GitHub | homes internal/appversion |
 
 Not crossings, checked: location goes to the person's own Reitti with
