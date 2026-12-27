@@ -45,6 +45,14 @@ Assistant (#526).
     app then opens the house's own address. A TV that asks a DNS server of
     its own instead of the house's gets the public address and may be
     refused.
+- **The button „Party“ in Homes** (owner 2026-12-27: „Party über Musik
+  Assistent brauchen wir selten“). With `PARTY: "off"`, the normal case, an
+  administrator opens the party in the app, at home only, and closes it there;
+  forgotten, it ends at 6 in the morning. `music-assistant-party.py` is the
+  door (port 8793, `lan: false`, bearer `MA_PARTY_KEY`, lent to Homes): on,
+  off, the join link, nothing else of MA's. The end is kept in
+  `check/laib-party.json`, so an apply in the middle leaves the party alone.
+  With `PARTY: "on"` it is always open and the button only shows the code.
 - **What plays, on the TV by itself** (owner 2026-12-27): `TV_BILD: "on"`
   (off by default). `music-assistant-tv.py` runs beside MA and, when music
   starts on a TV, opens MA's party view there: the cover as background, the
@@ -54,7 +62,7 @@ Assistant (#526).
     whenever music plays there. With `PARTY` off MA gives out no code, nobody
     joins, and the page leaves its place out.
   - **The code changes by itself.** One lives 8 hours from when it was made
-    (`PARTY_ON`'s `party_duration`), a guest's session 24 hours from joining;
+    (`party_duration` in `music-assistant-party.py`), a guest's session 24 hours from joining;
     neither is ever extended, and a restart changes neither: both ends are
     fixed dates in MA's database, checked at every use (read in MA 2.11.2,
     `controllers/webserver/auth.py`: `_exchange_join_code`, `create_token`).

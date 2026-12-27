@@ -94,6 +94,9 @@ Environment=HOMES_BRETT_KEY=${BRETT_KEY}
 # pod reaches it, and its bearer; never Laib. Without Bumper the key renders empty and Homes shows no chip „WLAN“
 Environment=HOMES_BUMPER_URL=${BUMPER_URL}
 Environment=HOMES_BUMPER_KEY=${BUMPER_KEY}
+# the party on the speakers, an administrator's button in the app (owner 2026-12-27)
+Environment=HOMES_PARTY_URL=${PARTY_URL}
+Environment=HOMES_PARTY_KEY=${PARTY_KEY}
 # the Rundgang (laib-apps): its bearer for Homes' /intern/rundgang (DATA.md flow 46), and the other way, with its own
 # port as this pod reaches it, „Möbel erkennen“ on the Hauskarte, run by the Rundgang (homes ADR 0008 step 3); never
 # Laib. Without the Rundgang the key renders empty and Homes serves none of it and shows no „Möbel erkennen“

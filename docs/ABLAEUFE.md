@@ -578,6 +578,12 @@ Wenn jemand „Okay Nabu, wie spät ist es?“ sagt, ohne nach dem Weckwort zu w
 Dann kommt der Satz ohne das Weckwort bei Home Assistant an, und die eingebauten Befehle treffen: Uhrzeit, Licht, Timer.
 Und landet die Frage nach der Uhrzeit doch einmal bei Frage, sagt Frage die Uhrzeit des Hauses, ohne zu suchen.
 
+### L-222 Eine Party beginnt mit einem Tipp und hört von selbst auf
+Wenn ein Admin zu Hause in der Homes-App „Party“ antippt,
+Dann können Gäste den Code scannen und Lieder dazulegen, ohne dass vorher eine Karte freigegeben wird.
+Und beendet er sie, sind alle Gäste raus; vergisst er es, ist morgens um 6 Uhr Schluss.
+Und weder ein Neustart noch eine Änderung an der Box beendet eine laufende Party früher.
+
 ### L-63 Der Owner richtet Automationen in der Werkstatt mit Sprache ein
 Wenn der Owner in der Werkstatt sagt „Wenn ich mein Telefon nach 23 Uhr auf den Stand lege, soll das Bürolicht ausgehen“,
 Dann zeigt ihm der Agent die Automation in Worten, und der Owner bekommt einen vierstelligen Code auf Signal; geändert wird Home Assistant erst, wenn er den Code in der Werkstatt nennt. Der Agent sieht den Code nie.

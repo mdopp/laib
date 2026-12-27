@@ -437,7 +437,7 @@ class PostDeploy(unittest.TestCase):
     def test_a_party_someone_removed_in_music_assistant_comes_back(self):
         fresh()
         p, _, log = self.run_hook(party="off")
-        self.assertEqual((p.returncode, self.providers("party")), (0, []), log)
+        self.assertEqual((p.returncode, [x["values"] for x in self.providers("party")]), (0, [{"enable_guest_access": False}]), log)   # Homes' button needs it there
         p, _, log = self.run_hook(party="on")
         self.assertEqual(p.returncode, 0, log)
         (party,) = self.providers("party")
