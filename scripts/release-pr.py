@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start the checks of release-please's pull request that GitHub holds back, and print the head they run on.
+"""Start the checks of a bot's pull request (release-please's, Claude Code's) that GitHub holds back, and print the head they run on.
 
 GitHub creates the runs of a pull request a bot opened and leaves them at „action_required“. Main's ruleset
 counts these runs, not runs dispatched on the branch: with every dispatched check green the merge was refused
@@ -14,6 +14,8 @@ It re-runs nothing (exit 1, the reason on stderr) unless all of this holds:
     the Actions bot (or, with PR_BOT_TOKEN, by the repository's owner)
   - its diff holds only release-please's own files: new lines in CHANGELOG.md, and in the others (version.txt, the
     manifest, the extra-files of release-please-config.json) lines where nothing but the version differs
+  - or it is from bot/claude-code (scripts/claude-code-pr.sh) and holds one line: ARG CLAUDE_VERSION in
+    werkstatt/Containerfile
 The runs re-run and the sha printed are those of the very commit whose diff was read; the caller merges that one.
 """
 import json
@@ -24,6 +26,8 @@ import sys
 import time
 
 BRANCH = "release-please--branches--main"
+CLAUDE, CLAUDE_FILE = "bot/claude-code", "werkstatt/Containerfile"
+CLAUDE_LINE = re.compile(r"[-+]ARG CLAUDE_VERSION=\d+\.\d+\.\d+")
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 VERSUCHE, PAUSE_S = 20, 15   # GitHub creates the runs seconds after the pull request: 5 minutes at most
 
@@ -64,6 +68,16 @@ def foreign(diff: str, versions: set[str]) -> str:
     return ""
 
 
+def foreign_claude(diff: str) -> str:
+    """what of a git diff is not the one pinned version, "" when nothing"""
+    if grund := foreign(diff, {CLAUDE_FILE}):
+        return grund
+    changed = [z for z in diff.splitlines() if z[:1] in "+-" and not z.startswith(("--- a/", "+++ b/"))]
+    if [z[0] for z in changed] != ["-", "+"] or not all(map(CLAUDE_LINE.fullmatch, changed)):
+        return "more than ARG CLAUDE_VERSION"
+    return ""
+
+
 def held(repo: str, sha: str, sleep=time.sleep) -> list[dict]:
     """the commit's pull_request runs GitHub holds back, once it has created them"""
     for _ in range(VERSUCHE):
@@ -78,14 +92,18 @@ def main(number: str) -> int:
     repo = os.environ["GH_REPO"]
     pr = json.loads(gh("api", f"repos/{repo}/pulls/{number}"))
     sha, owner = pr["head"]["sha"], repo.split("/")[0]
-    if (pr["state"], pr["base"]["ref"], pr["head"]["ref"], (pr["head"]["repo"] or {}).get("full_name")) != ("open", "main", BRANCH, repo) \
+    branch = pr["head"]["ref"]
+    if (pr["state"], pr["base"]["ref"], (pr["head"]["repo"] or {}).get("full_name")) != ("open", "main", repo) or branch not in (BRANCH, CLAUDE) \
             or pr["user"]["login"] not in ("github-actions[bot]", owner):
-        raise SystemExit(f"release-pr: #{number} is not release-please's open pull request")
-    with open("release-please-config.json") as f:
-        versions = version_files(json.load(f))
+        raise SystemExit(f"release-pr: #{number} is not a bot's open pull request")
     diff = gh("api", "-H", "Accept: application/vnd.github.diff", f"repos/{repo}/compare/main...{sha}")
-    if grund := foreign(diff, versions):
-        raise SystemExit(f"release-pr: #{number} ({sha}) is not only versions and changelog, nothing started: {grund}")
+    if branch == CLAUDE:
+        grund = foreign_claude(diff)
+    else:
+        with open("release-please-config.json") as f:
+            grund = foreign(diff, version_files(json.load(f)))
+    if grund:
+        raise SystemExit(f"release-pr: #{number} ({sha}) is not only what its bot writes, nothing started: {grund}")
     for r in held(repo, sha):
         gh("api", "-X", "POST", f"repos/{repo}/actions/runs/{r['id']}/rerun")
         print(f"release-pr: started {r['name']} ({r['id']}) on {sha}", file=sys.stderr)
