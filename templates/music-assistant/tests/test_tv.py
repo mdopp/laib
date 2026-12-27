@@ -7,6 +7,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parent.parent / "music-assistant-tv.py"
 TV, ROOM = "chromecast_tv-1", "tv-1"
 MA = {}
+APP = "tv-1||protocol||use_mass_app"
 
 
 def player(pid, **kw):
@@ -16,8 +17,8 @@ def player(pid, **kw):
 
 def fresh():
     MA.clear()
-    MA.update(players={ROOM: player(ROOM), "box-1": player("box-1")}, playing=[], active=set(), sessions={}, calls=[],
-              screens=[TV], values={}, party=True, code="AAAA", down=False, refuse=False, looks=0)
+    MA.update(players={ROOM: player(ROOM), "box-1": player("box-1")}, playing=[], paused=[], active=set(), sessions={}, calls=[],
+              screens=[TV], mute=set(), values={ROOM: {APP: True}, "box-1": {"use_mass_app": True}}, party=True, code="AAAA", down=False, refuse=False, looks=0)
 
 
 class FakeMA(BaseHTTPRequestHandler):
@@ -27,11 +28,19 @@ class FakeMA(BaseHTTPRequestHandler):
     def answer(self, command, a):
         if command == "player_queues/all":
             MA["looks"] += 1
-            return [{"queue_id": p, "active": p not in MA["active"], "state": "playing" if p in MA["playing"] else "idle"} for p in MA["players"]]
+            return [{"queue_id": p, "active": p not in MA["active"], "state": "playing" if p in MA["playing"] else "paused" if p in MA["paused"] else "idle"} for p in MA["players"]]
         if command == "players/all":
             return list(MA["players"].values())
         if command == "config/players/get":
-            return {"values": MA["values"]}
+            if a["player_id"] in MA["mute"]:
+                raise ValueError("gone")
+            return {"values": {k: {"value": v} for k, v in MA["values"].get(a["player_id"], {}).items()}}
+        if command == "config/players/save":
+            MA["values"][a["player_id"]].update(a["values"])
+            return None
+        if command == "player_queues/resume":
+            MA["calls"].append(("resume", a["queue_id"], None))
+            return None
         if command == "dashboard/dashboards":
             return [{"dashboard_id": s} for s in MA["screens"]]
         if command == "dashboard/sessions":
@@ -71,7 +80,7 @@ class FakeMA(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-PARTY, OWN, HIDE = ("show", "party", None), ("show", "now_playing", ROOM), ("hide", None, None)
+PARTY, OWN, HIDE, AGAIN = ("show", "party", None), ("show", "now_playing", ROOM), ("hide", None, None), ("resume", ROOM, None)
 
 
 class TV_(unittest.TestCase):
@@ -169,15 +178,60 @@ class TV_(unittest.TestCase):
         MA["code"] = "BBBB"
         self.calls(PARTY, PARTY)
 
-    def test_with_the_party_closed_the_picture_comes_without_a_code_and_the_code_goes(self):
+    def apps(self, tv, box):
+        end, want = time.time() + 3, {ROOM: {APP: tv}, "box-1": {"use_mass_app": box}}
+        while MA["values"] != want and time.time() < end:
+            time.sleep(0.02)
+        self.assertEqual(MA["values"], want)
+
+    def test_without_a_party_everything_is_googles_and_no_picture_comes(self):
         MA["party"] = False
         self.run_tv()
+        self.apps(tv=False, box=False)
         self.play(ROOM)
-        self.calls(PARTY)
-        MA["party"] = True
-        self.calls(PARTY, PARTY)
+        self.calls()
+
+    def test_a_party_that_opens_while_music_plays_starts_it_again_in_the_app_that_can_show_it(self):
         MA["party"] = False
-        self.calls(PARTY, PARTY, PARTY)
+        self.run_tv()
+        self.apps(tv=False, box=False)
+        self.play(ROOM)
+        MA["party"] = True
+        self.apps(tv=True, box=False)   # a speaker has no picture: Google's app also then
+        self.calls(AGAIN, PARTY)
+        MA["party"] = False
+        self.apps(tv=False, box=False)
+        self.calls(AGAIN, PARTY, HIDE)
+        self.play()
+        MA["party"] = True
+        self.apps(tv=True, box=False)
+        self.play(ROOM)
+        self.calls(AGAIN, PARTY, HIDE, PARTY)   # a fresh start is in the right app already
+
+    def test_paused_when_the_party_opened(self):
+        MA["party"] = False
+        self.run_tv(end="0.1")
+        self.play(ROOM)
+        MA.update(playing=[], paused=[ROOM])
+        time.sleep(0.5)
+        MA["party"] = True
+        self.apps(tv=True, box=False)
+        self.play(ROOM)
+        self.calls(AGAIN, PARTY)
+
+    def test_the_party_ended_while_this_was_off(self):
+        Path(self.dir, "laib-tv.json").write_text(json.dumps({ROOM: [TV, "party"]}))
+        MA.update(party=False, playing=[ROOM], sessions={TV: "party"})
+        self.run_tv()
+        self.calls(HIDE)
+
+    def test_a_player_that_refuses_holds_up_nobody_and_one_that_comes_is_set(self):
+        MA.update(party=False, mute={ROOM})
+        self.run_tv()
+        self.apps(tv=True, box=False)
+        MA["mute"] = set()
+        MA["players"]["box-2"] = player("box-2")
+        self.apps(tv=False, box=False)
 
     def test_while_the_party_view_shows_another_room_the_tv_shows_its_own(self):
         MA["players"] = {"box-1": player("box-1"), ROOM: player(ROOM)}
@@ -195,7 +249,6 @@ class TV_(unittest.TestCase):
                 "group": {"players": {ROOM: player(ROOM, type="group")}},
                 "leads others": {"players": {ROOM: player(ROOM, group_members=[ROOM, "box-1"])}},
                 "airplay": {"players": {ROOM: player(ROOM, active_output_protocol="ap-1")}},
-                "other receiver app": {"values": {"tv-1||protocol||use_mass_app": {"value": False}}},
                 "youtube on the tv": {"active": {ROOM}}}.items():
             with self.subTest(name):
                 fresh()
