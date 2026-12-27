@@ -106,7 +106,7 @@ Was die Box selbst anwendet (`autonomy:`, `auto`) und was ein Mensch freigibt (`
 | Zwischen den Programmen der Box | ein Dienst mit reaches: in seiner Vorlage hat eine eigene Adresse, die pasta außerhalb des Containers setzt; nftables lässt sie nur zu den Ports der Box, die seine Vorlage nennt (ADR 0042). Zuerst wird ein anderer Port nur gemeldet (Befund reach), abgewiesen erst, wenn box.yml laib.enforce den Dienst nennt. Ohne reaches: erreicht ein Container jeden Port, der nicht nur auf loopback hört; dort schützt die Anmeldung des Ziels. Dienste im Host-Netz stehen außerhalb (templates/hostnet.yml) | geplant: meldet für alle eingebauten Dienste außerhalb des Host-Netzes; abgewiesen wird noch bei keinem ([#1166](https://github.com/mdopp/laib/issues/1166)) |
 | Laibs Tür (MCP) | nur vom Host und den eigenen Containern, nie aus dem WLAN; jedes Verb prüft Hand und Stufe; jede Antwort ohne Geheimnisse | läuft |
 | Box-Seite | nur im Heimnetz, Admins, zweiter Faktor; hier allein werden Freigaben und Schlüssel angenommen, und nur ein Tippen auf Laibs eigener Seite zählt, keines von einer anderen Seite der Box | läuft |
-| Host | nur Laibs eigene Host-Programme; Laibs Helfer sind Container ohne age-Schlüssel und State-Repo; Schicht 2 ohne Host-Zugriff (Liste „Schicht 2 am Betriebssystem“) | geplant: teils ([#1245](https://github.com/mdopp/laib/issues/1245)) |
+| Host | nur Laibs eigene Host-Programme; Laibs Helfer sind Container ohne age-Schlüssel und State-Repo; Schicht 2 ohne Host-Zugriff (Liste „Schicht 2 am Betriebssystem“) | geplant: teils ([homes#583](https://github.com/mdopp/homes/issues/583)) |
 
 ### Adressen
 
@@ -241,7 +241,7 @@ Nur die Namen, aus `secrets:` jeder `laib.yml`; die Werte liegen nur in `secrets
 
 **Schicht 2 · Homes**
 
-- keine Bindung ans Betriebssystem: nur Tür und APIs, nur der eigene Ordner (#1245, Liste unten)
+- keine Bindung ans Betriebssystem: nur Tür und APIs, nur der eigene Ordner (Liste unten)
 - Homes-Kern klein: Anmeldung, Start, Aufgaben, App-Kopplung, Plugin-Vertrag
 - Module nur, wenn der Baustein da ist
 - sieht vom Archiv nur Zählwerte
@@ -268,7 +268,6 @@ Nur die Namen, aus `secrets:` jeder `laib.yml`; die Werte liegen nur in `secrets
 - Automationen in Home Assistant (Werkstatt): `werkstatt automat` fragt den Automaten des Boten selbst, mit dem eigenen Schlüssel der Werkstatt, nie über Laib und nie mit Home Assistants Schlüssel (homes ADR 0004 §3, laib#1358). Jede Änderung erst mit dem Code, den der Automat selbst über den Boten an den Besitzer schickt (notify.person), nie in die Antwort: das Modell sieht ihn nicht und kann sich nicht selbst bestätigen; geht er nicht hinaus, wird nichts vorgemerkt (#1284); drei falsche Codes hintereinander verwerfen alles Vorgemerkte. Das Protokoll des Automaten nennt jeden Code und jede bestätigte Änderung
 - Claude-Sitzungen der Werkstatt von Signal aus (laib#1421): ein Admin fragt den Boten „Werkstatt-Sitzung homes“; das Plugin laib-werkstatt-sitzung prüft im Code, dass er in LLDAPs admins ist und direkt schreibt, und fragt die Tür der Werkstatt (Port 8792, nicht im WLAN) mit WERKSTATT_SITZUNGEN_TOKEN, nie über Laib. Die Tür zeigt den Zustand und die letzten Zeilen eines Fensters (Schlüssel geschwärzt) und startet genau eine erwartete Sitzung neu (exakter Name, zwei Minuten Ruhe); sie tippt nichts in ein Fenster und beantwortet keine Rückfrage
 - Claude-Anmeldung der Werkstatt vom Handy (laib#1561): ein Admin startet sie in Homes unter Box; Homes fragt die Tür der Werkstatt (Port 8792, nicht im WLAN) mit WERKSTATT_ANMELDUNG_TOKEN, der nur /anmeldung öffnet, nie /sitzungen. Der Anmelde-Link geht nur auf die Seite des Admins, sein Code nur in das wartende `claude auth login`; nichts davon wird gespeichert oder geloggt, nichts geht über Signal, eine Karte oder Laib. Die neue Anmeldung entsteht in einem eigenen leeren Zuhause und wird nur übernommen, wenn sie dasselbe Claude-Konto ist wie bisher: wer Homes eines Admins in die Hand bekommt, kann die Werkstatt nicht auf sein eigenes Konto umziehen
-- geplant: Auftrag mit Rahmen statt Einblick plus Budget (#1237)
 - die Pflichten des Operators (ADR 0039 §3): jede läuft unter einer Hand, die policy.yml ihr zuweist (skillHands, die Entscheidung des Besitzers): pflicht-lesen liest und notiert, pflicht-vorschlagen schlägt auch vor, nur vorfall bleibt bei ops (Neustart, die eigene Freigabe im Rahmen). Für beide Hände entsteht kein Token: der Operator ruft mit seinem eigenen, und Laib hält jeden Aufruf im Namen einer Pflicht auf ihre Hand ∩ ops ∩ allowed-tools; eine Bindung verengt, nie erweitert. Was die Datei einer Pflicht sagt, macht nichts mächtiger
 
 ### Ausnahmen: Host-Netz und Label aus (#1166)
@@ -366,7 +365,7 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
 |---|---|
 | ein Baustein hat eine Sicherheitslücke | er sieht nur seine eigenen Daten und Ordner; kein Host, keine fremden Schlüssel, kein Tresor. Im Netzlaufwerk (Samba) kommt jede Person nur an ihre Dateien und die gemeinsamen, verschlüsselt, auch ein Admin; das Programm hält dabei den ganzen Ordnerbaum und läuft im Netz der Box; wer es übernimmt, liest die Dateien der Familie |
 | eine fremde Nachricht lenkt den Boten | seine Hand reicht nur ihre Liste (Status, Befunde, Inbox, Journal, Notiz, Eskalation, Vorschlag, Wunsch, Box-Aufgabe, Signal-Nummer, Scan); kein Blick in Dienste, keine Logs, keine Sicherung, kein Holen der Register; freigeben nie (#1365). Von einem Vorschlag spielt sich nur ein, was die Vorlage ausdrücklich frei lässt (`free:` in laib.yml, etwa eine Sprache) und reiner Text ist; jede andere Einstellung ist eine Karte. Auf einer Box von vorher wird die Hand erst mit der Freigabe des Vorschlags „nur noch (…)“ so eng |
-| Homes wird übernommen | der Angreifer hat Homes' Dienstkonten (meist lesend) und Homes' Hand (vorschlagen, nicht freigeben); keine Tresore, kein Host (nach |
+| Homes wird übernommen | der Angreifer hat Homes' Dienstkonten (meist lesend) und Homes' Hand (vorschlagen, nicht freigeben); keine Tresore, kein Host (sobald Homes davon gelöst ist) |
 | ein Archiv-Programm hat einen Fehler | nur seine Bereiche, nur solange die Person den Tresor offen hat; Nachrichten bleiben für den Stammbaum unerreichbar |
 | eine Registry oder ein Changelog ist manipuliert | der Updater liefert höchstens falsche Angaben; der Kern fragt nie selbst im Netz und prüft Prüfsumme und Signatur vor dem Vorschlag und noch einmal vor dem Einspielen selbst (#1233) |
 | das Repo einer Vorlagen-Sammlung (box.yml registries) oder seine CI wird übernommen | ein neues Programm ihrer Apps gilt nur mit der Unterschrift der CI genau dieses Repos auf main, nie für eine andere Sammlung; es kommt nur mit einer Karte auf die Box, die das Image nennt. Offen: Laibs eigene Dienste nehmen noch die Unterschrift jedes Repos des Besitzers (#1522) |
@@ -394,7 +393,7 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
 - Sitzungs-Schlüssel je Programm, Protokoll je Zugriff
 - Stammbaum, Importe und Datenpfleger ziehen später als eigene Programme um
 
-**Homes ohne Host** · geplant ([#1245](https://github.com/mdopp/laib/issues/1245))
+**Homes ohne Host** · geplant ([homes#583](https://github.com/mdopp/homes/issues/583))
 
 - Host-Units, fremde Ordner und Label-Ausnahmen entfernen; was heute noch da ist, zeigt die Liste „Schicht 2 am Betriebssystem“
 
@@ -402,9 +401,9 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
 
 - laufen aus dem offenen Tresor im Klartext durch Homes aufs neue Handy
 
-**Agenten mit Daueraufträgen** · offen ([#1237](https://github.com/mdopp/laib/issues/1237))
+**Agenten mit Daueraufträgen** · läuft
 
-- die Frage „Ständiger Zugriff, auch bei zuem Archiv“ ist noch nicht entschieden; das Konzept sagt heute: nein
+- heute: nein, auch nicht bei zuem Archiv; ein Einblick gilt eine Stunde und braucht eine Karte (ein Auftrag mit eigenem Rahmen ist verworfen, 2026-12-27)
 
 ## Bestätigte Änderungen ohne Folgen fürs Konzept
 

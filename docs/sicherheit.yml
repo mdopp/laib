@@ -135,7 +135,7 @@ netz:
     stand: {status: läuft}
   - weg: Host
     schutz: nur Laibs eigene Host-Programme; Laibs Helfer sind Container ohne age-Schlüssel und State-Repo; Schicht 2 ohne Host-Zugriff (Liste „Schicht 2 am Betriebssystem“)
-    stand: {status: geplant, notiz: teils, issues: ["1245"]}
+    stand: {status: geplant, notiz: teils, issues: ["homes#583"]}
 
 daten:
   - daten: Schlüssel und Passwörter der Box
@@ -184,7 +184,7 @@ schichtregeln:
       - "Tresor ist ein Baustein: Entsperren, Sitzung, Rechte je Bereich, Protokoll"
   - titel: Schicht 2 · Homes
     punkte:
-      - "keine Bindung ans Betriebssystem: nur Tür und APIs, nur der eigene Ordner (#1245, Liste unten)"
+      - "keine Bindung ans Betriebssystem: nur Tür und APIs, nur der eigene Ordner (Liste unten)"
       - "Homes-Kern klein: Anmeldung, Start, Aufgaben, App-Kopplung, Plugin-Vertrag"
       - Module nur, wenn der Baustein da ist
       - sieht vom Archiv nur Zählwerte
@@ -208,7 +208,6 @@ schichtregeln:
       - "Automationen in Home Assistant (Werkstatt): `werkstatt automat` fragt den Automaten des Boten selbst, mit dem eigenen Schlüssel der Werkstatt, nie über Laib und nie mit Home Assistants Schlüssel (homes ADR 0004 §3, laib#1358). Jede Änderung erst mit dem Code, den der Automat selbst über den Boten an den Besitzer schickt (notify.person), nie in die Antwort: das Modell sieht ihn nicht und kann sich nicht selbst bestätigen; geht er nicht hinaus, wird nichts vorgemerkt (#1284); drei falsche Codes hintereinander verwerfen alles Vorgemerkte. Das Protokoll des Automaten nennt jeden Code und jede bestätigte Änderung"
       - "Claude-Sitzungen der Werkstatt von Signal aus (laib#1421): ein Admin fragt den Boten „Werkstatt-Sitzung homes“; das Plugin laib-werkstatt-sitzung prüft im Code, dass er in LLDAPs admins ist und direkt schreibt, und fragt die Tür der Werkstatt (Port 8792, nicht im WLAN) mit WERKSTATT_SITZUNGEN_TOKEN, nie über Laib. Die Tür zeigt den Zustand und die letzten Zeilen eines Fensters (Schlüssel geschwärzt) und startet genau eine erwartete Sitzung neu (exakter Name, zwei Minuten Ruhe); sie tippt nichts in ein Fenster und beantwortet keine Rückfrage"
       - "Claude-Anmeldung der Werkstatt vom Handy (laib#1561): ein Admin startet sie in Homes unter Box; Homes fragt die Tür der Werkstatt (Port 8792, nicht im WLAN) mit WERKSTATT_ANMELDUNG_TOKEN, der nur /anmeldung öffnet, nie /sitzungen. Der Anmelde-Link geht nur auf die Seite des Admins, sein Code nur in das wartende `claude auth login`; nichts davon wird gespeichert oder geloggt, nichts geht über Signal, eine Karte oder Laib. Die neue Anmeldung entsteht in einem eigenen leeren Zuhause und wird nur übernommen, wenn sie dasselbe Claude-Konto ist wie bisher: wer Homes eines Admins in die Hand bekommt, kann die Werkstatt nicht auf sein eigenes Konto umziehen"
-      - "geplant: Auftrag mit Rahmen statt Einblick plus Budget (#1237)"
       - "die Pflichten des Operators (ADR 0039 §3): jede läuft unter einer Hand, die policy.yml ihr zuweist (skillHands, die Entscheidung des Besitzers): pflicht-lesen liest und notiert, pflicht-vorschlagen schlägt auch vor, nur vorfall bleibt bei ops (Neustart, die eigene Freigabe im Rahmen). Für beide Hände entsteht kein Token: der Operator ruft mit seinem eigenen, und Laib hält jeden Aufruf im Namen einer Pflicht auf ihre Hand ∩ ops ∩ allowed-tools; eine Bindung verengt, nie erweitert. Was die Datei einer Pflicht sagt, macht nichts mächtiger"
 
 wasPassiert:
@@ -217,7 +216,7 @@ wasPassiert:
   - fall: eine fremde Nachricht lenkt den Boten
     folge: "seine Hand reicht nur ihre Liste (Status, Befunde, Inbox, Journal, Notiz, Eskalation, Vorschlag, Wunsch, Box-Aufgabe, Signal-Nummer, Scan); kein Blick in Dienste, keine Logs, keine Sicherung, kein Holen der Register; freigeben nie (#1365). Von einem Vorschlag spielt sich nur ein, was die Vorlage ausdrücklich frei lässt (`free:` in laib.yml, etwa eine Sprache) und reiner Text ist; jede andere Einstellung ist eine Karte. Auf einer Box von vorher wird die Hand erst mit der Freigabe des Vorschlags „nur noch (…)“ so eng"
   - fall: Homes wird übernommen
-    folge: der Angreifer hat Homes' Dienstkonten (meist lesend) und Homes' Hand (vorschlagen, nicht freigeben); keine Tresore, kein Host (nach #1245)
+    folge: der Angreifer hat Homes' Dienstkonten (meist lesend) und Homes' Hand (vorschlagen, nicht freigeben); keine Tresore, kein Host (sobald Homes davon gelöst ist)
   - fall: ein Archiv-Programm hat einen Fehler
     folge: nur seine Bereiche, nur solange die Person den Tresor offen hat; Nachrichten bleiben für den Stammbaum unerreichbar
   - fall: eine Registry oder ein Changelog ist manipuliert
@@ -254,7 +253,7 @@ offen:
       - Sitzungs-Schlüssel je Programm, Protokoll je Zugriff
       - Stammbaum, Importe und Datenpfleger ziehen später als eigene Programme um
   - titel: Homes ohne Host
-    stand: {status: geplant, issues: ["1245"]}
+    stand: {status: geplant, issues: ["homes#583"]}
     punkte:
       - Host-Units, fremde Ordner und Label-Ausnahmen entfernen; was heute noch da ist, zeigt die Liste „Schicht 2 am Betriebssystem“
   - titel: WhatsApp-Medien bei Wiederherstellung
@@ -262,9 +261,9 @@ offen:
     punkte:
       - laufen aus dem offenen Tresor im Klartext durch Homes aufs neue Handy
   - titel: Agenten mit Daueraufträgen
-    stand: {status: offen, issues: ["1237"]}
+    stand: {status: läuft}
     punkte:
-      - "die Frage „Ständiger Zugriff, auch bei zuem Archiv“ ist noch nicht entschieden; das Konzept sagt heute: nein"
+      - "heute: nein, auch nicht bei zuem Archiv; ein Einblick gilt eine Stunde und braucht eine Karte (ein Auftrag mit eigenem Rahmen ist verworfen, 2026-12-27)"
 
 # The trace of PRs whose facts changed with no effect on the concept: fakt is
 # the name the gate prints, grund why nothing here changes.

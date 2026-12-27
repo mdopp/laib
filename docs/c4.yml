@@ -92,7 +92,6 @@ kern:
   internal/diag:
     titel: Diag
     text: "Befunde, Reparatur-Vorschläge"
-    zieht: {nach: Beobachter, was: die lesenden Befunde, issue: "1235"}
   internal/envelope: {titel: Rahmen, text: "Eingriffsbudget je Dienst und Stunde"}
   internal/inbox: {titel: Eingang, text: "Vorschläge, Freigaben, Läufe einzeln zurück"}
   internal/journal: {titel: Journal, text: "eine JSONL-Datei je Tag, nur anhängen"}
