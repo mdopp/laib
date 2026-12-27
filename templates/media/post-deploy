@@ -57,7 +57,7 @@ LIBRARIES = [("Musik", "music", "music"), ("Filme", "movies", "movies"), ("Serie
 SPOKEN = E.get("SPOKEN_WORD") or "jellyfin"
 ABS, MA = E.get("ABS_URL", "http://127.0.0.1:13378"), E.get("MA_URL", "http://127.0.0.1:8095")
 ABS_KEY, MA_TOKEN = E.get("LAIB_SECRET_ABS_MA_TOKEN", ""), E.get("LAIB_SECRET_HA_MUSIC_ASSISTANT_TOKEN", "")
-MOVED = {"/media/audiobooks": ("book", "/audiobooks", "Hörbücher"), "/media/podcasts": ("podcast", "/podcasts", "Podcasts"),
+MOVED = {"/media/audiobooks": ("book", "/audiobooks", "Hörbücher"), "/media/podcasts": ("homes", None, "Podcasts"),
          "/media/radio": ("radio", None, "Radio")}
 
 
@@ -175,6 +175,8 @@ for f in libs:
 
 def guard(kind, folder):
     """why the replacement of a Jellyfin library is not there yet, or "" when it answers with content"""
+    if kind == "homes":   # Homes reads the feeds itself (owner 2026-12-27): nothing to wait for
+        return ""
     try:
         if kind == "radio":
             if not MA_TOKEN:
@@ -214,7 +216,7 @@ for f in req("GET", "/Library/VirtualFolders", token=token):
     req("DELETE", f"/Library/VirtualFolders?name={urllib.parse.quote(f['Name'])}&refreshLibrary=false", token=token)
     retired.add(f["ItemId"])
     print(f"library removed: {f['Name']} ({', '.join(MOVED[x][2] for x in locs)} live in "
-          f"{'Music Assistant' if MOVED[locs[0]][0] == 'radio' else 'Audiobookshelf'} now; Jellyfin's entry only, no file touched)")
+          f"{ {'radio': 'Music Assistant', 'homes': 'Homes'}.get(MOVED[locs[0]][0], 'Audiobookshelf')} now; Jellyfin's entry only, no file touched)")
 
 # whoever saw a removed twin sees the one that stays; an administrator sees all anyway
 if twins:

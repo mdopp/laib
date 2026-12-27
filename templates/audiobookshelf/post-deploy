@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """audiobookshelf post-deploy: the root user on first run, metadata kept
-next to the files, the two libraries („Hörbücher & Hörspiele" on
-/audiobooks, matched against audible.de; „Podcasts" on /podcasts), Music
+next to the files, the library („Hörbücher & Hörspiele" on /audiobooks,
+matched against audible.de), Music
 Assistant's own account with an API key (#646), Homes' (#676), and the family's login
-(#255). The care of the libraries (the one-time Audible match, the
-Hörspiel series, the podcasts of sync_podcasts.py) is abs-pflege.py's,
+(#255). The care of the library (the one-time Audible match, the
+Hörspiel series) is abs-pflege.py's,
 on a timer: it is slow and resumes, a hook is neither.
 
-Music Assistant plays books and podcasts on the speakers through its
+Music Assistant plays the books on the speakers through its
 Audiobookshelf provider: a user `musicassistant` (type user: listens,
 changes nothing) and an API key for it, handed back as ABS_MA_TOKEN.
 music-assistant declares that secret and renders it, so the same apply
@@ -15,9 +15,12 @@ re-applies Music Assistant and its post-deploy adds the provider (#349's
 pattern). A key that still works is kept; one ABS refuses is replaced and
 the old ones of its name deleted.
 
-Homes subscribes podcasts by link and tells the subscriber of a new episode
-(#676, haus#123): a user `homes`, an administrator (subscribing, checking a
-feed and asking for new episodes are isAdminOrUp in ABS), and its API key
+Podcasts are Homes' own (owner 2026-12-27): the library „Podcasts“ this hook
+once made on /podcasts goes, ABS's entries only, never a file.
+
+Homes plays the books and keeps each person's place in them (#676, haus#123):
+a user `homes`, an administrator (it makes a key of that person's own, which
+is isAdminOrUp in ABS), and its API key
 handed back as HOMES_ABS_TOKEN, the same way; the homes template renders it.
 
 The login: ABS keeps its OIDC settings, the client secret among them, in
@@ -46,7 +49,7 @@ BASE = E.get("ABS_URL", "http://127.0.0.1:13378")
 LLDAP = E.get("LLDAP_URL", "http://127.0.0.1:17170")
 PW = E["LAIB_SECRET_ABS_ROOT_PASSWORD"]
 MA_USER, KEY_NAME = "musicassistant", "Music Assistant (laib)"
-LIBRARIES = (("Hörbücher & Hörspiele", "/audiobooks", "book", "audible.de"), ("Podcasts", "/podcasts", "podcast", "itunes"))
+LIBRARIES = (("Hörbücher & Hörspiele", "/audiobooks", "book", "audible.de"),)
 AUTH = "https://auth." + E["LAIB_DOMAIN"]
 WANT = {  # Authelia's endpoints; ABS does no discovery of its own
     "authOpenIDIssuerURL": AUTH, "authOpenIDAuthorizationURL": AUTH + "/api/oidc/authorization",
@@ -96,14 +99,19 @@ for name, folder, mtype, provider in LIBRARIES:
     if not any(l.get("mediaType") == mtype and folder in [f.get("fullPath") for f in l.get("folders") or []] for l in have):
         req("POST", "/api/libraries", {"name": name, "folders": [{"fullPath": folder}], "mediaType": mtype, "provider": provider}, token=token)
         print("library created:", name)
+# podcasts are Homes' own since 2026-12-27: ours goes from ABS (its entries, no file); one the owner put elsewhere stays
+for l in have:
+    if l.get("mediaType") == "podcast" and [f.get("fullPath") for f in l.get("folders") or []] == ["/podcasts"]:
+        req("DELETE", "/api/libraries/" + l["id"], token=token)
+        print(f"library removed: {l.get('name')} (Homes has the podcasts; no file touched)")
 
 # the accounts with a key of their own, each handed back to Laib as a secret its template declares:
-# Music Assistant's (#646) listens and changes nothing; Homes' (#676, haus#123) subscribes podcasts by
-# link, checks a feed and asks for new episodes, which ABS lets administrators only do (isAdminOrUp)
+# Music Assistant's (#646) listens and changes nothing; Homes' (#676, haus#123) plays the books and
+# makes each person a key of their own for their place in them, which ABS lets administrators only do (isAdminOrUp)
 LISTENS = {"download": True, "update": False, "delete": False, "upload": False,
            "accessAllLibraries": True, "accessAllTags": True, "accessExplicitContent": True}
 ACCOUNTS = ((MA_USER, "user", KEY_NAME, "ABS_MA_TOKEN", "Laib re-applies Music Assistant, which adds Audiobookshelf as a source"),
-            ("homes", "admin", "Homes (laib)", "HOMES_ABS_TOKEN", "Laib re-applies Homes, which shows its podcast page"))
+            ("homes", "admin", "Homes (laib)", "HOMES_ABS_TOKEN", "Laib re-applies Homes, which plays the audiobooks"))
 users = req("GET", "/api/users", token=token)["users"]
 
 

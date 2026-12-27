@@ -177,11 +177,6 @@ PROZENT = "{laib_prozent}[ ][Prozent|%]"
 SAY = "(spielen|abspielen|anmachen|einschalten)"
 intents = {"LaibMusik": {"data": [{"sentences": [PLAY + " (Musik|Lieder|Songs|[et]was) (von|vom) {laib_kuenstler}",
                                                  "(Musik|Lieder|Songs|[et]was) (von|vom) {laib_kuenstler} " + SAY]}]},
-           # #1272: a podcast by its name; „die aktuelle“ needs no „Podcast“ („Spiele die aktuelle Lage der Nation“)
-           "LaibPodcast": {"data": [{"sentences": [
-               PLAY + " [den ]Podcast {laib_podcast}",
-               PLAY + " [in ](die|den|der) (aktuelle|aktuellen|neue|neueste|neuesten|letzte) [Folge [(von|vom|des) [Podcast ]]]{laib_podcast}",
-               PLAY + " [die ](Folge|Episode) (von|vom|des) [Podcast ]{laib_podcast}"]}]},
            # #1272: the volume, to a value or a step; laib_richtung says which, the script reads it
            "LaibLautstaerke": {"data": [
                {"sentences": ["[(stell|stelle) ][die ]Lautstärke auf " + PROZENT, "(mach|mache) [es ]auf {laib_prozent}[ ](Prozent|%)"],
@@ -190,10 +185,10 @@ intents = {"LaibMusik": {"data": [{"sentences": [PLAY + " (Musik|Lieder|Songs|[e
                 "slots": {"laib_richtung": "lauter"}},
                {"sentences": ["[(mach|mache) ][(es|die Musik) ]leiser", "[die ]Lautstärke um " + PROZENT + " (reduzieren|verringern)"],
                 "slots": {"laib_richtung": "leiser"}}]}}
-lists = {"laib_kuenstler": {"wildcard": True}, "laib_podcast": {"wildcard": True}, "laib_prozent": {"range": {"from": 0, "to": 100}}}
+lists = {"laib_kuenstler": {"wildcard": True}, "laib_prozent": {"range": {"from": 0, "to": 100}}}
 changed = write("custom_sentences/de/laib_medien.yaml", "# rendered by laib pre-start (templates/home-assistant, #933); do not edit by hand\n"
                 + json.dumps({"language": "de", "intents": intents, "lists": lists}, ensure_ascii=False, indent=2) + "\n")
-# the stations, in a file of their own: home-assistant-sender.py, which its timer runs too when the family adds or
+# the stations and podcasts, in a file of their own: home-assistant-sender.py, which its timer runs too when the family adds or
 # takes out one in Homes (owner 2026-12-25)
 said = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "home-assistant-sender.py")], capture_output=True, text=True,
                       env={"PATH": E.get("PATH", "/usr/bin"), "RADIO": os.path.join(E["LAIB_DATA_DIR"], "file-share", "data", "radio"), "SAETZE": os.path.join(C, "custom_sentences", "de")})
@@ -239,7 +234,8 @@ STUMM = (MA + "{% set a = area_id(trigger.entity_id) | default('', true) %}" + R
 NONE = "Ich finde hier keinen Lautsprecher."
 
 
-def play(slot, kind, said):
+def play(slot, kind, said, media="", name=""):
+    media, name = media or slot, name or slot
     return f"""    action:
       - variables:
           player: "{PLAYER}"
@@ -249,16 +245,15 @@ def play(slot, kind, said):
             target:
               entity_id: "{{{{ player }}}}"
             data:
-              media_id: "{{{{ {slot} }}}}"
-              media_type: {kind}
-              enqueue: replace
+              media_id: "{{{{ {media} }}}}"
+              {f"media_type: {kind}{chr(10)}              " if kind else ""}enqueue: replace
       - variables:
           result:
             player: "{{{{ player }}}}"
       - stop: ""
         response_variable: result
     speech:
-      text: "{{{{ ('{said} ' ~ {slot} ~ '.') if action_response.player else '{NONE}' }}}}"
+      text: "{{{{ ('{said} ' ~ {name} ~ '.') if action_response.player else '{NONE}' }}}}"
 """
 
 
@@ -329,11 +324,12 @@ sats = satellites()
 changed = write("packages/laib_medien.yaml", "# rendered by laib pre-start (templates/home-assistant, #933, #1272); do not edit by hand\nintent_script:\n"
                 + "  LaibRadio:\n" + play("laib_sender", "radio", "Ich spiele")
                 + "  LaibMusik:\n" + play("laib_kuenstler", "artist", "Ich spiele Musik von")
-                + "  LaibPodcast:\n" + play("laib_podcast", "podcast", "Ich spiele den Podcast")
+                + "  LaibPodcast:\n" + play("laib_podcast", "", "Ich spiele den Podcast",   # „<name> <address>“ (home-assistant-sender.py); an address needs no kind
+                                          media="laib_podcast.split(' ') | last", name="laib_podcast.rsplit(' ', 1)[0]")
                 + "  LaibLautstaerke:\n" + VOLUME + (mute(sats) if sats else "")) or changed
 if changed:
     write(".laib-sentences-changed", "")   # post-deploy reloads them once (#933)
-    print("custom_sentences/de/laib_medien.yaml: " + f"Musik von …, Podcast …, Lautstärke; stumm beim Zuhören für {len(sats)} Sprachgerät(e)")
+    print("custom_sentences/de/laib_medien.yaml: " + f"Musik von …, Lautstärke; stumm beim Zuhören für {len(sats)} Sprachgerät(e)")
 
 
 # 7. the short light sentences (owner 2026-11-29): a room by its name, „alles aus“, a bare „aus“ or „an“, and „Stopp“.

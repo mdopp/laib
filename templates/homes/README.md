@@ -90,12 +90,14 @@ your own login: Account → CalDAV → the collection URL
 `https://caldav.<domain>/homes/haushalt/`. Without the account the Kalender
 page says so in one sentence (haus, laib#418) instead of landing on Start.
 
-Podcasts (haus#123, #676): Homes subscribes a podcast by its link in
-Audiobookshelf at `HOMES_ABS_URL` with `HOMES_ABS_TOKEN`, the API key of ABS's
-user `homes` (an administrator) that audiobookshelf's post-deploy mints and
-hands back; without ABS both are empty and Homes shows no podcast page. ABS
-keeps each podcast's last three episodes (audiobookshelf's care). Homes asks
-ABS for new episodes every 15 minutes and tells each subscriber itself
+Audiobooks (haus#123, #676): Homes plays Audiobookshelf's books and keeps each
+person's place in them, at `HOMES_ABS_URL` with `HOMES_ABS_TOKEN`, the API key
+of ABS's user `homes` (an administrator) that audiobookshelf's post-deploy
+mints and hands back; without ABS both are empty and Homes shows no books.
+
+Podcasts are Homes' own (owner 2026-12-27): it reads each feed from its
+publisher once an hour, keeps the names and newest episodes for Assist in the
+share's `radio/.podcasts.json`, and tells each subscriber of a new one itself
 through bote-notify (laib#1360): `HOMES_NOTIFY_URL`
 (`http://host.containers.internal:8645`, the bote pod publishes it beyond
 loopback, `lan: false`) and `HOMES_NOTIFY_KEY` (`NOTIFY_KEY: !secret

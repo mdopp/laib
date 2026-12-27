@@ -9,8 +9,8 @@ upstream: [https://github.com/music-assistant/server, https://music-assistant.io
 # "spiele Einslive", playlists, podcasts on the speakers (ADR 0015). Host
 # network for player discovery (mDNS, Chromecast, DLNA); Jellyfin is its
 # music provider, Radio Browser its radio provider, the share's radio/
-# stations its radio favourites, Audiobookshelf (once there) its books and
-# podcasts (#646). Usable after `laib add`
+# stations its radio favourites, Audiobookshelf (once there) its books
+# (#646). Usable after `laib add`
 # without a form (#526): post-deploy onboards it with Laib's administrator,
 # adds both sources (Jellyfin through its own account `musicassistant`) and
 # hands Home Assistant a token; Home Assistant's post-deploy then adds the

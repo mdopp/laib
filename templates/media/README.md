@@ -35,8 +35,8 @@ LLDAP login, Home Assistant's account).
     so. The owner switches to `SPOKEN_WORD: audiobookshelf` (a values
     proposal) once Audiobookshelf and Music Assistant run; post-deploy
     then removes each of them only when its replacement answers with
-    content: Audiobookshelf's book/podcast library on `/audiobooks` or
-    `/podcasts` with items (read with `ABS_MA_TOKEN`), Music Assistant's
+    content: Audiobookshelf's book library on `/audiobooks` with items
+    (read with `ABS_MA_TOKEN`; podcasts are Homes' own), Music Assistant's
     radio count above zero (read with `HA_MUSIC_ASSISTANT_TOKEN`).
     Otherwise it stays and the apply is red with the reason. Die Familie
     ist so nie ohne ihre Hörbücher.

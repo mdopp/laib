@@ -43,29 +43,16 @@ pflegen". The folders are decent (<Autor>/<Titel>, a Hörspiel series as
 5. The status (laib status audiobookshelf, laib diag): "Hörbücher: 140
    abgeglichen, 3 ohne Treffer: …" and a finding per item without a hit,
    in German, until the owner matched it in ABS (it then has an ASIN).
-6. Podcasts: the feeds of the hand-made sync_podcasts.py on the share,
-   read as data (its PODCASTS = {name: feed} literal, never executed),
-   subscribed in ABS with auto-download on. A podcast folder ABS already
-   holds under that name gets the feed and its episodes matched against
-   the feed (titles without "&amp;"); a new one is created from the
-   feed's own metadata, with its three newest episodes.
-7. The last three episodes (#676, haus#123, the owner 2026-10-25): every
-   podcast, subscribed here, in Homes or in the app, keeps its newest three
-   (maxEpisodesToKeep) and fetches at most three new ones a check
-   (maxNewEpisodesToDownload). The care sets a field that is at ABS's
-   default and that it never set; a value the owner chose stays, also one
-   chosen after the care set 3 (pflege/abgleich.json "behalten").
 
-Nothing here deletes or rewrites an audio file; ABS itself removes a
-podcast's oldest episode after it downloaded a new one (point 7). ABS down is a red status
+Nothing here deletes or rewrites an audio file. ABS down is a red status
 and a failed run; an item ABS refuses is tried again next run."""
-import ast, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 
 E = os.environ
 ABS = E.get("ABS_URL", "http://host.containers.internal:13378").rstrip("/")
 PW = E.get("ABS_PASSWORD", "")
-DATA, PODS = E.get("STATE_DIR", "/data"), E.get("PODCASTS_DIR", "/podcasts")
+DATA = E.get("STATE_DIR", "/data")
 PER_RUN, PAUSE = int(E.get("MATCH_PER_RUN") or 25), float(E.get("MATCH_PAUSE_S") or 3)
 PROVIDER, REGION = "audible.de", "de"
 NUMBERED = re.compile(r"^\s*(\d{1,4})\s*[-–.]\s*(.+?)\s*$")
@@ -106,22 +93,6 @@ def items(lib, token):
         if not r.get("results") or len(out) >= r.get("total", 0):
             return out
         page += 1
-
-
-def feeds():
-    """the PODCASTS literal of sync_podcasts.py, as data: {name: feed url}; nothing runs"""
-    try:
-        tree = ast.parse(open(os.path.join(PODS, "sync_podcasts.py"), encoding="utf-8").read())
-    except (OSError, SyntaxError):
-        return {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "PODCASTS" for t in node.targets):
-            try:
-                v = ast.literal_eval(node.value)
-            except ValueError:
-                return {}
-            return {str(k): str(u) for k, u in v.items() if str(u).startswith(("http://", "https://"))} if isinstance(v, dict) else {}
-    return {}
 
 
 def bare(folder):
@@ -351,70 +322,6 @@ def care_books(lib, token, state):
     return detail, findings
 
 
-def keep_last(pods, token, state):
-    """#676 (haus#123): each podcast keeps its newest KEEP episodes and downloads at most KEEP new ones a check.
-    A field at ABS's default (keep 0 = all, 3 new) the care never set gets KEEP; any other value is the owner's,
-    also one he set after the care did. ABS removes the oldest episode after each automatic download.
-    The count of podcasts with a setting of their own."""
-    mine, own = state.setdefault("behalten", {}), 0
-    for p in pods:
-        media, was = p["media"], mine.setdefault(p["id"], {})
-        patch = {f: KEEP for f, default in RETENTION if media.get(f, default) == default != KEEP and f not in was}
-        if patch:
-            req("PATCH", f"/api/items/{p['id']}/media", patch, token=token)
-            media.update(patch)
-            print(f"abs-pflege: Podcast {media['metadata'].get('title')}: behält die letzten {KEEP} Folgen")
-        was.update({f: KEEP for f, _ in RETENTION if media.get(f) == KEEP})
-        own += any(media.get(f, d) != KEEP for f, d in RETENTION)
-    return own
-
-
-def care_podcasts(lib, token, state):
-    want = feeds()
-    subs = state.setdefault("podcasts", {})
-    have = items(lib["id"], token)
-    findings = []
-    for name, url in want.items():
-        if url in subs:
-            continue
-        try:
-            old = next((p for p in have if p["media"]["metadata"].get("feedUrl") == url), None) or \
-                next((p for p in have if p.get("relPath") == name or p["media"]["metadata"].get("title") == name), None)
-            if old:
-                if old["media"]["metadata"].get("feedUrl") != url or not old["media"].get("autoDownloadEpisodes"):
-                    req("PATCH", f"/api/items/{old['id']}/media", {"metadata": {"feedUrl": url}, "autoDownloadEpisodes": True}, token=token)
-                req("POST", f"/api/podcasts/{old['id']}/match-episodes?override=1", token=token)  # the episodes' titles from the feed
-                subs[url] = old["id"]
-                print(f"abs-pflege: Podcast {name} abonniert (Ordner war da, Folgen nach dem Feed benannt)")
-                continue
-            feed = req("POST", "/api/podcasts/feed", {"rssFeed": url}, token=token)["podcast"]
-            folder = (lib.get("folders") or [{}])[0]
-            safe = re.sub(r'[\\/*?:"<>|]', "", name).strip() or "Podcast"
-            new = req("POST", "/api/podcasts", {"path": folder["fullPath"].rstrip("/") + "/" + safe, "folderId": folder["id"], "libraryId": lib["id"],
-                                                "media": {"metadata": {**feed.get("metadata", {}), "feedUrl": url}, "autoDownloadEpisodes": True,
-                                                          **{f: KEEP for f, _ in RETENTION}}},
-                      token=token)
-            if feed.get("episodes"):
-                req("POST", f"/api/podcasts/{new['id']}/download-episodes", feed["episodes"][:KEEP], token=token)
-            subs[url] = new["id"]
-            state.setdefault("behalten", {})[new["id"]] = {f: KEEP for f, _ in RETENTION}
-            print(f"abs-pflege: Podcast {name} abonniert, die drei neuesten Folgen kommen")
-        except (urllib.error.URLError, OSError, ValueError, KeyError) as e:
-            findings.append({"severity": "gelb", "detail": f"Podcasts: {name} ließ sich nicht abonnieren ({e})",
-                             "fix": "läuft beim nächsten Durchlauf wieder; sonst in Audiobookshelf → Podcasts → Hinzufügen mit der Feed-Adresse"})
-    try:
-        own = keep_last(have, token, state)
-    except (urllib.error.URLError, OSError, ValueError, KeyError) as e:
-        own = 0
-        findings.append({"severity": "gelb", "detail": f"Podcasts: „die letzten {KEEP} Folgen behalten“ ließ sich nicht setzen ({e})",
-                         "fix": "läuft beim nächsten Durchlauf wieder"})
-    n = len({p["id"] for p in have} | set(subs.values()))
-    if not n:
-        return "", findings
-    return f"Podcasts: {n} abonniert, je die letzten {KEEP} Folgen" + (f" ({own} mit eigener Einstellung)" if own else "") + \
-        ", neue Folgen laden von selbst", findings
-
-
 def main():
     os.makedirs(DATA, exist_ok=True)
     token = None
@@ -440,9 +347,8 @@ def main():
     details, findings = [], []
     try:
         for lib in req("GET", "/api/libraries", token=token)["libraries"]:
-            care = {"book": care_books, "podcast": care_podcasts}.get(lib.get("mediaType"))
-            if care:
-                d, f = care(lib, token, state)
+            if lib.get("mediaType") == "book":
+                d, f = care_books(lib, token, state)
                 details += [d] if d else []
                 findings += f
     finally:

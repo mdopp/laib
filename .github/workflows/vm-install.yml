@@ -1093,8 +1093,8 @@ jobs:
                 sed -i "s|^PublishPort=13378:80|PublishPort=13378:80\nEnvironment=NODE_EXTRA_CA_CERTS=/laib-ca.crt\nVolume=$root:/laib-ca.crt:ro,z|" "$R/audiobookshelf.container"
                 grep -q "^AddHost=auth.\${DOMAIN}:host-gateway" "$R/audiobookshelf.container" || { echo "ABS does not map auth to the host gateway"; exit 1; }
                 podman pull -q ghcr.io/advplyr/audiobookshelf:latest >/dev/null; echo "audiobookshelf image pre-pulled"
-                mkdir -p /mnt/data/stacks/abs-media/audiobooks /mnt/data/stacks/abs-media/podcasts
-                $L add audiobookshelf AUDIOBOOKS=/mnt/data/stacks/abs-media/audiobooks PODCASTS=/mnt/data/stacks/abs-media/podcasts | tee /tmp/add-abs.txt
+                mkdir -p /mnt/data/stacks/abs-media/audiobooks
+                $L add audiobookshelf AUDIOBOOKS=/mnt/data/stacks/abs-media/audiobooks | tee /tmp/add-abs.txt
                 grep -q "^ok  audiobookshelf post-deploy" /tmp/add-abs.txt || { echo "audiobookshelf post-deploy is not green"; exit 1; }
                 grep -q "family login (OIDC via Authelia) set from Laib" /tmp/add-abs.txt || { echo "post-deploy did not set the family login"; exit 1; }
                 for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:9091/api/health && break; sleep 2; done

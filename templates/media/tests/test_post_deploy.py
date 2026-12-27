@@ -518,10 +518,9 @@ class PostDeploy(unittest.TestCase):
         p = self.run_hook()
         self.assertEqual((p.returncode, len(JF["deleted"])), (0, 5), p.stdout + p.stderr)
 
-    def ready(self, books=140, podcasts=2, radios=8):
-        SIDE.update(abs_libs=[{"id": "abs-b", "mediaType": "book", "folders": [{"fullPath": "/audiobooks"}]},
-                              {"id": "abs-p", "mediaType": "podcast", "folders": [{"fullPath": "/podcasts"}]}],
-                    abs_totals={"abs-b": books, "abs-p": podcasts}, radios=radios)
+    def ready(self, books=140, radios=8):
+        SIDE.update(abs_libs=[{"id": "abs-b", "mediaType": "book", "folders": [{"fullPath": "/audiobooks"}]}],
+                    abs_totals={"abs-b": books}, radios=radios)
 
     def secrets(self):
         return {"LAIB_SECRET_ABS_MA_TOKEN": "abs-key-1", "LAIB_SECRET_HA_MUSIC_ASSISTANT_TOKEN": "ma-tok-1"}
@@ -536,7 +535,7 @@ class PostDeploy(unittest.TestCase):
 
     def test_spoken_word_goes_only_once_its_replacement_answers(self):
         ids = self.box()
-        self.ready(books=0, podcasts=2, radios=0)            # ABS still scanning the books, MA without radio
+        self.ready(books=0, radios=0)            # ABS still scanning the books, MA without radio
         p = self.run_hook(SPOKEN_WORD="audiobookshelf", **self.secrets())
         self.assertNotEqual(p.returncode, 0, "the family's audiobooks would stay in Jellyfin, yet the apply is green")
         self.assertIn("Podcasts", JF["deleted"])
@@ -555,7 +554,7 @@ class PostDeploy(unittest.TestCase):
         self.ready()
         p = self.run_hook(SPOKEN_WORD="audiobookshelf")      # neither key handed over yet: ABS not installed
         self.assertNotEqual(p.returncode, 0)
-        self.assertTrue({"Audiobooks", "Podcasts", "Radio"} <= self.names())
+        self.assertTrue({"Audiobooks", "Radio"} <= self.names())
         self.assertIn("laib add audiobookshelf", p.stderr)
 
 

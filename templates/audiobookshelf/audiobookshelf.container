@@ -1,5 +1,5 @@
 [Unit]
-Description=Audiobookshelf — Hörbücher und Podcasts
+Description=Audiobookshelf — Hörbücher
 
 [Container]
 Image=${IMAGE}
@@ -21,7 +21,6 @@ SecurityLabelDisable=true
 # read-write: ABS keeps metadata.json and the cover next to each book
 # (storeMetadataWithItem, #646); it never rewrites an audio file
 Volume=${AUDIOBOOKS}:/audiobooks
-Volume=${PODCASTS}:/podcasts
 # Authelia for the OIDC discovery and the token exchange: the host gateway is the
 # host (Caddy on 443); under pasta the container has the host's own address, so
 # the LAN IP would stay inside it (ServiceBay #817, #252)

@@ -275,10 +275,20 @@ FIVE = [("Timer", "Stelle einen Timer auf 5 Minuten", "HassStartTimer"), ("Einsl
         ("Musik", "Spiele Musik von Queen", "LaibMusik"), ("Frage", "Was ist ein Igel", None), ("Schalter", "Schalte {name} ein", "HassTurnOn")]
 # #1272: Laib's further sentences, asked the same way; not among ADR 0015's five, so not in its count: a miss is a
 # finding. HA's own volume intent taking the sentence is one: it set the room's unreachable players (2026-11-19).
-MORE = [("Lautstärke", "Stelle die Lautstärke auf 20 Prozent", "LaibLautstaerke"), ("Podcast", "Spiele den Podcast Lage der Nation", "LaibPodcast")]
+MORE = [("Lautstärke", "Stelle die Lautstärke auf 20 Prozent", "LaibLautstaerke")]
 
 
-def five(ws, lang: str, reg: list, states: dict) -> tuple:
+def podcast(config: str = "/config") -> list:
+    """the probe for a podcast of the household's, from the list home-assistant-sender.py renders; none: no probe"""
+    try:
+        with open(os.path.join(config, "custom_sentences/de/laib_sender.yaml"), encoding="utf-8") as f:
+            said = json.loads(f.read().split("\n", 1)[1])["lists"]["laib_podcast"]["values"][0]["in"]
+        return [("Podcast", "Spiele den Podcast " + said.strip("()").split("|")[0], "LaibPodcast")]
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return []
+
+
+def five(ws, lang: str, reg: list, states: dict, config: str = "/config") -> tuple:
     """#864: the five intents through HA's conversation API, as text (no microphone): which one HA's
     local intents take, in how many ms. (detail, findings)"""
     if not lang.startswith("de"):
@@ -287,13 +297,14 @@ def five(ws, lang: str, reg: list, states: dict) -> tuple:
                and ((r.get("options") or {}).get("conversation") or {}).get("should_expose") is True]
     name = next((n for e in exposed if (n := ((states.get(e) or {}).get("attributes") or {}).get("friendly_name"))), "")
     probes = [(w, s.format(name=name), i) for w, s, i in FIVE if name or "{name}" not in s]
-    counted, probes = len(probes), probes + MORE
+    counted, probes = len(probes), probes + MORE + podcast(config)
     t0 = time.monotonic()
     got = (ws("conversation/agent/homeassistant/debug", sentences=[s for _, s, _ in probes], language=lang) or {}).get("results") or []
     ms = round((time.monotonic() - t0) * 1000)
     ok, out = [], []
     for i, ((what, sentence, want), hit) in enumerate(zip(probes, got + [None] * len(probes))):
         took = ((hit or {}).get("intent") or {}).get("name") if (hit or {}).get("match") else None
+        sentence = "Spiele den Podcast …" if what == "Podcast" else sentence   # which ones the family hears is theirs
         if (want is None and not took) or (want is not None and took == want):
             ok += [what] if i < counted else []
         else:
@@ -419,7 +430,7 @@ def voice(base: str, token: str, name: str, wake_id: str, phrase: str, config: s
             else:   # not on the box's engine: a satellite may carry it itself (#759), read below
                 wait = f" · Weckwort {have or 'nur am Gerät'}, bis {wake_id} da ist"
             reg = ws("config/entity_registry/list") or []
-            said5, found5 = five(ws, lang, reg, states)
+            said5, found5 = five(ws, lang, reg, states, config)
             try:
                 said_k, found_k = kurz(ws, lang, ours.get("conversation_engine") or "conversation.home_assistant")
             except (RuntimeError, OSError, ValueError) as err:   # the rest of the line stands; this part says it was not measured

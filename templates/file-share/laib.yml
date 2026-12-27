@@ -53,7 +53,7 @@ data:
     backup: false
   - path: ${DATA_DIR}/file-share/data/audiobooks        # audiobookshelf; bulk
     backup: false
-  - path: ${DATA_DIR}/file-share/data/podcasts          # audiobookshelf fetches them again
+  - path: ${DATA_DIR}/file-share/data/podcasts          # what audiobookshelf fetched until 2026-12-27; nothing reads it, Homes has the podcasts
     backup: false
   - path: ${DATA_DIR}/file-share/data/music
     backup: false                  # bulk: the mirror template's job, not the NAS repo
