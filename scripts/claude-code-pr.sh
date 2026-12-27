@@ -61,8 +61,10 @@ else
     open=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
   fi
 fi
-# a push with GITHUB_TOKEN starts no workflow: the checks main requires, dispatched (ADR 0037 §8)
-sha=$(scripts/pr-checks.sh dispatch "$branch")
+# GitHub holds the pull request's own runs back, and main's ruleset counts only these (2026-12-22): they
+# are started once the diff is read and is nothing but the pinned version (ADR 0037 §8)
+git switch -q --detach origin/main   # main's scripts, not the branch's
+sha=$(scripts/release-pr.py "$open")
 scripts/pr-checks.sh wait "$sha" || { echo "claude-code-pr: a required check of #$open ($sha) is not green: not merged" >&2; exit 1; }
 gh pr merge "$open" --squash --match-head-commit "$sha" --delete-branch
 gh workflow run werkstatt-image.yml --ref main

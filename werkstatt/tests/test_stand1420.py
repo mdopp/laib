@@ -353,7 +353,7 @@ class Wiring(unittest.TestCase):
         self.assertIn("schedule:", wf)
         self.assertIn("scripts/claude-code-pr.sh", wf)
         script = (repo / "scripts" / "claude-code-pr.sh").read_text()
-        for step in ("pr-checks.sh dispatch", "pr-checks.sh wait", "--match-head-commit", "gh workflow run werkstatt-image.yml"):
+        for step in ("scripts/release-pr.py", "pr-checks.sh wait", "--match-head-commit", "gh workflow run werkstatt-image.yml"):
             self.assertIn(step, script)
         neuer = lambda a, b: subprocess.run([str(repo / "scripts" / "claude-code-pr.sh"), "neuer", a, b]).returncode == 0
         self.assertTrue(neuer("2.1.346", "2.1.347"))

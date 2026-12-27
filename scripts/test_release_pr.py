@@ -97,6 +97,25 @@ class ReleasePR(unittest.TestCase):
                     self.run_main(g)
                 self.assertEqual(g.started, [])
 
+    def test_claude_codes_pull_request_is_one_line(self):
+        head = {"ref": rp.CLAUDE, "sha": SHA, "repo": {"full_name": "o/laib"}}
+        gut = edit(rp.CLAUDE_FILE, ["ARG CLAUDE_VERSION=2.1.353"], ["ARG CLAUDE_VERSION=2.1.358"])
+        g = GitHub(gut, head=head)
+        self.assertEqual(self.run_main(g), SHA)
+        self.assertEqual(g.started, [1, 2])
+        for name, diff in {
+            "another pin": edit(rp.CLAUDE_FILE, ["ARG GO_VERSION=1.27.0"], ["ARG GO_VERSION=1.27.1"]),
+            "a second line": edit(rp.CLAUDE_FILE, ["ARG CLAUDE_VERSION=2.1.353", "ARG UV_VERSION=1.0.0"], ["ARG CLAUDE_VERSION=2.1.358", "ARG UV_VERSION=1.0.1"]),
+            "a command": edit(rp.CLAUDE_FILE, ["ARG CLAUDE_VERSION=2.1.353"], ["ARG CLAUDE_VERSION=2.1.358 && x"]),
+            "a changelog": gut + edit("CHANGELOG.md", [], ["x"]),
+            "release-please's files": GUT,
+        }.items():
+            with self.subTest(name):
+                g = GitHub(diff, head=head)
+                with self.assertRaises(SystemExit):
+                    self.run_main(g)
+                self.assertEqual(g.started, [])
+
     def test_nothing_starts_for_another_pull_request(self):
         head = {"ref": rp.BRANCH, "sha": SHA, "repo": {"full_name": "o/laib"}}
         for anders in ({"head": dict(head, repo={"full_name": "fork/laib"})}, {"head": dict(head, repo=None)}, {"head": dict(head, ref="feat/x")},

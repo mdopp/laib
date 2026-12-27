@@ -162,6 +162,10 @@ but versions and new changelog lines; any other diff starts nothing and
 waits for a person. The ruleset is unchanged and judges real runs of the
 very head that is merged. No new key: `PR_BOT_TOKEN` stays optional.
 
+The same since 2026-12-27 for `bot/claude-code` (the Werkstatt's daily Claude
+Code bump, refused the same way every night since 2026-12-23): only when the
+diff is the one line `ARG CLAUDE_VERSION` in `werkstatt/Containerfile`.
+
 ## 9. Measured after it ran, back on a step back, the fix looked for (amendment, 2026-12-03)
 
 **Field bug 2026-12-03.** Proposal #696 „Neue Versionen: adguard,
