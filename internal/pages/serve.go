@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mdopp/gestaltung"
 	"github.com/mdopp/laib/internal/apply"
 	"github.com/mdopp/laib/internal/cli"
 	"github.com/mdopp/laib/internal/diag"
@@ -457,11 +458,11 @@ func page(w http.ResponseWriter, title, body string) {
 	fmt.Fprint(w, pageHTML(title, body))
 }
 
-// pageHTML is a page in the household look (#382): the CSS inline from the
-// one embedded file, no request beyond the page itself.
+// pageHTML is a page in the household look (#382, #1261): the shared CSS and
+// laib.css inline, no request beyond the page itself.
 func pageHTML(title, body string) string {
-	return `<!doctype html><html lang=de><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="dark light"><meta name=theme-color content="#0c0c0e"><title>Laib · ` +
-		html.EscapeString(title) + "</title><style>\n" + css + "</style></head><body>" + navBar(title) + body + liveIf(body) + "</body></html>\n"
+	return `<!doctype html><html lang=de><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="dark light"><title>Laib · ` +
+		html.EscapeString(title) + "</title><style>\n" + gestaltung.CSS + css + "</style></head><body>" + navBar(title) + body + liveIf(body) + "</body></html>\n"
 }
 
 // liveIf is the live script on a page where something runs; escaped text

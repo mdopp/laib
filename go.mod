@@ -7,6 +7,7 @@ toolchain go1.27.5
 require (
 	filippo.io/age v1.2.1
 	github.com/coreos/butane v0.29.0
+	github.com/mdopp/gestaltung v0.2.1
 	github.com/vincent-petithory/dataurl v1.0.0
 	golang.org/x/crypto v0.47.0
 	golang.org/x/sys v0.49.0

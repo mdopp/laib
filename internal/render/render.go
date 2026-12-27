@@ -22,6 +22,7 @@ import (
 
 	"golang.org/x/crypto/pbkdf2"
 
+	"github.com/mdopp/gestaltung"
 	"github.com/mdopp/laib/internal/state"
 )
 
@@ -656,10 +657,14 @@ func denyPage(indent, title, body, status string) string {
 	return indent + "header Content-Type \"text/html; charset=utf-8\"\n" + indent + "respond <<HTML\n" + indent + "\t" + page(title, "", body) + "\n" + indent + "\tHTML " + status + "\n"
 }
 
+// look is the shared look's tokens (mdopp/gestaltung, #1261) on one line, for
+// a page inside the Caddyfile's heredoc and the status page.
+var look = regexp.MustCompile(`(?s)/\*.*?\*/|\s*\n\s*`).ReplaceAllString(gestaltung.Tokens, "")
+
 // page is a page of the household's look (#382): a denial, the apps' list.
 func page(title, css, body string) string {
-	css = `:root{--bg:#070709;--card:#14141A;--ink:#F0F0F0;--muted:#94A3B8;--accent:#F97316}@media (prefers-color-scheme: light){:root{--bg:#F1F5F9;--card:#FFFFFF;--ink:#0F172A;--muted:#64748B;--accent:#EA580C}}` +
-		`body{margin:0 auto;max-width:34rem;padding:1.5rem 1rem;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}main{background:var(--card);border-left:4px solid var(--accent);border-radius:12px;padding:.25rem 1.25rem}h1{font-size:1.15rem}a{color:var(--accent)}.muted{color:var(--muted)}` + css
+	css = look +
+		`body{margin:0 auto;max-width:34rem;padding:1.5rem 1rem;background:var(--bg);color:var(--ink);font:var(--text-m)/var(--leading) var(--font)}main{background:var(--card);border-radius:var(--radius-m);padding:.25rem 1.25rem}h1{font-size:var(--text-section);line-height:1.2}a{color:var(--accent)}.muted{color:var(--muted)}` + css
 	return `<!doctype html><html lang=de><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="dark light"><title>` +
 		title + "</title><style>" + css + "</style></head><body><main>" + body + "</main></body></html>"
 }
