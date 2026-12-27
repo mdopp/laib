@@ -149,9 +149,15 @@ func TestOverTheBudgetACardAsksForMore(t *testing.T) {
 	if try(as(env, "ops")) != cli.ExitRefused || len(cards()) != 0 {
 		t.Fatal("the Operator asks for more tries")
 	}
+	broken := as(e, "claude")
+	broken.Paths.State = t.TempDir() // no repo: no card can be filed
+	if try(broken) != cli.ExitRefused || len(cards()) != 0 || !strings.Contains(said.String(), "laib escalate") {
+		t.Fatalf("no card, and no other way named: %s", said.String())
+	}
 	for range 2 {
-		if try(e) != cli.ExitRefused {
-			t.Fatal("over the budget without a yes")
+		said.Reset()
+		if try(e) != cli.ExitRefused || !strings.Contains(said.String(), "wartet auf Freigabe #") {
+			t.Fatalf("over the budget without a yes, or no card named: %s", said.String())
 		}
 	}
 	c := cards()
