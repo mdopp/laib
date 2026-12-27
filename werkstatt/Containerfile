@@ -66,11 +66,12 @@ RUN cd /opt/werkstatt/browser && export NPM_CONFIG_CACHE=/tmp/npm-cache \
 # the latest release's kernel binary: `laib template lint` runs here, on the Werkstatt's own files (#262).
 # The workflow names the newest release that has its assets (#1061): on a
 # release commit "latest" is already the new release while its binary is
-# still being built, and releases/latest/download answers 404.
+# still being built, and releases/latest/download answers 404. The checks of a
+# pull request build without that name: they wait for the files, up to ten minutes (#1397).
 ARG LAIB_DOWNLOAD=https://github.com/mdopp/laib/releases/latest/download
 RUN mkdir -p /opt/werkstatt/laib && cd /opt/werkstatt/laib \
-    && curl -fsSL -o laib "${LAIB_DOWNLOAD}/laib-linux-amd64" \
-    && curl -fsSL "${LAIB_DOWNLOAD}/SHA256SUMS" | grep ' laib-linux-amd64$' | sed 's/laib-linux-amd64$/laib/' | sha256sum -c - \
+    && curl -fsSL --retry 20 --retry-all-errors --retry-delay 30 -o laib "${LAIB_DOWNLOAD}/laib-linux-amd64" \
+    && curl -fsSL --retry 20 --retry-all-errors --retry-delay 30 "${LAIB_DOWNLOAD}/SHA256SUMS" | grep ' laib-linux-amd64$' | sed 's/laib-linux-amd64$/laib/' | sha256sum -c - \
     && chmod +x laib && ./laib version
 # Hermes for the Auftragsbrett (ADR 0038): the same version as the Bote's image (templates/bote
 # HERMES_IMAGE, a test holds them together), from its git tag, checked against its commit: PyPI's

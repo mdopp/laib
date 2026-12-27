@@ -77,18 +77,23 @@ func TestSpentCountsActionsNotRefusals(t *testing.T) {
 		{Service: "paperless", Verb: "apply", Actor: "ops"},
 		{Service: "paperless", Verb: "apply", Actor: "human:mdopp"},
 		{Service: "paperless", Verb: "snapshot", Result: "info"},
+		{Service: "paperless", Verb: "write", Result: "info"},
 		{Service: "scan", Verb: "exec", Result: "info"},
 	}
-	used, snapped := spent(recent, "paperless", "ops")
+	used, snapped := spent(recent, "paperless", "ops", false)
 	if used != 3 || !snapped {
 		t.Fatalf("used %d snapped %v, want 3 true", used, snapped)
 	}
-	if used, _ := spent(recent, "scan", "ops"); used != 1 {
+	if used, _ := spent(recent, "scan", "ops", false); used != 1 {
 		t.Fatalf("scan used %d", used)
 	}
 	// only the asking hand's own applies count (#1167: the mutant != lived)
-	if used, _ := spent(recent, "paperless", "claude"); used != 2 {
+	if used, _ := spent(recent, "paperless", "claude", false); used != 2 {
 		t.Fatalf("claude used %d, want 2", used)
+	}
+	// #1641: writes and repairs do not spend each other's budget
+	if used, snapped := spent(recent, "paperless", "ops", true); used != 1 || !snapped {
+		t.Fatalf("writes used %d snapped %v, want 1 true", used, snapped)
 	}
 }
 

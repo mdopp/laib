@@ -12,6 +12,8 @@ After=homes-documents-export.service
 
 [Service]
 Type=oneshot
+# not into a container that is just being replaced (#1641): skipped, not failed; the timer comes again
+ExecCondition=/usr/bin/systemctl --user -q is-active homes-qmd.service
 ExecStart=/usr/bin/podman exec systemd-homes-qmd qmd update
 ExecStart=/usr/bin/podman exec systemd-homes-qmd qmd embed
 TimeoutStartSec=1h

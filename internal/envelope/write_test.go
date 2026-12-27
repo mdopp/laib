@@ -104,8 +104,13 @@ func TestWriteStopsAtTheBudgetAndSaysASkippedJournalLine(t *testing.T) {
 	if code, out := call(Write, "eins", p); code != cli.ExitOK || !strings.Contains(out, "1 unlesbare Journalzeilen übersprungen") {
 		t.Fatalf("the first write of the hour: exit %d: %s", code, out)
 	}
+	for range 9 { // a write's budget is ten times the repairs' (#1641)
+		if code, out := call(Write, "eins", p); code != cli.ExitOK {
+			t.Fatalf("a write inside the budget: exit %d: %s", code, out)
+		}
+	}
 	if code, out := call(Write, "zwei", p); code == cli.ExitOK || !strings.Contains(out, "Budget für whoami erschöpft") {
-		t.Fatalf("the second write, budget 1: exit %d: %s", code, out)
+		t.Fatalf("the eleventh write, budget 1: exit %d: %s", code, out)
 	}
 	if b, _ := os.ReadFile(p); string(b) != "eins" {
 		t.Fatalf("the refused write changed the file: %q", b)

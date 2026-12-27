@@ -1062,6 +1062,23 @@ def put_back_extensions(keep):
     return back
 
 
+def restart_ha(token):
+    """Home Assistant restarts, asked until it takes it: right after a new version it refuses while it upgrades its
+    database, and the extension on disk was then not the one that ran (#1326: the garage door was gone for 16
+    minutes). A connection that drops is Home Assistant going down. The last HTTP status."""
+    until = time.monotonic() + WAIT
+    while True:
+        try:
+            st, _ = call("POST", "/api/services/homeassistant/restart", {}, token=token)
+        except OSError:
+            st = 200
+        if st == 200:
+            print("home-assistant: Home Assistant startet neu")
+        if st == 200 or time.monotonic() >= until:
+            return st
+        time.sleep(RETRY)
+
+
 def install_updates():
     """HA_INSTALL (#528): the extensions a person approved, "update.a=1.2,update.b=3.0"
     as the Operator proposed them from home-assistant-check.py (laib snapshotted
@@ -1125,8 +1142,9 @@ def install_updates():
     if installed:
         print("home-assistant: installiert: " + ", ".join(f"{e} {v}" for e, v in installed))
     if installed or straightened:
-        call("POST", "/api/services/homeassistant/restart", {}, token=admin_session())
-        print("home-assistant: Home Assistant startet neu")
+        st = restart_ha(admin_session())
+        if st != 200:
+            broken.append(f"Home Assistant nahm den Neustart {WAIT:.0f} s lang nicht an (HTTP {st}): die Erweiterungen laufen noch in der alten Fassung; laib restart home-assistant")
     return broken
 
 
@@ -1190,10 +1208,10 @@ def sentences():
     for domain in ("intent_script", "automation"):
         st, _ = call("POST", f"/api/services/{domain}/reload", {}, token=tok)
         if st != 200:   # not set up at start: only a restart loads it
-            st, _ = call("POST", "/api/services/homeassistant/restart", {}, token=tok)
+            st = restart_ha(tok)
             if st != 200:
                 raise RuntimeError(f"{domain}.reload is unknown and homeassistant.restart: HTTP {st}")
-            print(f"home-assistant: media sentences new: Home Assistant startet neu ({domain})")
+            print(f"home-assistant: media sentences new, loaded by the restart ({domain})")
             break
     else:
         print("home-assistant: media sentences reloaded")

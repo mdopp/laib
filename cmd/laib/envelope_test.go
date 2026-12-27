@@ -189,8 +189,8 @@ func TestSnapshotPathsSkipBackupFalse(t *testing.T) {
 // #35 (4): one unparsable journal line reset the budget to zero.
 func TestACorruptJournalLineDoesNotResetTheBudget(t *testing.T) {
 	env, data, _ := envBox(t)
-	for i := 0; i < policy.DefaultBudget; i++ {
-		journal.Append(env.Paths.Journal, journal.Entry{T: time.Now().Add(-10 * time.Minute), Actor: "ops", Verb: "exec", Service: "whoami", Result: "info"})
+	for i := 0; i < 10*policy.DefaultBudget; i++ {
+		journal.Append(env.Paths.Journal, journal.Entry{T: time.Now().Add(-10 * time.Minute), Actor: "ops", Verb: "write", Service: "whoami", Result: "info"})
 	}
 	day := filepath.Join(env.Paths.Journal, time.Now().UTC().Format("2006-01-02")+".jsonl")
 	f, _ := os.OpenFile(day, os.O_APPEND|os.O_WRONLY, 0o644)

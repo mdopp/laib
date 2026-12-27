@@ -141,3 +141,16 @@ func TestAPrivateImagePullsWithTheReadTokenAndSaysWhyWithout(t *testing.T) {
 		}
 	}
 }
+
+// #1144: a registry's download limit is said in one German sentence, for any
+// registry; every other failure stays podman's.
+func TestADownloadLimitIsSaidInPlainWords(t *testing.T) {
+	limit := "Error: initializing source docker://python:3.13-alpine: toomanyrequests: You have reached your unauthenticated pull rate limit"
+	got := pullRefused(&state.State{}, nil, "docker.io/library/python:3.13-alpine", limit)
+	if !strings.Contains(got, "docker.io/library/python") || !strings.Contains(got, "sechs Stunden") || strings.Contains(got, "toomany") {
+		t.Fatalf("limit: %q", got)
+	}
+	if got := pullRefused(&state.State{}, nil, "docker.io/library/python:3.13-alpine", "Error: no such host"); got != "" {
+		t.Fatalf("another failure: %q", got)
+	}
+}

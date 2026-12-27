@@ -11,5 +11,7 @@ Description=Homes: export Paperless's documents for the memory library
 
 [Service]
 Type=oneshot
+# not into a container that is just being replaced (#1641): skipped, not failed; the timer comes again
+ExecCondition=/usr/bin/systemctl --user -q is-active homes.service
 ExecStart=/usr/bin/podman exec -e LAIB_TOKEN= systemd-homes /homes export-documents
 TimeoutStartSec=45min

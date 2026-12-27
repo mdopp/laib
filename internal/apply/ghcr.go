@@ -80,10 +80,12 @@ func RegistryLogin(st *state.State, sec map[string]string) error {
 }
 
 // pullRefused: a pull of ghcr.io that GitHub refused, in the owner's words
-// with the key's form (#1331); "" for any other failure.
+// with the key's form (#1331), or that a registry's limit is reached; "" for any other failure.
 func pullRefused(st *state.State, sec map[string]string, image, out string) string {
-	low := strings.ToLower(out)
-	if !strings.HasPrefix(image, "ghcr.io/") || !strings.Contains(low, "unauthorized") && !strings.Contains(low, "denied") && !strings.Contains(low, "403") {
+	if strings.Contains(out, "toomanyrequests") { // #1144
+		return image + ": Der Anbieter lässt die Box gerade nichts mehr herunterladen (zu viele Downloads). Meist geht es nach etwa sechs Stunden wieder, dann noch einmal freigeben"
+	}
+	if low := strings.ToLower(out); !strings.HasPrefix(image, "ghcr.io/") || !strings.Contains(low, "unauthorized") && !strings.Contains(low, "denied") && !strings.Contains(low, "403") {
 		return ""
 	}
 	if sec[render.GHCRKey] == "" {

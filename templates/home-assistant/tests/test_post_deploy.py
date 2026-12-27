@@ -205,6 +205,9 @@ class FakeHA(BaseHTTPRequestHandler):
             if self.user() is None or not is_admin(self.user()):
                 return self.reply(401)
             HA["calls"].append((self.path, b))
+            if self.path == "/api/services/homeassistant/restart" and HA.get("refuses", 0) > 0:   # #1326: a database upgrade is in progress
+                HA["refuses"] -= 1
+                return self.reply(500)
             if self.path == "/api/services/select/select_option":   # HA validates the option against the select's options
                 st = HA["states"].get(b["entity_id"])
                 if st is None or b["option"] not in (st.get("attributes") or {}).get("options", []):
@@ -1064,7 +1067,7 @@ class Sentences(Hook):
         self.assertEqual(p.returncode, 0, log)
         self.assertEqual([c[0] for c in HA["calls"] if "reload" in c[0] or "restart" in c[0]][-2:],
                          ["/api/services/automation/reload", "/api/services/homeassistant/restart"], log)
-        self.assertIn("startet neu (automation)", log)
+        self.assertIn("loaded by the restart (automation)", log)
         self.assertFalse(marker.exists())
 
 
@@ -1103,6 +1106,23 @@ class Extensions(Hook):
         HA["calls"].clear()
         p, _, log = self.run_hook(install="update.senec=2026.10.0", data_dir=self.d)
         self.assertEqual((p.returncode, HA["calls"]), (0, []), "installed is installed: no second install, no restart: " + log)
+
+    def test_a_restart_home_assistant_refuses_is_asked_again(self):
+        # #1326: the new files were there, the old code went on running
+        HA["unpack"] = lambda eid: unpack(self.d, "senec", "2026.10.0")
+        HA["refuses"] = 2
+        p, _, log = self.run_hook(install="update.senec=2026.10.0", data_dir=self.d)
+        self.assertEqual(p.returncode, 0, log)
+        self.assertEqual([c[0] for c in HA["calls"]].count("/api/services/homeassistant/restart"), 3, log)
+        self.assertIn("Home Assistant startet neu", log)
+
+    def test_a_restart_home_assistant_never_takes_is_said(self):
+        HA["unpack"] = lambda eid: unpack(self.d, "senec", "2026.10.0")
+        HA["refuses"] = 10**6
+        p, _, log = self.run_hook(install="update.senec=2026.10.0", data_dir=self.d, wait="1")
+        HA["refuses"] = 0
+        self.assertEqual(p.returncode, 1, log)
+        self.assertIn("in der alten Fassung", log)
 
     def test_the_owners_approval_is_the_marketplace_consent_for_laibs_user(self):
         # Ablauf L-49. #1209: HA's marketplace asks each user to accept its warning; the box's update.install

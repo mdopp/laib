@@ -13,6 +13,8 @@ After=beets.service
 
 [Service]
 Type=oneshot
+# not into a container that is just being replaced (#1641): skipped, not failed; the timer comes again
+ExecCondition=/usr/bin/systemctl --user -q is-active beets.service
 Environment=MUSIK_BESTAND=${MUSIK_BESTAND}
 Environment=BESTAND_JE_LAUF=${BESTAND_JE_LAUF}
 Environment="BESTAND_GESPROCHEN_VORSCHLAG=${BESTAND_GESPROCHEN_VORSCHLAG}"

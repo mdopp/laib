@@ -108,8 +108,8 @@ func envelope(ctx context.Context, env *cli.Env, st *state.State, svc *state.Ser
 	if skipped > 0 {
 		fmt.Fprintf(env.Errw(), "laib: %d unlesbare Journalzeilen übersprungen\n", skipped)
 	}
-	used, snapped := spent(recent, svc.Name, env.Actor)
-	budget := policy.Budget(st.Policy)
+	used, snapped := spent(recent, svc.Name, env.Actor, verb == "write")
+	budget := policy.Budget(st.Policy) * map[bool]int{true: 10, false: 1}[verb == "write"]
 	if used >= budget {
 		cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: verb, Service: svc.Name, Result: "red", Detail: fmt.Sprintf("%s%d/h). Ein Mensch muss ran: %s", refused, budget, detail)})
 		fmt.Fprintf(env.Errw(), "laib: Budget für %s erschöpft (%d Eingriffe in der letzten Stunde). laib escalate %s \"…\" ist der Weg weiter.\n", svc.Name, budget, svc.Name)
@@ -657,18 +657,20 @@ const refused, waits = "Budget erschöpft (", "wartet: "
 // a pre-repair snapshot was taken in it. An action the budget refused did
 // nothing and does not count (2026-10-29: refusals extended a lockout by
 // an hour each); a human's apply never counts, the Operator's own do (#286).
-func spent(recent []journal.Entry, service, actor string) (used int, snapped bool) {
+// Data writes have their own budget, ten times as large: twenty pictures
+// written into Homes kept it from its restart for an hour (#1641).
+func spent(recent []journal.Entry, service, actor string, write bool) (used int, snapped bool) {
 	for _, e := range recent {
 		if e.Service != service {
 			continue
 		}
 		switch e.Verb {
 		case "exec", "write", "restart", "start", "stop":
-			if !(e.Result == "red" && strings.HasPrefix(e.Detail, refused)) && !strings.HasPrefix(e.Detail, waits) {
+			if (e.Verb == "write") == write && !(e.Result == "red" && strings.HasPrefix(e.Detail, refused)) && !strings.HasPrefix(e.Detail, waits) {
 				used++
 			}
 		case "apply":
-			if e.Actor == actor {
+			if e.Actor == actor && !write {
 				used++
 			}
 		case "snapshot":
