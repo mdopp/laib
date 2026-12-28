@@ -36,3 +36,11 @@ details summary{cursor:pointer;color:var(--muted)}.frist{display:block;flex-basi
 .card.mittel{border-left-color:var(--warn)}.card.hoch{border-left-color:var(--bad)}.schritte{margin:16px 0 0;font-weight:600;color:var(--muted)}
 .card form{display:flex;gap:8px;align-items:center}.card input[type=date]{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:var(--radius-s);padding:0 10px;min-height:var(--touch)}
 .card form{flex-wrap:wrap}.sicher:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;align-items:center}.frage{flex-basis:100%}button[name=sicher]{color:var(--bad)}
+.kopf{display:flex;align-items:center;gap:12px;margin:20px 0 16px}.kopf h1{flex:1;margin:0;font-size:var(--text-l)}.kopf .filter{flex:0 1 9rem;width:9rem;min-width:0;margin:0;min-height:44px;border-radius:var(--radius-pill)}
+.kopf svg{width:36px;height:36px;padding:8px;flex:none;border-radius:var(--radius-s);background:var(--accent-soft);fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+p:empty{display:none}.fakten{color:var(--muted);font-size:var(--text-s);flex-basis:100%}button.still{background:var(--line);color:var(--ink)}
+section.card{padding:16px;margin:16px 0;border-color:transparent}section.card h2{font-size:1.1rem;font-weight:700}section.card p{margin:8px 0}section.card.gering,section.card.mittel,section.card.grün{border-left-color:transparent}
+section.card .knoepfe{justify-content:flex-start;gap:12px;margin:14px 0 0;min-height:var(--touch)}.mehr>summary{list-style:none;color:var(--muted);font-size:var(--text-s);width:max-content;margin-left:auto;min-height:var(--touch);line-height:var(--touch)}
+.mehr>summary::-webkit-details-marker{display:none}.mehr>summary::after{content:" ▸"}.mehr[open]>summary::after{content:" ▾"}form.nein[hidden]+.mehr>summary{margin-top:calc(-1*var(--touch))}form.nein{margin:12px 0 0}
+#laeuft .card{display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;background:none;border:0;padding:10px 0}#laeuft .card>*{grid-column:1/-1}#laeuft .card>b{grid-area:1/1/2/3}#laeuft .card>.state{grid-area:2/1}#laeuft .card>.fakten{grid-area:2/2/3/3}
+#laeuft .card>form{grid-area:1/3/3/4}#laeuft .card>form:has(>.frage,>.sicher:not([hidden])){grid-area:3/1/4/-1}#laeuft .card>form>button:first-child{background:none;padding:0}

@@ -112,4 +112,5 @@ The image's own routines live in `werkstatt/routinen/eingebaut/`.
 
 | Trigger | Routine | Produces | Read by |
 |---|---|---|---|
+| `0 8 1 * *` (the first of the month, 08:00) | `rundgang` (owner 2026-12-28) | when the app changed since the last walk: one card „Rundgang MM/JJJJ“ for the Claude lane with a picture of every screen (`bilder.zip` of the app's newest dev build, sheets of eight) and of Laib's Status and Inbox; the worker walks by the skill `rundgang`, names every finding with a proposal and asks which to do. Otherwise a `watch` note. It reads GitHub only and rebuilds nothing | the owner on the Auftragsbrett; the journal |
 | `0 7 * * 1` (Monday 07:00, the box's zone) | `modellausschau` (laib#1433) | only when a new model of the box's families or an engine release with MTP or Ada support fits the GPU: one card „Modellausschau KW …“ for the Claude lane (hand arbeiter), which ranks model+engine pairs and asks „Mit ‚Modell prüfen‘ testen“ / „Beobachten“ / „Nicht interessant“; otherwise a `watch` note. It fetches only what its `quellen.json` lists | the owner on the Auftragsbrett; the journal |

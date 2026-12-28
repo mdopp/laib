@@ -31,23 +31,23 @@ Und antwortet der Bote nicht, kommt dieselbe Zeile per Mail.
 
 ### L-2 Jede Karte sagt in Klartext, was sich ändert
 Wenn der Owner die Inbox öffnet,
-Dann sagt jede Karte in einem Satz, was sich ändert, was es für die Familie heißt, ob man es zurücknehmen kann, wer es will und warum, das Meiste davon unter „Details“ (L-77).
-Und der Diff steht nur unter „Details“, nie roher Fehlertext.
+Dann sagt jede Karte in einem Satz, was sich ändert, was es für die Familie heißt, ob man es zurücknehmen kann, wer es will und warum, das Meiste davon unter „Mehr“ (L-77).
+Und der Diff steht nur unter „Mehr“, nie roher Fehlertext.
 
 ### L-3 Jede Karte hat dieselbe Knopfreihe
 Wenn eine Karte offen ist,
-Dann steht links „Freigeben“, rechts „Ablehnen“.
-Und bei einer riskanten Karte ist „Freigeben“ nicht hervorgehoben; bei „hoch“ steht es erst unter „Details“ (L-78).
+Dann steht zuerst „Freigeben“, daneben „Ablehnen“, rechts „Mehr“.
+Und kommt etwas nicht mit einem Tipp zurück, ist „Freigeben“ nicht hervorgehoben und der Grund steht darüber; bei „hoch“ steht es erst unter „Mehr“ (L-78).
 
-### L-77 Eine Karte ist kurz, der Rest steht unter „Details“
+### L-77 Eine Karte ist kurz, der Rest steht unter „Mehr“
 Wenn der Owner die Inbox öffnet,
-Dann zeigt jede Karte nur ihre Überschrift, eine Zeile, was sie tut, „niedrig“, „mittel“ oder „hoch“ und „rückgängig: ja“ oder „nein“, und darunter die Knöpfe.
-Und was sich ändert, wer es will und warum, und das Technische stehen unter „Details“.
+Dann zeigt jede Karte nur, was sie bringt, eine leise Zeile, wer das vorschlägt, was Laib daran ändert und ob es sich zurücknehmen lässt, und darunter die Knöpfe.
+Und was sich ändert, wer es will und warum, das Gewicht und das Technische stehen unter „Mehr“.
 
-### L-78 Bei „hoch“ gibt es „Freigeben“ erst unter „Details“, mit dem, was es tut
+### L-78 Bei „hoch“ gibt es „Freigeben“ erst unter „Mehr“, mit dem, was es tut
 Wenn eine Karte einen neuen Dienst, einen Schlüssel, einen öffentlichen Pfad, ein Skript auf der Box oder Löschen bringt,
-Dann steht in der Knopfreihe nur „Freigeben unter Details“ und „Ablehnen“,
-Und erst unter „Details“ steht der Knopf, und er sagt, was er tut, etwa „Öffentlichen Pfad freigeben“.
+Dann steht in der Knopfreihe nur „Freigeben unter ‚Mehr‘“ und „Ablehnen“,
+Und erst unter „Mehr“ steht der Knopf, und er sagt, was er tut, etwa „Öffentlichen Pfad freigeben“.
 
 ### L-79 Hoch zuerst, Schritte beieinander
 Wenn mehrere Karten offen sind,
@@ -583,6 +583,18 @@ Wenn ein Admin zu Hause in der Homes-App „Party“ antippt,
 Dann können Gäste den Code scannen und Lieder dazulegen, ohne dass vorher eine Karte freigegeben wird.
 Und beendet er sie, sind alle Gäste raus; vergisst er es, ist morgens um 6 Uhr Schluss.
 Und weder ein Neustart noch eine Änderung an der Box beendet eine laufende Party früher.
+
+### L-223 Einmal im Monat sieht die Werkstatt alle Seiten nebeneinander an
+Wenn der Erste des Monats ist und sich die Homes-App seit dem letzten Rundgang geändert hat,
+Dann liegt eine Karte „Rundgang …“ auf dem Auftragsbrett, an der jede Seite der App und Laibs Status und Inbox als Bild hängen, mit erfundenen Daten.
+Und der Owner bekommt darauf alle Funde mit je einem Vorschlag, ohne Höchstzahl; umgebaut wird nur, wozu er Ja sagt.
+Und hat sich nichts geändert, steht nur eine Notiz im Journal.
+
+### L-224 Eine Karte sagt zuerst, was sie bringt, und nie ohne das, was Laib berechnet hat
+Wenn jemand der Box eine Änderung vorschlägt,
+Dann steht sein erster Satz als Überschrift der Karte, der Rest darunter,
+Und immer darunter in einer leisen Zeile, was Laib selbst gesehen hat: wer das vorschlägt, welcher Dienst sich wie ändert, ob es sich zurücknehmen lässt.
+Und bei „hoch“ und bei einem Grund voller Technik ist die Überschrift die von Laib, nicht die des Vorschlags.
 
 ### L-63 Der Owner richtet Automationen in der Werkstatt mit Sprache ein
 Wenn der Owner in der Werkstatt sagt „Wenn ich mein Telefon nach 23 Uhr auf den Stand lege, soll das Bürolicht ausgehen“,

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,7 +28,7 @@ func Inbox(env *cli.Env) http.HandlerFunc {
 		taps := decisionsNow() // before the list: a tap read as done is done in the list (#941)
 		all, err := proposal.List(cli.InboxDir(env), false)
 		var b strings.Builder
-		b.WriteString("<h1>Inbox</h1>" + filter)
+		b.WriteString(head(1, "Inbox"))
 		if err != nil {
 			b.WriteString(failure("Die Box kann die Vorschläge gerade nicht ganz lesen. Lade die Seite in einer Minute noch einmal.", err.Error()))
 		}
@@ -153,11 +154,12 @@ func decidedCard(p *proposal.Proposal, all []*proposal.Proposal, domain, text, c
 	if running {
 		run = " data-run"
 	}
-	summary := html.EscapeString(proposal.Card(p, domain).Summary)
+	titel, _, _ := worte(p, proposal.Card(p, domain))
+	summary := html.EscapeString(titel)
 	if here {
-		fmt.Fprintf(&b, "<section class=\"card %s\" id=%d data-f%s><h2>Vorschlag #%d · %s</h2><p class=state>%s</p>", class, p.ID, run, p.ID, summary, html.EscapeString(text))
+		fmt.Fprintf(&b, "<section class=\"card %s\" id=%d data-f%s><h2>%s</h2><p class=state>%s</p><p class=fakten>#%d</p>", class, p.ID, run, summary, html.EscapeString(text), p.ID)
 	} else {
-		fmt.Fprintf(&b, "<div class=\"card %s\" id=%d data-f%s><b>#%d · %s</b><span class=state>%s</span>", class, p.ID, run, p.ID, summary, html.EscapeString(text))
+		fmt.Fprintf(&b, "<div class=\"card %s\" id=%d data-f%s><b>%s</b><span class=state>%s</span><span class=fakten>%s · #%d</span>", class, p.ID, run, summary, html.EscapeString(text), p.Decided.Local().Format("02.01. 15:04"), p.ID)
 	}
 	if running {
 		b.WriteString(frist("Meist ist sie in ein, zwei Minuten fertig, mit Arbeit davor auch länger."))
@@ -177,10 +179,7 @@ func decidedCard(p *proposal.Proposal, all []*proposal.Proposal, domain, text, c
 	if failed {
 		b.WriteString(details(raw))
 	}
-	if here {
-		return b.String() + "</section>"
-	}
-	return b.String() + "</div>"
+	return b.String() + map[bool]string{true: "</section>", false: "</div>"}[here]
 }
 
 // staleLines are the stale proposals still to act on (#716). One a later
@@ -254,14 +253,14 @@ func progress(p *proposal.Proposal, decision string, locked bool) (text, class s
 // Box besprechen“ ("" leaves it out).
 func card(r *http.Request, env *cli.Env, all []*proposal.Proposal, p *proposal.Proposal, domain string, box []string, red, homes string) string {
 	c := proposal.Card(p, domain, box...)
+	titel, text, fakten := worte(p, c)
 	b := &strings.Builder{}
-	fmt.Fprintf(b, "<section class=\"card %s\" id=%d data-f><h2>#%d · %s</h2>%s", c.Risk, p.ID, p.ID, html.EscapeString(c.Summary), red) // /inbox#N, where a message links (#857)
-	fmt.Fprintf(b, "<p>%s</p>", html.EscapeString(cmp.Or(append(slices.Clone(c.Impact), c.RiskWhy)[0], c.RiskWhy)))
-	fmt.Fprintf(b, "<p><span class=\"risk %s\">%s</span> · rückgängig: %s", c.Risk, map[string]string{"gering": "niedrig"}[c.Risk]+strings.TrimPrefix(c.Risk, "gering"), map[bool]string{true: "ja", false: "nein"}[c.Undoable])
-	if c.Decider != "" {
-		fmt.Fprintf(b, " · <strong>%s</strong>", html.EscapeString(c.Decider))
+	fmt.Fprintf(b, "<section class=\"card %s\" id=%d data-f><h2>%s</h2>%s", c.Risk, p.ID, html.EscapeString(titel), red) // /inbox#N, where a message links (#857)
+	fmt.Fprintf(b, "<p>%s</p><p class=fakten>%s · #%d</p>", html.EscapeString(text), html.EscapeString(fakten), p.ID)
+	heikel := c.Risk == "hoch" || len(p.Snapshot) > 0 || !c.Undoable && !p.Boxless() // what one tap does not bring back
+	if heikel {
+		fmt.Fprintf(b, "<p class=risiko>%s</p>", html.EscapeString(c.RiskWhy))
 	}
-	b.WriteString("</p>")
 	waits := inbox.WaitsOf(env, p) // #1194: what it waits for, where that is done
 	for _, w := range waits {
 		fmt.Fprintf(b, "<p class=gelb>%s", html.EscapeString(w.Text))
@@ -273,13 +272,7 @@ func card(r *http.Request, env *cli.Env, all []*proposal.Proposal, p *proposal.P
 	if p.Ursache != "" { // a red run's follow-up: what the Operator read as its cause (Durchgang rot)
 		fmt.Fprintf(b, "<p>Der Operator hat nachgesehen: %s</p>", html.EscapeString(p.Ursache))
 	}
-	if p.Freigabe != "" && len(waits) > 0 {
-		b.WriteString("<p>Freigegeben: Laib wendet ihn von selbst an, sobald nichts mehr fehlt.</p>")
-	}
-	accent := "go"
-	if c.Risky { // „Freigeben“ does not read as the default (#852)
-		accent = ""
-	}
+	accent := map[bool]string{false: "go"}[heikel] // there „Freigeben“ does not read as the default (#852)
 	// a no asks for its reason (#544), optional, only after the first tap (#941)
 	approve, inside := DecisionForm(p.ID, "approve", "Freigeben", accent), ""
 	switch {
@@ -287,48 +280,65 @@ func card(r *http.Request, env *cli.Env, all []*proposal.Proposal, p *proposal.P
 		approve = ""
 		b.WriteString("<p class=gelb><strong>Probe</strong> aus einem Ausprobieren — ändert nichts, kann nicht freigegeben werden.</p>")
 	case p.Freigabe != "" && len(waits) > 0:
-		approve = ""
+		approve = "<span>Freigegeben: Laib wendet ihn von selbst an, sobald nichts mehr fehlt.</span>"
 	case len(p.Wahl) > 0:
 		approve = wayButtons(all, p)
 	case c.Approve != "": // hoch: only with the details open, and it says what it does
-		approve, inside = "<span class=muted>Freigeben unter Details</span>", "<div class=knoepfe>"+DecisionForm(p.ID, "approve", c.Approve, "")+"</div>"
+		approve, inside = "<span class=muted>Freigeben unter „Mehr“</span>", "<div class=knoepfe>"+DecisionForm(p.ID, "approve", c.Approve, "")+"</div>"
 	}
-	fmt.Fprintf(b, `<div class=knoepfe>%s<button type=button aria-expanded=false onclick="const f=this.parentNode.nextElementSibling;f.hidden=false;this.setAttribute('aria-expanded','true');f.querySelector('input').focus()">Ablehnen</button></div>`, approve)
-	fmt.Fprintf(b, `<form class=nein method=post action=/inbox/%d/reject hidden onsubmit="%s"><input name=grund maxlength=200 placeholder="Warum nicht? (optional)" aria-label="Warum nicht? (optional)"><span class=knoepfe><button>Ablehnen bestätigen</button><button type=button onclick="this.form.hidden=true;this.form.previousElementSibling.lastChild.setAttribute('aria-expanded','false')">Abbrechen</button></span></form>`, p.ID, tap("wird abgelehnt …"))
-	b.WriteString(besprechen(homes, p.ID))
-	fmt.Fprintf(b, "<details><summary>Details</summary><p>%s</p>", html.EscapeString(c.RiskWhy))
+	fmt.Fprintf(b, `<div class=knoepfe>%s<button type=button class=still aria-expanded=false onclick="const f=this.parentNode.nextElementSibling;f.hidden=false;this.setAttribute('aria-expanded','true');f.querySelector('input').focus()">Ablehnen</button></div>`, approve)
+	fmt.Fprintf(b, `<form class=nein method=post action=/inbox/%d/reject hidden onsubmit="%s"><input name=grund maxlength=200 placeholder="Warum nicht? (optional)" aria-label="Warum nicht? (optional)"><span class=knoepfe><button>Ablehnen bestätigen</button><button type=button class=still onclick="this.form.hidden=true;this.form.previousElementSibling.lastChild.setAttribute('aria-expanded','false')">Abbrechen</button></span></form>`, p.ID, tap("wird abgelehnt …"))
+	fmt.Fprintf(b, "<details class=mehr><summary>Mehr</summary>%s<p>%s</p><p><span class=\"risk %s\">%s</span> · rückgängig: %s %s</p>", besprechen(homes, p.ID), html.EscapeString(c.RiskWhy),
+		c.Risk, map[string]string{"gering": "niedrig"}[c.Risk]+strings.TrimPrefix(c.Risk, "gering"), map[bool]string{true: "ja", false: "nein"}[c.Undoable], html.EscapeString(strings.TrimSuffix("· "+c.Decider, "· ")))
 	if len(c.Changes) > 0 {
 		b.WriteString("<h3>Was sich ändert</h3><ul class=changes>")
 		for _, l := range c.Changes {
-			op := l.Op
-			if op == "=" || op == "" {
-				op = ""
-			} else {
-				op = "<b>" + op + "</b> "
-			}
+			op := strings.TrimSuffix("<b>"+strings.Trim(l.Op, "=")+"</b> ", "<b></b> ")
 			fmt.Fprintf(b, "<li>%s%s</li>", op, html.EscapeString(l.Text))
 		}
 		b.WriteString("</ul>")
 	}
 	b.WriteString("<h3>Was das für euch bedeutet</h3><ul>")
 	for _, i := range c.Impact {
-		cls := ""
-		if strings.HasPrefix(i, "Achtung") {
-			cls = " class=gelb"
-		}
-		fmt.Fprintf(b, "<li%s>%s</li>", cls, html.EscapeString(i))
+		fmt.Fprintf(b, "<li%s>%s</li>", map[bool]string{true: " class=gelb"}[strings.HasPrefix(i, "Achtung")], html.EscapeString(i))
 	}
 	b.WriteString("</ul>")
 	fmt.Fprintf(b, "<h3>Wer will das und warum</h3><p>%s</p><h3>Rückgängig</h3><p>%s</p>", strings.ReplaceAll(html.EscapeString(c.Why), "\n", "<br>"), html.EscapeString(c.Reversible))
 	for _, w := range c.Warnings {
 		fmt.Fprintf(b, "<p class=gelb>Hinweis: %s</p>", html.EscapeString(w))
 	}
-	if c.Risky { // the risk stands above the button
-		fmt.Fprintf(b, "<p class=risiko>Vorsicht: %s Lies oben, was sich ändert, bevor du freigibst.</p>", html.EscapeString(c.RiskWhy))
-	}
 	fmt.Fprintf(b, "%s<details><summary>Technische Details</summary><p class=muted>%s</p><pre>%s</pre></details></details>",
 		inside, html.EscapeString(c.Details), html.EscapeString(proposal.Diff(r.Context(), env.Paths.State, p)))
 	return b.String() + "</section>"
+}
+
+var satzEnde, versionen = regexp.MustCompile(`([^\s.]{3}[.!?])\s+(\p{Lu})`), regexp.MustCompile(`: \S+ → \S+$`)
+
+// worte is what a card says first (gestaltung ADR 0002, rule 28; owner
+// 2026-12-28): what it brings, in the proposer's words, and below it, never
+// left out, what Laib computed itself. A „hoch“ card, and a reason in
+// technical words, keep Laib's own headline.
+func worte(p *proposal.Proposal, c proposal.Decision) (titel, text, fakten string) {
+	who, _, _ := strings.Cut(strings.Replace(c.Why, " wünscht", " schlägt", 1), " schlägt")
+	f := []string{strings.NewReplacer("Von Der ", "Vom ", "Von Die ", "Von der ").Replace("Von " + who)}
+	wish := slices.ContainsFunc(p.Files, func(f string) bool { return strings.HasPrefix(f, "wishes/") })
+	reason, laib := strings.TrimPrefix(strings.TrimPrefix(p.Reason, "Wunsch an die Werkstatt: "), "Wunsch: "), versionen.ReplaceAllString(strings.TrimSuffix(c.Summary, ": "+p.Reason), "")
+	titel = c.Summary
+	if c.Risk != "hoch" && reason != "" && len(p.News) == 0 && p.Kind != "template-update" && (wish || !p.Boxless()) && !proposal.Technical(reason) {
+		titel = reason
+		if m := satzEnde.FindStringSubmatchIndex(reason); m != nil {
+			titel, text = reason[:m[3]], reason[m[4]:]
+		}
+		if len([]rune(titel)) > 120 {
+			titel, text = laib, reason
+		} else if wish {
+			titel = "Wunsch: " + titel
+		} else {
+			f = append(f, laib)
+		}
+	}
+	f = append(f, strings.TrimSuffix(cmp.Or(append(slices.Clone(c.Impact), c.RiskWhy)[0], c.RiskWhy), "."))
+	return strings.TrimSuffix(titel, "."), text, strings.Join(f, " · ") + map[bool]string{true: " · lässt sich zurücknehmen"}[c.Undoable]
 }
 
 // talkTo is Homes' address while the box has the Bote, whose board the
@@ -434,7 +444,8 @@ func ApproveAll(env *cli.Env) http.HandlerFunc {
 			fmt.Fprintf(&b, "<h1>Alle freigeben</h1><p>Du gibst diese %d Vorschläge frei. Die Box wendet sie nacheinander an; geht einer schief, nimmt sie ihn zurück, die anderen bleiben.</p><form method=post action=/inbox/alle onsubmit=\"const b=this.querySelector('button');b.disabled=true;b.textContent='wird freigegeben …'\"><div class=liste>", len(may))
 			for _, p := range may {
 				c := proposal.Card(p, "")
-				fmt.Fprintf(&b, "<div class=card><input type=hidden name=id value=%d><b>#%d · %s</b><span class=\"risk %s\">%s</span></div>", p.ID, p.ID, html.EscapeString(c.Summary), c.Risk, c.Risk)
+				titel, _, fakten := worte(p, c)
+				fmt.Fprintf(&b, "<div class=card><input type=hidden name=id value=%d><b>%s</b><span class=\"risk %s\">%s</span><span class=fakten>%s · #%d</span></div>", p.ID, html.EscapeString(titel), c.Risk, c.Risk, html.EscapeString(fakten), p.ID)
 			}
 			fmt.Fprintf(&b, "</div><p><button class=go>Ja, alle %d freigeben</button> <a href=/inbox>Abbrechen</a></p></form>%s", len(may), left)
 			page(w, "Inbox", b.String())

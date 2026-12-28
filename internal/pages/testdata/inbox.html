@@ -1,0 +1,235 @@
+<!doctype html><html lang=de><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="dark light"><title>Laib · Inbox</title><style>
+/* gestaltung: the household's design tokens (ADR 0001).
+   Dark first, light when the device is, and either one forced with
+   data-theme="light" | "dark" on any element. Programs use these names and
+   carry no colour literals of their own.
+   --faint and --edge are for borders and icons, never for text.
+   --homes and --area-*: where you are, in a sign only (ADR 0002, rule 7). */
+:root,[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#070709;
+  --panel:#0c0c0e;
+  --card:#14141a;
+  --edge:rgba(255,255,255,.12);
+  --line:rgba(255,255,255,.07);
+  --ink:#f2f2f5;
+  --muted:#9aa0ae;
+  --faint:#6b7280;
+  --accent:#f97316;
+  --accent-ink:#070709;
+  --accent-soft:rgba(249,115,22,.14);
+  --ok:#10b981;
+  --ok-soft:rgba(16,185,129,.14);
+  --warn:#f59e0b;
+  --warn-soft:rgba(245,158,11,.14);
+  --bad:#ef5350;
+  --bad-soft:rgba(239,83,80,.14);
+  --homes:#3ddc84;
+  --area-listen:#22d3ee;
+  --area-watch:#a78bfa;
+  --area-paper:#fbbf24;
+  --area-shop:#fb923c;
+  --area-people:#f472b6;
+}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){
+  color-scheme:light;
+  --bg:#f1f5f9;
+  --panel:#ffffff;
+  --card:#ffffff;
+  --edge:rgba(15,23,42,.14);
+  --line:rgba(15,23,42,.08);
+  --ink:#0f172a;
+  --muted:#5b6474;
+  --faint:#7c8596;
+  --accent:#c2410c;
+  --accent-ink:#ffffff;
+  --accent-soft:rgba(194,65,12,.10);
+  --ok:#047857;
+  --ok-soft:rgba(4,120,87,.10);
+  --warn:#a14a07;
+  --warn-soft:rgba(161,74,7,.10);
+  --bad:#b91c1c;
+  --bad-soft:rgba(185,28,28,.10);
+  --homes:#15803d;
+  --area-listen:#0e7490;
+  --area-watch:#6d28d9;
+  --area-paper:#a16207;
+  --area-shop:#c2410c;
+  --area-people:#be185d;
+}}
+[data-theme="light"]{
+  color-scheme:light;
+  --bg:#f1f5f9;
+  --panel:#ffffff;
+  --card:#ffffff;
+  --edge:rgba(15,23,42,.14);
+  --line:rgba(15,23,42,.08);
+  --ink:#0f172a;
+  --muted:#5b6474;
+  --faint:#7c8596;
+  --accent:#c2410c;
+  --accent-ink:#ffffff;
+  --accent-soft:rgba(194,65,12,.10);
+  --ok:#047857;
+  --ok-soft:rgba(4,120,87,.10);
+  --warn:#a14a07;
+  --warn-soft:rgba(161,74,7,.10);
+  --bad:#b91c1c;
+  --bad-soft:rgba(185,28,28,.10);
+  --homes:#15803d;
+  --area-listen:#0e7490;
+  --area-watch:#6d28d9;
+  --area-paper:#a16207;
+  --area-shop:#c2410c;
+  --area-people:#be185d;
+}
+/* Type, spacing, radius: the same in both themes. */
+:root{
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --text-s:.85rem;
+  --text-m:1rem;
+  --text-l:1.2rem;
+  --text-xl:1.6rem;
+  --text-line:.9375rem;
+  --text-name:1.0625rem;
+  --text-section:1.375rem;
+  --text-page:1.875rem;
+  --leading:1.5;
+  --space-1:4px;
+  --space-2:8px;
+  --space-3:12px;
+  --space-4:16px;
+  --space-5:24px;
+  --space-6:32px;
+  --radius-s:12px;
+  --radius-m:16px;
+  --radius-pill:999px;
+  --touch:44px;
+  --measure:40rem;
+}
+
+/* gestaltung: base components (ADR 0001). Only tokens, no colour literals.
+   page · head · field · parts · card · button · question · row · pill · empty
+   How they go together: ADR 0002. */
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--bg)}
+[hidden]{display:none!important}
+[data-theme]{background:var(--bg);color:var(--ink)}
+
+/* page: one calm column, phone first, 16px gutter. */
+.page{margin:0 auto;max-width:var(--measure);padding:0 var(--space-4) var(--space-6);background:var(--bg);color:var(--ink);font:var(--text-m)/var(--leading) var(--font);-webkit-text-size-adjust:100%;overflow-wrap:anywhere}
+.page h1{font-size:var(--text-xl);font-weight:700;line-height:1.2;letter-spacing:-.01em;margin:var(--space-5) 0 var(--space-1)}
+.page h2{font-size:var(--text-s);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:var(--space-5) 2px var(--space-2)}
+.page p{margin:var(--space-3) 0}
+.page a{color:var(--accent)}
+.muted{color:var(--muted)}
+
+/* head: where you are (ADR 0002, 1). One row that stays: the way back, the area's sign, its name.
+   .large, opened from outside: Homes' mark, „Homes“ and the green line above it, which scroll away. */
+.head{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:var(--space-3);min-height:56px;padding:var(--space-2) 0;background:var(--bg)}
+.head .sign{flex:none;width:28px;height:28px;color:var(--homes);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.head .listen{color:var(--area-listen)}.head .watch{color:var(--area-watch)}.head .paper{color:var(--area-paper)}.head .shop{color:var(--area-shop)}.head .people{color:var(--area-people)}
+.head h1{flex:1;min-width:0;margin:0;font-size:var(--text-section);font-weight:700;line-height:1.2;letter-spacing:-.01em;overflow-wrap:anywhere}
+.head.large{flex-wrap:wrap;justify-content:center;top:-152px}
+.head .home{display:none}
+.head.large .home{display:block;flex:0 0 100%;height:144px;text-align:center;font-size:2.375rem;font-weight:700;line-height:1.2;color:var(--ink)}
+.head.large .home>svg{display:block;width:60px;height:60px;margin:var(--space-2) auto var(--space-1)}
+.head.large .home::after{content:"";display:block;width:44px;height:3px;margin:var(--space-3) auto 0;border-radius:2px;background:var(--homes)}
+.head.large h1{flex:0 1 auto;max-width:calc(100% - 96px);font-size:var(--text-page)}
+
+/* field: the one surface to search or add on (ADR 0002, 2): the magnifier or nothing at its start, the plus inside at its end. */
+.field{display:flex;align-items:center;gap:var(--space-2);min-height:52px;padding:0 var(--space-4);border-radius:var(--radius-m);background:var(--card);color:var(--muted)}
+.field:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.field svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.field input{flex:1;width:0;min-width:0;min-height:52px;padding:0;border:0;outline:0;background:none;color:var(--ink);font:inherit;font-size:var(--text-name)}
+.field input::placeholder{color:var(--muted);opacity:1}
+.field .plus{flex:none;display:flex;align-items:center;justify-content:center;width:var(--touch);min-height:var(--touch);margin:0 -10px 0 0;padding:0;border:0;background:none;color:var(--accent);cursor:pointer}
+
+/* parts: the parts of one page, words in a row, the shown one with a short line (ADR 0002, 3). */
+.parts{display:flex;gap:var(--space-5);overflow-x:auto;scrollbar-width:none;margin:var(--space-2) 0 var(--space-4)}
+.parts a{flex:none;position:relative;display:inline-flex;align-items:center;min-height:var(--touch);color:var(--muted);font-size:var(--text-name);text-decoration:none}
+.parts a[aria-current]{color:var(--ink);font-weight:700}
+.parts a[aria-current]::after{content:"";position:absolute;left:0;bottom:4px;width:24px;height:3px;border-radius:2px;background:var(--accent)}
+
+/* card: one thing you act on, on a surface; never a wrapper around a list (ADR 0002, 5). */
+.card{background:var(--card);border:1px solid var(--edge);border-radius:var(--radius-m);padding:var(--space-3) var(--space-4);margin:var(--space-2) 0;min-width:0}
+.card>:first-child{margin-top:0}.card>:last-child{margin-bottom:0}
+.card b,.card strong{font-weight:600}
+
+/* button: one main action (.button), the rest quiet (.button.quiet). */
+.button{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--touch);padding:0 var(--space-4);border:1px solid var(--accent);border-radius:var(--radius-pill);background:var(--accent);color:var(--accent-ink);font:600 var(--text-m)/1.2 var(--font);text-decoration:none;cursor:pointer}
+.page a.button{color:var(--accent-ink)}
+.button.quiet,.page a.button.quiet{background:transparent;border-color:var(--edge);color:var(--ink)}
+.button:focus-visible,.row:focus-visible,.question button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.button:disabled{opacity:.5;cursor:default}
+
+/* question: the box asks one thing, the answers are buttons. */
+.question{background:var(--accent-soft);border:1px solid var(--edge);border-radius:var(--radius-m);padding:var(--space-4);margin:var(--space-3) 0}
+.question .ask{margin:0 0 var(--space-1);font-size:var(--text-l);font-weight:600;line-height:1.3}
+.question .why{margin:0 0 var(--space-3);color:var(--muted);font-size:var(--text-s)}
+.question .answers{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+
+/* row: one line in a list, no box and no line between (ADR 0002, 4); name, a note, and state or action on the right. */
+.rows{list-style:none;margin:var(--space-2) 0;padding:0}
+.row{display:flex;align-items:center;gap:var(--space-3);min-height:calc(var(--touch) + var(--space-3));padding:var(--space-2) 0;color:var(--ink);text-decoration:none}
+.row .what{flex:1 1 auto;min-width:0}
+.row .name{display:block;font-size:var(--text-name);font-weight:700}
+.row .note{display:block;color:var(--muted);font-size:var(--text-line)}
+.row .end{flex:none;display:flex;align-items:center;gap:var(--space-2)}
+
+/* pill: a state in one or two words. */
+.pill{display:inline-flex;align-items:center;min-height:24px;padding:0 var(--space-3);border-radius:var(--radius-pill);background:var(--line);color:var(--muted);font-size:var(--text-s);font-weight:600;white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+
+/* empty: nothing to do is good news, said quietly. */
+.empty{padding:var(--space-6) var(--space-4);text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-weight:600;font-size:var(--text-l);margin-bottom:var(--space-1)}
+/* Laib's pages, on the household's shared look (mdopp/gestaltung, embedded
+   before this file, laib issue 1261): only what the shared look has not, and only its
+   tokens. The nav is a bar at the bottom on the phone and a list on the
+   right on a wide screen; cards stack under 600 px. */
+body{margin:0 auto;max-width:var(--measure);padding:0 var(--space-4) calc(88px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font:var(--text-m)/var(--leading) var(--font);-webkit-text-size-adjust:100%;overflow-wrap:anywhere}
+h1{font-size:var(--text-page);font-weight:700;letter-spacing:-.01em;line-height:1.2;margin:22px 0 4px}
+h2{font-size:var(--text-l);font-weight:700;margin:var(--space-6) 0 var(--space-2)}
+p{margin:12px 0}a{color:var(--accent)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:2;display:flex;justify-content:center;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs a{flex:1;max-width:7.5rem;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--muted);text-decoration:none;font-size:var(--text-s)}
+.tabs a[aria-current]{color:var(--accent)}.tabs svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.filter{display:block;width:100%;margin:16px 0 0;font:inherit;color:var(--ink);background:var(--card);border:0;border-radius:var(--radius-m);padding:0 var(--space-4);min-height:52px}
+.liste{display:grid;gap:8px;margin:12px 0}.liste .card{margin:0}
+.card{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;background:var(--card);border:1px solid var(--edge);border-left:4px solid var(--faint);border-radius:var(--radius-m);padding:11px 14px;margin:8px 0;min-width:0}
+.card b{font-weight:600;font-size:1.05rem}.card small{font-size:var(--text-s)}.card .note{color:var(--muted);font-size:var(--text-line);flex:1 1 12rem;min-width:0}
+.card.grün{border-left-color:var(--ok)}.card.gelb{border-left-color:var(--warn)}.card.rot{border-left-color:var(--bad)}
+.state{font-size:var(--text-s);font-weight:600}.grün .state{color:var(--ok)}.gelb .state{color:var(--warn)}.rot .state{color:var(--bad)}
+p.gelb,li.gelb{color:var(--warn)}p.rot{color:var(--bad)}.muted{color:var(--muted)}
+.stand{margin:12px 0 0}.stand a{display:inline-block;padding:10px 4px;color:var(--muted)}.stand a[aria-current]{color:var(--accent);font-weight:600}
+section.card{display:block}section.card h2{font-size:1rem;letter-spacing:0;text-transform:none;color:var(--ink);margin:0 0 8px}
+button{font:inherit;font-size:var(--text-s);font-weight:600;color:var(--accent);background:var(--accent-soft);border:0;border-radius:var(--radius-pill);padding:0 16px;min-height:var(--touch);cursor:pointer;white-space:nowrap}
+button.go{background:var(--accent);color:var(--accent-ink)}
+form{display:inline;margin:0}
+.knoepfe{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:12px 0}form.nein{display:grid;gap:8px;margin:0 0 12px}.knoepfe:has(+form.nein:not([hidden])) button[aria-expanded]{opacity:.5}
+form.nein input{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:var(--radius-s);padding:0 12px;min-height:44px}form.nein .knoepfe{margin:0}
+p.risiko{color:var(--warn);font-weight:600}section.card{scroll-margin-top:16px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-s);padding:10px 12px;font:var(--text-s)/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+details summary{cursor:pointer;color:var(--muted)}.frist{display:block;flex-basis:100%;color:var(--muted);font-size:var(--text-s);margin:4px 0}
+@media (max-width:600px){.card .note{flex-basis:100%}}
+@media (min-width:900px){body{max-width:none;margin:0 15rem 0 0;padding:8px 32px 32px}
+.tabs{left:auto;top:0;width:13rem;flex-direction:column;justify-content:flex-start;gap:4px;padding:24px 12px;border-top:0;border-left:1px solid var(--line)}
+.tabs a{flex:none;max-width:none;min-height:44px;flex-direction:row;justify-content:flex-start;gap:12px;padding:0 14px;border-radius:var(--radius-pill);font-size:.95rem}
+.tabs a[aria-current]{background:var(--accent-soft);font-weight:600}.tabs a[href="/abmelden"]{margin-top:auto}
+.filter{max-width:32rem}.liste{grid-template-columns:repeat(auto-fill,minmax(22rem,1fr))}}
+.risk{display:inline-block;padding:1px 10px;border-radius:var(--radius-pill);font-size:var(--text-s);font-weight:600;color:var(--ok);background:var(--ok-soft)}.risk.mittel{color:var(--warn);background:var(--warn-soft)}.risk.hoch{color:var(--bad);background:var(--bad-soft)}ul.changes{list-style:none;padding-left:4px}
+.card.mittel{border-left-color:var(--warn)}.card.hoch{border-left-color:var(--bad)}.schritte{margin:16px 0 0;font-weight:600;color:var(--muted)}
+.card form{display:flex;gap:8px;align-items:center}.card input[type=date]{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:var(--radius-s);padding:0 10px;min-height:var(--touch)}
+.card form{flex-wrap:wrap}.sicher:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;align-items:center}.frage{flex-basis:100%}button[name=sicher]{color:var(--bad)}
+.kopf{display:flex;align-items:center;gap:12px;margin:20px 0 16px}.kopf h1{flex:1;margin:0;font-size:var(--text-l)}.kopf .filter{flex:0 1 9rem;width:9rem;min-width:0;margin:0;min-height:44px;border-radius:var(--radius-pill)}
+.kopf svg{width:36px;height:36px;padding:8px;flex:none;border-radius:var(--radius-s);background:var(--accent-soft);fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+p:empty{display:none}.fakten{color:var(--muted);font-size:var(--text-s);flex-basis:100%}button.still{background:var(--line);color:var(--ink)}
+section.card{padding:16px;margin:16px 0;border-color:transparent}section.card h2{font-size:1.1rem;font-weight:700}section.card p{margin:8px 0}section.card.gering,section.card.mittel,section.card.grün{border-left-color:transparent}
+section.card .knoepfe{justify-content:flex-start;gap:12px;margin:14px 0 0;min-height:var(--touch)}.mehr>summary{list-style:none;color:var(--muted);font-size:var(--text-s);width:max-content;margin-left:auto;min-height:var(--touch);line-height:var(--touch)}
+.mehr>summary::-webkit-details-marker{display:none}.mehr>summary::after{content:" ▸"}.mehr[open]>summary::after{content:" ▾"}form.nein[hidden]+.mehr>summary{margin-top:calc(-1*var(--touch))}form.nein{margin:12px 0 0}
+#laeuft .card{display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;background:none;border:0;padding:10px 0}#laeuft .card>*{grid-column:1/-1}#laeuft .card>b{grid-area:1/1/2/3}#laeuft .card>.state{grid-area:2/1}#laeuft .card>.fakten{grid-area:2/2/3/3}
+#laeuft .card>form{grid-area:1/3/3/4}#laeuft .card>form:has(>.frage,>.sicher:not([hidden])){grid-area:3/1/4/-1}#laeuft .card>form>button:first-child{background:none;padding:0}
+</style></head><body><nav class=tabs aria-label=Seiten><a href="/"><svg viewBox="0 0 24 24" aria-hidden=true><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M3 11h18M8 15h2"/></svg>Status</a><a href="/inbox" aria-current=page><svg viewBox="0 0 24 24" aria-hidden=true><path d="M4 13l2.5-8h11l2.5 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/></svg>Inbox</a><a href="/journal"><svg viewBox="0 0 24 24" aria-hidden=true><path d="M6 4h12v16H6z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>Journal</a><a href="/abmelden"><svg viewBox="0 0 24 24" aria-hidden=true><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>Abmelden</a></nav><div class=kopf><svg viewBox="0 0 24 24" aria-hidden=true><path d="M4 13l2.5-8h11l2.5 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/></svg><h1>Inbox</h1><input type=search class=filter placeholder=Suchen aria-label=Suchen oninput="const q=this.value.toLowerCase();document.querySelectorAll('[data-f]').forEach(e=>e.hidden=!e.textContent.toLowerCase().includes(q))"></div><section class="card mittel" id=21 data-f><h2>Podcasts findest du dann über ihren Namen</h2><p>Ohne Freigabe bleibt es beim Einfügen von Links.</p><p class=fakten>Von Claude in der Werkstatt · Testseite bekommt ein Update · Testseite startet dafür kurz neu · lässt sich zurücknehmen · #21</p><div class=knoepfe><form method=post action=/inbox/21/approve onsubmit="if(this.querySelector('button:disabled'))return false;const b=event.submitter||this.querySelector('button'),d=new FormData(this,event.submitter);b.disabled=true;b.textContent='wird angewendet …';return laibTap(this,d,b,'wird angewendet …')"><button class="go">Freigeben</button></form><button type=button class=still aria-expanded=false onclick="const f=this.parentNode.nextElementSibling;f.hidden=false;this.setAttribute('aria-expanded','true');f.querySelector('input').focus()">Ablehnen</button></div><form class=nein method=post action=/inbox/21/reject hidden onsubmit="if(this.querySelector('button:disabled'))return false;const b=event.submitter||this.querySelector('button'),d=new FormData(this,event.submitter);b.disabled=true;b.textContent='wird abgelehnt …';return laibTap(this,d,b,'wird abgelehnt …')"><input name=grund maxlength=200 placeholder="Warum nicht? (optional)" aria-label="Warum nicht? (optional)"><span class=knoepfe><button>Ablehnen bestätigen</button><button type=button class=still onclick="this.form.hidden=true;this.form.previousElementSibling.lastChild.setAttribute('aria-expanded','false')">Abbrechen</button></span></form><details class=mehr><summary>Mehr</summary><p>Laib kann die Folgen nicht allein beurteilen.</p><p><span class="risk mittel">mittel</span> · rückgängig: ja · Das entscheidest du, kein Agent.</p><h3>Was sich ändert</h3><ul class=changes><li><b>→</b> Testseite: Update 2026.12.28-a3f3e28 → 2026.12.28-fa35b6b</li></ul><h3>Was das für euch bedeutet</h3><ul><li>Testseite startet dafür kurz neu.</li></ul><h3>Wer will das und warum</h3><p>Claude in der Werkstatt schlägt vor: „Podcasts findest du dann über ihren Namen. Ohne Freigabe bleibt es beim Einfügen von Links.“</p><h3>Rückgängig</h3><p>Rückgängig mit einem Tipp („Zurücknehmen“): der Wert von vorher kommt zurück, Daten bleiben.</p><details><summary>Technische Details</summary><p class=muted>Änderung an services/whoami/values.yml, vorgeschlagen von claude, Stufe apply; WHOAMI_IMAGE: x:latest@sha256:1 → x:latest@sha256:2</p><pre></pre></details></details></section><section class="card mittel" id=22 data-f><h2>Wunsch: die Woche im Protokoll ansehen</h2><p></p><p class=fakten>Vom Operator · Nach der Freigabe steht er in der Liste der Wünsche; an der Box ändert sich nichts · #22</p><div class=knoepfe><form method=post action=/inbox/22/approve onsubmit="if(this.querySelector('button:disabled'))return false;const b=event.submitter||this.querySelector('button'),d=new FormData(this,event.submitter);b.disabled=true;b.textContent='wird angewendet …';return laibTap(this,d,b,'wird angewendet …')"><button class="go">Freigeben</button></form><button type=button class=still aria-expanded=false onclick="const f=this.parentNode.nextElementSibling;f.hidden=false;this.setAttribute('aria-expanded','true');f.querySelector('input').focus()">Ablehnen</button></div><form class=nein method=post action=/inbox/22/reject hidden onsubmit="if(this.querySelector('button:disabled'))return false;const b=event.submitter||this.querySelector('button'),d=new FormData(this,event.submitter);b.disabled=true;b.textContent='wird abgelehnt …';return laibTap(this,d,b,'wird abgelehnt …')"><input name=grund maxlength=200 placeholder="Warum nicht? (optional)" aria-label="Warum nicht? (optional)"><span class=knoepfe><button>Ablehnen bestätigen</button><button type=button class=still onclick="this.form.hidden=true;this.form.previousElementSibling.lastChild.setAttribute('aria-expanded','false')">Abbrechen</button></span></form><details class=mehr><summary>Mehr</summary><p>Laib kann die Folgen nicht allein beurteilen.</p><p><span class="risk mittel">mittel</span> · rückgängig: nein · Das entscheidest du, kein Agent.</p><h3>Was das für euch bedeutet</h3><ul><li>Nach der Freigabe steht er in der Liste der Wünsche; an der Box ändert sich nichts.</li></ul><h3>Wer will das und warum</h3><p>Der Operator wünscht sich: „Wunsch an die Werkstatt: die Woche im Protokoll ansehen“</p><h3>Rückgängig</h3><p>Ein Wunsch geht an die Werkstatt; an der Box ändert sich dadurch nichts, es gibt nichts zurückzunehmen.</p><details><summary>Technische Details</summary><p class=muted>Änderung an wishes/protokoll.md, vorgeschlagen von ops, Stufe apply; Für die Familie ändert sich nichts Sichtbares.</p><pre></pre></details></details></section><div id=laeuft><h2>Zuletzt entschieden</h2><div class=liste><div class="card grün" id=11 data-f><b>whoami bekommt mehr Speicher</b><span class=state>fertig</span><span class=fakten>20.12. 09:32 · #11</span><form method=post action=/inbox/11/rollback onsubmit="if(this.querySelector('button:disabled'))return false;const b=event.submitter||this.querySelector('button'),d=new FormData(this,event.submitter);b.disabled=true;b.textContent='wird zurückgenommen …';return laibTap(this,d,b,'wird zurückgenommen …')"><button onclick="const s=this.nextElementSibling;this.hidden=true;s.hidden=false;s.querySelectorAll('button').forEach(b=>b._t=Date.now());return false">Zurücknehmen</button><span class=sicher hidden><span class=frage>Wirklich zurücknehmen?</span><button type=button onclick="const s=this.parentNode;s.hidden=true;s.previousElementSibling.hidden=false;s.previousElementSibling._t=Date.now()">Nein</button><button name=sicher value=ja>Ja, zurücknehmen</button></span></form></div></div></div><noscript><p><a href="">aktualisieren</a></p></noscript><script>(()=>{let n=0,s=new Date(),a=0,on=0;const h=()=>s.toTimeString().slice(0,5),at=()=>new Map(Array.from(document.querySelectorAll("button,summary"),b=>[b,b.getBoundingClientRect().top])),mv=y=>at().forEach((v,b)=>{if(y.get(b)!==v)b._t=Date.now()}),say=m=>{const y=at();on=0;document.querySelector("nav").insertAdjacentHTML("afterend","<p class=rot>"+m+"</p>");mv(y)},off=()=>say("Keine Verbindung zur Box – Stand von "+h()+". Lade die Seite neu, sobald die Box wieder erreichbar ist."),t=w=>setTimeout(async()=>{if(Date.now()-a>1200000)return say("Das dauert länger als gedacht – Stand von "+h()+". Lade die Seite neu oder sieh im Journal nach.");try{const r=await fetch(location.pathname.replace(/\/$/,"")+"/stand",{cache:"no-store"});if(!r.ok||r.redirected)return off();const d=new DOMParser().parseFromString(await r.text(),"text/html"),g=getSelection(),y=at();let run=d.querySelector("[data-run]");d.body.querySelectorAll(":scope>[id]").forEach(x=>{const o=document.getElementById(x.id);if(!o)return;if(o.contains(document.activeElement)||!g.isCollapsed&&g.getRangeAt(0).intersectsNode(o))run=1;else x.style.minHeight=getComputedStyle(o).height,o.replaceWith(x)});mv(y);document.querySelector(".filter")?.dispatchEvent(new Event("input"));s=new Date();n=0;if(!run)return on=0}catch(e){if(++n>4)return off()}t(3000)},w),go=w=>{if(!on)on=1,a=Date.now(),n=0,t(w)};addEventListener("click",e=>{const b=e.target.closest?.("button,summary");if(b&&b._t>Date.now()-600)e.preventDefault(),e.stopPropagation()},true);window.laibTap=(f,d,b,w)=>{b.disabled=true;b.textContent=w;document.activeElement?.blur();fetch(f.action,{method:"post",body:d,redirect:"manual"}).then(async r=>{if(r.type!="opaqueredirect")return document.open(),document.write(await r.text()),document.close();go(0)}).catch(()=>{b.disabled=false;b.textContent="Keine Verbindung – noch einmal tippen"});return false};if(document.querySelector("[data-run]"))go(3000)})()</script></body></html>

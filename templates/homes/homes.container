@@ -166,6 +166,10 @@ Volume=${DATA_DIR}/file-share/data/musik-eingang:/musik-eingang
 # Music Assistant and the voice follow within five minutes
 Environment=HOMES_RADIO_DIR=/radio
 Volume=${DATA_DIR}/file-share/data/radio:/radio
+# further podcast directories for the search by name (owner 2026-12-28: „eine erweiterbare Liste“), over Homes' own
+# list, which has Apple, fyyd and Podverse: entries as in homes internal/podcasts/quellen.json; [] adds none
+Environment=HOMES_PODCAST_QUELLEN=/podcast-quellen.json
+Volume=./podcast-quellen.json:/podcast-quellen.json:ro
 # the phones' message backups (ADR 0029, haus#207): Homes writes <person>/<quelle>/… as the device's
 # person, resumable, partials in <person>/.teil/; each person's Archiv mounts only its own folder
 Environment=HOMES_ARCHIV_DIR=/archiv-eingang

@@ -191,7 +191,7 @@ func Routes(env *cli.Env, via func(*http.Request) bool) *http.ServeMux {
 	mux.HandleFunc("/journal", guard(func(w http.ResponseWriter, r *http.Request) {
 		es, err := journal.Read(env.Paths.Journal, time.Now().Add(-7*24*time.Hour))
 		var b strings.Builder
-		b.WriteString("<h1>Journal · 7 Tage</h1>" + filter)
+		b.WriteString(head(2, "Journal · 7 Tage"))
 		if err != nil {
 			b.WriteString(failure("Das Journal lässt sich gerade nicht ganz lesen. Lade die Seite in einer Minute noch einmal.", err.Error()))
 		}
@@ -448,7 +448,13 @@ func navBar(current string) string {
 
 // filter narrows a list page to the cards (data-f) whose text holds what is
 // typed, without a reload, case-insensitive (#515).
-const filter = `<input type=search class=filter placeholder="Filtern, z. B. lan, immich, 8083" aria-label=Filtern oninput="const q=this.value.toLowerCase();document.querySelectorAll('[data-f]').forEach(e=>e.hidden=!e.textContent.toLowerCase().includes(q))">`
+const filter = `<input type=search class=filter placeholder=Suchen aria-label=Suchen oninput="const q=this.value.toLowerCase();document.querySelectorAll('[data-f]').forEach(e=>e.hidden=!e.textContent.toLowerCase().includes(q))">`
+
+// head is a list page's head: its sign, its name, the search beside it
+// (gestaltung ADR 0002, rules 1 and 2).
+func head(tab int, titel string) string {
+	return `<div class=kopf><svg viewBox="0 0 24 24" aria-hidden=true>` + tabs[tab].icon + "</svg><h1>" + titel + "</h1>" + filter + "</div>"
+}
 
 //go:embed laib.css
 var css string

@@ -144,6 +144,13 @@ the search is the tool, not a wall.
   on the card. You judge and write; you never download or propose. The
   sources it may fetch are its `quellen.json`
   (`/opt/werkstatt/routinen/modellausschau/`); a new one is a line there.
+- **Whether all pages still hold together** (looks alike but acts
+  differently, there twice, a name that does not fit): the skill `rundgang`,
+  and the routine of the same name lays its card on the first of the month
+  with a picture of every page. Walk it too before a fixed version of the app
+  is tagged. Every finding goes to the owner, never only the first few, and
+  nothing is rebuilt before his yes; the page rules are gestaltung's
+  `docs/adr/0002-page-patterns.md`.
 - **How to check, measure and ask:** the skills in
   `/opt/werkstatt/guide/skills/`, loaded by their description: before you
   say done `fertig-pruefen` (a page looked at, a service measured, a number
