@@ -44,7 +44,7 @@ func TestTheStatusPageFiltersByStateAndShowsProblemsFirst(t *testing.T) {
 		return strings.Join(out, " ")
 	}
 	all := statusBody(Readiness{State: "bereit"}, rows, nil, "", "")
-	for _, w := range []string{`<a href="/" aria-current=page>Alle 5</a>`, `<a href="/?filter=rot">Rot 1</a>`, `<a href="/?filter=gelb">Gelb 2</a>`, `<a href="/?filter=gruen">Grün 2</a>`} {
+	for _, w := range []string{`<a href="/#dienste" aria-current=page>Alle 5</a>`, `<a href="/?filter=rot#dienste">Rot 1</a>`, `<a href="/?filter=gelb#dienste">Gelb 2</a>`, `<a href="/?filter=gruen#dienste">Grün 2</a>`} {
 		if !strings.Contains(all, w) {
 			t.Errorf("the filter lacks %s:\n%s", w, all)
 		}
@@ -61,7 +61,7 @@ func TestTheStatusPageFiltersByStateAndShowsProblemsFirst(t *testing.T) {
 			t.Errorf("?filter=%s shows %q, want %q", show, got, want)
 		}
 	}
-	if gelb := statusBody(Readiness{}, rows, nil, "gelb", ""); !strings.Contains(gelb, `<a href="/?filter=gelb" aria-current=page>Gelb 2</a>`) {
+	if gelb := statusBody(Readiness{}, rows, nil, "gelb", ""); !strings.Contains(gelb, `<a href="/?filter=gelb#dienste" aria-current=page>Gelb 2</a>`) {
 		t.Errorf("the chosen filter is not marked:\n%s", gelb)
 	}
 }

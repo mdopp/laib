@@ -507,23 +507,8 @@ func statusBody(rd Readiness, rows []ServiceStatus, checking map[string]bool, sh
 	if len(heard) >= 19 {
 		heard = heard[11:19]
 	}
-	fmt.Fprintf(&b, "<h1>Laib · %s · %d Dienste</h1><p class=muted>Operator %s · zuletzt gehört %s</p>", html.EscapeString(rd.State), rd.Services, html.EscapeString(rd.Operator), heard)
-	b.WriteString("<p class=stand>")
-	for i, f := range [][2]string{{"", "Alle"}, {"rot", "Rot"}, {"gelb", "Gelb"}, {"gruen", "Grün"}} {
-		href, cur := "/", ""
-		if i > 0 {
-			b.WriteString(" · ")
-		}
-		if f[0] != "" {
-			href += "?filter=" + f[0]
-		}
-		if f[0] == show {
-			cur = " aria-current=page"
-		}
-		fmt.Fprintf(&b, `<a href="%s"%s>%s %d</a>`, href, cur, f[1], count[f[0]])
-	}
-	b.WriteString("</p>")
-	b.WriteString(`<p><a href="/schluessel">Schlüssel hinterlegen</a></p>`)
+	fmt.Fprintf(&b, head(0, "Laib · %s")+"<p class=muted>%d Dienste · Operator %s · zuletzt gehört %s</p>", html.EscapeString(rd.State), rd.Services, html.EscapeString(rd.Operator), heard)
+	b.WriteString(`<a class=weiter href="/schluessel">Schlüssel hinterlegen</a>`)
 	if rd.Lock != "" && strings.Contains(rd.Lock, " pid ") { // a run holds the lock: in words, who under Details (#855)
 		b.WriteString("<p class=gelb>Die Box arbeitet gerade an einer Änderung; das dauert meist ein paar Minuten.</p>" + details("gesperrt durch "+rd.Lock))
 	} else if rd.Lock != "" {
@@ -537,8 +522,20 @@ func statusBody(rd Readiness, rows []ServiceStatus, checking map[string]bool, sh
 	} else { // and the next step (#854)
 		fmt.Fprintf(&b, "<p class=rot>%s Sieh im Journal nach, was die Sicherung meldet.</p>", html.EscapeString(rd.LastBackup.Text))
 	}
-	b.WriteString(admin + operatorSection(rd.OperatorWork) + "<h2>Dienste</h2>")
-	b.WriteString(filter + "<div class=liste>")
+	b.WriteString(admin + operatorSection(rd.OperatorWork) + "<h2 id=dienste>Dienste</h2>")
+	b.WriteString("<p class=stand>")
+	for _, f := range [][2]string{{"", "Alle"}, {"rot", "Rot"}, {"gelb", "Gelb"}, {"gruen", "Grün"}} {
+		href, cur := "/", ""
+		if f[0] != "" {
+			href += "?filter=" + f[0]
+		}
+		if f[0] == show {
+			cur = " aria-current=page"
+		}
+		fmt.Fprintf(&b, `<a href="%s#dienste"%s>%s %d</a>`, href, cur, f[1], count[f[0]])
+	}
+	b.WriteString("</p>")
+	b.WriteString("<div class=liste>")
 	for _, row := range rows {
 		if show != "" && group(row.State) != show {
 			continue
@@ -583,12 +580,14 @@ func serviceCard(row ServiceStatus, checking map[string]bool) string {
 	return fmt.Sprintf("<div class=\"card %s\" id=\"svc-%s\" data-f%s>%s<span class=state>%s</span><span class=note>%s</span>%s%s</div>\n", row.State, html.EscapeString(row.Name), run, name, row.State, html.EscapeString(note), check, units)
 }
 
+var journalWort = map[string]string{"green": "fertig", "red": "nicht geklappt", "info": "", "exec": "Befehl", "look": "Nachgesehen", "note": "Notiz", "marker": "Schritt", "pause": "Angehalten", "resume": "Läuft weiter", "approve": "Freigabe", "propose": "Vorschlag", "reject": "Ablehnung", "session": "Sitzung", "apply": "Änderung", "converge": "Abgleich", "updates": "Updates", "snapshot": "Zwischenstand", "template": "Vorlage", "serve": "Laib-Seite", "ready": "Bereitschaft", "messung": "Messung", "backup": "Sicherung", "rollback": "Zurückgenommen", "repair": "Reparatur", "aufgabe": "Aufgabe", "wish": "Wunsch", "restart": "Neustart", "scan": "Durchsicht", "secret": "Schlüssel", "write": "Geschrieben", "restore": "Wiederhergestellt", "escalate": "An dich"} // the journal's words on the page; one it lacks stays as it is
+
 func journalBody(es []journal.Entry) string {
 	var b strings.Builder
 	b.WriteString("<div class=liste>")
 	for i := len(es) - 1; i >= 0; i-- {
 		e := es[i]
-		fmt.Fprintf(&b, "<div class=\"card %s\" data-f><span class=muted>%s</span><b>%s %s</b><span class=state>%s</span><span class=note>%s · %s %s</span></div>\n", resultClass(e.Result), e.T.Local().Format("02.01. 15:04:05"), e.Verb, html.EscapeString(e.Service), e.Result, html.EscapeString(e.Actor), html.EscapeString(e.Reason), html.EscapeString(e.Detail))
+		fmt.Fprintf(&b, "<div class=\"card %s\" data-f><b>%s %s</b><span class=state>%s</span><small class=muted>%s</small><span class=note>%s · %s %s</span></div>\n", resultClass(e.Result), cmp.Or(journalWort[e.Verb], e.Verb), html.EscapeString(e.Service), journalWort[e.Result], e.T.Local().Format("02.01. 15:04:05"), html.EscapeString(e.Actor), html.EscapeString(e.Reason), html.EscapeString(e.Detail))
 	}
 	return b.String() + "</div>"
 }
