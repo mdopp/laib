@@ -1,0 +1,12 @@
+# Is the door shut for strangers? immich-tuer-check.py in a stock Python image,
+# fed on stdin (as caddy-check), asks Caddy as a device without a certificate
+# and writes the status file laib.yml declares. No secret, no volume but its own.
+[Unit]
+Description=Fotos von überall: ist die Tür für fremde Geräte zu?
+After=caddy.service
+
+[Service]
+Type=oneshot
+StandardInput=file:%h/.config/containers/systemd/immich-tuer/immich-tuer-check.py
+ExecStart=/usr/bin/podman run --rm -i --name immich-tuer-check -e NAME=${NAME} -e STATUS_DIR=/data -v ${DATA_DIR}/immich-tuer:/data:z ${CHECK_IMAGE} python3 -
+TimeoutStartSec=2min

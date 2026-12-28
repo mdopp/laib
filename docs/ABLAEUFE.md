@@ -596,6 +596,11 @@ Dann steht sein erster Satz als Überschrift der Karte, der Rest darunter,
 Und immer darunter in einer leisen Zeile, was Laib selbst gesehen hat: wer das vorschlägt, welcher Dienst sich wie ändert, ob es sich zurücknehmen lässt.
 Und bei „hoch“ und bei einem Grund voller Technik ist die Überschrift die von Laib, nicht die des Vorschlags.
 
+### L-225 Die Fotos öffnen sich unterwegs nur auf freigeschalteten Geräten
+Wenn ein Gerät mit einem Zertifikat aus der Homes-App unterwegs die Adresse der Fotos öffnet,
+Dann kommt es zu Immich und meldet sich dort wie zu Hause an.
+Und ein Gerät ohne dieses Zertifikat kommt gar nicht erst bis Immich.
+
 ### L-63 Der Owner richtet Automationen in der Werkstatt mit Sprache ein
 Wenn der Owner in der Werkstatt sagt „Wenn ich mein Telefon nach 23 Uhr auf den Stand lege, soll das Bürolicht ausgehen“,
 Dann zeigt ihm der Agent die Automation in Worten, und der Owner bekommt einen vierstelligen Code auf Signal; geändert wird Home Assistant erst, wenn er den Code in der Werkstatt nennt. Der Agent sieht den Code nie.
