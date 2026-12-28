@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.109.0](https://github.com/mdopp/laib/compare/v2.108.0...v2.109.0) (2026-12-28)
+
+
+### Features
+
+* the Inbox says the benefit first; a monthly walk through every page; Homes' podcast directories ([#1744](https://github.com/mdopp/laib/issues/1744)) ([83e952f](https://github.com/mdopp/laib/commit/83e952ff44c6d19b3d3767d3af559bb423c12cf1))
+
 ## [2.108.0](https://github.com/mdopp/laib/compare/v2.107.0...v2.108.0) (2026-12-27)
 
 
