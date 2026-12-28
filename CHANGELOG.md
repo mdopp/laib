@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.111.0](https://github.com/mdopp/laib/compare/v2.110.0...v2.111.0) (2026-12-28)
+
+
+### Features
+
+* **immich-tuer:** Immich from anywhere for devices with a certificate Homes made (homes ADR 0013) ([#1749](https://github.com/mdopp/laib/issues/1749)) ([1c95dfe](https://github.com/mdopp/laib/commit/1c95dfe322522153c0d8e487de587ae02e3ce093))
+* **render:** a home-only name from anywhere, for devices with a certificate (homes ADR 0013) ([#1751](https://github.com/mdopp/laib/issues/1751)) ([a975379](https://github.com/mdopp/laib/commit/a975379bcee0511466e55a215a3e1e58264717ce))
+
 ## [2.110.0](https://github.com/mdopp/laib/compare/v2.109.0...v2.110.0) (2026-12-28)
 
 
