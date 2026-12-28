@@ -1,7 +1,7 @@
 ---
 name: rundgang
 titel: Rundgang durch alle Seiten
-description: "Walking through every screen of the Homes app and Laib's own pages to find what is illogical, double or inconsistent. Load this for the monthly card „Rundgang“, before a fixed version of the app is tagged, and whenever the owner asks whether the pages hold together („passt das alles noch zusammen?“, „warum sieht das hier anders aus?“): all pages side by side, the same questions every time, every finding checked in the code and listed, a proposal with a picture, and nothing rebuilt before the owner's yes."
+description: "Walking every page to find what is illogical or double. The screens of the Homes app and Laib's own pages. Load this for the monthly card „Rundgang“, before a fixed version of the app is tagged, and whenever the owner asks whether the pages hold together („passt das alles noch zusammen?“, „warum sieht das hier anders aus?“): all pages side by side, the same questions every time, every finding checked in the code and listed, a proposal with a picture, and nothing rebuilt before the owner's yes."
 ---
 
 # The walk through every page
