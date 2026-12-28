@@ -584,6 +584,12 @@ Dann können Gäste den Code scannen und Lieder dazulegen, ohne dass vorher eine
 Und beendet er sie, sind alle Gäste raus; vergisst er es, ist morgens um 6 Uhr Schluss.
 Und weder ein Neustart noch eine Änderung an der Box beendet eine laufende Party früher.
 
+### L-223 Einmal im Monat sieht die Werkstatt alle Seiten nebeneinander an
+Wenn der Erste des Monats ist und sich die Homes-App seit dem letzten Rundgang geändert hat,
+Dann liegt eine Karte „Rundgang …“ auf dem Auftragsbrett, an der jede Seite der App und Laibs Status und Inbox als Bild hängen, mit erfundenen Daten.
+Und der Owner bekommt darauf alle Funde mit je einem Vorschlag, ohne Höchstzahl; umgebaut wird nur, wozu er Ja sagt.
+Und hat sich nichts geändert, steht nur eine Notiz im Journal.
+
 ### L-63 Der Owner richtet Automationen in der Werkstatt mit Sprache ein
 Wenn der Owner in der Werkstatt sagt „Wenn ich mein Telefon nach 23 Uhr auf den Stand lege, soll das Bürolicht ausgehen“,
 Dann zeigt ihm der Agent die Automation in Worten, und der Owner bekommt einen vierstelligen Code auf Signal; geändert wird Home Assistant erst, wenn er den Code in der Werkstatt nennt. Der Agent sieht den Code nie.
