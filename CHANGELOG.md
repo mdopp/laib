@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.110.0](https://github.com/mdopp/laib/compare/v2.109.0...v2.110.0) (2026-12-28)
+
+
+### Features
+
+* **pages:** Status, Journal and Schlüssel follow the household's page patterns ([#1746](https://github.com/mdopp/laib/issues/1746)) ([8323799](https://github.com/mdopp/laib/commit/8323799f35b68f8ca77bdb0747217dd791188d10))
+
 ## [2.109.0](https://github.com/mdopp/laib/compare/v2.108.0...v2.109.0) (2026-12-28)
 
 
