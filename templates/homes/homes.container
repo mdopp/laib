@@ -55,6 +55,9 @@ Environment=HOMES_PAPERLESS_LAN_ONLY=${PAPERLESS_LAN_ONLY}
 Environment=HOMES_IMMICH_URL=${IMMICH_URL}
 Environment=HOMES_IMMICH_KEY=${IMMICH_KEY}
 Environment=HOMES_IMMICH_PUBLIC_URL=${IMMICH_PUBLIC_URL}
+# a friend's Immich app from outside, through Homes and only with that friend's own address (homes ADR 0012): Immich's
+# API without its administration; off until the owner says so, and Immich's own route stays at home either way
+Environment=HOMES_FREUNDE_FOTOS=${FREUNDE_FOTOS}
 # the Box page's Werkstatt card (haus#15)
 Environment=HOMES_WERKSTATT_REPOS=${WERKSTATT_REPOS}
 # the owner's switch (homes ADR 0001 §5, laib#1036): modules left off although their service runs,
@@ -175,6 +178,9 @@ Volume=./podcast-quellen.json:/podcast-quellen.json:ro
 Environment=HOMES_ARCHIV_DIR=/archiv-eingang
 Volume=${DATA_DIR}/archiv-eingang:/archiv-eingang
 Volume=${DATA_DIR}/homes-dokumente:/dokumente:z
+# the friends' own folders (homes ADR 0012), one per friend, at most 20 GB each: beside the share, so neither side sees the other
+Environment=HOMES_FREUNDE_DIR=/freunde
+Volume=${DATA_DIR}/homes-freunde:/freunde
 # the network drive's passwords (#296, haus#52): each person sets their own on /netzlaufwerk, Homes
 # hands it to file-share's Samba through the FIFO there (no argv, no file) and reads who has one
 Environment=HOMES_SAMBA_DIR=/samba-accounts

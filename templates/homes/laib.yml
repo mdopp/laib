@@ -181,6 +181,7 @@ credentials:                       # logins, keys, sessions, tokens (#1313): an 
   - ${DATA_DIR}/homes/reitti-konten.json*    # each person's Reitti API token
 data:
   - path: ${DATA_DIR}/homes        # devices.json: the paired phones (hashed tokens)
+  - path: ${DATA_DIR}/homes-freunde  # what friends without an account keep here (homes ADR 0012), one folder each
   - path: ${DATA_DIR}/homes-qmd    # the memory library's index and embed model (#195); beside ${DATA_DIR}/homes, not in it:
     backup: false                  # Homes relabels its own folder (:Z). A cache: the refresh timer rebuilds it, the first embed downloads the model
   - path: ${DATA_DIR}/homes-dokumente  # Paperless's documents as the library indexes them, one <id>.md each (#219); beside homes and homes-qmd:
