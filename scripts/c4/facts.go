@@ -25,6 +25,9 @@ func facts(t *tree) []fact {
 		for _, r := range x.c.Routes {
 			val := fmt.Sprintf("%s auth=%s outside=%s group=%s bypass=%s public=%s", r.Exposure, orNone(r.Auth), r.Outside, r.Group,
 				strings.Join(r.Bypass, ","), strings.Join(r.PublicPaths, ","))
+			if r.Certified.Ask != "" {
+				val += " certified=" + r.Certified.When
+			}
 			out = append(out, fact{"route", "route " + x.name + " " + r.Host, val})
 		}
 		for _, p := range x.c.Ports {

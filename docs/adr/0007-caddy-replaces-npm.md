@@ -226,3 +226,16 @@ an origin, so one page's script could read another's storage in the
 browser (`localStorage`, cookies without a path); a page that stores
 something is an app, and an app that holds a session of its own keeps a
 name of its own.
+
+## Amendment 2026-12-28: a home-only name from anywhere, with a certificate
+
+The owner wants Immich reachable for a relative's phone and PC without a VPN,
+and without its login facing the internet („Ja. Lass uns das als Option rein
+bringen“). A route field `certified` (docs/STATE.md) lets a device with a
+client certificate through from outside; Homes makes the certificates and
+answers for them (homes ADR 0013). It was first built as a name of its own
+(`immich.<domain>`, #1749, never on a box); the owner asked why a third
+address, and one address is the simpler answer for the family: the same in
+the app at home and away, and no new DNS record („Mach es so“, with some 20
+kernel lines). Off by default; TLS asks every client of the name for a
+certificate then, at home too, and takes none for an answer there.

@@ -577,6 +577,9 @@ func reachChange(old, rt state.Route) (why []string) {
 	if len(rt.PublicPaths) > 0 && !slices.Equal(old.PublicPaths, rt.PublicPaths) {
 		why = append(why, fmt.Sprintf("macht auf %s Pfade aus dem Internet erreichbar, ohne Anmeldung: %s", rt.Host, strings.Join(rt.PublicPaths, ", ")))
 	}
+	if rt.Certified.Ask != "" && rt.Certified != old.Certified {
+		why = append(why, fmt.Sprintf("macht %s aus dem Internet erreichbar, nur für Geräte mit freigeschaltetem Zertifikat", rt.Host))
+	}
 	if len(rt.LanBypass) > 0 && !slices.Equal(old.LanBypass, rt.LanBypass) {
 		why = append(why, fmt.Sprintf("%s bekommt Pfade ohne Anmeldung, nur im WLAN zu Hause: %s", label(rt), strings.Join(rt.LanBypass, ", ")))
 	}

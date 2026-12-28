@@ -110,7 +110,7 @@ func Net(st *state.State) NetMap {
 				up = c.Template.Name + " je Person: " + strings.Join(each, ", ")
 			}
 			r.Bypass = agentBypass(st, r)
-			nn := NetName{Name: a.Domain, Reach: strings.TrimSuffix(cmp.Or(reach[r.Exposure], "LAN+Internet")+"; aus dem Internet: "+strings.Join(r.PublicPaths, " "), "; aus dem Internet: "), ForwardAuth: forwardAuth(st, name, r), Policy: a.Policy, Outside: r.Outside, Subject: strings.Join(a.Subjects, ", "), Upstream: up, Bypass: r.Bypass, LanBypass: r.LanBypass, LoginProbe: r.LoginProbe}
+			nn := NetName{Name: a.Domain, Reach: strings.TrimSuffix(cmp.Or(reach[r.Exposure], "LAN+Internet")+"; aus dem Internet: "+strings.Join(r.PublicPaths, " ")+map[bool]string{true: "nur mit Zertifikat"}[r.Certified.Ask != ""], "; aus dem Internet: "), ForwardAuth: forwardAuth(st, name, r), Policy: a.Policy, Outside: r.Outside, Subject: strings.Join(a.Subjects, ", "), Upstream: up, Bypass: r.Bypass, LanBypass: r.LanBypass, LoginProbe: r.LoginProbe}
 			n.Names = append(n.Names, nn)
 			for _, h := range r.RedirectFrom {
 				n.Names = append(n.Names, NetName{Name: fqdn(st, h), Reach: "LAN+Internet", Policy: "bypass", Upstream: "→ " + fqdn(st, r.Host)})

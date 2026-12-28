@@ -449,6 +449,8 @@ type Route struct {
 	// from the internet too, without a login: an app's share links
 	// on a name that is otherwise only at home (laib#1133, decision J)
 	PublicPaths []string `yaml:"publicPaths"`
+	// Certified: an internal route also from outside, once the value `when` is set, for devices whose client certificate `ask` (127.0.0.1:<port>/<path>) says 2xx to (homes ADR 0013).
+	Certified struct{ When, Ask string } `yaml:"certified"`
 	// ProxySecret names a secret Caddy sends as the header `X-<Name>-Proxy`
 	// on the authenticated handler only, so the service trusts Remote-User
 	// solely behind the proxy (ADR 0012 §3; Laib's own page does the same).
