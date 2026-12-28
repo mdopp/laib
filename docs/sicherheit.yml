@@ -272,6 +272,8 @@ offen:
 aenderungen:
   - fakt: "bindung homes homes.container fremder Ordner `${DATA_DIR}/file-share/data/radio`"
     grund: "die Radiosender des Hauses (Owner 2026-12-25, „Aber ich möchte auch sender löschen / hinzugefügen können“): Homes liest und schreibt nur diesen einen Ordner der Freigabe, Listen aus Namen und öffentlichen Adressen, keine Daten einer Person; Adressen im Hausnetz nimmt Homes nicht an (homes internal/abruf). Music Assistant und Home Assistant lesen ihn nur (DATA.md Zeile 49)"
+  - fakt: "bindung homes homes.container fremder Ordner `${DATA_DIR}/homes-freunde`"
+    grund: "die Ordner der Freunde, die nicht im Haus wohnen (Owner 2026-12-28, homes ADR 0012): ein eigener Ordner neben der Freigabe, den nur Homes einhängt, je Freund ein Unterordner bis 20 GB; Homes öffnet Dateien nur innerhalb dieses Unterordners und gibt sie nur zum Herunterladen heraus, nie als Seite. Kein neuer Weg von außen und kein neuer Port: der persönliche Link des Freundes liegt unter Homes' vorhandener Adresse und endet mit der Einladung (DATA.md, Fluss 56)"
   - fakt: "hand arbeiter"
     grund: "breiter um ein Lese-Verb (der Besitzer auf laib#1565, 2026-12-14, „3 ja“): skill liest die Liste der Skills des Operators; einschalten und anhalten bleiben einem Menschen, die Decke bleibt propose. Dazu darf diese Hand den Update-Lauf jetzt starten („4 ja“, cmd/laib/updates.go): unter denselben Sperren wie die Nacht, ein neues Image wartet weiter auf seine Karte"
   - fakt: "hand homes"

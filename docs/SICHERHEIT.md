@@ -316,7 +316,7 @@ Jede Zeile `Network=host` und `SecurityLabelDisable=true` der Vorlagen, mit ihre
 
 Was eine Vorlage der Schicht 2 heute noch an den Host bindet, gefunden in ihren Units: Host-Netz, Label aus, Capabilities, Geräte, fremde Ordner und Host-Pfade, Host-Units, die `podman exec` oder `podman run` aufrufen. ADR 0035 erlaubt nichts davon; die Liste steht hier, bis sie leer ist.
 
-Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
+Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 16, `kalender` 1, `scan` 7.
 
 | Dienst | Unit | Bindung |
 |---|---|---|
@@ -346,6 +346,7 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/file-share/data/radio` |
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/archiv-eingang` |
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/homes-dokumente` |
+| `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/homes-freunde` |
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/file-share/samba-accounts` |
 | `kalender` | `kalender-abgleich.service` | Host-Unit mit podman |
 | `scan` | `scan.container` | Host-Netz |
@@ -408,6 +409,7 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
 | Fakt | Warum sich nichts ändert |
 |---|---|
 | `bindung homes homes.container fremder Ordner `${DATA_DIR}/file-share/data/radio`` | die Radiosender des Hauses (Owner 2026-12-25, „Aber ich möchte auch sender löschen / hinzugefügen können“): Homes liest und schreibt nur diesen einen Ordner der Freigabe, Listen aus Namen und öffentlichen Adressen, keine Daten einer Person; Adressen im Hausnetz nimmt Homes nicht an (homes internal/abruf). Music Assistant und Home Assistant lesen ihn nur (DATA.md Zeile 49) |
+| `bindung homes homes.container fremder Ordner `${DATA_DIR}/homes-freunde`` | die Ordner der Freunde, die nicht im Haus wohnen (Owner 2026-12-28, homes ADR 0012): ein eigener Ordner neben der Freigabe, den nur Homes einhängt, je Freund ein Unterordner bis 20 GB; Homes öffnet Dateien nur innerhalb dieses Unterordners und gibt sie nur zum Herunterladen heraus, nie als Seite. Kein neuer Weg von außen und kein neuer Port: der persönliche Link des Freundes liegt unter Homes' vorhandener Adresse und endet mit der Einladung (DATA.md, Fluss 56) |
 | `hand arbeiter` | breiter um ein Lese-Verb (der Besitzer auf laib#1565, 2026-12-14, „3 ja“): skill liest die Liste der Skills des Operators; einschalten und anhalten bleiben einem Menschen, die Decke bleibt propose. Dazu darf diese Hand den Update-Lauf jetzt starten („4 ja“, cmd/laib/updates.go): unter denselben Sperren wie die Nacht, ein neues Image wartet weiter auf seine Karte |
 | `hand homes` | schmaler, nicht breiter (#1406, Owner 2026-12-06 „Ja wir können es entziehen.“): journal und auslastung fallen weg; Homes ruft keins von beiden mehr, seit Laibs eigene Seite die Auslastung und das Journal zeigt (#1404, homes#452). Das Token der Familienseiten liest damit nicht mehr die Notizen aller Hände. |
 | `bindung bote bote-hermes.container fremder Ordner `${DATA_DIR}/auftragsbrett`` | das Auftragsbrett (ADR 0038): ein Ordner, den Bote und Werkstatt gemeinsam beschreiben (Hermes' Kanban-Datenbank), ohne Port und ohne Schlüssel; keine Familiendaten darin (DATA.md Zeile 37, oben unter daten) |
