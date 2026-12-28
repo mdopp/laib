@@ -5,9 +5,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/mdopp/laib/internal/cli"
+	"github.com/mdopp/laib/internal/proposal"
 )
 
 // The Inbox page with one card of each common kind, as a golden file: the
@@ -15,6 +18,9 @@ import (
 // „berücksichtigst du die Inbox von Laib bei der Kontrolle der Designs?“).
 // UPDATE_GOLDEN=1 rewrites it.
 func TestTheInboxHasAPicture(t *testing.T) {
+	old := time.Local
+	time.Local = time.UTC // the page says when, in the box's time
+	defer func() { time.Local = old }()
 	env := fixture856(t)
 	dir := cli.InboxDir(env)
 	if err := os.RemoveAll(dir); err != nil {
@@ -44,5 +50,23 @@ func TestTheInboxHasAPicture(t *testing.T) {
 	}
 	if want, err := os.ReadFile(golden); err != nil || string(want) != got {
 		t.Errorf("the Inbox differs from %s (UPDATE_GOLDEN=1 rewrites it)", golden)
+	}
+}
+
+// Rule 28 (gestaltung ADR 0002; owner 2026-12-28): a card says first what
+// it brings, in the proposer's words, and never without what Laib computed;
+// what goes public keeps Laib's own headline. Ablauf L-224
+func TestACardSaysTheBenefitFirstAndLaibsFactsAlways(t *testing.T) {
+	for _, tc := range []struct{ name, risk, reason, titel, text, fakten string }{
+		{"two sentences", "mittel", "Podcasts findest du, z. B. über den Namen. Ohne Freigabe bleibt es so.", "Podcasts findest du, z. B. über den Namen", "Ohne Freigabe bleibt es so.", "Von Claude · Homes bekommt ein Update · Homes startet neu"},
+		{"one long sentence", "mittel", strings.Repeat("lang ", 30), "Homes bekommt ein Update", strings.Repeat("lang ", 30), "Von Claude · Homes startet neu"},
+		{"hoch", "hoch", "Nur eine Kleinigkeit.", "Homes bekommt ein Update: a → b", "", "Von Claude · Homes startet neu"},
+		{"technical", "mittel", "laib restart homes", "Homes bekommt ein Update: a → b", "", "Von Claude · Homes startet neu"},
+	} {
+		p := &proposal.Proposal{Reason: tc.reason, Files: []string{"services/homes/values.yml"}}
+		c := proposal.Decision{Summary: "Homes bekommt ein Update: a → b", Why: "Claude schlägt vor: „x“", Risk: tc.risk, Impact: []string{"Homes startet neu."}}
+		if titel, text, fakten := worte(p, c); titel != tc.titel || text != tc.text || fakten != tc.fakten {
+			t.Errorf("%s: %q, %q, %q", tc.name, titel, text, fakten)
+		}
 	}
 }

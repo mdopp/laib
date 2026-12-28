@@ -28,19 +28,19 @@ const (
 
 // ADR 0037 §7 (owner, 2026-11-28: „viel Text, Reihenfolge unklar, viel
 // Scrollen, obwohl man meist eh nur freigibt. Das ist gefährlich“): a card
-// is its headline, one line of what it does, its weight and whether it
-// comes back, the buttons; the rest under Details. Ablauf L-77
+// is its headline, what Laib computed in one quiet line, whether it comes
+// back, the buttons; the rest, its weight too, under „Mehr“. Ablauf L-77
 func TestACardIsCompactTheRestUnderDetails(t *testing.T) {
 	env, _ := testBox(t)
 	writeOpen(t, env, 1, gering)
 	c := cardOf(inboxMux(env)("GET", "/inbox", nil), 1)
-	details := strings.Index(c, "<details><summary>Details</summary>")
-	for _, want := range []string{"<h2>#1 · ", `<span class="risk gering">niedrig</span> · rückgängig: ja`, "/inbox/1/approve", "Ablehnen"} {
+	details := strings.Index(c, "<details class=mehr><summary>Mehr</summary>")
+	for _, want := range []string{" · #1</p>", "lässt sich zurücknehmen", "/inbox/1/approve", "Ablehnen"} {
 		if i := strings.Index(c, want); i < 0 || details >= 0 && i > details {
 			t.Errorf("above the details the card lacks %q:\n%s", want, c)
 		}
 	}
-	for _, want := range []string{"Was sich ändert", "Wer will das und warum", "Technische Details"} {
+	for _, want := range []string{`<span class="risk gering">niedrig</span> · rückgängig: ja`, "Was sich ändert", "Wer will das und warum", "Technische Details"} {
 		if i := strings.Index(c, want); i < details {
 			t.Errorf("%q is not under Details:\n%s", want, c)
 		}
@@ -53,11 +53,11 @@ func TestAHighCardsApproveIsInItsDetailsAndSaysWhatItDoes(t *testing.T) {
 	env, _ := testBox(t)
 	writeOpen(t, env, 2, hoch)
 	c := cardOf(inboxMux(env)("GET", "/inbox", nil), 2)
-	details, approve := strings.Index(c, "<details><summary>Details</summary>"), strings.Index(c, "/inbox/2/approve")
+	details, approve := strings.Index(c, "<details class=mehr><summary>Mehr</summary>"), strings.Index(c, "/inbox/2/approve")
 	if details < 0 || approve < details || !strings.Contains(c[approve:], ">Neuen Dienst freigeben</button>") || !strings.Contains(c, `<span class="risk hoch">hoch</span>`) {
 		t.Fatalf("the approve button of a hoch card is not inside its details with its words:\n%s", c)
 	}
-	if !strings.Contains(c[:details], "Freigeben unter Details") || !strings.Contains(c[:details], "Ablehnen") {
+	if !strings.Contains(c[:details], "Freigeben unter „Mehr“") || !strings.Contains(c[:details], "Ablehnen") {
 		t.Fatalf("the button row does not say where Freigeben is:\n%s", c)
 	}
 	writeOpen(t, env, 3, gering) // „Alle freigeben“ leaves it for its own button
