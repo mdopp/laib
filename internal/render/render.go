@@ -795,7 +795,7 @@ func caddyfile(st *state.State, secrets map[string]string) string {
 				b.WriteString(proxyTo(st, indent, svc, r, secrets))
 			}
 			if r.Exposure == "internal" {
-				b.WriteString("\t}\n\timport lanonly\n")
+				b.WriteString("\t}\n" + away(r))
 			}
 			b.WriteString("}\n\n")
 			if len(r.RedirectFrom) > 0 {
@@ -878,6 +878,15 @@ func publicPaths(r state.Route) string {
 		ms = append(ms, strings.TrimSuffix(p, "/")+"/*")
 	}
 	return fmt.Sprintf("\t@public path %s\n\thandle @public {\n%s\t}\n", strings.Join(ms, " "), upstream("\t\t", r.Port))
+}
+
+// away is what an internal route answers outside the home: nobody, or a device whose certificate `ask` knows; asked before each request, a header of the client's own is replaced.
+func away(r state.Route) string {
+	addr, uri, on := strings.Cut(r.Certified.Ask, "/")
+	if !on {
+		return "\timport lanonly\n"
+	}
+	return fmt.Sprintf("\ttls {\n\t\tclient_auth {\n\t\t\tmode request\n\t\t}\n\t}\n\thandle {\n\t\tforward_auth %s {\n\t\t\turi /%s\n\t\t\theader_up X-Homes-Zertifikat {http.request.tls.client.fingerprint}\n\t\t}\n\t\t%s\n%s\t}\n", addr, uri, strings.ReplaceAll(strings.TrimRight(r.Caddy, "\n"), "\n", "\n\t\t"), upstream("\t\t", r.Port))
 }
 
 // bypassPaths: the bypass prefixes straight to the service; one file (no trailing /, homes ADR

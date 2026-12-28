@@ -132,7 +132,7 @@ func (t *tree) network(b *md) {
 			if r.Host == "@" {
 				host = "&lt;domain&gt;"
 			}
-			rows = append(rows, []string{host, "`" + x.name + "`", fmt.Sprint(t.layer(x.name)), reach(r.Exposure, r.PublicPaths), login(x, r.Auth, r.Outside, r.LoginProbe), extras(r.Group, r.Bypass)})
+			rows = append(rows, []string{host, "`" + x.name + "`", fmt.Sprint(t.layer(x.name)), reach(r.Exposure, r.PublicPaths) + map[bool]string{true: "; mit Zertifikat von außen, wenn `" + r.Certified.When + "` an ist"}[r.Certified.Ask != ""], login(x, r.Auth, r.Outside, r.LoginProbe), extras(r.Group, r.Bypass)})
 		}
 	}
 	b.table([]string{"Adresse", "Dienst", "Schicht", "Erreichbar", "Anmeldung", "Ausnahmen"}, rows)

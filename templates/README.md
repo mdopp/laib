@@ -72,7 +72,6 @@ home-assistant's post-deploy mints like Homes's and the Bote's (#349),
 | beets | — | music tagging over the file share's music folder, admins only |
 | home-assistant | — | Home Assistant, Z-Wave JS UI and the Matter server on the host network; the house and the voice brain (ADR 0015) |
 | immich | — | photos: server, GPU machine learning, Postgres with vectors, Redis in one pod; OIDC via Authelia |
-| immich-tuer | — | `immich.<domain>`, an option: Immich from anywhere for devices with a client certificate Homes made (homes ADR 0013). Caddy asks the device, Homes answers, Immich keeps its own login; a timer knocks without one |
 | immich-public-proxy | — | `fotos.<domain>`, the one public way to the photos: Immich Public Proxy serves only what Immich shares (no key, no login, no state); Caddy lets only its paths through; immich's `SHARE_URL` points Immich's share links here once it answers (owner 2026-11-07) |
 | file-share | — | Syncthing and Samba over the shared data folder on the host network; Samba has one account per LLDAP user in family or admins (read with the read-only `file-share` account), each password set by the person in Homes, the shared `SHARE_USER` as fallback for the common share (#296); each person's folders are theirs alone (`smb.conf`), deleted files wait 30 days in a bin |
 | stimme | — | Whisper, Piper, openWakeWord and the wake-word trainer as Wyoming units for Assist |

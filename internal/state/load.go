@@ -255,6 +255,12 @@ func (svc *Service) applyWhen() error {
 // (laib#1131), publicPaths on an internal one (laib#1133).
 func outsideMakesSense(svc *Service) (errs []error) {
 	for i, r := range svc.Contract.Routes {
+		if _, ok := svc.Values[r.Certified.When]; r.Certified != (Route{}).Certified && (!ok || r.Exposure != "internal" || r.Auth != "none" || !strings.HasPrefix(r.Certified.Ask, "127.0.0.1:") || !strings.Contains(r.Certified.Ask, "/")) {
+			errs = append(errs, fmt.Errorf("services/%s/laib.yml: routes[%d].certified wants when: a value of the service and ask: 127.0.0.1:<port>/<path>, on an internal route with auth none", svc.Name, i))
+		}
+		if !svc.Set(r.Certified.When) {
+			svc.Contract.Routes[i].Certified = Route{}.Certified
+		}
 		if r.Outside != "" && (r.Outside != "two_factor" || r.Auth != "one_factor" || r.Exposure != "public") {
 			errs = append(errs, fmt.Errorf("services/%s/laib.yml: routes[%d].outside is two_factor, on a public route with auth one_factor", svc.Name, i))
 		}

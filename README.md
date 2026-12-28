@@ -107,7 +107,6 @@ flowchart TB
     t_file_share["Netzlaufwerk<br/>Gemeinsame Ordner im Heimnetz"]:::s1
     t_home_assistant["Home Assistant<br/>Licht, Geräte, Sprachsteuerung"]:::s1
     t_immich_public_proxy["Geteilte Fotos<br/>Geteilte Alben für Gäste"]:::s1
-    t_immich_tuer["Fotos von überall<br/>Immich von unterwegs, nur mit Zertifikat"]:::s1
     t_immich["Immich<br/>Fotos und Videos"]:::s1
     t_llama["Sprachmodell<br/>Die KI der Box"]:::s1
     t_media["Jellyfin<br/>Filme, Serien, Musik"]:::s1
@@ -160,8 +159,6 @@ flowchart TB
   t_homes -.-> t_immich
   t_homes -.-> t_archiv
   t_immich_public_proxy --> t_immich
-  t_immich_tuer --> t_immich
-  t_immich_tuer --> t_homes
   t_immich --> t_auth
   t_immich --> t_file_share
   t_kalender --> t_radicale
@@ -419,7 +416,7 @@ on the box now: `laib status`, and `docs/ZIELBILD.md`):
 | Operator (admin agent), lease, Frage | `operator/`, `lease/`, `frage/` | e2e with a scripted model; against the box's model: the Operator runs and its last morning report is green <!-- box: laib status ~ "operator": "läuft" ~ "morgenbericht": \{[^}]*"outcome": "green" --> *(box 2026-11-12: yes)* |
 | Bote (Hermes on Signal, Matrix and/or Telegram) with the `ha` and `automat` tools; approvals only in the Inbox (#778) | `templates/bote`, `automat/` | config rendered and checked against Hermes' source; automat unit-tested against a fake HA |
 | Homes (the surface): Box page, pairing, companion API for the widgets | `mdopp/homes`, `templates/homes` | unit tests against a fake Laib; installed on the Kraftwerk by hand after migration day (#379) |
-| 30 templates for every unit the box runs today | `templates/` | lint + render; caddy, auth, adguard and radicale installed in the VM |
+| 29 templates for every unit the box runs today | `templates/` | lint + render; caddy, auth, adguard and radicale installed in the VM |
 
 The NUC trial (#23, #27) was the first real run; `docs/INSTALL.md` has the
 pre-flight. The Kraftwerk runs Laib since migration day (2026-10-19); what

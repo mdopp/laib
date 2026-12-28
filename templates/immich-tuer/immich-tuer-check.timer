@@ -1,9 +1,0 @@
-[Unit]
-Description=Fotos von überall: alle 15 Minuten ohne Zertifikat anklopfen
-
-[Timer]
-OnCalendar=*:7/15
-Persistent=true
-
-[Install]
-WantedBy=timers.target

@@ -14,6 +14,7 @@ routes:
     port: 2283
     exposure: internal             # owner 2026-11-07: at home, or on the road through the Fritz!Box's WireGuard (ADR 0007)
     auth: none                     # the apps do their own login (OIDC via Authelia)
+    certified: {when: VON_UEBERALL, ask: 127.0.0.1:8650/napi/zertifikat}   # an option: from anywhere too, for a device whose certificate Homes made; Immich's own login follows (homes ADR 0013)
     loginProbe: /api/users/me      # refused without a session: laib-app check measures the app's own login there (#774)
     caddy: |
       request_body {

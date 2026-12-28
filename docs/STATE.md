@@ -805,6 +805,18 @@ matches the cleaned path, so a `..` out of a prefix does not get through
 uses `bypass` instead; adding public paths is a human's in the review, and
 `laib net` shows `nur LAN; aus dem Internet: <paths>`.
 
+### A home-only name from anywhere, with a certificate
+
+`certified: {when: <VALUE>, ask: 127.0.0.1:<port>/<path>}` on an `internal`
+route with `auth: none` (homes ADR 0013): once the service's value is set, a
+request from outside is answered too, if the device's client certificate is
+one `ask` says 2xx to. Caddy asks before every request, with the
+certificate's SHA-256 in `X-Homes-Zertifikat`; without one the request never
+reaches the service, and the app's own login still follows. At home nothing
+changes. Immich uses it (`VON_UEBERALL`). Switching it on is a human's in the
+review; `laib net` shows `nur LAN; aus dem Internet: nur mit Zertifikat`.
+`internal/render/certified_test.go` runs it in Caddy itself.
+
 ### A stronger login from outside
 
 `outside: two_factor` on a public route with `auth: one_factor` (laib#1131,
