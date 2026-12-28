@@ -55,6 +55,8 @@ Environment=HOMES_PAPERLESS_LAN_ONLY=${PAPERLESS_LAN_ONLY}
 Environment=HOMES_IMMICH_URL=${IMMICH_URL}
 Environment=HOMES_IMMICH_KEY=${IMMICH_KEY}
 Environment=HOMES_IMMICH_PUBLIC_URL=${IMMICH_PUBLIC_URL}
+# Immich from anywhere, for the devices an admin lets in (templates/immich-tuer, homes ADR 0013); empty: off
+Environment=HOMES_FOTOS_TUER=${FOTOS_TUER}
 # the Box page's Werkstatt card (haus#15)
 Environment=HOMES_WERKSTATT_REPOS=${WERKSTATT_REPOS}
 # the owner's switch (homes ADR 0001 §5, laib#1036): modules left off although their service runs,

@@ -127,6 +127,7 @@ Jede Route jeder Vorlage, aus `templates/*/laib.yml`. „Heimnetz“ heißt zu H
 | &lt;domain&gt; | `homes` | 2 | von außen | keine | — |
 | kontakt.&lt;domain&gt; | `homes` | 2 | von außen | keine | — |
 | fotos.&lt;domain&gt; | `immich-public-proxy` | 1 | von außen | eigene Anmeldung (geprüft an `/api/server/ping`) | — |
+| immich.&lt;domain&gt; | `immich-tuer` | 1 | von außen | eigene Anmeldung (geprüft an `/api/server/ping`) | — |
 | photos.&lt;domain&gt; | `immich` | 1 | Heimnetz | eigene Anmeldung (OIDC über Authelia) | — |
 | llama.&lt;domain&gt; | `llama` | 1 | Heimnetz | Authelia, ein Faktor | — |
 | media.&lt;domain&gt; | `media` | 1 | Heimnetz | eigene Anmeldung (geprüft an `/Users/Me`) | — |
@@ -407,6 +408,7 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
 
 | Fakt | Warum sich nichts ändert |
 |---|---|
+| `route immich-tuer immich` | Immich von überall, nur mit Zertifikat (Owner 2026-12-28, „Lass uns das als Option rein bringen“, homes ADR 0013): eine eigene Vorlage, die es ohne seine Freigabe nicht gibt. Caddy verlangt im TLS-Handschlag ein Client-Zertifikat und fragt vor jeder Anfrage Homes nach dessen Fingerabdruck; ohne Treffer 403, die Anfrage erreicht Immich nie. Danach gilt weiter Immichs eigene Anmeldung. Keine Zertifizierungsstelle, kein Schlüssel auf der Box außer der verschlossenen Datei eines neuen Geräts, höchstens einen Tag. Fällt Homes aus, ist die Tür zu. immich-tuer-check klopft alle 15 Minuten ohne Zertifikat an und meldet rot, wenn Immich antwortet (DATA.md, Fluss 57) |
 | `bindung homes homes.container fremder Ordner `${DATA_DIR}/file-share/data/radio`` | die Radiosender des Hauses (Owner 2026-12-25, „Aber ich möchte auch sender löschen / hinzugefügen können“): Homes liest und schreibt nur diesen einen Ordner der Freigabe, Listen aus Namen und öffentlichen Adressen, keine Daten einer Person; Adressen im Hausnetz nimmt Homes nicht an (homes internal/abruf). Music Assistant und Home Assistant lesen ihn nur (DATA.md Zeile 49) |
 | `hand arbeiter` | breiter um ein Lese-Verb (der Besitzer auf laib#1565, 2026-12-14, „3 ja“): skill liest die Liste der Skills des Operators; einschalten und anhalten bleiben einem Menschen, die Decke bleibt propose. Dazu darf diese Hand den Update-Lauf jetzt starten („4 ja“, cmd/laib/updates.go): unter denselben Sperren wie die Nacht, ein neues Image wartet weiter auf seine Karte |
 | `hand homes` | schmaler, nicht breiter (#1406, Owner 2026-12-06 „Ja wir können es entziehen.“): journal und auslastung fallen weg; Homes ruft keins von beiden mehr, seit Laibs eigene Seite die Auslastung und das Journal zeigt (#1404, homes#452). Das Token der Familienseiten liest damit nicht mehr die Notizen aller Hände. |

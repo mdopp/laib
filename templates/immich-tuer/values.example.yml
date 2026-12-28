@@ -1,0 +1,2 @@
+NAME: immich.${DOMAIN}                                 # the door's name; laib.yml's route says the same
+CHECK_IMAGE: docker.io/library/python:3.13-alpine    # immich-tuer-check.py, the standard library only
