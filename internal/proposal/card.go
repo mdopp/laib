@@ -295,8 +295,6 @@ func Card(p *Proposal, domain string, box ...string) Decision {
 		d.Summary = p.News[0]
 	case p.wish(): // a wish: what it asks the Werkstatt for, nothing on the box (#896)
 		d.Summary = "Wunsch an die Werkstatt: " + strings.TrimPrefix(p.Reason, "Wunsch: ")
-	case p.Does != "": // a repair: what it does (#746)
-		d.Summary = p.Does
 	case p.Boxless() && p.Evidence != "" && !Technical(p.Evidence): // a repair filed before #746: the finding it answers (#759)
 		d.Summary = "Reparieren: " + p.Evidence
 	case p.Boxless():
@@ -364,6 +362,7 @@ func Card(p *Proposal, domain string, box ...string) Decision {
 	default:
 		d.Summary = "Einstellungen der Box ändern sich"
 	}
+	d.Summary = cmp.Or(p.Does, d.Summary) // a repair: what it does (#746)
 
 	// --- what changes, and what it means
 	for _, name := range handOrder {
@@ -397,15 +396,17 @@ func Card(p *Proposal, domain string, box ...string) Decision {
 		i := slices.IndexFunc(plainWords, func(w [2]string) bool {
 			return slices.ContainsFunc(strings.Split(w[0], "|"), func(m string) bool { return strings.Contains(r, m) })
 		})
-		switch {
-		case i >= 0 || p.Does != "" || policyChange && strings.Contains(r, "(policy.yml)"):
-			technical = append(technical, r)
-			if i >= 0 && !slices.Contains(because, plainWords[i][1]) {
-				because = append(because, plainWords[i][1])
-			}
-		default:
+		if i < 0 && !(policyChange && strings.Contains(r, "(policy.yml)")) {
 			d.Impact = append(d.Impact, "Achtung: "+r)
+			continue
 		}
+		technical = append(technical, r)
+		if i >= 0 && !slices.Contains(because, plainWords[i][1]) {
+			because = append(because, plainWords[i][1])
+		}
+	}
+	if p.Does != "" { // a repair says itself what it does (#746): the review's words are details
+		d.Impact, technical = nil, append(technical, d.Impact...)
 	}
 	if len(because) > 0 {
 		last, svc := len(because)-1, cmp.Or(who, "der Dienst")
@@ -437,9 +438,7 @@ func Card(p *Proposal, domain string, box ...string) Decision {
 
 	// --- who and why; a repair's reason carries the finding and the command (#853, #855)
 	reason, _, _ := strings.Cut(p.Reason, " — laib ")
-	if p.Does != "" {
-		reason = p.Does
-	}
+	reason = cmp.Or(p.Does, reason)
 	if Technical(reason) || reason != p.Reason {
 		technical = append(technical, "Grund: "+p.Reason)
 	}
