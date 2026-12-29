@@ -317,6 +317,7 @@ class FakeHA(BaseHTTPRequestHandler):
                 return self.reply(400, {"message": "extra keys not allowed"})
             e = {"entry_id": "e-met", "domain": "met", "title": "Met.no", "data": b}
             HA["entries"].append(e)
+            HA["states"]["weather.met_no"] = {"state": "cloudy"}
             return self.reply(200, {"type": "create_entry", "flow_id": "met1", "result": {k: e[k] for k in ("entry_id", "domain", "title")}})
         if b.get("handler") == "ecovacs" or self.path.startswith("/api/config/config_entries/flow/eco"):
             return self.ecovacs_flow(b)

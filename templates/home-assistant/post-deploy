@@ -1419,8 +1419,7 @@ def wetter():
     if E.get("WETTER", "").strip().lower() not in ("on", "an", "met.no"):
         return
     tok = admin_session()
-    if any(str(s.get("entity_id")).startswith("weather.") for s in call("GET", "/api/states", token=tok)[1] or []) \
-            or any(e.get("domain") == "met" for e in call("GET", "/api/config/config_entries/entry", token=tok)[1] or []):
+    if any(str(s.get("entity_id")).startswith("weather.") for s in call("GET", "/api/states", token=tok)[1] or []):
         print("home-assistant: the weather is there")
         return
     home = call("GET", "/api/config", token=tok)[1] or {}
