@@ -8,11 +8,11 @@ import (
 )
 
 // owner 2026-11-07: Kontakt prüfen lassen's page is Homes' only one without
-// a login. It has a host of its own on a port of its own (Homes serves
-// nothing else there); homes.<domain> stays wholly behind Authelia, with
+// a login. It is on the domain itself (owner 2026-12-29) and a port of its own
+// (Homes serves only public pages there); www.<domain> stays wholly behind Authelia, with
 // /napi/ its only bypass as before. Caddy limits the rate and the body on
-// the new host and sends no proxy secret there.
-func TestHomesKontaktIsItsOwnHostWithoutLoginAndHomesStaysBehindAuthelia(t *testing.T) {
+// that host and sends no proxy secret there.
+func TestHomesPublicDoorIsTheDomainWithoutLoginAndHomesStaysBehindAuthelia(t *testing.T) {
 	st := shippedBox(t)
 	out, err := Render(st, map[string]string{"HOMES_PROXY_SECRET": "psec"})
 	if err != nil {
@@ -27,13 +27,13 @@ func TestHomesKontaktIsItsOwnHostWithoutLoginAndHomesStaysBehindAuthelia(t *test
 		}
 		return caddy[i : i+strings.Index(caddy[i:], "\n}\n")]
 	}
-	k := site("kontakt.x.home")
+	k := site("x.home")
 	// the body: 32 KB, 6 MB only for the multipart POST that carries the contact's photo (owner 2026-11-08, homes#304)
-	for _, want := range []string{"request_header -Remote-*", "reverse_proxy 127.0.0.1:8652", "rate_limit {", "zone kontakt {", "key {remote_host}", "events 30", "window 10m",
-		"@foto {\n\t\tmethod POST\n\t\theader Content-Type multipart/form-data*\n\t}\n\trequest_body @foto {\n\t\tmax_size 6MB\n\t}",
-		"@klein not {\n\t\tmethod POST\n\t\theader Content-Type multipart/form-data*\n\t}\n\trequest_body @klein {\n\t\tmax_size 32KB\n\t}"} {
+	for _, want := range []string{"request_header -Remote-*", "reverse_proxy 127.0.0.1:8652", "rate_limit {", "zone tuer {", "key {remote_host}", "events 60", "window 10m",
+		"@foto {\n\t\tmethod POST\n\t\theader Content-Type multipart/form-data*\n\t\tnot path /share /share/* /s/*\n\t}\n\trequest_body @foto {\n\t\tmax_size 6MB\n\t}",
+		"@klein not {\n\t\tmethod POST\n\t\theader Content-Type multipart/form-data*\n\t\tnot path /share /share/* /s/*\n\t}\n\trequest_body @klein {\n\t\tmax_size 32KB\n\t}"} {
 		if !strings.Contains(k, want) {
-			t.Errorf("kontakt site lacks %q:\n%s", want, k)
+			t.Errorf("the domain lacks %q:\n%s", want, k)
 		}
 	}
 	if strings.Count(k, "request_body") != 2 {
@@ -41,7 +41,7 @@ func TestHomesKontaktIsItsOwnHostWithoutLoginAndHomesStaysBehindAuthelia(t *test
 	}
 	for _, not := range []string{"import authelia", "X-Homes-Proxy", "psec", "8650", "@lan"} {
 		if strings.Contains(k, not) {
-			t.Errorf("kontakt site has %q:\n%s", not, k)
+			t.Errorf("the domain has %q:\n%s", not, k)
 		}
 	}
 	homes := st.Services["homes"].Contract.Routes[0].Host // wherever Homes lives (its host may move)
@@ -51,8 +51,8 @@ func TestHomesKontaktIsItsOwnHostWithoutLoginAndHomesStaysBehindAuthelia(t *test
 		t.Errorf("homes site changed:\n%s", h)
 	}
 	access := out["authelia/laib-access.yml"]
-	if !strings.Contains(access, "domain: kontakt.x.home\n      policy: bypass") {
-		t.Errorf("Authelia has no bypass for kontakt.x.home:\n%s", access)
+	if !strings.Contains(access, "domain: x.home\n      policy: bypass") {
+		t.Errorf("Authelia has no bypass for x.home:\n%s", access)
 	}
 	if n := strings.Count(access, "domain: "+homes+".x.home\n      policy: bypass\n"); n != 3 || !regexp.MustCompile(`resources: \["\^/gast/\.\*\$"\]\s+networks: \[`).MatchString(access) {
 		t.Errorf("Homes' host has %d paths without login, want 3 (/napi/ and assetlinks.json, homes ADR 0004 §5; /gast/ at home only, homes ADR 0007):\n%s", n, access)

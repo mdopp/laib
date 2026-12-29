@@ -647,20 +647,17 @@ jobs:
                 # and a protected route is sent to the portal, not served
                 code=$(curl -s --cacert "$root" --capath "$none" --resolve laib.vm.test:443:127.0.0.1 -o /dev/null -w "%{http_code}" https://laib.vm.test/ || true)
                 echo "https://laib.vm.test/ behind Authelia -> HTTP $code"; [ "$code" = 302 ] || [ "$code" = 401 ]
-                # owner 2026-10-26: ldap. (the LLDAP admin UI, a route of the sso service) asks Authelia too, from the LAN; LLDAP itself would answer 200
-                code=$(curl -s --cacert "$root" --capath "$none" --resolve ldap.vm.test:443:127.0.0.1 -o /dev/null -w "%{http_code} %{redirect_url}" https://ldap.vm.test/ || true)
-                echo "https://ldap.vm.test/ logged out, from the LAN -> HTTP $code"; case "$code" in "302 https://auth.vm.test/"*|401*) ;; *) echo "ldap. is not behind Authelia, LLDAP answers itself"; exit 1;; esac
                 # #249: the running Authelia judges the config it loaded: the family is kept off the admin hosts, an admin needs two factors there; the Inbox (laib.) asks two since #441: destructive approvals need the second factor
                 pol() { podman exec systemd-auth-authelia authelia access-control check-policy --url "https://$1.vm.test/" ${2:+--username u --groups "$2"} | sed -n "s/^The policy .\([a-z_]*\). .*/\1/p"; }
-                for c in "ldap family deny" "dns family deny" "laib family deny" "ldap lldap_strict_readonly deny" "ldap admins two_factor" "dns admins two_factor" "laib admins two_factor" "caldav - bypass"; do
+                for c in "dns family deny" "laib family deny" "dns lldap_strict_readonly deny" "dns admins two_factor" "laib admins two_factor" "caldav - bypass"; do
                   set -- $c; g=$2; [ "$g" = - ] && g=; got=$(pol "$1" "$g"); echo "authelia: $1 as ${g:-anonymous} -> $got"
                   [ "$got" = "$3" ] || { echo "Authelia applies ${got:-nothing} to $1 for ${g:-anonymous}, want $3 (#249)"; exit 1; }
                 done
-                # #231: who is signed in comes from Caddy alone. sync (one factor) and laib (two) send a forged Remote-User to
+                # #231: who is signed in comes from Caddy alone. dns and laib (two factors) send a forged Remote-User to
                 # the portal; on loopback the page of Laib takes the name only beside the secret Caddy sends, never by itself
-                for img in docker.io/syncthing/syncthing:latest docker.io/servercontainers/samba:latest docker.io/library/python:3.13-alpine; do podman pull -q "$img" >/dev/null; done
+                for img in docker.io/servercontainers/samba:latest docker.io/library/python:3.13-alpine; do podman pull -q "$img" >/dev/null; done
                 $L add file-share
-                for h in sync laib; do for m in GET POST; do
+                for h in dns laib; do for m in GET POST; do
                   code=$(curl -s --cacert "$root" --capath "$none" --resolve $h.vm.test:443:127.0.0.1 -H "Remote-User: core" -H "Remote-Groups: admins" -X $m -o /dev/null -w "%{http_code}" https://$h.vm.test/ || true)
                   echo "$m https://$h.vm.test/ with a forged Remote-User, no session -> HTTP $code"; case "$code" in 302|303|401) ;; *) exit 1;; esac
                 done; done
@@ -680,9 +677,9 @@ jobs:
                 # #609: an add while converge holds the lock is approved at once and applied by the next run
                 for i in $(seq 1 60); do systemctl --user cat beets.service >/dev/null 2>&1 && break; sleep 5; done
                 systemctl --user cat beets.service >/dev/null || { echo "beets was approved but never applied"; $L journal --since 10m | tail -20; exit 1; }
-                systemctl --user restart file-share-samba.service file-share-syncthing.service beets.service
+                systemctl --user restart file-share-samba.service beets.service
                 sleep 20
-                for u in file-share-samba file-share-syncthing beets; do
+                for u in file-share-samba beets; do
                   n=$(systemctl --user show -p NRestarts --value "$u.service"); a=$(systemctl --user is-active "$u.service" || true); echo "$u after a restart with a root-owned file in the share: $a, restarts $n"
                   [ "$a" = active ] && [ "$n" = 0 ] || { journalctl --user -u "$u.service" --no-pager | tail -20; exit 1; }
                 done

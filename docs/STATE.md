@@ -848,9 +848,8 @@ gets none at all, and its app must not trust one (#231,
 `internal/render/auth231_test.go`).
 
 Every route with `auth` other than `none` sits behind Authelia, the sso
-service's own routes too: `ldap.` (LLDAP's admin UI, `two_factor`, admins)
-asks Authelia's two factors after the LAN check, then LLDAP's own login
-(owner, 2026-10-26). The one exception is the route that is Authelia's
+service's own routes too, should it have a second one (LLDAP's admin UI
+had `ldap.` until 2026-12-29, owner: fewer addresses; now over SSH). The one exception is the route that is Authelia's
 portal (the sso service's first route, `auth.`): it never forward-auths, as
 a portal behind itself is a loop. LLDAP's LDAP port 3890 is no route and
 not behind Caddy (`internal/render/ldap2fa_test.go`).
@@ -904,8 +903,8 @@ measures DNS and the certificate of the name and the path's login.
 
 A **guest name** is a route with `exposure: public` and `auth: none`, the
 sso service's portal aside (the family's logins need it at home):
-`kontakt.<domain>`, the domain itself (homes' teaser), `fotos.<domain>`
-(immich-public-proxy). A stranger opens it on their own phone, also on the
+the domain itself (homes' front page, the contact links, the shared albums
+of immich-public-proxy). A stranger opens it on their own phone, also on the
 household's Wi-Fi, from a link in a messenger or a web page; with the LAN
 address there, Chrome's Local Network Access refuses the navigation from a
 public context (`ERR_LOCAL_NETWORK_PERMISSION_MISSING`). So

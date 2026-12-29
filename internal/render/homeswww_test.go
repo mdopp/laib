@@ -37,7 +37,7 @@ func TestHomesLivesOnWWWAndTheOldNamesAreGone(t *testing.T) {
 		t.Fatalf("no site x.home:\n%s", caddy)
 	}
 	apex := caddy[j : j+strings.Index(caddy[j:], "\n}\n")]
-	for _, want := range []string{"reverse_proxy 127.0.0.1:8652", "zone teaser", "max_size 32KB", "not path /zugang", "respond @fremd 405"} {
+	for _, want := range []string{"reverse_proxy 127.0.0.1:8652", "zone tuer", "max_size 32KB", "not path /zugang /t/*", "respond @fremd 405"} {
 		if !strings.Contains(apex, want) {
 			t.Errorf("x.home lacks %q:\n%s", want, apex)
 		}

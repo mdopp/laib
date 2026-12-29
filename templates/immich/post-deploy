@@ -128,7 +128,7 @@ else:
     print("immich: family login (OIDC via Authelia) set from Laib's secret")
 
 # The share links (owner 2026-11-07): Immich writes them with its External domain (server.externalDomain),
-# which SHARE_URL sets, e.g. https://fotos.<domain> (immich-public-proxy). Empty: Laib leaves it as the admin
+# which SHARE_URL sets, e.g. https://<domain> (immich-public-proxy). Empty: Laib leaves it as the admin
 # set it. Set only once the proxy answers there, so no link ever points at a proxy that is not up yet; once
 # set, a proxy that is down later does not make this hook red. Immich reads the setting per request: no restart.
 SHARE = E.get("SHARE_URL", "").strip().rstrip("/")

@@ -24,7 +24,7 @@ var unheld = map[string][]string{
 	"a person or an agent works in it": {"werkstatt", "werkstatt-claudelane"},
 	"the demo":                         {"whoami"},
 	"the box's own network, a device or the GPU": {
-		"adguard", "druck", "esphome", "file-share-samba", "file-share-samba-members", "file-share-syncthing", "home-assistant", "home-assistant-matter",
+		"adguard", "druck", "esphome", "file-share-samba", "file-share-samba-members", "home-assistant", "home-assistant-matter",
 		"home-assistant-zwave", "llama", "llama-embed", "music-assistant", "scan", "stimme-piper", "stimme-wakes", "stimme-openwakeword", "stimme-whisper"},
 }
 

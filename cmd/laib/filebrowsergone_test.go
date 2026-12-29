@@ -43,12 +43,11 @@ func TestTheUpdateTakesFileBrowserOffTheBox(t *testing.T) {
 			}
 			os.WriteFile(filepath.Join(tpl, name), []byte(now), 0o644)
 		}
-		edit("laib.yml", func(s string) string { return regexp.MustCompile(`(?m)^\s+http: .*\n`).ReplaceAllString(s, "") }) // nothing listens here
 		if !old {
 			return
 		}
 		edit("laib.yml", func(s string) string {
-			s = strings.Replace(s, "\nsecrets:\n", "\n  - host: files\n    port: 8088\n    exposure: internal\n    auth: one_factor\n    userHeader: FILEBROWSER_USER_HEADER\nsecrets:\n  - name: FILEBROWSER_USER_HEADER\n", 1)
+			s = strings.Replace(s, "\nroutes: []\nsecrets:\n", "\nroutes:\n  - host: files\n    port: 8088\n    exposure: internal\n    auth: one_factor\n    userHeader: FILEBROWSER_USER_HEADER\nsecrets:\n  - name: FILEBROWSER_USER_HEADER\n", 1)
 			s = strings.Replace(s, "\ndata:\n", "\ndata:\n  - path: ${DATA_DIR}/file-share/filebrowser\n", 1)
 			return strings.Replace(s, "\nports:\n", "\nports:\n  - {port: 8088, lan: false}\n", 1)
 		})
@@ -109,10 +108,10 @@ func TestTheUpdateTakesFileBrowserOffTheBox(t *testing.T) {
 		t.Fatalf("approve: %d\n%s", rc, said.String())
 	}
 
-	if s := caddy(); site.MatchString(s) || strings.Contains(s, "8088") || !strings.Contains(s, "sync.example.home {") {
-		t.Errorf("files is still a route, or sync is none:\n%s", s)
+	if s := caddy(); site.MatchString(s) || strings.Contains(s, "8088") {
+		t.Errorf("files is still a route:\n%s", s)
 	}
-	if b, _ := os.ReadFile(filepath.Join(paths.Render, "authelia", "laib-access.yml")); strings.Contains(string(b), "files.") || !strings.Contains(string(b), "sync.") {
+	if b, _ := os.ReadFile(filepath.Join(paths.Render, "authelia", "laib-access.yml")); strings.Contains(string(b), "files.") {
 		t.Errorf("Authelia's rules: %s", b)
 	}
 	if unit("file-share-filebrowser.container") != "" {

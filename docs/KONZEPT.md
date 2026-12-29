@@ -128,7 +128,7 @@ claude) may approve a proposal that is not human-class and not its own
 | Contacts | Radicale (CardDAV) | you, imports | the Bote, Homes | phone contacts, Homes |
 | Reminders | calendar entries with alarms in Radicale | the Bote | HA rings, Homes push, phone | the same |
 | Timers, alarms | Home Assistant | voice | HA | the speaker |
-| Notes | Markdown files in the file share (Syncthing) | you with any app, the Bote | Homes search (memory library), the Bote | Homes Notizen, any phone app |
+| Notes | Markdown files in the file share | you with any app, the Bote | Homes search (memory library), the Bote | Homes Notizen, any phone app |
 | Documents | Paperless | scanner, import | Homes, the Bote | Paperless, Homes |
 | What the Bote knows about you | only the conversation it is in: Hermes' memory and session search are off since 2026-12-07 (`templates/bote/README.md`, "Memory") | — | — | — |
 

@@ -7,10 +7,12 @@ is carried. Port 8650 is published beyond loopback for the Bote's pod
 (below); the LAN reaches it only through Caddy.
 
 Kontakt prüfen lassen (owner 2026-11-07, mdopp/homes `kontaktantwort`) is
-the one page of Homes without a login, and it has a host and a port of its
-own: the route `kontakt.<domain>` (`auth: none`, public) proxies to port
-8652, where Homes (`HOMES_KONTAKT_LISTEN`) registers nothing but that page,
-`/<token>`. Homes' own host (`www.<domain>`) keeps two bypasses and nothing
+a page of Homes without a login. It is on the domain itself beside the front
+page (owner 2026-12-29, one address less) and on a port of its own: the route
+`@` (`auth: none`, public) proxies to port 8652, where Homes
+(`HOMES_KONTAKT_LISTEN`) registers nothing but its public pages, a link at
+`/<token>`. The same route hands `/share` and `/s`, Immich's shared albums,
+to immich-public-proxy (port 2284). Homes' own host (`www.<domain>`) keeps two bypasses and nothing
 else: `/napi/` (the app's API, device tokens) and the one file
 `/.well-known/assetlinks.json` (homes ADR 0004 §5). Android fetches that
 file anonymously to verify the Homes app's link, so a tag's address

@@ -196,7 +196,7 @@ class PostDeploy(unittest.TestCase):
         self.assertEqual(IMMICH["puts"], 0)
 
 
-    # owner 2026-11-07: Immich's share links point at fotos.<domain>, set by Laib, never before the proxy answers
+    # owner 2026-11-07: Immich's share links point at the domain itself (until 2026-12-29 fotos.<domain>), set by Laib, never before the proxy answers
     def test_the_share_links_move_to_the_proxy_once_it_answers_and_stay_there(self):
         share = f"http://127.0.0.1:{self.srv.server_port}"
         p = self.run_hook(ADMIN_EMAIL="admin@vm.test", SHARE_URL=share + "/")
