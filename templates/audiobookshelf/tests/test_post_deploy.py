@@ -1,35 +1,16 @@
-"""#255: Audiobookshelf's OIDC settings, set from Laib's secret on every
-apply, against a fake ABS that keeps ABS's two habits.
-
-ServiceBay retired ABS because its OIDC secret lives in ABS's own database
-and drifted from Authelia's (#1725 there). The root cause has a second half:
-ABS builds its OIDC client once and keeps it in memory
-(server/auth/OidcAuthStrategy.js getClient), so a secret PATCHed while
-openid stays on is stored but not used until the method is switched off and
-on (MiscController.updateAuthSettings calls unuse/init only on a change of
-authActiveAuthMethods). The fake does the same."""
+"""Audiobookshelf's library, accounts and keys, set on every apply, against a fake ABS; no family login (owner 2026-12-29)."""
 import json, os, re, subprocess, sys, threading, unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parent.parent / "post-deploy"
-OIDC, ROOT, LDAP_PW = "laib-abs-oidc-7Hq", "-root-pw-Zt", "-abs-ldap-reader-pw-Qx"
+ROOT = "-root-pw-Zt"
 ABS = {}
-LLDAP = {}   # the auth template's LLDAP, as far as the read-only account audiobookshelf sees it
 
 
 def fresh(**over):
-    LLDAP.clear()
-    LLDAP.update(groups={"admins": [], "family": []}, logins=0)
     ABS.clear()
-    ABS.update(init=False, libraries=[], patches=0, user_patches=[], client=None, server={"storeMetadataWithItem": False}, users=[], keys=[], n=0, settings={
-        "authActiveAuthMethods": ["local"], "authOpenIDIssuerURL": None, "authOpenIDAuthorizationURL": None,
-        "authOpenIDTokenURL": None, "authOpenIDUserInfoURL": None, "authOpenIDJwksURL": None, "authOpenIDLogoutURL": None,
-        "authOpenIDClientID": None, "authOpenIDClientSecret": None, "authOpenIDTokenSigningAlgorithm": "RS256",
-        "authOpenIDButtonText": "Login with OpenId", "authOpenIDAutoLaunch": False, "authOpenIDAutoRegister": False,
-        "authOpenIDMatchExistingBy": None, "authOpenIDMobileRedirectURIs": ["audiobookshelf://oauth"],
-        "authOpenIDGroupClaim": "", "authOpenIDAdvancedPermsClaim": "", "authOpenIDSubfolderForRedirectURLs": None,
-        "authLoginCustomMessage": None})
+    ABS.update(init=False, libraries=[], patches=0, server={"storeMetadataWithItem": False}, users=[], keys=[], n=0, settings={"authActiveAuthMethods": ["local"]})
     ABS["settings"].update(over)
 
 
@@ -116,7 +97,6 @@ class FakeABS(BaseHTTPRequestHandler):
         b = self.body()
         if self.authed() and (m := re.fullmatch(r"/api/users/([^/]+)", self.path)):
             u = next(u for u in ABS["users"] if u["id"] == m.group(1))
-            ABS["user_patches"].append((u["username"], b))
             if "username" in b and any(x["username"] == b["username"] for x in ABS["users"] if x is not u):
                 return self.reply(500, {"error": "Username already taken"})   # UserController.update
             u.update({k: v for k, v in b.items() if k in ("type", "isActive", "permissions", "username")})
@@ -127,42 +107,8 @@ class FakeABS(BaseHTTPRequestHandler):
         if self.path != "/api/auth-settings" or not self.authed():
             return self.reply(404)
         ABS["patches"] += 1
-        s, before = ABS["settings"], list(ABS["settings"]["authActiveAuthMethods"])
-        for k in s:
-            if k in b:
-                s[k] = b[k]
-        on = "openid" in s["authActiveAuthMethods"]
-        if on and "openid" not in before:
-            ABS["client"] = s["authOpenIDClientSecret"]      # init(): a client from the settings
-        elif not on:
-            ABS["client"] = None                              # unuse(): the cached client is dropped
+        ABS["settings"].update(b)
         self.reply(200, {"updated": True})
-
-
-class FakeLLDAP(BaseHTTPRequestHandler):
-    """LLDAP's simple login and the one GraphQL query a reader in lldap_strict_readonly may ask."""
-    def log_message(self, *a):
-        pass
-
-    def reply(self, code, body):
-        data = json.dumps(body).encode()
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
-
-    def do_POST(self):
-        b = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
-        if self.path == "/auth/simple/login":
-            if (b.get("username"), b.get("password")) != ("audiobookshelf", LDAP_PW):
-                return self.reply(401, {"error": "invalid credentials"})
-            LLDAP["logins"] += 1
-            return self.reply(200, {"token": "lldap-jwt-1"})
-        if self.path == "/api/graphql" and self.headers.get("Authorization") == "Bearer lldap-jwt-1":
-            return self.reply(200, {"data": {"groups": [{"displayName": g, "users": [{"id": u} for u in us]}
-                                                        for g, us in LLDAP["groups"].items()]}})
-        self.reply(401, {"error": "unauthorized"})
 
 
 class PostDeploy(unittest.TestCase):
@@ -170,39 +116,23 @@ class PostDeploy(unittest.TestCase):
         self.srv = HTTPServer(("127.0.0.1", 0), FakeABS)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.addCleanup(self.srv.shutdown)
-        self.ldap = HTTPServer(("127.0.0.1", 0), FakeLLDAP)
-        threading.Thread(target=self.ldap.serve_forever, daemon=True).start()
-        self.addCleanup(self.ldap.shutdown)
 
-    def run_hook(self, ma_key="", homes_key="", ldap_pw=LDAP_PW):
+    def run_hook(self, ma_key="", homes_key=""):
         env = dict(os.environ, ABS_URL=f"http://127.0.0.1:{self.srv.server_port}", LAIB_DOMAIN="vm.test",
-                   OIDC_SECRET=OIDC, LAIB_SECRET_ABS_ROOT_PASSWORD=ROOT, LAIB_SECRET_ABS_MA_TOKEN=ma_key,
-                   LAIB_SECRET_HOMES_ABS_TOKEN=homes_key, LAIB_SECRET_AUDIOBOOKSHELF_LDAP_PASSWORD=ldap_pw,
-                   LLDAP_URL=f"http://127.0.0.1:{self.ldap.server_port}")
+                   LAIB_SECRET_ABS_ROOT_PASSWORD=ROOT, LAIB_SECRET_ABS_MA_TOKEN=ma_key,
+                   LAIB_SECRET_HOMES_ABS_TOKEN=homes_key)
         p = subprocess.run([sys.executable, str(HOOK)], env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.handed = dict(l[len("laib-secret: "):].split("=", 1) for l in p.stdout.splitlines() if l.startswith("laib-secret: "))
         rest = "\n".join(l for l in (p.stdout + p.stderr).splitlines() if not l.startswith("laib-secret: "))
-        for v in (OIDC, ROOT, LDAP_PW, *self.handed.values()):
+        for v in (ROOT, *self.handed.values()):
             self.assertNotIn(v, rest, "a secret is in the hook's output, which goes to the journal")
         return p
 
-    def test_a_fresh_abs_gets_the_family_login(self):
+    def test_a_fresh_abs_gets_the_library_and_no_family_login(self):
         fresh()
         self.run_hook()
-        s = ABS["settings"]
-        self.assertEqual(sorted(s["authActiveAuthMethods"]), ["local", "openid"], "ABS's own login must stay as the fallback")
-        self.assertEqual((s["authOpenIDIssuerURL"], s["authOpenIDClientID"], s["authOpenIDClientSecret"]),
-                         ("https://auth.vm.test", "audiobookshelf", OIDC))
-        self.assertEqual(s["authOpenIDAuthorizationURL"], "https://auth.vm.test/api/oidc/authorization")
-        self.assertEqual(s["authOpenIDTokenURL"], "https://auth.vm.test/api/oidc/token")
-        self.assertEqual(s["authOpenIDUserInfoURL"], "https://auth.vm.test/api/oidc/userinfo")
-        self.assertEqual(s["authOpenIDJwksURL"], "https://auth.vm.test/jwks.json")
-        self.assertTrue(s["authOpenIDAutoRegister"])
-        self.assertFalse(s["authOpenIDAutoLaunch"])
-        self.assertEqual(s["authOpenIDSubfolderForRedirectURLs"], "", "unset, ABS builds its callback as /undefined/auth/openid/callback")
-        self.assertEqual(s["authOpenIDGroupClaim"], "", "a group claim makes ABS refuse every user not in admin/user/guest")
-        self.assertEqual(ABS["client"], OIDC)
+        self.assertEqual((ABS["settings"]["authActiveAuthMethods"], ABS["patches"]), (["local"], 0))
         libs = {l["name"]: l for l in ABS["libraries"]}
         self.assertEqual(sorted(libs), ["Hörbücher & Hörspiele"])
         self.assertEqual((libs["Hörbücher & Hörspiele"]["mediaType"], libs["Hörbücher & Hörspiele"]["folders"][0]["fullPath"],
@@ -210,17 +140,15 @@ class PostDeploy(unittest.TestCase):
         # #646: metadata.json and the cover go next to the files, the audio files stay as they are
         self.assertTrue(ABS["server"]["storeMetadataWithItem"])
 
-    def test_a_drifted_secret_reaches_the_client_abs_uses_and_a_second_run_changes_nothing(self):
-        fresh()
+    def test_the_login_an_earlier_version_set_up_goes_once_and_the_accounts_stay(self):
+        # owner 2026-12-29: nobody uses ABS's page or app
+        fresh(authActiveAuthMethods=["local", "openid"])
+        ABS["init"] = True
+        ABS["users"] = [{"id": "usr-anna", "username": "anna", "type": "user", "permissions": {}}]
         self.run_hook()
-        ABS["settings"]["authOpenIDClientSecret"] = ABS["client"] = "an-older-one"   # a restore of an older ABS database
         self.run_hook()
-        self.assertEqual(ABS["settings"]["authOpenIDClientSecret"], OIDC)
-        self.assertEqual(ABS["client"], OIDC, "ABS stored the new secret but keeps logging in with the old one")
-        patches = ABS["patches"]
-        self.run_hook()
-        self.assertEqual(ABS["patches"], patches, "unchanged settings were written again")
-
+        self.assertEqual((ABS["settings"]["authActiveAuthMethods"], ABS["patches"]), (["local"], 1))
+        self.assertIn("anna", [u["username"] for u in ABS["users"]])
 
     def test_music_assistant_gets_an_account_and_a_key_of_its_own(self):
         # #646: Music Assistant plays the books on the speakers. Its own ABS user, no admin,
@@ -266,69 +194,6 @@ class PostDeploy(unittest.TestCase):
         self.run_hook()
         self.assertEqual([u["type"] for u in ABS["users"] if u["username"] == "homes"], ["admin"])
         self.assertTrue(self.handed.get("HOMES_ABS_TOKEN"))
-
-    # the box's admins are ABS's admins (2026-10-31): an OIDC-registered owner was „user“ in ABS and could make
-    # no API key (admin-only there) for an app like Symfonium. LLDAP's group admins is who administers the box
-    def household(self, admins, family=(), users=()):
-        fresh()
-        ABS["init"] = True
-        LLDAP["groups"].update(admins=list(admins), family=list(family))
-        ABS["users"] = [{"id": "usr-root", "username": "root", "type": "root", "permissions": {}},
-                        *({"id": "usr-" + n, "username": n, "type": t, "permissions": {}} for n, t in users)]
-
-    def types(self):
-        return {u["username"]: u["type"] for u in ABS["users"]}
-
-    def person_patches(self):
-        return [(n, b) for n, b in ABS["user_patches"] if n not in ("homes", "musicassistant")]
-
-    def test_a_box_admin_becomes_an_abs_admin_and_a_second_run_writes_nothing(self):
-        self.household(admins=["admin", "mdopp"], users=[("mdopp", "user")])
-        self.run_hook()
-        self.assertEqual(self.types()["mdopp"], "admin")
-        self.assertEqual(self.person_patches(), [("mdopp", {"type": "admin"})])
-        self.assertEqual(LLDAP["logins"], 1, "the admins were not read from LLDAP")
-        ABS["user_patches"].clear()
-        self.run_hook()
-        self.assertEqual(ABS["user_patches"], [], "an ABS admin was written again")
-
-    def test_an_abs_admin_already_is_not_written(self):
-        self.household(admins=["mdopp"], users=[("mdopp", "admin")])
-        self.run_hook()
-        self.assertEqual((self.types()["mdopp"], self.person_patches()), ("admin", []))
-
-    def test_who_is_no_box_admin_stays_as_they_are_also_an_abs_admin(self):
-        # a demotion is the owner's in ABS, never a surprise of an apply
-        self.household(admins=["mdopp"], family=["cdopp", "oma"], users=[("mdopp", "admin"), ("cdopp", "user"), ("oma", "admin"), ("gast", "guest")])
-        self.run_hook()
-        self.assertEqual(self.types(), {"root": "root", "mdopp": "admin", "cdopp": "user", "oma": "admin", "gast": "guest", "musicassistant": "user", "homes": "admin"})
-        self.assertEqual(self.person_patches(), [])
-
-    def test_root_and_the_service_accounts_are_never_touched_by_the_admins(self):
-        # names in LLDAP's admins that are ABS's own: root stays root, Music Assistant only listens
-        self.household(admins=["root", "musicassistant", "homes"], users=[("musicassistant", "user"), ("homes", "admin")])
-        self.run_hook()
-        self.assertEqual((self.types()["root"], self.types()["musicassistant"], self.types()["homes"]), ("root", "user", "admin"))
-        self.assertEqual(ABS["user_patches"], [])
-
-    def test_a_box_admin_without_an_abs_account_yet_is_skipped(self):
-        # ABS registers a person at their first OIDC login; the next apply after it makes them admin
-        self.household(admins=["mdopp", "cdopp"], users=[("mdopp", "user")])
-        self.run_hook()
-        self.assertEqual(self.types(), {"root": "root", "mdopp": "admin", "musicassistant": "user", "homes": "admin"})
-
-    def test_without_the_admins_nothing_changes_and_the_apply_stays_green(self):
-        for case, pw in (("no reader password (auth not updated yet)", ""), ("LLDAP refuses the reader", "a-wrong-one")):
-            with self.subTest(case):
-                self.household(admins=["mdopp"], users=[("mdopp", "user")])
-                p = self.run_hook(ldap_pw=pw)
-                self.assertEqual((self.types()["mdopp"], self.person_patches()), ("user", []))
-                self.assertIn("admins not read", p.stdout + p.stderr)
-        self.household(admins=["mdopp"], users=[("mdopp", "user")])
-        self.ldap.shutdown()
-        self.ldap.server_close()
-        self.run_hook()
-        self.assertEqual(self.types()["mdopp"], "user", "LLDAP down")
 
     def test_libraries_the_owner_made_are_kept_by_their_folder(self):
         fresh()

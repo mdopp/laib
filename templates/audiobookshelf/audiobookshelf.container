@@ -10,9 +10,6 @@ NoNewPrivileges=true
 PidsLimit=1000
 PublishPort=13378:80
 Environment=TZ=${TZ}
-# ABS does not read this: it ties the OIDC secret to this unit, so a rotation
-# restarts ABS and post-deploy sets the new one in ABS's settings (#255)
-Environment=LAIB_OIDC_SECRET=${OIDC_SECRET}
 Volume=${DATA_DIR}/audiobookshelf/config:/config:z
 Volume=${DATA_DIR}/audiobookshelf/metadata:/metadata:z
 # the shared file-share tree: never relabelled (:z walks it on every start and
@@ -21,10 +18,6 @@ SecurityLabelDisable=true
 # read-write: ABS keeps metadata.json and the cover next to each book
 # (storeMetadataWithItem, #646); it never rewrites an audio file
 Volume=${AUDIOBOOKS}:/audiobooks
-# Authelia for the OIDC discovery and the token exchange: the host gateway is the
-# host (Caddy on 443); under pasta the container has the host's own address, so
-# the LAN IP would stay inside it (ServiceBay #817, #252)
-AddHost=auth.${DOMAIN}:host-gateway
 # no AutoUpdate: this service keeps a database; images change by proposal with a snapshot first (#46)
 
 [Service]

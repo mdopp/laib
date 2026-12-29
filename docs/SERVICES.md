@@ -98,7 +98,7 @@ again. The fix, in the order the family is never without their books:
    content, red with the reason otherwise.
 
 Afterwards Symfonium sees music (and video) only; Hörbücher and Podcasts
-are in the Audiobookshelf app (hoerbuecher.<domain>), radio on the
+are in Homes (Audiobookshelf's app and address until 2026-12-29), radio on the
 speakers through Music Assistant and Home Assistant.
 - Repos that need a `laib.yml`: flutstunde.
 - Decisions: `mdopp/laib-templates` to create (usage-metrics: kept, #238).

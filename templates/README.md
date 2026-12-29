@@ -38,7 +38,7 @@ of its units may trust `Remote-User` or turn the app's login off
 only an app behind Authelia ever sees one. An unauthenticated control port on the host network (Z-Wave JS,
 Matter) is declared `lan: false` or listens on loopback.
 
-OIDC clients (immich, vaultwarden, audiobookshelf, paperless, reitti) fetch Authelia's
+OIDC clients (immich, vaultwarden, paperless, reitti) fetch Authelia's
 discovery document over HTTPS: they need a certificate they trust — real
 certificates (#45, the trial domain at deSEC), never `tls: internal`.
 Radicale binds LDAP with LLDAP's read-only account `radicale`, file-share reads the family with `file-share` (`FILE_SHARE_LDAP_PASSWORD`), vaultwarden-check whose account it is with `vaultwarden` (`VAULTWARDEN_LDAP_PASSWORD`, #1168), immich-check whose phone app is signed in with `immich` (`IMMICH_LDAP_PASSWORD`, owner 2026-12-11)
@@ -62,7 +62,7 @@ home-assistant's post-deploy mints like Homes's and the Bote's (#349),
 | bote | — | Hermes as stock with signal-cli: the agent you talk to; config rendered by the hook (ADR 0016) |
 | frage | — | "was ist …": SearXNG + model summary; /ask, /mcp for the Bote, an OpenAI-compatible endpoint, and Ollama's /api/chat for Assist (HA's Ollama integration, #491); pre-start writes SearXNG's settings.yml (ADR 0015) |
 | media | — | Jellyfin for music and video with GPU; the hook finishes the wizard, creates the local admin, registers libraries, logs the family in through LLDAP (read-only bind) with Quick Connect |
-| audiobookshelf | — | Hörbücher und Hörspiele with own apps; takes them out of Jellyfin (podcasts are Homes' own) |
+| audiobookshelf | — | Hörbücher und Hörspiele, the shelf behind Homes; no address of its own (podcasts are Homes' own) |
 | music-assistant | — | the house's player brain for Assist: radio, playlists, podcasts on the speakers; host network for discovery; the hook onboards it, adds Jellyfin (its own account `musicassistant`) and Radio Browser, and the family signs in through Home Assistant (#526) |
 | radicale | — | Kalender und Kontakte over CalDAV/CardDAV, LLDAP logins, the household's store (ADR 0017) |
 | kalender | — | calendars from outside (a Google calendar's secret iCal address, a public ICS) mirrored one way every 15 min into the person's read-only Radicale collection `google-<name>` / `abo-<name>`, as the service account `kalender`, plus copies for Home Assistant's own account (#495); entered in Homes, kept by `laib calendar`; a timer, no daemon; findings in diag |

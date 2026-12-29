@@ -11,11 +11,8 @@ template: {registry: builtin, name: llama, version: 1}
 # host.containers.internal (isolated pods).
 hostNetwork: true
 gpu: true
-routes:
-  - host: llama                  # llama.<domain>: humans with a browser, Authelia-gated
-    port: 11435
-    exposure: internal             # owner 2026-11-07: at home, or on the road through the Fritz!Box's WireGuard (ADR 0007)
-    auth: one_factor
+# no address (owner 2026-12-29: nobody chats with it in a browser); programs
+# ask at port 11435, the house too, see ports
 secrets:
   - name: MODEL_API_KEY            # the model key (builtin MODEL_KEY on this box): generated on the first apply; a peer box sets the same value by hand
   - name: LLAMA_LAIB_TOKEN         # laib-lease's token for laib (ADR 0027), minted on apply as the lease hand: status, pause, resume, note

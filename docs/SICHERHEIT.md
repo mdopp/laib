@@ -115,10 +115,8 @@ Jede Route jeder Vorlage, aus `templates/*/laib.yml`. „Heimnetz“ heißt zu H
 |---|---|---|---|---|---|
 | dns.&lt;domain&gt; | `adguard` | 0 | Heimnetz | Authelia, zwei Faktoren | nur Gruppe `admins` |
 | archiv.&lt;domain&gt; | `archiv` | 2 | Heimnetz | Authelia, zwei Faktoren | nur Gruppe `family` |
-| hoerbuecher.&lt;domain&gt; | `audiobookshelf` | 1 | Heimnetz | eigene Anmeldung (OIDC über Authelia) | — |
 | auth.&lt;domain&gt; | `auth` | 0 | von außen | eigene Anmeldung (geprüft an `/api/user/info`) | — |
 | ldap.&lt;domain&gt; | `auth` | 0 | Heimnetz | Authelia, zwei Faktoren | nur Gruppe `admins` |
-| beets.&lt;domain&gt; | `beets` | 1 | Heimnetz | Authelia, ein Faktor | nur Gruppe `admins` |
 | esphome.&lt;domain&gt; | `esphome` | 1 | Heimnetz | Authelia, ein Faktor | nur Gruppe `admins` |
 | sync.&lt;domain&gt; | `file-share` | 1 | Heimnetz | Authelia, ein Faktor | nur Gruppe `admins` |
 | home.&lt;domain&gt; | `home-assistant` | 1 | Heimnetz | eigene Anmeldung (OIDC über Authelia) | — |
@@ -128,7 +126,6 @@ Jede Route jeder Vorlage, aus `templates/*/laib.yml`. „Heimnetz“ heißt zu H
 | kontakt.&lt;domain&gt; | `homes` | 2 | von außen | keine | — |
 | fotos.&lt;domain&gt; | `immich-public-proxy` | 1 | von außen | eigene Anmeldung (geprüft an `/api/server/ping`) | — |
 | photos.&lt;domain&gt; | `immich` | 1 | Heimnetz; mit Zertifikat von außen, wenn `VON_UEBERALL` an ist | eigene Anmeldung (OIDC über Authelia) | — |
-| llama.&lt;domain&gt; | `llama` | 1 | Heimnetz | Authelia, ein Faktor | — |
 | media.&lt;domain&gt; | `media` | 1 | Heimnetz | eigene Anmeldung (geprüft an `/Users/Me`) | — |
 | musik.&lt;domain&gt; | `music-assistant` | 1 | Heimnetz | eigene Anmeldung (geprüft an `/auth/me`) | — |
 | paperless.&lt;domain&gt; | `paperless` | 1 | Heimnetz | eigene Anmeldung (OIDC über Authelia) | — |
@@ -143,7 +140,6 @@ Ports, die ein Gerät zu Hause ohne Caddy erreicht (`ports:` mit `lan: true`); j
 
 | Dienst | Port | Titel |
 |---|---|---|
-| `audiobookshelf` | 13378 | Audiobookshelf |
 | `druck` | 631 | Drucken |
 | `file-share` | 445 | Netzlaufwerk |
 | `file-share` | 22000 | Netzlaufwerk |
@@ -173,7 +169,6 @@ Aus `private:`, `oidc:` und `perPerson:` jeder `laib.yml` (ADR 0032; wer sich wo
 | Dienst | Private Daten | OIDC-Client | Instanzen |
 |---|---|---|---|
 | `archiv` | versiegelt: kein Verb sieht hinein | — | je Person |
-| `audiobookshelf` | — | `audiobookshelf` | — |
 | `bote` | Einblick nur nach Freigabe, eine Stunde | — | — |
 | `file-share` | Einblick nur nach Freigabe, eine Stunde | — | — |
 | `frage` | Einblick nur nach Freigabe, eine Stunde | — | — |
@@ -195,7 +190,7 @@ Nur die Namen, aus `secrets:` jeder `laib.yml`; die Werte liegen nur in `secrets
 |---|---|---|
 | `adguard` | `ADGUARD_ADMIN_PASSWORD` | — |
 | `archiv` | `ARCHIV_PROXY_SECRET`, `ARCHIV_HOMES_SECRET`, `ARCHIV_RADICALE_PASSWORD` | `DOKUMENTE_MAIL_PASSWORD` (trägt der Besitzer ein, kann fehlen), `PAPERLESS_MAIL_PASSWORD` (kann fehlen) |
-| `audiobookshelf` | `ABS_ROOT_PASSWORD` | `ABS_MA_TOKEN` (kann fehlen), `AUDIOBOOKSHELF_LDAP_PASSWORD` (kann fehlen), `HOMES_ABS_TOKEN` (kann fehlen) |
+| `audiobookshelf` | `ABS_ROOT_PASSWORD` | `ABS_MA_TOKEN` (kann fehlen), `HOMES_ABS_TOKEN` (kann fehlen) |
 | `auth` | `AUTHELIA_JWT_SECRET`, `AUTHELIA_SESSION_SECRET`, `AUTHELIA_STORAGE_KEY`, `AUTHELIA_OIDC_HMAC_SECRET`, `LLDAP_JWT_SECRET`, `LLDAP_ADMIN_PASSWORD`, `OPERATOR_PASSWORD`, `RADICALE_LDAP_PASSWORD`, `FILE_SHARE_LDAP_PASSWORD`, `VAULTWARDEN_LDAP_PASSWORD`, `IMMICH_LDAP_PASSWORD`, `HOMES_RADICALE_PASSWORD`, `KALENDER_RADICALE_PASSWORD`, `HA_RADICALE_PASSWORD`, `JELLYFIN_LDAP_PASSWORD`, `AUDIOBOOKSHELF_LDAP_PASSWORD`, `BOTE_LDAP_PASSWORD`, `PRUEFER_PASSWORD`, `ANMELDUNGEN_SALT` | `BOTE_NOTIFY_TOKEN` (kann fehlen), `AUTHELIA_SMTP_PASSWORD` (trägt der Besitzer ein, kann fehlen) |
 | `beets` | — | `BOTE_NOTIFY_TOKEN` (kann fehlen) |
 | `bote` | `BOTE_AUTOMAT_TOKEN`, `BOTE_NOTIFY_TOKEN`, `BOTE_API_KEY`, `BOTE_UNTERWEGS_KEY`, `BOTE_BRETT_KEY` | `BOTE_LAIB_TOKEN` (Token der Hand `bote`), `BOTE_MODEL_KEY` (trägt der Besitzer ein, kann fehlen), `BOTE_HA_TOKEN` (kann fehlen), `BOTE_AUTOMAT_HA_TOKEN` (kann fehlen), `WERKSTATT_SITZUNGEN_TOKEN` (kann fehlen), `HOMES_HAUSHALT_TOKEN` (kann fehlen), `BOTE_MATRIX_TOKEN` (trägt der Besitzer ein, kann fehlen), `BOTE_TELEGRAM_TOKEN` (trägt der Besitzer ein, kann fehlen), `BOTE_DISCORD_TOKEN` (trägt der Besitzer ein, kann fehlen), `BOTE_LDAP_PASSWORD` (kann fehlen), `USAGE_METRICS_TOKEN` (kann fehlen) |

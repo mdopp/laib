@@ -1,8 +1,8 @@
 # audiobookshelf
 
-Hörbücher und Hörspiele, at `hoerbuecher.<domain>` and in the
-Audiobookshelf apps; the family logs in with their Familienkonto (OIDC
-through Authelia, #255). It takes spoken word out of Jellyfin, so a music
+Hörbücher und Hörspiele, the quiet shelf behind Homes, which plays them
+and keeps each person's place. It has no address, no family login and no
+port for the house (owner 2026-12-29: nobody uses its app or page). It takes spoken word out of Jellyfin, so a music
 player's shuffle plays music only (docs/SERVICES.md, #646).
 
 ## What post-deploy sets up
@@ -26,18 +26,8 @@ player's shuffle plays music only (docs/SERVICES.md, #646).
   handed back as `HOMES_ABS_TOKEN` (#676, haus#123); homes renders it as
   `HOMES_ABS_TOKEN` beside `HOMES_ABS_URL`, so the same apply gives Homes
   the audiobooks. A key that still works is kept, as Music Assistant's.
-- The family's login (OIDC), rewritten from Laib's secret on every apply.
-- **The box's admins are ABS admins.** ABS registers a person at their
-  first OIDC login as „user", and only an admin may make an API key (for
-  an app like Symfonium). On every apply post-deploy reads LLDAP's group
-  `admins` with the read-only account `audiobookshelf` (seeded by the auth
-  template, `AUDIOBOOKSHELF_LDAP_PASSWORD`) and sets each ABS user of that
-  name to admin. A box admin who never logged in to ABS has no account
-  yet: the next apply after their first login makes them admin. Never
-  touched: `root`, `musicassistant`, `homes`, and anyone who is not a box
-  admin. Nobody is demoted: who leaves the admins stays ABS admin until
-  the owner changes it in ABS (Einstellungen → Benutzer). LLDAP not read:
-  nothing changes, the apply stays green and says so.
+- A login through Authelia that an earlier version set up is switched off;
+  the accounts people made with it stay, with their places in the books.
 
 ## The care: `abs-pflege.py`
 
@@ -69,5 +59,5 @@ image; its status is `laib status audiobookshelf` / `laib diag`.
   the exact moves to `aussortiert/audiobooks/…`; nothing is moved or
   renamed by the care.
 - **Items without a hit** are in the status („Hörbücher: 140
-  abgeglichen, 3 ohne Treffer: …") and as findings, until the owner
-  matched them in ABS (Buch öffnen → Bearbeiten → Abgleichen).
+  abgeglichen, 3 ohne Treffer: …") and as findings, until
+  the book's folder has a name Audible knows.

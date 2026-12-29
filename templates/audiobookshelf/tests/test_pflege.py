@@ -208,7 +208,7 @@ class Pflege(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn("Hörbücher: 2 Titel, 1 abgeglichen, 1 ohne Treffer: Das Unauffindbare", st["detail"])
         (f,) = [f for f in st["findings"] if "Das Unauffindbare" in f["detail"]]
-        self.assertIn("Audiobookshelf", f["fix"])
+        self.assertIn("Ordner", f["fix"])   # ABS has no page (owner 2026-12-29); the folder's name is what Audible is asked
         n = len(ABS["matches"])
         self.run_pflege()
         self.assertEqual(len(ABS["matches"]), n, "the unmatched item was tried again with the same queries")

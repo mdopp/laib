@@ -42,7 +42,7 @@ pflegen". The folders are decent (<Autor>/<Titel>, a Hörspiel series as
    the moves the owner may make. No file is moved or renamed.
 5. The status (laib status audiobookshelf, laib diag): "Hörbücher: 140
    abgeglichen, 3 ohne Treffer: …" and a finding per item without a hit,
-   in German, until the owner matched it in ABS (it then has an ASIN).
+   in German, until its folder has a name Audible knows (it then has an ASIN).
 
 Nothing here deletes or rewrites an audio file. ABS down is a red status
 and a failed run; an item ABS refuses is tried again next run."""
@@ -311,7 +311,7 @@ def care_books(lib, token, state):
     if left:
         detail += f", {left} noch offen ({PER_RUN} pro Durchlauf)"
     findings += [{"severity": "info", "detail": f"Hörbücher: „{t}“ hat bei Audible keinen Treffer",
-                  "fix": "In Audiobookshelf das Buch öffnen → Bearbeiten → Abgleichen, Titel oder Autor anpassen und den richtigen Treffer wählen"}
+                  "fix": "Den Ordner des Buchs auf der Freigabe so nennen, wie es bei Audible heißt; danach fragt die Pflege von selbst noch einmal"}
                  for t in miss]
     share = os.path.basename(((lib.get("folders") or [{}])[0].get("fullPath") or "/audiobooks").rstrip("/"))
     findings += [{"severity": "info", "detail": f"Hörbücher: „{b['media']['metadata'].get('title')}“ enthält {len(e['dup'])} Dateien doppelt "
