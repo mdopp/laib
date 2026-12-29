@@ -4,6 +4,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:   # a bot's PR (release-please, architektur) gets its checks this way: scripts/pr-checks.sh
+permissions:
+  contents: read
 jobs:
   quadlet:
     # Real systemd --user + Podman Quadlet on the runner, no shims (#7).
