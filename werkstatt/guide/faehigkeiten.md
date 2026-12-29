@@ -84,6 +84,7 @@ Every verb of the hand `claude`, whether the hand `arbeiter` (both worker lanes)
 | `pause` | nein | Die Box selbst ändern: apply, restart, exec, write, approve |
 | `person_invite` | nein | Bewohner einladen, Signal-Nummern, Adresse, Kalender-Abos, Scan-Aufträge |
 | `person_pending` | nein | Bewohner einladen, Signal-Nummern, Adresse, Kalender-Abos, Scan-Aufträge |
+| `person_remove` | nein | Bewohner einladen, Signal-Nummern, Adresse, Kalender-Abos, Scan-Aufträge |
 | `person_signal` | nein | Bewohner einladen, Signal-Nummern, Adresse, Kalender-Abos, Scan-Aufträge |
 | `plan` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |
 | `planned` | ja | Die Box lesen: Zustand, Befunde, Logs, Netz, Inbox, Dateien der Dienste |

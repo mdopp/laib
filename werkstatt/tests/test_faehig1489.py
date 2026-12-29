@@ -505,6 +505,13 @@ class ClaudeLane(unittest.TestCase):
 
 
 class Wiring(unittest.TestCase):
+    def test_every_verb_of_the_kernel_is_decided_for_the_workers(self):
+        """2026-12-29: person_remove shipped undecided and turned the Werkstatt red on the box; here it fails before"""
+        kern = (HERE.parent / "cmd/laib/main.go").read_text()
+        verben = set(re.findall(r'\{Name: "([a-z_]+)", Tier: "[a-z]+", MCP: true(?![^\n]*Behind:)', kern))
+        self.assertGreater(len(verben), 40)
+        self.assertEqual(verben, set(faehig.VERBEN))
+
     def test_the_image_the_units_and_the_entrypoint(self):
         self.assertIn("COPY faehig.py /usr/local/bin/werkstatt-faehig", (HERE / "Containerfile").read_text())
         unit = (TPL / "werkstatt-claudelane.container").read_text()
