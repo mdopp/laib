@@ -984,7 +984,7 @@ insists on `box.yml laib.listen: 0.0.0.0` (ADR 0012 §4) instead of a
 container that silently cannot reach laib. Apply pulls the images of new
 or re-imaged containers before the units start, so the first start never
 includes the pull. Services with a database (immich, paperless,
-vaultwarden, Home Assistant, auth, radicale, audiobookshelf, media, beets)
+vaultwarden, Home Assistant, auth, radicale, media, beets)
 no longer carry `AutoUpdate=registry` — a rollback restores an image, not
 migrated data; their images change by proposal, snapshotted before the
 approval applies (#528). Since ADR 0034 every new image is a proposal —

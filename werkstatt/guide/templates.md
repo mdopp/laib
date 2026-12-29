@@ -120,7 +120,7 @@ account, login through Home Assistant, #526).
 The owner's rule, in this order:
 
 1. **Native OIDC against Authelia** when the app supports it (Immich,
-   Vaultwarden, Audiobookshelf …): `oidc: {clientId, redirectUris,
+   Vaultwarden …): `oidc: {clientId, redirectUris,
    scopes}` in `laib.yml`, the client secret as `!secret
    OIDC_<CLIENTID>_SECRET` in values, the issuer `https://auth.${DOMAIN}`.
    The route is `auth: none` — the app logs in itself, and forward-auth

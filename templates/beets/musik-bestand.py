@@ -34,7 +34,7 @@ and stops after three errors in a row (MusicBrainz away).
 
 Spoken word (#727): BESTAND_GESPROCHEN names top folders of the music the
 owner confirmed; each run moves them into the audiobooks folder
-(Audiobookshelf's „Hörbücher & Hörspiele“), merged into a folder of that
+(Homes' „Hörbücher“), merged into a folder of that
 name, never over a file that is there. The proposal and what moved are in
 the state, bestand/stand.json, which musik-eingang.py folds into
 laib status beets. Stdlib only."""

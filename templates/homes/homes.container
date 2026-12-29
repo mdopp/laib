@@ -111,11 +111,6 @@ Environment=HOMES_WERKSTATT_ANMELDUNG_TOKEN=${ANMELDUNG_TOKEN}
 # Willkommen's „Homes auf Signal“ (haus#175): the number the household writes to the Bote on, laib's
 # BOTE_SIGNAL builtin (the Bote's SIGNAL_ACCOUNT); empty without Signal, and then Willkommen names no number
 Environment=HOMES_BOTE_SIGNAL=${BOTE_SIGNAL}
-# the audiobooks (#676, haus#123): Audiobookshelf as this pod reaches it and the key of its user homes
-# (an administrator: a person's own key, for their place in a book, is admin-only in ABS); minted by
-# audiobookshelf's post-deploy, empty without ABS, and then Homes shows no books
-Environment=HOMES_ABS_URL=${ABS_URL}
-Environment=HOMES_ABS_TOKEN=${ABS_TOKEN}
 # the music wish list (#695): Jellyfin as this pod reaches it and the token of its user homes (hidden, the
 # music libraries only, no administrator: API keys have no levels); minted by media's post-deploy, empty
 # without media, and then a wish is never „hast du schon“ nor ticked off by itself
@@ -123,7 +118,7 @@ Environment=HOMES_JELLYFIN_URL=${JELLYFIN_URL}
 Environment=HOMES_JELLYFIN_TOKEN=${JELLYFIN_TOKEN}
 # Gesehen & Gehört (haus#152): what each person watched, read with Jellyfin's API key "Homes (Gesehen)"
 # (only an administrator reads another user's played state); minted by media's post-deploy, empty without
-# media, and then the page shows the books from Audiobookshelf only
+# media, and then the page shows the books only
 Environment=HOMES_JELLYFIN_KEY=${JELLYFIN_KEY}
 # what the family uses (#266): counts per feature and day, never who, flushed every few minutes to
 # usage-metrics as this pod reaches it; the admins' "Was wird genutzt" card reads it back. Without
@@ -168,6 +163,9 @@ Volume=${DATA_DIR}/file-share/data/musik-eingang:/musik-eingang
 # Music Assistant and the voice follow within five minutes
 Environment=HOMES_RADIO_DIR=/radio
 Volume=${DATA_DIR}/file-share/data/radio:/radio
+# the share's audiobooks, read only (owner 2026-12-29): Homes lists and plays them itself and keeps each person's place
+Environment=HOMES_HOERBUECHER_DIR=/hoerbuecher
+Volume=${DATA_DIR}/file-share/data/audiobooks:/hoerbuecher:ro
 # further podcast directories for the search by name (owner 2026-12-28: „eine erweiterbare Liste“), over Homes' own
 # list, which has Apple, fyyd and Podverse: entries as in homes internal/podcasts/quellen.json; [] adds none
 Environment=HOMES_PODCAST_QUELLEN=/podcast-quellen.json

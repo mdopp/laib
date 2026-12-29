@@ -19,8 +19,8 @@ new users — not anyone's private library.
 
 Music and video only (#646, docs/SERVICES.md): ServiceBay's twin libraries
 ("Music2" beside "Music", the same folders) go, and Hörbücher, Podcasts and
-Radio go once the owner set SPOKEN_WORD=audiobookshelf and Audiobookshelf
-and Music Assistant answer with them; until then they stay.
+Radio go once the owner set SPOKEN_WORD=homes, the radio only when Music
+Assistant answers with stations; until then they stay.
 
 Homes reads the household's music (#695): whether a wished song is there
 already. Jellyfin's API keys have no levels, each acts as an administrator,
@@ -52,13 +52,11 @@ PLUGIN = "958aad6637844d2ab89aa7b6fab6e25c"   # jellyfin-plugin-ldapauth
 # Jellyfin 12 reads the client id from Authorization only and answers 400 to X-Emby-Authorization (ServiceBay #3048)
 CLIENT = 'MediaBrowser Client="laib", Device="laib", DeviceId="laib-post-deploy", Version="1"'
 LIBRARIES = [("Musik", "music", "music"), ("Filme", "movies", "movies"), ("Serien", "tvshows", "tv")]
-# #646: spoken word lives in Audiobookshelf, radio in Music Assistant. A Jellyfin library on these
-# folders goes once the owner set SPOKEN_WORD=audiobookshelf AND its replacement answers with content
+# #646: spoken word lives in Homes, radio in Music Assistant. A Jellyfin library on these folders goes
+# once the owner set SPOKEN_WORD to anything but jellyfin AND its replacement is there
 SPOKEN = E.get("SPOKEN_WORD") or "jellyfin"
-ABS, MA = E.get("ABS_URL", "http://127.0.0.1:13378"), E.get("MA_URL", "http://127.0.0.1:8095")
-ABS_KEY, MA_TOKEN = E.get("LAIB_SECRET_ABS_MA_TOKEN", ""), E.get("LAIB_SECRET_HA_MUSIC_ASSISTANT_TOKEN", "")
-MOVED = {"/media/audiobooks": ("book", "/audiobooks", "Hörbücher"), "/media/podcasts": ("homes", None, "Podcasts"),
-         "/media/radio": ("radio", None, "Radio")}
+MA, MA_TOKEN = E.get("MA_URL", "http://127.0.0.1:8095"), E.get("LAIB_SECRET_HA_MUSIC_ASSISTANT_TOKEN", "")
+MOVED = {"/media/audiobooks": ("homes", "Hörbücher"), "/media/podcasts": ("homes", "Podcasts"), "/media/radio": ("radio", "Radio")}
 
 
 def req(method, path, body=None, token=None, raw=False, client=CLIENT):
@@ -173,50 +171,41 @@ for f in libs:
     print(f"library removed: {f['Name']} (a twin of {t['Name']}: {f.get('CollectionType')} on {', '.join(locs)}; Jellyfin's entry only, no file touched)")
 
 
-def guard(kind, folder):
+def guard(kind):
     """why the replacement of a Jellyfin library is not there yet, or "" when it answers with content"""
-    if kind == "homes":   # Homes reads the feeds itself (owner 2026-12-27): nothing to wait for
+    if kind == "homes":   # Homes reads the feeds (owner 2026-12-27) and the audiobooks' folder (2026-12-29) itself: nothing to wait for
         return ""
+    if not MA_TOKEN:
+        return "Music Assistant has handed out no token yet (laib add music-assistant)"
     try:
-        if kind == "radio":
-            if not MA_TOKEN:
-                return "Music Assistant has handed out no token yet (laib add music-assistant)"
-            r = urllib.request.Request(MA + "/api", data=json.dumps({"message_id": "laib", "command": "music/radios/count", "args": {}}).encode(),
-                                       headers={"Content-Type": "application/json", "Authorization": "Bearer " + MA_TOKEN}, method="POST")
-            with urllib.request.urlopen(r, timeout=20) as resp:
-                n = json.loads(resp.read() or b"0")
-            return "" if isinstance(n, int) and n > 0 else "Music Assistant holds no radio station yet (its post-deploy imports radio/*.m3u)"
-        if not ABS_KEY:
-            return "Audiobookshelf is not there yet (laib add audiobookshelf hands its key over)"
-        get = lambda path: json.loads(urllib.request.urlopen(urllib.request.Request(ABS + path, headers={"Authorization": "Bearer " + ABS_KEY}), timeout=20).read())
-        lib = next((l for l in get("/api/libraries")["libraries"] if l.get("mediaType") == kind
-                    and folder in [x.get("fullPath") for x in l.get("folders") or []]), None)
-        if not lib:
-            return f"Audiobookshelf has no {kind} library on {folder}"
-        return "" if get(f"/api/libraries/{lib['id']}/items?limit=1").get("total", 0) > 0 else f"Audiobookshelf's library on {folder} is still empty (scanning?)"
+        r = urllib.request.Request(MA + "/api", data=json.dumps({"message_id": "laib", "command": "music/radios/count", "args": {}}).encode(),
+                                   headers={"Content-Type": "application/json", "Authorization": "Bearer " + MA_TOKEN}, method="POST")
+        with urllib.request.urlopen(r, timeout=20) as resp:
+            n = json.loads(resp.read() or b"0")
+        return "" if isinstance(n, int) and n > 0 else "Music Assistant holds no radio station yet (its post-deploy imports radio/*.m3u)"
     except (OSError, ValueError) as e:
-        return f"{'Music Assistant' if kind == 'radio' else 'Audiobookshelf'} does not answer: {e}"
+        return f"Music Assistant does not answer: {e}"
 
 
 # 3d. spoken word and radio leave Jellyfin (#646), only after their replacement is there: the owner's
-# switch SPOKEN_WORD=audiobookshelf, then per library a live look at Audiobookshelf or Music Assistant.
+# switch SPOKEN_WORD=homes, then for the radio a live look at Music Assistant.
 # Never the other way round: the family is never without their audiobooks in between.
 retired, held = set(), []
 for f in req("GET", "/Library/VirtualFolders", token=token):
     locs = [x.rstrip("/") for x in f.get("Locations") or []]
     if not locs or not all(x in MOVED for x in locs):
         continue
-    if SPOKEN != "audiobookshelf":
-        print(f"library {f['Name']} stays in Jellyfin until SPOKEN_WORD=audiobookshelf (docs/SERVICES.md)")
+    if SPOKEN == "jellyfin":
+        print(f"library {f['Name']} stays in Jellyfin until SPOKEN_WORD=homes (docs/SERVICES.md)")
         continue
-    why = "; ".join(w for w in (guard(MOVED[x][0], MOVED[x][1]) for x in locs) if w)
+    why = "; ".join(w for w in (guard(MOVED[x][0]) for x in locs) if w)
     if why:
         held.append(f"{f['Name']}: {why}")
         continue
     req("DELETE", f"/Library/VirtualFolders?name={urllib.parse.quote(f['Name'])}&refreshLibrary=false", token=token)
     retired.add(f["ItemId"])
-    print(f"library removed: {f['Name']} ({', '.join(MOVED[x][2] for x in locs)} live in "
-          f"{ {'radio': 'Music Assistant', 'homes': 'Homes'}.get(MOVED[locs[0]][0], 'Audiobookshelf')} now; Jellyfin's entry only, no file touched)")
+    print(f"library removed: {f['Name']} ({', '.join(MOVED[x][1] for x in locs)} live in "
+          f"{'Music Assistant' if MOVED[locs[0]][0] == 'radio' else 'Homes'} now; Jellyfin's entry only, no file touched)")
 
 # whoever saw a removed twin sees the one that stays; an administrator sees all anyway
 if twins:
@@ -399,5 +388,5 @@ if not key_works(HOMES_KEY):
     print("media: HOMES_JELLYFIN_KEY minted (" + ("replaces one Jellyfin refuses" if HOMES_KEY else "new")
           + "): Laib re-applies Homes, whose Gesehen & Gehört reads what each person watched")
 if held:  # the owner switched, the replacement is not there: say so, never green while the libraries stay (#646)
-    red("SPOKEN_WORD=audiobookshelf, but these stay in Jellyfin until their replacement answers: " + " | ".join(held))
+    red(f"SPOKEN_WORD={SPOKEN}, but these stay in Jellyfin until their replacement answers: " + " | ".join(held))
 print("jellyfin provisioned: the family logs in with LLDAP, Quick Connect on, local admin kept")

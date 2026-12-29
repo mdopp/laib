@@ -8,7 +8,7 @@ import (
 // #695: Homes checks a wished song against the household's music in
 // Jellyfin, read only. It gets Jellyfin as its pod reaches it and the token
 // media's post-deploy mints for Jellyfin's user homes (music only, no
-// administrator), declared on both sides as HOMES_ABS_TOKEN is (#676).
+// administrator), declared on both sides.
 func TestHomesGetsJellyfinsMusic(t *testing.T) {
 	st := shippedBox(t)
 	for _, svc := range []string{"media", "homes"} {

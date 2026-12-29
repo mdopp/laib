@@ -432,7 +432,7 @@ def bestand_befunde(b):
     g = b.get("gesprochen") or {}
     if g.get("vorschlag"):
         liste = "; ".join(g["vorschlag"])
-        aus.append({"severity": "info", "detail": "Gesprochenes für Audiobookshelf, wartet auf dein Ja: %s" % liste,
+        aus.append({"severity": "info", "detail": "Gesprochenes für die Hörbücher, wartet auf dein Ja: %s" % liste,
                     "fix": 'Stimmt die Liste, setze in den Werten von beets BESTAND_GESPROCHEN: "%s" (was keine Musik ist; '
                            'Musik daraus weglassen). Erst dann zieht der nächste Lauf diese Ordner aus music nach audiobooks; '
                            'bis dahin bleiben sie, wie sie sind' % liste, "einzelheiten": ""})

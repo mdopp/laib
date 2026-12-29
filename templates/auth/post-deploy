@@ -17,8 +17,8 @@ READERS = [("radicale", "RADICALE_LDAP_PASSWORD", "Radicale (Lesekonto)"),
            ("vaultwarden", "VAULTWARDEN_LDAP_PASSWORD", "Passwörter (Lesekonto)"),   # whose account has no second factor (#1168)
            ("immich", "IMMICH_LDAP_PASSWORD", "Fotos (Lesekonto)"),   # whose Immich app is signed in, for Homes' setup (owner 2026-12-11)
            ("jellyfin", "JELLYFIN_LDAP_PASSWORD", "Jellyfin (Lesekonto)"),   # its LDAP plugin's bind (#256)
-           ("audiobookshelf", "AUDIOBOOKSHELF_LDAP_PASSWORD", "Audiobookshelf (Lesekonto)"),   # who administers the box is ABS admin
            ("bote", "BOTE_LDAP_PASSWORD", "Bote (Lesekonto)")]   # who administers the box may file a card from Signal (ADR 0038)
+GONE = ["audiobookshelf"]   # read accounts of services the box no longer has (owner 2026-12-29): deleted
 # service accounts that log into a service, not into the directory: no group (#418)
 ACCOUNTS = [("homes", "HOMES_RADICALE_PASSWORD", "Homes (Haushalt-Kalender)"),   # owns the household's calendar in Radicale
             ("kalender", "KALENDER_RADICALE_PASSWORD", "Kalender-Abgleich (Abos, Google)"),   # writes the calendar mirrors (#495)
@@ -156,6 +156,10 @@ for reader, secret, display in READERS:
     if "lldap_strict_readonly" not in {g["displayName"] for g in rmember}:
         gql("mutation($u:String!,$g:Int!){ addUserToGroup(userId:$u, groupId:$g){ ok } }", {"u": reader, "g": groups["lldap_strict_readonly"]})
         print(reader, "added to lldap_strict_readonly")
+for gone in GONE:
+    if gone in users:
+        gql("mutation($u:String!){ deleteUser(userId:$u){ ok } }", {"u": gone})
+        print("read-only account removed (its service is gone):", gone)
 for account, secret, display in ACCOUNTS:
     if account not in users:
         gql("mutation($u:CreateUserInput!){ createUser(user:$u){ id } }",

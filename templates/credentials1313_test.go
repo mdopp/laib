@@ -49,7 +49,6 @@ func TestCredentialStoresAreDeclared(t *testing.T) {
 		"werkstatt":       {".credentials.json", "hosts.yml", ".git-credentials", ".ssh", "ssh_host_*_key"},                       // agent logins, ssh keys
 		"mosquitto":       {"passwd"},
 		"media":           {"jellyfin.db*"},
-		"audiobookshelf":  {"absdatabase.sqlite*"},
 		"esphome":         {"secrets.yaml"},
 		"music-assistant": {"settings.json*"},
 	} {

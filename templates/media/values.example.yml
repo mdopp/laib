@@ -3,5 +3,5 @@ MEDIA_ROOT: /mnt/data/stacks/file-share/data     # music/, movies/, tv/ live her
 ADMIN_USER: admin
 ADMIN_PW: !secret JELLYFIN_ADMIN_PASSWORD
 BASE_DN: dc=example,dc=home                      # LLDAP's, as in auth: the plugin's search base (#256)
-SPOKEN_WORD: jellyfin                            # audiobookshelf: Jellyfin drops Hörbücher, Podcasts and Radio once Audiobookshelf and Music Assistant hold them (#646)
+SPOKEN_WORD: jellyfin                            # homes: Jellyfin drops Hörbücher and Podcasts, and Radio once Music Assistant holds the stations (#646)
 CHECK_IMAGE: docker.io/library/python:3.13-alpine    # media-check.py, the standard library only (#785)

@@ -1,6 +1,6 @@
 IMAGE: docker.io/linuxserver/beets:latest
 MUSIC: /mnt/data/stacks/file-share/data/music
-AUDIOBOOKS: /mnt/data/stacks/file-share/data/audiobooks   # Audiobookshelf's folder: the confirmed spoken word moves there (#727)
+AUDIOBOOKS: /mnt/data/stacks/file-share/data/audiobooks   # the audiobooks' folder: the confirmed spoken word moves there (#727)
 MUSIK_MELDEN: "true"              # the Musik-Eingang's message per upload through the Bote; "false": none
 NOTIFY_TOKEN: !secret BOTE_NOTIFY_TOKEN   # bote-notify's bearer; empty without the Bote
 MUSIK_BESTAND: "true"             # the one-time sort of the music already there (#727), in chunks; "false": none
