@@ -56,8 +56,8 @@ serves `www/` at `/local/` only when the folder was there at its start.
 One Assist pipeline is Laib's, named after the assistant (box.yml
 `assistant`, ADR 0030; „Homes“), in German:
 Frage with `prefer_local_intents` (HA's own agent while Frage is not
-there), Stimme's Whisper and Piper (`tts_voice` empty: the voice Piper runs
-with, Thorsten), and a wake word. Post-deploy creates it once Stimme
+there), Stimme's Whisper and speaking (`tts_voice` empty: the one voice Stimme
+speaks with), and a wake word. Post-deploy creates it once Stimme
 answers, sets those parts again when they drifted, makes it preferred, and
 points every Assist satellite's „Assistent“ select at it (a Voice PE, found
 by HA's translation key `pipeline`; a second slot only when it was on a

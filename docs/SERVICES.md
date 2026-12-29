@@ -23,7 +23,7 @@ Pod YAML and `variables.json`, with `podlet`/hand for the units, then
 |---|---|---|
 | home-assistant (8123, zwave 8091, 3 containers) | `home-assistant` | built-in: HA, Z-Wave JS UI, Matter on the host network; onboarding and the Wyoming/CalDAV/MQTT integrations are configuration in HA |
 | solaris (4 containers: chat, gatekeeper, …) | retired (ADR 0015); Homes + Bote + Frage | `bote`, `frage` and `homes` built-ins exist; Homes is its own repo, `mdopp/homes` |
-| solaris-whisper, solaris-tts, solaris-wakeword-trainer, solaris-whisper-batch (GPU) | `stimme` | built-in: Whisper, Piper and openWakeWord as Wyoming units; the wake word is the pretrained „Okay Nabu“ (ADR 0030, amended 2026-12-04; Laib's own trainer, `laib-wakeword-trainer`, #128, is gone); Martin (Kokoro, OpenAI API) is not in the Assist path; whisper-batch went with its only user |
+| solaris-whisper, solaris-tts, solaris-wakeword-trainer, solaris-whisper-batch (GPU) | `stimme` | built-in: Whisper, Supertonic and openWakeWord as Wyoming units; the wake word is the pretrained „Okay Nabu“ (ADR 0030, amended 2026-12-04; Laib's own trainer, `laib-wakeword-trainer`, #128, is gone); Martin (Kokoro, OpenAI API) is not in the Assist path; whisper-batch went with its only user |
 | media (Jellyfin, GPU) | `media` + `music-assistant` + `homes` | built-ins: Jellyfin keeps music and video; the family logs in with their LLDAP accounts through the LDAP-Authentication plugin, Quick Connect on (#256); ServiceBay's twin libraries ("Music2" on Music's folders) are removed by media's post-deploy (#646). Homes plays the share's Hörbücher, Hörspiele and the podcasts itself (owner 2026-12-29). Music Assistant drives the speakers for Assist, with the share's radio stations as favourites and the share's audiobooks as a source (#646) |
 | immich (4 containers, ML) | `immich` | built-in |
 | paperless (3 containers) | `paperless` | built-in with OIDC logins through Authelia |
@@ -51,7 +51,7 @@ Pod YAML and `variables.json`, with `podlet`/hand for the units, then
 - Built-ins done (23): caddy, auth (Authelia + LLDAP), adguard, whoami,
   werkstatt, bote, frage, llama, media, music-assistant,
   radicale, vaultwarden, mosquitto, esphome, beets, home-assistant,
-  immich, file-share, stimme (whisper, piper, openwakeword),
+  immich, file-share, stimme (whisper, supertonic, openwakeword),
   paperless, homes, usage-metrics. Every unit that runs on the box today has a Laib template.
 - Not yet run on any box: all of them. The NUC trial (Phase 1 to 3) and
   the Kraftwerk migration (Phase 4) are where they prove themselves.

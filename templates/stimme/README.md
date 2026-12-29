@@ -1,17 +1,23 @@
 # stimme — the Wyoming set for Home Assistant Assist (ADR 0015)
 
 Whisper on 10300 (Home Assistant reaches it through stimme-wakes on 10301,
-below), Piper on 10200, openWakeWord on 10400, all on the
-host's loopback, where Home Assistant reaches them (Piper and openWakeWord in networks of their own, #1166). Nobody adds them in
+below), the voice on 10200, openWakeWord on 10400, all on the
+host's loopback, where Home Assistant reaches them (speaking and openWakeWord in networks of their own, #1166). Nobody adds them in
 HA by hand: home-assistant's post-deploy adds a Wyoming entry for each
 server that answers, once, found by host and port, and points an Assist
 pipeline part whose engine is gone at Stimme (#540). After `laib add
 stimme`, `laib apply home-assistant` runs that hook (`laib diag` names a
 missing Wyoming row until then). On the box that ran the old voice
 stack, its Whisper and openWakeWord hold 10300 and 10400: Phase 5's script
-takes it off and does both steps (#540). Piper speaks with Thorsten (`de_DE-thorsten-high`, fixed by
-ADR 0030). Martin, the Kokoro GPU voice of the old stack, is not in the
-Assist path; it would need a Wyoming bridge.
+takes it off and does both steps (#540). 
+**The voice** is Supertonic 3's M3, on the CPU, picked by the owner by ear
+(ADR 0030, amended 2026-12-29); it took the place of Piper's Thorsten.
+`stimme-supertonic` fetches its models once (380 MB, a pinned revision) and
+is reached by `stimme-aussprache` alone, in one pod with it, which Home Assistant reaches
+on 10200. That relay writes the words the voice says wrong as they sound
+(„Timer“ → „Taimer“, „ist“ → „isst“: a line in its `sprich`, a case in
+`tests/test_aussprache.py`), leaves out the name of any other voice and
+answers for `de_DE` too. A short sentence takes about half a second.
 
 **The household's names.** Whisper has never heard „Bambi“ as a name: „Schalte
 Bambi an“ came back as „Schaut er beim Jahn.“ `stimme-names.service` (every 15

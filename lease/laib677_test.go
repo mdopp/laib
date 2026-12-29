@@ -48,7 +48,7 @@ func TestTheLeaseSendsLaibTheCallsTheKernelExpects(t *testing.T) {
 		t.Fatalf("status: %v %+v", err, svcs)
 	}
 	until := time.Date(2026, 10, 26, 12, 0, 0, 0, time.UTC)
-	if err := box.Pause(ctx, Hold{Service: "stimme", Until: until, Reason: `Grafikkarte reserviert für "bote"`, Stop: []string{"stimme-whisper.service"}, Restart: []string{"stimme-piper.service"}}); err != nil {
+	if err := box.Pause(ctx, Hold{Service: "stimme", Until: until, Reason: `Grafikkarte reserviert für "bote"`, Stop: []string{"stimme-whisper.service"}, Restart: []string{"stimme-wakes.service"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := box.Note(ctx, "bote hält die Grafikkarte seit 21 min"); err != nil {
@@ -59,7 +59,7 @@ func TestTheLeaseSendsLaibTheCallsTheKernelExpects(t *testing.T) {
 	}
 	want := []string{
 		"laib_status ",
-		`laib_pause "stimme" "--until" "2026-10-26T12:00:00Z" "--stop" "stimme-whisper.service" "--restart" "stimme-piper.service" "Grafikkarte reserviert für bote"`,
+		`laib_pause "stimme" "--until" "2026-10-26T12:00:00Z" "--stop" "stimme-whisper.service" "--restart" "stimme-wakes.service" "Grafikkarte reserviert für bote"`,
 		`laib_note "--kind" "watch" "bote hält die Grafikkarte seit 21 min"`,
 		`laib_resume "stimme"`,
 	}

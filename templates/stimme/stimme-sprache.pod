@@ -1,0 +1,5 @@
+[Pod]
+# speaking: Supertonic and stimme-aussprache in front of it, in a network of
+# their own (#1166); only the relay is reached, on the host's loopback
+PodName=stimme-sprache
+PublishPort=127.0.0.1:10200:10200

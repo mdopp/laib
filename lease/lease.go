@@ -71,7 +71,7 @@ type Config struct {
 	Presets   []Preset        `json:"presets"`
 	Modes     map[string]Mode `json:"modes"`
 	// VoiceUnits are the role/container refs that read voice-device.env
-	// (voice/whisper, voice/piper); restarted when the device changes.
+	// (voice/whisper); restarted when the device changes.
 	VoiceUnits []string `json:"voiceUnits"`
 	// Laib is laib serve as the lease reaches it (ADR 0027): the services
 	// and their units, pause and resume; main wires it to MCP, tests to a fake.

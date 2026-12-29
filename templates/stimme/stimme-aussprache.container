@@ -1,0 +1,26 @@
+[Unit]
+Description=Stimme: how it is pronounced (Wyoming, 10200) — between Home Assistant and Supertonic
+After=stimme-supertonic.service
+
+[Container]
+# a stock Python, the standard library only
+Image=${WAKES_IMAGE}
+Pod=stimme-sprache.pod
+PidsLimit=100
+Entrypoint=/usr/local/bin/python3
+Exec=/app/stimme-aussprache.py
+NoNewPrivileges=true
+DropCapability=all
+Environment=AUSSPRACHE_LISTEN=0.0.0.0:10200
+Environment=TTS=127.0.0.1:10210
+Volume=./stimme-aussprache.py:/app/stimme-aussprache.py:ro,z
+# Wyoming's framing and the forwarding are its
+Volume=./stimme-wakes.py:/app/stimme-wakes.py:ro,z
+AutoUpdate=registry
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

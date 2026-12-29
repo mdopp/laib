@@ -1,0 +1,30 @@
+[Unit]
+Description=Stimme: Supertonic TTS (Wyoming, 10210 in its pod), behind stimme-aussprache
+After=network-online.target
+
+[Container]
+Image=${TTS_IMAGE}
+Pod=stimme-sprache.pod
+# the box's own unprivileged user, whose the models' folder is; a pod knows no UserNS=keep-id for one container
+User=0:0
+PidsLimit=200
+NoNewPrivileges=true
+DropCapability=all
+# the house's voice (ADR 0030, amended 2026-12-29): the owner picked M3 of ten by ear, at these steps and this speed
+Environment=WYOMING_PORT=10210
+Environment=TTS_VOICE=M3
+Environment=TTS_LANGUAGE=de
+Environment=TTS_STEPS=8
+Environment=TTS_SPEED=1.05
+Environment=TTS_THREADS=4
+# the models (380 MB, a pinned revision) come once from huggingface.co; after that it needs no internet
+Volume=${DATA_DIR}/stimme/supertonic/models:/app/models:z
+Volume=${DATA_DIR}/stimme/supertonic/voices:/app/voices:z
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target

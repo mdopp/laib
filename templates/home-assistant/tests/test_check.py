@@ -192,7 +192,7 @@ class Check(unittest.TestCase):
         r = self.run_check("tok", f"http://127.0.0.1:{srv.server_port}")
         self.assertEqual(h.seen[0], ("/api/config/config_entries/entry", "Bearer tok"))
         missing = [f["detail"] for f in r["findings"]]
-        self.assertIn("Wyoming Piper: fehlt", missing)
+        self.assertIn("Wyoming Sprachausgabe: fehlt", missing)
         self.assertIn("CalDAV: fehlt", missing)
         self.assertNotIn("Wyoming Whisper: fehlt", missing)
         self.assertNotIn("MQTT: fehlt", missing)
@@ -217,12 +217,12 @@ class Check(unittest.TestCase):
         srv, _ = fake_ha([e for e in got if e["title"] != "piper"] + dead)
         r = self.run_check("tok", f"http://127.0.0.1:{srv.server_port}")
         details = [f["detail"] for f in r["findings"]]
-        self.assertIn("Wyoming Piper: fehlt", details, "a Wyoming entry whose server is gone counted as Piper")
-        self.assertIn("laib add stimme", next(f["fix"] for f in r["findings"] if f["detail"] == "Wyoming Piper: fehlt"))
+        self.assertIn("Wyoming Sprachausgabe: fehlt", details, "a Wyoming entry whose server is gone counted as Piper")
+        self.assertIn("laib add stimme", next(f["fix"] for f in r["findings"] if f["detail"] == "Wyoming Sprachausgabe: fehlt"))
         self.assertIn("„piper“ (wyoming) antwortet nicht", details)
         self.assertIn("„http://127.0.0.1:8787/ollama“ (ollama) antwortet nicht", details)
         self.assertIn("in Home Assistant löschen", r["findings"][-1]["fix"])
-        self.assertEqual(r["detail"], "fehlt: Wyoming Piper · 2 Sprach-Integrationen ohne Dienst")
+        self.assertEqual(r["detail"], "fehlt: Wyoming Sprachausgabe · 2 Sprach-Integrationen ohne Dienst")
 
     def test_complete_and_unreachable_and_no_token(self):
         everything = [{"domain": d, "title": t} for _, d, t in
