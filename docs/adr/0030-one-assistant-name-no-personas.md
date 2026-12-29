@@ -69,7 +69,10 @@ One persona was ever used, Joshua. What it cost:
    `retrain` and `flash` verbs, Haus's recording page and the negatives go.
 4. **The look is fixed**: accent #3ddc84 on ground #0c120e, in Haus and the
    app, as constants there. **The voice is fixed**: Piper
-   `de_DE-thorsten-high`, a literal in the stimme template.
+   `de_DE-thorsten-high`, a literal in the stimme template. (Amended
+   2026-12-29: Supertonic 3, voice M3. The owner chose it by ear among ten,
+   „Thorsten“ sounded gloomy to him. Still one voice, still a literal, still
+   on the box; „Timer“ and „ist“ are respelled for it by `stimme-aussprache`.)
 5. **What the Bote needed that was no costume stays, renamed for what it
    does** (ADR 0021 rule 4): the directory of the Bote's tools, its levels
    and context, the plain help (#863), the admin-only box level and the

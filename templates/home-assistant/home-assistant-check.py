@@ -25,7 +25,7 @@ import urllib.request
 # (Wyoming has three entries of one domain)
 EXPECTED = [
     ("Wyoming Whisper", "wyoming", "whisper"),
-    ("Wyoming Piper", "wyoming", "piper"),
+    ("Wyoming Sprachausgabe", "wyoming", ("piper", "supertonic")),  # the entry keeps the title it was made with
     ("Wyoming openWakeWord", "wyoming", "wake"),
     ("CalDAV", "caldav", ""),
     ("Music Assistant", "music_assistant", ""),
@@ -36,7 +36,7 @@ EXPECTED = [
 FIX = "in Home Assistant unter Einstellungen → Integrationen einrichten (templates/home-assistant/README.md)"
 STIMME_FIX = "laib add stimme, dann laib apply home-assistant: die Wyoming-Einträge kommen von selbst (#540)"
 FIXES = {"Frage als Gesprächsagent": "laib add frage, dann laib apply home-assistant: die Ollama-Integration auf Frage (#491)",
-         "Wyoming Whisper": STIMME_FIX, "Wyoming Piper": STIMME_FIX, "Wyoming openWakeWord": STIMME_FIX}
+         "Wyoming Whisper": STIMME_FIX, "Wyoming Sprachausgabe": STIMME_FIX, "Wyoming openWakeWord": STIMME_FIX}
 # an entry Home Assistant could not set up: it counts for no row. Of the voice's domains it is a
 # finding of its own, the server behind it is gone (#540)
 BROKEN = ("setup_error", "setup_retry", "migration_error", "failed_unload")
@@ -60,7 +60,7 @@ def report(token: str, base: str) -> dict:
             "severity": "gelb", "detail": f"Home Assistant antwortet nicht auf die Integrationsliste: {err}",
             "fix": "laib apply home-assistant (ersetzt einen HA_TOKEN, den Home Assistant ablehnt, #349)"}]}
     missing = [name for name, domain, title in EXPECTED
-               if not any(e.get("domain") == domain and e.get("state") not in BROKEN and (not title or title in (e.get("title") or "").lower())
+               if not any(e.get("domain") == domain and e.get("state") not in BROKEN and (not title or any(w in (e.get("title") or "").lower() for w in ([title] if isinstance(title, str) else title)))
                           for e in got)]
     dead = [e for e in got if e.get("domain") in VOICE and e.get("state") in BROKEN]
     findings = [{"severity": "gelb", "detail": f"{name}: fehlt", "fix": FIXES.get(name, FIX)} for name in missing]

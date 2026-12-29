@@ -1,6 +1,7 @@
 # What each change of this template brings the household, newest first: one
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
+Die Prüfung der Box erkennt auch die neue Stimme des Hauses
 Der Sprachassistent findet eine Band jetzt nach dem Klang („Air“, auch wenn er „Er“ versteht), beantwortet „Wie wird das Wetter?“ und versteht jeden Namen für einen Timer, auch „Knödeltimer“, und aus „Stelle den Timer auf 5 Minuten“ wird kein Timer mehr, der „den“ heißt.
 Nach einer Änderung prüft die Box jetzt zuverlässig, ob in Home Assistant noch alles antwortet; bisher fragte sie manchmal, während es noch startete.
 „Stelle einen Nudeltimer auf 8 Minuten“ versteht der Sprachassistent jetzt, und der Timer heißt dann auch so.

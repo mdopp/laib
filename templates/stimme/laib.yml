@@ -5,10 +5,10 @@ private: approval     # ADR 0032: what is spoken to the house; an agent looks in
 template: {registry: builtin, name: stimme, version: 1}
 free: [WHISPER_LANG]
 provides: [voice]
-upstream: [https://github.com/rhasspy/wyoming-piper, https://github.com/rhasspy/wyoming-faster-whisper, https://github.com/rhasspy/wyoming-openwakeword]   # where the Operator's web search looks first (#544)
+upstream: [https://github.com/marco-taylor/supertonic3-tts-german-wyoming, https://github.com/rhasspy/wyoming-faster-whisper, https://github.com/rhasspy/wyoming-openwakeword]   # where the Operator's web search looks first (#544)
 # The Wyoming set Home Assistant Assist speaks (ADR 0015): Whisper (STT),
-# Piper (TTS, German voice), openWakeWord (the wake word box.yml wakeword names, built in; ADR 0030),
-# and stimme-wakes in front of Whisper (#825). HA finds them at 127.0.0.1: on the host network, openWakeWord by a published port (#1166). On the
+# Supertonic (TTS, German voice; stimme-aussprache in front of it), openWakeWord (the wake word box.yml wakeword names, built in; ADR 0030),
+# and stimme-wakes in front of Whisper (#825). HA finds them at 127.0.0.1: on the host network, openWakeWord and speaking by a published port (#1166). On the
 # GPU box Whisper takes the card and follows the lease's
 # voice-device.env (cpu while a mode holds the card); on a box without a
 # GPU set the CPU image and device in values.yml.
@@ -23,7 +23,9 @@ secrets:
 data:
   - path: ${DATA_DIR}/stimme/whisper
     backup: false                  # model cache
-  - path: ${DATA_DIR}/stimme/piper
+  - path: ${DATA_DIR}/stimme/supertonic/models
+    backup: false                  # fetched once, 380 MB
+  - path: ${DATA_DIR}/stimme/supertonic/voices
     backup: false
   - path: ${DATA_DIR}/stimme/micro     # Stimme's status and the wakes per day (laib-wakes.json)
 health: {none: "the voice pipeline has no HTTP endpoint to probe; the unit state is the check"}
@@ -33,6 +35,6 @@ ports:
   - {port: 10300, lan: false}      # whisper
   - {port: 10301, lan: false}      # stimme-wakes, in front of Whisper: Home Assistant's Whisper entry (#825)
   - {port: 10302, lan: false}      # stimme-wakes: Frage's „ohne“ for a wake it answered with a tone; 0.0.0.0 for the frage pod, never the LAN
-  - {port: 10200, lan: false}      # piper, on loopback for Home Assistant
+  - {port: 10200, lan: false}      # stimme-aussprache, on loopback for Home Assistant
   - {port: 10400, lan: false}      # openwakeword
 gpu: true

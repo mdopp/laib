@@ -58,7 +58,7 @@ Assistant, so its URL is the one a browser reaches, https://home.<domain>:
 MA sends the browser there to sign in.
 
 Stimme's Wyoming entries (#540): when Stimme's servers answer (Whisper
-10300, or stimme-wakes in front of it on 10301 when that answers, #825; Piper
+10300, or stimme-wakes in front of it on 10301 when that answers, #825; speaking
 10200, openWakeWord 10400 on STIMME_HOST), this hook adds a
 Wyoming entry for each that HA has none for, found by host and port in HA's
 own .storage/core.config_entries (its REST API does not show an entry's
@@ -708,7 +708,7 @@ def assist_pipelines(stimme):
                         continue
                     upd[kind + "_language"] = langs[0]
                     if kind == "tts":
-                        upd["tts_voice"] = None   # the voice Piper was started with (Stimme's Thorsten)
+                        upd["tts_voice"] = None   # the one voice Stimme speaks with
                 if field == "wake_word_entity":
                     upd["wake_word_id"] = None
                 if field == "conversation_engine":
@@ -785,8 +785,8 @@ def pipeline_users(pid):
 
 def voice(stimme):
     """#634: one Assist pipeline named after the assistant (box.yml assistant, ADR 0030), Laib's own:
-    Frage with HA's local intents first (HA's own agent without Frage), Stimme's Whisper and Piper
-    (tts_voice None is the voice Piper runs with), and box.yml wakeword („Okay Nabu“ by default) as the server's
+    Frage with HA's local intents first (HA's own agent without Frage), Stimme's Whisper and speaking
+    (tts_voice None is the voice Stimme speaks with), and box.yml wakeword („Okay Nabu“ by default) as the server's
     wake word where Stimme's openWakeWord offers it (built in); else the one the preferred pipeline had, if the engine
     offers it, else none — never a wake word nobody can say. It is preferred, every satellite's
     pipeline select is on it, a satellite still on a word Laib chose before (wake_retired) moves to the phrase where the

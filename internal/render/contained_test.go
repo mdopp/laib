@@ -25,7 +25,7 @@ var unheld = map[string][]string{
 	"the demo":                         {"whoami"},
 	"the box's own network, a device or the GPU": {
 		"adguard", "druck", "esphome", "file-share-samba", "file-share-samba-members", "home-assistant", "home-assistant-matter",
-		"home-assistant-zwave", "llama", "llama-embed", "music-assistant", "scan", "stimme-piper", "stimme-wakes", "stimme-openwakeword", "stimme-whisper"},
+		"home-assistant-zwave", "llama", "llama-embed", "music-assistant", "scan", "stimme-wakes", "stimme-openwakeword", "stimme-whisper"},
 }
 
 func TestContainersAreHeldAndTheExceptionsOnlyShrink(t *testing.T) {

@@ -1460,7 +1460,7 @@ class Stimme(Hook):
 
 class Voice(Stimme):
     """#634: one Assist pipeline named after the assistant (box.yml assistant, ADR 0030): Frage with
-    HA's local intents first, Stimme's Whisper and Piper, okay_nabu where openWakeWord offers it
+    HA's local intents first, Stimme's Whisper and speaking, okay_nabu where openWakeWord offers it
     and never one the engine does not offer. Preferred, and every satellite's pipeline select on
     it; the Solaris-era pipelines and Joshua's go once nothing uses them, else they are renamed. The
     satellites' end-of-speech setting is VOICE_VAD. A fictitious household: two satellites."""
@@ -1513,7 +1513,7 @@ class Voice(Stimme):
                                             "stt_language", "tts_engine", "tts_language", "tts_voice")},
                          {"language": "de", "conversation_engine": "conversation.frage", "conversation_language": "de", "prefer_local_intents": True,
                           "stt_engine": "stt.faster_whisper", "stt_language": "de", "tts_engine": "tts.piper", "tts_language": "de_DE",
-                          "tts_voice": None}, "tts_voice None is the voice Piper runs with, Thorsten")
+                          "tts_voice": None}, "tts_voice None is the one voice Stimme speaks with")
         self.assertEqual(HA["preferred"], j["id"])
         self.assertEqual(set(self.selects("pipeline").values()) | set(self.selects("pipeline_n").values()), {"Homes"}, log)
         self.assertEqual(set(self.selects("vad_sensitivity").values()), {"aggressive"})
