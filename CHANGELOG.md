@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.115.0](https://github.com/mdopp/laib/compare/v2.114.0...v2.115.0) (2026-12-29)
+
+
+### Features
+
+* **home-assistant:** a timer by its compound, „Nudeltimer“ ([#1760](https://github.com/mdopp/laib/issues/1760)) ([497ed67](https://github.com/mdopp/laib/commit/497ed678f43224256174433d7d3593353c87196c))
+
 ## [2.114.0](https://github.com/mdopp/laib/compare/v2.113.0...v2.114.0) (2026-12-29)
 
 
