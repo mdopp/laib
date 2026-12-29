@@ -9,6 +9,8 @@ After=home-assistant.service
 [Service]
 Type=oneshot
 Environment=HA_TOKEN=${NAMES_TOKEN}
+# the bands, by how they sound (owner 2026-12-29): read from Music Assistant, written to custom_templates
+Environment=MA_TOKEN=${MA_TOKEN}
 StandardInput=file:%h/.config/containers/systemd/home-assistant/home-assistant-sender.py
-ExecStart=/bin/sh -c 'systemctl --user -q is-active home-assistant.service || { echo "Home Assistant is not running: the stations wait"; exit 0; }; exec /usr/bin/podman run --rm -i --name home-assistant-sender --network host --security-opt label=disable -e HA_TOKEN -e RADIO=/radio -e SAETZE=/saetze/de -v ${DATA_DIR}/file-share/data/radio:/radio:ro -v ${DATA_DIR}/home-assistant/homeassistant/custom_sentences:/saetze ${CHECK_IMAGE} python3 -'
+ExecStart=/bin/sh -c 'systemctl --user -q is-active home-assistant.service || { echo "Home Assistant is not running: the stations wait"; exit 0; }; exec /usr/bin/podman run --rm -i --name home-assistant-sender --network host --security-opt label=disable -e HA_TOKEN -e MA_TOKEN -e RADIO=/radio -e SAETZE=/saetze/de -e VORLAGEN=/vorlagen -v ${DATA_DIR}/file-share/data/radio:/radio:ro -v ${DATA_DIR}/home-assistant/homeassistant/custom_sentences:/saetze -v ${DATA_DIR}/home-assistant/homeassistant/custom_templates:/vorlagen ${CHECK_IMAGE} python3 -'
 TimeoutStartSec=2min

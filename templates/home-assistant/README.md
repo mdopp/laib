@@ -136,7 +136,17 @@ pre-start therefore writes Laib's own sentences, a file Laib owns whole,
   Homes and takes them out there (owner 2026-12-25), and has Home
   Assistant read its sentences again when something changed.
 - **LaibMusik**: „Spiel(e) Musik | Lieder | Songs | etwas von <Künstler>“,
-  the artist a wildcard.
+  the artist a wildcard: Whisper writes an English name as it sounds in
+  German („Air“ came as „Er“, and Music Assistant played the first name with
+  those letters in it, owner 2026-12-29). So `home-assistant-sender.py` also
+  keeps `custom_templates/laib_baender.jinja`: every artist of Music
+  Assistant's library under how it sounds, read every five minutes with
+  `MA_TOKEN`, and the macro `laib_band` picks the one that sounds like what was
+  heard. None does: „Ich finde keine Band, die wie Er klingt.“, and nothing plays.
+- **LaibWetter**: „Wie wird das Wetter [heute | morgen]?“, answered from Home
+  Assistant's own weather for today and tomorrow. It fires the event
+  `homes_zeigen` with the satellite's room, and Homes shows today, tomorrow and
+  the week on that room's displays for 15 seconds.
 
 `packages/laib_medien.yaml` answers them with an `intent_script`: Music
 Assistant's `play_media` (radio by name, artist by name) on the room's
