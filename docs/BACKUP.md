@@ -66,7 +66,7 @@ One tool, one declaration per service, one key.
 - **The logins Laib made** (#441). The sheet also lists every admin login a
   template marks (`login:` on a secret): LLDAP's admin, your own first
   password, AdGuard, Paperless, Immich, Jellyfin, Home Assistant, the
-  Vaultwarden admin token, Audiobookshelf, MQTT. It shows the user and the
+  Vaultwarden admin token, MQTT. It shows the user and the
   address, never the password. `laib recovery-sheet --vaultwarden <file>`
   writes them with their passwords as a Bitwarden JSON import file (mode
   0600, never over an existing file, nothing on the terminal). In

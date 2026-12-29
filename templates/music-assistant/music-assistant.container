@@ -10,10 +10,6 @@ Volume=${DATA_DIR}/music-assistant/data:/data:z
 # the share's audiobooks, read only: MA's own folder source plays them on the speakers, by the same paths
 # Homes names (homes internal/buecher). MA takes a source only from a mount of its own, best below /media
 Volume=${DATA_DIR}/file-share/data/audiobooks:/media/audiobooks:ro
-# MA does not read this: it ties Audiobookshelf's key to this unit, so the
-# apply in which audiobookshelf hands it over re-applies Music Assistant and
-# its post-deploy adds the Audiobookshelf source (#646, #349's pattern)
-Environment=LAIB_ABS_TOKEN=${ABS_TOKEN}
 AddCapability=DAC_READ_SEARCH,SYS_ADMIN
 SecurityLabelDisable=true
 AutoUpdate=registry

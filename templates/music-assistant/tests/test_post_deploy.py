@@ -19,7 +19,7 @@ MA, JF = {}, {}
 def fresh(onboarded=None, jellyfin=True, music=True):
     MA.clear()
     MA.update(users={}, tokens={}, n=0, providers={}, flows={}, onboard=False, core={}, logins=0, setups=0, logouts=0, fail_jellyfin=False,
-              radios=[], dead=set(), abs_keys={"abs-api-key-1", "abs-api-key-2"})
+              radios=[], dead=set())
     if onboarded:
         MA["users"][onboarded[0]] = onboarded[1]
     JF.clear()
@@ -112,7 +112,7 @@ class FakeMA(Base):
                     return ok(self.step("f0", "abort", reason="already_configured"))
                 self.add(d, {})
                 return ok(self.step("f0", "finish", result={"instance_id": d}))
-            if d not in ("jellyfin", "audiobookshelf", "filesystem_local"):
+            if d not in ("jellyfin", "filesystem_local"):
                 return self.reply(400, b"Unknown provider domain")
             MA["flows"]["f1"] = ("setup", d, None)
             return ok(self.step("f1", "form", entries=[{"key": k} for k in self.keys(d)]))
@@ -125,7 +125,7 @@ class FakeMA(Base):
             v = a["values"]
             if d == "filesystem_local":
                 v = {"refused": v.get("path") != "/media/audiobooks", **v}
-            refused = v.pop("refused") if d == "filesystem_local" else (v.get("api_token") not in MA["abs_keys"] or v.get("url") != "http://127.0.0.1:13378") if d == "audiobookshelf" else \
+            refused = v.pop("refused") if d == "filesystem_local" else \
                 (MA["fail_jellyfin"] or JF["users"].get(v.get("username"), {}).get("pw") != v.get("password"))
             if refused:
                 MA["flows"][a["flow_id"]] = (kind, d, iid)
@@ -135,6 +135,9 @@ class FakeMA(Base):
             else:
                 MA["providers"][iid].update(status="loaded", data=v)
             return ok(self.step(a["flow_id"], "finish", result={"instance_id": iid}))
+        if c == "config/providers/remove":
+            del MA["providers"][a["instance_id"]]
+            return ok(None)
         if c == "config/providers/save":        # an existing instance only; guest access off: MA revokes the guests
             p = MA["providers"][a["instance_id"]]
             p["values"] = {**p.get("values", {}), **a["values"]}
@@ -177,7 +180,7 @@ class FakeMA(Base):
     def keys(self, d):
         if d == "filesystem_local":
             return ("content_type", "path")
-        return ("url", "username", "password", "api_token", "verify_ssl") if d == "audiobookshelf" else ("url", "username", "password", "verify_ssl")
+        return ("url", "username", "password", "verify_ssl")
 
     def add(self, domain, values):
         iid = f"{domain}--{len(MA['providers'])}"
@@ -265,9 +268,8 @@ class PostDeploy(unittest.TestCase):
         self.radio.mkdir(parents=True)
         Path(self.tmp.name, "music-assistant/data").mkdir(parents=True)
 
-    def run_hook(self, ha_token="", jf_admin_pw=JF_ADMIN_PW, ma_pw=MA_PW, jellyfin=None, abs_key="", party=None, tv=None):
+    def run_hook(self, ha_token="", jf_admin_pw=JF_ADMIN_PW, ma_pw=MA_PW, jellyfin=None, party=None, tv=None):
         env = {"PATH": os.environ["PATH"], "LAIB_DOMAIN": "box.test", "MA_WAIT_SECONDS": "0.05", "LAIB_DATA_DIR": self.tmp.name,
-               "LAIB_SECRET_ABS_MA_TOKEN": abs_key, "ABS_URL": "http://127.0.0.1:13378",
                "MA_URL": f"http://127.0.0.1:{self.ma.server_port}", "JELLYFIN_URL": jellyfin or f"http://127.0.0.1:{self.jf.server_port}",
                "MA_ADMIN_USER": "laib", "JELLYFIN_ADMIN_USER": "admin", "LAIB_SECRET_MA_ADMIN_PASSWORD": ma_pw,
                "LAIB_SECRET_JELLYFIN_ADMIN_PASSWORD": jf_admin_pw, "LAIB_SECRET_JELLYFIN_MA_PASSWORD": JF_MA_PW,
@@ -279,7 +281,7 @@ class PostDeploy(unittest.TestCase):
         p = subprocess.run([str(HOOK)], env=env, capture_output=True, text=True, timeout=60)
         handed = dict(l[len("laib-secret: "):].split("=", 1) for l in p.stdout.splitlines() if l.startswith("laib-secret: "))
         rest = "\n".join(l for l in (p.stdout + "\n" + p.stderr).splitlines() if not l.startswith("laib-secret: "))
-        for value in [MA_PW, JF_ADMIN_PW, JF_MA_PW, ha_token, abs_key, *handed.values()]:
+        for value in [MA_PW, JF_ADMIN_PW, JF_MA_PW, ha_token, *handed.values()]:
             if value:
                 self.assertNotIn(value, rest, "a password or a token in the hook's log (#214)")
         return p, handed, rest
@@ -397,28 +399,21 @@ class PostDeploy(unittest.TestCase):
         self.assertEqual({r["url"] for r in MA["radios"]}, {"https://neu.example.org/w5", "https://radio-moewe.example.net/live", "https://eigen.example.org/"}, log)
 
     def test_the_shares_audiobooks_are_a_source_once(self):
+        fresh()
         for _ in range(2):
             p, _, log = self.run_hook()
             self.assertEqual(p.returncode, 0, log)
             (b,) = self.providers("filesystem_local")
             self.assertEqual(b["data"], {"content_type": "audiobooks", "path": "/media/audiobooks"})
 
-    def test_audiobookshelf_becomes_a_source_with_the_key_it_handed_over(self):
+    def test_the_source_audiobookshelf_goes_and_the_others_stay(self):
         fresh()
-        p, _, log = self.run_hook()
-        self.assertEqual((p.returncode, self.providers("audiobookshelf")), (0, []), log)
-        self.assertIn("laib add audiobookshelf", log)
-        p, _, log = self.run_hook(abs_key="abs-api-key-1")
-        self.assertEqual(p.returncode, 0, log)
-        (a,) = self.providers("audiobookshelf")
-        self.assertEqual((a["data"]["url"], a["data"]["api_token"]), ("http://127.0.0.1:13378", "abs-api-key-1"))
-        p, _, log = self.run_hook(abs_key="abs-api-key-1")
-        self.assertEqual((p.returncode, len(self.providers("audiobookshelf"))), (0, 1), log)
-        # ABS minted a new key (the old one refused): MA takes it, still one source
-        p, _, log = self.run_hook(abs_key="abs-api-key-2")
-        self.assertEqual(p.returncode, 0, log)
-        (a,) = self.providers("audiobookshelf")
-        self.assertEqual(a["data"]["api_token"], "abs-api-key-2")
+        self.run_hook()
+        MA["providers"]["abs1"] = {"instance_id": "abs1", "domain": "audiobookshelf", "status": "error"}
+        for _ in range(2):
+            p, _, log = self.run_hook()
+            self.assertEqual((p.returncode, self.providers("audiobookshelf")), (0, []), log)
+            self.assertEqual([len(self.providers(d)) for d in ("jellyfin", "radiobrowser", "filesystem_local")], [1, 1, 1])
 
     # owner 2026-12-26: the party view, off until he says so; off throws every guest out
     def test_the_party_is_closed_until_the_owner_opens_it(self):

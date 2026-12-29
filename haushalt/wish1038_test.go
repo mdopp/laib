@@ -103,7 +103,7 @@ func TestWishStandAnswersEachState(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			b := &box{aufgaben: c.task, inbox: c.inbox}
-			out, code, errs, _ := run1038(t, "homes", b, "wish", "stand", "standort=reitti", "podcasts=audiobookshelf")
+			out, code, errs, _ := run1038(t, "homes", b, "wish", "stand", "standort=reitti", "podcasts=file-share")
 			var got []Stand
 			if code != exitOK || json.Unmarshal([]byte(out), &got) != nil || len(got) != 1 {
 				t.Fatalf("exit %d %s %s", code, out, errs)

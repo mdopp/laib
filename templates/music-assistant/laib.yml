@@ -9,8 +9,7 @@ upstream: [https://github.com/music-assistant/server, https://music-assistant.io
 # "spiele Einslive", playlists, podcasts on the speakers (ADR 0015). Host
 # network for player discovery (mDNS, Chromecast, DLNA); Jellyfin is its
 # music provider, Radio Browser its radio provider, the share's radio/
-# stations its radio favourites, Audiobookshelf (once there) its books
-# (#646). Usable after `laib add`
+# stations its radio favourites (#646), the share's audiobooks its books. Usable after `laib add`
 # without a form (#526): post-deploy onboards it with Laib's administrator,
 # adds both sources (Jellyfin through its own account `musicassistant`) and
 # hands Home Assistant a token; Home Assistant's post-deploy then adds the
@@ -29,9 +28,6 @@ secrets:
     dataBound: true                  # MA keeps only its hash: laib secret rotate refuses it (#353)
   - name: JELLYFIN_MA_PASSWORD       # the Jellyfin account `musicassistant` (#526, as homeassistant in #375): post-deploy sets it on every apply
   - name: JELLYFIN_ADMIN_PASSWORD    # media's: post-deploy makes the account musicassistant with it; without media no Jellyfin source
-    external: true
-    optional: true
-  - name: ABS_MA_TOKEN               # minted by audiobookshelf's post-deploy (#646): the key of ABS's user musicassistant; without ABS none
     external: true
     optional: true
   - name: HA_MUSIC_ASSISTANT_TOKEN   # minted here (an administrator's long-lived MA token), for Home Assistant's integration and its check

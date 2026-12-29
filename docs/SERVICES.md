@@ -24,7 +24,7 @@ Pod YAML and `variables.json`, with `podlet`/hand for the units, then
 | home-assistant (8123, zwave 8091, 3 containers) | `home-assistant` | built-in: HA, Z-Wave JS UI, Matter on the host network; onboarding and the Wyoming/CalDAV/MQTT integrations are configuration in HA |
 | solaris (4 containers: chat, gatekeeper, …) | retired (ADR 0015); Homes + Bote + Frage | `bote`, `frage` and `homes` built-ins exist; Homes is its own repo, `mdopp/homes` |
 | solaris-whisper, solaris-tts, solaris-wakeword-trainer, solaris-whisper-batch (GPU) | `stimme` | built-in: Whisper, Piper and openWakeWord as Wyoming units; the wake word is the pretrained „Okay Nabu“ (ADR 0030, amended 2026-12-04; Laib's own trainer, `laib-wakeword-trainer`, #128, is gone); Martin (Kokoro, OpenAI API) is not in the Assist path; whisper-batch went with its only user |
-| media (Jellyfin, GPU) | `media` + `audiobookshelf` + `music-assistant` | built-ins: Jellyfin keeps music and video; the family logs in with their LLDAP accounts through the LDAP-Authentication plugin, Quick Connect on (#256); ServiceBay's twin libraries ("Music2" on Music's folders) are removed by media's post-deploy (#646). Audiobookshelf takes Hörbücher, Hörspiele and Podcasts: metadata next to the files, a paced one-time match against audible.de, Hörspiel series from `<NNN> - <Titel>`, the feeds of `podcasts/sync_podcasts.py` subscribed with auto-download (#646); its family login is set from Laib's OIDC secret on every apply, the cached client rebuilt, so the drift that retired it on ServiceBay cannot stay (#255). Music Assistant drives the speakers for Assist, with the share's radio stations as favourites and Audiobookshelf as a source (#646) |
+| media (Jellyfin, GPU) | `media` + `music-assistant` + `homes` | built-ins: Jellyfin keeps music and video; the family logs in with their LLDAP accounts through the LDAP-Authentication plugin, Quick Connect on (#256); ServiceBay's twin libraries ("Music2" on Music's folders) are removed by media's post-deploy (#646). Homes plays the share's Hörbücher, Hörspiele and the podcasts itself (owner 2026-12-29). Music Assistant drives the speakers for Assist, with the share's radio stations as favourites and the share's audiobooks as a source (#646) |
 | immich (4 containers, ML) | `immich` | built-in |
 | paperless (3 containers) | `paperless` | built-in with OIDC logins through Authelia |
 | radicale (5232) | `radicale` | built-in: LDAP logins against LLDAP, owner-only rights |
@@ -49,7 +49,7 @@ Pod YAML and `variables.json`, with `podlet`/hand for the units, then
 ## The count
 
 - Built-ins done (23): caddy, auth (Authelia + LLDAP), adguard, whoami,
-  werkstatt, bote, frage, llama, media, audiobookshelf, music-assistant,
+  werkstatt, bote, frage, llama, media, music-assistant,
   radicale, vaultwarden, mosquitto, esphome, beets, home-assistant,
   immich, file-share, stimme (whisper, piper, openwakeword),
   paperless, homes, usage-metrics. Every unit that runs on the box today has a Laib template.
@@ -58,8 +58,9 @@ Pod YAML and `variables.json`, with `podlet`/hand for the units, then
 
 ## The Jellyfin finding (2026-10-10)
 
-Since 2026-12-27 podcasts are Homes' own (it reads the feeds itself) and no
-longer in Audiobookshelf; what follows is how it was solved in October.
+Since 2026-12-27 podcasts and since 2026-12-29 the audiobooks are Homes' own (it
+reads the feeds and the folder itself), and Audiobookshelf left the box; what
+follows is how it was solved in October.
 
 Audiobooks played in the middle of music on the phone, and podcasts never
 appeared. Read-only look at the box: the music folder is clean (1,960
@@ -98,7 +99,7 @@ again. The fix, in the order the family is never without their books:
    content, red with the reason otherwise.
 
 Afterwards Symfonium sees music (and video) only; Hörbücher and Podcasts
-are in Homes (Audiobookshelf's app and address until 2026-12-29), radio on the
+are in Homes itself, radio on the
 speakers through Music Assistant and Home Assistant.
 - Repos that need a `laib.yml`: flutstunde.
 - Decisions: `mdopp/laib-templates` to create (usage-metrics: kept, #238).

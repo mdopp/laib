@@ -15,9 +15,9 @@ Assistant (#526).
   (`check/laib-sender.json`); a stream MA cannot open is named in the log
   and tried again. Die Sender
   aus dem alten Jellyfin-„Radio" spielen so auf den Lautsprechern.
-- **Audiobookshelf as a source** (#646): once audiobookshelf hands over
-  `ABS_MA_TOKEN` (its user `musicassistant`'s API key), Hörbücher
-  play on the speakers. A podcast comes from Homes, as its episode's address. A new key sets the source up again.
+- **The share's audiobooks as a source** (owner 2026-12-29): MA's own folder
+  source reads `/media/audiobooks`, read only; Homes starts a book on a speaker
+  by its path. A podcast comes from Homes, as its episode's address.
 - Jellyfin libraries on `/media/podcasts`, `/media/radio` or
   `/media/audiobooks` are not given to MA's Jellyfin account: they are
   not music.

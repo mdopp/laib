@@ -15,7 +15,7 @@ HOOK = Path(__file__).resolve().parent.parent / "post-deploy"
 LDAP_PW, ADMIN_PW, HA_PW = "-ldap-ro-pw-8K", "admin-pw-3J", "ha-svc-pw-7Q"
 PLUGIN = "958aad6637844d2ab89aa7b6fab6e25c"
 JF = {}
-SIDE = {}   # what Audiobookshelf and Music Assistant answer media's ordering guard (#646)
+SIDE = {}   # what Music Assistant answers media's ordering guard (#646)
 
 
 def fresh():
@@ -24,7 +24,7 @@ def fresh():
               config={"QuickConnectAvailable": False, "ServerName": "x"}, locations={}, options={}, option_posts=0, types={}, deleted=[],
               media={"music", "movies"}, tokens={}, minted=0, keys={})   # the folders Jellyfin sees under its own /media mount (#651)
     SIDE.clear()
-    SIDE.update(abs_token="abs-key-1", ma_token="ma-tok-1", abs_libs=[], abs_totals={}, radios=0)
+    SIDE.update(ma_token="ma-tok-1", radios=0)
 
 
 class FakeJellyfin(BaseHTTPRequestHandler):
@@ -202,8 +202,7 @@ class FakeJellyfin(BaseHTTPRequestHandler):
 
 
 class FakeSide(BaseHTTPRequestHandler):
-    """Audiobookshelf (/api/libraries with MA's API key) and Music Assistant (/api with HA's token), as far as
-    media's guard asks them: are the books, the podcasts and the radio there before Jellyfin lets them go"""
+    """Music Assistant (/api with HA's token), as far as media's guard asks it: is the radio there before Jellyfin lets it go"""
 
     def log_message(self, *a):
         pass
@@ -215,15 +214,6 @@ class FakeSide(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
-
-    def do_GET(self):
-        if self.headers.get("Authorization") != "Bearer " + SIDE["abs_token"]:
-            return self.reply(401)
-        if self.path == "/api/libraries":
-            return self.reply(200, {"libraries": SIDE["abs_libs"]})
-        if m := re.fullmatch(r"/api/libraries/([^/?]+)/items\?limit=1", self.path):
-            return self.reply(200, {"results": [], "total": SIDE["abs_totals"].get(m.group(1), 0)})
-        self.reply(404)
 
     def do_POST(self):
         b = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
@@ -251,7 +241,7 @@ class PostDeploy(unittest.TestCase):
 
     def run_hook(self, **extra):
         side = f"http://127.0.0.1:{self.side.server_port}"
-        env = dict(os.environ, ABS_URL=side, MA_URL=side, **extra, JELLYFIN_URL=f"http://127.0.0.1:{self.srv.server_port}", LAIB_DATA_DIR=self.tmp.name,
+        env = dict(os.environ, MA_URL=side, **extra, JELLYFIN_URL=f"http://127.0.0.1:{self.srv.server_port}", LAIB_DATA_DIR=self.tmp.name,
                    MEDIA_ROOT=str(self.media), BASE_DN="dc=vm,dc=test", ADMIN_USER="admin",
                    LAIB_SECRET_JELLYFIN_ADMIN_PASSWORD=ADMIN_PW, LAIB_SECRET_JELLYFIN_LDAP_PASSWORD=LDAP_PW)
         return subprocess.run([sys.executable, str(HOOK)], env=env, capture_output=True, text=True, timeout=60)
@@ -518,12 +508,11 @@ class PostDeploy(unittest.TestCase):
         p = self.run_hook()
         self.assertEqual((p.returncode, len(JF["deleted"])), (0, 5), p.stdout + p.stderr)
 
-    def ready(self, books=140, radios=8):
-        SIDE.update(abs_libs=[{"id": "abs-b", "mediaType": "book", "folders": [{"fullPath": "/audiobooks"}]}],
-                    abs_totals={"abs-b": books}, radios=radios)
+    def ready(self, radios=8):
+        SIDE.update(radios=radios)
 
     def secrets(self):
-        return {"LAIB_SECRET_ABS_MA_TOKEN": "abs-key-1", "LAIB_SECRET_HA_MUSIC_ASSISTANT_TOKEN": "ma-tok-1"}
+        return {"LAIB_SECRET_HA_MUSIC_ASSISTANT_TOKEN": "ma-tok-1"}
 
     def test_spoken_word_stays_in_jellyfin_until_the_owner_switches(self):
         self.box()
@@ -535,27 +524,26 @@ class PostDeploy(unittest.TestCase):
 
     def test_spoken_word_goes_only_once_its_replacement_answers(self):
         ids = self.box()
-        self.ready(books=0, radios=0)            # ABS still scanning the books, MA without radio
-        p = self.run_hook(SPOKEN_WORD="audiobookshelf", **self.secrets())
-        self.assertNotEqual(p.returncode, 0, "the family's audiobooks would stay in Jellyfin, yet the apply is green")
-        self.assertIn("Podcasts", JF["deleted"])
-        self.assertTrue({"Audiobooks", "Radio"} <= self.names(), "removed before the replacement holds anything")
-        self.assertIn("Audiobooks", p.stderr)
+        self.ready(radios=0)            # MA without radio
+        p = self.run_hook(SPOKEN_WORD="homes", **self.secrets())
+        self.assertNotEqual(p.returncode, 0, "the radio would stay in Jellyfin, yet the apply is green")
+        self.assertTrue({"Podcasts", "Audiobooks"} <= set(JF["deleted"]), "Homes has them itself")
+        self.assertIn("Radio", self.names(), "removed before the replacement holds anything")
         self.assertIn("Radio", p.stderr)
         self.ready()
-        p = self.run_hook(SPOKEN_WORD="audiobookshelf", **self.secrets())
+        p = self.run_hook(SPOKEN_WORD="homes", **self.secrets())
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertFalse({"Audiobooks", "Podcasts", "Radio"} & self.names())
         self.assertTrue({"Music", "Music (cdopp)", "Movies", "Movies (mdopp)", "Shows"} <= self.names(), "music or video went too")
         self.assertNotIn(f"<string>{ids['Audiobooks']}</string>", self.xml.read_text(), "new users get a library that is gone")
 
-    def test_spoken_word_without_audiobookshelf_or_music_assistant_stays(self):
+    def test_the_radio_without_music_assistant_stays(self):
         self.box()
         self.ready()
-        p = self.run_hook(SPOKEN_WORD="audiobookshelf")      # neither key handed over yet: ABS not installed
+        p = self.run_hook(SPOKEN_WORD="homes")      # no key handed over yet: MA not installed
         self.assertNotEqual(p.returncode, 0)
-        self.assertTrue({"Audiobooks", "Radio"} <= self.names())
-        self.assertIn("laib add audiobookshelf", p.stderr)
+        self.assertIn("Radio", self.names())
+        self.assertIn("laib add music-assistant", p.stderr)
 
 
 if __name__ == "__main__":
