@@ -64,6 +64,9 @@ class Fake:
         if "addUserToGroup" in q:
             self.users[v["u"]]["groups"].append(next(n for n, i in self.groups.items() if i == v["g"]))
             return {"addUserToGroup": {"ok": True}}
+        if "deleteUser" in q:
+            del self.users[v["u"]]
+            return {"deleteUser": {"ok": True}}
         raise AssertionError(q)
 
     def reset(self, user, headers):
@@ -152,6 +155,27 @@ class Person(unittest.TestCase):
         self.assertEqual([p["user"] for p in self.run_tool("pending")], ["ben"])
         del self.fake.users["ben"]   # removed in LLDAP: no longer waiting
         self.assertEqual(self.run_tool("pending"), [])
+
+    def test_remove_ends_an_account_once_and_says_the_same_again(self):
+        """owner 2026-12-29, „Entfernen sollte dann auch über Homes laufen“"""
+        self.invite()
+        self.assertEqual(self.run_tool("remove", "anna"), {"user": "anna", "email": "anna@vm.test", "name": "Anna Muster"})
+        self.assertNotIn("anna", self.fake.users)
+        self.assertEqual(self.run_tool("remove", "anna")["email"], "anna@vm.test", "a service that did not answer is asked again")
+        self.assertEqual(self.run_tool("pending"), [])
+        self.invite()   # back under the same name: an account again, no longer one that went
+        self.assertNotIn("anna", json.loads((self.cfg / "laib-removed.json").read_text()))
+
+    def test_remove_keeps_the_last_admin_the_boxs_accounts_and_a_stranger(self):
+        self.invite(user="ben", email="ben@vm.test", group="admins")
+        self.assertIn("letzte Admin", self.run_tool("remove", "ben", code=3)["error"])
+        for user in ("admin", "radicale"):
+            self.assertIn("Konto der Box", self.run_tool("remove", user, code=3)["error"])
+        self.assertIn("gibt es nicht", self.run_tool("remove", "carla", code=3)["error"])
+        self.assertEqual(sorted(self.fake.users), ["admin", "ben", "radicale"])
+        self.invite(group="admins")
+        self.run_tool("remove", "ben")
+        self.assertNotIn("ben", self.fake.users)
 
     def test_lldap_down_creates_nothing(self):
         self.env["LAIB_SECRET_LLDAP_ADMIN_PASSWORD"] = "wrong"

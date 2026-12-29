@@ -100,7 +100,6 @@ flowchart TB
     t_whoami["Testseite<br/>Zeigt, dass die Box antwortet"]:::s0
   end
   subgraph l1["Schicht 1 · Bausteine"]
-    t_audiobookshelf["Audiobookshelf<br/>Hörbücher, Hörspiele"]:::s1
     t_beets["Musik ordnen<br/>Erkennt und sortiert neue Musik"]:::s1
     t_druck["Drucken<br/>Jeder Drucker für jedes Gerät, ohne App"]:::s1
     t_esphome["ESPHome<br/>Firmware für Sprachgeräte und Sensoren"]:::s1
@@ -135,7 +134,6 @@ flowchart TB
   laib --> p_disk
   t_archiv -.-> t_radicale
   t_archiv -.-> t_immich
-  t_audiobookshelf --> t_file_share
   t_beets --> t_file_share
   t_bote ==>|Tür| laib
   t_bote -.-> t_home_assistant
@@ -150,7 +148,6 @@ flowchart TB
   t_homes -.-> t_reitti
   t_homes -.-> t_radicale
   t_homes -.-> t_paperless
-  t_homes -.-> t_audiobookshelf
   t_homes -.-> t_media
   t_homes -.-> t_bote
   t_homes -.-> t_file_share
@@ -319,7 +316,6 @@ Standard programs that hold data or give a capability, no household logic of the
 
 | Service | Beschreibung | Runs |
 |---|---|---|
-| [Audiobookshelf](templates/audiobookshelf/) `audiobookshelf` | Hörbücher, Hörspiele, Podcasts | [audiobookshelf](https://github.com/advplyr/audiobookshelf) |
 | [Musik ordnen](templates/beets/) `beets` | Erkennt und sortiert neue Musik | [beets](https://hub.docker.com/r/linuxserver/beets) |
 | [Drucken](templates/druck/) `druck` | Jeder Drucker für jedes Gerät, ohne App | [laib-druck](druck/) |
 | [ESPHome](templates/esphome/) `esphome` | Firmware für Sprachgeräte und Sensoren | [esphome](https://github.com/esphome/esphome) |
@@ -415,7 +411,7 @@ on the box now: `laib status`, and `docs/ZIELBILD.md`):
 | Operator (admin agent), lease, Frage | `operator/`, `lease/`, `frage/` | e2e with a scripted model; against the box's model: the Operator runs and its last morning report is green <!-- box: laib status ~ "operator": "läuft" ~ "morgenbericht": \{[^}]*"outcome": "green" --> *(box 2026-11-12: yes)* |
 | Bote (Hermes on Signal, Matrix and/or Telegram) with the `ha` and `automat` tools; approvals only in the Inbox (#778) | `templates/bote`, `automat/` | config rendered and checked against Hermes' source; automat unit-tested against a fake HA |
 | Homes (the surface): Box page, pairing, companion API for the widgets | `mdopp/homes`, `templates/homes` | unit tests against a fake Laib; installed on the Kraftwerk by hand after migration day (#379) |
-| 29 templates for every unit the box runs today | `templates/` | lint + render; caddy, auth, adguard and radicale installed in the VM |
+| 28 templates for every unit the box runs today | `templates/` | lint + render; caddy, auth, adguard and radicale installed in the VM |
 
 The NUC trial (#23, #27) was the first real run; `docs/INSTALL.md` has the
 pre-flight. The Kraftwerk runs Laib since migration day (2026-10-19); what

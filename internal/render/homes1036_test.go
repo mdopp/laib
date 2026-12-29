@@ -39,7 +39,7 @@ func TestHomesGetsTheModulesLeftOff(t *testing.T) {
 func TestHomesUsesEveryBackend(t *testing.T) {
 	st := shippedBox(t)
 	uses := st.Services["homes"].Contract.Uses
-	for _, b := range []string{"home-assistant", "reitti", "radicale", "paperless", "audiobookshelf", "media", "bote", "file-share", "usage-metrics", "immich"} {
+	for _, b := range []string{"home-assistant", "reitti", "radicale", "paperless", "media", "bote", "file-share", "usage-metrics", "immich"} {
 		if !slices.Contains(uses, b) {
 			t.Errorf("uses: lacks %s: %v", b, uses)
 		}

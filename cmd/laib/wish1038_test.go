@@ -40,7 +40,7 @@ func TestHomesWishForAModuleAndItsStandThroughTheDoor(t *testing.T) {
 		var out bytes.Buffer
 		c.env.Out, c.env.JSON = &out, true
 		defer func() { c.env.Out, c.env.JSON = nil, false }()
-		if rc := c.wish(t, "stand", "standort=reitti", "podcasts=audiobookshelf"); rc != cli.ExitOK {
+		if rc := c.wish(t, "stand", "standort=reitti", "podcasts=file-share"); rc != cli.ExitOK {
 			t.Fatalf("stand rc %d: %s", rc, out.String())
 		}
 		var got []map[string]any

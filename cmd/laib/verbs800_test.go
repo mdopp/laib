@@ -58,7 +58,7 @@ func TestTheVerbsNoAgentReaches(t *testing.T) {
 		}
 	}
 	slices.Sort(off)
-	want := []string{"add", "disk", "init", "operator", "recovery-sheet", "remove", "secret", "self", "serve", "token"}
+	want := []string{"add", "disk", "init", "operator", "person_remove_kern", "recovery-sheet", "remove", "secret", "self", "serve", "token"}
 	if !slices.Equal(off, want) {
 		t.Errorf("verbs off MCP: %v, want %v", off, want)
 	}

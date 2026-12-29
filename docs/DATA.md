@@ -23,6 +23,9 @@ section at the end ("On the box, 2026-11-10"), from `laib status`.
 the user without a password and Authelia mails the set-password link;
 only a human invites an admin (cmd/laib/person.go `cmdPersonInviteKern`, the kernel part laib-haushalt asks for the account, #1234;
 cmd/laib/person360_test.go `TestOnlyAHumanInvitesAnAdmin`). A person's
+access ends with `laib person remove <user>`, a card a human approves
+(docs/OUTSIDE.md); auth keeps the name and mail of who went in
+`laib-removed.json`, so the services' sign-outs can run again. A person's
 messenger numbers are box.yml `people`, changed only by a proposal
 (docs/STATE.md, "people").
 
@@ -61,7 +64,7 @@ shapes, the order in werkstatt/guide/templates.md "Who logs in, and how":
 
 1. *OIDC with auto-register*: the app makes the person's own account at
    their first login through Authelia (Immich, Paperless, Reitti,
-   Audiobookshelf, Home Assistant, Vaultwarden). Until a person has
+   Home Assistant, Vaultwarden). Until a person has
    logged in once, they have no account there, and a service's status
    line counts only those who have.
 2. *LDAP bind*: the app checks the password against LLDAP with a
@@ -127,7 +130,7 @@ image's signature itself before it runs one.
 | bote | per messenger number | no memory across conversations since 2026-12-07; each chat its own session | root: all | approval |
 | scan (Dokumente) | none of its own | files into Paperless as Dokumente's (tag Eingang) until its sorting gives it to a person or the household | root: all | approval |
 | home-assistant | per person, OIDC | yes: one house | admins group are HA admins | none |
-| media, audiobookshelf, music-assistant | per person (LDAP / OIDC / via HA) | no, per-person progress | admin keys read every person's progress | none |
+| media, music-assistant | per person (LDAP / OIDC / via HA) | no, per-person progress | admin keys read every person's progress | none |
 | frage | none | no: nothing kept; a search goes to public engines from the box's address | root: SearXNG's settings | approval |
 | usage-metrics | none | counts, no who; unanswered sentences 30 days | root: all | none |
 | druck | none | a job's name and owner only to that owner (`JobPrivateValues`); nothing kept after printing but its log line | root: a waiting job in memory, the journal's job lines | none |
@@ -720,7 +723,7 @@ no person's data.
   whom has an archive.
 - **Self-only:** Meine Kontakte (the viewer's own `handy-kontakte`),
   personal lists, Standort (internal/pages/standort.go), Gesehen
-  (internal/pages/gesehen.go: the viewer's own Jellyfin and ABS history
+  (internal/pages/gesehen.go: the viewer's own Jellyfin history and books
   only).
 - **A person's archive status:** Homes reads each person's archive
   status (`laib status archiv-<person>`: times and the archive's own
@@ -741,7 +744,7 @@ no person's data.
 | `immich-gesichter.json`, `immich-netz.json`, `immich-netz-antworten.json` | the owner's Immich persons, face JPEGs, the key's Immich e-mail and login, contact↔person links; the relations the phone books (household and the owner's `handy-kontakte`) write, and the owner's answers about them | the owner's Immich and phone, about household contacts |
 | `kontakt-antworten.json` (0600) | „Kontakt prüfen lassen“ and „Kontaktdaten eintragen lassen“ (a new person, homes#397): link hashes, outside contacts' answers, pending phone corrections | the asking person; outside contacts |
 | `musikwuensche.json`, `podcasts.json` | wishes and subscriptions, each naming who. Homes asks each podcast's publisher itself, once an hour, from the box's address and naming nobody; the names and newest episodes' addresses, without who, lie for Assist in the share's `radio/.podcasts.json` (a paid feed's address may carry its key there) | household, tagged by person |
-| `hoeren.json` | where each person stopped in a podcast's episode (the feed's address and the episode's id there) and in an audiobook. A book's position is the person's own in Audiobookshelf too: Homes, an administrator there, makes a key of that person's account (`homes-hoeren`, an hour, in memory only) and writes with it | per person |
+| `hoeren.json` | where each person stopped in a podcast's episode (the feed's address and the episode's id there) and in an audiobook. A book's place lies only here (owner 2026-12-29): Homes reads the share's audiobooks itself, read only, and no longer writes to Audiobookshelf | per person |
 | `einkauf-getan.json` | the random names of changes to the lists already done, so one a phone sends again changes nothing; 90 days; no line, no person | nobody's |
 | `papierkorb/` | household items deleted, 30 days | household |
 | `kontakte-quelle/` | one-time copies of household firm cards | household |
@@ -787,9 +790,7 @@ no person's data.
     player, a person's own hearts, plays and playlists when that person
     changes them on their phone, sammlung.go: songs and covers of the
     music's folders only, a playlist only when Jellyfin says it is theirs),
-    `HOMES_JELLYFIN_TOKEN` (hidden user `homes`, music only),
-    `HOMES_ABS_TOKEN` (ABS user `homes`, an administrator: every member's
-    progress, internal/abs/).
+    `HOMES_JELLYFIN_TOKEN` (hidden user `homes`, music only).
   - `BOTE_API_KEY` (as `HOMES_BOTE_KEY`) — speaks to the Bote as the
     signed-in person (internal/bote/bote.go).
   - `BOTE_NOTIFY_TOKEN` (as `HOMES_NOTIFY_KEY`) — bote-notify (port 8645,
@@ -833,7 +834,7 @@ no person's data.
     nonce once, and refused when the request came through Caddy
     (`X-Homes-Proxy`, `X-Forwarded-*`, `Remote-User`).
   - `HOMES_LAIB_TOKEN` — the hand `homes` (status, inbox, restart,
-    person_invite, person_pending, person_signal, calendar, zuhause,
+    person_invite, person_pending, person_remove, person_signal, calendar, zuhause,
     scan, note, aufgabe, wish, module, befunde; `state.DefaultPolicy`).
     Not `journal`: the family pages' token no longer reads every hand's
     notes (#1406). Any paired phone may ask it to restart a service;
@@ -1144,19 +1145,11 @@ account of who asks for them („Musik für dich“); from the app's player
 it writes that person's own hearts, plays and playlists; `HOMES_JELLYFIN_TOKEN` is the hidden user
 `homes`, music only. Home Assistant has its own account `homeassistant`.
 
-### audiobookshelf
-
-No `private:`, no address and no family login since 2026-12-29; who had
-an account keeps it, and their progress is theirs. A person without one
-hears too, their place is in Homes alone. `HOMES_ABS_TOKEN` is ABS user `homes`,
-an administrator (each person's place in a book); `ABS_MA_TOKEN` is
-`musicassistant`'s.
-
 ### music-assistant
 
 No `private:`. The family signs in through Home Assistant; MA reads HA's
 users with an administrator token (`MUSIC_ASSISTANT_HA_TOKEN`). Plays
-what Jellyfin and ABS hold; keeps no per-person data the template
+what Jellyfin and the share's audiobooks hold; keeps no per-person data the template
 declares beyond its own `data/`. MA keeps a play history per user
 (`playlog.userid`, unique per item and user; checked 2026-11-29).
 
@@ -1525,7 +1518,7 @@ design and not listed again.
 | 15 | „Kontakt prüfen lassen“: the outside contact sees the card a person keeps of them, on a single-use link (14 days). „Kontaktdaten eintragen lassen“ (homes#397, owner 2026-11-28): the same page empty, for someone with no card yet (single use, 7 days); the answer of either kind reaches the household book only through the link owner's review (homes#399: candidates by phone, e-mail or a similar name, „Damit zusammenführen“ or „Ins Adressbuch übernehmen“), and the owner is told through bote-notify, which Homes calls itself (laib#1360) | the person's card → that contact; an outside person → the link owner → the household book | homes internal/kontaktantwort/ |
 | 16 | Cameras and house controls reach every paired phone, the controls only from home (homes ADR 0009); who switched is noted | the house → every phone | homes internal/napi/home.go |
 | 17 | An access request from the teaser reaches `HOMES_TEASER_PERSON` and the admins; taken only from the home network (the address Caddy saw is private or link-local; owner 2026-11-12, after spam), from outside refused with 403 and nothing kept | visitor at home → one person, the admins | homes internal/pages/teaser.go `zuhause` |
-| 18 | Admin keys read every person's Jellyfin and ABS history; Homes shows each person only their own | each person → Homes (service) | homes internal/jellyfin/gesehen.go, internal/abs/gehoert.go, internal/pages/gesehen.go |
+| 18 | Admin keys read every person's Jellyfin history; Homes shows each person only their own | each person → Homes (service) | homes internal/jellyfin/gesehen.go, internal/pages/gesehen.go |
 | 19 | Planned, refused today: the archive's Umfeld reads the household address book | household → the person's archive | archiv apps/archiv/umfeld.go; `[archiv-sonst-nichts]` |
 | 20 | **Replaced (owner 2026-11-29, ADR 0029 amendment „Publiziert und live“; homes ADR 0005; being built).** A relation the person states **in Homes** (the relation sheet, the Familie page, a question or a live suggestion she takes there) goes into her own books by the same where-rule: both ends household contacts → both household cards by UID (`RELATED;TYPE=…;X-HOMES-LABEL=…:urn:uuid:<uid>`; the family sees it); otherwise → her `<person>/privat-familie` (one card per person of her tree, linked to her phone and household cards by UID), and from there as a Relation row on her own phone, by name; a person without any card → a card in `privat-familie`. Her own words („Andere …“) and the derived relation to her („Partner/in von Thomas (Cousin/e)“) go only to her phone (homes#416). A household card never gets a name from her phone, her `privat-familie` or her photos. **Until the archive's pages leave**, the archive's tap posts as before, server to server to Homes' own port (`/intern/uebernahme`, not through Caddy), signed with that person's archive secret, valid two minutes, each nonce once; Rückgängig takes it back. That route carries once more the one-time move (target `familie`: her earlier answers, hand-made persons and „verstorben“ marks, at one tap in her open archive) and then goes | the person → household book, or → her `privat-familie` and her phone | homes internal/uebernahme (until then), internal/kontaktantwort, internal/caldav; archiv apps/archiv/uebernahme.go, fragen_seite.go (until then) |
 | 21 | A scan Dokumente's sorting could not give anyone: its sender, date, page count and arrival go to Homes and are shown to the admins („Wem gehört dieser Scan?“, Deine Aufgaben), who give it to a person or the household; never its title or text | the scan's metadata → the admins | dokumente ordnen/zuteilen.py `fragen`; homes cmd/homes/zuordnen.go, internal/pages/dokumente_zuordnen.go |
@@ -1634,7 +1627,7 @@ listed again.
    person who touched it (homes ADR 0004 §4, §8).
 
 Nothing found lets one family member read another's Immich, Reitti,
-Vaultwarden, archive, own Radicale books or Jellyfin/ABS history through
+Vaultwarden, archive, own Radicale books or Jellyfin history through
 the apps.
 
 ## On the box, 2026-11-10

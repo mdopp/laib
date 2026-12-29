@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -29,25 +30,25 @@ const personTool = "person.py"
 // characters (NUL is one), an email without blanks, none read as an option.
 var inviteArgs = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,31}\x00[^-\p{C}][^\p{C}]{0,63}\x00([^-\p{C}][^\p{C}]{0,63})?\x00[^-@\s\p{Z}\p{C}][^@\s\p{Z}\p{C}]{0,63}@[^@\s\p{Z}\p{C}]{1,190}\.[^@\s\p{Z}\p{C}]{1,63}\x00(family|admins|-)\x00[01]$`)
 
-// runPerson runs the tool and decodes its last output line; a refusal is
-// the tool's German sentence.
-func runPerson(ctx context.Context, env *cliEnv, v any, args ...string) error {
+// runPerson runs service's tool ("": the identity service's) and decodes
+// its last output line; a refusal is the tool's German sentence.
+func runPerson(ctx context.Context, env *cliEnv, service, tool string, v any, args ...string) error {
 	st, err := cli.LoadState(env)
 	if err != nil {
 		return err
 	}
-	svc := st.Services[st.Box.Roles.Identity]
+	svc := st.Services[cmp.Or(service, st.Box.Roles.Identity)]
 	if svc == nil {
 		return errors.New("kein Identitätsdienst (box.yml roles.identity): Personen lädt erst auth ein")
 	}
-	if _, err := os.Stat(svc.Dir + "/" + personTool); err != nil {
-		return fmt.Errorf("%s kann keine Personen einladen (kein %s; laib template update %s)", svc.Name, personTool, svc.Name)
+	if _, err := os.Stat(svc.Dir + "/" + tool); err != nil {
+		return fmt.Errorf("%s kann keine Personen einladen (kein %s; laib template update %s)", svc.Name, tool, svc.Name)
 	}
 	sec, err := secrets.Load(env.Paths.Secrets, env.Paths.Key)
 	if err != nil {
 		return err
 	}
-	out, runErr := apply.RunTool(ctx, st, svc, env.Paths, sec, personTool, args...)
+	out, runErr := apply.RunTool(ctx, st, svc, env.Paths, sec, tool, args...)
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	last := lines[len(lines)-1]
 	var refusal struct{ Error string }
@@ -55,7 +56,7 @@ func runPerson(ctx context.Context, env *cliEnv, v any, args ...string) error {
 		return errors.New(refusal.Error)
 	}
 	if err := json.Unmarshal([]byte(last), v); err != nil {
-		return fmt.Errorf("%s: keine Antwort (%v): %s", personTool, runErr, last)
+		return fmt.Errorf("%s: keine Antwort (%v): %s", tool, runErr, last)
 	}
 	return nil
 }
@@ -76,7 +77,7 @@ func cmdPersonInviteKern(ctx context.Context, env *cliEnv, args []string) int {
 		return env.Fail(err)
 	}
 	var inv map[string]any
-	if err := runPerson(ctx, env, &inv, append([]string{"invite"}, args...)...); err != nil {
+	if err := runPerson(ctx, env, "", personTool, &inv, append([]string{"invite"}, args...)...); err != nil {
 		return env.Fail(err)
 	}
 	what := map[string]string{"0": "invite", "1": "resend"}[args[5]]
@@ -87,7 +88,7 @@ func cmdPersonInviteKern(ctx context.Context, env *cliEnv, args []string) int {
 // cmdPersonPendingKern: the invited without a password yet, as the tool lists them.
 func cmdPersonPendingKern(ctx context.Context, env *cliEnv, _ []string) int {
 	var rows []map[string]any
-	if err := runPerson(ctx, env, &rows, "pending"); err != nil {
+	if err := runPerson(ctx, env, "", personTool, &rows, "pending"); err != nil {
 		return env.Fail(err)
 	}
 	if rows == nil {
@@ -96,7 +97,31 @@ func cmdPersonPendingKern(ctx context.Context, env *cliEnv, _ []string) int {
 	return cli.Emit(env, rows)
 }
 
-// personArgs: `laib person invite|pending|signal …` is the verb person_invite,
+// cmdPersonRemoveKern: `<user>`, what laib-haushalt's card runs once a human
+// approved it (owner 2026-12-29): the account goes, then the zugang.py of
+// each service with sign-ins of its own ends the person's. Again is harmless.
+func cmdPersonRemoveKern(ctx context.Context, env *cliEnv, args []string) int {
+	st, err := cli.LoadState(env)
+	if err != nil {
+		return env.Fail(err)
+	}
+	var weg struct{ Email, Name string }
+	if err := runPerson(ctx, env, "", personTool, &weg, append([]string{"remove"}, args...)...); err != nil {
+		return env.Fail(err)
+	}
+	var rot []string
+	for _, name := range st.ServiceNames() {
+		if _, err := os.Stat(st.Services[name].Dir + "/zugang.py"); err == nil && runPerson(ctx, env, name, "zugang.py", &map[string]any{}, args[0], weg.Email, weg.Name) != nil {
+			rot = append(rot, proposal.Title(name))
+		}
+	}
+	if len(rot) > 0 {
+		return env.Fail(fmt.Errorf("Das Konto ist weg, aber noch angemeldet bei: %s. Den Zugang noch einmal beenden", strings.Join(rot, ", ")))
+	}
+	return cli.ExitOK
+}
+
+// personArgs: `laib person invite|pending|signal|remove …` is the verb person_invite,
 // person_pending or person_signal, the names the MCP tools carry (laib_person_invite).
 func personArgs(rest []string) []string {
 	if len(rest) > 1 && rest[0] == "person" {

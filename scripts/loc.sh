@@ -240,7 +240,10 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # kernel 26,496: homes ADR 0013, a route's certified (owner 2026-12-28, „Mach es so“ to one address, photos, instead of a third,
 # asked with „10 bis 20 Zeilen“): a home-only name answers a device outside whose client certificate Homes knows, once the
 # service's value is set; checked at load, said by laib net and the review; kernel at 26,475 before, 26,495 with it, the cap one above.
-budget kernel 26496 cmd internal
+# kernel 26,529: a resident's access ends from Homes (owner 2026-12-29, „Entfernen sollte dann auch über Homes laufen“, and
+# „Ablauf und wachsen passt.“ to about 30 lines): the card --weg person:<user>, and what it runs once approved, the account
+# through auth's person.py, the sign-ins through each service's zugang.py; kernel at 26,495 before, 26,528 with it, the cap one above.
+budget kernel 26529 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above

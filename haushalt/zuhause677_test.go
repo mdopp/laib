@@ -125,3 +125,18 @@ func TestPersonSignalProposesTheNumberAtItsPath(t *testing.T) {
 		}
 	}
 }
+
+// owner 2026-12-29: laib person remove files the card laib words; the box's admin account and a name laib cannot hold are refused.
+func TestPersonRemoveAsksForTheCard(t *testing.T) {
+	laib := &proposals{}
+	got, code, errs, _ := run677(t, laib, nil, "person_remove", "anna")
+	if code != exitOK || got["proposal"] != 1.0 || len(laib.calls) != 1 || !slices.Equal(laib.calls[0][:2], []string{"--weg", "person:anna"}) || laib.ceiling != "propose" {
+		t.Fatalf("exit %d, %v %s %q", code, got, errs, laib.calls)
+	}
+	for _, args := range [][]string{{}, {"admin"}, {"an na"}, {"anna", "ben"}, {"Anna"}} {
+		laib.calls = nil
+		if _, code, _, _ := run677(t, laib, nil, append([]string{"person_remove"}, args...)...); code == exitOK || len(laib.calls) != 0 {
+			t.Errorf("%q: exit %d, proposed %q", args, code, laib.calls)
+		}
+	}
+}

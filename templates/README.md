@@ -29,7 +29,7 @@ Two kinds of route, written into every `laib.yml` (#55):
 | Kind | `auth:` | Why | Templates |
 |---|---|---|---|
 | browser only, behind Authelia | `auth: one_factor` / `two_factor` | surfaces people open in a browser; forward-auth does the login | laib, dns, adguard, whoami |
-| own login or OIDC | `auth: none` | the app has native clients that cannot pass forward-auth, or logs in through Authelia's OIDC itself | media (Jellyfin, LDAP-Auth plugin against LLDAP), paperless (OIDC, account on the first login), reitti (OIDC, account on the first login, local login off), auth, immich, vaultwarden, hoerbuecher (Audiobookshelf), caldav (Radicale, LLDAP accounts), home-assistant, fotos (Immich Public Proxy: the share key is the capability, Caddy passes only its paths) |
+| own login or OIDC | `auth: none` | the app has native clients that cannot pass forward-auth, or logs in through Authelia's OIDC itself | media (Jellyfin, LDAP-Auth plugin against LLDAP), paperless (OIDC, account on the first login), reitti (OIDC, account on the first login, local login off), auth, immich, vaultwarden, caldav (Radicale, LLDAP accounts), home-assistant, fotos (Immich Public Proxy: the share key is the capability, Caddy passes only its paths) |
 
 An `auth: none` route fronts an app that really logs in on its own: none
 of its units may trust `Remote-User` or turn the app's login off
@@ -62,7 +62,6 @@ home-assistant's post-deploy mints like Homes's and the Bote's (#349),
 | bote | — | Hermes as stock with signal-cli: the agent you talk to; config rendered by the hook (ADR 0016) |
 | frage | — | "was ist …": SearXNG + model summary; /ask, /mcp for the Bote, an OpenAI-compatible endpoint, and Ollama's /api/chat for Assist (HA's Ollama integration, #491); pre-start writes SearXNG's settings.yml (ADR 0015) |
 | media | — | Jellyfin for music and video with GPU; the hook finishes the wizard, creates the local admin, registers libraries, logs the family in through LLDAP (read-only bind) with Quick Connect |
-| audiobookshelf | — | Hörbücher und Hörspiele, the shelf behind Homes; no address of its own (podcasts are Homes' own) |
 | music-assistant | — | the house's player brain for Assist: radio, playlists, podcasts on the speakers; host network for discovery; the hook onboards it, adds Jellyfin (its own account `musicassistant`) and Radio Browser, and the family signs in through Home Assistant (#526) |
 | radicale | — | Kalender und Kontakte over CalDAV/CardDAV, LLDAP logins, the household's store (ADR 0017) |
 | kalender | — | calendars from outside (a Google calendar's secret iCal address, a public ICS) mirrored one way every 15 min into the person's read-only Radicale collection `google-<name>` / `abo-<name>`, as the service account `kalender`, plus copies for Home Assistant's own account (#495); entered in Homes, kept by `laib calendar`; a timer, no daemon; findings in diag |

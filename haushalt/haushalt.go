@@ -88,6 +88,8 @@ func Run(ctx context.Context, env *Env, args []string) int {
 		return cmdZuhause(ctx, env, args[1:])
 	case len(args) > 0 && args[0] == "person_signal":
 		return cmdPersonSignal(ctx, env, args[1:])
+	case len(args) > 0 && args[0] == "person_remove":
+		return cmdPersonRemove(ctx, env, args[1:])
 	case len(args) > 0 && args[0] == "person_invite":
 		return cmdPersonInvite(ctx, env, args[1:])
 	case len(args) > 0 && args[0] == "person_pending":
@@ -103,7 +105,7 @@ func Run(ctx context.Context, env *Env, args []string) int {
 	case len(args) > 0 && args[0] == "pr":
 		return PullRequest(ctx, env)
 	}
-	return env.fail(errors.New("usage: scan … | net geraete … | zuhause … | person_signal|person_invite|person_pending … | calendar … | aufgabe … | wish … | module … (the kernel serves them as laib scan, laib net geraete, laib zuhause, laib person …, laib calendar, laib aufgabe, laib wish, laib module)"))
+	return env.fail(errors.New("usage: scan … | net geraete … | zuhause … | person_signal|person_invite|person_pending|person_remove … | calendar … | aufgabe … | wish … | module … (the kernel serves them as laib scan, laib net geraete, laib zuhause, laib person …, laib calendar, laib aufgabe, laib wish, laib module)"))
 }
 
 // Handler serves the door: POST /call with the door's key, GET /health.

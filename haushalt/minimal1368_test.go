@@ -26,7 +26,7 @@ import (
 // wish); automat, messen and tell moved out (#1358, #1359, #1360).
 // pr is no verb of the table: only the kernel's approve and reject send it,
 // the owner's decision on a new page's card carried to GitHub (#1332).
-var pinnedDoorVerbs = []string{"aufgabe", "calendar", "module", "net", "person_invite", "person_pending", "person_signal", "pr", "scan", "wish", "zuhause"}
+var pinnedDoorVerbs = []string{"aufgabe", "calendar", "module", "net", "person_invite", "person_pending", "person_remove", "person_signal", "pr", "scan", "wish", "zuhause"}
 
 // pinnedEnv is what the program is handed: its door's key and listen
 // address, its way back to laib, and the URL and token of each service it

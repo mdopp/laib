@@ -99,6 +99,28 @@ func cmdPersonSignal(ctx context.Context, env *Env, args []string) int {
 		"Vorschlag #%d: nach der Freigabe durch einen Menschen darf "+user+" dem Boten auf Signal schreiben.", "--path", "box.yml:people."+user+".signal="+number)
 }
 
+// cmdPersonRemove: `laib person remove <user>` (owner 2026-12-29), the card
+// that ends a resident's access once a human approves it; laib writes its
+// words and runs it. One that waits already is answered again.
+func cmdPersonRemove(ctx context.Context, env *Env, args []string) int {
+	if len(args) != 1 || !scanPerson.MatchString(args[0]) || args[0] == "admin" {
+		return env.fail(errors.New("usage: laib person remove <user>"))
+	}
+	var open []struct {
+		ID     int    `json:"id"`
+		Reason string `json:"reason"`
+	}
+	if env.Laib != nil && env.Laib.Read(ctx, env.Ceiling, "laib_inbox", &open) == nil {
+		for _, p := range open {
+			if strings.HasPrefix(p.Reason, "Der Zugang von "+args[0]+" wird beendet;") {
+				return env.answer(map[string]any{"proposal": p.ID, "message": fmt.Sprintf("Vorschlag #%d wartet schon auf die Freigabe.", p.ID)})
+			}
+		}
+	}
+	return env.propose(ctx, "", "Der Zugang von "+args[0]+" wird beendet; Dateien, Fotos und Kalender bleiben auf der Box",
+		"Vorschlag #%d wartet in der Inbox auf die Freigabe.", "--weg", "person:"+args[0])
+}
+
 // propose files `laib propose <edit…> "<reason>"` as the haushalt hand
 // under the verb's ceiling and answers {proposal, class, message}. The
 // reason reaches the inbox, the journal and the owner's chat: no address,

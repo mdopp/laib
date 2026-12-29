@@ -52,9 +52,21 @@ sends a new one and keeps the group. `laib person pending` lists who has not
 used the link yet. `--signal +49…` also proposes the person's Signal number
 for box.yml `people` (#596), approved by a human like any box.yml change;
 `laib person signal <user> +49…` sets or changes it later. The homes hand may invite into `family` only: an admin is
-a human's call at the console. Removing someone stays LLDAP's admin UI,
-which has no address (owner 2026-12-29): `ssh -L 17170:127.0.0.1:17170
-<box>`, then `http://127.0.0.1:17170` with LLDAP's own login. The tool doing the LLDAP and Authelia work is the auth template's
+a human's call at the console. A resident's access ends from Homes too
+(owner 2026-12-29): `laib person remove <user>`, or Homes' contacts through
+the homes hand's `person_remove`, files one card (`laib propose --weg
+person:<user>`); approved by a human, it deletes the LLDAP account, takes the
+Signal number out of box.yml `people`, and runs the `zugang.py` of every
+service that keeps sign-ins of its own (Immich, Paperless, Jellyfin, Home
+Assistant), which ends that person's and nothing else. Authelia drops the
+browser sessions within five minutes, Homes the phones and Samba the drive
+with file-share's next look at LLDAP (five minutes). Files, photos and
+calendars stay; an invitation under the same name finds them again. What
+stays open until it runs out is Reitti's and Music Assistant's own session,
+both reachable at home or through the VPN only; Vaultwarden's vault has its
+own password. The last admin, the box's accounts and oneself (Homes) are
+refused. LLDAP's own page has no address: `ssh -L 17170:127.0.0.1:17170
+<box>`, then `http://127.0.0.1:17170`. The tool doing the LLDAP and Authelia work is the auth template's
 `person.py`, run in the hooks image like a hook. Homes lives on `www.`
 (ADR 0031 amendment 2026-11-07); `dopp.cloud` itself is Homes' public
 teaser (the homes route `host: "@"`, owner 2026-11-08): what the box is,

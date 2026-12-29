@@ -32,11 +32,9 @@ LLDAP login, Home Assistant's account).
     Whoever saw the twin sees the original; new users get the original.
   - **Spoken word and radio leave last.** With `SPOKEN_WORD: jellyfin`
     (the default) Audiobooks, Podcasts and Radio stay and the log says
-    so. The owner switches to `SPOKEN_WORD: audiobookshelf` (a values
-    proposal) once Audiobookshelf and Music Assistant run; post-deploy
-    then removes each of them only when its replacement answers with
-    content: Audiobookshelf's book library on `/audiobooks` with items
-    (read with `ABS_MA_TOKEN`; podcasts are Homes' own), Music Assistant's
-    radio count above zero (read with `HA_MUSIC_ASSISTANT_TOKEN`).
+    so. The owner switches to `SPOKEN_WORD: homes` (a values proposal; any
+    value but `jellyfin` counts); post-deploy then removes Audiobooks and
+    Podcasts, which are Homes' own, and Radio only when Music Assistant's
+    radio count is above zero (read with `HA_MUSIC_ASSISTANT_TOKEN`).
     Otherwise it stays and the apply is red with the reason. Die Familie
     ist so nie ohne ihre Hörbücher.

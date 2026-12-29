@@ -22,7 +22,7 @@
 54 internal/plan/plan.go: plan.Compute
 48 internal/plan/plan.go: plan.Conflicts
 38 internal/policy/policy.go: policy.Validate
-93 internal/proposal/card.go: proposal.Card
+90 internal/proposal/card.go: proposal.Card
 43 internal/proposal/content.go: proposal.updateService
 63 internal/registry/lint.go: registry.LintTemplate
 46 internal/registry/lint.go: registry.lintHostWrites

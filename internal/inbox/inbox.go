@@ -557,10 +557,7 @@ func decide(ctx context.Context, env *cli.Env, st *state.State, p *proposal.Prop
 	if st, err = cli.LoadState(env); err != nil {
 		return env.Fail(err)
 	}
-	if p.Boxless() {
-		return RunRepairs(ctx, env, st, p) // a wish changes nothing on the box; a repair's verb takes the lock itself
-	}
-	return cli.ExitOK
+	return RunRepairs(ctx, env, st, p) // only what lies in repairs/; its verb takes the lock itself
 }
 
 // Approve is `laib approve`: the merge, then the run (Carry), here and now

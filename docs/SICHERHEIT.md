@@ -72,7 +72,7 @@ Aus `internal/state` (die `policy.yml`, die `laib init` schreibt, und die Hände
 |---|---|---|---|---|---|
 | `bote` | propose | `status`, `diag`, `inbox`, `journal`, `note`, `escalate`, `propose`, `wish`, `aufgabe`, `person_signal`, `scan` | — | — | policy.yml |
 | `claude` | apply | alle bis zur Stufe | — | 8h | policy.yml |
-| `homes` | apply | `status`, `inbox`, `restart`, `person_invite`, `person_pending`, `person_signal`, `calendar`, `zuhause`, `scan`, `note`, `aufgabe`, `wish`, `module`, `befunde`, `skill` | `zuhause`, `people.*.signal` | — | policy.yml |
+| `homes` | apply | `status`, `inbox`, `restart`, `person_invite`, `person_pending`, `person_signal`, `person_remove`, `calendar`, `zuhause`, `scan`, `note`, `aufgabe`, `wish`, `module`, `befunde`, `skill` | `zuhause`, `people.*.signal` | — | policy.yml |
 | `human` | destroy | alle bis zur Stufe | — | — | policy.yml |
 | `laib` | propose | `backup`, `diag` | — | — | policy.yml |
 | `notify` | propose | `diag`, `updates`, `inbox`, `note` | — | — | policy.yml |
@@ -82,7 +82,7 @@ Aus `internal/state` (die `policy.yml`, die `laib init` schreibt, und die Hände
 | `resident` | read | `status` | — | — | policy.yml |
 | `werkstatt` | read | `session` | — | — | policy.yml |
 | `arbeiter` | propose | `status`, `diag`, `auslastung`, `befunde`, `plan`, `inspect`, `read`, `look`, `logs`, `journal`, `context`, `state`, `planned`, `backups`, `net`, `inbox`, `template`, `version`, `updates`, `skill`, `propose`, `repair` | — | — | fest im Code |
-| `haushalt` | propose | `propose`, `aufgabe`, `inbox` | `zuhause`, `people.*.signal`, `services/homes/values.yml:MODULE_AUS`, `services/*/values.yml:SCANNER` | — | fest im Code |
+| `haushalt` | propose | `propose`, `aufgabe`, `inbox` | `zuhause`, `people.*`, `people.*.signal`, `services/homes/values.yml:MODULE_AUS`, `services/*/values.yml:SCANNER` | — | fest im Code |
 | `lease` | apply | `status`, `pause`, `resume`, `note` | — | — | fest im Code |
 
 Was die Box selbst anwendet (`autonomy:`, `auto`) und was ein Mensch freigibt (`proposal`); was die Inhaltsprüfung markiert (ein Skript auf der Box, eine öffentliche Adresse, `policy.yml`, ein Token, ein Host-Ordner), wartet immer auf einen Menschen:
@@ -185,21 +185,20 @@ Nur die Namen, aus `secrets:` jeder `laib.yml`; die Werte liegen nur in `secrets
 |---|---|---|
 | `adguard` | `ADGUARD_ADMIN_PASSWORD` | — |
 | `archiv` | `ARCHIV_PROXY_SECRET`, `ARCHIV_HOMES_SECRET`, `ARCHIV_RADICALE_PASSWORD` | `DOKUMENTE_MAIL_PASSWORD` (trägt der Besitzer ein, kann fehlen), `PAPERLESS_MAIL_PASSWORD` (kann fehlen) |
-| `audiobookshelf` | `ABS_ROOT_PASSWORD` | `ABS_MA_TOKEN` (kann fehlen), `HOMES_ABS_TOKEN` (kann fehlen) |
-| `auth` | `AUTHELIA_JWT_SECRET`, `AUTHELIA_SESSION_SECRET`, `AUTHELIA_STORAGE_KEY`, `AUTHELIA_OIDC_HMAC_SECRET`, `LLDAP_JWT_SECRET`, `LLDAP_ADMIN_PASSWORD`, `OPERATOR_PASSWORD`, `RADICALE_LDAP_PASSWORD`, `FILE_SHARE_LDAP_PASSWORD`, `VAULTWARDEN_LDAP_PASSWORD`, `IMMICH_LDAP_PASSWORD`, `HOMES_RADICALE_PASSWORD`, `KALENDER_RADICALE_PASSWORD`, `HA_RADICALE_PASSWORD`, `JELLYFIN_LDAP_PASSWORD`, `AUDIOBOOKSHELF_LDAP_PASSWORD`, `BOTE_LDAP_PASSWORD`, `PRUEFER_PASSWORD`, `ANMELDUNGEN_SALT` | `BOTE_NOTIFY_TOKEN` (kann fehlen), `AUTHELIA_SMTP_PASSWORD` (trägt der Besitzer ein, kann fehlen) |
+| `auth` | `AUTHELIA_JWT_SECRET`, `AUTHELIA_SESSION_SECRET`, `AUTHELIA_STORAGE_KEY`, `AUTHELIA_OIDC_HMAC_SECRET`, `LLDAP_JWT_SECRET`, `LLDAP_ADMIN_PASSWORD`, `OPERATOR_PASSWORD`, `RADICALE_LDAP_PASSWORD`, `FILE_SHARE_LDAP_PASSWORD`, `VAULTWARDEN_LDAP_PASSWORD`, `IMMICH_LDAP_PASSWORD`, `HOMES_RADICALE_PASSWORD`, `KALENDER_RADICALE_PASSWORD`, `HA_RADICALE_PASSWORD`, `JELLYFIN_LDAP_PASSWORD`, `BOTE_LDAP_PASSWORD`, `PRUEFER_PASSWORD`, `ANMELDUNGEN_SALT` | `BOTE_NOTIFY_TOKEN` (kann fehlen), `AUTHELIA_SMTP_PASSWORD` (trägt der Besitzer ein, kann fehlen) |
 | `beets` | — | `BOTE_NOTIFY_TOKEN` (kann fehlen) |
 | `bote` | `BOTE_AUTOMAT_TOKEN`, `BOTE_NOTIFY_TOKEN`, `BOTE_API_KEY`, `BOTE_UNTERWEGS_KEY`, `BOTE_BRETT_KEY` | `BOTE_LAIB_TOKEN` (Token der Hand `bote`), `BOTE_MODEL_KEY` (trägt der Besitzer ein, kann fehlen), `BOTE_HA_TOKEN` (kann fehlen), `BOTE_AUTOMAT_HA_TOKEN` (kann fehlen), `WERKSTATT_SITZUNGEN_TOKEN` (kann fehlen), `HOMES_HAUSHALT_TOKEN` (kann fehlen), `BOTE_MATRIX_TOKEN` (trägt der Besitzer ein, kann fehlen), `BOTE_TELEGRAM_TOKEN` (trägt der Besitzer ein, kann fehlen), `BOTE_DISCORD_TOKEN` (trägt der Besitzer ein, kann fehlen), `BOTE_LDAP_PASSWORD` (kann fehlen), `USAGE_METRICS_TOKEN` (kann fehlen) |
 | `caddy` | — | `DNS_API_TOKEN` (trägt der Besitzer ein, kann fehlen) |
 | `file-share` | `SAMBA_PASSWORD` | `FILE_SHARE_LDAP_PASSWORD` |
 | `frage` | `SEARX_SECRET` | `FRAGE_HA_TOKEN` (kann fehlen) |
 | `home-assistant` | `ZWAVE_SESSION_SECRET`, `HA_ADMIN_PASSWORD`, `HA_BOTE_PASSWORD`, `HA_CHECK_PASSWORD`, `HA_HOMES_PASSWORD`, `HA_BOTE_AUTOMAT_PASSWORD`, `HA_MUSIC_ASSISTANT_PASSWORD`, `HA_STIMME_PASSWORD`, `HA_FRAGE_PASSWORD`, `HA_NAMES_PASSWORD` | `BOTE_NOTIFY_TOKEN` (kann fehlen), `HA_TOKEN` (kann fehlen), `HOMES_HA_TOKEN` (kann fehlen), `BOTE_HA_TOKEN` (kann fehlen), `BOTE_AUTOMAT_HA_TOKEN` (kann fehlen), `STIMME_HA_TOKEN` (kann fehlen), `FRAGE_HA_TOKEN` (kann fehlen), `HA_NAMES_TOKEN` (kann fehlen), `MUSIC_ASSISTANT_HA_TOKEN` (kann fehlen), `HA_RETIRED_TOKENS` (kann fehlen), `HA_MUSIC_ASSISTANT_TOKEN` (kann fehlen), `HA_RADICALE_PASSWORD` (kann fehlen) |
-| `homes` | `HOMES_PROXY_SECRET`, `HOMES_HAUSHALT_TOKEN`, `HOMES_MESSEN_TOKEN` | `HOMES_LAIB_TOKEN` (Token der Hand `homes`), `HOMES_RADICALE_PASSWORD` (kann fehlen), `HOMES_PAPERLESS_TOKEN` (kann fehlen), `HOMES_IMMICH_KEY` (trägt der Besitzer ein, kann fehlen), `HOMES_HA_TOKEN` (kann fehlen), `BOTE_API_KEY` (kann fehlen), `BOTE_UNTERWEGS_KEY` (kann fehlen), `BOTE_NOTIFY_TOKEN` (kann fehlen), `BUMPER_WLAN_KEY` (kann fehlen), `MA_PARTY_KEY` (kann fehlen), `RUNDGANG_HOMES_TOKEN` (kann fehlen), `BOTE_BRETT_KEY` (kann fehlen), `WERKSTATT_ANMELDUNG_TOKEN` (kann fehlen), `HOMES_ABS_TOKEN` (kann fehlen), `HOMES_JELLYFIN_TOKEN` (kann fehlen), `HOMES_JELLYFIN_KEY` (kann fehlen), `USAGE_METRICS_TOKEN` (kann fehlen), `HOMES_DISCOGS_KEY` (trägt der Besitzer ein, kann fehlen), `HOMES_DISCOGS_SECRET` (trägt der Besitzer ein, kann fehlen) |
+| `homes` | `HOMES_PROXY_SECRET`, `HOMES_HAUSHALT_TOKEN`, `HOMES_MESSEN_TOKEN` | `HOMES_LAIB_TOKEN` (Token der Hand `homes`), `HOMES_RADICALE_PASSWORD` (kann fehlen), `HOMES_PAPERLESS_TOKEN` (kann fehlen), `HOMES_IMMICH_KEY` (trägt der Besitzer ein, kann fehlen), `HOMES_HA_TOKEN` (kann fehlen), `BOTE_API_KEY` (kann fehlen), `BOTE_UNTERWEGS_KEY` (kann fehlen), `BOTE_NOTIFY_TOKEN` (kann fehlen), `BUMPER_WLAN_KEY` (kann fehlen), `MA_PARTY_KEY` (kann fehlen), `RUNDGANG_HOMES_TOKEN` (kann fehlen), `BOTE_BRETT_KEY` (kann fehlen), `WERKSTATT_ANMELDUNG_TOKEN` (kann fehlen), `HOMES_JELLYFIN_TOKEN` (kann fehlen), `HOMES_JELLYFIN_KEY` (kann fehlen), `USAGE_METRICS_TOKEN` (kann fehlen), `HOMES_DISCOGS_KEY` (trägt der Besitzer ein, kann fehlen), `HOMES_DISCOGS_SECRET` (trägt der Besitzer ein, kann fehlen) |
 | `immich` | `IMMICH_DB_PASSWORD`, `IMMICH_ADMIN_PASSWORD` | `IMMICH_LDAP_PASSWORD`, `IMMICH_API_KEY` (kann fehlen) |
 | `kalender` | — | `KALENDER_ABOS` (kann fehlen), `KALENDER_RADICALE_PASSWORD` |
 | `llama` | `MODEL_API_KEY` | `LLAMA_LAIB_TOKEN` (Token der Hand `lease`) |
-| `media` | `JELLYFIN_ADMIN_PASSWORD` | `JELLYFIN_LDAP_PASSWORD`, `ABS_MA_TOKEN` (kann fehlen), `HA_MUSIC_ASSISTANT_TOKEN` (kann fehlen), `HOMES_JELLYFIN_TOKEN` (kann fehlen), `HOMES_JELLYFIN_KEY` (kann fehlen), `JELLYFIN_HA_PASSWORD` (trägt der Besitzer ein, kann fehlen) |
+| `media` | `JELLYFIN_ADMIN_PASSWORD` | `JELLYFIN_LDAP_PASSWORD`, `HA_MUSIC_ASSISTANT_TOKEN` (kann fehlen), `HOMES_JELLYFIN_TOKEN` (kann fehlen), `HOMES_JELLYFIN_KEY` (kann fehlen), `JELLYFIN_HA_PASSWORD` (trägt der Besitzer ein, kann fehlen) |
 | `mosquitto` | `MQTT_PASSWORD` | `SCAN_MQTT_PASSWORD` (kann fehlen) |
-| `music-assistant` | `MA_ADMIN_PASSWORD`, `JELLYFIN_MA_PASSWORD`, `MA_PARTY_KEY` | `JELLYFIN_ADMIN_PASSWORD` (kann fehlen), `ABS_MA_TOKEN` (kann fehlen), `HA_MUSIC_ASSISTANT_TOKEN` (kann fehlen) |
+| `music-assistant` | `MA_ADMIN_PASSWORD`, `JELLYFIN_MA_PASSWORD`, `MA_PARTY_KEY` | `JELLYFIN_ADMIN_PASSWORD` (kann fehlen), `HA_MUSIC_ASSISTANT_TOKEN` (kann fehlen) |
 | `paperless` | `PAPERLESS_DB_PASSWORD`, `PAPERLESS_SECRET_KEY`, `PAPERLESS_ADMIN_PASSWORD`, `PAPERLESS_DOKUMENTE_PASSWORD`, `PAPERLESS_HOMES_PASSWORD`, `DOKUMENTE_WEBHOOK_TOKEN` | `PAPERLESS_TOKEN` (kann fehlen), `HOMES_PAPERLESS_TOKEN` (kann fehlen), `PAPERLESS_MAIL_PASSWORD` (trägt der Besitzer ein, kann fehlen), `BOTE_NOTIFY_TOKEN` (kann fehlen) |
 | `radicale` | — | `RADICALE_LDAP_PASSWORD` |
 | `reitti` | `REITTI_DB_PASSWORD` | — |
@@ -267,7 +266,6 @@ Jede Zeile `Network=host` und `SecurityLabelDisable=true` der Vorlagen, mit ihre
 |---|---|---|---|
 | `adguard/adguard.container` | 0 | Host-Netz | the house's DNS, port 53 on the box's own address for every device in the LAN |
 | `archiv/archiv.container` | 2 | Label aus | the vault is a gocryptfs (FUSE) mount in the container's own user and mount namespace; labelling off as for Homes's shared inbox, which Homes writes too |
-| `audiobookshelf/audiobookshelf.container` | 1 | Label aus | the shared file-share tree: never relabelled (:z walks it on every start and fails on an entry core does not own, #230); labelling off for this container |
 | `beets/beets.container` | 1 | Label aus | the shared file-share tree: never relabelled (:z walks it on every start and fails on an entry core does not own, #230); labelling off for this container |
 | `bote/bote-notify.container` | 2 | Label aus | the Bote's filing (#521): POST /ablage writes into Paperless' consume folder, Bote/<sender>/; the shared file-share tree: never relabelled (:z walks it on every start and fails on an entry core does not own, #230); labelling off for this container |
 | `caddy/caddy.container` | 0 | Host-Netz | the house's front door on ports 80 and 443 of the box's address; it proxies to the services' ports on the host's loopback |
@@ -304,7 +302,7 @@ Jede Zeile `Network=host` und `SecurityLabelDisable=true` der Vorlagen, mit ihre
 
 Was eine Vorlage der Schicht 2 heute noch an den Host bindet, gefunden in ihren Units: Host-Netz, Label aus, Capabilities, Geräte, fremde Ordner und Host-Pfade, Host-Units, die `podman exec` oder `podman run` aufrufen. ADR 0035 erlaubt nichts davon; die Liste steht hier, bis sie leer ist.
 
-Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
+Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 16, `kalender` 1, `scan` 7.
 
 | Dienst | Unit | Bindung |
 |---|---|---|
@@ -332,6 +330,7 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/file-share/data/paperless-consume` |
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/file-share/data/musik-eingang` |
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/file-share/data/radio` |
+| `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/file-share/data/audiobooks` |
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/archiv-eingang` |
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/homes-dokumente` |
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/file-share/samba-accounts` |
@@ -395,6 +394,9 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
 
 | Fakt | Warum sich nichts ändert |
 |---|---|
+| `hand haushalt` | Der Haushalts-Baustein darf jetzt auch vorschlagen, dass eine Person aus box.yml people verschwindet; das gehört zu der Karte, die den Zugang einer Person beendet (Besitzer 2026-12-29). Er schlägt weiter nur vor: die Karte gibt nur ein Mensch frei, und nur sie löst den Befehl aus, der das Konto löscht und die Anmeldungen beendet. |
+| `bindung homes homes.container fremder Ordner `${DATA_DIR}/file-share/data/audiobooks`` | die Hörbücher des Hauses (Owner 2026-12-29, „dann würde ich audiobookshelf raus nehmen“): Homes liest nur diesen Ordner, nur lesend, keine Daten einer Person; wo jemand aufgehört hat, steht allein in Homes' eigenen Daten je Person. Dafür fällt danach ein ganzer Dienst mit eigener Adresse, eigener Anmeldung und einem Admin-Schlüssel weg |
+| `bindung music-assistant music-assistant.container fremder Ordner `${DATA_DIR}/file-share/data/audiobooks`` | derselbe Ordner, nur lesend, damit ein Hörbuch auf den Lautsprechern spielt, ohne Audiobookshelf dazwischen |
 | `route immich photos` | Immich auch von unterwegs, nur mit Zertifikat, und erst wenn VON_UEBERALL an ist (Owner 2026-12-28, „Lass uns das als Option rein bringen“, eine Adresse statt einer dritten: „Mach es so“; homes ADR 0013). Zu Hause ändert sich nichts. Von außen bittet Caddy das Gerät im TLS-Handschlag um ein Client-Zertifikat und fragt vor jeder Anfrage Homes nach dessen Fingerabdruck; ohne Treffer 403, die Anfrage erreicht Immich nie. Danach gilt weiter Immichs eigene Anmeldung. Keine Zertifizierungsstelle; ein neuer Schlüssel liegt verschlossen höchstens einen Tag in Homes. Fällt Homes aus, ist von außen zu. Den Schalter legt nur ein Mensch um (DATA.md, Fluss 57) |
 | `bindung homes homes.container fremder Ordner `${DATA_DIR}/file-share/data/radio`` | die Radiosender des Hauses (Owner 2026-12-25, „Aber ich möchte auch sender löschen / hinzugefügen können“): Homes liest und schreibt nur diesen einen Ordner der Freigabe, Listen aus Namen und öffentlichen Adressen, keine Daten einer Person; Adressen im Hausnetz nimmt Homes nicht an (homes internal/abruf). Music Assistant und Home Assistant lesen ihn nur (DATA.md Zeile 49) |
 | `hand arbeiter` | breiter um ein Lese-Verb (der Besitzer auf laib#1565, 2026-12-14, „3 ja“): skill liest die Liste der Skills des Operators; einschalten und anhalten bleiben einem Menschen, die Decke bleibt propose. Dazu darf diese Hand den Update-Lauf jetzt starten („4 ja“, cmd/laib/updates.go): unter denselben Sperren wie die Nacht, ein neues Image wartet weiter auf seine Karte |

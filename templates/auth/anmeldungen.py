@@ -1,6 +1,6 @@
 """Failed logins for the owner (#653). auth-anmeldungen.service runs this in a
 stock Python image every five minutes (the script on stdin, as kalender and
-audiobookshelf-pflege do), with no network: Authelia's data folder and
+media-check do), with no network: Authelia's data folder and
 LLDAP's read-only, its own folder STATE_DIR writable.
 
 It reads the rows of Authelia's authentication_logs since the last run (its

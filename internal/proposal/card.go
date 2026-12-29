@@ -88,7 +88,7 @@ var verbWords = map[string]string{
 	"status": "den Zustand der Dienste sehen", "inbox": "die Vorschläge sehen", "journal": "das Tagebuch der Box lesen",
 	"diag": "die Befunde der Box lesen", "restart": "Dienste neu starten", "start": "Dienste starten", "stop": "Dienste anhalten",
 	"person_invite": "Personen einladen", "person_pending": "sehen, wer eine Einladung noch nicht angenommen hat",
-	"person_signal": "die Signal-Nummer einer Person eintragen lassen", "calendar": "Kalender verbinden",
+	"person_signal": "die Signal-Nummer einer Person eintragen lassen", "person_remove": "vorschlagen, den Zugang einer Person zu beenden", "calendar": "Kalender verbinden",
 	"zuhause": "die Adresse des Haushalts ändern lassen", "scan": "Scans starten", "note": "Notizen ins Tagebuch schreiben", "aufgabe": "Box-Aufgaben führen und abhaken",
 	"backup": "eine Sicherung machen", "backups": "die Sicherungen sehen", "updates": "nach Updates sehen",
 	"approve": "Vorschläge freigeben", "reject": "Vorschläge ablehnen", "session": "einen Zugang für eine Werkstatt-Sitzung holen",
@@ -295,8 +295,6 @@ func Card(p *Proposal, domain string, box ...string) Decision {
 		d.Summary = p.News[0]
 	case p.wish(): // a wish: what it asks the Werkstatt for, nothing on the box (#896)
 		d.Summary = "Wunsch an die Werkstatt: " + strings.TrimPrefix(p.Reason, "Wunsch: ")
-	case p.Boxless() && p.Does != "": // a repair: what it does (#746)
-		d.Summary = p.Does
 	case p.Boxless() && p.Evidence != "" && !Technical(p.Evidence): // a repair filed before #746: the finding it answers (#759)
 		d.Summary = "Reparieren: " + p.Evidence
 	case p.Boxless():
@@ -364,6 +362,7 @@ func Card(p *Proposal, domain string, box ...string) Decision {
 	default:
 		d.Summary = "Einstellungen der Box ändern sich"
 	}
+	d.Summary = cmp.Or(p.Does, d.Summary) // a repair: what it does (#746)
 
 	// --- what changes, and what it means
 	for _, name := range handOrder {
@@ -397,15 +396,17 @@ func Card(p *Proposal, domain string, box ...string) Decision {
 		i := slices.IndexFunc(plainWords, func(w [2]string) bool {
 			return slices.ContainsFunc(strings.Split(w[0], "|"), func(m string) bool { return strings.Contains(r, m) })
 		})
-		switch {
-		case i >= 0 || policyChange && strings.Contains(r, "(policy.yml)"):
-			technical = append(technical, r)
-			if i >= 0 && !slices.Contains(because, plainWords[i][1]) {
-				because = append(because, plainWords[i][1])
-			}
-		default:
+		if i < 0 && !(policyChange && strings.Contains(r, "(policy.yml)")) {
 			d.Impact = append(d.Impact, "Achtung: "+r)
+			continue
 		}
+		technical = append(technical, r)
+		if i >= 0 && !slices.Contains(because, plainWords[i][1]) {
+			because = append(because, plainWords[i][1])
+		}
+	}
+	if p.Does != "" { // a repair says itself what it does (#746): the review's words are details
+		d.Impact, technical = nil, append(technical, d.Impact...)
 	}
 	if len(because) > 0 {
 		last, svc := len(because)-1, cmp.Or(who, "der Dienst")
@@ -437,9 +438,7 @@ func Card(p *Proposal, domain string, box ...string) Decision {
 
 	// --- who and why; a repair's reason carries the finding and the command (#853, #855)
 	reason, _, _ := strings.Cut(p.Reason, " — laib ")
-	if p.Boxless() && p.Does != "" {
-		reason = p.Does
-	}
+	reason = cmp.Or(p.Does, reason)
 	if Technical(reason) || reason != p.Reason {
 		technical = append(technical, "Grund: "+p.Reason)
 	}
@@ -570,7 +569,7 @@ func consent(values []Change) []string {
 // whether laib snapshots a service with data first. oneTap: „Zurücknehmen“
 // undoes what it changed.
 func Undoing(p *Proposal) (oneTap bool, text string) {
-	if p.Boxless() { // only a verb runs, or a wish goes out: reverting the file undoes neither
+	if p.Boxless() || p.Does != "" { // only a verb runs, or a wish goes out: reverting the file undoes neither
 		_, cmdline, _ := strings.Cut(p.Reason, " — laib ")
 		verb, _, _ := strings.Cut(cmdline, " ")
 		text = cmp.Or(actionWords[verb], "Laib führt nur einen Befehl aus; „Zurücknehmen“ macht ihn nicht ungeschehen.")

@@ -1,6 +1,6 @@
 # scripts/ratchet.py mutation: surviving mutants, the number is how many on that line's text
 # written by `scripts/ratchet.py --update`; lowered in the PR that fixes one, raised only with --accept
-# total 425
+# total 411
 2 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: bad = append(bad, c.What+" "+c.Detail)
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: case args[i] == "--container" && i+1 < len(args):
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "stop", Service: svc.Name, Reason: why, Result: "info", Detail: "gestoppt und pausiert bis " + until.Local().Format("02.01. 15:04")})
@@ -235,7 +235,6 @@
 1 internal/proposal/card.go: lived CONDITIONALS_NEGATION: if h.ceiling != nil && h.ceiling.Op != "-" {
 2 internal/proposal/card.go: lived CONDITIONALS_NEGATION: if len(h.added) > 0 && len(self) == 0 && !propose {
 1 internal/proposal/card.go: lived CONDITIONALS_NEGATION: if len(self) > 0 {
-1 internal/proposal/card.go: lived CONDITIONALS_NEGATION: if p.Boxless() && p.Does != "" {
 1 internal/proposal/card.go: lived CONDITIONALS_NEGATION: if p.Evidence != "" && Technical(p.Evidence) {
 1 internal/proposal/card.go: lived CONDITIONALS_NEGATION: if p.Undo != "" && !Technical(p.Undo) { // what the proposer says undoes it (#544), next to laib's own way back; a command stays in Details (#855)
 1 internal/proposal/card.go: lived CONDITIONALS_NEGATION: if p.Undo != "" && !strings.HasPrefix(p.Undo, "nichts zurückzunehmen") && !Technical(p.Undo) { // the finding's own way back (#759); a command stays in Details (#855)
@@ -269,9 +268,6 @@
 1 internal/proposal/card.go: not-covered ARITHMETIC_BASE: return n + " fällt weg"
 2 internal/proposal/card.go: not-covered ARITHMETIC_BASE: return n + " kommt dazu und darf " + word(ceilingWords, h.ceiling.New)
 1 internal/proposal/card.go: not-covered ARITHMETIC_BASE: technical = append(technical, "gesehen: "+p.Evidence)
-1 internal/proposal/card.go: not-covered ARITHMETIC_BASE: text += " " + upper(p.Undo)
-1 internal/proposal/card.go: not-covered ARITHMETIC_BASE: text += " Laut Vorschlag: " + p.Undo
-1 internal/proposal/card.go: not-covered CONDITIONALS_BOUNDARY: case i >= 0 || policyChange && strings.Contains(r, "(policy.yml)"):
 1 internal/proposal/card.go: not-covered CONDITIONALS_BOUNDARY: case len(handOrder) > 1:
 3 internal/proposal/card.go: not-covered CONDITIONALS_BOUNDARY: case len(p.Adds) > 0:
 1 internal/proposal/card.go: not-covered CONDITIONALS_BOUNDARY: case len(p.Mints) > 0:
@@ -293,7 +289,6 @@
 2 internal/proposal/card.go: not-covered CONDITIONALS_NEGATION: case h.ceiling != nil && h.ceiling.Op == "-":
 1 internal/proposal/card.go: not-covered CONDITIONALS_NEGATION: case h.ceiling != nil:
 1 internal/proposal/card.go: not-covered CONDITIONALS_NEGATION: case h.verbs != nil:
-1 internal/proposal/card.go: not-covered CONDITIONALS_NEGATION: case i >= 0 || policyChange && strings.Contains(r, "(policy.yml)"):
 1 internal/proposal/card.go: not-covered CONDITIONALS_NEGATION: case images(values) != "":
 2 internal/proposal/card.go: not-covered CONDITIONALS_NEGATION: case len(h.added) == 0 && len(h.removed) == 1:
 1 internal/proposal/card.go: not-covered CONDITIONALS_NEGATION: case len(h.added) == 0:
@@ -313,7 +308,6 @@
 2 internal/proposal/card.go: not-covered CONDITIONALS_NEGATION: case len(values) == 1 && strings.HasSuffix(values[0].Key, "IMAGE") && values[0].Op != "-": // the version, not the image (#855), never a digest (#959)
 1 internal/proposal/card.go: not-covered CONDITIONALS_NEGATION: case len(values) == 1:
 2 internal/proposal/card.go: not-covered CONDITIONALS_NEGATION: case len(values) > 1 && len(svcs) == 1:
-1 internal/proposal/card.go: not-covered CONDITIONALS_NEGATION: case p.Boxless() && p.Does != "": // a repair: what it does (#746)
 1 internal/proposal/card.go: not-covered CONDITIONALS_NEGATION: case p.Boxless() && p.Evidence != "" && !Technical(p.Evidence): // a repair filed before #746: the finding it answers (#759)
 2 internal/proposal/card.go: not-covered CONDITIONALS_NEGATION: case p.Kind == "template-update" && who != "":
 2 internal/proposal/card.go: not-covered CONDITIONALS_NEGATION: case p.Kind == "values" && who != "":

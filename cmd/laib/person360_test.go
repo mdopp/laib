@@ -54,7 +54,7 @@ func personBox(t *testing.T, reply string) (*cliEnv, *[][]string) {
 	apply.RunHook = func(_ context.Context, h apply.HookSpec) (string, error) {
 		calls = append(calls, h.Command)
 		env, _ := os.ReadFile(h.EnvFile)
-		if !strings.Contains(string(env), "LAIB_SECRET_LLDAP_ADMIN_PASSWORD=") {
+		if strings.Contains(string(env), "LAIB_SERVICE=auth\n") && !strings.Contains(string(env), "LAIB_SECRET_LLDAP_ADMIN_PASSWORD=") {
 			t.Errorf("the tool does not get the identity service's secrets:\n%s", env)
 		}
 		return "LLDAP: anna created\n" + reply + "\n", nil

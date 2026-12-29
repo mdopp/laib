@@ -24,9 +24,9 @@ typed into a form. Against Music Assistant 2.10's own API (POST /setup, POST
    (#646): every station of the share's radio/*.m3u and radio/*.strm
    added through the builtin provider and made a favourite:
    music-assistant-sender.py, which its timer runs too.
-3b. Audiobookshelf as a source (#646), once audiobookshelf's post-deploy
-   handed over ABS_MA_TOKEN (the API key of its user musicassistant):
-   books on the speakers. A new key sets the source up again.
+3b. The share's audiobooks through MA's own folder source (owner 2026-12-29):
+   Homes starts a book on a speaker by its path. The source Audiobookshelf,
+   which left the box, goes.
 3c. The party view (PARTY, off by default): "on" opens MA's own `party`
    plugin to guests who scan its QR code, on a speaker of the house (venue),
    with MA's limits per guest and no skipping; "off" closes it, and MA then
@@ -43,7 +43,7 @@ Idempotent: an account that logs in, a provider that is loaded, a token that
 works are kept. Passwords and tokens appear only on the laib-secret line,
 never on argv or in another line of output (#214). Python's standard
 library only (the hooks image)."""
-import hashlib, json, os, runpy, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import json, os, runpy, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 E = os.environ
 MA = E.get("MA_URL", "http://127.0.0.1:8095").rstrip("/")
@@ -54,7 +54,6 @@ JF_ADMIN, JF_ADMIN_PW = E.get("JELLYFIN_ADMIN_USER") or "admin", E.get("LAIB_SEC
 JF_USER, JF_PW = "musicassistant", E.get("LAIB_SECRET_JELLYFIN_MA_PASSWORD", "")
 HA_TOKEN = E.get("LAIB_SECRET_HA_MUSIC_ASSISTANT_TOKEN", "")
 TOKEN_NAME = "Home Assistant (laib)"
-ABS, ABS_KEY = E.get("ABS_URL", "http://127.0.0.1:13378").rstrip("/"), E.get("LAIB_SECRET_ABS_MA_TOKEN", "")
 PARTY, TV_BILD = ((E.get(k) or "off").strip() for k in ("PARTY", "TV_BILD"))
 DATA = E.get("LAIB_DATA_DIR", "/mnt/data/stacks")
 RADIO, STATE = os.path.join(DATA, "file-share", "data", "radio"), os.path.join(DATA, "music-assistant", "data", "laib-state.json")
@@ -296,15 +295,12 @@ try:
     except (RuntimeError, OSError) as e:
         failed.append(f"radio stations: {e}")
     try:
-        if not ABS_KEY:
-            print("music-assistant: no Audiobookshelf source yet (after laib add audiobookshelf it hands over its key, and this follows)")
-        else:
-            h = hashlib.sha256(ABS_KEY.encode()).hexdigest()
-            provider(token, "audiobookshelf", {"url": ABS, "api_token": ABS_KEY, "verify_ssl": False},
-                     f"Audiobookshelf source ({ABS}, account musicassistant)", again=state.get("abs_key") not in (None, h))
-            state["abs_key"] = h
+        provider(token, "filesystem_local", {"content_type": "audiobooks", "path": "/media/audiobooks"}, "audiobooks of the share")
+        for p in cmd(token, "config/providers", provider_domain="audiobookshelf"):
+            cmd(token, "config/providers/remove", instance_id=p["instance_id"])
+            print("music-assistant: the source Audiobookshelf removed")
     except (RuntimeError, OSError) as e:
-        failed.append(f"Audiobookshelf: {e}")
+        failed.append(f"audiobooks: {e}")
     try:
         if jellyfin_account():
             provider(token, "jellyfin", {"url": JF, "username": JF_USER, "password": JF_PW, "verify_ssl": False},
@@ -322,8 +318,9 @@ try:
 except (RuntimeError, OSError, ValueError) as e:
     failed.append(f"{type(e).__name__}: {e}")
 finally:
+    state.pop("abs_key", None)
     save_state(state)
     http("POST", MA + "/auth/logout", None, {"Authorization": "Bearer " + token})
 if failed:
     red("; ".join(failed))
-print("music-assistant: onboarded, Jellyfin, Radio Browser" + (" and Audiobookshelf" if ABS_KEY else "") + " are its sources; the family signs in through Home Assistant")
+print("music-assistant: onboarded, Jellyfin, Radio Browser and the share's audiobooks are its sources; the family signs in through Home Assistant")

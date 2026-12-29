@@ -104,6 +104,7 @@ var mcpParams = map[string][]mcpParam{
 	"person_signal": {{name: "user", typ: "string", desc: "der Name in box.yml people, klein (wie der Benutzername)", required: true},
 		{name: "number", typ: "string", desc: "die Signal-Nummer mit Ländervorwahl, +49…", required: true}},
 	"person_pending": {},
+	"person_remove":  {{name: "user", typ: "string", desc: "der Benutzername in LLDAP, klein", required: true}},
 	"module": {{name: "action", typ: "string", enum: []string{"aus"}, required: true, desc: "aus: welche Module von Homes aus bleiben, obwohl ihr Dienst läuft; ein Vorschlag, den ein Admin in der Inbox freigibt"},
 		{name: "liste", typ: "string", desc: "die Module mit Komma, z. B. podcasts,energie; leer: alle, deren Dienst auf der Box läuft (#1036)"},
 		{name: "grund", typ: "string", flag: "--grund", desc: "ein Satz für die Familie, was sich ändert, z. B. „Podcasts verschwinden aus Homes und der App.“; leer: Laib nennt die Module"}},

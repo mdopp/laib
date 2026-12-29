@@ -28,6 +28,7 @@ import (
 	"github.com/mdopp/laib/internal/secrets"
 	"github.com/mdopp/laib/internal/state"
 	"github.com/mdopp/laib/internal/sysd"
+	"gopkg.in/yaml.v3"
 )
 
 // Rotatable: the service that declares name as a secret laib makes, and
@@ -59,6 +60,9 @@ func rotating(st *state.State, rotate, weg string, usePatch bool, edit *proposal
 	}
 	var facts []string
 	var err error
+	if u, ok := strings.CutPrefix(weg, "person:"); ok && st.Box.People[u] != nil { // the Bote no longer knows who left
+		edit.At = map[string]*yaml.Node{"box.yml:people." + u: nil}
+	}
 	if edit.Patch, anchor.Does, anchor.Undo, facts, err = card(st, arg); err == nil && len(words) == 0 {
 		words = []string{anchor.Does}
 	}
@@ -143,6 +147,10 @@ func Droppable(ctx context.Context, repo string, st *state.State, sec map[string
 // dropping is --weg's proposal: the repair file, the card's headline, its
 // facts and its way back.
 func dropping(st *state.State, name string) (patch, does, undo string, facts []string, err error) {
+	if u, ok := strings.CutPrefix(name, "person:"); ok { // owner 2026-12-29: a resident's access, asked for in Homes
+		does = "Der Zugang von " + u + " wird beendet; Dateien, Fotos und Kalender bleiben auf der Box"
+		return repairPatch(does, "laib person_remove_kern "+u), does, "Mit demselben Namen neu einladen: Dateien, Fotos und Kalender sind dann wieder da.", []string{"Handys und Browser werden abgemeldet, das Netzlaufwerk ist gesperrt, neu anmelden geht nicht mehr.", "Den Passwort-Tresor sperrt das nicht: er hat ein eigenes Passwort."}, nil
+	}
 	if Needed(st, name) {
 		return "", "", "", nil, fmt.Errorf("%s braucht die Box noch: ein Dienst oder die Box selbst liest ihn, er bleibt", name)
 	}

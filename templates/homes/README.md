@@ -55,7 +55,7 @@ Homes was called Haus until 2026-11-03 (ADR 0031, #1021). Its addresses
 `haus.<domain>` and `homes.<domain>` are gone since 2026-11-07, no
 redirect: a phone paired to either pairs again with `www.<domain>`. The
 program's own logins were renamed with it (the owner, 2026-11-03): `homes`
-in LLDAP/Radicale, Audiobookshelf, Jellyfin and Home Assistant. The box
+in LLDAP/Radicale, Jellyfin and Home Assistant. The box
 moved that day; the transition's `was:` lines and the hooks' handling of
 the old `haus` logins went on 2026-11-14 (#1021).
 
@@ -92,10 +92,9 @@ your own login: Account → CalDAV → the collection URL
 `https://caldav.<domain>/homes/haushalt/`. Without the account the Kalender
 page says so in one sentence (haus, laib#418) instead of landing on Start.
 
-Audiobooks (haus#123, #676): Homes plays Audiobookshelf's books and keeps each
-person's place in them, at `HOMES_ABS_URL` with `HOMES_ABS_TOKEN`, the API key
-of ABS's user `homes` (an administrator) that audiobookshelf's post-deploy
-mints and hands back; without ABS both are empty and Homes shows no books.
+Audiobooks (owner 2026-12-29): Homes reads the share's `audiobooks` folder itself,
+read only (`HOMES_HOERBUECHER_DIR`), and keeps each person's place in a book; a
+speaker plays the same files through Music Assistant's own folder source.
 
 Podcasts are Homes' own (owner 2026-12-27): it reads each feed from its
 publisher once an hour, keeps the names and newest episodes for Assist in the
@@ -131,13 +130,12 @@ token is empty: the wish list stays, without „hast du schon“ and without
 ticking a wish off by itself.
 
 Gesehen & Gehört (haus#152): the page shows each person the films and series
-they played in Jellyfin and the audiobooks they listened to in Audiobookshelf,
+they played in Jellyfin and the audiobooks they listened to in Homes,
 and puts a wished title on the Radicale list `liste-filme-buecher`. Reading
 another user's played state needs a Jellyfin administrator, so here — and
 only here — Homes holds an API key, `HOMES_JELLYFIN_KEY` ("Homes (Gesehen)" in
 the dashboard), minted by media's post-deploy; Homes only reads with it,
-but for „Musik für dich“ (below). The
-books come with `HOMES_ABS_TOKEN` (ABS's user `homes` is an administrator).
+but for „Musik für dich“ (below).
 Without the key the page shows the books only; without either, no page.
 
 Musik für dich (owner 2026-12-25): for a person who asks for it on the page,

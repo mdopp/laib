@@ -122,9 +122,8 @@ func TestEveryServiceHasAnAddressOfItsOwnThatStays(t *testing.T) {
 // What a template's scripts and settings files name on the box and no unit
 // or value of it shows stands in reaches:, or here with its reason.
 var askedFromTheHost = map[string]string{
-	"audiobookshelf 13378": "abs-pflege runs beside the service, in a container of its own that is not held",
-	"usage-metrics 8094":   "usage-metrics-check runs beside the service, in a container of its own that is not held",
-	"scan ":                "on the box's own network, no gate holds it (templates/hostnet.yml)",
+	"usage-metrics 8094": "usage-metrics-check runs beside the service, in a container of its own that is not held",
+	"scan ":              "on the box's own network, no gate holds it (templates/hostnet.yml)",
 }
 
 func TestEveryPortATemplateNamesIsOnItsList(t *testing.T) {
