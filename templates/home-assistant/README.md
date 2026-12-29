@@ -296,6 +296,11 @@ Laib's switches):
   sentences). Checked by hand under hassil 3.13.1 and
   home-assistant-intents 2026.12.1 (HA 2026.12.1); the test reads the
   rendered sentences with those lists copied in.
+- **A timer by a compound** (`laib_timer.yaml`, owner 2026-12-29): „Stelle
+  einen Nudeltimer auf 8 Minuten“, „Stopp den Nudeltimer“, „Wie lange läuft
+  der Nudeltimer noch?“. Home Assistant's German takes „einen Timer namens
+  Nudeln“ and read the compound as the volume. Its own timer intents keep
+  them. Checked by hand under hassil with home-assistant-intents.
 - **„Nein“, „Danke“, „Schon gut“** end the conversation silently
   (`HassNevermind`). „Stopp“ stays Home Assistant's: it pauses what plays
   in the satellite's room.
