@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.112.0](https://github.com/mdopp/laib/compare/v2.111.0...v2.112.0) (2026-12-29)
+
+
+### Features
+
+* **templates:** Audiobookshelf, beets and llama have no address of their own any more ([#1752](https://github.com/mdopp/laib/issues/1752)) ([948ce81](https://github.com/mdopp/laib/commit/948ce8156684bd5c035d70cf5091a2f16c26f136))
+
 ## [2.111.0](https://github.com/mdopp/laib/compare/v2.110.0...v2.111.0) (2026-12-28)
 
 
