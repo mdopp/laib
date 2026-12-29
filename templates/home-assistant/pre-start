@@ -185,13 +185,19 @@ intents = {"LaibMusik": {"data": [{"sentences": [PLAY + " (Musik|Lieder|Songs|[e
                 "slots": {"laib_richtung": "lauter"}},
                {"sentences": ["[(mach|mache) ][(es|die Musik) ]leiser", "[die ]Lautstärke um " + PROZENT + " (reduzieren|verringern)"],
                 "slots": {"laib_richtung": "leiser"}}]}}
+WANN = "(heute|jetzt|draußen|gerade)"
+intents["LaibWetter"] = {"data": [
+    {"sentences": ["(wie|was) (ist|wird) [denn ](das|dass|fürs) Wetter[ " + WANN + "]", "(wie|was) (ist|wird) [denn ]" + WANN + " das Wetter", "(sag|zeig|zeige) [(mir|uns) ][(das|den) ](Wetter|Wetterbericht)",
+                   "Wetterbericht", "(wie|was) (ist|wird) das Wetter (diese|die|in der|nächste) Woche", "(regnet|schneit) es[ (heute|noch|gerade|gleich)]", "wird es (heute )[noch ](regnen|schneien)"]},
+    {"sentences": ["(wie|was) (ist|wird) [denn ]das Wetter morgen", "(wie|was) (ist|wird) [denn ]morgen das Wetter", "(regnet|schneit) es morgen", "wird es morgen (regnen|schneien)"], "slots": {"laib_wann": "morgen"}}]}
 lists = {"laib_kuenstler": {"wildcard": True}, "laib_prozent": {"range": {"from": 0, "to": 100}}}
 changed = write("custom_sentences/de/laib_medien.yaml", "# rendered by laib pre-start (templates/home-assistant, #933); do not edit by hand\n"
                 + json.dumps({"language": "de", "intents": intents, "lists": lists}, ensure_ascii=False, indent=2) + "\n")
 # the stations and podcasts, in a file of their own: home-assistant-sender.py, which its timer runs too when the family adds or
 # takes out one in Homes (owner 2026-12-25)
 said = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "home-assistant-sender.py")], capture_output=True, text=True,
-                      env={"PATH": E.get("PATH", "/usr/bin"), "RADIO": os.path.join(E["LAIB_DATA_DIR"], "file-share", "data", "radio"), "SAETZE": os.path.join(C, "custom_sentences", "de")})
+                      env={"PATH": E.get("PATH", "/usr/bin"), "RADIO": os.path.join(E["LAIB_DATA_DIR"], "file-share", "data", "radio"), "SAETZE": os.path.join(C, "custom_sentences", "de"),
+                           "VORLAGEN": os.path.join(C, "custom_templates")})
 if said.returncode:
     red("home-assistant-sender.py: " + said.stderr.strip()[-400:])
 print(said.stdout.strip() or "Sender: unverändert")
@@ -255,6 +261,56 @@ def play(slot, kind, said, media="", name=""):
     speech:
       text: "{{{{ ('{said} ' ~ {name} ~ '.') if action_response.player else '{NONE}' }}}}"
 """
+
+
+# „Spiele Musik von Air“ heard as „Er“ (owner 2026-12-29): laib_band (home-assistant-sender.py) finds the band that sounds
+# so and gives „name|address“; none is said, never another band played
+KEINE = "Ich finde keine Band, die wie ' ~ laib_kuenstler ~ ' klingt."
+MUSIK = play("band.rsplit('|', 1)[0]", "artist", "Ich spiele Musik von", media="band.rsplit('|', 1) | last", name="action_response.band.rsplit('|', 1)[0]")
+MUSIK = (MUSIK.replace("    action:\n", """    action:
+      - variables:
+          band: "{% from 'laib_baender.jinja' import laib_band %}{{ laib_band(laib_kuenstler) | trim }}"
+""", 1).replace("{{ player != '' }}", "{{ player != '' and '|' in band }}").replace("""            player: "{{ player }}"
+""", """            player: "{{ player }}"
+            band: "{{ band }}"
+""").replace("if action_response.player else", "if action_response.player and '|' in action_response.band else '" + KEINE + "' if action_response.player else"))
+
+# „Wie wird das Wetter?“ (owner 2026-12-29): said in two sentences, and the displays of the room it was asked in show it for 15
+# seconds: Homes listens for the event homes_zeigen. The weather is Home Assistant's own (WETTER, #1760).
+HIMMEL = {"clear-night": "klar", "cloudy": "bewölkt", "exceptional": "ungewöhnlich", "fog": "neblig", "hail": "mit Hagel", "lightning": "mit Gewitter", "lightning-rainy": "mit Gewitter und Regen",
+          "partlycloudy": "teils sonnig", "pouring": "mit starkem Regen", "rainy": "mit Regen", "snowy": "mit Schnee", "snowy-rainy": "mit Schneeregen", "sunny": "sonnig", "windy": "windig", "windy-variant": "windig"}
+WETTER = """  LaibWetter:
+    action:
+      - variables:
+          ort: "{{ states.weather | rejectattr('state', 'in', ['unavailable', 'unknown']) | map(attribute='entity_id') | first | default('') }}"
+      - event: homes_zeigen
+        event_data:
+          was: wetter
+          raum: "{{ area_name(preferred_area_id | default('', true)) | default('', true) }}"
+      - if: "{{ ort != '' }}"
+        then:
+          - action: weather.get_forecasts
+            target:
+              entity_id: "{{ ort }}"
+            data:
+              type: daily
+            response_variable: tage
+      - variables:
+          result:
+            tage: "{{ (tage[ort].forecast if tage is defined and ort in tage else [])[:2] }}"
+      - stop: ""
+        response_variable: result
+    speech:
+      text: >-
+        {% set himmel = HIMMEL %}
+        {% set ns = namespace(s=[]) %}
+        {% for t in action_response.tage %}{% if laib_wann | default('') in ('', ['heute', 'morgen'][loop.index0]) %}
+        {% set oben, unten = t.temperature | round(0) | int, t.templow | default(t.temperature, true) | round(0) | int %}
+        {% set grad = oben ~ ' Grad' if oben == unten else unten ~ ' bis ' ~ oben ~ ' Grad' %}
+        {% set ns.s = ns.s + [['Heute', 'Morgen'][loop.index0] ~ ' wird es ' ~ himmel.get(t.condition, 'wechselhaft') ~ ', ' ~ grad ~ '.'] %}
+        {% endif %}{% endfor %}
+        {{ ns.s | join(' ') or 'Ich weiß gerade nicht, wie das Wetter wird.' }}
+""".replace("HIMMEL", json.dumps(HIMMEL, ensure_ascii=False).replace('"', "'"))
 
 
 def each(of, service, data):
@@ -323,10 +379,10 @@ def mute(sats):
 sats = satellites()
 changed = write("packages/laib_medien.yaml", "# rendered by laib pre-start (templates/home-assistant, #933, #1272); do not edit by hand\nintent_script:\n"
                 + "  LaibRadio:\n" + play("laib_sender", "radio", "Ich spiele")
-                + "  LaibMusik:\n" + play("laib_kuenstler", "artist", "Ich spiele Musik von")
+                + "  LaibMusik:\n" + MUSIK
                 + "  LaibPodcast:\n" + play("laib_podcast", "", "Ich spiele den Podcast",   # „<name> <address>“ (home-assistant-sender.py); an address needs no kind
                                           media="laib_podcast.split(' ') | last", name="laib_podcast.rsplit(' ', 1)[0]")
-                + "  LaibLautstaerke:\n" + VOLUME + (mute(sats) if sats else "")) or changed
+                + "  LaibLautstaerke:\n" + VOLUME + WETTER + (mute(sats) if sats else "")) or changed
 if changed:
     write(".laib-sentences-changed", "")   # post-deploy reloads them once (#933)
     print("custom_sentences/de/laib_medien.yaml: " + f"Musik von …, Lautstärke; stumm beim Zuhören für {len(sats)} Sprachgerät(e)")
@@ -372,16 +428,27 @@ if write("custom_sentences/de/laib_licht.yaml", "# rendered by laib pre-start (t
 # namens Nudeln“ but read „einen Nudeltimer auf 8 Minuten“ as the volume. Its own intents keep the timer, its lists count the time.
 STELL, ZEIT = "[(starte|setze|stell|stelle|erstell|erstelle|mach|mache) ][(einen|den) ]", ("{timer_hours:hours} Stunde[n]", "{timer_hours:hours} Stunde[n] [und ]{timer_minutes:minutes} Minute[n]",
     "{timer_minutes:minutes} Minute[n]", "{timer_minutes:minutes} Minute[n] [und ]{timer_seconds:seconds} Sekunde[n]", "{timer_seconds:seconds} Sekunde[n]")
-# a closed list: Laib's sentences win over Home Assistant's own, and a free name took „einen Timer“ for one called „einen“
+# a closed list, whose names stay the same however they are said; any other name („Knödeltimer“, owner 2026-12-29) is free. Laib's
+# sentences win over Home Assistant's own, so a free name never stands where „einen Timer“ or „Timer auf 5 Minuten“ would fit
 UHR = "{laib_topf:name}[ |-]timer"
 TOPF = {"Nudel[n]": "Nudeln", "Reis": "Reis", "Kartoffel[n]": "Kartoffeln", "(Ei|Eier)": "Eier", "Ofen": "Ofen", "Kuchen": "Kuchen", "Tee": "Tee", "Kaffee": "Kaffee",
         "Pizza": "Pizza", "(Brot|Brötchen)": "Brot", "Teig": "Teig", "Plätzchen": "Plätzchen", "Gemüse": "Gemüse", "Fleisch": "Fleisch", "Fisch": "Fisch", "Suppe[n]": "Suppe",
         "Soße[n]": "Soße", "Grill": "Grill", "Koch": "Kochen", "Back": "Backen", "Küchen": "Küche", "Wäsche": "Wäsche", "(Zahnputz|Zähneputz)": "Zähneputzen"}
+TOPF |= {w: w for w in """Knödel Klöße Spätzle Lasagne Gnocchi Auflauf Gratin Eintopf Brühe Gulasch Braten Hähnchen Pute Ente Gans Lachs Schnitzel Frikadellen
+    Würstchen Speck Pommes Rösti Pfannkuchen Waffeln Kekse Muffins Pudding Milchreis Grießbrei Haferflocken Linsen Bohnen Erbsen Möhren Brokkoli Blumenkohl Rosenkohl
+    Rotkohl Sauerkraut Spargel Spinat Kürbis Mais Pilze Zwiebeln Maronen Couscous Bulgur Quinoa Hirse Marmelade Baguette Toast Gurken Eis Backofen Herd Topf Pfanne
+    Waschmaschine Trockner Spülmaschine Pause Lese Spiel Schlaf Aufräum Bade Sport Yoga Lern""".split()}
+TU_DAS, NAME = "(starte|setze|stell|stelle|erstell|erstelle|mach|mache) [mir ][noch ](einen|den) ", "{laib_name:name}"
+OHNE = "[(starte|setze|stell|stelle|erstell|erstelle|mach|mache|bitte) ][(mir|uns|bitte|mal) ][noch ](einen|nen|ein|eine|den|der|das|dem|die|meinen|mein|unseren) [(ersten|zweiten|dritten|weiteren|neuen|anderen|nächsten) ]timer"
+FREI, FUER = TU_DAS + NAME + "[ |-]timer", "timer für [(den|die|das|meine|meinen|mein) ]"
 timer = {"language": "de", "intents": {
-    "HassStartTimer": {"data": [{"sentences": [s for z in ZEIT for s in (STELL + UHR + " [(auf|für) ]" + z, STELL + z + " " + UHR)]}]},
-    "HassCancelTimer": {"data": [{"sentences": ["(beende|stopp|stoppe|lösch|lösche) [(den|meinen) ]" + UHR, "[(den|meinen) ]" + UHR + " (aus|abbrechen|stoppen|beenden|löschen)"]}]},
+    "HassStartTimer": {"data": [{"sentences": [s for z in ZEIT for s in (STELL + UHR + " [(auf|für) ]" + z, STELL + z + " " + UHR, "timer [für [(den|die|das) ]]{laib_topf:name} [(auf|für) ]" + z)]},
+                                {"sentences": [OHNE + " [(auf|für) ]" + z for z in ZEIT]},   # Home Assistant called „den Timer“ one named „den“ (owner 2026-12-29)
+                                {"sentences": [s for z in ZEIT for s in (FREI + " (auf|für|von) " + z, FUER + NAME + " (auf|von) " + z)]}]},
+    "HassCancelTimer": {"data": [{"sentences": ["(beende|stopp|stoppe|lösch|lösche) [(den|meinen) ]" + UHR, "[(den|meinen) ]" + UHR + " (aus|abbrechen|stoppen|beenden|löschen)"]},
+                                 {"sentences": ["(beende|stopp|stoppe|lösch|lösche) (den|meinen) " + NAME + "[ |-]timer"]}]},
     "HassTimerStatus": {"data": [{"sentences": ["wie lange (läuft|dauert|geht|braucht) (der|mein) " + UHR + "[ noch]", "wie lange noch [(der|mein) ]" + UHR]}]}},
-    "lists": {"laib_topf": {"values": [{"in": i, "out": o} for i, o in TOPF.items()]}}}
+    "lists": {"laib_topf": {"values": [{"in": i, "out": o} for i, o in TOPF.items()]}, "laib_name": {"wildcard": True}}}
 if write("custom_sentences/de/laib_timer.yaml", "# rendered by laib pre-start (templates/home-assistant, owner 2026-12-29); do not edit by hand\n"
          + json.dumps(timer, ensure_ascii=False, indent=2) + "\n"):
     write(".laib-sentences-changed", "")

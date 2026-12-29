@@ -7,10 +7,16 @@ The podcasts are Homes' (owner 2026-12-27: „Homes ist unsere neue Podcasts App
 .podcasts.json there names each one the household follows and its newest episode's address,
 so a new episode is a new file here too.
 
+And the bands (owner 2026-12-29: „Spiele Musik von Air“ came as „Er“, and Music Assistant played the first
+name with those letters in it): custom_templates/laib_baender.jinja holds every artist of Music Assistant's
+library under how it sounds, and the macro laib_band finds the one a heard name sounds like. LAUT is that
+sound, the consonants as German ears sort them (after the Kölner Phonetik), one list for both sides: this
+file keys the names with it, the macro the heard word. Music Assistant away keeps the last bands.
+
 Writes only what differs and says so; with HA_TOKEN Home Assistant then reads its
 sentences again. Without a station and a podcast the file goes. The stdlib only.
 
-Environment: RADIO, SAETZE (the folders), HA_URL, HA_TOKEN."""
+Environment: RADIO, SAETZE, VORLAGEN (the folders), HA_URL, HA_TOKEN, MA_URL, MA_TOKEN."""
 import json, os, re, sys, urllib.request
 
 RADIO, SAETZE = os.environ["RADIO"], os.environ["SAETZE"]
@@ -92,7 +98,111 @@ def rendered(names, pods):
     return ("# rendered by laib's home-assistant-sender.py (#933); do not edit by hand\n" + json.dumps(doc, ensure_ascii=False, indent=2) + "\n") if lists else ""
 
 
+LAUT = [(r"^(the|die|der|das) (?=.)", ""), (r"[^a-zäöüß0-9]", ""), ("ä", "a"), ("ö", "o"), ("ü", "u"), ("ph", "f"), ("qu", "kw"), ("x", "ks"), ("sch|sh|ß|z|c(?=[eiy])", "s"),
+        ("ck|c|g|q", "k"), ("d", "t"), ("b", "p"), ("v|w", "f"), ("n", "m"), ("h", ""), (r"(.)\1+", r"\1"), ("^[aeiouyj]+|[aeiouyj]+$", "0"), ("[aeiouyj]", ""), (r"(.)\1+", r"\1")]
+ENGLISCH = [(r"\bkn", "n"), (r"\bwr", "r"), (r"\bj|dg(?=e)|g(?=e\b)", "tsch"), (r"(?<!s)ch", "CH"), ("gh", ""), ("th", "s"), (r"(?<=[^\Waeiou])e\b", "")]
+
+
+def laut(name, regeln=LAUT):
+    name = name.lower().strip()
+    for was, wird in regeln:
+        name = re.sub(was, wird, name)
+    return name
+
+
+def klingt(name):
+    """every sound a band's name may have here: as it is written, and as English says it („The Smiths“: „Smiss“, „Slayer“: „Släja“)"""
+    gesagt = [g for n in {name, name.replace("&", " and "), name.replace("&", " und ")} for g in spoken(n)]
+    gesagt += [laut(g, ENGLISCH).replace("CH", ch) for g in gesagt for ch in ("tsch", "sch")]   # „Chicks“, „Machine“
+    return {k for g in gesagt + [re.sub(r"er\b", "a", g.lower()) for g in gesagt] if (k := laut(g))}
+
+
+def bands():
+    """{name: its address} in Music Assistant's library; None when it is away, or there is none"""
+    if not os.environ.get("MA_TOKEN"):
+        return None
+    out = {}
+    while True:
+        body = {"message_id": "laib-baender", "command": "music/artists/library_items", "args": {"limit": 500, "offset": len(out), "order_by": "sort_name"}}
+        req = urllib.request.Request(os.environ.get("MA_URL", "http://127.0.0.1:8095").rstrip("/") + "/api", data=json.dumps(body).encode(),
+                                     headers={"Authorization": "Bearer " + os.environ["MA_TOKEN"], "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                teil = json.load(r)
+            neu = {" ".join(b["name"].split()): f"library://artist/{int(b['item_id'])}" for b in teil}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return None
+        vorher = len(out)
+        out = {**neu, **out}
+        if len(teil) < 500 or len(out) == vorher:
+            return out
+
+
+def baender(alle):
+    """the macro's file: laib_band('Er') says „Air|library://artist/7“, or nothing; without any band what was said, as before"""
+    nach = {}
+    for name, uri in sorted(alle.items()):
+        for k in klingt(name):
+            nach.setdefault(k, []).append([name, uri])
+    lit = lambda s: "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
+    regeln = "".join(f" | regex_replace({lit(a)}, {lit(b)})" for a, b in LAUT)
+    return ("{# rendered by laib's home-assistant-sender.py (owner 2026-12-29); do not edit by hand #}\n"
+            "{% set BAENDER = " + json.dumps(dict(sorted(nach.items())), ensure_ascii=False).replace("{%", "{ %").replace("{{", "{ {") + " %}\n"
+            "{% macro laib_band(gesagt) -%}\n"
+            "{%- set wort = gesagt | string | lower | trim -%}{%- set f = namespace(l=[], best='', um=99) -%}\n"
+            # „Aber“ is Abba too: a German -er at a word's end is said as an a
+            "{%- for w in [wort, wort | regex_replace('er\\\\b', 'a')] -%}{%- if not f.l -%}{%- set k = w" + regeln + " -%}\n"
+            "{%- set f.l = BAENDER.get(k, []) -%}\n"
+            # nothing sounds the same: one sound more, less or another is near enough where a name has five and more
+            "{%- if not f.l and k | length > 4 -%}{%- for x in BAENDER if (x | length - k | length) | abs < 2 -%}\n"
+            "{%- set g = namespace(v=0, h=0) -%}{%- for i in range(1, [x | length, k | length] | min + 1) -%}\n"
+            "{%- if x[:i] == k[:i] -%}{%- set g.v = i -%}{%- endif -%}{%- if x[-i:] == k[-i:] -%}{%- set g.h = i -%}{%- endif -%}{%- endfor -%}\n"
+            "{%- if g.v + g.h >= [x | length, k | length] | max - 1 -%}{%- set f.l = f.l + BAENDER[x] -%}{%- endif -%}{%- endfor -%}{%- endif -%}{%- endif -%}{%- endfor -%}\n"
+            # of those that sound alike the one written most alike
+            "{%- for b in f.l -%}{%- set n = b[0] | lower -%}{%- set um = 0 if n == wort else 1 + (n | list | unique | reject('in', wort) | list | length)\n"
+            " + (wort | list | unique | reject('in', n) | list | length) + (n | length - wort | length) | abs / 10 -%}\n"
+            "{%- if um < f.um -%}{%- set f.um = um -%}{%- set f.best = b[0] ~ '|' ~ b[1] -%}{%- endif -%}{%- endfor -%}\n"
+            "{{- f.best if BAENDER else gesagt ~ '|' ~ gesagt -}}\n"
+            "{%- endmacro %}\n")
+
+
+def baender_schreiben():
+    ziel, alle = os.path.join(os.environ["VORLAGEN"], "laib_baender.jinja"), bands()
+    if alle is None:
+        if os.path.exists(ziel):
+            return
+        alle = {}   # the sentence imports the macro: the file is always there
+    text, was = baender(alle), ""
+    if os.path.exists(ziel):
+        with open(ziel, encoding="utf-8") as f:
+            was = f.read()
+    if text == was and not os.path.exists(ziel + ".ungelesen"):
+        return
+    os.makedirs(os.path.dirname(ziel), exist_ok=True)
+    with open(ziel + ".tmp", "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(ziel + ".tmp", ziel)
+    open(ziel + ".ungelesen", "w").close()
+    if os.environ.get("HA_TOKEN"):
+        try:
+            ruf("homeassistant/reload_custom_templates")
+        except OSError as e:
+            sys.exit(f"Bands: Home Assistant liest sie nicht neu ({e})")
+        os.remove(ziel + ".ungelesen")
+    print(f"Bands: {len(alle)} für „Spiele Musik von …“")
+
+
+def ruf(dienst):
+    urllib.request.urlopen(urllib.request.Request(os.environ.get("HA_URL", "http://127.0.0.1:8123").rstrip("/") + "/api/services/" + dienst, data=b"{}",
+                                                  headers={"Authorization": "Bearer " + os.environ["HA_TOKEN"], "Content-Type": "application/json"}), timeout=30).close()
+
+
 def main():
+    baender_schreiben()
+    saetze_schreiben()
+
+
+def saetze_schreiben():
     names, pods = stations(), podcasts()
     text, was = rendered(names, pods), ""
     if os.path.exists(FILE):
@@ -107,10 +217,9 @@ def main():
         os.replace(FILE + ".tmp", FILE)
     elif was:
         os.remove(FILE)
-    if tok := os.environ.get("HA_TOKEN"):
+    if os.environ.get("HA_TOKEN"):
         try:
-            urllib.request.urlopen(urllib.request.Request(os.environ.get("HA_URL", "http://127.0.0.1:8123").rstrip("/") + "/api/services/conversation/reload", data=b"{}",
-                                                          headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"}), timeout=30).close()
+            ruf("conversation/reload")
         except OSError as e:   # written, not yet read: the next run tries again
             open(UNREAD, "w").close()
             sys.exit(f"Sender: Home Assistant liest die Sätze nicht neu ({e})")

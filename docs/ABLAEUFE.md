@@ -541,6 +541,16 @@ Wenn in einem Raum ein Standard-Lautsprecher gewählt ist und jemand dort „Spi
 Dann läuft die Musik auf diesem Lautsprecher, und die Antwort kommt weiter vom Sprachgerät.
 Und ohne gewählten Standard spielt sie wie bisher auf dem Lautsprecher im Raum.
 
+### L-228 „Spiele Musik von Air“ findet Air, auch wenn das Sprachgerät „Er“ versteht
+Wenn jemand „Spiele Musik von …“ mit einer Band aus eurer Musik sagt und das Sprachgerät den Namen anders aufschreibt, als er geschrieben wird,
+Dann spielt die Band, die so klingt, und die Antwort nennt ihren richtigen Namen.
+Und klingt keine so, sagt es „Ich finde keine Band, die wie Er klingt.“ und spielt nichts anderes.
+
+### L-229 „Wie wird das Wetter?“ sagt es und zeigt es auf dem Display im Raum
+Wenn jemand das Sprachgerät nach dem Wetter fragt,
+Dann sagt es heute und morgen in zwei kurzen Sätzen, und die Displays in diesem Raum bekommen Bescheid, es zu zeigen.
+Und fragt jemand nach morgen, sagt es nur morgen; weiß Home Assistant kein Wetter, sagt es das.
+
 ### L-60 Die Lautstärke per Sprache trifft den Lautsprecher, der im Raum gerade spielt
 Wenn im Wohnzimmer Musik läuft und jemand dort „Lautstärke auf 25 Prozent“, „lauter“ oder „mach es leiser“ sagt,
 Dann ändert sich die Lautstärke des Lautsprechers, der in diesem Raum gerade spielt, und das Sprachgerät antwortet „Lautstärke 25 Prozent.“

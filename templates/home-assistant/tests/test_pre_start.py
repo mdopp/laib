@@ -160,7 +160,7 @@ class PreStart(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         doc = json.loads((self.c / "custom_sentences/de/laib_timer.yaml").read_text().split("\n", 1)[1])
         self.assertTrue((self.c / ".laib-sentences-changed").exists(), "post-deploy reloads the sentences")
-        self.assertEqual(sorted(doc["lists"]), ["laib_topf"], "the time is counted by Home Assistant's lists")
+        self.assertEqual(sorted(doc["lists"]), ["laib_name", "laib_topf"], "the time is counted by Home Assistant's lists")
         doc["lists"].update({f"timer_{u}": {"range": {"from": 1, "to": 100}} for u in ("hours", "minutes", "seconds")})
         start, weg, noch = "HassStartTimer", "HassCancelTimer", "HassTimerStatus"
         for text, want in {"Stelle einen Nudeltimer auf 8 Minuten.": (start, {"name": "Nudeln", "minutes": 8}), "Nudeltimer 8 Minuten": (start, {"name": "Nudeln", "minutes": 8}),
@@ -168,8 +168,12 @@ class PreStart(unittest.TestCase):
                            "Starte den Kuchen-Timer auf 1 Stunde und 10 Minuten": (start, {"name": "Kuchen", "hours": 1, "minutes": 10}),
                            "Stopp den Nudeltimer": (weg, {"name": "Nudeln"}), "Kuchentimer aus": (weg, {"name": "Kuchen"}),
                            "Wie lange läuft der Nudeltimer noch?": (noch, {"name": "Nudeln"}),
-                           # Home Assistant's own sentences, without a name, stay its own
-                           "Stelle einen Timer auf 5 Minuten": (None, {}), "Timer abbrechen": (None, {}), "Wie lange läuft der Timer noch": (None, {}),
+                           # any other name is free; an article is none (the display read „den“, owner 2026-12-29)
+                           "Stelle einen Zimtsterntimer auf 9 Minuten": (start, {"name": "Zimtstern", "minutes": 9}), "Timer für die Zimtsterne auf 9 Minuten": (start, {"name": "Zimtsterne", "minutes": 9}),
+                           "Stoppe den Zimtsterntimer": (weg, {"name": "Zimtstern"}), "Timer für Knödel 20 Minuten": (start, {"name": "Knödel", "minutes": 20}),
+                           "Stelle den Timer auf 5 Minuten": (start, {"minutes": 5}), "Stelle einen Timer auf 5 Minuten": (start, {"minutes": 5}), "Stelle noch einen Timer auf 5 Minuten": (start, {"minutes": 5}),
+                           # Home Assistant's own sentences stay its own
+                           "Timer auf 5 Minuten": (None, {}), "Stoppe den Timer": (None, {}), "Timer abbrechen": (None, {}), "Wie lange läuft der Timer noch": (None, {}),
                            "Stelle die Lautstärke auf 20 Prozent": (None, {})}.items():
             self.assertEqual(self.heard(doc, text), want, text)
 
@@ -308,7 +312,7 @@ class PreStart(unittest.TestCase):
         text = (self.c / "custom_sentences/de/laib_medien.yaml").read_text()
         self.assertTrue(text.startswith("# "), "a comment says who owns the file")
         doc = self.saetze()   # JSON is YAML: Home Assistant reads it, the test needs no yaml module
-        self.assertEqual((doc["language"], sorted(doc["intents"])), ("de", ["LaibLautstaerke", "LaibMusik", "LaibRadio"]))
+        self.assertEqual((doc["language"], sorted(doc["intents"])), ("de", ["LaibLautstaerke", "LaibMusik", "LaibRadio", "LaibWetter"]))
         said = {}
         for v in doc["lists"]["laib_sender"]["values"]:
             said.setdefault(v["out"], set()).update(x.strip().lower() for x in v["in"].strip("()").split("|"))   # hassil ignores case
@@ -346,7 +350,7 @@ class PreStart(unittest.TestCase):
             f.unlink()
         self.assertEqual(self.run_hook().returncode, 0)
         doc = self.saetze()
-        self.assertEqual((sorted(doc["intents"]), "laib_sender" in doc["lists"]), (["LaibLautstaerke", "LaibMusik"], False))
+        self.assertEqual((sorted(doc["intents"]), "laib_sender" in doc["lists"]), (["LaibLautstaerke", "LaibMusik", "LaibWetter"], False))
         self.assertTrue((self.c / ".laib-sentences-changed").exists())
         # the hook sees only the declared data paths: the share's stations, read, not backed up twice
         self.assertRegex((T / "laib.yml").read_text(), r"- path: \$\{DATA_DIR\}/file-share/data/radio[^\n]*\n\s+backup: false")
@@ -389,7 +393,7 @@ class PreStart(unittest.TestCase):
 
         def run():
             return subprocess.run([sys.executable, str(T / "home-assistant-sender.py")], capture_output=True, text=True, timeout=60, env={
-                "RADIO": str(radio), "SAETZE": str(self.c / "custom_sentences/de"), "HA_URL": f"http://127.0.0.1:{srv.server_port}", "HA_TOKEN": "t"})
+                "RADIO": str(radio), "SAETZE": str(self.c / "custom_sentences/de"), "VORLAGEN": str(self.c / "custom_templates"), "HA_URL": f"http://127.0.0.1:{srv.server_port}", "HA_TOKEN": "t"})
         p = run()
         self.assertEqual((p.returncode, p.stdout, asked), (0, "", []), "nothing changed, nothing done")
         (radio / "sender.m3u").write_text('#EXTM3U\n#EXTINF:-1 tvg-logo="https://x.invalid/a,b.png",WDR 5\nhttps://example.invalid/wdr5\n')
