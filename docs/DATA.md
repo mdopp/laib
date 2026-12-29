@@ -23,6 +23,9 @@ section at the end ("On the box, 2026-11-10"), from `laib status`.
 the user without a password and Authelia mails the set-password link;
 only a human invites an admin (cmd/laib/person.go `cmdPersonInviteKern`, the kernel part laib-haushalt asks for the account, #1234;
 cmd/laib/person360_test.go `TestOnlyAHumanInvitesAnAdmin`). A person's
+access ends with `laib person remove <user>`, a card a human approves
+(docs/OUTSIDE.md); auth keeps the name and mail of who went in
+`laib-removed.json`, so the services' sign-outs can run again. A person's
 messenger numbers are box.yml `people`, changed only by a proposal
 (docs/STATE.md, "people").
 
@@ -833,7 +836,7 @@ no person's data.
     nonce once, and refused when the request came through Caddy
     (`X-Homes-Proxy`, `X-Forwarded-*`, `Remote-User`).
   - `HOMES_LAIB_TOKEN` — the hand `homes` (status, inbox, restart,
-    person_invite, person_pending, person_signal, calendar, zuhause,
+    person_invite, person_pending, person_remove, person_signal, calendar, zuhause,
     scan, note, aufgabe, wish, module, befunde; `state.DefaultPolicy`).
     Not `journal`: the family pages' token no longer reads every hand's
     notes (#1406). Any paired phone may ask it to restart a service;

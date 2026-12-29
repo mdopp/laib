@@ -488,6 +488,12 @@ Wenn ein Admin in Homes jemanden einlädt,
 Dann bekommt Homes den Einladungslink zurück, auch ohne Mail.
 Und einen Admin einladen darf nur ein Mensch.
 
+### L-226 Ein Admin beendet in Homes den Zugang einer Person
+Wenn ein Admin in Homes den Zugang einer Person beendet,
+Dann liegt dafür eine Karte in der Inbox, und bis zur Freigabe ändert sich nichts.
+Und nach der Freigabe ist das Konto weg, und die Person ist überall abgemeldet.
+Und antwortet ein Dienst dabei nicht, sagt die Karte, wo noch jemand angemeldet ist.
+
 ### L-80 Das Netzlaufwerk im Browser gibt es nicht mehr
 Wenn die Box das Update des Netzlaufwerks bekommt,
 Dann ist die Seite „files“ weg, und das Programm dahinter läuft nicht mehr.

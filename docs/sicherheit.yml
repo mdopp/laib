@@ -270,6 +270,8 @@ offen:
 # The trace of PRs whose facts changed with no effect on the concept: fakt is
 # the name the gate prints, grund why nothing here changes.
 aenderungen:
+  - fakt: "hand haushalt"
+    grund: "Der Haushalts-Baustein darf jetzt auch vorschlagen, dass eine Person aus box.yml people verschwindet; das gehört zu der Karte, die den Zugang einer Person beendet (Besitzer 2026-12-29). Er schlägt weiter nur vor: die Karte gibt nur ein Mensch frei, und nur sie löst den Befehl aus, der das Konto löscht und die Anmeldungen beendet."
   - fakt: "route immich photos"
     grund: "Immich auch von unterwegs, nur mit Zertifikat, und erst wenn VON_UEBERALL an ist (Owner 2026-12-28, „Lass uns das als Option rein bringen“, eine Adresse statt einer dritten: „Mach es so“; homes ADR 0013). Zu Hause ändert sich nichts. Von außen bittet Caddy das Gerät im TLS-Handschlag um ein Client-Zertifikat und fragt vor jeder Anfrage Homes nach dessen Fingerabdruck; ohne Treffer 403, die Anfrage erreicht Immich nie. Danach gilt weiter Immichs eigene Anmeldung. Keine Zertifizierungsstelle; ein neuer Schlüssel liegt verschlossen höchstens einen Tag in Homes. Fällt Homes aus, ist von außen zu. Den Schalter legt nur ein Mensch um (DATA.md, Fluss 57)"
   - fakt: "bindung homes homes.container fremder Ordner `${DATA_DIR}/file-share/data/radio`"

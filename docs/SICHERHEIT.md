@@ -72,7 +72,7 @@ Aus `internal/state` (die `policy.yml`, die `laib init` schreibt, und die Hände
 |---|---|---|---|---|---|
 | `bote` | propose | `status`, `diag`, `inbox`, `journal`, `note`, `escalate`, `propose`, `wish`, `aufgabe`, `person_signal`, `scan` | — | — | policy.yml |
 | `claude` | apply | alle bis zur Stufe | — | 8h | policy.yml |
-| `homes` | apply | `status`, `inbox`, `restart`, `person_invite`, `person_pending`, `person_signal`, `calendar`, `zuhause`, `scan`, `note`, `aufgabe`, `wish`, `module`, `befunde`, `skill` | `zuhause`, `people.*.signal` | — | policy.yml |
+| `homes` | apply | `status`, `inbox`, `restart`, `person_invite`, `person_pending`, `person_signal`, `person_remove`, `calendar`, `zuhause`, `scan`, `note`, `aufgabe`, `wish`, `module`, `befunde`, `skill` | `zuhause`, `people.*.signal` | — | policy.yml |
 | `human` | destroy | alle bis zur Stufe | — | — | policy.yml |
 | `laib` | propose | `backup`, `diag` | — | — | policy.yml |
 | `notify` | propose | `diag`, `updates`, `inbox`, `note` | — | — | policy.yml |
@@ -82,7 +82,7 @@ Aus `internal/state` (die `policy.yml`, die `laib init` schreibt, und die Hände
 | `resident` | read | `status` | — | — | policy.yml |
 | `werkstatt` | read | `session` | — | — | policy.yml |
 | `arbeiter` | propose | `status`, `diag`, `auslastung`, `befunde`, `plan`, `inspect`, `read`, `look`, `logs`, `journal`, `context`, `state`, `planned`, `backups`, `net`, `inbox`, `template`, `version`, `updates`, `skill`, `propose`, `repair` | — | — | fest im Code |
-| `haushalt` | propose | `propose`, `aufgabe`, `inbox` | `zuhause`, `people.*.signal`, `services/homes/values.yml:MODULE_AUS`, `services/*/values.yml:SCANNER` | — | fest im Code |
+| `haushalt` | propose | `propose`, `aufgabe`, `inbox` | `zuhause`, `people.*`, `people.*.signal`, `services/homes/values.yml:MODULE_AUS`, `services/*/values.yml:SCANNER` | — | fest im Code |
 | `lease` | apply | `status`, `pause`, `resume`, `note` | — | — | fest im Code |
 
 Was die Box selbst anwendet (`autonomy:`, `auto`) und was ein Mensch freigibt (`proposal`); was die Inhaltsprüfung markiert (ein Skript auf der Box, eine öffentliche Adresse, `policy.yml`, ein Token, ein Host-Ordner), wartet immer auf einen Menschen:
@@ -395,6 +395,7 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
 
 | Fakt | Warum sich nichts ändert |
 |---|---|
+| `hand haushalt` | Der Haushalts-Baustein darf jetzt auch vorschlagen, dass eine Person aus box.yml people verschwindet; das gehört zu der Karte, die den Zugang einer Person beendet (Besitzer 2026-12-29). Er schlägt weiter nur vor: die Karte gibt nur ein Mensch frei, und nur sie löst den Befehl aus, der das Konto löscht und die Anmeldungen beendet. |
 | `route immich photos` | Immich auch von unterwegs, nur mit Zertifikat, und erst wenn VON_UEBERALL an ist (Owner 2026-12-28, „Lass uns das als Option rein bringen“, eine Adresse statt einer dritten: „Mach es so“; homes ADR 0013). Zu Hause ändert sich nichts. Von außen bittet Caddy das Gerät im TLS-Handschlag um ein Client-Zertifikat und fragt vor jeder Anfrage Homes nach dessen Fingerabdruck; ohne Treffer 403, die Anfrage erreicht Immich nie. Danach gilt weiter Immichs eigene Anmeldung. Keine Zertifizierungsstelle; ein neuer Schlüssel liegt verschlossen höchstens einen Tag in Homes. Fällt Homes aus, ist von außen zu. Den Schalter legt nur ein Mensch um (DATA.md, Fluss 57) |
 | `bindung homes homes.container fremder Ordner `${DATA_DIR}/file-share/data/radio`` | die Radiosender des Hauses (Owner 2026-12-25, „Aber ich möchte auch sender löschen / hinzugefügen können“): Homes liest und schreibt nur diesen einen Ordner der Freigabe, Listen aus Namen und öffentlichen Adressen, keine Daten einer Person; Adressen im Hausnetz nimmt Homes nicht an (homes internal/abruf). Music Assistant und Home Assistant lesen ihn nur (DATA.md Zeile 49) |
 | `hand arbeiter` | breiter um ein Lese-Verb (der Besitzer auf laib#1565, 2026-12-14, „3 ja“): skill liest die Liste der Skills des Operators; einschalten und anhalten bleiben einem Menschen, die Decke bleibt propose. Dazu darf diese Hand den Update-Lauf jetzt starten („4 ja“, cmd/laib/updates.go): unter denselben Sperren wie die Nacht, ein neues Image wartet weiter auf seine Karte |

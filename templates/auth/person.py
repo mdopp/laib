@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""auth's person tool (#360): what `laib person invite|pending` asks of the
+"""auth's person tool (#360): what `laib person invite|pending|remove` asks of the
 identity service, run by laib in the hooks image (host network, the
 service's data paths, its secrets as LAIB_SECRET_*), never on the host.
 
@@ -12,6 +12,14 @@ invite <user> <first> <last> <email> <group|-> <resend 0|1>
   user that exists and keeps its group.
 pending
   the invited users who have not used their link yet.
+remove <user>
+  deletes the LLDAP account (owner 2026-12-29): Authelia ends its browser
+  sessions within five minutes (its refresh of the account), Homes forgets
+  the phones, Samba the drive. Only a person of family or admins, never the
+  last admin. Who went stays in laib-removed.json with mail and name, so a
+  second run gives the same answer and the services' zugang.py can run again;
+  an invitation under the name takes it out. The second factor stays with
+  Authelia: it is that name's when it is invited again.
 
 The last line of stdout is one JSON object: the result, or {"error": "<a
 German sentence>"} with exit code 3. Nothing secret is printed."""
@@ -25,6 +33,7 @@ AUTHELIA = E.get("LAIB_AUTHELIA_URL", "http://127.0.0.1:9091")
 CFG = os.path.join(D, "auth", "authelia-config")
 DATA = os.path.join(D, "auth", "authelia-data")
 INVITES = os.path.join(CFG, "laib-invites.json")   # user -> {invited_at, used}: who was invited, how many links were used then
+REMOVED = os.path.join(CFG, "laib-removed.json")   # user -> {email, name}: whose account was removed here
 GROUPS = ("family", "admins")
 LIFESPAN = 24 * 3600   # identity_validation.reset_password.jwt_lifespan, pre-start
 
@@ -82,17 +91,17 @@ def rfc3339(v):
     return f"{m.group(1)}T{m.group(2)}{tz}"
 
 
-def load_invites():
+def load_invites(path=INVITES):
     try:
-        return json.load(open(INVITES))
+        return json.load(open(path))
     except (OSError, ValueError):
         return {}
 
 
-def save_invites(inv):
-    with open(INVITES + ".tmp", "w") as f:
+def save_invites(inv, path=INVITES):
+    with open(path + ".tmp", "w") as f:
         json.dump(inv, f, indent=1, sort_keys=True)
-    os.replace(INVITES + ".tmp", INVITES)
+    os.replace(path + ".tmp", path)
 
 
 def notifier_is_smtp():
@@ -127,6 +136,9 @@ def invite(user, first, last, email, group, resend):
             {"u": {"id": user, "email": email, "displayName": f"{first} {last}".strip(), "firstName": first, "lastName": last}})
         gql("mutation($u:String!,$g:Int!){ addUserToGroup(userId:$u, groupId:$g){ ok } }", {"u": user, "g": groups[group]})
         print(f"LLDAP: {user} created in {group}, no password", file=sys.stderr)
+        weg = load_invites(REMOVED)
+        if weg.pop(user, None):
+            save_invites(weg, REMOVED)
     used, _ = used_links(user)
     inv = load_invites()
     inv[user] = {"invited_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "used": used, "name": f"{first} {last}".strip(), "email": email}
@@ -175,10 +187,34 @@ def pending():
     out(rows)
 
 
+def remove(user):
+    gql, weg = lldap(), load_invites(REMOVED)
+    users = {u["id"]: {**u, "in": {g["displayName"] for g in u["groups"]}} for u in gql("{ users { id email displayName groups { displayName } } }")["users"]}
+    u = users.get(user)
+    if u is None:
+        if user not in weg:
+            refuse(f"Den Benutzer {user} gibt es nicht.")
+        out({"user": user, **weg[user]})
+    if user == "admin" or "laib_pruefer" in u["in"] or not u["in"] & set(GROUPS):
+        refuse(f"{user} ist ein Konto der Box, keine Person: es bleibt.")
+    if "admins" in u["in"] and not any("admins" in o["in"] for n, o in users.items() if n not in (user, "admin")):
+        refuse(f"{user} ist der letzte Admin: erst jemand anderen zum Admin machen.")
+    weg[user] = {"email": u["email"], "name": u["displayName"] or ""}
+    save_invites(weg, REMOVED)
+    gql("mutation($u:String!){ deleteUser(userId:$u){ ok } }", {"u": user})
+    print(f"LLDAP: {user} removed", file=sys.stderr)
+    inv = load_invites()
+    if inv.pop(user, None):
+        save_invites(inv)
+    out({"user": user, **weg[user]})
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["invite"] and len(a) == 7:
         invite(a[1], a[2].strip(), a[3].strip(), a[4].strip(), a[5], a[6] == "1")
     elif a == ["pending"]:
         pending()
-    refuse("Aufruf: person.py invite <user> <first> <last> <email> <group|-> <0|1> | pending")
+    elif a[:1] == ["remove"] and len(a) == 2:
+        remove(a[1])
+    refuse("Aufruf: person.py invite <user> <first> <last> <email> <group|-> <0|1> | pending | remove <user>")

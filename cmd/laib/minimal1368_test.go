@@ -102,6 +102,8 @@ var pinnedVerbs = map[string]verbRow{
 	"person_invite_kern":  {"apply", true, false, "person_invite", "box: the LLDAP account, with LLDAP's admin password"},
 	"person_signal":       {"propose", true, true, "", "box: box.yml people, as a proposal"},
 	"person_pending":      {"read", true, true, "", "observe: the invited without a password (users)"},
+	"person_remove":       {"propose", true, true, "", "box: a resident's access ends, as a card a human approves"},
+	"person_remove_kern":  {"apply", false, false, "", "box: what that card runs: LLDAP with its admin password, each service's sign-ins (humans)"},
 	"person_pending_kern": {"read", true, false, "person_pending", "observe: LLDAP, with its admin password"},
 	"calendar":            {"apply", true, true, "", "box: a calendar address in secrets.age, kalender applied"},
 	"calendar_kern":       {"apply", true, false, "calendar", "box: KALENDER_ABOS in secrets.age, kalender applied"},
@@ -118,11 +120,12 @@ var pinnedVerbs = map[string]verbRow{
 // held by the kernel in the tool list, mcp.Call and the shell, never by the
 // program behind the door.
 var pinnedVerbHands = map[string]string{
-	"add":      "human", // the shell's install; agents propose --add
-	"remove":   "human", // a service out
-	"operator": "human", // the Operator's unit and its ops token
-	"token":    "human", // the hands' tokens
-	"self":     "human", // laib's own binaries back
+	"person_remove_kern": "human", // ends an account: only the approved card runs it, as the human who approved (owner 2026-12-29)
+	"add":                "human", // the shell's install; agents propose --add
+	"remove":             "human", // a service out
+	"operator":           "human", // the Operator's unit and its ops token
+	"token":              "human", // the hands' tokens
+	"self":               "human", // laib's own binaries back
 }
 
 // pinnedRelays are the relays of 2026-12-04, each with its issue; the list
@@ -188,7 +191,7 @@ var pinnedHands = map[string]state.Hand{
 	"laib":      {Ceiling: "propose", Verbs: []string{"backup", "diag"}},
 	"notify":    {Ceiling: "propose", Verbs: []string{"diag", "updates", "inbox", "note"}},
 	"bote":      {Ceiling: "propose", Verbs: []string{"status", "diag", "inbox", "journal", "note", "escalate", "propose", "wish", "aufgabe", "person_signal", "scan"}},
-	"homes":     {Ceiling: "apply", Verbs: []string{"status", "inbox", "restart", "person_invite", "person_pending", "person_signal", "calendar", "zuhause", "scan", "note", "aufgabe", "wish", "module", "befunde", "skill"}, Paths: []string{"zuhause", "people.*.signal"}},
+	"homes":     {Ceiling: "apply", Verbs: []string{"status", "inbox", "restart", "person_invite", "person_pending", "person_signal", "person_remove", "calendar", "zuhause", "scan", "note", "aufgabe", "wish", "module", "befunde", "skill"}, Paths: []string{"zuhause", "people.*.signal"}},
 	"claude":    {Ceiling: "apply", TTL: "8h"},
 	"werkstatt": {Ceiling: "read", Verbs: []string{"session"}, Session: "claude"},
 	"human":     {Ceiling: "destroy"},
