@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.113.0](https://github.com/mdopp/laib/compare/v2.112.0...v2.113.0) (2026-12-29)
+
+
+### Features
+
+* **templates:** one public address, the domain itself; no ldap and no Syncthing any more ([#1754](https://github.com/mdopp/laib/issues/1754)) ([4457fe4](https://github.com/mdopp/laib/commit/4457fe43efdd9cb8464b29acae2312a861ed728f))
+
 ## [2.112.0](https://github.com/mdopp/laib/compare/v2.111.0...v2.112.0) (2026-12-29)
 
 
