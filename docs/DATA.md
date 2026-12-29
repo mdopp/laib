@@ -1147,9 +1147,9 @@ it writes that person's own hearts, plays and playlists; `HOMES_JELLYFIN_TOKEN` 
 
 ### audiobookshelf
 
-No `private:`, `oidc:` with auto-register (templates/audiobookshelf/
-post-deploy `authOpenIDAutoRegister`). Each person's progress is theirs;
-the box's admins are ABS admins. `HOMES_ABS_TOKEN` is ABS user `homes`,
+No `private:`, no address and no family login since 2026-12-29; who had
+an account keeps it, and their progress is theirs. A person without one
+hears too, their place is in Homes alone. `HOMES_ABS_TOKEN` is ABS user `homes`,
 an administrator (each person's place in a book); `ABS_MA_TOKEN` is
 `musicassistant`'s.
 

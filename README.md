@@ -135,7 +135,6 @@ flowchart TB
   laib --> p_disk
   t_archiv -.-> t_radicale
   t_archiv -.-> t_immich
-  t_audiobookshelf --> t_auth
   t_audiobookshelf --> t_file_share
   t_beets --> t_file_share
   t_bote ==>|Tür| laib

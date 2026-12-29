@@ -5,35 +5,22 @@ template: {registry: builtin, name: audiobookshelf, version: 1}
 free: [MATCH_PER_RUN]
 provides: [audiobooks]
 upstream: [https://github.com/advplyr/audiobookshelf, https://www.audiobookshelf.org/docs]   # where the Operator's web search looks first (#544)
-# Hörbücher und Hörspiele: Audiobookshelf keeps progress and chapters and has
-# its own apps; it takes spoken word out of Jellyfin (docs/SERVICES.md, #646).
-# Podcasts are Homes' own (owner 2026-12-27). OIDC through Authelia. post-deploy: the library, metadata next to
-# the files, Music Assistant's and Homes' accounts and keys, the box's
-# admins as ABS admins; abs-pflege.py on a timer:
+# Hörbücher und Hörspiele: the quiet shelf behind Homes, which plays them; it
+# takes spoken word out of Jellyfin (docs/SERVICES.md, #646). No address and
+# no family login of its own (owner 2026-12-29: nobody uses its app or page).
+# Podcasts are Homes' own (owner 2026-12-27). post-deploy: the library, metadata next to
+# the files, Music Assistant's and Homes' accounts and keys; abs-pflege.py on a timer:
 # the one-time Audible match, the Hörspiel series.
-after: [auth, file-share]        # LLDAP's read-only account (the box's admins); its folders are mounted here (#36)
-routes:
-  - host: hoerbuecher
-    port: 13378
-    exposure: internal             # owner 2026-11-07: at home, or on the road through the Fritz!Box's WireGuard (ADR 0007)
-    auth: none                     # ABS does its own login (OIDC via Authelia); forward-auth would break its apps
-    loginProbe: /api/me            # refused without a session: laib-app check measures the app's own login there (#774)
+after: [file-share]              # its folders are mounted here (#36)
 secrets:
   - name: ABS_ROOT_PASSWORD
-    login: {user: root, host: hoerbuecher, note: "Audiobookshelf"}   # a human's login: the recovery sheet lists it, --vaultwarden exports it (#441)
     dataBound: true                 # read only when the app makes its data: laib secret rotate refuses it (#353)
   - name: ABS_MA_TOKEN               # minted here (#646): the API key of ABS's user musicassistant, handed back; music-assistant connects with it
-    external: true
-    optional: true
-  - name: AUDIOBOOKSHELF_LDAP_PASSWORD # the read-only LLDAP account post-deploy reads the box's admins with, seeded by the auth template; unset: nobody is made ABS admin
     external: true
     optional: true
   - name: HOMES_ABS_TOKEN             # minted here (#676, haus#123): the API key of ABS's user homes, an administrator, handed back; Homes plays the books and keeps each person's place with it
     external: true
     optional: true
-oidc:
-  clientId: audiobookshelf           # post-deploy writes the secret into ABS's settings on every apply (#255)
-  redirectUris: ["https://hoerbuecher.${DOMAIN}/auth/openid/callback", "https://hoerbuecher.${DOMAIN}/auth/openid/mobile-redirect"]
 credentials:                       # logins, keys, sessions, tokens (#1313): an agent reads them only after an Einblick (ADR 0032)
   - ${DATA_DIR}/audiobookshelf/config/absdatabase.sqlite*   # its users and their tokens
 data:
@@ -47,5 +34,5 @@ status:                            # the care (#646): "Hörbücher: 140 abgeglic
   check: audiobookshelf-pflege.service
   stale: 1h                        # the timer runs every 30 min
 ports:
-  - {port: 13378, lan: true}       # the apps at home talk to it directly
-reaches: []   # the gate between the programs (ADR 0042): the login, by its name; nothing more
+  - {port: 13378, lan: false}      # Homes and Music Assistant only
+reaches: []   # the gate between the programs (ADR 0042): it asks no other program of the box

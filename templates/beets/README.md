@@ -2,7 +2,7 @@
 
 [beets](https://beets.io) tags and sorts the music in the file share's
 `music` folder, which Jellyfin (templates/media) reads as the library
-„Musik“. Its web UI (`beets.<domain>`, admins) browses what beets knows; by
+„Musik“. It has no address (owner 2026-12-29: nobody used its page); by
 hand, `podman exec -it systemd-beets beet import /music` asks about
 anything unclear. post-deploy writes a first `config.yaml` once (library in
 `/config`, `import: move: yes, write: yes`, the plugins web, fetchart,

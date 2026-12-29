@@ -239,3 +239,10 @@ address, and one address is the simpler answer for the family: the same in
 the app at home and away, and no new DNS record („Mach es so“, with some 20
 kernel lines). Off by default; TLS asks every client of the name for a
 certificate then, at home too, and takes none for an answer there.
+
+## Amendment 2026-12-29: no address for what Homes shows
+
+Owner: „Nein und nein“ (nobody uses Audiobookshelf's app or page, nobody
+chats with the model in a browser). `hoerbuecher`, `llama` and `beets` have
+no route any more: a page nobody opens is a name in public, a certificate
+and a login to keep. The services run on; programs reach them by port.
