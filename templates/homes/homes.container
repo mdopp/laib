@@ -168,6 +168,9 @@ Volume=${DATA_DIR}/file-share/data/musik-eingang:/musik-eingang
 # Music Assistant and the voice follow within five minutes
 Environment=HOMES_RADIO_DIR=/radio
 Volume=${DATA_DIR}/file-share/data/radio:/radio
+# the share's audiobooks, read only (owner 2026-12-29): Homes lists and plays them itself and keeps each person's place
+Environment=HOMES_HOERBUECHER_DIR=/hoerbuecher
+Volume=${DATA_DIR}/file-share/data/audiobooks:/hoerbuecher:ro
 # further podcast directories for the search by name (owner 2026-12-28: „eine erweiterbare Liste“), over Homes' own
 # list, which has Apple, fyyd and Podverse: entries as in homes internal/podcasts/quellen.json; [] adds none
 Environment=HOMES_PODCAST_QUELLEN=/podcast-quellen.json

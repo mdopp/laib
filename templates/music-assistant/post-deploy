@@ -27,6 +27,8 @@ typed into a form. Against Music Assistant 2.10's own API (POST /setup, POST
 3b. Audiobookshelf as a source (#646), once audiobookshelf's post-deploy
    handed over ABS_MA_TOKEN (the API key of its user musicassistant):
    books on the speakers. A new key sets the source up again.
+3b'. The share's audiobooks through MA's own folder source (owner 2026-12-29:
+   Audiobookshelf is to leave): Homes starts a book on a speaker by its path.
 3c. The party view (PARTY, off by default): "on" opens MA's own `party`
    plugin to guests who scan its QR code, on a speaker of the house (venue),
    with MA's limits per guest and no skipping; "off" closes it, and MA then
@@ -295,6 +297,10 @@ try:
         radios(token, state)
     except (RuntimeError, OSError) as e:
         failed.append(f"radio stations: {e}")
+    try:
+        provider(token, "filesystem_local", {"content_type": "audiobooks", "path": "/media/audiobooks"}, "audiobooks of the share")
+    except (RuntimeError, OSError) as e:
+        failed.append(f"audiobooks: {e}")
     try:
         if not ABS_KEY:
             print("music-assistant: no Audiobookshelf source yet (after laib add audiobookshelf it hands over its key, and this follows)")

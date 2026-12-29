@@ -304,7 +304,7 @@ Jede Zeile `Network=host` und `SecurityLabelDisable=true` der Vorlagen, mit ihre
 
 Was eine Vorlage der Schicht 2 heute noch an den Host bindet, gefunden in ihren Units: Host-Netz, Label aus, Capabilities, Geräte, fremde Ordner und Host-Pfade, Host-Units, die `podman exec` oder `podman run` aufrufen. ADR 0035 erlaubt nichts davon; die Liste steht hier, bis sie leer ist.
 
-Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
+Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 16, `kalender` 1, `scan` 7.
 
 | Dienst | Unit | Bindung |
 |---|---|---|
@@ -332,6 +332,7 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/file-share/data/paperless-consume` |
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/file-share/data/musik-eingang` |
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/file-share/data/radio` |
+| `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/file-share/data/audiobooks` |
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/archiv-eingang` |
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/homes-dokumente` |
 | `homes` | `homes.container` | fremder Ordner `${DATA_DIR}/file-share/samba-accounts` |
@@ -395,6 +396,8 @@ Je Vorlage: `archiv` 4, `bote` 7, `frage` 1, `homes` 15, `kalender` 1, `scan` 7.
 
 | Fakt | Warum sich nichts ändert |
 |---|---|
+| `bindung homes homes.container fremder Ordner `${DATA_DIR}/file-share/data/audiobooks`` | die Hörbücher des Hauses (Owner 2026-12-29, „dann würde ich audiobookshelf raus nehmen“): Homes liest nur diesen Ordner, nur lesend, keine Daten einer Person; wo jemand aufgehört hat, steht allein in Homes' eigenen Daten je Person. Dafür fällt danach ein ganzer Dienst mit eigener Adresse, eigener Anmeldung und einem Admin-Schlüssel weg |
+| `bindung music-assistant music-assistant.container fremder Ordner `${DATA_DIR}/file-share/data/audiobooks`` | derselbe Ordner, nur lesend, damit ein Hörbuch auf den Lautsprechern spielt, ohne Audiobookshelf dazwischen |
 | `route immich photos` | Immich auch von unterwegs, nur mit Zertifikat, und erst wenn VON_UEBERALL an ist (Owner 2026-12-28, „Lass uns das als Option rein bringen“, eine Adresse statt einer dritten: „Mach es so“; homes ADR 0013). Zu Hause ändert sich nichts. Von außen bittet Caddy das Gerät im TLS-Handschlag um ein Client-Zertifikat und fragt vor jeder Anfrage Homes nach dessen Fingerabdruck; ohne Treffer 403, die Anfrage erreicht Immich nie. Danach gilt weiter Immichs eigene Anmeldung. Keine Zertifizierungsstelle; ein neuer Schlüssel liegt verschlossen höchstens einen Tag in Homes. Fällt Homes aus, ist von außen zu. Den Schalter legt nur ein Mensch um (DATA.md, Fluss 57) |
 | `bindung homes homes.container fremder Ordner `${DATA_DIR}/file-share/data/radio`` | die Radiosender des Hauses (Owner 2026-12-25, „Aber ich möchte auch sender löschen / hinzugefügen können“): Homes liest und schreibt nur diesen einen Ordner der Freigabe, Listen aus Namen und öffentlichen Adressen, keine Daten einer Person; Adressen im Hausnetz nimmt Homes nicht an (homes internal/abruf). Music Assistant und Home Assistant lesen ihn nur (DATA.md Zeile 49) |
 | `hand arbeiter` | breiter um ein Lese-Verb (der Besitzer auf laib#1565, 2026-12-14, „3 ja“): skill liest die Liste der Skills des Operators; einschalten und anhalten bleiben einem Menschen, die Decke bleibt propose. Dazu darf diese Hand den Update-Lauf jetzt starten („4 ja“, cmd/laib/updates.go): unter denselben Sperren wie die Nacht, ein neues Image wartet weiter auf seine Karte |

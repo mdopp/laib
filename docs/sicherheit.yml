@@ -270,6 +270,10 @@ offen:
 # The trace of PRs whose facts changed with no effect on the concept: fakt is
 # the name the gate prints, grund why nothing here changes.
 aenderungen:
+  - fakt: "bindung homes homes.container fremder Ordner `${DATA_DIR}/file-share/data/audiobooks`"
+    grund: "die Hörbücher des Hauses (Owner 2026-12-29, „dann würde ich audiobookshelf raus nehmen“): Homes liest nur diesen Ordner, nur lesend, keine Daten einer Person; wo jemand aufgehört hat, steht allein in Homes' eigenen Daten je Person. Dafür fällt danach ein ganzer Dienst mit eigener Adresse, eigener Anmeldung und einem Admin-Schlüssel weg"
+  - fakt: "bindung music-assistant music-assistant.container fremder Ordner `${DATA_DIR}/file-share/data/audiobooks`"
+    grund: "derselbe Ordner, nur lesend, damit ein Hörbuch auf den Lautsprechern spielt, ohne Audiobookshelf dazwischen"
   - fakt: "route immich photos"
     grund: "Immich auch von unterwegs, nur mit Zertifikat, und erst wenn VON_UEBERALL an ist (Owner 2026-12-28, „Lass uns das als Option rein bringen“, eine Adresse statt einer dritten: „Mach es so“; homes ADR 0013). Zu Hause ändert sich nichts. Von außen bittet Caddy das Gerät im TLS-Handschlag um ein Client-Zertifikat und fragt vor jeder Anfrage Homes nach dessen Fingerabdruck; ohne Treffer 403, die Anfrage erreicht Immich nie. Danach gilt weiter Immichs eigene Anmeldung. Keine Zertifizierungsstelle; ein neuer Schlüssel liegt verschlossen höchstens einen Tag in Homes. Fällt Homes aus, ist von außen zu. Den Schalter legt nur ein Mensch um (DATA.md, Fluss 57)"
   - fakt: "bindung homes homes.container fremder Ordner `${DATA_DIR}/file-share/data/radio`"

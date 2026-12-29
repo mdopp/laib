@@ -112,7 +112,7 @@ class FakeMA(Base):
                     return ok(self.step("f0", "abort", reason="already_configured"))
                 self.add(d, {})
                 return ok(self.step("f0", "finish", result={"instance_id": d}))
-            if d not in ("jellyfin", "audiobookshelf"):
+            if d not in ("jellyfin", "audiobookshelf", "filesystem_local"):
                 return self.reply(400, b"Unknown provider domain")
             MA["flows"]["f1"] = ("setup", d, None)
             return ok(self.step("f1", "form", entries=[{"key": k} for k in self.keys(d)]))
@@ -123,7 +123,9 @@ class FakeMA(Base):
         if c == "config/flows/submit":
             kind, d, iid = MA["flows"].pop(a["flow_id"])
             v = a["values"]
-            refused = (v.get("api_token") not in MA["abs_keys"] or v.get("url") != "http://127.0.0.1:13378") if d == "audiobookshelf" else \
+            if d == "filesystem_local":
+                v = {"refused": v.get("path") != "/media/audiobooks", **v}
+            refused = v.pop("refused") if d == "filesystem_local" else (v.get("api_token") not in MA["abs_keys"] or v.get("url") != "http://127.0.0.1:13378") if d == "audiobookshelf" else \
                 (MA["fail_jellyfin"] or JF["users"].get(v.get("username"), {}).get("pw") != v.get("password"))
             if refused:
                 MA["flows"][a["flow_id"]] = (kind, d, iid)
@@ -173,6 +175,8 @@ class FakeMA(Base):
         self.reply(400, f"Invalid Command: {c}".encode())
 
     def keys(self, d):
+        if d == "filesystem_local":
+            return ("content_type", "path")
         return ("url", "username", "password", "api_token", "verify_ssl") if d == "audiobookshelf" else ("url", "username", "password", "verify_ssl")
 
     def add(self, domain, values):
@@ -391,6 +395,13 @@ class PostDeploy(unittest.TestCase):
         p, _, log = self.run_hook()
         self.assertEqual(p.returncode, 0, log)
         self.assertEqual({r["url"] for r in MA["radios"]}, {"https://neu.example.org/w5", "https://radio-moewe.example.net/live", "https://eigen.example.org/"}, log)
+
+    def test_the_shares_audiobooks_are_a_source_once(self):
+        for _ in range(2):
+            p, _, log = self.run_hook()
+            self.assertEqual(p.returncode, 0, log)
+            (b,) = self.providers("filesystem_local")
+            self.assertEqual(b["data"], {"content_type": "audiobooks", "path": "/media/audiobooks"})
 
     def test_audiobookshelf_becomes_a_source_with_the_key_it_handed_over(self):
         fresh()
