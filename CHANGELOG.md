@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.114.0](https://github.com/mdopp/laib/compare/v2.113.0...v2.114.0) (2026-12-29)
+
+
+### Features
+
+* a resident's access ends with one approved card; Audiobookshelf leaves ([#1756](https://github.com/mdopp/laib/issues/1756)) ([fc87f07](https://github.com/mdopp/laib/commit/fc87f076ed20670e08c42d8c140d02bc0bc6fb24))
+
 ## [2.113.0](https://github.com/mdopp/laib/compare/v2.112.0...v2.113.0) (2026-12-29)
 
 
