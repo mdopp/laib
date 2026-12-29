@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.115.1](https://github.com/mdopp/laib/compare/v2.115.0...v2.115.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **home-assistant:** the measuring waits for a Home Assistant that is starting ([#1762](https://github.com/mdopp/laib/issues/1762)) ([2628baf](https://github.com/mdopp/laib/commit/2628baf9a32194903266ffc9c59d36b80c33699a))
+
 ## [2.115.0](https://github.com/mdopp/laib/compare/v2.114.0...v2.115.0) (2026-12-29)
 
 
