@@ -4,7 +4,7 @@ and the hourly check that a promised capability still works (werkstatt/faehig.py
 The owner, 2026-12-07: „Ich habe ehrlich keinen Bock jetzt jede Lücke zu suchen … Sorge dafür dass sie das
 Werkzeug hat!“ The matrix is code; the guide's page is rendered from it; the check runs each lane's probes as
 that lane, and a probe is shown to go red when its capability is gone."""
-import importlib.util, json, os, socket, stat, subprocess, sys, tempfile, threading, time, unittest, unittest.mock
+import importlib.util, json, os, re, socket, stat, subprocess, sys, tempfile, threading, time, unittest, unittest.mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent          # werkstatt/
