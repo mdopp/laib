@@ -1,7 +1,7 @@
 """ADR 0037 §9, field bug 2026-12-03: home-assistant-messung.py measures every
 integration for laib before and after an apply — here against a fake Home
 Assistant and a /config as the box had it the morning meross_lan crashed."""
-import json, os, subprocess, sys, tempfile, threading, unittest
+import importlib.util, json, os, subprocess, sys, tempfile, threading, unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -81,6 +81,30 @@ class Messung(unittest.TestCase):
             self.assertEqual(p.returncode, 1)
             self.assertIn("nicht messbar", p.stderr)
             self.assertFalse(os.path.exists(os.path.join(d, ".laib-messung.json")))
+
+    def test_one_that_is_starting_is_waited_for_until_no_more_comes_back(self):
+        """Field bug 2026-12-29: measured two seconds after the backup's restart, it was refused, and nothing was compared."""
+        spec = importlib.util.spec_from_file_location("messung", SCRIPT)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        weg, da = {"state": "unavailable"}, {"state": "on"}
+        states = [[weg, weg, weg], [weg, weg, da], [weg, da, da]] + [[weg, da, da]] * 9
+        config = [ConnectionRefusedError(), ConnectionRefusedError(), {"state": "STARTING"}, {"state": "RUNNING"}]
+        asked = []
+
+        def get(base, token, path):
+            asked.append(path)
+            r = (states if path == "/api/states" else config).pop(0)
+            if isinstance(r, Exception):
+                raise r
+            return r
+        m.get = get
+        m.settled("", "", 5, 0)
+        self.assertEqual(asked, ["/api/config"] * 4 + ["/api/states"] * 7)
+        asked.clear()
+        config.append({"state": "RUNNING"})
+        m.settled("", "", 5, 0)
+        self.assertEqual(asked, ["/api/config"], "one that runs is measured at once")
 
     def test_the_unit_runs_it_in_the_container_with_the_token_off_argv(self):
         unit = (SCRIPT.parent / "home-assistant-messung.service").read_text()
