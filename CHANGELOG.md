@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.117.0](https://github.com/mdopp/laib/compare/v2.116.0...v2.117.0) (2026-12-29)
+
+
+### Features
+
+* **stimme:** the house speaks with Supertonic's M3, „Timer“ and „ist“ as they are said here ([#1767](https://github.com/mdopp/laib/issues/1767)) ([91970a4](https://github.com/mdopp/laib/commit/91970a46d2202211d4498a8f866af8af4b67d816))
+
 ## [2.116.0](https://github.com/mdopp/laib/compare/v2.115.1...v2.116.0) (2026-12-29)
 
 
