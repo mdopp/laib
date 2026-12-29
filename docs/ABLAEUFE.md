@@ -576,6 +576,7 @@ Wenn jemand „Wohnzimmer aus“, „Licht Wohnzimmer an“ oder „Alles aus“
 Dann schaltet Home Assistant alle Lichter dieses Raums oder alle Lichter, ohne Rückfrage.
 Und sagt jemand nur „aus“, fragt der Lautsprecher „Meinst du Bambi oder Sofalicht?“ mit höchstens drei Lichtern, die gerade an sind; der Name allein schaltet es dann.
 Und „Mache Bambi weiß“, „Bambi auf weißes Licht“ oder „Mach Bambi warmweiß“ stellt die Farbe dieses Lichts ein, wie „Bambi weiß“ es schon tat.
+Und „Stelle einen Nudeltimer auf 8 Minuten“ stellt einen Timer mit dem Namen Nudeln, und „Stopp den Nudeltimer“ beendet genau diesen.
 Und versteht er einen Befehl nicht, spielt er nur den kurzen Ton; getippt steht dort „Nicht verstanden.“ Keine Antwort hat mehr als acht Wörter, und er wiederholt nie, was er gehört hat.
 Und die Prüfung von Home Assistant misst das jede Stunde, ohne etwas zu schalten.
 
@@ -646,6 +647,12 @@ Dann richtet die Box die Ecovacs-Verbindung in Home Assistant einmal ein, im Mod
 Und beim nächsten Mal lässt sie die vorhandene stehen,
 Und antwortet Bumper nicht, wird die Änderung rot mit dem Grund, den Home Assistant nennt,
 Und ohne den Eintrag passiert nichts.
+
+### L-227 Das Wetter kommt in Home Assistant, ohne eure genaue Adresse
+Wenn das Wetter mit deinem Ja eingeschaltet ist (`WETTER`) und Home Assistant noch keines kennt,
+Dann richtet die Box dort einmal den norwegischen Wetterdienst Met.no ein, für einen Ort, der auf etwa einen Kilometer gerundet ist,
+Und beim nächsten Mal lässt sie den vorhandenen stehen,
+Und ohne dein Ja fragt niemand nach dem Wetter.
 
 ## Drucken
 

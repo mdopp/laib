@@ -310,6 +310,15 @@ class FakeHA(BaseHTTPRequestHandler):
             e = {"entry_id": f"e-caldav-{len(HA['entries'])}", "domain": "caldav", "title": b["username"], "data": b}
             HA["entries"].append(e)
             return self.reply(200, {"type": "create_entry", "flow_id": "cf1", "result": {k: e[k] for k in ("entry_id", "domain", "title")}})
+        if b.get("handler") == "met":
+            return self.reply(200, {"type": "form", "flow_id": "met1", "handler": "met", "step_id": "user"})
+        if self.path == "/api/config/config_entries/flow/met1":   # HA's met flow (2026.12): location and elevation, nothing else
+            if set(b) != {"location", "elevation"} or set(b["location"]) != {"latitude", "longitude"}:
+                return self.reply(400, {"message": "extra keys not allowed"})
+            e = {"entry_id": "e-met", "domain": "met", "title": "Met.no", "data": b}
+            HA["entries"].append(e)
+            HA["states"]["weather.met_no"] = {"state": "cloudy"}
+            return self.reply(200, {"type": "create_entry", "flow_id": "met1", "result": {k: e[k] for k in ("entry_id", "domain", "title")}})
         if b.get("handler") == "ecovacs" or self.path.startswith("/api/config/config_entries/flow/eco"):
             return self.ecovacs_flow(b)
         if b.get("handler") == "music_assistant" or self.path.startswith("/api/config/config_entries/flow/m"):
@@ -982,6 +991,21 @@ class FrageAgent(Hook):
         self.assertEqual(p.returncode, 0, log)
         self.assertEqual(self.ollama(), [])
         self.assertIn("laib add frage", log, "the hook does not say how Frage becomes the agent")
+
+    def test_the_weather_comes_once_and_for_a_rough_place(self):   # owner 2026-12-29, Ablauf L-227
+        fresh()
+        ort = {"ZUHAUSE_LATITUDE": "50.123456", "ZUHAUSE_LONGITUDE": "8.654321", "ZUHAUSE_ELEVATION": "95"}
+        met = lambda: [e["data"] for e in HA["entries"] if e["domain"] == "met"]
+        p, handed, log = self.run_hook(extra=ort)
+        self.assertEqual((p.returncode, met()), (0, []), "without the owner's yes nobody is asked")
+        p, _, log = self.run_hook(tokens=handed, extra={"WETTER": "on"})
+        self.assertEqual((p.returncode, met()), (0, []), log)
+        self.assertIn("does not know where the house is", log)
+        for _ in range(2):   # the second run finds it there
+            p, _, log = self.run_hook(tokens=handed, extra=dict(ort, WETTER="on"))
+            self.assertEqual(p.returncode, 0, log)
+            self.assertEqual(met(), [{"location": {"latitude": 50.12, "longitude": 8.65}, "elevation": 95}], log)
+        self.assertNotIn("50.12", log, "the place is in the log")
 
     def test_the_robot_vacuum_comes_in_through_bumper_once(self):   # laib#1598, Ablauf L-198
         fresh()

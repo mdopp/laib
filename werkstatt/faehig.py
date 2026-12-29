@@ -308,7 +308,7 @@ VERBEN = {
     **{v: ("nein", "direkt-aendern") for v in ("apply", "approve", "reject", "restart", "start", "stop", "exec", "write",
                                               "rollback", "restore", "converge", "pause", "resume")},
     **{v: ("nein", "eskalieren") for v in ("escalate", "note", "wish", "aufgabe")},
-    **{v: ("nein", "haushalt") for v in ("person_invite", "person_pending", "person_signal", "calendar", "scan", "zuhause")},
+    **{v: ("nein", "haushalt") for v in ("person_invite", "person_pending", "person_signal", "person_remove", "calendar", "scan", "zuhause")},
     "backup": ("nein", "startet eine Sicherung sofort, ohne Tor davor; ein Arbeiter liest backups und schlägt vor"),
     "ignore": ("nein", "erklärt einen Befund für harmlos, damit verschwindet er für den Besitzer: ein Urteil, kein Vorschlag"),
     "module": ("nein", "schaltet Bereiche von Homes für die Familie an oder aus; das entscheidet der Besitzer in Homes"),

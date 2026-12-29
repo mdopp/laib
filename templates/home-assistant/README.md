@@ -296,6 +296,11 @@ Laib's switches):
   sentences). Checked by hand under hassil 3.13.1 and
   home-assistant-intents 2026.12.1 (HA 2026.12.1); the test reads the
   rendered sentences with those lists copied in.
+- **A timer by a compound** (`laib_timer.yaml`, owner 2026-12-29): „Stelle
+  einen Nudeltimer auf 8 Minuten“, „Stopp den Nudeltimer“, „Wie lange läuft
+  der Nudeltimer noch?“. Home Assistant's German takes „einen Timer namens
+  Nudeln“ and read the compound as the volume. Its own timer intents keep
+  them. Checked by hand under hassil with home-assistant-intents.
 - **„Nein“, „Danke“, „Schon gut“** end the conversation silently
   (`HassNevermind`). „Stopp“ stays Home Assistant's: it pauses what plays
   in the satellite's room.
@@ -472,6 +477,14 @@ re-applies Home Assistant (one restart), and this post-deploy then
 Without Music Assistant the hook says so and stays green. The checklist
 below turns yellow until Music Assistant is onboarded, has its Jellyfin
 source with titles, knows at least one player and has the plugin.
+
+## The weather (owner 2026-12-29)
+
+With `WETTER: "on"` post-deploy adds Home Assistant's Met.no integration
+once, unless a weather entity is there already. Met.no (the Norwegian
+weather service, no account) is asked about once an hour for the house's
+latitude and longitude rounded to two decimals, about a kilometre, and its
+elevation. Homes shows it on the displays. Empty: nothing goes out.
 
 ## The robot vacuum through Bumper (laib#1598)
 

@@ -152,6 +152,28 @@ class PreStart(unittest.TestCase):
         self.assertFalse((self.c / ".laib-sentences-changed").exists(), "a second run changes nothing")
 
     # Ablauf L-81
+    def test_a_timer_by_its_compound(self):
+        """Owner 2026-12-29: a room's voice device and display share their timers, so a timer needs its name by voice.
+        „Stelle einen Nudeltimer auf 8 Minuten“ was read as the volume. The intents and the lists of the time are Home
+        Assistant's own, copied from home-assistant-intents; the names are the display's."""
+        p = self.run_hook()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        doc = json.loads((self.c / "custom_sentences/de/laib_timer.yaml").read_text().split("\n", 1)[1])
+        self.assertTrue((self.c / ".laib-sentences-changed").exists(), "post-deploy reloads the sentences")
+        self.assertEqual(sorted(doc["lists"]), ["laib_topf"], "the time is counted by Home Assistant's lists")
+        doc["lists"].update({f"timer_{u}": {"range": {"from": 1, "to": 100}} for u in ("hours", "minutes", "seconds")})
+        start, weg, noch = "HassStartTimer", "HassCancelTimer", "HassTimerStatus"
+        for text, want in {"Stelle einen Nudeltimer auf 8 Minuten.": (start, {"name": "Nudeln", "minutes": 8}), "Nudeltimer 8 Minuten": (start, {"name": "Nudeln", "minutes": 8}),
+                           "Mach einen Eiertimer für 6 Minuten": (start, {"name": "Eier", "minutes": 6}), "Stelle einen 8 Minuten Nudeltimer": (start, {"name": "Nudeln", "minutes": 8}),
+                           "Starte den Kuchen-Timer auf 1 Stunde und 10 Minuten": (start, {"name": "Kuchen", "hours": 1, "minutes": 10}),
+                           "Stopp den Nudeltimer": (weg, {"name": "Nudeln"}), "Kuchentimer aus": (weg, {"name": "Kuchen"}),
+                           "Wie lange läuft der Nudeltimer noch?": (noch, {"name": "Nudeln"}),
+                           # Home Assistant's own sentences, without a name, stay its own
+                           "Stelle einen Timer auf 5 Minuten": (None, {}), "Timer abbrechen": (None, {}), "Wie lange läuft der Timer noch": (None, {}),
+                           "Stelle die Lautstärke auf 20 Prozent": (None, {})}.items():
+            self.assertEqual(self.heard(doc, text), want, text)
+
+    # Ablauf L-81
     def test_a_lights_colour_by_its_name(self):
         """Owner 2026-12-10, „der Speaker kann immer noch nicht Bambi schalten“: Whisper heard „Mache Bambi weiß“ and „Bambi auf
         weißes Licht“ right, Home Assistant's German missed both (it takes „Bambi weiß“, never „mach“ before a colour nor a

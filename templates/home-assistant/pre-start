@@ -368,6 +368,24 @@ if write("custom_sentences/de/laib_licht.yaml", "# rendered by laib pre-start (t
          + json.dumps(light, ensure_ascii=False, indent=2) + "\n"):
     write(".laib-sentences-changed", "")
     print("custom_sentences/de/laib_licht.yaml: Raum an/aus, alles aus, „aus“ und „an“ allein fragen nach")
+# a timer by a compound (owner 2026-12-29: voice and display share a room's timers): Home Assistant's German takes „einen Timer
+# namens Nudeln“ but read „einen Nudeltimer auf 8 Minuten“ as the volume. Its own intents keep the timer, its lists count the time.
+STELL, ZEIT = "[(starte|setze|stell|stelle|erstell|erstelle|mach|mache) ][(einen|den) ]", ("{timer_hours:hours} Stunde[n]", "{timer_hours:hours} Stunde[n] [und ]{timer_minutes:minutes} Minute[n]",
+    "{timer_minutes:minutes} Minute[n]", "{timer_minutes:minutes} Minute[n] [und ]{timer_seconds:seconds} Sekunde[n]", "{timer_seconds:seconds} Sekunde[n]")
+# a closed list: Laib's sentences win over Home Assistant's own, and a free name took „einen Timer“ for one called „einen“
+UHR = "{laib_topf:name}[ |-]timer"
+TOPF = {"Nudel[n]": "Nudeln", "Reis": "Reis", "Kartoffel[n]": "Kartoffeln", "(Ei|Eier)": "Eier", "Ofen": "Ofen", "Kuchen": "Kuchen", "Tee": "Tee", "Kaffee": "Kaffee",
+        "Pizza": "Pizza", "(Brot|Brötchen)": "Brot", "Teig": "Teig", "Plätzchen": "Plätzchen", "Gemüse": "Gemüse", "Fleisch": "Fleisch", "Fisch": "Fisch", "Suppe[n]": "Suppe",
+        "Soße[n]": "Soße", "Grill": "Grill", "Koch": "Kochen", "Back": "Backen", "Küchen": "Küche", "Wäsche": "Wäsche", "(Zahnputz|Zähneputz)": "Zähneputzen"}
+timer = {"language": "de", "intents": {
+    "HassStartTimer": {"data": [{"sentences": [s for z in ZEIT for s in (STELL + UHR + " [(auf|für) ]" + z, STELL + z + " " + UHR)]}]},
+    "HassCancelTimer": {"data": [{"sentences": ["(beende|stopp|stoppe|lösch|lösche) [(den|meinen) ]" + UHR, "[(den|meinen) ]" + UHR + " (aus|abbrechen|stoppen|beenden|löschen)"]}]},
+    "HassTimerStatus": {"data": [{"sentences": ["wie lange (läuft|dauert|geht|braucht) (der|mein) " + UHR + "[ noch]", "wie lange noch [(der|mein) ]" + UHR]}]}},
+    "lists": {"laib_topf": {"values": [{"in": i, "out": o} for i, o in TOPF.items()]}}}
+if write("custom_sentences/de/laib_timer.yaml", "# rendered by laib pre-start (templates/home-assistant, owner 2026-12-29); do not edit by hand\n"
+         + json.dumps(timer, ensure_ascii=False, indent=2) + "\n"):
+    write(".laib-sentences-changed", "")
+    print("custom_sentences/de/laib_timer.yaml: Nudeltimer, Eiertimer, …")
 
 
 def tone(rate=16000):

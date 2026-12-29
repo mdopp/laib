@@ -1412,6 +1412,29 @@ def ecovacs():
     raise RuntimeError("the Ecovacs flow did not end")
 
 
+def wetter():
+    """HA's Met.no integration, once (owner 2026-12-29: the weather on the displays, „sonst aus dem internet“): the
+    Norwegian weather service is asked for a place rounded to about a kilometre, never the house's own. A weather
+    entity that is there already, of whatever service or station, is enough."""
+    if E.get("WETTER", "").strip().lower() not in ("on", "an", "met.no"):
+        return
+    tok = admin_session()
+    if any(str(s.get("entity_id")).startswith("weather.") for s in call("GET", "/api/states", token=tok)[1] or []):
+        print("home-assistant: the weather is there")
+        return
+    home = call("GET", "/api/config", token=tok)[1] or {}
+    if not E.get("ZUHAUSE_LATITUDE") or home.get("latitude") is None or home.get("longitude") is None:
+        raise RuntimeError("Home Assistant does not know where the house is (laib zuhause set --latitude … --longitude …)")
+    st, flow = call("POST", "/api/config/config_entries/flow", {"handler": "met"}, token=tok)
+    if st != 200 or (flow or {}).get("type") != "form":
+        raise RuntimeError(f"the weather's flow did not start: {(flow or {}).get('reason') or st}")
+    st, done = call("POST", "/api/config/config_entries/flow/" + flow["flow_id"],
+                    {"location": {"latitude": round(home["latitude"], 2), "longitude": round(home["longitude"], 2)}, "elevation": home.get("elevation") or 0}, token=tok)
+    if (done or {}).get("type") != "create_entry":
+        raise RuntimeError(f"the weather was refused: {(done or {}).get('errors') or (done or {}).get('reason') or st}")
+    print("home-assistant: the weather comes from Met.no, for a place rounded to about a kilometre")
+
+
 def zuhause():
     """box.yml zuhause (#561) as Home Assistant's home: latitude, longitude, elevation, time zone and
     country, only where they differ. Without coordinates HA's location stays as it is: Laib never
@@ -1568,6 +1591,10 @@ try:
     zuhause()
 except (RuntimeError, OSError, ValueError) as e:  # the tokens stand; HA keeps the location it has
     print(f"home-assistant: home NOT set from box.yml zuhause: {type(e).__name__}: {e}", file=sys.stderr)
+try:
+    wetter()
+except (RuntimeError, OSError, ValueError, KeyError) as e:  # nothing else depends on it; the next apply tries again
+    print(f"home-assistant: weather NOT set up: {type(e).__name__}: {e}", file=sys.stderr)
 try:
     caldav_entry()
 except (RuntimeError, OSError, ValueError, KeyError) as e:  # the tokens stand; the calendars come with the next apply
