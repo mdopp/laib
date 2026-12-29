@@ -1,6 +1,7 @@
 # What each change of this template brings the household, newest first: one
 # German sentence a family member understands, no technical words (#687). A
 # template update shows the lines the box does not have yet on its card.
+Nach einer Änderung prüft die Box jetzt zuverlässig, ob in Home Assistant noch alles antwortet; bisher fragte sie manchmal, während es noch startete.
 „Stelle einen Nudeltimer auf 8 Minuten“ versteht der Sprachassistent jetzt, und der Timer heißt dann auch so.
 Home Assistant kann jetzt das Wetter holen, vom norwegischen Wetterdienst und ohne eure genaue Adresse; eingeschaltet wird es nur mit eurem Ja.
 Endet der Zugang einer Person, ist sie auch in der App von Home Assistant abgemeldet.

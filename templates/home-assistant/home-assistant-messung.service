@@ -12,4 +12,5 @@ Type=oneshot
 Environment=HA_TOKEN=${HA_TOKEN}
 StandardInput=file:%h/.config/containers/systemd/home-assistant/home-assistant-messung.py
 ExecStart=/usr/bin/podman exec -i -e HA_TOKEN systemd-home-assistant python3 -
-TimeoutStartSec=60
+# the script waits up to two minutes for a Home Assistant that is starting
+TimeoutStartSec=180
