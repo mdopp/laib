@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.116.0](https://github.com/mdopp/laib/compare/v2.115.1...v2.116.0) (2026-12-29)
+
+
+### Features
+
+* **home-assistant:** a band by its sound, the weather by voice, timers with any name ([#1764](https://github.com/mdopp/laib/issues/1764)) ([fbfa2be](https://github.com/mdopp/laib/commit/fbfa2bea4fda11dc84f88c53748b8f28d22ca131))
+
 ## [2.115.1](https://github.com/mdopp/laib/compare/v2.115.0...v2.115.1) (2026-12-29)
 
 
