@@ -48,49 +48,35 @@ routes:
     # token (Homes keeps its hash) and the client's address decide, and Homes checks the address again.
     lanBypass: [/gast/]
     proxySecret: HOMES_PROXY_SECRET # Caddy sends it as X-Homes-Proxy on the authenticated handler only (ADR 0012 §3)
-  # The domain itself (owner 2026-11-08): a visitor without an account sees a short public page, what the box is,
-  # „Anmelden“ to www.<domain> and „Zugang anfragen“, a request a person reads (never a registration). It is served by
-  # the same listener as Kontakt prüfen lassen (port 8652, HOMES_TEASER_HOST tells the two hosts apart; any other
-  # Host there is 404). Caddy allows a POST only on /zugang, a 32 KB body and 60 requests per address in 10 minutes;
-  # Homes takes one request per address an hour and twenty a day, keeps them in its data folder with a hash of the
-  # address, and tells box.yml notify.person (HOMES_TEASER_PERSON) over the Bote. www.<domain> stays behind Authelia.
+  # The domain itself (owner 2026-11-08), the box's one public door since 2026-12-29 (owner: fewer addresses; it
+  # took over kontakt.<domain> and fotos.<domain>). Three things answer, none with a login:
+  # - /: a short page for a visitor without an account, what the box is, „Anmelden“ to www.<domain> and „Zugang
+  #   anfragen“, a request a person reads (never a registration; Homes takes it from the house's own network only).
+  # - Kontakt prüfen lassen (owner 2026-11-07), /<token> and /t/<token>: the link's token is the capability.
+  # - /share, /s: Immich's shared albums, straight to Immich Public Proxy (2284): it passes through only what
+  #   Immich shares. Without that service these paths answer „gerade nicht da“.
+  # The first two are Homes' own public listener (8652, HOMES_KONTAKT_LISTEN), where it registers nothing else, so no
+  # routing mistake here reaches another Homes route; www.<domain> stays behind Authelia. Caddy limits the rate per
+  # address and the body and takes a POST only where a form is, Homes limits both again and keeps only a hash of each link. The body: 32 KB, a form's text;
+  # 6 MB only for the answer with the contact's own photo (owner 2026-11-08, homes#304: a multipart POST; Homes takes
+  # 5 MB of photo and 32 KB of text from it, decodes the photo and keeps a new JPEG of at most 512 px). An album's
+  # page and its password form count at most 60 times in 10 minutes per address, so a key, a short slug or a share's
+  # password is not guessed at; its pictures are not counted, a gallery loads dozens at once.
   - host: "@"
     port: 8652
     exposure: public               # the public face of the box
-    auth: none                     # nothing of the household is on this port; the form is a request to a person
+    auth: none                     # a link's token, a share's key; nothing else of the household is on these ports
     caddy: |
       @fremd {
       	method POST
-      	not path /zugang
+      	not path /zugang /t/* /share /share/* /s/*
+      	not path_regexp ^/[A-Za-z0-9_-]{43}$
       }
       respond @fremd 405
-      request_body {
-      	max_size 32KB
-      }
-      route {
-      	rate_limit {
-      		zone teaser {
-      			key {remote_host}
-      			events 60
-      			window 10m
-      		}
-      	}
-      }
-  # Kontakt prüfen lassen (owner 2026-11-07): the one page of Homes without a login, on a host of its own
-  # (Homes' own host stays wholly behind Authelia) and a port of its own: Homes registers nothing but that
-  # page on 8652 (HOMES_KONTAKT_LISTEN), so no routing mistake here reaches another Homes route. Caddy limits
-  # the rate per address and the body; Homes limits both again, keeps only a hash of each link and answers
-  # every link that is none with one page. The body: 32 KB, the form's text; 6 MB only for the answer with
-  # the contact's own photo (owner 2026-11-08, homes#304: a multipart POST; Homes takes 5 MB of photo and 32 KB
-  # of text from it, decodes the photo and keeps a new JPEG of at most 512 px).
-  - host: kontakt
-    port: 8652
-    exposure: public               # the contact opens the link wherever they are
-    auth: none                     # the link's token is the capability; no other Homes route is on this port
-    caddy: |
       @foto {
       	method POST
       	header Content-Type multipart/form-data*
+      	not path /share /share/* /s/*
       }
       request_body @foto {
       	max_size 6MB
@@ -98,15 +84,32 @@ routes:
       @klein not {
       	method POST
       	header Content-Type multipart/form-data*
+      	not path /share /share/* /s/*
       }
       request_body @klein {
       	max_size 32KB
       }
+      @album path /share /share/* /s/* /upload/healthcheck
+      handle @album {
+      	route {
+      		rate_limit {
+      			zone fotos {
+      				match {
+      					path_regexp ^/(share|s)/[^/]+/?$
+      				}
+      				key {remote_host}
+      				events 60
+      				window 10m
+      			}
+      		}
+      		reverse_proxy 127.0.0.1:2284
+      	}
+      }
       route {
       	rate_limit {
-      		zone kontakt {
+      		zone tuer {
       			key {remote_host}
-      			events 30
+      			events 60
       			window 10m
       		}
       	}
@@ -209,5 +212,5 @@ status:                          # the Box page's line (#785): "3 Geräte angeme
   stale: 20m                     # the timer runs every 15 minutes; a look starts a check when it is older
 ports:
   - {port: 8650, lan: false}
-  - {port: 8652, lan: false}       # the public listener: Kontakt prüfen lassen (kontakt.<domain>) and the teaser (<domain>)
+  - {port: 8652, lan: false}       # the public listener on the domain itself: the teaser and Kontakt prüfen lassen
 reaches: []   # the gate between the programs (ADR 0042): what the values name, nothing more

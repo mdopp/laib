@@ -15,7 +15,6 @@ class WerkstattShare(unittest.TestCase):
 
     def test_mounted_beside_the_family_share_not_inside(self):
         self.assertIn(f"Volume={WORKSPACE}:/werkstatt\n", self.samba)
-        self.assertNotIn("werkstatt", (HERE / "file-share-syncthing.container").read_text())   # #666: it syncs to every device
 
     def test_declared_as_someone_elses_folder(self):
         # a declared data path, so podman finds it and the lint takes it; backed up by the Werkstatt

@@ -7,7 +7,7 @@ PublishPort=127.0.0.1:2284:3000
 # Immich at its LAN port (immich's ports: 2283, lan: true), never its public name: Immich is LAN-only
 Environment=IMMICH_URL=http://host.containers.internal:2283
 # the og:image link previews in messengers want the public https address
-Environment=PUBLIC_BASE_URL=https://fotos.${DOMAIN}
+Environment=PUBLIC_BASE_URL=https://${DOMAIN}
 # upstream's lock-down (its compose file): the image writes nothing and needs no capability
 ReadOnly=true
 DropCapability=ALL

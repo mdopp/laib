@@ -17,7 +17,7 @@ Hermes, the question was whether notes and calendars move into the agent.
 
 1. **Standard backends hold the data:** Radicale for appointments,
    contacts and reminders (VEVENT/VTODO with VALARM); Markdown files in
-   the file share (Syncthing) for notes; Paperless for documents; Home
+   the file share for notes; Paperless for documents; Home
    Assistant for timers and devices.
 2. **Agents are clients.** The Bote and Claude reach these through one
    MCP source, "Haushalt", served by Haus (calendar, contacts, notes,

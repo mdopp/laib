@@ -5,15 +5,15 @@
 to a release; needs Immich 3.0 or newer) is the one public way to the
 household's photos (owner, 2026-11-07). Immich itself is `exposure:
 internal`: the family reaches it at home or through the Fritz!Box's
-WireGuard. A guest opens a shared link on `fotos.<domain>`; IPP passes
+WireGuard. A guest opens a shared link on the domain itself
+(`https://<domain>/share/…`, until 2026-12-29 `fotos.<domain>`); IPP passes
 through only what Immich shares, and holds no API key, no login and no
 state.
 
-- **The route** is public with `auth: none`: the share key is the
-  capability. Caddy answers every path but IPP's (`/share`, `/s`, the
-  upload probe) with 403, so nothing of Immich's API is on this name even
-  if IPP misroutes; `loginProbe: /api/server/ping` (which Immich answers
-  to anyone) measures exactly that with `laib-app check fotos.<domain>`.
+- **The route** is homes' on the domain itself (public, `auth: none`: the
+  share key is the capability). Caddy hands only IPP's paths here (`/share`,
+  `/s`, the upload probe), every other one goes to Homes' front page, so
+  nothing of Immich's API is on this name even if IPP misroutes.
 - **The rate limit.** Share keys are long random strings, but a share
   with a password or a short custom slug (`/s/<slug>`) can be guessed at.
   Caddy (caddy-ratelimit, pinned in `caddy/Containerfile`, #1101) allows a
@@ -24,6 +24,6 @@ state.
   own setting in Immich. Visitor uploads (IPP's second image) are not run.
 - **The links.** Immich writes its share links with its *External domain*
   (Administration → Einstellungen → Server). immich's `SHARE_URL` value
-  (`https://fotos.<domain>`) makes immich's post-deploy set it, and only
+  (`https://<domain>`) makes immich's post-deploy set it, and only
   once `<SHARE_URL>/share/healthcheck` answers `ok`, so a link never points
   at a proxy that is not there. Set it after this service is green.

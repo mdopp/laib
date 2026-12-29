@@ -1,5 +1,5 @@
 [Unit]
-Description=Dateifreigabe: laibs Blick auf Platz, Syncthing und Netzlaufwerk alle 15 Minuten (#785)
+Description=Dateifreigabe: laibs Blick auf Platz und Netzlaufwerk alle 15 Minuten (#785)
 
 [Timer]
 OnCalendar=*:0/15

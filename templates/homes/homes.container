@@ -146,7 +146,7 @@ Environment=HOMES_APPS_URL=${APPS_URL}
 Environment=HOMES_APP_SHA256=${APP_SHA256}
 # Kontakt prüfen lassen (owner 2026-11-07): the page without a login, on its own listener and host
 Environment=HOMES_KONTAKT_LISTEN=0.0.0.0:8652
-Environment=HOMES_KONTAKT_URL=https://kontakt.${DOMAIN}
+Environment=HOMES_KONTAKT_URL=https://${DOMAIN}
 # the teaser on the domain itself (owner 2026-11-08), on the same listener: its Host, and whom a
 # „Zugang anfragen“ request is told (box.yml notify.person, over the Bote)
 Environment=HOMES_TEASER_HOST=${DOMAIN}

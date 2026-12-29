@@ -1,4 +1,3 @@
-SYNCTHING_IMAGE: docker.io/syncthing/syncthing:latest
 SAMBA_IMAGE: docker.io/servercontainers/samba:latest
 MEMBERS_IMAGE: docker.io/library/python:3.13-alpine   # samba-members.py, the standard library only (#296)
 SHARE_USER: samba

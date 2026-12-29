@@ -52,9 +52,9 @@ sends a new one and keeps the group. `laib person pending` lists who has not
 used the link yet. `--signal +49…` also proposes the person's Signal number
 for box.yml `people` (#596), approved by a human like any box.yml change;
 `laib person signal <user> +49…` sets or changes it later. The homes hand may invite into `family` only: an admin is
-a human's call at the console. Removing someone stays LLDAP's admin UI
-(`ldap.`, at home only, behind Authelia's two factors and then LLDAP's own
-login). The tool doing the LLDAP and Authelia work is the auth template's
+a human's call at the console. Removing someone stays LLDAP's admin UI,
+which has no address (owner 2026-12-29): `ssh -L 17170:127.0.0.1:17170
+<box>`, then `http://127.0.0.1:17170` with LLDAP's own login. The tool doing the LLDAP and Authelia work is the auth template's
 `person.py`, run in the hooks image like a hook. Homes lives on `www.`
 (ADR 0031 amendment 2026-11-07); `dopp.cloud` itself is Homes' public
 teaser (the homes route `host: "@"`, owner 2026-11-08): what the box is,

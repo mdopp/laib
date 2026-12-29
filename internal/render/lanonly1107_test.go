@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-// owner 2026-11-07: only www, auth, kontakt and fotos face the internet;
+// owner 2026-11-07, 2026-12-29: only www, auth and the domain itself face the internet;
 // the family's apps are LAN-only, reached at home or through the Fritz!Box's
-// WireGuard, whose clients have private addresses. fotos is Immich Public
+// WireGuard, whose clients have private addresses. /share there is Immich Public
 // Proxy alone: Caddy lets only its paths through.
 // Ablauf L-42
 func TestTheFamilysAppsAreLANOnlyAndFotosIsTheSharesAlone(t *testing.T) {
@@ -25,13 +25,13 @@ func TestTheFamilysAppsAreLANOnlyAndFotosIsTheSharesAlone(t *testing.T) {
 		}
 		return caddy[i : i+strings.Index(caddy[i:], "\n}\n")]
 	}
-	for _, h := range []string{"home", "caldav", "media", "photos", "vault", "sync", "musik"} {
+	for _, h := range []string{"home", "caldav", "media", "photos", "vault", "musik"} {
 		if s := site(h); !strings.Contains(s, "@lan remote_ip private_ranges") || !strings.Contains(s, "import lanonly") {
 			t.Errorf("%s is not LAN-only:\n%s", h, s)
 		}
 	}
-	// owner 2026-12-29: nobody opened these pages; the services run, without an address
-	for _, h := range []string{"llama", "hoerbuecher", "beets"} {
+	// owner 2026-12-29: nobody opened these pages, or the domain itself answers for them (kontakt, fotos)
+	for _, h := range []string{"llama", "hoerbuecher", "beets", "sync", "ldap", "kontakt", "fotos"} {
 		if strings.Contains(caddy, "\n"+h+".x.home") {
 			t.Errorf("%s has an address again", h)
 		}
@@ -41,23 +41,20 @@ func TestTheFamilysAppsAreLANOnlyAndFotosIsTheSharesAlone(t *testing.T) {
 	if !strings.Contains(m, "\thandle @lan {\n\t\treverse_proxy 127.0.0.1:8095") || strings.Count(m, "8095") != 1 || strings.Contains(m, "import authelia") {
 		t.Errorf("musik answers outside @lan, or asks Authelia:\n%s", m)
 	}
-	for _, h := range []string{"auth", "fotos"} {
+	for _, h := range []string{"auth"} {
 		if s := site(h); strings.Contains(s, "@lan") {
 			t.Errorf("%s should face the internet:\n%s", h, s)
 		}
 	}
-	f := site("fotos")
-	for _, want := range []string{"@notshare not path /share /share/* /s/* /upload/healthcheck", "respond @notshare 403", "zone fotos {", "path_regexp ^/(share|s)/[^/]+/?$", "key {remote_host}", "reverse_proxy 127.0.0.1:2284"} {
+	// the shared albums, on the domain itself: Immich Public Proxy's paths only, never Immich (2283)
+	f := caddy[strings.Index(caddy, "\nx.home {\n"):]
+	f = f[:strings.Index(f, "\n}\n")]
+	for _, want := range []string{"@album path /share /share/* /s/* /upload/healthcheck", "handle @album {", "zone fotos {", "path_regexp ^/(share|s)/[^/]+/?$", "key {remote_host}", "reverse_proxy 127.0.0.1:2284"} {
 		if !strings.Contains(f, want) {
-			t.Errorf("fotos lacks %q:\n%s", want, f)
+			t.Errorf("the domain lacks %q:\n%s", want, f)
 		}
 	}
-	for _, not := range []string{"import authelia", "2283"} {
-		if strings.Contains(f, not) {
-			t.Errorf("fotos has %q:\n%s", not, f)
-		}
-	}
-	if !strings.Contains(out["authelia/laib-access.yml"], "domain: fotos.x.home\n      policy: bypass") {
-		t.Errorf("Authelia has no bypass for fotos")
+	if strings.Contains(f, "import authelia") || strings.Contains(f, "2283") || strings.Contains(f, "@lan") {
+		t.Errorf("the domain asks for a login, or reaches Immich:\n%s", f)
 	}
 }

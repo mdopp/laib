@@ -246,3 +246,13 @@ Owner: „Nein und nein“ (nobody uses Audiobookshelf's app or page, nobody
 chats with the model in a browser). `hoerbuecher`, `llama` and `beets` have
 no route any more: a page nobody opens is a name in public, a certificate
 and a login to keep. The services run on; programs reach them by port.
+
+Later the same day he asked for fewer names still („Wenn es etwas Arbeit ist
+aber dafür weniger Subdomains“, „1 ja, 2 ja / Baue es um“): `kontakt` and
+`fotos` moved onto the domain itself, by path, behind the homes route `@`
+(old album links stop working, he agreed); `ldap` lost its page (LLDAP's UI
+over SSH, docs/OUTSIDE.md); `sync` went with Syncthing itself, which one
+device had ever been paired with. `zwave` and `dns` stay, he sets things up
+there. Public are now the domain, `www` and `auth` (and `photos` while its
+certificate door is on). The admin pages were not put under one name: they
+would share an origin with the household's own small apps.

@@ -116,15 +116,11 @@ Jede Route jeder Vorlage, aus `templates/*/laib.yml`. „Heimnetz“ heißt zu H
 | dns.&lt;domain&gt; | `adguard` | 0 | Heimnetz | Authelia, zwei Faktoren | nur Gruppe `admins` |
 | archiv.&lt;domain&gt; | `archiv` | 2 | Heimnetz | Authelia, zwei Faktoren | nur Gruppe `family` |
 | auth.&lt;domain&gt; | `auth` | 0 | von außen | eigene Anmeldung (geprüft an `/api/user/info`) | — |
-| ldap.&lt;domain&gt; | `auth` | 0 | Heimnetz | Authelia, zwei Faktoren | nur Gruppe `admins` |
 | esphome.&lt;domain&gt; | `esphome` | 1 | Heimnetz | Authelia, ein Faktor | nur Gruppe `admins` |
-| sync.&lt;domain&gt; | `file-share` | 1 | Heimnetz | Authelia, ein Faktor | nur Gruppe `admins` |
 | home.&lt;domain&gt; | `home-assistant` | 1 | Heimnetz | eigene Anmeldung (OIDC über Authelia) | — |
 | zwave.&lt;domain&gt; | `home-assistant` | 1 | Heimnetz | Authelia, zwei Faktoren | nur Gruppe `admins` |
 | www.&lt;domain&gt; | `homes` | 2 | von außen | Authelia, ein Faktor, von außen zwei | ohne Authelia: `/napi/`, `/.well-known/assetlinks.json` |
 | &lt;domain&gt; | `homes` | 2 | von außen | keine | — |
-| kontakt.&lt;domain&gt; | `homes` | 2 | von außen | keine | — |
-| fotos.&lt;domain&gt; | `immich-public-proxy` | 1 | von außen | eigene Anmeldung (geprüft an `/api/server/ping`) | — |
 | photos.&lt;domain&gt; | `immich` | 1 | Heimnetz; mit Zertifikat von außen, wenn `VON_UEBERALL` an ist | eigene Anmeldung (OIDC über Authelia) | — |
 | media.&lt;domain&gt; | `media` | 1 | Heimnetz | eigene Anmeldung (geprüft an `/Users/Me`) | — |
 | musik.&lt;domain&gt; | `music-assistant` | 1 | Heimnetz | eigene Anmeldung (geprüft an `/auth/me`) | — |
@@ -142,7 +138,6 @@ Ports, die ein Gerät zu Hause ohne Caddy erreicht (`ports:` mit `lan: true`); j
 |---|---|---|
 | `druck` | 631 | Drucken |
 | `file-share` | 445 | Netzlaufwerk |
-| `file-share` | 22000 | Netzlaufwerk |
 | `immich` | 2283 | Immich |
 | `media` | 8096 | Jellyfin |
 | `mosquitto` | 1883 | Gerätenachrichten |
@@ -282,8 +277,6 @@ Jede Zeile `Network=host` und `SecurityLabelDisable=true` der Vorlagen, mit ihre
 | `file-share/file-share-samba-members.container` | 1 | Host-Netz | LLDAP listens on the host's loopback only |
 | `file-share/file-share-samba.container` | 1 | Host-Netz | SMB on port 445 of the box's own address, for every device in the LAN |
 | `file-share/file-share-samba.container` | 1 | Label aus | the shared file-share tree: never relabelled (:z walks it on every start and fails on an entry core does not own, #230); labelling off for this container |
-| `file-share/file-share-syncthing.container` | 1 | Host-Netz | Syncthing finds the family's devices by local discovery (LAN broadcast) and syncs with them on port 22000; its own page stays on 127.0.0.1:8384 |
-| `file-share/file-share-syncthing.container` | 1 | Label aus | the shared file-share tree: never relabelled (:z walks it on every start and fails on an entry core does not own, #230); labelling off for this container |
 | `home-assistant/home-assistant-matter.container` | 1 | Host-Netz | Matter is IPv6 and mDNS in the LAN, and its devices are commissioned over Bluetooth |
 | `home-assistant/home-assistant-zwave.container` | 1 | Host-Netz | only so Home Assistant and Caddy reach it on the host's loopback (HOST=127.0.0.1); the stick is a device, not the network: a pod with a loopback port would do (#1166) |
 | `home-assistant/home-assistant-zwave.container` | 1 | Label aus | a container_t process may not open a USB serial device; with the label on, the stick gives EACCES and the whole Z-Wave network is down while Home Assistant answers 200 (#417). ServiceBay ran this container privileged. |

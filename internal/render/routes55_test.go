@@ -15,7 +15,6 @@ func TestFamilyAppsRouteWithTheirOwnLogin(t *testing.T) {
 	for _, tc := range []struct{ tpl, host, want string }{
 		{"media", "media", "auth: none"},
 		{"paperless", "paperless", "auth: none"}, // OIDC via Authelia, the apps keep their tokens (#231)
-		{"file-share", "sync", "auth: one_factor"},
 	} {
 		b, _ := os.ReadFile(filepath.Join("..", "..", "templates", tc.tpl, "laib.yml"))
 		i := strings.Index(string(b), "host: "+tc.host)

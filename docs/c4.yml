@@ -36,7 +36,7 @@ kontext:
       devices["Geräte im Haus<br/>Lautsprecher, Drucker, Sensoren"]:::ext
       owner -->|"Eingang, Schlüssel, Einblicke"| box
       family -->|"www, App, Signal, Okay Nabu"| box
-      guests -->|"fotos, abstimmung, kontakt"| box
+      guests -->|"Alben, Abstimmung, Kontaktdaten"| box
       box -->|"Code, Images, Signaturen"| github
       box -->|"ACME"| le
       dns -->|"Name → Hausanschluss"| fritz

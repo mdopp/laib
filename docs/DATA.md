@@ -356,7 +356,6 @@ writes `KALENDER_ABOS`.
 - **Accounts:** Samba has one account per family or admins member
   (`samba-members.py`, from LLDAP), its password set by the person in
   Homes; a shared fallback account (`SAMBA_PASSWORD`) is on devices.
-  Syncthing's GUI is for `admins` only.
 - **Separation: per person** (owner 2026-12-22: „Dateien sollen vor anderen
   Blicken geschützt sein“).
   Private are `personen/<login>`, `photos/<login>` and a top-level folder
@@ -373,7 +372,7 @@ writes `KALENDER_ABOS`.
     no exception.** The shared account opens „Gemeinsam“ alone. SMB3,
     encrypted and signed, no guest, no NTLMv1.
   - **Whoever controls the box can read every file**: root, a service that
-    mounts the tree (Syncthing, whose page is the admins'), and the backup with its password. This
+    mounts the tree, and the backup with its password. This
     separation is among the family, it is not a vault; that is the archive.
   - *Bins:* what is deleted over Samba goes to `Papierkorb` of the same
     people, the common one or the person's (`personen/<login>/Papierkorb`,
@@ -1602,7 +1601,7 @@ listed again.
    not known here (asked 2026-11-29, closed without an answer written down); the
    break-glass admin and `dokumente` see them either way.
 4. **The file share separates people, not from the box.** Over Samba no
-   admin reaches another person's folders; root, Syncthing and the backup hold every file (file-share section).
+   admin reaches another person's folders; root and the backup hold every file (file-share section).
 5. **The archive's stated limits** (ADR 0029 and its 2026-11-01
    amendment): root reads an open vault, and the IMAP password sits
    outside the vault (the Signal passphrase and the WhatsApp key moved
@@ -1650,7 +1649,7 @@ green. This is state, not design: it changes as people log in.
 | media | 3 Konten der Familie |
 | radicale | 2 Kalender, 2 Listen, 2 Adressbücher |
 | homes | 1 Gerät angemeldet, von 1 Person |
-| file-share | Netzlaufwerk: 0 von 3 Personen mit Passwort; Syncthing: 0 von 1 Gerät verbunden |
+| file-share | Netzlaufwerk: 0 von 3 Personen mit Passwort |
 | archiv | one instance (the owner's), „Abgeschlossen“ (vault closed), 3 Pakete im Briefkasten |
 | bote | Signal verbunden |
 | paperless, reitti | no account count in their status line |

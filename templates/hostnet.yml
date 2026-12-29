@@ -26,9 +26,6 @@ file-share/file-share-samba-members.container:
 file-share/file-share-samba.container:
   host network: "SMB on port 445 of the box's own address, for every device in the LAN"
   labelling off: "the shared file-share tree: never relabelled (:z walks it on every start and fails on an entry core does not own, #230); labelling off for this container"
-file-share/file-share-syncthing.container:
-  host network: "Syncthing finds the family's devices by local discovery (LAN broadcast) and syncs with them on port 22000; its own page stays on 127.0.0.1:8384"
-  labelling off: "the shared file-share tree: never relabelled (:z walks it on every start and fails on an entry core does not own, #230); labelling off for this container"
 home-assistant/home-assistant-matter.container:
   host network: "Matter is IPv6 and mDNS in the LAN, and its devices are commissioned over Bluetooth"
 home-assistant/home-assistant-zwave.container:

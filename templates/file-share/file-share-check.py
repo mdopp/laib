@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
-"""file-share's detail line for the Box page (#785), three measured parts:
+"""file-share's detail line for the Box page (#785), two measured parts:
 
 - the space left on the share's disk: statvfs of the share, mounted read-only;
-- Syncthing: the devices it knows besides the box, and how many are connected
-  now, from its REST API with the key from its own config.xml (mounted
-  read-only; the key goes into the request header and nowhere else);
 - the network drive: of the members samba-members.py lists, how many have set
   their password, from samba-accounts.sh's status file ("<name> <epoch>", 0:
   none). The passwords FIFO beside it is never opened. Each member without one
@@ -20,13 +17,11 @@ only and cannot encrypt; or that nobody used the shared account for 30 days.
 A part that cannot be measured says "nicht gemessen" and why; the others stay.
 Only reads.
 
-Environment: SHARE_DIR, SYNCTHING_URL, SYNCTHING_CONFIG, ACCOUNTS_DIR, STATUS_DIR.
+Environment: SHARE_DIR, ACCOUNTS_DIR, STATUS_DIR.
 """
-import datetime, json, os, re, time, urllib.error, urllib.request
+import datetime, json, os, re, time
 
 SHARE = os.environ.get("SHARE_DIR", "/share")
-URL = os.environ.get("SYNCTHING_URL", "http://127.0.0.1:8384").rstrip("/")
-CONFIG = os.environ.get("SYNCTHING_CONFIG", "/syncthing/config.xml")
 ACCOUNTS = os.environ.get("ACCOUNTS_DIR", "/samba-accounts")
 STATUS = os.path.join(os.environ.get("STATUS_DIR", "/data"), "laib-status.json")
 MEMBER = re.compile(r"^[a-z0-9][a-z0-9._-]{0,31}$")   # a login as samba-members.py takes it
@@ -50,26 +45,6 @@ def size(b):
 def space():
     st = os.statvfs(SHARE)
     return f"{size(st.f_bavail * st.f_frsize)} frei von {size(st.f_blocks * st.f_frsize)}"
-
-
-def syncthing():
-    with open(CONFIG) as f:
-        m = re.search(r"<apikey>([^<]+)</apikey>", f.read())
-    if not m:
-        raise ValueError("kein API-Schlüssel in Syncthings config.xml")
-    key = m.group(1).strip()
-
-    def get(path):
-        with urllib.request.urlopen(urllib.request.Request(URL + path, headers={"X-API-Key": key}), timeout=15) as r:
-            return json.load(r)
-
-    me = get("/rest/system/status")["myID"]
-    devices = [d["deviceID"] for d in get("/rest/config/devices") if d.get("deviceID") != me]
-    conns = get("/rest/system/connections").get("connections") or {}
-    up = sum(1 for d in devices if (conns.get(d) or {}).get("connected"))
-    if not devices:
-        return "Syncthing: noch kein Gerät verbunden"
-    return f"Syncthing: {up} von {len(devices)} Gerät{'en' if len(devices) > 1 else ''} verbunden"
 
 
 def accounts():
@@ -119,12 +94,6 @@ def main():
         parts.append(space())
     except OSError as e:
         miss("Speicherplatz", e, "laib inspect file-share")
-    try:
-        parts.append(syncthing())
-    except urllib.error.HTTPError as e:
-        miss("Syncthing", f"HTTP {e.code}", "laib logs file-share")
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
-        miss("Syncthing", e, "laib inspect file-share")
     try:
         line, asks = accounts()
         parts.append(line)

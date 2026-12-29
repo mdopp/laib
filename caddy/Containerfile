@@ -1,4 +1,4 @@
-# Caddy with DNS-01 providers and the rate limit (caddy-ratelimit, pinned: kontakt.<domain>, the
+# Caddy with DNS-01 providers and the rate limit (caddy-ratelimit, pinned: the domain itself, the
 # one page of Homes without a login, owner 2026-11-07) for "public certificates, no public
 # reachability" (ADR 0007). Pinned Caddy, the common German and generic
 # providers; add one by appending a --with line. Caddy and the desec

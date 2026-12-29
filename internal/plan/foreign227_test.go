@@ -106,10 +106,10 @@ func TestForeignUnitOnAServicesPortOrDataIsAConflict(t *testing.T) {
 	cs := conflictsFor(t, map[string]string{
 		"ldap-proxy.container": "[Container]\nImage=x\nPublishPort=127.0.0.1:3890:3890\n",
 		"sync.kube":            "[Kube]\nYaml=sync.yml\n",
-		"sync.yml":             "spec:\n  containers:\n    - name: s\n      ports:\n        - containerPort: 8384\n          hostPort: 8384\n",
+		"sync.yml":             "spec:\n  containers:\n    - name: s\n      ports:\n        - containerPort: 445\n          hostPort: 445\n",
 		"lldap-backup.kube":    "[Kube]\nYaml=lldap-backup.yml\n",
 		"lldap-backup.yml":     "spec:\n  volumes:\n    - name: db\n      hostPath:\n        path: /mnt/data/stacks/auth/lldap\n        type: Directory\n",
-		"fb.container":         "[Container]\nImage=x\nVolume=/mnt/data/stacks/file-share/syncthing-config:/database:Z\n",
+		"fb.container":         "[Container]\nImage=x\nVolume=/mnt/data/stacks/file-share/samba-private:/database:Z\n",
 	})
 	for _, want := range [][2]string{{"auth", "ldap-proxy.container"}, {"file-share", "sync.kube"}, {"auth", "lldap-backup.kube"}, {"file-share", "fb.container"}} {
 		if !hasConflict(cs, want[0], want[1]) {
@@ -161,7 +161,7 @@ func TestForeignUnitAroundAServicesDataOrOnItsHostNetPortIsAConflict(t *testing.
 		"lldap-db.container":    "[Container]\nImage=x\nVolume=/mnt/data/stacks/auth/lldap/db:/db:Z\n",
 		"stacks-dump.container": "[Container]\nImage=x\nVolume=/mnt/data/stacks/auth:/dump:ro\n",
 		"cfg.container":         "[Container]\nImage=x\nVolume=/mnt/data/stacks/auth/authelia-config/:/c\n",
-		"st.container":          "[Container]\nImage=x\nMount=type=bind,source=/mnt/data/stacks/file-share/syncthing-config,destination=/var/syncthing\n",
+		"st.container":          "[Container]\nImage=x\nMount=type=bind,source=/mnt/data/stacks/file-share/samba-private,destination=/private\n",
 		"ldap-ui.kube":          "[Kube]\nYaml=ldap-ui.yml\n",
 		"ldap-ui.yml":           "spec:\n  hostNetwork: true\n  containers:\n    - name: l\n      ports:\n        - containerPort: 17170\n",
 		"portal.kube":           "[Kube]\nYaml=portal.yml\n",
@@ -187,7 +187,7 @@ func TestForeignUnitAroundAServicesDataOrOnItsHostNetPortIsAConflict(t *testing.
 	}
 	// a Yaml= with an absolute path is read where it is
 	abs := filepath.Join(paths.Home, "elsewhere.yml")
-	os.WriteFile(abs, []byte("spec:\n  containers:\n    - name: s\n      ports:\n        - hostPort: 8384\n"), 0o644)
+	os.WriteFile(abs, []byte("spec:\n  containers:\n    - name: s\n      ports:\n        - hostPort: 445\n"), 0o644)
 	os.WriteFile(filepath.Join(paths.Quadlet, "abs.kube"), []byte("[Kube]\nYaml="+abs+"\n"), 0o644)
 	p, err := Compute(context.Background(), st, nil, paths, "")
 	if err != nil {
