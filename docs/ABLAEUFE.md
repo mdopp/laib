@@ -648,6 +648,12 @@ Und beim nächsten Mal lässt sie die vorhandene stehen,
 Und antwortet Bumper nicht, wird die Änderung rot mit dem Grund, den Home Assistant nennt,
 Und ohne den Eintrag passiert nichts.
 
+### L-227 Das Wetter kommt in Home Assistant, ohne eure genaue Adresse
+Wenn das Wetter mit deinem Ja eingeschaltet ist (`WETTER`) und Home Assistant noch keines kennt,
+Dann richtet die Box dort einmal den norwegischen Wetterdienst Met.no ein, für einen Ort, der auf etwa einen Kilometer gerundet ist,
+Und beim nächsten Mal lässt sie den vorhandenen stehen,
+Und ohne dein Ja fragt niemand nach dem Wetter.
+
 ## Drucken
 
 ### L-46 Jedes Gerät im Heimnetz findet den Drucker ohne App; von außen ist er nicht erreichbar

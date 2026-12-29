@@ -478,6 +478,14 @@ Without Music Assistant the hook says so and stays green. The checklist
 below turns yellow until Music Assistant is onboarded, has its Jellyfin
 source with titles, knows at least one player and has the plugin.
 
+## The weather (owner 2026-12-29)
+
+With `WETTER: "on"` post-deploy adds Home Assistant's Met.no integration
+once, unless a weather entity is there already. Met.no (the Norwegian
+weather service, no account) is asked about once an hour for the house's
+latitude and longitude rounded to two decimals, about a kilometre, and its
+elevation. Homes shows it on the displays. Empty: nothing goes out.
+
 ## The robot vacuum through Bumper (laib#1598)
 
 With `ECOVACS_BUMPER` set (Bumper's host, `127.0.0.1`: the laib-apps
