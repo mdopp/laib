@@ -28,6 +28,9 @@ budget() { # budget <name> <cap> <dir…>
 diet=""
 [ "${1:-}" = --diet ] && diet=1
 lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null | wc -l; }
+# 26,580: only laib writes what an approval runs, the card names it, and a refused end of an access keeps the
+# Signal number (#1766; owner 2026-12-30, „Repariere es bitte“, told that the kernel would grow for it). The kernel
+# at 26,527 on main, 26,579 with it, the cap one above.
 # 26,477: a route's userHeader left with File Browser (owner 2026-12-22, „files.dopp.cloud kann heute weg“): the
 # kernel at 26,478 on main, 26,471 with it, the cap lowered by the same 7.
 # 26,484: ADR 0042, the gate between the box's programs: an address per service, the nftables chains and their
@@ -243,7 +246,7 @@ lines() { find "$@" -name '*.go' ! -name '*_test.go' -exec cat {} + 2>/dev/null 
 # kernel 26,529: a resident's access ends from Homes (owner 2026-12-29, „Entfernen sollte dann auch über Homes laufen“, and
 # „Ablauf und wachsen passt.“ to about 30 lines): the card --weg person:<user>, and what it runs once approved, the account
 # through auth's person.py, the sign-ins through each service's zugang.py; kernel at 26,495 before, 26,528 with it, the cap one above.
-budget kernel 26529 cmd internal
+budget kernel 26580 cmd internal
 # operator 3,406: ADR 0039 (owner 2026-12-06, „Ja darfst du für die ganze Aktion“): a Pflicht's time due by cron,
 # takt or ereignis through the leaf trigger, its script's RULES read through laibskill.py --rules and narrowing the
 # hand's grant, the word „Pflicht“ in its journal line; 3,302 on main, 3,405 with it, the cap one above

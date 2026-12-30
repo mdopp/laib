@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -77,7 +78,7 @@ func fileRepair(ctx context.Context, env *cli.Env, st *state.State, does, reason
 		name := fmt.Sprintf("repairs/%s-%d.md", stamp, i+1)
 		fmt.Fprintf(&patch, "--- /dev/null\n+++ b/%s\n@@ -0,0 +1,3 @@\n+# %s\n+\n+%s\n", name, does, c)
 	}
-	p, err := proposal.CreateFromEdit(ctx, env.Paths.State, cli.InboxDir(env), "laib", reason+" — "+cmdlines[0], proposal.Edit{Patch: patch.String()}, JudgeFor(st, "laib"))
+	p, err := proposal.CreateFromEdit(ctx, env.Paths.State, cli.InboxDir(env), "laib", reason+" — "+cmdlines[0], proposal.Edit{Patch: patch.String(), Own: true}, JudgeFor(st, "laib"))
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +86,8 @@ func fileRepair(ctx context.Context, env *cli.Env, st *state.State, does, reason
 	return p, Anchor(cli.InboxDir(env), p, proposal.Anchor{Undo: undo, Does: does})
 }
 
-// RunRepairs runs the repairs an approved proposal adds, as the approver.
+// RunRepairs runs the repairs an approved proposal adds, as the approver:
+// only the lines its card showed.
 func RunRepairs(ctx context.Context, env *cli.Env, st *state.State, p *proposal.Proposal) int {
 	code := cli.ExitOK
 	for _, f := range p.Files {
@@ -96,7 +98,7 @@ func RunRepairs(ctx context.Context, env *cli.Env, st *state.State, p *proposal.
 		lines := strings.Split(strings.TrimSpace(string(b)), "\n")
 		last := lines[len(lines)-1]
 		argv := strings.Fields(strings.TrimPrefix(last, "laib "))
-		if !strings.HasPrefix(last, "laib ") || !Repairable(st, argv) {
+		if !strings.HasPrefix(last, "laib ") || !slices.Contains(p.Runs, last) || !Repairable(st, argv) {
 			cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "repair", Result: "red", Detail: fmt.Sprintf("#%d: %q ist keine Reparatur, die laib anbietet: nicht ausgeführt", p.ID, last)})
 			code = cli.ExitRefused
 			continue

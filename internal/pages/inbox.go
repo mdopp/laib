@@ -257,7 +257,7 @@ func card(r *http.Request, env *cli.Env, all []*proposal.Proposal, p *proposal.P
 	b := &strings.Builder{}
 	fmt.Fprintf(b, "<section class=\"card %s\" id=%d data-f><h2>%s</h2>%s", c.Risk, p.ID, html.EscapeString(titel), red) // /inbox#N, where a message links (#857)
 	fmt.Fprintf(b, "<p>%s</p><p class=fakten>%s · #%d</p>", html.EscapeString(text), html.EscapeString(fakten), p.ID)
-	heikel := c.Risk == "hoch" || len(p.Snapshot) > 0 || !c.Undoable && !p.Boxless() // what one tap does not bring back
+	heikel := c.Risk == "hoch" || len(p.Snapshot) > 0 || !c.Undoable && (!p.Boxless() || strings.Contains(strings.Join(p.Runs, " "), "person_")) // what one tap does not bring back
 	if heikel {
 		fmt.Fprintf(b, "<p class=risiko>%s</p>", html.EscapeString(c.RiskWhy))
 	}

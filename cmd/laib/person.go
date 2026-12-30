@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/mdopp/laib/internal/policy"
 	"github.com/mdopp/laib/internal/proposal"
 	"github.com/mdopp/laib/internal/secrets"
+	"github.com/mdopp/laib/internal/state"
 )
 
 // personTool is the identity template's tool (templates/auth/person.py,
@@ -109,16 +111,33 @@ func cmdPersonRemoveKern(ctx context.Context, env *cliEnv, args []string) int {
 	if err := runPerson(ctx, env, "", personTool, &weg, append([]string{"remove"}, args...)...); err != nil {
 		return env.Fail(err)
 	}
+	gone, code := st.Box.People[args[0]] != nil, cli.ExitOK
+	if gone { // only now the Bote forgets the number: a refused removal keeps it (#1766)
+		box := filepath.Join(env.Paths.State, "box.yml")
+		b, err := os.ReadFile(box)
+		if err == nil {
+			b, err = state.WithPath(b, "box.yml", "people."+args[0], nil)
+		}
+		if err == nil {
+			err = os.WriteFile(box, b, 0o644)
+		}
+		if err = errors.Join(err, proposal.CommitPath(ctx, env.Paths.State, "box.yml", "the access of "+args[0]+" ended", env.Actor)); err != nil {
+			return env.Fail(err)
+		}
+	}
 	var rot []string
 	for _, name := range st.ServiceNames() {
 		if _, err := os.Stat(st.Services[name].Dir + "/zugang.py"); err == nil && runPerson(ctx, env, name, "zugang.py", &map[string]any{}, args[0], weg.Email, weg.Name) != nil {
 			rot = append(rot, proposal.Title(name))
 		}
 	}
+	if gone {
+		code = cmdApply(ctx, env, []string{"--reason", "Zugang von " + args[0] + " beendet"})
+	}
 	if len(rot) > 0 {
 		return env.Fail(fmt.Errorf("Das Konto ist weg, aber noch angemeldet bei: %s. Den Zugang noch einmal beenden", strings.Join(rot, ", ")))
 	}
-	return cli.ExitOK
+	return code
 }
 
 // personArgs: `laib person invite|pending|signal|remove …` is the verb person_invite,

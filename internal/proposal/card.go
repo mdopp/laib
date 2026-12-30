@@ -377,7 +377,7 @@ func Card(p *Proposal, domain string, box ...string) Decision {
 			d.Changes = append(d.Changes, Line{"+", n})
 		}
 	}
-	var technical []string
+	technical := runLines(p)
 	for _, v := range values {
 		lines, tech := valueLines(p, v)
 		d.Changes, technical = append(d.Changes, lines...), append(technical, tech...)
@@ -552,6 +552,14 @@ func valueLines(p *Proposal, v Change) ([]Line, []string) {
 		return imageLines(p, v), []string{v.Key + ": " + was}
 	}
 	return []Line{{"→", Named(v.Service) + ": " + v.Key + ": " + was}}, nil
+}
+
+// runLines say which commands a yes runs or opens: from the files laib wrote, never the proposer's words.
+func runLines(p *Proposal) (lines []string) {
+	for _, c := range p.Runs {
+		lines = append(lines, "Dein Ja gilt genau für: "+c)
+	}
+	return lines
 }
 
 // consent: approving HA's extensions is the owner's consent to the warning

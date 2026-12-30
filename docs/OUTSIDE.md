@@ -55,8 +55,8 @@ for box.yml `people` (#596), approved by a human like any box.yml change;
 a human's call at the console. A resident's access ends from Homes too
 (owner 2026-12-29): `laib person remove <user>`, or Homes' contacts through
 the homes hand's `person_remove`, files one card (`laib propose --weg
-person:<user>`); approved by a human, it deletes the LLDAP account, takes the
-Signal number out of box.yml `people`, and runs the `zugang.py` of every
+person:<user>`); approved by a human, it deletes the LLDAP account, then takes the
+Signal number out of box.yml `people` (a refused deletion keeps both), and runs the `zugang.py` of every
 service that keeps sign-ins of its own (Immich, Paperless, Jellyfin, Home
 Assistant), which ends that person's and nothing else. Authelia drops the
 browser sessions within five minutes, Homes the phones and Samba the drive

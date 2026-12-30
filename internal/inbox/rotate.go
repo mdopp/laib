@@ -28,7 +28,6 @@ import (
 	"github.com/mdopp/laib/internal/secrets"
 	"github.com/mdopp/laib/internal/state"
 	"github.com/mdopp/laib/internal/sysd"
-	"gopkg.in/yaml.v3"
 )
 
 // Rotatable: the service that declares name as a secret laib makes, and
@@ -60,9 +59,7 @@ func rotating(st *state.State, rotate, weg string, usePatch bool, edit *proposal
 	}
 	var facts []string
 	var err error
-	if u, ok := strings.CutPrefix(weg, "person:"); ok && st.Box.People[u] != nil { // the Bote no longer knows who left
-		edit.At = map[string]*yaml.Node{"box.yml:people." + u: nil}
-	}
+	edit.Own = true
 	if edit.Patch, anchor.Does, anchor.Undo, facts, err = card(st, arg); err == nil && len(words) == 0 {
 		words = []string{anchor.Does}
 	}

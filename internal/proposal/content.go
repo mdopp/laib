@@ -32,6 +32,7 @@ type Edit struct {
 	Grant  []Grant               // verbs or path grants added to a hand's policy.yml line (laib propose --grant, #575)
 	At     map[string]*yaml.Node // "box.yml:people.mama.signal" → its value, nil removes it (state.WithPath, #598)
 	Files  map[string][]byte     // whole files under skills/, written as given: a box skill's folder (ADR 0039 §7)
+	Own    bool                  // laib wrote it, no hand: only then may it bring what an approval runs or opens (ordered)
 }
 
 // UpdateService refreshes services/<name> from a newer template folder.
@@ -135,6 +136,9 @@ func CreateFromEdit(ctx context.Context, repo, inbox, actor, reason string, e Ed
 		return nil, err
 	}
 	p, err := prepare(ctx, repo, wt, e, judge)
+	if err == nil {
+		p.Runs, err = ordered(wt, p.Files, e.Own)
+	}
 	if err != nil {
 		return fail(err)
 	}
@@ -239,6 +243,27 @@ func prepare(ctx context.Context, repo, wt string, e Edit, judge Judge) (*Propos
 	p.News, p.Snapshot = news, verdict.Snapshot
 	p.Warnings = slices.Concat(ownWarnings(repo, proposed.Warnings, append(servicesOf(p), p.Adds...)), updateWarnings, verdict.Ask)
 	return p, nil
+}
+
+// ordered are the commands p's approval runs, or opens the door for, as its
+// files name them. Only laib writes those files: of one a hand wrote, the
+// card could not say what the yes does.
+func ordered(wt string, files []string, own bool) (cmds []string, err error) {
+	for _, f := range files {
+		if dir, _, _ := strings.Cut(strings.Trim(f, `"`), "/"); dir != "repairs" && dir != "einblicke" && dir != "versuche" {
+			continue
+		}
+		if !own {
+			return nil, fmt.Errorf("%s schreibt nur Laib selbst: eine Reparatur schlägt laib repair vor, einen Einblick erbittet laib look", f)
+		}
+		b, err := os.ReadFile(filepath.Join(wt, f))
+		if err != nil {
+			return nil, err
+		}
+		lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+		cmds = append(cmds, lines[len(lines)-1])
+	}
+	return cmds, nil
 }
 
 // applyGrant adds one Grant to policy.yml's text; a verb the hand has already

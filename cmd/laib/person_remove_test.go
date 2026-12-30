@@ -56,7 +56,7 @@ func TestHomesAsksToEndAnAccessAndTheApprovalEndsIt(t *testing.T) {
 		t.Errorf("class %q: an agent could approve it", p.Class)
 	}
 	c := proposal.Card(p, "box.test")
-	if strings.Contains(strings.Join(c.Impact, " "), "repairs/") || !strings.Contains(c.Summary, "Zugang von anna wird beendet") || c.Undoable || strings.Contains(c.Summary+strings.Join(c.Impact, " ")+c.Reversible, "+49") {
+	if !strings.Contains(c.Details, "Dein Ja gilt genau für: laib person_remove_kern anna") || !strings.Contains(c.Summary, "Zugang von anna wird beendet") || c.Undoable || strings.Contains(c.Summary+strings.Join(c.Impact, " ")+c.Reversible, "+49") {
 		t.Errorf("the card: %q, undoable %v, %q", c.Summary, c.Undoable, c.Reversible)
 	}
 	homes := *env
@@ -76,6 +76,27 @@ func TestHomesAsksToEndAnAccessAndTheApprovalEndsIt(t *testing.T) {
 	}
 	if st, err = cli.LoadState(env); err != nil || len(st.Box.People["anna"]) != 0 || len(st.Box.People["ben"]) == 0 {
 		t.Errorf("people after it: %v %v", st.Box.People, err)
+	}
+}
+
+// laib#1766: the tool refuses (the last admin): the account stays, and so does the Signal number.
+// Ablauf L-226
+func TestARefusedEndKeepsTheSignalNumber(t *testing.T) {
+	env, _ := removeBox(t)
+	apply.RunHook = func(context.Context, apply.HookSpec) (string, error) {
+		return `{"error": "anna ist der letzte Admin: erst jemand anderen zum Admin machen."}`, errors.New("exit 3")
+	}
+	ctx := context.Background()
+	st, _ := cli.LoadState(env)
+	mcp.Call(ctx, env, st, "homes", "laib_person_remove", map[string]any{"user": "anna"})
+	if code := inbox.Decide(ctx, env, []string{"1"}, true); code == cli.ExitOK {
+		t.Error("a refused end reported as done")
+	}
+	if p, _ := proposal.Get(cli.InboxDir(env), 1); !strings.Contains(p.Because, "letzte Admin") {
+		t.Errorf("the card says %q", p.Because)
+	}
+	if st, err := cli.LoadState(env); err != nil || len(st.Box.People["anna"]) == 0 {
+		t.Errorf("the number is gone: %v %v", st.Box.People, err)
 	}
 }
 
