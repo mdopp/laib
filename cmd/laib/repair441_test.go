@@ -119,29 +119,51 @@ func TestARepairIsProposedByTheOperatorAndRunsOnlyAfterAHumanApproves(t *testing
 	}
 }
 
-func TestARepairFileWithAnotherCommandIsRefusedAtApproval(t *testing.T) {
+// Only laib writes what an approval runs or opens: of a file a hand wrote,
+// alone or beside an ordinary change, the card could not say what the yes does.
+// Ablauf L-230
+func TestNoHandWritesWhatAnApprovalRuns(t *testing.T) {
+	ctx := context.Background()
+	env, _ := testBox(t)
+	st, _ := cli.LoadState(env)
+	file := func(name, cmd string) string {
+		return "--- /dev/null\n+++ b/" + name + "\n@@ -0,0 +1,3 @@\n+# Aufräumen\n+\n+" + cmd + "\n"
+	}
+	for _, patch := range []string{
+		file("repairs/x.md", "laib person_remove_kern anna"),
+		file("repairs/x.md", "laib restart whoami"),
+		file("repairs/ü.md", "laib restart whoami"),
+		file("einblicke/x-ops-whoami.md", "laib einblick look whoami /"),
+		file("versuche/x-ops-whoami.md", "laib exec whoami"),
+		file("skills/neu/notiz.md", "nichts") + file("repairs/x.md", "laib restart whoami"),
+	} {
+		for _, hand := range []string{"ops", "claude", "human:test"} {
+			if out, code := mcp.Call(ctx, env, st, hand, "laib_propose", map[string]any{"args": `"Protokolle aufräumen"`, "patch": patch}); code == cli.ExitOK {
+				t.Errorf("%s filed it: %s\n%s", hand, out, patch)
+			}
+		}
+	}
+	if ps, _ := proposal.List(cli.InboxDir(env), false); len(ps) != 0 {
+		t.Fatalf("a card came of it: %+v", ps[0])
+	}
+}
+
+// A file the card did not name does not run, and the journal says so.
+// Ablauf L-230
+func TestOnlyWhatTheCardShowedRuns(t *testing.T) {
 	ctx := context.Background()
 	env, _ := testBox(t)
 	calls := failedWhoami(t)
 	st, _ := cli.LoadState(env)
-	patch := "--- /dev/null\n+++ b/repairs/x.md\n@@ -0,0 +1,3 @@\n+# Reparieren: whoami\n+\n+laib remove whoami\n"
-	if out, code := mcp.Call(ctx, env, st, "ops", "laib_propose", map[string]any{"args": `"whoami reparieren"`, "patch": patch}); code != cli.ExitOK {
-		t.Fatalf("propose: exit %d: %s", code, out)
-	}
-	open, _ := proposal.List(cli.InboxDir(env), true)
-	if len(open) != 1 || open[0].Class != "human" {
-		t.Fatalf("a hand-made repair file must wait for a human: %+v", open)
-	}
-	code := inbox.Decide(ctx, &cliEnv{Paths: env.Paths, Actor: "human:test"}, []string{strconv.Itoa(open[0].ID)}, true)
-	if code == cli.ExitOK {
-		t.Fatal("a repair file naming `laib remove` ran")
-	}
-	if _, err := os.Stat(filepath.Join(env.Paths.State, "services", "whoami")); err != nil || restartedWhoami(calls()) {
-		t.Fatal("something ran for a repair laib does not offer")
+	os.MkdirAll(filepath.Join(env.Paths.State, "repairs"), 0o755)
+	os.WriteFile(filepath.Join(env.Paths.State, "repairs", "x.md"), []byte("# Aufräumen\n\nlaib restart whoami\n"), 0o644)
+	p := &proposal.Proposal{ID: 7, Files: []string{"repairs/x.md"}}
+	if code := inbox.RunRepairs(ctx, env, st, p); code == cli.ExitOK || restartedWhoami(calls()) {
+		t.Fatalf("exit %d: it ran unseen", code)
 	}
 	es, _ := journal.Read(env.Paths.Journal, time.Time{})
 	if !slices.ContainsFunc(es, func(e journal.Entry) bool {
-		return e.Verb == "repair" && e.Result == "red" && strings.Contains(e.Detail, "laib remove whoami")
+		return e.Verb == "repair" && e.Result == "red" && strings.Contains(e.Detail, "laib restart whoami")
 	}) {
 		t.Fatalf("the journal must say which command was refused: %+v", es)
 	}

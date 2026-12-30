@@ -9,12 +9,12 @@ import (
 	"github.com/mdopp/laib/internal/state"
 )
 
-// Ending a resident's access (owner 2026-12-29): the card's one sentence, the
-// command behind it, and the person out of box.yml only when they are in it.
-func TestARemovedPersonLeavesTheBoxFile(t *testing.T) {
+// Ending a resident's access (owner 2026-12-29): the card's one sentence and the
+// command behind it, laib's own; box.yml is the command's, once the account is gone (#1766).
+func TestTheCardThatEndsAnAccessOnlyRunsItsCommand(t *testing.T) {
 	st := &state.State{}
 	st.Box.People = map[string][]string{"anna": {"signal:+490000"}}
-	for user, inFile := range map[string]bool{"anna": true, "ben": false} {
+	for _, user := range []string{"anna", "ben"} {
 		var edit proposal.Edit
 		var anchor proposal.Anchor
 		words, facts, err := rotating(st, "", "person:"+user, false, &edit, &anchor, nil)
@@ -22,13 +22,8 @@ func TestARemovedPersonLeavesTheBoxFile(t *testing.T) {
 		if err != nil || !slices.Equal(words, []string{does}) || anchor.Does != does || len(facts) != 2 || !strings.Contains(edit.Patch, "laib person_remove_kern "+user) {
 			t.Errorf("%s: %v %+v %v %v", user, words, anchor, facts, err)
 		}
-		if v, da := edit.At["box.yml:people."+user]; da != inFile || v != nil || len(edit.At) != map[bool]int{true: 1}[inFile] {
-			t.Errorf("%s: box.yml %v", user, edit.At)
+		if edit.At != nil || !edit.Own {
+			t.Errorf("%s: %+v", user, edit)
 		}
-	}
-	st.Box.People = map[string][]string{"MQTT_PASSWORD": {"signal:+490000"}} // a secret's name is no person
-	var edit proposal.Edit
-	if rotating(st, "", "MQTT_PASSWORD", false, &edit, &proposal.Anchor{}, nil); edit.At != nil {
-		t.Errorf("a secret took a person out: %v", edit.At)
 	}
 }

@@ -61,7 +61,7 @@ func ask(ctx context.Context, env *cli.Env, st *state.State, svc *state.Service,
 	does := proposal.HandName(hand, false) + may
 	name := folder + "/" + time.Now().UTC().Format("2006-01-02T15-04-05.000000") + "-" + hand + "-" + svc.Name + ".md"
 	patch := fmt.Sprintf("--- /dev/null\n+++ b/%s\n@@ -0,0 +1,3 @@\n+# %s\n+\n+%s\n", name, does, cmdline)
-	p, err := proposal.CreateFromEdit(ctx, env.Paths.State, cli.InboxDir(env), env.Actor, kind+does+" — "+cmdline, proposal.Edit{Patch: patch}, inbox.JudgeFor(st, env.Actor))
+	p, err := proposal.CreateFromEdit(ctx, env.Paths.State, cli.InboxDir(env), env.Actor, kind+does+" — "+cmdline, proposal.Edit{Patch: patch, Own: true}, inbox.JudgeFor(st, env.Actor))
 	if err != nil {
 		return 0, err
 	}

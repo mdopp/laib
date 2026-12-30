@@ -43,6 +43,7 @@ type Proposal struct {
 	Adds        []string  `json:"adds,omitempty"`        // services the change adds
 	Removes     []string  `json:"removes,omitempty"`     // services the change takes off the box
 	Facts       []string  `json:"facts,omitempty"`       // plain facts for the decision card (#58)
+	Runs        []string  `json:"runs,omitempty"`        // the commands its approval runs or opens, read from its files (ordered)
 	Changes     []Change  `json:"changes,omitempty"`     // what it changes, before → after, for the card's words (#616)
 	Lines       []string  `json:"lines,omitempty"`       // the single lines Reasons tells grouped by file (#661)
 	News        []string  `json:"news,omitempty"`        // a template update: what it brings the household, the template's news the box lacks (#687)

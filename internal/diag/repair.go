@@ -63,7 +63,7 @@ func Repair(ctx context.Context, env *cli.Env, args []string) int {
 	reason := "Reparieren: " + f.Detail + " — " + cmdline
 	name := "repairs/" + time.Now().UTC().Format("2006-01-02T15-04-05.000000") + ".md"
 	patch := fmt.Sprintf("--- /dev/null\n+++ b/%s\n@@ -0,0 +1,3 @@\n+# %s\n+\n+%s\n", name, reason, cmdline)
-	p, err := proposal.CreateFromEdit(ctx, env.Paths.State, cli.InboxDir(env), env.Actor, reason, proposal.Edit{Patch: patch}, inbox.JudgeFor(st, env.Actor))
+	p, err := proposal.CreateFromEdit(ctx, env.Paths.State, cli.InboxDir(env), env.Actor, reason, proposal.Edit{Patch: patch, Own: true}, inbox.JudgeFor(st, env.Actor))
 	if err == nil && proposal.VerbTier[f.Repair[0]] == "destroy" { // #665: only the Inbox approves it
 		p.Tier = "destroy"
 		err = proposal.Save(cli.InboxDir(env), p)

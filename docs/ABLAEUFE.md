@@ -492,7 +492,13 @@ Und einen Admin einladen darf nur ein Mensch.
 Wenn ein Admin in Homes den Zugang einer Person beendet,
 Dann liegt dafür eine Karte in der Inbox, und bis zur Freigabe ändert sich nichts.
 Und nach der Freigabe ist das Konto weg, und die Person ist überall abgemeldet.
+Und lässt sich das Konto nicht löschen, bleibt auch die Signal-Nummer der Person.
 Und antwortet ein Dienst dabei nicht, sagt die Karte, wo noch jemand angemeldet ist.
+
+### L-230 Eine Karte sagt genau, was dein Ja auslöst
+Wenn ein Helfer selbst aufschreibt, was nach einer Freigabe laufen soll,
+Dann nimmt Laib das nicht an, und es entsteht keine Karte.
+Und schlägt Laib selbst eine Reparatur vor, steht unter „Technische Details“ der Befehl, der danach läuft, und nur der läuft.
 
 ### L-80 Das Netzlaufwerk im Browser gibt es nicht mehr
 Wenn die Box das Update des Netzlaufwerks bekommt,
