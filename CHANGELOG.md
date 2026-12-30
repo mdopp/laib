@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.117.1](https://github.com/mdopp/laib/compare/v2.117.0...v2.117.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **inbox:** only laib writes what an approval runs, and the card names it ([#1770](https://github.com/mdopp/laib/issues/1770)) ([30f8866](https://github.com/mdopp/laib/commit/30f8866734515a84d430ad1f93a480eb301977c6))
+
 ## [2.117.0](https://github.com/mdopp/laib/compare/v2.116.0...v2.117.0) (2026-12-29)
 
 
