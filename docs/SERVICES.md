@@ -14,7 +14,7 @@ Pod YAML and `variables.json`, with `podlet`/hand for the units, then
 | nginx (NPM, 80/443/81, 24 hosts) | `caddy`, role proxy | built-in exists; one certificate per name, each name with its own record at Strato (the owner declined deSEC and a wildcard over DNS-01, 2026-12-11) |
 | auth (Authelia 9091 + LLDAP 3890/17170) | `auth`, roles sso + identity | built-in: Authelia and LLDAP in one pod, configuration.yml, OIDC key and LLDAP seeding by the hook |
 | adguard (53, 8083) | `adguard`, role dns | built-in: host network, first config by the hook, rewrites, the PTR upstream (the router, #551), NXDOMAIN for PTR in 172.16.0.0/12 and the query log retention (#901) synced via the API |
-| llama, llama-embed (11434/11436, GPU) | `llama`, role model, + `laib-lease` | ported (#18); on the box the model sits in the GPU's memory <!-- box: laib auslastung ~ "memUsed": [1-9]\d{9} ~ "model": "([^"]+)" --> *(box 2026-11-12: yes, qwen3.6-35b-a3b)* |
+| llama, llama-embed (11434/11436, GPU) | `llama`, role model, + `laib-lease` | ported (#18); on the box the model sits in the GPU's memory <!-- box: laib auslastung ~ "memUsed": [1-9]\d{9} ~ "model": "([^"]+)" --> *(box 2026-12-31: yes, qwen3.6-35b-a3b)* |
 | servicebay (5888) | Laib itself (5900) + Operator | done; retired at the end |
 
 ## Household and apps
