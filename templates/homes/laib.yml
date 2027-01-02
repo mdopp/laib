@@ -198,6 +198,8 @@ data:
     backup: false
   - path: ${DATA_DIR}/archiv-eingang   # the phones' WhatsApp/Signal backups, one folder per person (ADR 0029, haus#207): still encrypted
     backup: false                     # by the messenger, transient until the person's Archiv imports them
+  - path: ${DATA_DIR}/auth/kennungen   # which of Authelia's numbers is which login (auth-anmeldungen writes it), read only; declared here so it exists before auth wrote one
+    backup: false
   - path: ${DATA_DIR}/homes-check  # homes-check's status file (#785), beside ${DATA_DIR}/homes as homes-qmd: made again every 15 minutes
     backup: false
   - path: ${DATA_DIR}/stimme/recordings   # the family saying the wake word (#828): Haus wrote <wake id>/haus/<person>-<zeit>.wav (nothing writes there since ADR 0030);

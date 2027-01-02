@@ -57,7 +57,13 @@ laib_pruefer signs in from the Werkstatt, whose address is the box's own
 the host's own addresses in LAN_NETZE, or loopback) it is one message to
 NOTIFY_PERSON the first time, then never again; from anywhere else every
 such login is a warning to NOTIFY_PERSON, the account has nobody to ask
-„Warst du das?“. Neither has a copy for the account itself."""
+„Warst du das?“. Neither has a copy for the account itself.
+
+Who is who (homes ADR 0014, owner 2027-01-02): Authelia gives each person one
+random number for all its OIDC clients (user_opaque_identifier). Home
+Assistant keeps only that number of who signed in, Homes knows the login;
+KENNUNGEN gets {"<number>": "<login>"}, nothing else of Authelia's, so Homes
+knows the person without asking."""
 import datetime, hashlib, ipaddress, json, os, re, shutil, sqlite3, sys, tempfile, time
 
 E = os.environ
@@ -418,12 +424,36 @@ HINT = ("Bei Häufung: sag es dem Operator, er kann eine längere Sperre vorschl
         "(AUTH_BAN_TIME in services/auth/values.yml).")
 
 
+def kennungen(tmp):
+    """the list for Homes, written only when it changed; another schema or no database leaves the last one"""
+    wo = E.get("KENNUNGEN")
+    db = wo and copy_db(E.get("AUTH_DB", "/authelia/db.sqlite3"), tempfile.mkdtemp(dir=tmp))
+    if not db:
+        return
+    try:
+        neu = json.dumps({str(i): u for i, u in db.execute(
+            "SELECT identifier, username FROM user_opaque_identifier WHERE service = 'openid' AND sector_id = '' ORDER BY username")})
+    except sqlite3.Error as e:
+        print(f"anmeldungen: Authelias Nummern sind nicht lesbar, Homes behält die letzte Liste: {e}", file=sys.stderr)
+        return
+    try:
+        if open(wo).read() == neu:
+            return
+    except OSError:
+        pass
+    with open(wo + ".tmp", "w") as f:
+        f.write(neu)
+    os.chmod(wo + ".tmp", 0o644)
+    os.replace(wo + ".tmp", wo)
+
+
 def main():
     os.makedirs(STATE, exist_ok=True)
     st = load_state()
     with tempfile.TemporaryDirectory() as tmp:
         known, display, pruef = users(tmp)
         new, cursor = read_rows(tmp, st)
+        kennungen(tmp)
     more, cursors = door_rows(st)
     recent = [r for r in st.get("recent", []) if r["t"] >= NOW - KEEP]
     seen = {r["id"] for r in recent}

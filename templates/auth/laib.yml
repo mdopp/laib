@@ -69,6 +69,8 @@ data:
   - path: ${DATA_DIR}/auth/sessions          # Authelia's sessions in Valkey (#369)
     backup: false                          # a restore must not bring back sessions logged out since
   - path: ${DATA_DIR}/auth/anmeldungen       # the failed-login counter's cursor and open incidents (#653), backed up with Authelia's database it reads
+  - path: ${DATA_DIR}/auth/kennungen         # which of Authelia's numbers is which login, for Homes (homes ADR 0014); written again within five minutes
+    backup: false
 health:
   http: http://127.0.0.1:9091/api/health
 status:                             # whether resets and invitations can be mailed (#359); pre-start writes it on every apply

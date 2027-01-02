@@ -270,6 +270,8 @@ offen:
 # The trace of PRs whose facts changed with no effect on the concept: fakt is
 # the name the gate prints, grund why nothing here changes.
 aenderungen:
+  - fakt: "bindung homes homes.container fremder Ordner `${DATA_DIR}/auth/kennungen`"
+    grund: "eine kleine Liste, welche Nummer von Authelia zu welchem Anmeldenamen gehört (Owner 2027-01-02, „warum soll sich jeder in ha authentifizieren?“, homes ADR 0014): Homes erkennt damit, wer in Home Assistant mit dem Familienkonto angemeldet ist. Homes liest nur diesen Ordner, nur lesend; Authelias Datenbank mit den zweiten Faktoren bekommt es nicht zu sehen. Die Nummer öffnet allein nichts, sie gilt nur hinter dem Schlüssel HOMES_HA_BRUECKE_KEY"
   - fakt: "secret home-assistant HOMES_HA_BRUECKE_KEY"
     grund: "der Schlüssel der Tür von Homes für Home Assistants Menü (Port 8653, nur auf der Box selbst, nie im WLAN, nie über Caddy), bei Homes erzeugt, nur Home Assistant leiht ihn, und benutzt wird er erst mit HOMES_MENUE (Owner 2027-01-02: „warum wollen wir nicht auch ha auf unserer Box zum ganzen umwandeln?“, homes ADR 0014). Er zeigt einem Menschen dort die eigenen Alltagsseiten, nachdem er es in Homes einmal bestätigt hat; er schaltet nichts, öffnet nichts für Admins, und Archiv und Laib behalten ihre eigene Anmeldung. Wer Home Assistant verwaltet, kann dort als jeder seiner Benutzer handeln und so sehen, was diese Seiten zeigen (DATA.md Zeile 60)"
   - fakt: "hand haushalt"

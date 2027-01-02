@@ -27,6 +27,9 @@ Environment=HOMES_HA_PUBLIC_URL=${HA_PUBLIC_URL}
 # its pages in Home Assistant's menu (homes ADR 0014): a door of their own, with a key
 Environment=HOMES_HA_BRUECKE_LISTEN=0.0.0.0:8653
 Environment=HOMES_HA_BRUECKE_KEY=${HA_BRUECKE_KEY}
+# who signed in there with the household's account is known by Authelia's number for them, no question (owner 2027-01-02)
+Environment=HOMES_HA_KENNUNGEN=/kennungen/kennungen.json
+Volume=${DATA_DIR}/auth/kennungen:/kennungen:ro
 # the app's Standortverlauf (owner 2026-11-02): where a person makes their own Reitti token. Reitti's
 # address, HOMES_REITTI_URL, is laib's (laib.yml instances:, laib#1037); empty without Reitti, and then
 # /napi/standort answers 503 and the page says so

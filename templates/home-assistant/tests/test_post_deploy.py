@@ -326,7 +326,7 @@ class FakeHA(BaseHTTPRequestHandler):
                 return self.reply(404, {"message": "Invalid handler specified"})
             return self.reply(200, {"type": "form", "flow_id": "ho1", "handler": "homes", "step_id": "user"})
         if self.path == "/api/config/config_entries/flow/ho1":   # Homes' own (homes custom_components/homes/config_flow.py)
-            if set(b) != {"url", "token", "aussehen"}:
+            if set(b) - {"aufraeumen"} != {"url", "token", "aussehen"}:
                 return self.reply(400, {"message": "extra keys not allowed"})
             if b["token"] != HA["homes_da"]:
                 return self.reply(200, {"type": "form", "flow_id": "ho1", "errors": {"base": "cannot_connect"}})
@@ -1054,6 +1054,8 @@ class FrageAgent(Hook):
         self.assertIn("Homes is in the menu\n", log)
         p, _, log = self.run_hook(tokens=handed, extra=dict(weg, HOMES_MENUE="aussehen"))
         self.assertEqual([a for _, a in da()], [True], log)
+        p, _, log = self.run_hook(tokens=handed, extra=dict(weg, HOMES_MENUE="ganz"))
+        self.assertEqual([(e["data"]["aussehen"], e["data"].get("aufraeumen")) for e in HA["entries"] if e["domain"] == "homes"], [(True, True)], log)
         for _ in range(2):
             p, _, log = self.run_hook(tokens=handed, extra=dict(weg, HOMES_MENUE=""))
             self.assertEqual((p.returncode, da()), (0, []), log)

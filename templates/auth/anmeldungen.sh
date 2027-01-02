@@ -48,14 +48,14 @@ exportieren() { # each door's journal after its cursor; the first time the last 
 }
 
 zaehlen() {
-	mkdir -p "$S"
+	mkdir -p "$S" "$D/kennungen"
 	exportieren
 	netze=$(ip -o addr show 2>/dev/null | awk '{print $4}' | paste -sd, -)
 	exec ${PODMAN:-/usr/bin/podman} run --rm -i --name auth-anmeldungen --network none --read-only \
 		--cap-drop all --security-opt no-new-privileges \
 		-e TZ -e AUTH_MAX_RETRIES -e AUTH_FIND_TIME -e AUTH_BAN_TIME -e NOTIFY_PERSON -e SMTP_HOST -e ANMELDUNGEN_SALT -e LAN_NETZE="$netze" \
-		-e STATE_DIR=/state -e AUTH_DB=/authelia/db.sqlite3 -e LLDAP_DB=/lldap/users.db \
-		-v "$D/authelia-data:/authelia:ro,z" -v "$D/lldap:/lldap:ro,z" -v "$S:/state:z" \
+		-e STATE_DIR=/state -e AUTH_DB=/authelia/db.sqlite3 -e LLDAP_DB=/lldap/users.db -e KENNUNGEN=/kennungen/kennungen.json \
+		-v "$D/authelia-data:/authelia:ro,z" -v "$D/lldap:/lldap:ro,z" -v "$S:/state:z" -v "$D/kennungen:/kennungen:z" \
 		"${ANMELDUNGEN_IMAGE:?the image}" python3 - <"${ANMELDUNGEN_SKRIPT:?anmeldungen.py}"
 }
 

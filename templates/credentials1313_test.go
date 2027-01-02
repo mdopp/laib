@@ -71,6 +71,7 @@ var sensitiveData = regexp.MustCompile(`(?i)auth|lldap|login|session|token|secre
 // notCredentials are such paths that hold none, with the reason.
 var notCredentials = map[string]string{
 	"${DATA_DIR}/auth/anmeldungen": "the failed-login counter's cursor and incidents: names and times, no credential",
+	"${DATA_DIR}/auth/kennungen":   "Authelia's number of a person and the login it stands for; neither signs anybody in",
 }
 
 // The guard (#1313): a template that is not private and declares a data
