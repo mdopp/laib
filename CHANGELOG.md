@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.119.0](https://github.com/mdopp/laib/compare/v2.118.0...v2.119.0) (2027-01-02)
+
+
+### Features
+
+* **auth,homes:** Homes knows who signed in to Home Assistant, by Authelia's number for them ([#1782](https://github.com/mdopp/laib/issues/1782)) ([ae21ba8](https://github.com/mdopp/laib/commit/ae21ba86ded10b943091f208bcd97d3c1cd0af3c))
+
 ## [2.118.0](https://github.com/mdopp/laib/compare/v2.117.1...v2.118.0) (2027-01-02)
 
 
