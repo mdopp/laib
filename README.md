@@ -241,21 +241,21 @@ Keeps the box alive, safe and reachable. Ring 0a is the trust kernel, ring 0b La
 
 #### Ring 0a · the trust kernel
 
-The part the house trusts: it must work when everything else is broken. **26,342 / 26,477, at 95 % or more** lines (`cmd/`, `internal/`).
+The part the house trusts: it must work when everything else is broken. **26,579 / 26,580, at 95 % or more** lines (`cmd/`, `internal/`).
 
 | Part | What it does | Code | Lines |
 |---|---|---|---:|
-| State | box.yml, every service's values and the age secrets, a git repo with history | [`state`](internal/state/), [`secrets`](internal/secrets/), [`boxfs`](internal/boxfs/), [`staterepo.go`](cmd/laib/staterepo.go), [`secret.go`](cmd/laib/secret.go) | 3,140 |
-| Render, apply, converge | template and values to Quadlet, Caddy, Authelia, AdGuard and nftables files; snapshot, write, restart, verify; keep the box on its state | [`render`](internal/render/), [`plan`](internal/plan/), [`apply`](internal/apply/), [`sysd`](internal/sysd/), [`plan.go`](cmd/laib/plan.go) | 4,995 |
-| Inbox, proposal, review | proposals, the judge every proposal passes, approval by content; the owner's to-do list | [`inbox`](internal/inbox/), [`proposal`](internal/proposal/), [`review`](internal/review/), [`aufgaben`](internal/aufgaben/) | 6,725 |
-| Policy and hands | which hand may call which verb up to which tier; the hands' verbs on one service; the Operator's skills | [`policy`](internal/policy/), [`token`](internal/token/), [`envelope`](internal/envelope/), [`skill`](internal/skill/), [`token.go`](cmd/laib/token.go) | 1,858 |
+| State | box.yml, every service's values and the age secrets, a git repo with history | [`state`](internal/state/), [`secrets`](internal/secrets/), [`boxfs`](internal/boxfs/), [`staterepo.go`](cmd/laib/staterepo.go), [`secret.go`](cmd/laib/secret.go) | 3,152 |
+| Render, apply, converge | template and values to Quadlet, Caddy, Authelia, AdGuard and nftables files; snapshot, write, restart, verify; keep the box on its state | [`render`](internal/render/), [`plan`](internal/plan/), [`apply`](internal/apply/), [`sysd`](internal/sysd/), [`plan.go`](cmd/laib/plan.go) | 5,004 |
+| Inbox, proposal, review | proposals, the judge every proposal passes, approval by content; the owner's to-do list | [`inbox`](internal/inbox/), [`proposal`](internal/proposal/), [`review`](internal/review/), [`aufgaben`](internal/aufgaben/) | 6,824 |
+| Policy and hands | which hand may call which verb up to which tier; the hands' verbs on one service; the Operator's skills | [`policy`](internal/policy/), [`token`](internal/token/), [`envelope`](internal/envelope/), [`skill`](internal/skill/), [`token.go`](cmd/laib/token.go) | 1,892 |
 | Journal | append-only JSONL, everything that happened | [`journal`](internal/journal/), [`journal.go`](cmd/laib/journal.go) | 382 |
-| Diag and repair | what is red, and the card that fixes it | [`diag`](internal/diag/) | 2,058 |
+| Diag and repair | what is red, and the card that fixes it | [`diag`](internal/diag/) | 2,065 |
 | Backup | the nightly restic backup, restore, the recovery sheet | [`backup`](internal/backup/) | 885 |
 | Self-update | Laib itself, the services' images and templates, with the previous one back on red | [`self.go`](cmd/laib/self.go), [`updates.go`](cmd/laib/updates.go), [`registry`](internal/registry/) | 1,225 |
-| Admin pages | `laib.<domain>`: Status, Inbox, Keys, Journal | [`pages`](internal/pages/) | 2,332 |
-| MCP and verb door | how everyone talks to Laib: MCP, the verb table, the door to the household verbs | [`mcp`](internal/mcp/), [`cli`](internal/cli/), [`door.go`](cmd/laib/door.go) | 1,358 |
-| The verbs | the one binary, CLI and daemon (`laib serve`): the verb table and the verbs no part above holds | [`cmd/laib`](cmd/laib/) | 1,384 |
+| Admin pages | `laib.<domain>`: Status, Inbox, Keys, Journal | [`pages`](internal/pages/) | 2,348 |
+| MCP and verb door | how everyone talks to Laib: MCP, the verb table, the door to the household verbs | [`mcp`](internal/mcp/), [`cli`](internal/cli/), [`door.go`](cmd/laib/door.go) | 1,360 |
+| The verbs | the one binary, CLI and daemon (`laib serve`): the verb table and the verbs no part above holds | [`cmd/laib`](cmd/laib/) | 1,442 |
 
 #### Ring 0b and the programs beside the kernel
 
@@ -265,11 +265,11 @@ In this repo, each with its own cap in `scripts/loc.sh`. They talk to Laib only 
 |---|---|---|---:|
 | [`atomicfile/`](atomicfile/) | blatt | The durable write (temp file, fsync, rename), shared by the kernel, laib-haushalt and laib-lease | 91 / 115 |
 | [`automat/`](automat/) | vorlage | Home Assistant automations as the Bote's MCP tool | **1,599 / 1,610, at 95 % or more** |
-| `c4` | werkzeug | The generator of docs/C4.md, docs/SICHERHEIT.md and README's c4 section, their --check and the judgment gate (c4: docs/C4.md, docs/SICHERHEIT.md und README.md sind aktuell) | 1,707 / 2,100 |
+| `c4` | werkzeug | The generator of docs/C4.md, docs/SICHERHEIT.md and README's c4 section, their --check and the judgment gate (c4: docs/C4.md, docs/SICHERHEIT.md und README.md sind aktuell) | 1,710 / 2,100 |
 | [`directory/`](directory/) | vorlage | The Bote's directory: its tools, levels and help, in the assistant's name (ADR 0030) | 421 / 530 |
 | [`disk/`](disk/) | host | laib-disk: the data RAID, SMART and temperatures for diag, the box's load for laib auslastung | 886 / 1,110 |
-| [`frage/`](frage/) | vorlage | „was ist …“: web search with a summary, OpenAI-compatible and MCP | **588 / 600, at 95 % or more** |
-| [`haushalt/`](haushalt/) | helfer | laib-haushalt behind the kernel's verb door: scan, devices, tell, zuhause, person signal, wish (ADR 0026) | **1,663 / 1,748, at 95 % or more** |
+| [`frage/`](frage/) | vorlage | „was ist …“: web search with a summary, OpenAI-compatible and MCP | **598 / 600, at 95 % or more** |
+| [`haushalt/`](haushalt/) | helfer | laib-haushalt behind the kernel's verb door: scan, devices, tell, zuhause, person signal, wish (ADR 0026) | **1,711 / 1,748, at 95 % or more** |
 | [`lease/`](lease/) | helfer | laib-lease: the model role's policy proxy and the GPU lease (ADR 0011) | 1,312 / 1,430 |
 | [`mcpserver/`](mcpserver/) | blatt | The smallest MCP server, shared by the Bote's tools (frage, automat, directory) | 112 / 220 |
 | [`notify/`](notify/) | helfer | laib-notify: the outside watchdog ping and messages to the owner, the chat first, else mail | **658 / 660, at 95 % or more** |
@@ -288,7 +288,7 @@ In this repo, each with its own cap in `scripts/loc.sh`. They talk to Laib only 
 | Skill | Description | Runs | Modell | Tools | run.py |
 |---|---|---|---|---|---:|
 | [`aktualisierung`](skills/aktualisierung/) | Einmal pro Woche — neuere Patch-Versionen der festgelegten Images als Vorschläge, mit Grund. Dazu schlägt das Skript selbst vor, was eine Statusdatei anbietet (die Erweiterungen von Home Assistant, die Firmware, die es einspielen kann), und meldet den Rest einem Menschen. | weekly, Saturday 10:00 | urteil | `updates`, `propose`, `note`, `inbox`, `diag` | 96 / 230 |
-| [`durchgang`](skills/durchgang/) | Wenn ein Durchgang rot endet — die Ursache lesen und auf die Karten schreiben, Unbeteiligtes einzeln neu vorschlagen, dem Besitzer sagen, was nur er tun kann, alles Technische an die Werkstatt geben. | when a Durchgang of approvals ends red | urteil | `journal`, `inbox`, `logs`, `propose`, `aufgabe`, `note` | 215 / 230 |
+| [`durchgang`](skills/durchgang/) | Wenn ein Durchgang rot endet — die Ursache lesen und auf die Karten schreiben, Unbeteiligtes einzeln neu vorschlagen, dem Besitzer sagen, was nur er tun kann, alles Technische an die Werkstatt geben. | when a Durchgang of approvals ends red | urteil | `journal`, `inbox`, `logs`, `propose`, `aufgabe`, `note` | 217 / 230 |
 | [`durchsicht`](skills/durchsicht/) | Jeden Morgen die Fehlerzeilen der Dienste nach Muster — wiederkehrende echte Fehler als Notiz oder Vorschlag, Rauschen nicht. | daily at 06:30 | urteil | `status`, `logs`, `state`, `planned`, `wish`, `note` | **222 / 230, at 95 % or more** |
 | [`lehre`](skills/lehre/) | Einmal am Tag — aus einem gelösten Vorfall eine Lehre vorschlagen, die der Admin freigibt. | daily at the report hour (`OPERATOR_REPORT_AT`, 07:00 by default) | urteil | `propose`, `note` | 88 / 230 |
 | [`morgenbericht`](skills/morgenbericht/) | Jeden Morgen ein Bericht — was nachts passiert ist und was ansteht, Rot zuerst. | daily at the report hour (`OPERATOR_REPORT_AT`, 07:00 by default) | frei | `status`, `diag`, `journal`, `note`, `inbox` | 218 / 230 |
@@ -319,7 +319,7 @@ Standard programs that hold data or give a capability, no household logic of the
 | [Musik ordnen](templates/beets/) `beets` | Erkennt und sortiert neue Musik | [beets](https://hub.docker.com/r/linuxserver/beets) |
 | [Drucken](templates/druck/) `druck` | Jeder Drucker für jedes Gerät, ohne App | [laib-druck](druck/) |
 | [ESPHome](templates/esphome/) `esphome` | Firmware für Sprachgeräte und Sensoren | [esphome](https://github.com/esphome/esphome) |
-| [Netzlaufwerk](templates/file-share/) `file-share` | Gemeinsame Ordner im Heimnetz | [syncthing](https://hub.docker.com/r/syncthing/syncthing), [samba](https://hub.docker.com/r/servercontainers/samba) |
+| [Netzlaufwerk](templates/file-share/) `file-share` | Gemeinsame Ordner im Heimnetz | [samba](https://hub.docker.com/r/servercontainers/samba) |
 | [Home Assistant](templates/home-assistant/) `home-assistant` | Licht, Geräte, Sprachsteuerung | [home-assistant](https://github.com/home-assistant/home-assistant), [zwave-js-ui](https://github.com/zwave-js/zwave-js-ui), [python-matter-server](https://github.com/home-assistant-libs/python-matter-server) |
 | [Geteilte Fotos](templates/immich-public-proxy/) `immich-public-proxy` | Geteilte Alben für Gäste | [immich-public-proxy](https://github.com/alangrainger/immich-public-proxy) |
 | [Immich](templates/immich/) `immich` | Fotos und Videos | [immich-server](https://github.com/immich-app/immich), [immich-machine-learning](https://github.com/immich-app/immich), [postgres](https://github.com/immich-app/immich), [redis](https://hub.docker.com/_/redis) |
@@ -330,7 +330,7 @@ Standard programs that hold data or give a capability, no household logic of the
 | [Paperless](templates/paperless/) `paperless` | Dokumente, durchsuchbar | [paperless-ngx](https://github.com/paperless-ngx/paperless-ngx), [postgres](https://hub.docker.com/_/postgres), [redis](https://hub.docker.com/_/redis) |
 | [Kalender](templates/radicale/) `radicale` | Termine und Kontakte der Familie | [docker-radicale](https://hub.docker.com/r/tomsquest/docker-radicale) |
 | [Zeitleiste](templates/reitti/) `reitti` | Wo du warst, nur für dich | [reitti](https://hub.docker.com/r/dedicatedcode/reitti), [reitti-tile-cache](https://hub.docker.com/r/dedicatedcode/reitti-tile-cache), [postgis](https://hub.docker.com/r/postgis/postgis), [redis](https://hub.docker.com/_/redis) |
-| [Stimme](templates/stimme/) `stimme` | Hören, Sprechen, Weckwort | [faster-whisper](https://hub.docker.com/r/linuxserver/faster-whisper), [wyoming-piper](https://hub.docker.com/r/rhasspy/wyoming-piper), [wyoming-openwakeword](https://hub.docker.com/r/rhasspy/wyoming-openwakeword) |
+| [Stimme](templates/stimme/) `stimme` | Hören, Sprechen, Weckwort | [faster-whisper](https://hub.docker.com/r/linuxserver/faster-whisper), [supertonic3-tts-german-wyoming](https://github.com/marco-taylor/supertonic3-tts-german-wyoming), [wyoming-openwakeword](https://hub.docker.com/r/rhasspy/wyoming-openwakeword) |
 | [Nutzungszähler](templates/usage-metrics/) `usage-metrics` | Wie oft was genutzt wird, anonym | [usage-metrics](https://github.com/mdopp/usage-metrics) |
 | [Vaultwarden](templates/vaultwarden/) `vaultwarden` | Passwörter der Familie | [vaultwarden](https://hub.docker.com/r/vaultwarden/server) |
 
