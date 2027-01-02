@@ -674,9 +674,10 @@ Und ohne dein Ja fragt niemand nach dem Wetter.
 
 ### L-231 Homes steht im Menü von Home Assistant, mit deinem Ja
 Wenn du die Seiten von Homes in Home Assistant eingeschaltet hast (`HOMES_MENUE`),
-Dann holt die Box die Erweiterung von Homes auf dieser Box und richtet sie in Home Assistant einmal ein, auf Wunsch mit dem Aussehen von Homes,
+Dann holt die Box die Erweiterung von Homes auf dieser Box und richtet sie in Home Assistant einmal ein, auf Wunsch mit dem Aussehen von Homes und ohne die Menüpunkte, die es dann doppelt gibt,
 Und beim nächsten Mal lässt sie sie stehen,
 Und antwortet Homes gerade nicht, startet Home Assistant trotzdem, mit dem, was da ist,
+Und wer dort mit dem Familienkonto angemeldet ist, den erkennt Homes innerhalb von fünf Minuten von allein,
 Und nimmst du das Ja zurück, verschwinden die Seiten wieder,
 Und ohne dein Ja passiert nichts.
 

@@ -500,7 +500,10 @@ elevation. Homes shows it on the displays. Empty: nothing goes out.
 
 With `HOMES_MENUE: "on"` Home Assistant's menu gets Homes' everyday pages,
 and the archive and Laib as links that open their own page with their own
-login; `"aussehen"` gives Home Assistant Homes' look too. pre-start fetches
+login; `"aussehen"` gives Home Assistant Homes' look too, `"ganz"` also takes its own
+Medien, To-do-Listen, Verlauf and Logbuch out of the menu (an admin can show
+them again, and they are back when the entry goes). „Zuhause“ switches lamps,
+blinds and sockets, at home only. pre-start fetches
 the extension from Homes on this box (`127.0.0.1:8653`, a key the two
 share), post-deploy makes its one entry. Each person says once, in Homes,
 which user of Home Assistant they are. Empty again: the entry goes, and with

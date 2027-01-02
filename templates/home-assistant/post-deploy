@@ -1436,11 +1436,11 @@ def wetter():
 
 
 def homes_menue():
-    """Homes' pages in Home Assistant's menu (homes ADR 0014), with the owner's yes: HOMES_MENUE "on", or "aussehen" for
-    Homes' look too. pre-start put the extension there. One entry; another wish or key makes it anew, none takes it out."""
+    """Homes' pages in Home Assistant's menu (homes ADR 0014), with the owner's yes: HOMES_MENUE "on", "aussehen" for
+    Homes' look too, or "ganz": also without Home Assistant's own entries for the same. pre-start put the extension there. One entry; another wish or key makes it anew, none takes it out."""
     wunsch, marke = E.get("HOMES_MENUE", "").strip().lower(), os.path.join(os.path.dirname(os.path.dirname(HA_STORAGE)), ".laib-homes-menue")
-    if wunsch not in ("", "on", "aussehen"):
-        raise RuntimeError(f"HOMES_MENUE is {wunsch!r}, not on, aussehen or empty")
+    if wunsch not in ("", "on", "aussehen", "ganz"):
+        raise RuntimeError(f"HOMES_MENUE is {wunsch!r}, not on, aussehen, ganz or empty")
     soll = hashlib.sha256(json.dumps([wunsch, E.get("HOMES_BRUECKE_URL"), E.get("HOMES_BRUECKE_KEY")]).encode()).hexdigest() if wunsch else ""
     war = open(marke).read().strip() if os.path.exists(marke) else ""
     if not wunsch and not war:
@@ -1460,7 +1460,7 @@ def homes_menue():
     if st != 200 or (flow or {}).get("type") != "form":
         raise RuntimeError(f"Home Assistant does not know Homes' extension: {(flow or {}).get('reason') or st}")
     st, done = call("POST", "/api/config/config_entries/flow/" + flow["flow_id"],
-                    {"url": E["HOMES_BRUECKE_URL"], "token": E.get("HOMES_BRUECKE_KEY", ""), "aussehen": wunsch == "aussehen"}, token=tok)
+                    {"url": E["HOMES_BRUECKE_URL"], "token": E.get("HOMES_BRUECKE_KEY", ""), "aussehen": wunsch != "on", **({"aufraeumen": True} if wunsch == "ganz" else {})}, token=tok)
     if (done or {}).get("type") != "create_entry":
         raise RuntimeError(f"Homes was refused: {(done or {}).get('errors') or (done or {}).get('reason') or st}")
     with open(marke, "w") as f:
