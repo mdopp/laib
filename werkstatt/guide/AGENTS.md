@@ -144,6 +144,11 @@ the search is the tool, not a wall.
   on the card. You judge and write; you never download or propose. The
   sources it may fetch are its `quellen.json`
   (`/opt/werkstatt/routinen/modellausschau/`); a new one is a line there.
+- **A change a stranger proposes** to one of the household's projects: the
+  routine `fremde-aenderungen` has it read every hour against
+  github.com/mdopp/blaupause (`scripts/pruefer.py`, which only reads); what
+  misses a rule goes back, the rest waits for the owner on a card. Never
+  merge one yourself.
 - **Whether all pages still hold together** (looks alike but acts
   differently, there twice, a name that does not fit): the skill `rundgang`,
   and the routine of the same name lays its card on the first of the month

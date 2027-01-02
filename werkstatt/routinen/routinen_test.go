@@ -246,6 +246,9 @@ func TestTheImagesRoutinesParse(t *testing.T) {
 		if r.Name == "rundgang" && (r.Zeit != "0 8 1 * *" || r.Skript == "" || r.Lane != "claude") {
 			t.Errorf("the walk through every page (Ablauf L-223): %+v", r)
 		}
+		if r.Name == "fremde-aenderungen" && (r.Zeit != "20 * * * *" || r.Skript == "") {
+			t.Errorf("a stranger's change is read every hour by its script (Ablauf L-232): %+v", r)
+		}
 		if r.Name == "modelltest-plan" && (r.Zeit != "0 1-5 * * *" || r.Skript == "") {
 			t.Errorf("the plan of the model test runs at night by its script: %+v", r)
 		}
