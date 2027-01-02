@@ -484,15 +484,16 @@ func ApproveChecked(ctx context.Context, repo, inbox string, p *Proposal, by str
 			e, _ := p.Intent.edit(re)
 			fresh, err = CreateFromEdit(ctx, repo, inbox, p.Actor, p.Reason, e, re.Judge)
 		}
-		var ic intentConflict
-		switch {
-		case errors.As(err, &ic):
+		if ic := intentConflict(""); errors.As(err, &ic) {
 			return stale(ic.Error())
-		case err != nil && strings.Contains(err.Error(), "nothing to propose"):
-			return done()
-		case err != nil:
+		}
+		if err != nil {
+			if strings.Contains(err.Error(), "nothing to propose") {
+				return done()
+			}
 			return stale(conflict + "; neu berechnet: " + err.Error())
-		case fresh != nil:
+		}
+		if fresh != nil {
 			fresh.Anchored(p.Anchor)
 			if err := Save(inbox, fresh); err != nil {
 				return err

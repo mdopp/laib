@@ -628,7 +628,7 @@ func Add(ctx context.Context, env *cli.Env, args []string) int {
 			words = append(words, args[i])
 		}
 	}
-	reason := cmp.Or(strings.Join(words, " "), "add "+add.Name)
+	reason := cmp.Or(strings.Join(words, " "), fmt.Sprint("add ", add.Name))
 	// the same add again after its apply was cut short (lock, power cut):
 	// the service is in the state already, so finish the apply (#294)
 	if svc, ok := st.Services[add.Name]; ok && svc.Contract.Template.Name == args[0] {
