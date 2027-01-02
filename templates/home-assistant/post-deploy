@@ -999,6 +999,21 @@ def straighten():
     return done, broken
 
 
+def approved_archives():
+    """what is broken about ERWEITERUNGEN (pre-start installs them): each lies there from exactly the approved archive"""
+    out = []
+    for w in filter(None, (w.strip() for w in E.get("ERWEITERUNGEN", "").split(","))):
+        domain, want = w.partition("=")[0], w.rpartition("#")[2].lower()
+        try:
+            with open(os.path.join(HA_CONFIG, "custom_components", domain, ".laib-archive")) as f:
+                have = f.read().strip()
+        except OSError:
+            have = ""
+        if have != want:
+            out.append(f"Erweiterung {domain}: nicht in der freigegebenen Fassung installiert (pre-start sagt, warum); laib apply home-assistant versucht es wieder")
+    return out
+
+
 def consent():
     """#1209: Home Assistant's marketplace installs only for a user who accepted its warning, each user
     for themselves (components/marketplace/update.py: warning_accepted(user_id)), and this hook installs
@@ -1667,6 +1682,7 @@ try:
     extensions = install_updates()
 except (RuntimeError, OSError, ValueError) as e:   # red once the rest ran
     extensions = [f"HA_INSTALL: {type(e).__name__}: {e}"]
+extensions += approved_archives()
 for line in extensions:
     print("home-assistant: " + line, file=sys.stderr)
 stimme, undone = {}, None

@@ -24,6 +24,16 @@ def homes(version="0.0.2", name="custom_components/homes/manifest.json"):
     return buf.getvalue()
 
 
+def tarball(files):
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        for name, data in files.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data.encode())
+            tf.addfile(info, io.BytesIO(data.encode()))
+    return buf.getvalue()
+
+
 def archive(marker="1.1.0"):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tf:
@@ -49,6 +59,11 @@ class FakeGitHub(BaseHTTPRequestHandler):
             self.send_response(200 if body else 403)
             self.end_headers()
             self.wfile.write(body or b"")
+            return
+        if self.path == "/ofen.tar.gz":
+            self.send_response(200 if SERVED.get("ofen") else 404)
+            self.end_headers()
+            self.wfile.write(SERVED.get("ofen") or b"")
             return
         SERVED["hits"] += 1
         self.send_response(200)
@@ -112,6 +127,43 @@ class PreStart(unittest.TestCase):
         p = self.run_hook()
         self.assertEqual((p.returncode, SERVED["hits"]), (0, hits), "the pinned archive was fetched again")
         self.assertEqual(before, {p: p.read_bytes() for p in self.c.rglob("*") if p.is_file()}, "a second run changed files")
+
+    def test_an_approved_extension_comes_from_exactly_its_archive(self):
+        """owner 2027-01-02: nothing without a yes; another archive than the approved one, or none, leaves what is there and
+        Home Assistant starts; off the list it goes; what the marketplace installed is never touched."""
+        da = self.c / "custom_components/ofen"
+        ofen = lambda v: tarball({"x-1/custom_components/ofen/manifest.json": '{"domain": "ofen", "version": "%s"}' % v,
+                                  "x-1/custom_components/ofen/../../boese": "x", "x-1/README.md": "no"})
+        eins, zwei = ofen("1"), ofen("2")
+        an = lambda b: f"ofen=http://127.0.0.1:{self.srv.server_port}/ofen.tar.gz#{hashlib.sha256(b).hexdigest()}"
+        SERVED["ofen"] = eins
+        self.assertEqual(self.run_hook().returncode, 0)
+        self.assertFalse(da.exists(), "without a yes")
+        p = self.run_hook(ERWEITERUNGEN=an(zwei))
+        self.assertEqual((p.returncode, da.exists()), (0, False), p.stderr)
+        self.assertIn("not the approved one", p.stderr)
+        p = self.run_hook(ERWEITERUNGEN=an(eins))
+        self.assertIn("ofen installed", p.stdout, p.stderr)
+        self.assertFalse(list(self.c.rglob("boese")), "a file outside")
+        self.assertNotIn("ofen", self.run_hook(ERWEITERUNGEN=an(eins)).stdout, "the same again")
+        for weg in (None, b"kein Archiv"):
+            SERVED["ofen"] = weg
+            p = self.run_hook(ERWEITERUNGEN=an(zwei))
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertIn("NOT installed", p.stderr)
+            self.assertIn('"1"', (da / "manifest.json").read_text(), "what was there is gone")
+        SERVED["ofen"] = zwei
+        self.run_hook(ERWEITERUNGEN=an(zwei))
+        self.assertIn('"2"', (da / "manifest.json").read_text())
+        for falsch in ("ofen=http://x/a.tar.gz", "homes=" + an(eins)[5:], "../x=" + an(eins)[5:]):
+            self.assertNotEqual(self.run_hook(ERWEITERUNGEN=falsch).returncode, 0, falsch)
+        self.assertIn("removed", self.run_hook().stdout)
+        self.assertFalse(da.exists(), "off the list and still there")
+        da.mkdir()
+        (da / "manifest.json").write_text('{"domain": "ofen", "version": "marktplatz"}')
+        self.assertIn("from its marketplace", self.run_hook(ERWEITERUNGEN=an(eins)).stderr)
+        self.assertEqual(self.run_hook().returncode, 0)
+        self.assertIn("marktplatz", (da / "manifest.json").read_text(), "the marketplace's was touched")
 
     # Ablauf L-231
     def test_homes_extension_comes_from_homes_on_this_box(self):

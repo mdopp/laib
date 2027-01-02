@@ -105,6 +105,39 @@ if E.get("HOMES_MENUE", "").strip():
     except (OSError, ValueError, tarfile.TarError) as e:
         print(f"homes: no pages for Home Assistant's menu from Homes: {type(e).__name__}", file=sys.stderr)
 
+# 1d. extensions a person approved by their archive (ERWEITERUNGEN): "<domain>=<tag archive .tar.gz>#<SHA-256>", with commas.
+# One that cannot be had leaves what is there and never keeps the house from starting: post-deploy is red for it.
+# One taken off the list goes; what Home Assistant's marketplace installed has no stamp and is never touched
+gewollt = {}
+for w in filter(None, (w.strip() for w in E.get("ERWEITERUNGEN", "").split(","))):
+    m = re.fullmatch(r"([a-z][a-z0-9_]*)=(https?://[^\s#]+)#([0-9a-fA-F]{64})", w)
+    if not m or m[1] in ("auth_oidc", "homes"):
+        red(f"ERWEITERUNGEN: „{w[:60]}“ is not <domain>=<archive>#<SHA-256>, or is Laib's own")
+    gewollt[m[1]] = (m[2], m[3].lower())
+cc = os.path.join(C, "custom_components")
+for name in sorted(os.listdir(cc)):
+    if name not in gewollt and os.path.exists(os.path.join(cc, name, ".laib-erweiterung")):
+        shutil.rmtree(os.path.join(cc, name))
+        print(f"{name}: no longer in ERWEITERUNGEN, removed")
+for name, (adresse, want) in gewollt.items():
+    dort = os.path.join(cc, name)
+    stamp = os.path.join(dort, ".laib-archive")
+    if os.path.exists(stamp) and open(stamp).read().strip() == want:
+        continue
+    if os.path.exists(dort) and not os.path.exists(stamp):
+        print(f"{name}: Home Assistant has this extension from its marketplace, left as it is", file=sys.stderr)
+        continue
+    try:
+        with urllib.request.urlopen(adresse, timeout=60) as r:
+            blob = r.read(32 << 20)
+        if hashlib.sha256(blob).hexdigest() != want:
+            raise ValueError("the archive is not the approved one (SHA-256 differs)")
+        entpacken(name, blob, 1, want)
+        write(f"custom_components/{name}/.laib-erweiterung", adresse + "\n")
+        print(f"{name} installed from {adresse}")
+    except (OSError, ValueError, tarfile.TarError) as e:
+        print(f"{name}: NOT installed: {type(e).__name__}: {e}", file=sys.stderr)
+
 # 1b. the block, as a package Laib owns
 write("packages/laib_auth_oidc.yaml", f"""# rendered by laib pre-start (templates/home-assistant, #253); do not edit by hand
 auth_oidc:

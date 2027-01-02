@@ -496,6 +496,17 @@ weather service, no account) is asked about once an hour for the house's
 latitude and longitude rounded to two decimals, about a kilometre, and its
 elevation. Homes shows it on the displays. Empty: nothing goes out.
 
+## An extension the marketplace does not know (owner 2027-01-02)
+
+`ERWEITERUNGEN: "<domain>=<tag archive .tar.gz>#<SHA-256>"`, several with
+commas: pre-start installs exactly that archive's
+`custom_components/<domain>` before Home Assistant starts. An update is a
+values change, so a person approves each version. Another archive, or none,
+leaves what is there; Home Assistant starts and post-deploy is red. Off the
+list, it is removed (its folder carries `.laib-erweiterung`); one the
+marketplace installed is never touched. The packages its manifest requires
+Home Assistant fetches itself, at the version named there.
+
 ## Homes in Home Assistant's menu (homes ADR 0014, owner 2027-01-02)
 
 With `HOMES_MENUE: "on"` Home Assistant's menu gets Homes' everyday pages,
