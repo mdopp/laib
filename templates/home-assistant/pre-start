@@ -53,6 +53,30 @@ def red(msg):
 
 
 # 1a. the component, from the pinned archive
+def entpacken(name, blob, oben, marke):
+    """blob's custom_components/<name>, oben folders deep, into HA's: whole or not at all"""
+    comp = os.path.join(C, "custom_components", name)
+    new = comp + ".new"
+    shutil.rmtree(new, ignore_errors=True)
+    with tarfile.open(fileobj=io.BytesIO(blob)) as tf:
+        for m in tf.getmembers():
+            parts = m.name.split("/", oben + 2)
+            rel = os.path.normpath(parts[-1]) if len(parts) == oben + 3 and parts[oben:-1] == ["custom_components", name] else ""
+            if m.isfile() and rel and not rel.startswith(("..", "/")):  # files only: no links, nothing outside
+                os.makedirs(os.path.dirname(os.path.join(new, rel)), exist_ok=True)
+                with open(os.path.join(new, rel), "wb") as f:
+                    f.write(tf.extractfile(m).read())
+    if not os.path.exists(os.path.join(new, "manifest.json")):
+        raise ValueError(f"the archive holds no custom_components/{name}/manifest.json")
+    with open(os.path.join(new, ".laib-archive"), "w") as f:
+        f.write(marke + "\n")
+    shutil.rmtree(comp + ".old", ignore_errors=True)
+    if os.path.exists(comp):
+        os.rename(comp, comp + ".old")
+    os.rename(new, comp)
+    shutil.rmtree(comp + ".old", ignore_errors=True)
+
+
 comp = os.path.join(C, "custom_components", "auth_oidc")
 stamp = os.path.join(comp, ".laib-archive")
 want = E["AUTH_OIDC_SHA256"].lower()
@@ -61,26 +85,25 @@ if not (os.path.exists(stamp) and open(stamp).read().strip() == want):
         blob = r.read()
     if hashlib.sha256(blob).hexdigest() != want:
         red(f"auth_oidc: the archive {E['AUTH_OIDC_ARCHIVE']} is not the pinned one (SHA-256 differs): nothing installed")
-    new = comp + ".new"
-    shutil.rmtree(new, ignore_errors=True)
-    with tarfile.open(fileobj=io.BytesIO(blob)) as tf:
-        for m in tf.getmembers():
-            parts = m.name.split("/", 3)
-            rel = os.path.normpath(parts[3]) if len(parts) == 4 and parts[1:3] == ["custom_components", "auth_oidc"] else ""
-            if m.isfile() and rel and not rel.startswith(("..", "/")):  # files only: no links, nothing outside
-                os.makedirs(os.path.dirname(os.path.join(new, rel)), exist_ok=True)
-                with open(os.path.join(new, rel), "wb") as f:
-                    f.write(tf.extractfile(m).read())
-    if not os.path.exists(os.path.join(new, "manifest.json")):
-        red("auth_oidc: the archive holds no custom_components/auth_oidc/manifest.json")
-    with open(os.path.join(new, ".laib-archive"), "w") as f:
-        f.write(want + "\n")
-    shutil.rmtree(comp + ".old", ignore_errors=True)
-    if os.path.exists(comp):
-        os.rename(comp, comp + ".old")
-    os.rename(new, comp)
-    shutil.rmtree(comp + ".old", ignore_errors=True)
+    try:
+        entpacken("auth_oidc", blob, 1, want)
+    except ValueError as e:
+        red(f"auth_oidc: {e}")
     print("auth_oidc installed from", E["AUTH_OIDC_ARCHIVE"])
+
+# 1c. Homes' pages in Home Assistant's menu (HOMES_MENUE, homes ADR 0014): the extension comes from Homes on this box,
+# so the two fit. Without Homes' answer the one that is there stays, and Home Assistant starts
+if E.get("HOMES_MENUE", "").strip():
+    try:
+        frage = urllib.request.Request(E["HOMES_BRUECKE_URL"] + "/integration.tar.gz", headers={"X-Homes-Schluessel": E.get("HOMES_BRUECKE_KEY", "")})
+        with urllib.request.urlopen(frage, timeout=20) as r:
+            blob = r.read(4 << 20)
+        marke, stamp = hashlib.sha256(blob).hexdigest(), os.path.join(C, "custom_components", "homes", ".laib-archive")
+        if not (os.path.exists(stamp) and open(stamp).read().strip() == marke):
+            entpacken("homes", blob, 0, marke)
+            print("homes: the pages for Home Assistant's menu are installed")
+    except (OSError, ValueError, tarfile.TarError) as e:
+        print(f"homes: no pages for Home Assistant's menu from Homes: {type(e).__name__}", file=sys.stderr)
 
 # 1b. the block, as a package Laib owns
 write("packages/laib_auth_oidc.yaml", f"""# rendered by laib pre-start (templates/home-assistant, #253); do not edit by hand

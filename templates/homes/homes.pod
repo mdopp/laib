@@ -6,3 +6,5 @@ PodName=homes
 PublishPort=8650:8650
 # the public listener (HOMES_KONTAKT_LISTEN): the teaser and Kontakt prüfen lassen, both on <domain>; lan: false
 PublishPort=8652:8652
+# the door for Homes' pages in Home Assistant's menu (homes ADR 0014): HA is on the host network, nobody else
+PublishPort=127.0.0.1:8653:8653

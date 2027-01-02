@@ -120,6 +120,7 @@ secrets:
     mint: homes
   - name: HOMES_PROXY_SECRET       # generated; without it no page request counts (haus#1)
   - name: HOMES_HAUSHALT_TOKEN     # generated; the Bote's bearer for the Haushalt MCP (haus#11, #170)
+  - name: HOMES_HA_BRUECKE_KEY     # generated; the key of the door for Homes' pages in Home Assistant's menu (homes ADR 0014), which the extension there shows
   - name: HOMES_MESSEN_TOKEN       # generated; the Werkstatt's bearer for Homes' /intern/messen (werkstatt messen, homes ADR 0006, laib#1359): it files a measurement for a person's phone and reads the result; rendered into the Werkstatt only
   - name: HOMES_RADICALE_PASSWORD  # the Radicale account `homes`, the household's, owner of its calendar: seeded by the auth template (#418); without it no calendar tools
     external: true
@@ -212,4 +213,5 @@ status:                          # the Box page's line (#785): "3 Geräte angeme
 ports:
   - {port: 8650, lan: false}
   - {port: 8652, lan: false}       # the public listener on the domain itself: the teaser and Kontakt prüfen lassen
+  - {port: 8653, lan: false}       # the door for Home Assistant's menu, loopback
 reaches: []   # the gate between the programs (ADR 0042): what the values name, nothing more

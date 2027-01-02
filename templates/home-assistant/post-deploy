@@ -96,7 +96,7 @@ hand-made ~/ha-caldav.sh).
 Tokens and passwords go only into the laib-secret lines: never on argv, never
 in another line of output (#214, #224). Python's standard library only: the
 hooks image has no WebSocket client, so the few frames HA needs are here."""
-import base64, ipaddress, json, os, shutil, socket, struct, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import base64, hashlib, ipaddress, json, os, shutil, socket, struct, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 E = os.environ
 BASE = E.get("HA_URL", "http://127.0.0.1:8123").rstrip("/")
@@ -1435,6 +1435,39 @@ def wetter():
     print("home-assistant: the weather comes from Met.no, for a place rounded to about a kilometre")
 
 
+def homes_menue():
+    """Homes' pages in Home Assistant's menu (homes ADR 0014), with the owner's yes: HOMES_MENUE "on", or "aussehen" for
+    Homes' look too. pre-start put the extension there. One entry; another wish or key makes it anew, none takes it out."""
+    wunsch, marke = E.get("HOMES_MENUE", "").strip().lower(), os.path.join(os.path.dirname(os.path.dirname(HA_STORAGE)), ".laib-homes-menue")
+    if wunsch not in ("", "on", "aussehen"):
+        raise RuntimeError(f"HOMES_MENUE is {wunsch!r}, not on, aussehen or empty")
+    soll = hashlib.sha256(json.dumps([wunsch, E.get("HOMES_BRUECKE_URL"), E.get("HOMES_BRUECKE_KEY")]).encode()).hexdigest() if wunsch else ""
+    war = open(marke).read().strip() if os.path.exists(marke) else ""
+    if not wunsch and not war:
+        return
+    tok = admin_session()
+    da = [e for e in call("GET", "/api/config/config_entries/entry", token=tok)[1] or [] if e.get("domain") == "homes"]
+    if da and war == soll:
+        print("home-assistant: Homes is in the menu")
+        return
+    for e in da:
+        call("DELETE", "/api/config/config_entries/entry/" + e["entry_id"], token=tok)
+    if not wunsch:
+        os.remove(marke)
+        print("home-assistant: Homes is out of the menu")
+        return
+    st, flow = call("POST", "/api/config/config_entries/flow", {"handler": "homes"}, token=tok)
+    if st != 200 or (flow or {}).get("type") != "form":
+        raise RuntimeError(f"Home Assistant does not know Homes' extension: {(flow or {}).get('reason') or st}")
+    st, done = call("POST", "/api/config/config_entries/flow/" + flow["flow_id"],
+                    {"url": E["HOMES_BRUECKE_URL"], "token": E.get("HOMES_BRUECKE_KEY", ""), "aussehen": wunsch == "aussehen"}, token=tok)
+    if (done or {}).get("type") != "create_entry":
+        raise RuntimeError(f"Homes was refused: {(done or {}).get('errors') or (done or {}).get('reason') or st}")
+    with open(marke, "w") as f:
+        f.write(soll + "\n")
+    print("home-assistant: Homes is in the menu now")
+
+
 def zuhause():
     """box.yml zuhause (#561) as Home Assistant's home: latitude, longitude, elevation, time zone and
     country, only where they differ. Without coordinates HA's location stays as it is: Laib never
@@ -1595,6 +1628,10 @@ try:
     wetter()
 except (RuntimeError, OSError, ValueError, KeyError) as e:  # nothing else depends on it; the next apply tries again
     print(f"home-assistant: weather NOT set up: {type(e).__name__}: {e}", file=sys.stderr)
+try:
+    homes_menue()
+except (RuntimeError, OSError, ValueError, KeyError) as e:  # nothing else depends on it; the next apply tries again
+    print(f"home-assistant: Homes NOT in the menu: {type(e).__name__}: {e}", file=sys.stderr)
 try:
     caldav_entry()
 except (RuntimeError, OSError, ValueError, KeyError) as e:  # the tokens stand; the calendars come with the next apply
