@@ -783,6 +783,9 @@ no person's data.
     nothing still in the Eingang (gap 6).
   - `HOMES_HA_TOKEN` — HA user `homes`, an administrator: states,
     history, cameras, service calls, Assist debug runs (internal/ha/).
+    With `SETUP: "on"` an admin, signed in to Homes and at home, also
+    connects with it what Home Assistant found, and names a device and puts
+    it in a room (homes ADR 0016, internal/setup/).
   - `HOMES_JELLYFIN_KEY` (an administrator's: every person's watched
     and heard state, internal/jellyfin/gesehen.go; it writes the two
     private playlists „Homes: …“ of a person who asks for them, hoeren.go;
