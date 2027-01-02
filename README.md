@@ -473,3 +473,9 @@ Founded 2026-10-08; reviewed 2026-10-11 (#31, worked through #60) and
 moved from ServiceBay to Laib on 2026-10-19 (ADR 0010). What runs there is
 `docs/ZIELBILD.md`; `docs/REVIEW.md` is the review brief of 2026-10-11, kept
 as history.
+
+## License
+
+Copyright 2026-2027 Michael Dopp. [Apache License 2.0](LICENSE): use it, change it,
+sell it, also without showing your code. Keep the [NOTICE](NOTICE) with its name
+in what you pass on. A contribution comes under the same license.
