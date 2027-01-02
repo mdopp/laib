@@ -324,9 +324,10 @@ class FakeHA(BaseHTTPRequestHandler):
         if b.get("handler") == "homes":
             if not HA.get("homes_da"):
                 return self.reply(404, {"message": "Invalid handler specified"})
-            return self.reply(200, {"type": "form", "flow_id": "ho1", "handler": "homes", "step_id": "user"})
+            return self.reply(200, {"type": "form", "flow_id": "ho1", "handler": "homes", "step_id": "user",
+                                    "data_schema": [{"name": n} for n in ("url", "token", "aussehen", "aufraeumen") if n != HA.get("homes_alt")]})
         if self.path == "/api/config/config_entries/flow/ho1":   # Homes' own (homes custom_components/homes/config_flow.py)
-            if set(b) - {"aufraeumen"} != {"url", "token", "aussehen"}:
+            if set(b) - {"aufraeumen"} != {"url", "token", "aussehen"} or HA.get("homes_alt") in b:
                 return self.reply(400, {"message": "extra keys not allowed"})
             if b["token"] != HA["homes_da"]:
                 return self.reply(200, {"type": "form", "flow_id": "ho1", "errors": {"base": "cannot_connect"}})
@@ -1054,6 +1055,14 @@ class FrageAgent(Hook):
         self.assertIn("Homes is in the menu\n", log)
         p, _, log = self.run_hook(tokens=handed, extra=dict(weg, HOMES_MENUE="aussehen"))
         self.assertEqual([a for _, a in da()], [True], log)
+        vorher, HA["homes_alt"] = da(), "aufraeumen"   # Home Assistant started before the new Homes: its extension does not know the wish yet
+        p, _, log = self.run_hook(tokens=handed, extra=dict(weg, HOMES_MENUE="ganz"))
+        self.assertEqual((p.returncode, da()), (0, vorher), "the entry that was there is gone: " + log)
+        self.assertIn("the menu stays as it was", log)
+        HA["entries"] = [e for e in HA["entries"] if e["domain"] != "homes"]
+        p, _, log = self.run_hook(tokens=handed, extra=dict(weg, HOMES_MENUE="ganz"))
+        self.assertEqual([a for _, a in da()], [True], "none there: better without the wish than no menu: " + log)
+        del HA["homes_alt"]
         p, _, log = self.run_hook(tokens=handed, extra=dict(weg, HOMES_MENUE="ganz"))
         self.assertEqual([(e["data"]["aussehen"], e["data"].get("aufraeumen")) for e in HA["entries"] if e["domain"] == "homes"], [(True, True)], log)
         for _ in range(2):
