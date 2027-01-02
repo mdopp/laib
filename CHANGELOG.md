@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.120.0](https://github.com/mdopp/laib/compare/v2.119.1...v2.120.0) (2027-01-02)
+
+
+### Features
+
+* **werkstatt:** a stranger's change is read against the rules before the owner sees it ([#1787](https://github.com/mdopp/laib/issues/1787)) ([1459cda](https://github.com/mdopp/laib/commit/1459cda4e1401534cbed89cd886a8aec7cfbd8e0))
+
+
+### Bug Fixes
+
+* **ci:** three checks that failed by chance ([#1788](https://github.com/mdopp/laib/issues/1788)) ([c1fe464](https://github.com/mdopp/laib/commit/c1fe4641eb8c0dbb44ef8856288e72e4273a5e73))
+* **home-assistant:** Homes keeps its menu entry until the new one can stand (homes ADR 0014) ([#1785](https://github.com/mdopp/laib/issues/1785)) ([b326bf9](https://github.com/mdopp/laib/commit/b326bf925c4d25d035712f67e4ee90f0c2f65aaf))
+
 ## [2.119.1](https://github.com/mdopp/laib/compare/v2.119.0...v2.119.1) (2027-01-02)
 
 
