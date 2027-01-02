@@ -615,6 +615,12 @@ Dann liegt eine Karte „Rundgang …“ auf dem Auftragsbrett, an der jede Seit
 Und der Owner bekommt darauf alle Funde mit je einem Vorschlag, ohne Höchstzahl; umgebaut wird nur, wozu er Ja sagt.
 Und hat sich nichts geändert, steht nur eine Notiz im Journal.
 
+### L-232 Eine Änderung von Fremden wird geprüft, bevor du sie siehst
+Wenn jemand von außen eine Änderung an Homes, Laib oder ihren Geschwistern vorschlägt und alle festen Prüfungen grün sind,
+Dann liest sie innerhalb einer Stunde ein Prüfer gegen die Regeln; fehlt etwas, geht sie mit den Auflagen zurück an den, der sie schrieb.
+Und fehlt nichts, liegt genau eine Karte auf dem Auftragsbrett, die in zwei Sätzen sagt, was sie bringt, und auf dich wartet.
+Und angenommen wird sie nur von dir; der Prüfer führt nichts aus und sein Ja genügt nie.
+
 ### L-224 Eine Karte sagt zuerst, was sie bringt, und nie ohne das, was Laib berechnet hat
 Wenn jemand der Box eine Änderung vorschlägt,
 Dann steht sein erster Satz als Überschrift der Karte, der Rest darunter,
