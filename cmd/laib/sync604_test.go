@@ -49,4 +49,18 @@ func TestTemplateSyncProposesOneOpenUpdatePerService(t *testing.T) {
 	if n != 1 {
 		t.Fatalf("%d open template updates for echo, want 1", n)
 	}
+
+	// a card of another hand that brings the same files, under its own words, is that one card too (owner 2027-01-02)
+	open[0].Reason, open[0].Actor = "1 von 2, bitte zuerst: Echo macht sich bereit", "claude"
+	if err := proposal.Save(cli.InboxDir(env), open[0]); err != nil {
+		t.Fatal(err)
+	}
+	st, err := cli.LoadState(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry.Update(context.Background(), env, st, "echo")
+	if open, _ = proposal.List(cli.InboxDir(env), true); len(open) != 1 {
+		t.Fatalf("%d open cards for one update, want 1", len(open))
+	}
 }

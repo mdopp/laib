@@ -1,6 +1,6 @@
 # scripts/ratchet.py mutation: surviving mutants, the number is how many on that line's text
 # written by `scripts/ratchet.py --update`; lowered in the PR that fixes one, raised only with --accept
-# total 411
+# total 407
 2 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: bad = append(bad, c.What+" "+c.Detail)
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: case args[i] == "--container" && i+1 < len(args):
 1 internal/envelope/envelope.go: not-covered ARITHMETIC_BASE: cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "stop", Service: svc.Name, Reason: why, Result: "info", Detail: "gestoppt und pausiert bis " + until.Local().Format("02.01. 15:04")})
@@ -55,7 +55,6 @@
 2 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: g, err := grantEdit(st, args[i+1], args[i+2])
 2 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: if edit.Add == nil || i+1 >= len(args) {
 1 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: k, v, ok := strings.Cut(args[i+1], "=")
-1 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: reason = "add " + add.Name
 1 internal/inbox/inbox.go: not-covered ARITHMETIC_BASE: return cli.Refused(env, env.Actor+" may not propose")
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_BOUNDARY: case args[i] == "--limit" && i+1 < len(args):
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_BOUNDARY: case args[i] == "--name" && i+1 < len(args):
@@ -92,7 +91,6 @@
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if limit, err = strconv.Atoi(args[i]); err != nil {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if p.Class == "human" {
 2 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if policy.Index(st.Policy.Hands[h].Ceiling) > mine || h == "human" {
-1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if reason == "" {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if st, err := cli.LoadState(env); err == nil {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if st, err = cli.LoadState(env); err != nil {
 1 internal/inbox/inbox.go: not-covered CONDITIONALS_NEGATION: if svc, ok := st.Services[add.Name]; ok && svc.Contract.Template.Name == args[0] {
@@ -353,12 +351,10 @@
 1 internal/proposal/proposal.go: not-covered ARITHMETIC_BASE: const Window = 2 * time.Hour
 1 internal/proposal/proposal.go: not-covered ARITHMETIC_BASE: p.Reasons = append(p.Reasons, "stützt sich auf eine Quelle aus dem Netz: "+strings.Join(a.Sources, ", "))
 2 internal/proposal/proposal.go: not-covered ARITHMETIC_BASE: return exec.CommandContext(ctx, "git", "-C", repo, "show", h+"^:"+path).Output()
-4 internal/proposal/proposal.go: not-covered ARITHMETIC_BASE: return stale(conflict + "; neu berechnet: " + err.Error())
+2 internal/proposal/proposal.go: not-covered ARITHMETIC_BASE: return stale(conflict + "; neu berechnet: " + err.Error())
 1 internal/proposal/proposal.go: not-covered CONDITIONALS_BOUNDARY: case now.Sub(p.Decided) > Window:
 2 internal/proposal/proposal.go: not-covered CONDITIONALS_NEGATION: all = slices.DeleteFunc(all, func(p *Proposal) bool { return p.Status != "approved" || p.Outcome != "waiting" })
-1 internal/proposal/proposal.go: not-covered CONDITIONALS_NEGATION: case err != nil:
 1 internal/proposal/proposal.go: not-covered CONDITIONALS_NEGATION: case now.Sub(p.Decided) > Window:
-1 internal/proposal/proposal.go: not-covered CONDITIONALS_NEGATION: case np != nil:
 1 internal/proposal/proposal.go: not-covered CONDITIONALS_NEGATION: case p.Finding == "":
 3 internal/proposal/proposal.go: not-covered CONDITIONALS_NEGATION: if err != nil {
 1 internal/proposal/proposal.go: not-covered CONDITIONALS_NEGATION: if h, s, _ := strings.Cut(l, " "); s == subject { // the raw bytes: Run trims them

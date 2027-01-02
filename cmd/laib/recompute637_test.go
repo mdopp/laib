@@ -80,8 +80,10 @@ func TestTwoGrantsOnOneHandBothApplyInEitherOrder(t *testing.T) {
 		inbox.Propose(ctx, &cliEnv{Paths: env.Paths, Actor: who}, []string{"--grant", "homes", "updates", "Homes sieht Updates"})
 	}
 	inbox.Decide(ctx, env, []string{"4"}, true)
-	if code := inbox.Decide(ctx, &cliEnv{Paths: env.Paths, Actor: "human:test", ErrOut: new(strings.Builder)}, []string{"5"}, true); code == cli.ExitOK {
-		t.Fatal("an approve that changes nothing reported success")
+	// done by someone else is no failure (owner 2027-01-02, after two red cards that only said so), but it says it
+	said := new(strings.Builder)
+	if code := inbox.Decide(ctx, &cliEnv{Paths: env.Paths, Actor: "human:test", Out: said, ErrOut: new(strings.Builder)}, []string{"5"}, true); code != cli.ExitOK || !strings.Contains(said.String(), "schon erledigt") {
+		t.Fatalf("an approve that changes nothing: exit %d, said %q", code, said)
 	}
 	if p, _ := proposal.Get(cli.InboxDir(env), 5); p.Status != "stale" || !strings.Contains(p.StaleReason, "das steht schon so") {
 		t.Fatalf("%s: %q", p.Status, p.StaleReason)

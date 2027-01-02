@@ -7,6 +7,7 @@
 package inbox
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -503,10 +504,7 @@ func decide(ctx context.Context, env *cli.Env, st *state.State, p *proposal.Prop
 		return cli.Refused(env, fmt.Sprintf("#%d: %s", p.ID, proposal.ErrProbe))
 	}
 	if approve && !policy.IsHuman(proposal.Hand(env.Actor)) && policy.NeedsHuman(st.Policy, p.Tier, p.Class) {
-		why := strings.Join(p.Reasons, "; ")
-		if why == "" {
-			why = "Stufe " + p.Tier + " verlangt einen Menschen (policy.yml approvals)"
-		}
+		why := cmp.Or(strings.Join(p.Reasons, "; "), "Stufe "+p.Tier+" verlangt einen Menschen (policy.yml approvals)")
 		fmt.Fprintf(env.Errw(), "laib: %s may not approve #%d — nur ein Mensch: %s\n", env.Actor, p.ID, why)
 		cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "approve", Reason: p.Reason, Result: "info", Detail: fmt.Sprintf("#%d abgelehnt für %s: nur ein Mensch — %s", p.ID, env.Actor, why)})
 		return cli.ExitRefused
@@ -537,9 +535,13 @@ func decide(ctx context.Context, env *cli.Env, st *state.State, p *proposal.Prop
 		}
 	}
 	if err := proposal.ApproveChecked(ctx, env.Paths.State, cli.InboxDir(env), p, env.Actor, stateLoads, recomputeFor(env, st, p)); err != nil {
+		if errors.Is(err, proposal.ErrDone) { // no failure: the next of its card goes on
+			cli.Record(env, st, journal.Entry{Actor: env.Actor, Verb: "approve", Reason: p.Reason, Result: "info", Detail: fmt.Sprintf("#%d: %s", p.ID, err)})
+			fmt.Fprintf(env.W(), "#%d: %s\n", p.ID, err)
+			return cli.ExitOK
+		}
 		if errors.Is(err, proposal.ErrOwnProposal) {
-			fmt.Fprintln(env.Errw(), "laib:", err)
-			return cli.ExitRefused
+			return cli.Refused(env, err.Error())
 		}
 		return env.Fail(err)
 	}
@@ -626,10 +628,7 @@ func Add(ctx context.Context, env *cli.Env, args []string) int {
 			words = append(words, args[i])
 		}
 	}
-	reason := strings.Join(words, " ")
-	if reason == "" {
-		reason = "add " + add.Name
-	}
+	reason := cmp.Or(strings.Join(words, " "), fmt.Sprint("add ", add.Name))
 	// the same add again after its apply was cut short (lock, power cut):
 	// the service is in the state already, so finish the apply (#294)
 	if svc, ok := st.Services[add.Name]; ok && svc.Contract.Template.Name == args[0] {

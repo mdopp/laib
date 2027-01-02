@@ -200,6 +200,9 @@ func LockRepo(repo string) func() {
 // ErrOwnProposal: a hand never approves its own proposal (ADR 0006).
 var ErrOwnProposal = errors.New("a hand cannot approve its own proposal")
 
+// ErrDone: main holds the change already, someone else brought it: no failure.
+var ErrDone = errors.New("schon erledigt, das steht schon so")
+
 // ErrProbe: a trial's proposal is never approved (ADR 0039 §6).
 var ErrProbe = errors.New("eine Probe aus einem Ausprobieren ändert nichts und kann nicht freigegeben werden; nur Ablehnen geht")
 
@@ -464,6 +467,10 @@ func ApproveChecked(ctx context.Context, repo, inbox string, p *Proposal, by str
 		Save(inbox, p)
 		return fmt.Errorf("Vorschlag #%d ist veraltet — neu vorschlagen: %s", p.ID, reason)
 	}
+	done := func() error {
+		stale("ändert auf dem aktuellen Stand nichts mehr: das steht schon so")
+		return ErrDone
+	}
 	if out, err := git(ctx, wt, "merge", "-q", "--no-ff", "-m", fmt.Sprintf("approve #%d by %s: %s", p.ID, by, p.Reason), p.Branch); err != nil {
 		git(ctx, wt, "merge", "--abort")
 		files, _ := git(ctx, wt, "diff", "--name-only", "--diff-filter=U")
@@ -472,20 +479,21 @@ func ApproveChecked(ctx context.Context, repo, inbox string, p *Proposal, by str
 		if p.Intent == nil || re == nil {
 			return stale(conflict)
 		}
-		np, err := recompute(ctx, repo, wt, p, by, re)
-		var ic intentConflict
-		switch {
-		case errors.As(err, &ic):
-			return stale(ic.Error())
-		case err != nil:
-			return stale(conflict + "; neu berechnet: " + err.Error())
-		case np != nil:
-			// approval binds to content: what the owner saw is not what the intent makes now
+		fresh, err := recompute(ctx, repo, wt, p, by, re)
+		if fresh != nil { // approval binds to content: what the owner saw is not what the intent makes now
 			e, _ := p.Intent.edit(re)
-			fresh, err := CreateFromEdit(ctx, repo, inbox, p.Actor, p.Reason, e, re.Judge)
-			if err != nil {
-				return stale(conflict + "; neu berechnet: " + err.Error())
+			fresh, err = CreateFromEdit(ctx, repo, inbox, p.Actor, p.Reason, e, re.Judge)
+		}
+		if ic := intentConflict(""); errors.As(err, &ic) {
+			return stale(ic.Error())
+		}
+		if err != nil {
+			if strings.Contains(err.Error(), "nothing to propose") {
+				return done()
 			}
+			return stale(conflict + "; neu berechnet: " + err.Error())
+		}
+		if fresh != nil {
 			fresh.Anchored(p.Anchor)
 			if err := Save(inbox, fresh); err != nil {
 				return err
@@ -499,7 +507,7 @@ func ApproveChecked(ctx context.Context, repo, inbox string, p *Proposal, by str
 	// merged, and main is as it was: someone else did this already (#637) — no approval of nothing
 	if _, err := git(ctx, wt, "diff", "--quiet", "HEAD^1", "HEAD"); err == nil {
 		git(ctx, wt, "reset", "-q", "--hard", "main")
-		return stale("ändert auf dem aktuellen Stand nichts mehr: das steht schon so")
+		return done()
 	}
 	if check != nil {
 		if err := check(wt); err != nil {

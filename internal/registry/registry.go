@@ -5,6 +5,7 @@
 package registry
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -35,10 +36,7 @@ func Sync(ctx context.Context, env *cli.Env, st *state.State) ([]string, error) 
 		if r.Name == "" || r.URL == "" {
 			return lines, errors.New("box.yml registries: name and url are required")
 		}
-		ref := r.Ref
-		if ref == "" {
-			ref = "main"
-		}
+		ref := cmp.Or(r.Ref, "main")
 		dir := filepath.Join(registriesDir(env), r.Name)
 		var out string
 		var err error
@@ -99,16 +97,14 @@ func Update(ctx context.Context, env *cli.Env, st *state.State, svcName string) 
 	if !ok {
 		return env.Fail(fmt.Errorf("unknown service %q", svcName))
 	}
-	tplName := svc.Contract.Template.Name
-	if tplName == "" {
-		tplName = svcName
-	}
+	tplName := cmp.Or(svc.Contract.Template.Name, svcName)
 	tpl, err := inbox.TemplateFS(env, tplName)
 	if err != nil {
 		return env.Fail(err)
 	}
-	// one open update per service: the sync runs after every update (#604), the owner decides it once
-	if open, _ := proposal.List(cli.InboxDir(env), true); slices.ContainsFunc(open, func(o *proposal.Proposal) bool { return o.Reason == "template update "+svcName }) {
+	// one open update per service, whoever filed it: the sync runs after every update (#604), the owner decides it once
+	tplDir := "services/" + svcName + "/.template/"
+	if open, _ := proposal.List(cli.InboxDir(env), true); slices.ContainsFunc(open, func(o *proposal.Proposal) bool { return strings.Contains(strings.Join(o.Files, " "), tplDir) }) {
 		return cli.ExitUsage
 	}
 	p, err := proposal.CreateFromEdit(ctx, env.Paths.State, cli.InboxDir(env), env.Actor, "template update "+svcName,
