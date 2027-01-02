@@ -86,10 +86,12 @@ def session(screen):
     return next((s for s in cmd("dashboard/sessions") or [] if s.get("dashboard_id") == screen), None)
 
 
-def view(queue):
-    """the party view while it would show this room, else this player's own page"""
+def view(queue, now="now_playing"):
+    """the party view while it would show this room, else this player's own page; nobody plays, the music stopped since
+    we asked the queues: what is there stays"""
     try:
-        return "party" if cmd("party/player") == queue else "now_playing"
+        plays = cmd("party/player")
+        return now if plays is None else "party" if plays == queue else "now_playing"
     except urllib.error.HTTPError:
         return "now_playing"   # someone removed the party plugin
 
@@ -152,7 +154,7 @@ class Watch:
         if time.monotonic() < run["ask"]:
             return
         run["ask"] = time.monotonic() + CODE_S
-        v = view(queue)
+        v = view(queue, run["view"])
         # no code: the party just ended, and mode() takes the picture away next
         if v != run["view"] or v == "party" and code() not in (None, run["code"]):
             self.show(queue, run, run["screen"], v)
