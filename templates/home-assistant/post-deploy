@@ -1437,7 +1437,8 @@ def wetter():
 
 def homes_menue():
     """Homes' pages in Home Assistant's menu (homes ADR 0014), with the owner's yes: HOMES_MENUE "on", "aussehen" for
-    Homes' look too, or "ganz": also without Home Assistant's own entries for the same. pre-start put the extension there. One entry; another wish or key makes it anew, none takes it out."""
+    Homes' look too, or "ganz": also without Home Assistant's own entries for the same. pre-start put the extension there. One entry; another wish or key makes it anew, none takes it out.
+    An extension older than the wish (Home Assistant started before the new Homes, 2027-01-02) never costs the entry that is there."""
     wunsch, marke = E.get("HOMES_MENUE", "").strip().lower(), os.path.join(os.path.dirname(os.path.dirname(HA_STORAGE)), ".laib-homes-menue")
     if wunsch not in ("", "on", "aussehen", "ganz"):
         raise RuntimeError(f"HOMES_MENUE is {wunsch!r}, not on, aussehen, ganz or empty")
@@ -1450,19 +1451,34 @@ def homes_menue():
     if da and war == soll:
         print("home-assistant: Homes is in the menu")
         return
-    for e in da:
-        call("DELETE", "/api/config/config_entries/entry/" + e["entry_id"], token=tok)
+    def weg():
+        for e in da:
+            call("DELETE", "/api/config/config_entries/entry/" + e["entry_id"], token=tok)
     if not wunsch:
+        weg()
         os.remove(marke)
         print("home-assistant: Homes is out of the menu")
         return
     st, flow = call("POST", "/api/config/config_entries/flow", {"handler": "homes"}, token=tok)
     if st != 200 or (flow or {}).get("type") != "form":
         raise RuntimeError(f"Home Assistant does not know Homes' extension: {(flow or {}).get('reason') or st}")
-    st, done = call("POST", "/api/config/config_entries/flow/" + flow["flow_id"],
-                    {"url": E["HOMES_BRUECKE_URL"], "token": E.get("HOMES_BRUECKE_KEY", ""), "aussehen": wunsch != "on", **({"aufraeumen": True} if wunsch == "ganz" else {})}, token=tok)
+    antwort = {"url": E["HOMES_BRUECKE_URL"], "token": E.get("HOMES_BRUECKE_KEY", ""), "aussehen": wunsch != "on", **({"aufraeumen": True} if wunsch == "ganz" else {})}
+    fremd = set(antwort) - {f.get("name") for f in flow.get("data_schema") or []}
+    if fremd and da:
+        raise RuntimeError("the extension in Home Assistant is older than this wish; the menu stays as it was until Home Assistant's next change")
+    weg()
+    for k in fremd:
+        del antwort[k]
+    for versuch in range(13):   # Homes may be starting anew in the same apply
+        st, done = call("POST", "/api/config/config_entries/flow/" + flow["flow_id"], antwort, token=tok)
+        if ((done or {}).get("errors") or {}).get("base") != "cannot_connect" or versuch == 12:
+            break
+        time.sleep(RETRY)
     if (done or {}).get("type") != "create_entry":
         raise RuntimeError(f"Homes was refused: {(done or {}).get('errors') or (done or {}).get('reason') or st}")
+    if fremd:
+        print("home-assistant: Homes is in the menu, not yet with", ", ".join(sorted(fremd)) + ": its extension is older")
+        return
     with open(marke, "w") as f:
         f.write(soll + "\n")
     print("home-assistant: Homes is in the menu now")
