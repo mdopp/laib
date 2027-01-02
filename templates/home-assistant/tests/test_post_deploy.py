@@ -1054,6 +1054,8 @@ class FrageAgent(Hook):
         self.assertIn("Homes is in the menu\n", log)
         p, _, log = self.run_hook(tokens=handed, extra=dict(weg, HOMES_MENUE="aussehen"))
         self.assertEqual([a for _, a in da()], [True], log)
+        p, _, log = self.run_hook(tokens=handed, extra=dict(weg, HOMES_MENUE="ganz"))
+        self.assertEqual([(e["data"]["aussehen"], e["data"].get("aufraeumen")) for e in HA["entries"] if e["domain"] == "homes"], [(True, True)], log)
         for _ in range(2):
             p, _, log = self.run_hook(tokens=handed, extra=dict(weg, HOMES_MENUE=""))
             self.assertEqual((p.returncode, da()), (0, []), log)
