@@ -18,7 +18,7 @@ def player(pid, **kw):
 def fresh():
     MA.clear()
     MA.update(players={ROOM: player(ROOM), "box-1": player("box-1")}, playing=[], paused=[], active=set(), sessions={}, calls=[],
-              screens=[TV], mute=set(), values={ROOM: {APP: True}, "box-1": {"use_mass_app": True}}, party=True, code="AAAA", down=False, refuse=False, looks=0)
+              screens=[TV], mute=set(), values={ROOM: {APP: True}, "box-1": {"use_mass_app": True}}, party=True, code="AAAA", down=False, refuse=False, looks=0, nobody=0)
 
 
 class FakeMA(BaseHTTPRequestHandler):
@@ -46,6 +46,9 @@ class FakeMA(BaseHTTPRequestHandler):
         if command == "dashboard/sessions":
             return [{"dashboard_id": d, "dashboard": v} for d, v in MA["sessions"].items()]
         if command == "party/player":   # its own choice: the first queue that plays
+            if MA["nobody"]:   # the music paused between our two questions
+                MA["nobody"] -= 1
+                return None
             return next((p for p in MA["players"] if p in MA["playing"]), None)
         if command == "party/url":
             return f"https://music.example/?join={MA['code']}" if MA["party"] else None
@@ -142,6 +145,17 @@ class TV_(unittest.TestCase):
         self.play(ROOM)
         self.play()
         self.play(ROOM)
+        self.calls(PARTY)
+
+    def test_a_pause_between_two_questions_changes_no_picture(self):
+        self.run_tv(end="30")
+        self.play(ROOM)
+        self.calls(PARTY)
+        MA["nobody"] = 3
+        end = time.time() + 10
+        while MA["nobody"] and time.time() < end:
+            time.sleep(0.02)
+        self.assertEqual(MA["nobody"], 0, "it never asked")
         self.calls(PARTY)
 
     def test_a_screen_that_shows_a_dashboard_is_left_alone_also_at_the_end(self):
