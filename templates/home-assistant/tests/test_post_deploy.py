@@ -275,6 +275,17 @@ class FakeHA(BaseHTTPRequestHandler):
             return self.reply(200, {})
         self.reply(404)
 
+    def do_DELETE(self):
+        """config_entries.py ConfigManagerEntryResourceView: an administrator removes an entry"""
+        uid = self.user()
+        if uid is None or not is_admin(uid):
+            return self.reply(401 if uid is None else 403)
+        eid = self.path.rsplit("/", 1)[1]
+        if not any(e["entry_id"] == eid for e in HA["entries"]):
+            return self.reply(404)
+        HA["entries"] = [e for e in HA["entries"] if e["entry_id"] != eid]
+        self.reply(200, {"require_restart": False})
+
     def ecovacs_flow(self, b):
         """HA's ecovacs config flow (config_flow.py, 2026-12): user asks the mode, auth the account, country and,
         self-hosted, both URLs; a body with another key is voluptuous' 400; cannot_connect while Bumper is away"""
@@ -310,6 +321,18 @@ class FakeHA(BaseHTTPRequestHandler):
             e = {"entry_id": f"e-caldav-{len(HA['entries'])}", "domain": "caldav", "title": b["username"], "data": b}
             HA["entries"].append(e)
             return self.reply(200, {"type": "create_entry", "flow_id": "cf1", "result": {k: e[k] for k in ("entry_id", "domain", "title")}})
+        if b.get("handler") == "homes":
+            if not HA.get("homes_da"):
+                return self.reply(404, {"message": "Invalid handler specified"})
+            return self.reply(200, {"type": "form", "flow_id": "ho1", "handler": "homes", "step_id": "user"})
+        if self.path == "/api/config/config_entries/flow/ho1":   # Homes' own (homes custom_components/homes/config_flow.py)
+            if set(b) != {"url", "token", "aussehen"}:
+                return self.reply(400, {"message": "extra keys not allowed"})
+            if b["token"] != HA["homes_da"]:
+                return self.reply(200, {"type": "form", "flow_id": "ho1", "errors": {"base": "cannot_connect"}})
+            e = {"entry_id": f"e-homes-{len(HA['entries'])}", "domain": "homes", "title": "Homes", "data": b}
+            HA["entries"].append(e)
+            return self.reply(200, {"type": "create_entry", "flow_id": "ho1", "result": {k: e[k] for k in ("entry_id", "domain", "title")}})
         if b.get("handler") == "met":
             return self.reply(200, {"type": "form", "flow_id": "met1", "handler": "met", "step_id": "user"})
         if self.path == "/api/config/config_entries/flow/met1":   # HA's met flow (2026.12): location and elevation, nothing else
@@ -1006,6 +1029,34 @@ class FrageAgent(Hook):
             self.assertEqual(p.returncode, 0, log)
             self.assertEqual(met(), [{"location": {"latitude": 50.12, "longitude": 8.65}, "elevation": 95}], log)
         self.assertNotIn("50.12", log, "the place is in the log")
+
+    def test_homes_comes_into_the_menu_with_the_owners_yes_and_goes_again(self):   # homes ADR 0014, Ablauf L-231
+        fresh()
+        da = lambda: [(e["entry_id"], e["data"]["aussehen"]) for e in HA["entries"] if e["domain"] == "homes"]
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        os.makedirs(os.path.join(tmp.name, "home-assistant", "homeassistant"))
+        weg = {"HOMES_BRUECKE_URL": "http://127.0.0.1:8653", "HOMES_BRUECKE_KEY": "bruecke-Q7", "LAIB_DATA_DIR": tmp.name}
+        p, handed, log = self.run_hook(extra=weg)
+        self.assertEqual((p.returncode, da()), (0, []), "without the owner's yes it is there")
+        p, _, log = self.run_hook(tokens=handed, extra=dict(weg, HOMES_MENUE="on"))
+        self.assertEqual((p.returncode, da()), (0, []), log)
+        self.assertIn("does not know Homes' extension", log)
+        HA["homes_da"] = "ein-anderer"
+        p, _, log = self.run_hook(tokens=handed, extra=dict(weg, HOMES_MENUE="on"))
+        self.assertEqual((p.returncode, da()), (0, []), log)
+        self.assertIn("cannot_connect", log)
+        HA["homes_da"] = "bruecke-Q7"
+        for _ in range(2):   # the second run finds it there
+            p, _, log = self.run_hook(tokens=handed, extra=dict(weg, HOMES_MENUE="on"))
+            self.assertEqual((p.returncode, [a for _, a in da()]), (0, [False]), log)
+            self.assertNotIn("bruecke-Q7", log)
+        self.assertIn("Homes is in the menu\n", log)
+        p, _, log = self.run_hook(tokens=handed, extra=dict(weg, HOMES_MENUE="aussehen"))
+        self.assertEqual([a for _, a in da()], [True], log)
+        for _ in range(2):
+            p, _, log = self.run_hook(tokens=handed, extra=dict(weg, HOMES_MENUE=""))
+            self.assertEqual((p.returncode, da()), (0, []), log)
 
     def test_the_robot_vacuum_comes_in_through_bumper_once(self):   # laib#1598, Ablauf L-198
         fresh()

@@ -18,6 +18,7 @@ RADICALE_USER: homes                                   # the account Homes write
 RADICALE_PASSWORD: !secret HOMES_RADICALE_PASSWORD
 RADICALE_CALENDAR: ""                                  # the calendar written to; empty: "Haushalt" (created if missing)
 HAUSHALT_TOKEN: !secret HOMES_HAUSHALT_TOKEN
+HA_BRUECKE_KEY: !secret HOMES_HA_BRUECKE_KEY           # generated: Home Assistant shows it at Homes' door for its menu (homes ADR 0014)
 MESSEN_TOKEN: !secret HOMES_MESSEN_TOKEN              # werkstatt messen: the Werkstatt files a measurement for a phone (homes ADR 0006, laib#1359)
 RADICALE_ADDRESSBOOK: ""                               # the address book written to; empty: "Haushalt"
 RADICALE_PUBLIC_URL: https://caldav.${DOMAIN}           # Radicale as phones reach it (haus#66): its web page and the CalDAV addresses to copy

@@ -14,6 +14,16 @@ T = Path(__file__).resolve().parent.parent
 HOOK = T / "pre-start"
 
 
+def homes(version="0.0.2", name="custom_components/homes/manifest.json"):
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        for n, data in ((name, '{"domain": "homes", "version": "%s"}' % version), ("custom_components/homes/www/teil.js", "// teil\n"), ("custom_components/homes/../../boese", "x")):
+            info = tarfile.TarInfo(n)
+            info.size = len(data.encode())
+            tf.addfile(info, io.BytesIO(data.encode()))
+    return buf.getvalue()
+
+
 def archive(marker="1.1.0"):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tf:
@@ -34,6 +44,12 @@ class FakeGitHub(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        if self.path == "/integration.tar.gz":
+            body = SERVED.get("homes") if self.headers["X-Homes-Schluessel"] == "bruecke-Q7" else None
+            self.send_response(200 if body else 403)
+            self.end_headers()
+            self.wfile.write(body or b"")
+            return
         SERVED["hits"] += 1
         self.send_response(200)
         self.send_header("Content-Length", str(len(SERVED["body"])))
@@ -66,10 +82,10 @@ class PreStart(unittest.TestCase):
         self.c = Path(self.tmp.name) / "home-assistant" / "homeassistant"
         self.c.mkdir(parents=True)
 
-    def run_hook(self, sha=None):
+    def run_hook(self, sha=None, **extra):
         env = dict(os.environ, LAIB_DATA_DIR=self.tmp.name, LAIB_DOMAIN="vm.test", OIDC_SECRET="laib-oidc-secret-Q9",
                    AUTH_OIDC_ARCHIVE=f"http://127.0.0.1:{self.srv.server_port}/v1.1.0.tar.gz",
-                   AUTH_OIDC_SHA256=sha or hashlib.sha256(SERVED["body"]).hexdigest())
+                   AUTH_OIDC_SHA256=sha or hashlib.sha256(SERVED["body"]).hexdigest(), **extra)
         return subprocess.run([sys.executable, str(HOOK)], env=env, capture_output=True, text=True, timeout=60)
 
     def everything(self):
@@ -96,6 +112,31 @@ class PreStart(unittest.TestCase):
         p = self.run_hook()
         self.assertEqual((p.returncode, SERVED["hits"]), (0, hits), "the pinned archive was fetched again")
         self.assertEqual(before, {p: p.read_bytes() for p in self.c.rglob("*") if p.is_file()}, "a second run changed files")
+
+    # Ablauf L-231
+    def test_homes_extension_comes_from_homes_on_this_box(self):
+        """homes ADR 0014: only with the owner's yes; the same bytes change nothing, new ones replace it whole; Homes away
+        or another archive leaves what is there, and Home Assistant starts."""
+        da, url = self.c / "custom_components/homes", f"http://127.0.0.1:{self.srv.server_port}"
+        an = dict(HOMES_MENUE="on", HOMES_BRUECKE_URL=url, HOMES_BRUECKE_KEY="bruecke-Q7")
+        SERVED["homes"] = homes()
+        self.assertEqual(self.run_hook(**dict(an, HOMES_MENUE="")).returncode, 0)
+        self.assertFalse(da.exists(), "without a yes")
+        p = self.run_hook(**dict(an, HOMES_BRUECKE_KEY="falsch"))
+        self.assertEqual((p.returncode, da.exists()), (0, False), p.stderr)
+        self.assertIn("no pages for Home Assistant's menu", p.stderr)
+        p = self.run_hook(**an)
+        self.assertEqual((p.returncode, (da / "www/teil.js").read_text()), (0, "// teil\n"), p.stderr)
+        self.assertFalse(list(self.c.rglob("boese")), "a file outside")
+        self.assertNotIn("bruecke-Q7", self.everything() + p.stdout + p.stderr)
+        self.assertNotIn("are installed", self.run_hook(**an).stdout)
+        SERVED["homes"] = homes("0.0.3")
+        self.assertIn("are installed", self.run_hook(**an).stdout)
+        for kaputt in (homes("9", "custom_components/homes/anders.json"), b"kein Archiv", None):
+            SERVED["homes"] = kaputt
+            p = self.run_hook(**an)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertIn("0.0.3", (da / "manifest.json").read_text())
 
     # Ablauf L-203
     def test_what_people_say_stays_out_of_the_log(self):

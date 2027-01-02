@@ -24,6 +24,9 @@ Environment=HOMES_ENERGY_TOTALS=${ENERGY_TOTALS}
 Environment=HOMES_STT_PROVIDER=${STT_PROVIDER}
 Environment=HOMES_STT_LANGUAGE=${STT_LANGUAGE}
 Environment=HOMES_HA_PUBLIC_URL=${HA_PUBLIC_URL}
+# its pages in Home Assistant's menu (homes ADR 0014): a door of their own, with a key
+Environment=HOMES_HA_BRUECKE_LISTEN=0.0.0.0:8653
+Environment=HOMES_HA_BRUECKE_KEY=${HA_BRUECKE_KEY}
 # the app's Standortverlauf (owner 2026-11-02): where a person makes their own Reitti token. Reitti's
 # address, HOMES_REITTI_URL, is laib's (laib.yml instances:, laib#1037); empty without Reitti, and then
 # /napi/standort answers 503 and the page says so

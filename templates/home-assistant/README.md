@@ -496,6 +496,17 @@ weather service, no account) is asked about once an hour for the house's
 latitude and longitude rounded to two decimals, about a kilometre, and its
 elevation. Homes shows it on the displays. Empty: nothing goes out.
 
+## Homes in Home Assistant's menu (homes ADR 0014, owner 2027-01-02)
+
+With `HOMES_MENUE: "on"` Home Assistant's menu gets Homes' everyday pages,
+and the archive and Laib as links that open their own page with their own
+login; `"aussehen"` gives Home Assistant Homes' look too. pre-start fetches
+the extension from Homes on this box (`127.0.0.1:8653`, a key the two
+share), post-deploy makes its one entry. Each person says once, in Homes,
+which user of Home Assistant they are. Empty again: the entry goes, and with
+it the pages. Whoever is an administrator of Home Assistant can act there as
+any of its users, and so see what these pages show of somebody who said yes.
+
 ## The robot vacuum through Bumper (laib#1598)
 
 With `ECOVACS_BUMPER` set (Bumper's host, `127.0.0.1`: the laib-apps

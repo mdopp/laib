@@ -670,6 +670,14 @@ Dann richtet die Box dort einmal den norwegischen Wetterdienst Met.no ein, für 
 Und beim nächsten Mal lässt sie den vorhandenen stehen,
 Und ohne dein Ja fragt niemand nach dem Wetter.
 
+### L-231 Homes steht im Menü von Home Assistant, mit deinem Ja
+Wenn du die Seiten von Homes in Home Assistant eingeschaltet hast (`HOMES_MENUE`),
+Dann holt die Box die Erweiterung von Homes auf dieser Box und richtet sie in Home Assistant einmal ein, auf Wunsch mit dem Aussehen von Homes,
+Und beim nächsten Mal lässt sie sie stehen,
+Und antwortet Homes gerade nicht, startet Home Assistant trotzdem, mit dem, was da ist,
+Und nimmst du das Ja zurück, verschwinden die Seiten wieder,
+Und ohne dein Ja passiert nichts.
+
 ## Drucken
 
 ### L-46 Jedes Gerät im Heimnetz findet den Drucker ohne App; von außen ist er nicht erreichbar
