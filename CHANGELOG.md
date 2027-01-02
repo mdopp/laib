@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.122.0](https://github.com/mdopp/laib/compare/v2.121.0...v2.122.0) (2027-01-02)
+
+
+### Features
+
+* **home-assistant:** an approved extension the marketplace does not know comes from its pinned archive (ERWEITERUNGEN) ([#1794](https://github.com/mdopp/laib/issues/1794)) ([97cf718](https://github.com/mdopp/laib/commit/97cf718c5dba690e7bc626f31e669b43dda3eaa9))
+
 ## [2.121.0](https://github.com/mdopp/laib/compare/v2.120.0...v2.121.0) (2027-01-02)
 
 
