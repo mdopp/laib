@@ -67,6 +67,11 @@ class ReleasePR(unittest.TestCase):
         self.assertEqual(self.run_main(g), SHA)
         self.assertEqual(g.started, [1, 2], "the one that ran is left alone")
 
+    def test_a_red_run_gets_another_try_and_is_still_judged_by_the_checks(self):
+        g = GitHub(conclusions=("failure", "success", "cancelled"))
+        self.assertEqual(self.run_main(g), SHA)
+        self.assertEqual(g.started, [1])
+
     def test_runs_that_appear_late_are_waited_for_and_none_at_all_is_an_error(self):
         g = GitHub(leer=3)
         self.assertEqual(self.run_main(g), SHA)

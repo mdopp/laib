@@ -79,11 +79,12 @@ def foreign_claude(diff: str) -> str:
 
 
 def held(repo: str, sha: str, sleep=time.sleep) -> list[dict]:
-    """the commit's pull_request runs GitHub holds back, once it has created them"""
+    """the commit's pull_request runs GitHub holds back, once it has created them, and the red ones: a check that
+    failed by chance (a runner's own proxy on port 443) kept the daily bump waiting five nights; a real fault is red again"""
     for _ in range(VERSUCHE):
         runs = json.loads(gh("api", f"repos/{repo}/actions/runs?head_sha={sha}&event=pull_request&per_page=100"))["workflow_runs"]
         if runs:
-            return [r for r in runs if r["conclusion"] == "action_required"]
+            return [r for r in runs if r["conclusion"] in ("action_required", "failure")]
         sleep(PAUSE_S)
     raise SystemExit(f"release-pr: GitHub created no run for {sha}")
 
