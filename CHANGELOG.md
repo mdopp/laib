@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.118.0](https://github.com/mdopp/laib/compare/v2.117.1...v2.118.0) (2027-01-02)
+
+
+### Features
+
+* **home-assistant:** Homes in Home Assistant's menu, with the owner's yes ([#1777](https://github.com/mdopp/laib/issues/1777)) ([cab8ddb](https://github.com/mdopp/laib/commit/cab8ddbc8e8b52e242f6d5cbc504c3b81619f49c))
+
 ## [2.117.1](https://github.com/mdopp/laib/compare/v2.117.0...v2.117.1) (2026-12-30)
 
 
