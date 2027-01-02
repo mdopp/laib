@@ -98,8 +98,9 @@ class TV_(unittest.TestCase):
     def run_tv(self, on="on", end="0.8", token="ma-token"):
         env = {"PATH": os.environ["PATH"], "MA_URL": f"http://127.0.0.1:{self.srv.server_port}", "MA_TOKEN": token, "TV_BILD": on,
                "STATUS_DIR": self.dir, "POLL_S": "0.03", "CODE_S": "0.06", "END_S": end}
+        self.on = on == "on" and bool(token)   # off, it never looks
         self.p = subprocess.Popen([sys.executable, str(SCRIPT)], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        seen, end = MA["looks"], time.time() + (10 if on == "on" and token else 1)   # off, it never looks
+        seen, end = MA["looks"], time.time() + (10 if self.on else 1)
         while MA["looks"] < seen + 2 and time.time() < end:
             time.sleep(0.02)
 
@@ -115,10 +116,13 @@ class TV_(unittest.TestCase):
 
     def play(self, *rooms, wait=0.4):
         MA["playing"] = list(rooms)
-        time.sleep(wait)
+        seen, t0 = MA["looks"], time.time()
+        time.sleep(wait)   # and until the helper saw it, however busy the machine: a fixed wait failed by chance (2027-01-02)
+        while self.p and self.p.poll() is None and not MA["down"] and MA["looks"] < seen + 2 and time.time() < t0 + (10 if self.on else 0):
+            time.sleep(0.02)
 
     def calls(self, *want):
-        end = time.time() + 3
+        end = time.time() + 10
         while MA["calls"] != list(want) and time.time() < end:
             time.sleep(0.02)
         time.sleep(0.25)   # and nothing more after it

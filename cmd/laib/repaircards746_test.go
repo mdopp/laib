@@ -93,7 +93,6 @@ func TestAFailedRepairSaysWhyAndAPageApprovalWaitsForTheLock(t *testing.T) {
 		t.Fatalf("the journal must say which repair failed and why: %+v", es)
 	}
 	plainEnough(t, "the failed repair's card", p.Because) // the words on the card, the raw line in the journal (#855)
-	if page := inboxMux(env)("GET", "/inbox", nil); !strings.Contains(page, p.Because) {
-		t.Fatalf("the card does not say why: %s", page)
-	}
+	// the page shows it once the run is over, a moment after the card was written
+	until(t, "the card says why", func() bool { return strings.Contains(inboxMux(env)("GET", "/inbox", nil), p.Because) })
 }
