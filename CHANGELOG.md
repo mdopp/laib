@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.119.1](https://github.com/mdopp/laib/compare/v2.119.0...v2.119.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **inbox:** a card whose change is there already is done, not red ([#1781](https://github.com/mdopp/laib/issues/1781)) ([cd8d9fd](https://github.com/mdopp/laib/commit/cd8d9fd953834cf2201274a161c6f11792180e13))
+
 ## [2.119.0](https://github.com/mdopp/laib/compare/v2.118.0...v2.119.0) (2027-01-02)
 
 
