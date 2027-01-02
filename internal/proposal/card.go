@@ -167,10 +167,7 @@ func grantOf(c Change) grant {
 		}
 		return grant{"den Wert " + c.Path + " ändern lassen", "propose"}
 	}
-	tier := VerbTier[c.Verb]
-	if tier == "" {
-		tier = "apply"
-	}
+	tier := cmp.Or(VerbTier[c.Verb], "apply")
 	return grant{word(verbWords, c.Verb), tier}
 }
 

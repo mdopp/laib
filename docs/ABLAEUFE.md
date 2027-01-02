@@ -148,6 +148,8 @@ Und hat eine spätere Karte dieselbe Datei danach geändert, sagt die Karte: „
 Wenn sich seit dem Vorschlag etwas geändert hat,
 Dann wendet Laib ihn nur an, wenn er genau das tut, was der Owner gesehen hat.
 Sonst heißt die Karte „veraltet“ mit dem Grund, und ein späterer Vorschlag zum Gleichen ersetzt den älteren.
+Und steht das Vorgeschlagene schon so auf der Box, weil eine andere Karte es mitgebracht hat, ist die Karte erledigt und kein Fehler.
+Und liegt für ein Update schon eine Karte da, gleich von wem, legt Laib keine zweite dazu.
 
 ### L-14 Der Owner erfährt im Chat, wie es ausging
 Wenn ein freigegebener Vorschlag fertig gelaufen oder zurückgenommen ist,
