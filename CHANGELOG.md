@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.121.0](https://github.com/mdopp/laib/compare/v2.120.0...v2.121.0) (2027-01-02)
+
+
+### Features
+
+* **homes:** SETUP switches Homes Setup on (homes ADR 0016); off by default ([#1792](https://github.com/mdopp/laib/issues/1792)) ([3c290ca](https://github.com/mdopp/laib/commit/3c290caeb3981b5b57ce8ca30d36ef374d12c26f))
+
+
+### Bug Fixes
+
+* **music-assistant:** a pause between two questions changes no picture on the TV ([#1790](https://github.com/mdopp/laib/issues/1790)) ([a834469](https://github.com/mdopp/laib/commit/a83446969848a16a57655174a2c0f3030f4580f1))
+
 ## [2.120.0](https://github.com/mdopp/laib/compare/v2.119.1...v2.120.0) (2027-01-02)
 
 
