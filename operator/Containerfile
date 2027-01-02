@@ -13,8 +13,10 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -ldflags "-s -w" -o /laib-operator ./operator/cmd/laib-operator
+RUN go run ./scripts/lizenzen . ./operator/cmd/laib-operator > /THIRD_PARTY.txt   # what was just linked; a part that may not simply be named stops the build
 FROM gcr.io/distroless/python3-debian12@sha256:2fdb05402a2cf21cf78fdb3ba4c5db167241e9e498140f5bf689d7efb773731f
 COPY --from=build /laib-operator /laib-operator
+COPY --from=build /src/LICENSE /src/NOTICE /THIRD_PARTY.txt /licenses/
 COPY skills /skills
 # the eval's cases, played against the household model every night (#860)
 COPY werkstatt/evals/incidents.json werkstatt/evals/incidents-typed.json /evals/
