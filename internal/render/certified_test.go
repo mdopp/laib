@@ -171,7 +171,8 @@ func TestCaddyCertifiedOnTheRealBinary(t *testing.T) {
 	}
 	const tuer = "photos.x.home"
 	for range 100 {
-		if strings.HasPrefix(ask(tuer, tuer, 0), "403") {
+		// each name has a certificate of its own, made one after the other
+		if strings.HasPrefix(ask(tuer, tuer, 0), "403") && strings.HasPrefix(ask("www.x.home", "www.x.home", 0), "200") {
 			break
 		}
 		time.Sleep(100 * time.Millisecond)

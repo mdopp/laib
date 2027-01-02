@@ -73,7 +73,7 @@ jobs:
             echo "no open release PR"; exit 0
           fi
           # ADR 0037 §8: the PR's own runs, held back by GitHub, started when it holds only versions and
-          # the changelog; a red one leaves it open (re-run the red job, then dispatch this)
+          # the changelog; a red one leaves it open (dispatch this: the red run gets another try)
           sha=$(scripts/release-pr.py "$pr")
           scripts/pr-checks.sh wait "$sha" || { echo "a required check of #$pr ($sha) is not green: not merged"; exit 1; }
           # exactly the head that passed: a newer one (release-please updated it) waits for its own run
