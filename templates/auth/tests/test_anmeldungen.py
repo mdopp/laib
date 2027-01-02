@@ -71,6 +71,28 @@ class Anmeldungen(unittest.TestCase):
         rows = [l.split("\t", 1) for l in f.read_text().splitlines()] if f.exists() else []
         return [t for k, t in rows if kind is None or k == kind]
 
+    def test_homes_learns_which_number_is_which_login_and_nothing_else(self):
+        """Home Assistant knows a person by Authelia's number only (homes ADR 0014, Ablauf L-231)"""
+        wo = Path(self.tmp.name) / "kennungen.json"
+        self.run_it()
+        self.assertFalse(wo.exists(), "written without being asked for")
+        self.env["KENNUNGEN"] = str(wo)
+        self.assertIn("nicht lesbar", self.run_it().stderr)   # a database without the table: said, and no failure
+        self.assertFalse(wo.exists())
+        with sqlite3.connect(self.auth / "db.sqlite3") as db:   # as Authelia's migration V0004 makes it
+            db.execute("CREATE TABLE user_opaque_identifier (id INTEGER PRIMARY KEY, service VARCHAR(20), sector_id VARCHAR(255), username VARCHAR(100), identifier CHAR(36))")
+            db.executemany("INSERT INTO user_opaque_identifier (service, sector_id, username, identifier) VALUES (?,?,?,?)", [
+                ("openid", "", "anna", "nr-1"), ("openid", "anderswo", "anna", "nr-2"), ("openid", "", "bob", "nr-3")])
+        self.run_it()
+        self.assertEqual(json.loads(wo.read_text()), {"nr-1": "anna", "nr-3": "bob"})
+        self.assertEqual(wo.stat().st_mode & 0o777, 0o644)
+        os.utime(wo, (1, 1))
+        self.run_it()
+        self.assertEqual(wo.stat().st_mtime, 1, "written again without a change")
+        (self.auth / "db.sqlite3").rename(self.auth / "weg")   # no database for a moment: the last list stays
+        self.run_it()
+        self.assertIn("nr-1", wo.read_text())
+
     def test_a_ban_gives_one_message(self):
         for i in range(6):   # six failures in five minutes: Authelia bans anna at the fifth
             self.log("anna", "192.0.2.10", 400 - i * 60)
