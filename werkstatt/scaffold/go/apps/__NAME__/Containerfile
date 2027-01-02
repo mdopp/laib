@@ -1,5 +1,5 @@
 # Built and published by the repo's CI (.github/workflows/apps.yml), never on the box.
-FROM docker.io/library/golang:1.27@sha256:01aa404fa56b604b6f48e90c1d6e2c79fe5cd78f9592f78d80303fbe171cdcc0 AS build
+FROM docker.io/library/golang:1.27@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS build
 WORKDIR /src
 COPY go.mod ./
 COPY *.go ./
