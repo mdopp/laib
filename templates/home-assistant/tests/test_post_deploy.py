@@ -1031,6 +1031,24 @@ class FrageAgent(Hook):
             self.assertEqual(met(), [{"location": {"latitude": 50.12, "longitude": 8.65}, "elevation": 95}], log)
         self.assertNotIn("50.12", log, "the place is in the log")
 
+    def test_an_approved_extension_that_is_not_there_is_red(self):
+        """owner 2027-01-02: pre-start lets Home Assistant start without it; here it is said, and only then"""
+        with tempfile.TemporaryDirectory() as tmp:
+            da = os.path.join(tmp, "home-assistant", "homeassistant", "custom_components", "ofen")
+            os.makedirs(da)
+            with open(os.path.join(da, "manifest.json"), "w") as f:
+                f.write('{"domain": "ofen", "version": "1"}')
+            an = {"LAIB_DATA_DIR": tmp, "ERWEITERUNGEN": "ofen=https://x.test/a.tar.gz#" + "A" * 64}
+            p, handed, log = self.run_hook(extra={"LAIB_DATA_DIR": tmp})
+            self.assertEqual(p.returncode, 0, log)
+            for stempel, code in ((None, 1), ("b" * 64, 1), ("a" * 64, 0)):
+                if stempel:
+                    with open(os.path.join(da, ".laib-archive"), "w") as f:
+                        f.write(stempel + "\n")
+                p, _, log = self.run_hook(tokens=handed, extra=an)
+                self.assertEqual((p.returncode, "nicht in der freigegebenen Fassung" in log), (code, bool(code)), log)
+
+
     def test_homes_comes_into_the_menu_with_the_owners_yes_and_goes_again(self):   # homes ADR 0014, Ablauf L-231
         fresh()
         da = lambda: [(e["entry_id"], e["data"]["aussehen"]) for e in HA["entries"] if e["domain"] == "homes"]
