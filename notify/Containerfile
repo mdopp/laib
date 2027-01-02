@@ -10,7 +10,9 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -ldflags "-s -w" -o /laib-notify ./notify/cmd/laib-notify
+RUN go run ./scripts/lizenzen . ./notify/cmd/laib-notify > /THIRD_PARTY.txt   # what was just linked; a part that may not simply be named stops the build
 FROM gcr.io/distroless/static-debian12@sha256:d75cdd72874d4790092fcb1b058493ecf6bb5bf2b2b897045b00ff01d91843f2
 COPY --from=build /laib-notify /laib-notify
+COPY --from=build /src/LICENSE /src/NOTICE /THIRD_PARTY.txt /licenses/
 LABEL org.opencontainers.image.source=https://github.com/mdopp/laib
 ENTRYPOINT ["/laib-notify"]
