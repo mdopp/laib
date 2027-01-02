@@ -326,7 +326,7 @@ class FakeHA(BaseHTTPRequestHandler):
                 return self.reply(404, {"message": "Invalid handler specified"})
             return self.reply(200, {"type": "form", "flow_id": "ho1", "handler": "homes", "step_id": "user"})
         if self.path == "/api/config/config_entries/flow/ho1":   # Homes' own (homes custom_components/homes/config_flow.py)
-            if set(b) != {"url", "token", "aussehen"}:
+            if set(b) - {"aufraeumen"} != {"url", "token", "aussehen"}:
                 return self.reply(400, {"message": "extra keys not allowed"})
             if b["token"] != HA["homes_da"]:
                 return self.reply(200, {"type": "form", "flow_id": "ho1", "errors": {"base": "cannot_connect"}})
